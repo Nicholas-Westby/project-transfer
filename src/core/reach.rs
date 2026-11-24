@@ -11,9 +11,10 @@ use std::net::SocketAddr;
 use tracing::{debug, info};
 
 impl Core {
-    /// Directly first: where discovery sees the peer, then where it last
-    /// answered. Then through each paired computer that may pass the
-    /// connection along. Remembers the address, name or relay that worked.
+    /// Directly first: through a connection the peer keeps parked here,
+    /// where discovery sees it, then where it last answered. Then through
+    /// each paired computer that may pass the connection along. Remembers
+    /// the address, name or relay that worked.
     pub(super) async fn connect(&self, id: InstanceId) -> anyhow::Result<Connection> {
         let peer = self.stored(id).await.context(NOT_PAIRED)?;
         let mut failure = match self.connect_direct(&peer).await {
@@ -118,9 +119,12 @@ impl Core {
         peers.iter().find(|p| p.id == id).cloned()
     }
 
-    /// Only where this computer itself sees `peer` or last reached it.
+    /// Only where this computer itself sees `peer` or last reached it, then
+    /// through a connection it keeps parked here, as one behind NAT has no
+    /// address this computer can reach.
     async fn connect_direct(&self, peer: &Peer) -> anyhow::Result<Connection> {
         let id = peer.id;
+        let mut last_err = None;
         let mut addrs: Vec<SocketAddr> = self
             .ui
             .lock()
@@ -132,7 +136,6 @@ impl Core {
         if let Some(last) = peer.last_address.filter(|a| !addrs.contains(a)) {
             addrs.push(last);
         }
-        let mut last_err = None;
         for addr in addrs {
             match Connection::open_peer(addr, &self.shared, peer).await {
                 Ok(conn) => {
@@ -160,6 +163,26 @@ impl Core {
                 }
             }
         }
+        match Connection::call_back_peer(&self.shared, peer).await {
+            Some(Ok(conn)) => {
+                let name = conn.peer_name().to_string();
+                if peer.name != name {
+                    self.update_peers(|all| {
+                        if let Some(p) = all.iter_mut().find(|p| p.id == id) {
+                            p.name = name;
+                        }
+                        Ok(())
+                    })
+                    .await?;
+                }
+                return Ok(conn);
+            }
+            Some(Err(e)) => {
+                debug!("could not call {} back: {e:#}", peer.name);
+                last_err = Some(e);
+            }
+            None => {}
+        }
         Err(last_err.unwrap_or_else(|| {
             NoKnownAddress(format!(
                 "{} has no known address. Wait for it to appear on the network, or add it by \
@@ -172,7 +195,8 @@ impl Core {
 }
 
 /// For pairing: whoever answers may be a stranger. A computer listed through
-/// a paired one is asked for through that one, reached directly.
+/// a paired one is asked for through that one, reached directly; one that
+/// parks connections here, through one of those if its addresses fail.
 pub(super) async fn open_any(core: &Core, target: &Discovered) -> anyhow::Result<Connection> {
     if let Some(r) = target.via {
         let relay = core.stored(r).await.with_context(|| {
@@ -185,12 +209,19 @@ pub(super) async fn open_any(core: &Core, target: &Discovered) -> anyhow::Result
         let conn = core.reach_relay(&relay).await?;
         return Connection::through(conn, target.id, &core.shared).await;
     }
+    // Its addresses first: anyone can park here under its id, while an
+    // address the user typed should decide who is asked.
     let mut last = None;
     for addr in &target.addrs {
         match Connection::open(*addr, &core.shared).await {
             Ok(c) => return Ok(c),
             Err(e) => last = Some(e),
         }
+    }
+    match Connection::call_back(&core.shared, target.id, &target.name).await {
+        Some(Ok(conn)) => return Ok(conn),
+        Some(Err(e)) => last = Some(e),
+        None => {}
     }
     Err(last.unwrap_or_else(|| anyhow!("{} has no address to connect to.", target.name)))
 }

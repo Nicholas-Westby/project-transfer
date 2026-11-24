@@ -11,6 +11,7 @@ fn studio(stream: DuplexStream) -> Connection {
         stream: Box::new(stream),
         addr: addr("10.20.30.1:47820"),
         via: None,
+        called_back: false,
         peer_id: uuid::Uuid::new_v4(),
         peer_name: "Studio".into(),
         peer_fingerprint: "ab".repeat(32),

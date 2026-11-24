@@ -79,11 +79,12 @@ allow it on private networks. A Linux firewall such as ufw doesn't ask: allow
 TCP port 47820, and UDP port 5353 for discovery.
 
 If your network blocks discovery, use **Add by address** with the address
-shown in the other computer's Settings. A computer behind NAT, such as a
-virtual machine or a container, can't be discovered, and the addresses it
-shows can't be reached. Add it on the host by its forwarded address, such as
-`127.0.0.1:47821`, and add the host on it by the host's address on that
-network, such as `10.0.2.2` under VirtualBox or QEMU, or `192.168.65.254`
-under Docker Desktop. Under Podman it is `192.168.127.254` on a Mac, and
-`169.254.1.2` from a rootless container on Linux. Each side needs the other
-added.
+shown in the other computer's Settings.
+
+A copy in a container or a virtual machine behind NAT and the copy on the
+computer it runs on find each other by themselves, within a few seconds. The
+guest looks for its host where Docker Desktop, Podman, Lima, QEMU and
+VirtualBox put it, and keeps a connection open there for the host to call it
+back through. Pair them from either side. Computers paired with the host list
+the guest through it, and can pair with it too. There's no need to forward a
+port or to add either one by address, though both still work.

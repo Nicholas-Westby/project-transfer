@@ -95,7 +95,7 @@ impl App {
         widgets::small_muted(ui, "Other computers see this name.");
         ui.add_space(6.0);
         widgets::muted(ui, "Address");
-        let here = super::reach_text(&self.view.my_addresses, s.port);
+        let here = super::reach_text(&self.view.my_addresses, s.port, s.in_container);
         ui.label(super::preview_view::ticks(&here, pal.ink));
         ui.add_space(10.0);
         widgets::muted(ui, "Projects folder");

@@ -8,6 +8,8 @@ mod commands;
 mod details;
 mod found;
 mod library;
+mod listen;
+mod options;
 mod pairing;
 mod peers;
 mod poll;
@@ -15,7 +17,9 @@ mod progress;
 mod projects;
 mod reach;
 mod runs;
+mod search;
 mod settings;
+mod sightings;
 mod state;
 mod transfer_words;
 mod transfers;
@@ -25,50 +29,27 @@ mod viewer;
 mod tests;
 
 pub use actions::Action;
+pub use options::{HostSearch, StartOptions};
 pub use state::{
     ACTIVITY_CAP, ActivityKind, ActivityLine, CommandRun, OUTPUT_CAP, OutgoingPairView, OutputLine,
     PairPromptView, PairState, PeerView, PromptState, RunStatus, TransferState, UiState,
 };
 
-use crate::address::DEFAULT_PORT;
 use crate::commands::Running;
-use crate::discovery::Discovery;
+use crate::discovery::{Discovery, DiscoveryEvent};
 use crate::identity::Identity;
 use crate::model::{CommandId, InstanceId};
 use crate::net::{NetEvent, Shared};
 use crate::store::Store;
 use anyhow::Context;
+use sightings::{Sight, Source};
 use state::StateHandle;
 use std::collections::HashMap;
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use tokio::sync::{Notify, RwLock, mpsc};
-use tracing::{error, info, warn};
-
-/// How the core listens; the defaults are what the app uses.
-#[derive(Clone, Debug)]
-pub struct StartOptions {
-    /// Announce and browse with mDNS. Tests turn it off and add by address.
-    pub discovery: bool,
-    pub bind_ip: IpAddr,
-    /// Tried first when the saved port is 0; 0 here means any free port.
-    pub preferred_port: u16,
-    /// Folders inside it but outside the Projects folder land at the same
-    /// place under the other computer's home (`transfer::home`).
-    pub home: Option<PathBuf>,
-}
-
-impl Default for StartOptions {
-    fn default() -> StartOptions {
-        StartOptions {
-            discovery: true,
-            bind_ip: IpAddr::V4(Ipv4Addr::UNSPECIFIED),
-            preferred_port: DEFAULT_PORT,
-            home: crate::transfer::home::real_home(),
-        }
-    }
-}
+use tracing::{error, info};
 
 pub struct AppCore {
     runtime: Option<tokio::runtime::Runtime>,
@@ -93,6 +74,14 @@ struct Core {
     transfer: Arc<Mutex<transfers::Slot>>,
     runs: Arc<Mutex<HashMap<CommandId, Running>>>,
     poll_now: Arc<Notify>,
+    /// Keeps `found` and the list in step with what each source sees.
+    sight: Sight,
+    /// The same, from tasks on the runtime, where `sight` mustn't wait.
+    sightings: std::sync::mpsc::Sender<(Source, DiscoveryEvent)>,
+    /// Whether the Computers dialog is open, so the host search looks often.
+    looking: Arc<AtomicBool>,
+    /// The dialog just opened: look now.
+    look_now: Arc<Notify>,
     /// The last poll failure shown per peer, so it is said once.
     poll_problems: Arc<Mutex<HashMap<InstanceId, String>>>,
     /// The read behind the file viewer, stopped when the viewer goes.
@@ -134,11 +123,14 @@ impl AppCore {
             .enable_all()
             .build()
             .context("could not start the background workers")?;
-        let (listener, moved) = {
+        let (listeners, moved) = {
             let _rt = runtime.enter();
-            listen(opts.bind_ip, settings.port, opts.preferred_port)?
+            listen::listen(opts.bind_ip, settings.port, opts.preferred_port)?
         };
-        let port = listener.local_addr()?.port();
+        let port = listeners[0].local_addr()?.port();
+        let ipv6 = listeners
+            .iter()
+            .any(|l| l.local_addr().is_ok_and(|a| a.is_ipv6()));
         let old_port = settings.port;
         if settings.port != port {
             settings.port = port;
@@ -153,6 +145,8 @@ impl AppCore {
             .last_peer
             .filter(|id| peers.iter().any(|p| p.id == *id));
         state.peers = peers.iter().map(peers::offline_view).collect();
+        state.ipv6 = ipv6;
+        state.in_container = crate::address::in_container();
         let ui = StateHandle::new(state, ctx);
         let shared = Shared {
             settings: Arc::new(RwLock::new(settings.clone())),
@@ -163,11 +157,29 @@ impl AppCore {
             identity: Arc::new(identity),
             events,
             found: Default::default(),
+            parked: Default::default(),
+            pair_slot: Default::default(),
             home: opts.home,
         };
+        let sight = Sight::new(shared.found.clone(), ui.clone());
+        let (sightings, seen) = std::sync::mpsc::channel();
+        let on_thread = sight.clone();
+        // Ends once every sender is gone with the core.
+        std::thread::Builder::new()
+            .name("sightings".into())
+            .spawn(move || {
+                while let Ok((source, ev)) = seen.recv() {
+                    on_thread.apply(source, ev);
+                }
+            })
+            .context("could not start the background workers")?;
         let core = Core {
             shared: shared.clone(),
             ui: ui.clone(),
+            sight,
+            sightings,
+            looking: Default::default(),
+            look_now: Default::default(),
             discovery: Arc::new(Mutex::new(None)),
             incoming: Arc::new(Mutex::new(None)),
             outgoing: Arc::new(Mutex::new(None)),
@@ -179,18 +191,23 @@ impl AppCore {
             opened: Default::default(),
         };
 
-        let server_ui = ui.clone();
-        runtime.spawn(async move {
-            if let Err(e) = crate::net::serve(shared, listener).await {
-                error!("the server stopped: {e:#}");
-                server_ui.error(format!(
-                    "This computer stopped accepting connections ({e:#}). Restart Project \
+        for listener in listeners {
+            let (shared, server_ui) = (shared.clone(), ui.clone());
+            runtime.spawn(async move {
+                if let Err(e) = crate::net::serve(shared, listener).await {
+                    error!("the server stopped: {e:#}");
+                    server_ui.error(format!(
+                        "This computer stopped accepting connections ({e:#}). Restart Project \
                      Transfer."
-                ));
-            }
-        });
+                    ));
+                }
+            });
+        }
         runtime.spawn(core.clone().net_events(net_rx));
         runtime.spawn(core.clone().poll_loop());
+        if opts.hosts != HostSearch::Off {
+            runtime.spawn(core.clone().search(opts.hosts));
+        }
         if ui.lock().selected_peer.is_some() {
             // The restored peer's dot should not wait for the first tick.
             core.poll_now.notify_one();
@@ -206,7 +223,7 @@ impl AppCore {
         }
         info!("{} listening on port {port}", settings.name);
         if opts.discovery {
-            core.start_discovery(&settings.name, settings.id, port);
+            core.start_discovery(&settings.name, settings.id, port, ipv6);
         }
         Ok(AppCore {
             runtime: Some(runtime),
@@ -238,6 +255,15 @@ impl AppCore {
 
     pub fn port(&self) -> u16 {
         self.port
+    }
+
+    /// Whether the Computers dialog is open; the host search looks often
+    /// while it is.
+    pub fn looking(&self, open: bool) {
+        let was = self.core.looking.swap(open, Ordering::Relaxed);
+        if open && !was {
+            self.core.look_now.notify_one();
+        }
     }
 
     pub fn logs_dir(&self) -> PathBuf {
@@ -280,37 +306,4 @@ impl Core {
             self.net_event(ev).await;
         }
     }
-}
-
-/// Binds the saved port, else the preferred one, else any free port. True in
-/// the second value when the saved port could not be used.
-fn listen(
-    ip: IpAddr,
-    saved: u16,
-    preferred: u16,
-) -> anyhow::Result<(tokio::net::TcpListener, bool)> {
-    let first = if saved != 0 { saved } else { preferred };
-    if first != 0 {
-        match bind(SocketAddr::new(ip, first)) {
-            Ok(l) => return Ok((l, false)),
-            Err(e) => warn!("could not listen on port {first}: {e}"),
-        }
-    }
-    let l = bind(SocketAddr::new(ip, 0)).context("could not listen for connections")?;
-    Ok((l, saved != 0))
-}
-
-/// Reusing the address lets a restart take its port back while old
-/// connections are still closing.
-fn bind(addr: SocketAddr) -> std::io::Result<tokio::net::TcpListener> {
-    let socket = match addr {
-        SocketAddr::V4(_) => tokio::net::TcpSocket::new_v4()?,
-        SocketAddr::V6(_) => tokio::net::TcpSocket::new_v6()?,
-    };
-    // Windows lets SO_REUSEADDR bind a port another socket is listening on,
-    // which would hide a busy port; its restarts do not need it anyway.
-    #[cfg(not(windows))]
-    socket.set_reuseaddr(true)?;
-    socket.bind(addr)?;
-    socket.listen(128)
 }

@@ -1,6 +1,6 @@
 //! What a paired computer may learn about this one: its status, with the
-//! paired computers this one can pass a connection along to, and its
-//! projects.
+//! paired computers this one can pass a connection along to (those it sees,
+//! and those that park connections here), and its projects.
 
 use super::Shared;
 use crate::model::{InstanceId, Permissions, ProjectId};
@@ -25,7 +25,8 @@ pub(super) async fn status(shared: &Shared, allows: Permissions, caller: Instanc
         .read()
         .await
         .iter()
-        .filter(|p| p.id != caller && seen.contains(&p.id))
+        .filter(|p| p.id != caller)
+        .filter(|p| seen.contains(&p.id) || shared.parked.holds(p.id, &p.fingerprint))
         .map(|p| Reachable {
             id: p.id,
             name: p.name.clone(),

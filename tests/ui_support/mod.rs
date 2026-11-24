@@ -10,7 +10,7 @@ pub use seed::{sample_preview, with_pair_prompt};
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use project_transfer::core::{Action, AppCore, StartOptions, TransferState, UiState};
+use project_transfer::core::{Action, AppCore, HostSearch, StartOptions, TransferState, UiState};
 use project_transfer::discovery::Discovered;
 use project_transfer::manifest::{Change, Entry, Kind};
 use project_transfer::protocol::PROTOCOL_VERSION;
@@ -65,6 +65,7 @@ pub fn live(dir: &Path) -> (Arc<AppCore>, Harness<'static, App>) {
         bind_ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
         preferred_port: 0,
         home: Some(dir.join("user")),
+        hosts: HostSearch::Off,
     };
     let core = Arc::new(
         AppCore::start_with(Store::open_at(dir.join("home")).unwrap(), None, opts).unwrap(),

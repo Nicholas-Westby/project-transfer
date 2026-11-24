@@ -42,6 +42,12 @@ pub struct UiState {
     pub command_runs: HashMap<CommandId, CommandRun>,
     /// The file the viewer over the preview shows, if any.
     pub file_view: Option<FileView>,
+    /// Whether this computer listens on IPv6 too, so its IPv6 addresses
+    /// can be given out.
+    pub ipv6: bool,
+    /// Whether this copy runs in a container, whose addresses mean nothing
+    /// outside it.
+    pub in_container: bool,
 }
 
 impl UiState {
@@ -62,6 +68,8 @@ impl UiState {
             remote_projects: HashMap::new(),
             command_runs: HashMap::new(),
             file_view: None,
+            ipv6: false,
+            in_container: false,
         }
     }
 

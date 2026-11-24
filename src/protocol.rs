@@ -14,10 +14,11 @@ pub use framing::{read_msg, read_msg_limited, write_msg};
 
 #[path = "protocol_types.rs"]
 mod types;
-pub use types::{FolderScan, ProjectSummary, Reachable, RemoteFolder, RemoteProject};
+pub use types::{FolderScan, Parked, ProjectSummary, Reachable, RemoteFolder, RemoteProject};
 
-/// 4 added `Os::Linux`, which version 3 can't read in a scan or a command.
-pub const PROTOCOL_VERSION: u32 = 4;
+/// 5 added `Request::Park`. 4 added `Os::Linux`, which version 3 can't read
+/// in a scan or a command.
+pub const PROTOCOL_VERSION: u32 = 5;
 const MAX_MSG: u32 = 64 * 1024 * 1024;
 /// The most of a file one `ReadFile` answer carries, and so the most the
 /// file viewer shows of each copy.
@@ -68,6 +69,10 @@ pub enum Request {
     Relay {
         to: InstanceId,
     },
+    /// Asks the answering computer to keep this connection open and call
+    /// this one back through it, as NAT keeps it from calling directly.
+    /// After `Ok`, only `Parked` signals travel until a call back starts.
+    Park,
     ProjectInfo {
         project: ProjectId,
     },
@@ -201,6 +206,7 @@ impl Request {
             Request::PairFinal { .. } => "PairFinal",
             Request::Status => "Status",
             Request::Relay { .. } => "Relay",
+            Request::Park => "Park",
             Request::ProjectInfo { .. } => "ProjectInfo",
             Request::Manifest { .. } => "Manifest",
             Request::Hashes { .. } => "Hashes",

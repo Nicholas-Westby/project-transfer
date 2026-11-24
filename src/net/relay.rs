@@ -2,6 +2,7 @@
 //! The caller runs its own TLS session with the target inside its session
 //! with this computer, so what is copied here can't be read here.
 
+use super::client::Io;
 use super::{Connection, Shared};
 use crate::model::{InstanceId, Peer};
 use crate::protocol::{Response, write_msg};
@@ -57,7 +58,14 @@ pub(super) async fn relay<S: AsyncRead + AsyncWrite + Unpin + Send>(
         .cloned()
         .unwrap_or_default();
     addrs.extend(target.last_address.filter(|a| !addrs.contains(a)));
-    let reached = search(&addrs, |addr| answer_at(shared, &target, addr)).await;
+    // A connection the target keeps parked here is the one way known to
+    // work. Its certificate was checked when it parked, and the caller
+    // checks it again inside.
+    let fingerprint = Some(target.fingerprint.as_str());
+    let reached = match shared.parked.take(shared, to, fingerprint).await {
+        Some((parked, _)) => Some(parked),
+        None => search(&addrs, |addr| answer_at(shared, &target, addr)).await,
+    };
     let Some(mut tcp) = reached else {
         debug!(
             "could not pass {} along to {}: it answered at none of {addrs:?}",
@@ -107,7 +115,7 @@ where
 /// the target's id with any address, even one of this computer's own
 /// services; so this computer first checks, as the target's paired
 /// computer, who answers there.
-async fn answer_at(shared: &Shared, target: &Peer, addr: SocketAddr) -> Option<TcpStream> {
+async fn answer_at(shared: &Shared, target: &Peer, addr: SocketAddr) -> Option<Box<dyn Io>> {
     match Connection::open_peer(addr, shared, target).await {
         Ok(mut check) => check.close().await,
         Err(e) => {
@@ -118,7 +126,7 @@ async fn answer_at(shared: &Shared, target: &Peer, addr: SocketAddr) -> Option<T
     match TcpStream::connect(addr).await {
         Ok(tcp) => {
             let _ = tcp.set_nodelay(true);
-            Some(tcp)
+            Some(Box::new(tcp))
         }
         Err(e) => {
             debug!("could not connect to {addr} again: {e}");

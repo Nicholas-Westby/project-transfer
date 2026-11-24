@@ -20,6 +20,7 @@
 06-finished
 07-confirm-delete
 08-confirm-run
+08x
 09-computers
 09b-computers-through
 0a1b2c3d
@@ -32,19 +33,24 @@
 0o755
 0o777
 0u32
+0u64
 0u8
 0x
 0x0800
+0x1
+0x100
 0x16
 0x161a1f
 0x1a
 0x1c232b
 0x1f
 0x1f242b
+0x2
 0x2e8b57
 0x2f
 0x2f6fb2
 0x4a
+0x4i32
 0x5d
 0x5fc48c
 0x6b
@@ -98,6 +104,7 @@
 16m-run-asks-inputs-light
 16n-run-changed-while-open
 16u32
+16u8
 16x16
 17-confirm-send-everything
 18-activity-open
@@ -152,6 +159,7 @@ abc
 abcd
 able
 abort
+aborting
 about
 above
 abs
@@ -190,10 +198,12 @@ adds
 adj
 adjective
 adjectives
+admit
 adopt
 adopted
 advance
 advertise
+af
 after
 afterwards
 again
@@ -212,6 +222,7 @@ algs
 alias
 align
 align2
+aligned
 alike
 alive
 all
@@ -379,6 +390,7 @@ back
 backdrop
 backend
 background
+backs
 backslash
 backslashes
 backticked
@@ -426,6 +438,7 @@ belongs
 below
 beside
 besides
+best
 beta
 between
 beyond
@@ -491,6 +504,7 @@ broad
 broken-pipe
 brought
 browse
+bsd
 budget
 buf
 buffer
@@ -547,6 +561,7 @@ cancelling
 cancels
 candidate
 cannot
+canonical
 canonicalize
 cant
 cap
@@ -609,6 +624,7 @@ characters
 charge
 chars
 cheap
+cheapest
 check
 checkbox
 checked
@@ -670,6 +686,7 @@ clutter
 cmd
 cmds
 cmp
+cnt
 coarsely
 code
 code-page
@@ -779,6 +796,7 @@ contacted
 contain
 container
 container's
+containerenv
 containers
 contains
 content
@@ -842,10 +860,12 @@ creation
 crimson
 crisp
 crlf
+cross
 crosses
 crypto
 cst
 csv
+ctl
 ctx
 cur
 curl
@@ -947,6 +967,7 @@ designer
 desired
 desk
 desktop
+desktop's
 desktops
 dest
 destination
@@ -960,6 +981,7 @@ dev-dependencies
 developing
 development
 device
+dg
 dh
 dial
 dialled
@@ -994,6 +1016,7 @@ directories
 directory
 dirname
 dirs
+disable
 disabled
 disables
 discards
@@ -1024,6 +1047,7 @@ do
 dock
 docker
 docker's
+dockerenv
 docks
 docs
 doctype
@@ -1034,6 +1058,7 @@ does
 doesn
 doesn't
 dolphin
+domain
 don't
 done
 dot
@@ -1042,6 +1067,7 @@ dots
 double
 double-clicking
 doubled
+doubling
 down
 downcast
 downgrade
@@ -1071,12 +1097,15 @@ ds
 dss
 dst
 dtd
+dual-stack
 due
+dump
 duplex
 duplicating
 duration
 durations
 during
+dw
 dx
 dy
 dyn
@@ -1154,6 +1183,7 @@ eol
 epaint
 ephemeral
 epoch
+eprintln
 eq
 equal
 equals
@@ -1171,6 +1201,7 @@ escapes
 estimate
 estimates
 etc
+eth0
 euclid
 ev
 even
@@ -1181,6 +1212,8 @@ every
 everyone
 everything
 everywhere
+evicted
+evictee
 evil
 ex
 exact
@@ -1276,6 +1309,7 @@ few
 ff
 ff63
 fffd
+ffff
 ffi
 fg
 fi
@@ -1363,6 +1397,7 @@ formed
 forms
 forward
 forwarded
+forwarders
 fot
 foto
 fotos
@@ -1385,6 +1420,8 @@ free
 freely
 frees
 fresh
+friend
+friends
 from
 front
 fs
@@ -1408,6 +1445,7 @@ garden-planner
 garden-planner-for-the-community-allotment-beds
 garden-planner-web-application-frontend-next
 gate
+gateway
 gave
 gb
 gcc
@@ -1465,8 +1503,12 @@ growing
 grows
 guard
 guards
+guest
+guest's
+guests
 gui
 guide
+gw
 gz
 h
 h1
@@ -1474,6 +1516,7 @@ h2
 had
 hairlines
 half
+half-minute
 half-way
 half-width
 half-written
@@ -1481,12 +1524,14 @@ halfway
 halfwidth
 hand
 hand-built
+handed
 handing
 handle
 handled
 handler
 handlers
 handles
+handover
 hands
 handshake
 hangs
@@ -1556,6 +1601,7 @@ home-root
 homes
 hook
 hooks
+hop
 horizontal
 host
 host's
@@ -1574,6 +1620,7 @@ huge
 human-readable
 humble
 hung
+hurries
 hyperlink
 hyphen
 hyphenated
@@ -1603,6 +1650,8 @@ idle
 ids
 if
 if-addrs
+iface
+ifscope
 ignorable
 ignore
 ignored
@@ -1639,6 +1688,7 @@ indexed
 indices
 indirect
 individual
+inet
 inferred
 infinity
 info
@@ -1672,6 +1722,8 @@ instances
 instant
 instead
 instruction
+insufficient
+int
 integers
 inter
 inter-regular
@@ -1680,6 +1732,7 @@ interactive
 interface
 interfaces
 intermediates
+internal
 interpreter
 interrupted
 intersects
@@ -1690,8 +1743,11 @@ invoke
 involved
 io
 ip
+ipforwardrow
+ipforwardtable
 ips
 ir
+irtt
 is
 isize
 isn't
@@ -1732,6 +1788,8 @@ kb
 kde
 keen
 keep
+keepalive
+keeper
 keeping
 keeps
 kept
@@ -1793,6 +1851,7 @@ lays
 lc
 lead
 leading
+leads
 learn
 learned
 learns
@@ -1833,6 +1892,7 @@ likelier
 likeliest
 likely
 likewise
+lima
 limit
 limitation
 limited
@@ -1858,6 +1918,7 @@ list's
 listed
 listen
 listener
+listeners
 listening
 listens
 listing
@@ -1895,6 +1956,7 @@ lookalike
 looked
 looking
 looks
+lookup
 loop
 loopback
 loopback's
@@ -1916,6 +1978,7 @@ ls
 ls-files
 lsregister
 lucky
+ly
 lynx
 m
 m's
@@ -1935,6 +1998,7 @@ makes
 malformed
 man
 manage
+management
 manager
 manifest
 manifests
@@ -1947,6 +2011,7 @@ mark
 marked
 marker
 marmot
+mask
 match
 matched
 matcher
@@ -1964,6 +2029,7 @@ me
 meadow
 mean
 meaning
+meaningless
 means
 meant
 meanwhile
@@ -1997,6 +2063,8 @@ meta
 metadata
 method
 methods
+metric
+metric1
 microsoft
 mid
 mid-file
@@ -2025,6 +2093,8 @@ mirrors
 mislead
 mismatched
 misread
+miss
+misses
 missing
 misspelt
 mit
@@ -2063,9 +2133,11 @@ moving
 mpsc
 ms
 msg
+msghdr
 mtime
 mtimes
 mtm
+mtu
 much
 multi
 multi-line
@@ -2073,6 +2145,7 @@ multicast
 multiline
 multiple
 must
+mustn't
 mut
 mutable
 muted
@@ -2116,6 +2189,7 @@ neighbour
 neither
 nested
 net
+netmask
 network
 networking
 networks
@@ -2151,6 +2225,7 @@ noise
 non
 non-loopback
 non-zero
+nonblocking
 nonce
 nonces
 none
@@ -2175,6 +2250,7 @@ nothing
 notice
 noticed
 notices
+noticing
 notified
 notify
 notmatch
@@ -2255,9 +2331,11 @@ options
 opts
 or
 orchard
+ord
 order
 ordering
 orders
+ordinary
 org
 original
 originals
@@ -2286,6 +2364,7 @@ overlaps
 overridden
 oversize
 oversized
+overtake
 overwrite
 overwrites
 overwriting
@@ -2305,6 +2384,7 @@ package
 packages
 packet
 pad
+padded
 padding
 painted
 painter
@@ -2330,6 +2410,12 @@ parallel
 params
 parent
 parents
+park
+parked
+parker
+parkers
+parking
+parks
 parrot
 parse
 parsed
@@ -2407,6 +2493,7 @@ piece
 pieces
 pin
 ping
+pings
 pinned
 pipe
 piped
@@ -2420,6 +2507,7 @@ pki
 pkill
 place
 placeholder
+places
 plain
 plainer
 plan
@@ -2430,6 +2518,7 @@ plant-data
 plants
 platform
 platform's
+platforms
 player1
 plays
 plist
@@ -2457,6 +2546,7 @@ policy
 poll
 polls
 polygon
+pool
 pop
 pop-location
 popup
@@ -2508,6 +2598,8 @@ private-network
 prn
 pro
 probe
+probed
+probes
 problem
 problems
 proc
@@ -2561,6 +2653,7 @@ pts
 pub
 public
 publish
+published
 puffin
 pull
 pullable
@@ -2648,6 +2741,7 @@ reads
 ready
 real
 realistic
+really
 reaped
 reason
 reasons
@@ -2737,13 +2831,14 @@ renamed
 renames
 render
 renders
+reorder
 repaint
 repainting
 repairing
 repairs
+repark
 repeat
 repeated
-repeatedly
 repeats
 replace
 replaced
@@ -2805,10 +2900,12 @@ results
 resynchronised
 retain
 retained
+retry
 return
 returned
 returning
 returns
+reuse
 reuseaddr
 reused
 reusing
@@ -2854,7 +2951,6 @@ room
 root
 root's
 root-owned
-rootless
 roots
 rotation
 rougher
@@ -2862,16 +2958,22 @@ round
 rounded
 rounds
 route
+route's
 route-blue
 router
 routes
+routing
 row
 row's
 rows
+rposition
 rs
 rsms
 rsplit
 rt
+rta
+rtf
+rtm
 rule
 rules
 run
@@ -2895,6 +2997,8 @@ rx2
 rxa
 rxb
 s
+s2
+sa
 safe
 safely
 safety
@@ -2925,6 +3029,7 @@ scans
 scheme
 schemes
 scope
+scoped
 scraps
 scratch
 screen
@@ -2968,6 +3073,7 @@ sees
 segment
 segments
 sel
+seldom
 select
 selectable
 selected
@@ -2978,6 +3084,7 @@ selects
 self
 self-signed
 sell
+selves
 semaphore
 semi
 semibold
@@ -3009,6 +3116,7 @@ service
 services
 session
 session's
+sessions
 set
 sets
 setting
@@ -3067,16 +3175,19 @@ side-by-side
 sides
 sideways
 sight
+sightings
 sigkill
 sign
 signal
 signalling
+signals
 signature
 signed
 signing
 signs
 signum
 sil
+silence
 silent
 silently
 silver
@@ -3108,6 +3219,7 @@ slice
 slices
 slip
 slot
+slots
 slow
 slows
 sm
@@ -3118,7 +3230,10 @@ snake
 snapshot
 snowy
 so
+sock
+sockaddr
 socket
+socket2
 software
 solar
 sold
@@ -3146,6 +3261,7 @@ spanning
 sparrow
 spawn
 spawned
+speaks
 spec
 special
 specific
@@ -3163,6 +3279,7 @@ spinning
 splat
 split
 splits
+spoken
 spot
 spotting
 spread
@@ -3202,6 +3319,7 @@ states
 static
 status
 stay
+stayed
 stays
 std
 stderr
@@ -3228,6 +3346,7 @@ storing
 str
 straight
 stranger
+stranger's
 strangers
 stray
 stream
@@ -3303,6 +3422,7 @@ syncing
 syncs
 syncthing
 sys
+sysctl
 system
 system's
 system-configuration-sys
@@ -3378,11 +3498,13 @@ theme
 themselves
 then
 there
+there's
 these
 they
 thief
 thing
 things
+third
 this
 thiserror
 those
@@ -3392,6 +3514,7 @@ threading
 threads
 three
 through
+throughout
 thumbs
 tick
 ticked
@@ -3408,6 +3531,7 @@ time
 time-only
 timed
 timeout
+timer's
 times
 timestamp
 timing
@@ -3451,6 +3575,7 @@ touches
 toward
 towards
 tower
+trace
 tracing
 tracing-appender
 tracing-subscriber
@@ -3483,6 +3608,7 @@ trimming
 trio
 trip
 trips
+trouble
 true
 truncate
 trust
@@ -3491,6 +3617,7 @@ trusts
 try
 trying
 ttf
+tun0
 tuple
 turn
 turned
@@ -3516,6 +3643,7 @@ u128
 u16
 u32
 u64
+u64s
 u8
 ubuntu
 udp
@@ -3564,7 +3692,9 @@ unpair
 unpaired
 unpairing
 unpairs
+unparked
 unpin
+unpublished
 unreachability
 unreachable
 unreached
@@ -3585,6 +3715,7 @@ until
 untouched
 untracked
 untrackedword
+untried
 unusable
 unwind
 unwrap
@@ -3673,6 +3804,7 @@ vulkan
 w
 w's
 wait
+waiters
 waiting
 waits
 walk
@@ -3739,6 +3871,7 @@ widget
 widgets
 width
 widths
+wifi
 wildcards
 will
 willing
@@ -3753,6 +3886,7 @@ winit's
 winresource
 wins
 wire
+wired
 with
 withdraw
 withdrawing
@@ -3760,6 +3894,7 @@ withdraws
 within
 without
 witty
+wlan0
 wm
 wombat
 won't

@@ -1,8 +1,10 @@
+0.0.0.0
 10.0.0.1
 10.0.0.2
 10.0.0.5
 10.0.0.7
 10.0.0.9
+10.0.2.15
 10.0.2.2
 10.1.2.3
 10.20.30.1
@@ -10,7 +12,6 @@
 10.20.30.42
 11.0.0.1
 127.0.0.1
-169.254.1.2
 169.254.7.7
 172.15.0.1
 172.16.0.1
@@ -18,6 +19,7 @@
 172.17.0.2
 172.31.255.254
 172.32.0.1
+192.168.1.1
 192.168.1.20
 192.168.1.30
 192.168.1.4
@@ -31,6 +33,7 @@
 2001:db8:0:0:0:0:0:1
 8.8.8.8
 ::1
+::ffff:192
 aB3xQ9zK
 AbortHandle
 aBxQzK
@@ -75,6 +78,7 @@ BufRead
 BufReader
 BufWriter
 BumpVersion
+CalledBack
 CancellationToken
 CancelTransfer
 cargoBin
@@ -143,6 +147,11 @@ DnType
 DockItem
 DTDs
 DuplexStream
+dwForwardDest
+dwForwardMask
+dwForwardMetric1
+dwForwardNextHop
+dwNumEntries
 EditCommand
 EditSharedCommand
 endActivity
@@ -159,6 +168,7 @@ FakeBackend
 fc00::
 fc00::1
 fd00::5
+fd00::7
 fd12:3456::1
 fdb3:6408:73da:0:10ca:fc9e:86f1:b94d
 fe80::
@@ -189,15 +199,18 @@ FontId
 ForegroundColor
 GardenPlanner-web
 GetFile
+GetIpForwardTable
 GitignoreBuilder
 HandshakeSignatureValid
 HashMap
 HashSet
 hooksPath
+HostSearch
 IcoEncoder
 IcoFrame
 IdleDisplaySleepDisabled
 IdleSystemSleepDisabled
+IfKind
 IgnoreSpec
 ImageFormat
 IndexedRandom
@@ -211,6 +224,7 @@ InvalidInput
 Invoke-WebRequest
 iOS
 IpAddr
+IpHelper
 IPv4
 Ipv4Addr
 IPv6
@@ -223,6 +237,7 @@ JetBrainsMono
 JetBrainsMono-Regular
 JobObjects
 JoinHandle
+JoinSet
 kCFStringNormalizationFormC
 KeepOpen
 keyEquivalent
@@ -252,7 +267,9 @@ MouseWheelUnit
 MutexGuard
 NameProblem
 NativeOptions
+NATs
 NetEvent
+NetworkManagement
 NewProject
 NodeT
 NoKnownAddress
@@ -308,6 +325,7 @@ PairState
 ParentDir
 PartError
 PartialEq
+PartialOrd
 PathBuf
 PCs
 PeerFolder
@@ -347,6 +365,7 @@ RawInput
 ReadFile
 ReadSomethingNew
 RectShape
+RefCnt
 RemoteFolder
 RemoteProject
 RemoveDir
@@ -427,7 +446,6 @@ SystemTime
 TargetPath
 TCFType
 TcpListener
-TcpSocket
 TcpStream
 TempDir
 TerminateJobObject
@@ -473,6 +491,7 @@ WidgetInfo
 WidgetText
 WidgetType
 WindowsResource
+WinSock
 WorkerGuard
 WorkingDirectory
 WorldPeeps

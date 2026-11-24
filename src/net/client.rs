@@ -2,7 +2,7 @@
 //! passed along by a paired computer.
 
 use super::Shared;
-use super::handshake::{Via, handshake};
+use super::handshake::{Route, Via, handshake};
 use crate::address::is_local;
 use crate::model::{InstanceId, Os, Peer};
 use crate::protocol::{Request, Response, read_msg, write_msg};
@@ -34,17 +34,17 @@ impl std::fmt::Display for NotThePairedComputer {
 impl std::error::Error for NotThePairedComputer {}
 
 impl NotThePairedComputer {
-    /// Another computer answers where `expected` was reached: at `addr`, or
-    /// through the paired computer named `relay`.
-    pub(super) fn instead_of(
-        expected: &Peer,
-        addr: SocketAddr,
-        relay: Option<&str>,
-    ) -> NotThePairedComputer {
+    /// Another computer answers where `expected` was reached by `route`.
+    pub(super) fn instead_of(expected: &Peer, route: &Route<'_>) -> NotThePairedComputer {
         let name = &expected.name;
-        let gone = match relay {
-            None => format!("{name} isn't at {addr} any more"),
-            Some(relay) => format!("{name} isn't reachable through {relay} any more"),
+        let gone = match route {
+            Route::Direct(addr) => format!("{name} isn't at {addr} any more"),
+            Route::Relayed(relay, _) => {
+                format!("{name} isn't reachable through {} any more", relay.name)
+            }
+            Route::CalledBack { .. } => {
+                format!("{name} isn't reachable through the connection it keeps open here any more")
+            }
         };
         NotThePairedComputer(format!(
             "{gone}: another computer answers there. If Project Transfer was set up again on \
@@ -63,10 +63,13 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send + Sync> Io for T {}
 
 pub struct Connection {
     pub(super) stream: Box<dyn Io>,
-    /// The address dialled, which is the relay's when `via` is set.
+    /// The address dialled, which is the relay's when `via` is set, and the
+    /// one the call came from when `called_back`.
     pub(super) addr: SocketAddr,
     /// The paired computer that passed this connection along.
     pub(super) via: Option<InstanceId>,
+    /// Made through a connection the other computer keeps open here.
+    pub(super) called_back: bool,
     pub(super) peer_id: InstanceId,
     pub(super) peer_name: String,
     pub(super) peer_fingerprint: String,
@@ -106,7 +109,7 @@ impl Connection {
             })?
             .with_context(|| format!("Could not connect to {addr}"))?;
         let _ = tcp.set_nodelay(true);
-        handshake(tcp, addr, shared, None, expected).await
+        handshake(tcp, Route::Direct(addr), shared, expected).await
     }
 
     /// Asks `relay`, a paired computer, to pass a connection along to `to`,
@@ -153,7 +156,8 @@ impl Connection {
             id: relay.peer_id,
             name: &relay_name,
         };
-        handshake(relay.stream, relay.addr, shared, Some(via), expected).await
+        let route = Route::Relayed(via, relay.addr);
+        handshake(relay.stream, route, shared, expected).await
     }
 
     /// Opens a connection to a paired computer, failing unless whoever answers
@@ -169,7 +173,8 @@ impl Connection {
                 "{} answered at {addr} instead of {}",
                 conn.peer_name, expected.name
             );
-            return Err(NotThePairedComputer::instead_of(expected, addr, None).into());
+            let wrong = NotThePairedComputer::instead_of(expected, &Route::Direct(addr));
+            return Err(wrong.into());
         }
         Ok(conn)
     }
@@ -181,26 +186,36 @@ impl Connection {
         shared: &Shared,
         expected: &Peer,
     ) -> anyhow::Result<Connection> {
-        let relay_name = relay.peer_name.clone();
+        let (relay_id, relay_name) = (relay.peer_id, relay.peer_name.clone());
         let conn = Connection::pass_along(relay, expected.id, shared, Some(expected)).await?;
         if !conn.is(expected) {
             debug!(
                 "{} answered through {relay_name} instead of {}",
                 conn.peer_name, expected.name
             );
-            let wrong = NotThePairedComputer::instead_of(expected, conn.addr, Some(&relay_name));
-            return Err(wrong.into());
+            let via = Via {
+                id: relay_id,
+                name: &relay_name,
+            };
+            let route = Route::Relayed(via, conn.addr);
+            return Err(NotThePairedComputer::instead_of(expected, &route).into());
         }
         Ok(conn)
     }
 
-    fn is(&self, expected: &Peer) -> bool {
+    pub(super) fn is(&self, expected: &Peer) -> bool {
         self.peer_id == expected.id && self.peer_fingerprint == expected.fingerprint
     }
 
     /// The paired computer that passed this connection along, if any.
     pub fn via(&self) -> Option<InstanceId> {
         self.via
+    }
+
+    /// Where this computer dialled the other one itself, which is worth
+    /// trying again; never a relay's address or a parked connection's.
+    pub fn dialled(&self) -> Option<SocketAddr> {
+        (self.via.is_none() && !self.called_back).then_some(self.addr)
     }
 
     pub fn peer_fingerprint(&self) -> &str {

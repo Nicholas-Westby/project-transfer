@@ -39,7 +39,8 @@ impl Refusal {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Need {
-    /// Hello and pairing: allowed for anyone who completed the handshake.
+    /// Hello, pairing and parking: allowed for anyone who completed the
+    /// handshake.
     Nothing,
     Paired,
     PullOrPush,
@@ -50,9 +51,13 @@ pub enum Need {
 pub fn need(req: &Request) -> Need {
     use Request as R;
     match req {
-        R::Hello { .. } | R::PairCommit { .. } | R::PairReveal { .. } | R::PairFinal { .. } => {
-            Need::Nothing
-        }
+        // A computer behind NAT parks before it pairs, so that the one it
+        // runs on can list it and start pairing too.
+        R::Hello { .. }
+        | R::PairCommit { .. }
+        | R::PairReveal { .. }
+        | R::PairFinal { .. }
+        | R::Park => Need::Nothing,
         // The relay itself checks that it is paired with the target too.
         R::Status | R::Relay { .. } => Need::Paired,
         // A push preview reads the receiver's project and manifest, and

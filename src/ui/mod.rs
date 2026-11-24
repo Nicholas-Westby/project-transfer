@@ -53,6 +53,9 @@ use std::sync::Arc;
 pub trait Backend: Send + Sync {
     fn snapshot(&self) -> UiState;
     fn act(&self, a: Action);
+    /// Whether the Computers dialog is open, told every frame; the app looks
+    /// for computers more often while it is.
+    fn looking(&self, _open: bool) {}
 }
 
 impl Backend for AppCore {
@@ -63,6 +66,10 @@ impl Backend for AppCore {
 
     fn act(&self, a: Action) {
         AppCore::act(self, a);
+    }
+
+    fn looking(&self, open: bool) {
+        AppCore::looking(self, open);
     }
 }
 
@@ -220,8 +227,10 @@ impl App {
         if self.view.sheet == Sheet::None {
             self.view.my_addresses = None;
         } else if self.view.my_addresses.is_none() {
-            self.view.my_addresses = Some(crate::address::this_computer(s.port));
+            self.view.my_addresses = Some(crate::address::this_computer(s.port, s.ipv6));
         }
+        let looking = matches!(self.view.sheet, Sheet::Computers | Sheet::PairSetup { .. });
+        self.backend.looking(looking);
         match self.view.sheet.clone() {
             Sheet::None => {}
             Sheet::NewProject { name, folder } => self.new_project_sheet(ui, name, folder),
@@ -251,8 +260,15 @@ impl eframe::App for App {
 }
 
 /// "Other computers can add this one at `192.168.1.20:47820`." for Settings
-/// and the Computers sheet; draw it with `preview_view::ticks`.
-pub(crate) fn reach_text(addresses: &Option<Vec<String>>, port: u16) -> String {
+/// and the Computers sheet; draw it with `preview_view::ticks`. A container's
+/// addresses work only inside it, so it gets no list.
+pub(crate) fn reach_text(addresses: &Option<Vec<String>>, port: u16, in_container: bool) -> String {
+    if in_container {
+        return "This copy runs in a container, so other computers can't add it by address. \
+                The computer the container runs on finds it by itself, and computers paired \
+                with that one reach it through it."
+            .to_string();
+    }
     match addresses.as_deref() {
         Some([]) | None => format!(
             "This computer listens on port {port}, but no local network address was found. \

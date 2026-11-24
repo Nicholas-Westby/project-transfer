@@ -132,8 +132,9 @@ pub async fn pair_finish(
         fingerprint: conn.peer_fingerprint.clone(),
         allows: started.offered,
         granted,
-        // A relay's address would reach the relay, never this peer.
-        last_address: conn.via.is_none().then_some(conn.addr),
+        // A relay's address would reach the relay, never this peer, and one
+        // that called back from behind NAT can't be dialled.
+        last_address: conn.dialled(),
         via: conn.via,
     };
     remember(shared, peer.clone())

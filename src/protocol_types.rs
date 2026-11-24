@@ -1,5 +1,6 @@
 //! What some answers carry: a folder as the answering computer sees it, and
-//! the projects and computers it tells about.
+//! the projects and computers it tells about. And the signals on a parked
+//! connection.
 
 use crate::manifest::Manifest;
 use crate::model::{Description, FolderId, InstanceId, Os, ProjectId};
@@ -56,4 +57,18 @@ pub struct RemoteFolder {
     /// `path` with `~` for the answering computer's home, for display.
     #[serde(default)]
     pub shown: Option<String>,
+}
+
+/// What travels over a parked connection once the host keeps it. Only the
+/// host starts an exchange and the guest answers each one, so nothing the
+/// guest sends can cross the start of a call back.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Parked {
+    /// From the host, to check that the guest is still there.
+    Ping,
+    /// From the host: once the guest answers, the host starts a TLS session
+    /// inside this one, as the client.
+    Call,
+    /// The guest's answer to either.
+    Here,
 }

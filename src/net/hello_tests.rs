@@ -1,7 +1,7 @@
 //! What a hello tells this computer: which version the caller runs, and how
 //! it can be called back, at its own address or through a relay.
 
-use super::server::{PairSlot, session};
+use super::server::{Side, session};
 use super::test_support::{addr, shared};
 use super::{NetEvent, Shared};
 use crate::identity::{commitment, hex, nonce};
@@ -14,9 +14,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 fn answer(s: &Shared, remote: &str) -> DuplexStream {
     let (client, mut server) = tokio::io::duplex(64 * 1024);
     let (s, remote) = (s.clone(), addr(remote));
-    tokio::spawn(
-        async move { session(&s, &PairSlot::new(), &mut server, "ff".into(), remote).await },
-    );
+    tokio::spawn(async move { session(&s, Side::Direct, &mut server, "ff".into(), remote).await });
     client
 }
 

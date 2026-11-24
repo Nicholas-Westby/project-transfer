@@ -57,6 +57,7 @@ fn all_requests() -> Vec<(Request, Need)> {
         ),
         (R::PairReveal { nonce: "00".into() }, Need::Nothing),
         (R::PairFinal { confirmed: true }, Need::Nothing),
+        (R::Park, Need::Nothing),
         (R::Status, Need::Paired),
         (R::Relay { to: u() }, Need::Paired),
         (R::ProjectInfo { project: u() }, Need::PullOrPush),

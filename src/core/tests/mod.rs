@@ -1,4 +1,5 @@
 use super::*;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::Path;
 
 mod found;
@@ -25,6 +26,7 @@ pub(super) fn opts(dir: &Path) -> StartOptions {
         bind_ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
         preferred_port: 0,
         home: Some(dir.join("user")),
+        hosts: HostSearch::Off,
     }
 }
 

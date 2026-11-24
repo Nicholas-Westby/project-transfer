@@ -2,7 +2,7 @@
 //! what a well-behaved relay never lets happen still has to be caught here.
 
 use super::client::Connection;
-use super::server::{PairSlot, session};
+use super::server::{Side, session};
 use super::test_support::{addr, laptop, listen_as, shared};
 use super::{NotThePairedComputer, Shared, tls};
 use crate::model::{InstanceId, Peer};
@@ -18,6 +18,7 @@ fn relay_over(stream: DuplexStream) -> Connection {
         stream: Box::new(stream),
         addr: addr("10.20.30.1:47820"),
         via: None,
+        called_back: false,
         peer_id: uuid::Uuid::new_v4(),
         peer_name: "Studio".into(),
         peer_fingerprint: "ab".repeat(32),
@@ -46,7 +47,7 @@ fn answer_as(who: Shared, stream: DuplexStream) {
         let mut tls = acceptor.accept(stream).await.unwrap();
         let fingerprint = tls::peer_fingerprint(tls.get_ref().1.peer_certificates()).unwrap();
         let from = addr("10.20.30.1:50000");
-        let _ = session(&who, &PairSlot::new(), &mut tls, fingerprint, from).await;
+        let _ = session(&who, Side::Direct, &mut tls, fingerprint, from).await;
     });
 }
 

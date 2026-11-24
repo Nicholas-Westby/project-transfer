@@ -7,6 +7,8 @@ pub mod commands;
 pub mod core;
 pub mod discovery;
 pub mod dock;
+pub mod gateway;
+pub mod hosts;
 pub mod identity;
 pub mod ignore_rules;
 pub mod logging;

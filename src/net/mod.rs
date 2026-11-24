@@ -10,12 +10,15 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
+mod call_back;
 mod client;
 mod gate;
 mod handlers;
 mod handshake;
 mod pair_client;
 mod pair_server;
+mod park;
+mod parker;
 mod peek;
 mod relay;
 mod routes;
@@ -26,6 +29,10 @@ mod tls;
 #[cfg(test)]
 mod hello_tests;
 #[cfg(test)]
+mod park_tests;
+#[cfg(test)]
+mod parked_tests;
+#[cfg(test)]
 mod test_support;
 #[cfg(test)]
 mod through_tests;
@@ -33,6 +40,9 @@ mod through_tests;
 pub use client::{Connection, NotThePairedComputer};
 pub use gate::may_ask;
 pub use pair_client::{PairStarted, pair_finish, pair_start};
+pub use pair_server::PairSlot;
+pub use park::Parking;
+pub use parker::Parker;
 pub use peek::{FilePart, PartError};
 pub use server::serve;
 
@@ -48,13 +58,21 @@ pub struct Shared {
     pub store: Arc<Store>,
     pub identity: Arc<Identity>,
     pub events: tokio::sync::mpsc::UnboundedSender<NetEvent>,
-    /// Where this computer sees other instances right now, from discovery
-    /// and Add by address; passing a connection along tries these first.
+    /// Where this computer sees other instances right now, from discovery,
+    /// Add by address and the host search; empty for a computer seen only
+    /// through a connection it parks here. Passing a connection along tries
+    /// these first.
     /// Anyone on the network can announce any address, so the relay checks
     /// who answers before using one. Never holds a computer learned of
     /// through a relay, or this computer would offer to pass connections to
     /// one it can't reach itself.
     pub found: Arc<RwLock<HashMap<InstanceId, Vec<SocketAddr>>>>,
+    /// Connections computers behind NAT keep open here, so that this one
+    /// can call them back (`park`).
+    pub parked: Parking,
+    /// At most one pairing prompt waits for the user, whether the call came
+    /// in directly or through a connection parked on another computer.
+    pub pair_slot: PairSlot,
     /// This user's home folder, where folders from another computer's home
     /// land (see `transfer::home`). Tests give each instance its own.
     pub home: Option<std::path::PathBuf>,
@@ -95,6 +113,14 @@ pub enum NetEvent {
     /// A paired computer changed this computer's projects; the text says
     /// what, for the activity strip.
     ProjectsChanged(String),
+    /// A computer behind NAT keeps a connection open here (`park`), so this
+    /// one can call it back. Sent each time it parks one.
+    Parked {
+        id: InstanceId,
+        name: String,
+    },
+    /// It has kept none here for a while.
+    Unparked(InstanceId),
 }
 
 /// Adds or replaces the peer by id, saving before the in-memory list changes

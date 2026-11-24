@@ -2,7 +2,7 @@
 //! storing the pairing only once both users have confirmed.
 
 use super::gate::Refusal;
-use super::server::{PairSlot, UNPAIRED_MAX, refuse};
+use super::server::{UNPAIRED_MAX, refuse};
 use super::{NetEvent, Shared, remember};
 use crate::identity::{NONCE_LEN, commitment, hex, nonce, pairing_code, unhex};
 use crate::model::{InstanceId, Peer, Permissions};
@@ -22,6 +22,23 @@ const REVEAL_WAIT: Duration = Duration::from_secs(30);
 const PAIR_BUSY: &str = "Another pairing request is waiting for an answer.";
 pub(super) const BAD_REVEAL: &str =
     "The pairing check failed, so nothing was saved. Start pairing again.";
+
+/// At most one pairing prompt waits for the user across all connections,
+/// those that came in directly and those through a parked connection.
+#[derive(Clone)]
+pub struct PairSlot(Arc<tokio::sync::Semaphore>);
+
+impl PairSlot {
+    pub fn new() -> PairSlot {
+        PairSlot(Arc::new(tokio::sync::Semaphore::new(1)))
+    }
+}
+
+impl Default for PairSlot {
+    fn default() -> PairSlot {
+        PairSlot::new()
+    }
+}
 
 pub(super) struct Caller<'a> {
     pub id: InstanceId,

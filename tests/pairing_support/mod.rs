@@ -64,6 +64,8 @@ async fn start(answer: Option<Option<Permissions>>) -> Instance {
         identity: Arc::new(identity),
         events: tx,
         found: Default::default(),
+        parked: Default::default(),
+        pair_slot: Default::default(),
         home: None,
     };
     let codes = Arc::new(Mutex::new(Vec::new()));

@@ -1,5 +1,5 @@
 use crate::model::{Folder, FolderId, Peer, Permissions, Project, ProjectId};
-use crate::net::server::{PairSlot, session};
+use crate::net::server::{Side, session};
 use crate::net::test_support::{addr, shared};
 use crate::protocol::{MAX_PART, PROTOCOL_VERSION, Request, Response, read_msg, write_msg};
 use tokio::io::{AsyncReadExt, DuplexStream};
@@ -50,7 +50,7 @@ async fn desk(may_pull: bool) -> Desk {
     let (mut to, mut from) = tokio::io::duplex(4 * 1024 * 1024);
     tokio::spawn(async move {
         let caller = addr("127.0.0.1:1");
-        session(&s, &PairSlot::new(), &mut from, "ff".into(), caller).await
+        session(&s, Side::Direct, &mut from, "ff".into(), caller).await
     });
     let hello = Request::Hello {
         id: laptop,

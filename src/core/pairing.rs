@@ -270,6 +270,8 @@ impl Core {
                 self.sync_projects().await;
                 self.ui.info(text);
             }
+            NetEvent::Parked { id, name } => self.parked(id, Some(name)),
+            NetEvent::Unparked(id) => self.parked(id, None),
         }
     }
 }

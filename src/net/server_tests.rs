@@ -18,7 +18,7 @@ async fn first_message_must_be_hello() {
     let task = tokio::spawn(async move {
         session(
             &s,
-            &PairSlot::new(),
+            Side::Direct,
             &mut server,
             "ff".into(),
             addr("127.0.0.1:1"),
@@ -47,7 +47,7 @@ async fn other_protocol_version_is_refused() {
     let task = tokio::spawn(async move {
         session(
             &s,
-            &PairSlot::new(),
+            Side::Direct,
             &mut server,
             "ff".into(),
             addr("127.0.0.1:1"),
@@ -79,7 +79,7 @@ async fn refused_put_file_closes_the_connection() {
     let task = tokio::spawn(async move {
         session(
             &s,
-            &PairSlot::new(),
+            Side::Direct,
             &mut server,
             "ff".into(),
             addr("127.0.0.1:1"),
@@ -122,7 +122,7 @@ async fn unpaired_hello_over_64_kib_closes_the_connection() {
     let task = tokio::spawn(async move {
         session(
             &s,
-            &PairSlot::new(),
+            Side::Direct,
             &mut server,
             "ff".into(),
             addr("127.0.0.1:1"),
@@ -142,7 +142,7 @@ async fn unpaired_request_over_64_kib_closes_the_connection() {
     let task = tokio::spawn(async move {
         session(
             &s,
-            &PairSlot::new(),
+            Side::Direct,
             &mut server,
             "ff".into(),
             addr("127.0.0.1:1"),
@@ -185,7 +185,7 @@ async fn paired_peer_may_send_large_messages() {
     tokio::spawn(async move {
         session(
             &s,
-            &PairSlot::new(),
+            Side::Direct,
             &mut server,
             "ff".into(),
             addr("127.0.0.1:1"),
@@ -258,7 +258,7 @@ async fn a_refusal_is_worded_for_each_side() {
     tokio::spawn(async move {
         session(
             &s,
-            &PairSlot::new(),
+            Side::Direct,
             &mut server,
             "ff".into(),
             addr("127.0.0.1:1"),

@@ -1,8 +1,10 @@
 //! Accepts connections, checks who is calling, and dispatches requests.
 
+use super::client::Io;
 use super::gate::{self, Refusal};
 use super::handlers::{self, Ctx, SessionState};
 use super::pair_server::{self, After, Caller};
+use super::park::{self, Guest};
 use super::relay;
 use super::routes::{callback, refresh_address, refresh_via, relay_of};
 use super::status::{project_info, status};
@@ -27,7 +29,6 @@ pub(super) const UNPAIRED_MAX: u32 = 64 * 1024;
 
 pub async fn serve(shared: Shared, listener: tokio::net::TcpListener) -> anyhow::Result<()> {
     let acceptor = TlsAcceptor::from(Arc::new(tls::server_config(&shared.identity)?));
-    let pairing = PairSlot::new();
     loop {
         let (tcp, remote) = match listener.accept().await {
             Ok(x) => x,
@@ -38,13 +39,16 @@ pub async fn serve(shared: Shared, listener: tokio::net::TcpListener) -> anyhow:
                 continue;
             }
         };
+        // Listening on IPv6 too, IPv4 callers arrive as ::ffff:a.b.c.d.
+        let remote = SocketAddr::new(remote.ip().to_canonical(), remote.port());
         if !accept_source(remote) {
             warn!("dropped a connection from {remote}: not a private network address");
             continue;
         }
-        let (shared, acceptor, pairing) = (shared.clone(), acceptor.clone(), pairing.clone());
+        let _ = tcp.set_nodelay(true);
+        let (shared, acceptor) = (shared.clone(), acceptor.clone());
         tokio::spawn(async move {
-            match connection(&shared, &pairing, acceptor, tcp, remote).await {
+            match connection(&shared, acceptor, tcp, remote, Side::Direct).await {
                 Ok(()) => debug!("connection from {remote} closed"),
                 Err(e) => info!("connection from {remote} ended: {e:#}"),
             }
@@ -52,45 +56,51 @@ pub async fn serve(shared: Shared, listener: tokio::net::TcpListener) -> anyhow:
     }
 }
 
-/// At most one pairing prompt waits for the user across all connections.
-#[derive(Clone)]
-pub(super) struct PairSlot(pub(super) Arc<tokio::sync::Semaphore>);
-
-impl PairSlot {
-    pub(super) fn new() -> PairSlot {
-        PairSlot(Arc::new(tokio::sync::Semaphore::new(1)))
-    }
+/// How a session came to this computer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Side {
+    /// The caller dialled it.
+    Direct,
+    /// Through a connection this computer keeps parked on the caller, or on
+    /// a computer that passed the call along. Nothing parks inside it.
+    CalledBack,
 }
 
 fn accept_source(remote: SocketAddr) -> bool {
     is_local(remote.ip())
 }
 
-async fn connection(
+/// TLS as the server, then the session; keeps the connection parked after
+/// it when the caller asked for that.
+pub(super) async fn connection<IO: Io + 'static>(
     shared: &Shared,
-    pairing: &PairSlot,
     acceptor: TlsAcceptor,
-    tcp: tokio::net::TcpStream,
+    io: IO,
     remote: SocketAddr,
+    side: Side,
 ) -> anyhow::Result<()> {
-    let _ = tcp.set_nodelay(true);
-    let mut stream = timeout(HANDSHAKE_WAIT, acceptor.accept(tcp))
+    let mut stream = timeout(HANDSHAKE_WAIT, acceptor.accept(io))
         .await
         .context("the TLS handshake took longer than 10 seconds")?
         .context("the TLS handshake failed")?;
     let fingerprint = tls::peer_fingerprint(stream.get_ref().1.peer_certificates())?;
     debug!("secure connection from {remote}");
-    session(shared, pairing, &mut stream, fingerprint, remote).await
+    if let Some(guest) = session(shared, side, &mut stream, fingerprint, remote).await? {
+        let parked = shared.parked.clone();
+        parked.keep(shared, guest, remote, Box::new(stream)).await;
+    }
+    Ok(())
 }
 
 /// Everything after the handshake; generic so it can be tested without TLS.
+/// Returns who asked to park the connection, if anyone did.
 pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
     shared: &Shared,
-    pairing: &PairSlot,
+    side: Side,
     stream: &mut S,
     fingerprint: String,
     remote: SocketAddr,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<Option<Guest>> {
     let first: Request = timeout(HELLO_WAIT, read_msg_limited(stream, UNPAIRED_MAX))
         .await
         .context("no hello within 10 seconds")??;
@@ -104,14 +114,16 @@ pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
     } = first
     else {
         let reason = "Say hello first. Update Project Transfer on the other computer.";
-        return refuse(shared, stream, &remote.to_string(), &Refusal::same(reason)).await;
+        refuse(shared, stream, &remote.to_string(), &Refusal::same(reason)).await?;
+        return Ok(None);
     };
     if version != PROTOCOL_VERSION {
         let reason = format!(
             "These computers run different versions of Project Transfer (protocol {version} \
              and {PROTOCOL_VERSION}). Update both to the same version."
         );
-        return refuse(shared, stream, &name, &Refusal::same(reason)).await;
+        refuse(shared, stream, &name, &Refusal::same(reason)).await?;
+        return Ok(None);
     }
     // A known id with another certificate is someone else using that id.
     let changed = shared
@@ -121,9 +133,11 @@ pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
         .iter()
         .any(|p| p.id == id && p.fingerprint != fingerprint);
     if changed {
-        return refuse(shared, stream, &name, &Refusal::identity_changed()).await;
+        refuse(shared, stream, &name, &Refusal::identity_changed()).await?;
+        return Ok(None);
     }
     let callback = callback(remote, port, &addrs, &crate::address::own_ips());
+    let relayed = via.is_some();
     let via = relay_of(shared, id, via).await;
     refresh_address(shared, id, &fingerprint, callback).await;
     refresh_via(shared, id, &fingerprint, via).await;
@@ -152,7 +166,7 @@ pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
         };
         let req = match req {
             Ok(r) => r,
-            Err(e) if is_eof(&e) => return Ok(()),
+            Err(e) if is_eof(&e) => return Ok(None),
             Err(e) => return Err(e),
         };
         // Re-read per request so unpairing or a permission change applies at once.
@@ -168,7 +182,7 @@ pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
             refuse(shared, stream, &peer_name, &refusal).await?;
             if matches!(req, Request::PutFile { .. }) {
                 // Its raw bytes follow and would be misread as messages.
-                return Ok(());
+                return Ok(None);
             }
             continue;
         }
@@ -190,11 +204,17 @@ pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
                     via,
                 };
                 let after = pair_server::respond(
-                    shared, pairing, stream, who, commitment, requested, offered,
+                    shared,
+                    &shared.pair_slot,
+                    stream,
+                    who,
+                    commitment,
+                    requested,
+                    offered,
                 )
                 .await?;
                 if let After::Close = after {
-                    return Ok(());
+                    return Ok(None);
                 }
             }
             Request::PairReveal { .. } | Request::PairFinal { .. } => {
@@ -207,7 +227,22 @@ pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
             }
             Request::Relay { to } => {
                 let caller = peer.context("the gate let an unpaired peer through")?;
-                return relay::relay(shared, stream, &caller, to).await;
+                relay::relay(shared, stream, &caller, to).await?;
+                return Ok(None);
+            }
+            Request::Park => {
+                let guest = Guest {
+                    id,
+                    name: name.clone(),
+                    fingerprint: fingerprint.clone(),
+                    paired: peer.is_some(),
+                };
+                // Inside a call back, or passed along, the connection leads
+                // to another computer than the caller.
+                let direct = side == Side::Direct && !relayed && id != my_id;
+                if let Some(guest) = park::admit(shared, stream, guest, direct).await? {
+                    return Ok(Some(guest));
+                }
             }
             Request::ProjectInfo { project } => {
                 write_msg(stream, &project_info(shared, project, id).await).await?;

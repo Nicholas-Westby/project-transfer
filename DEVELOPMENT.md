@@ -27,6 +27,14 @@ port by itself, and the two find each other within a few seconds. Two copies
 with the same home never run side by side: the second brings the first one's
 window forward and closes.
 
+`tests/behind_nat.rs` runs a copy behind NAT and the copy on its host as two
+cores on one computer. The guest listens on IPv6 loopback only, so the host
+can reach it only through the connections the guest keeps parked there.
+Where there is no `::1`, those tests say they were skipped. To watch the
+real thing, run a copy in a container with no published port and one on the
+computer it runs on, both with `RUST_LOG=debug`: the guest logs each address
+it tries, and the host each connection the guest parks.
+
 `cargo xtask icon` redraws `assets/icon.png` and `assets/icon.ico`.
 `cargo xtask screenshot` redraws the README screenshot,
 `assets/images/project-transfer.webp`, from the UI tests' made-up computers

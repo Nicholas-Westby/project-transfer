@@ -1,7 +1,7 @@
 //! Two app cores on 127.0.0.1, driven only through actions, as the UI would.
 #![allow(dead_code)]
 
-use project_transfer::core::{Action, AppCore, StartOptions, UiState};
+use project_transfer::core::{Action, AppCore, HostSearch, StartOptions, UiState};
 use project_transfer::model::Permissions;
 use project_transfer::store::Store;
 use std::net::{IpAddr, Ipv4Addr};
@@ -26,6 +26,7 @@ pub fn start(dir: &Path) -> AppCore {
         // Not the real home: on Windows the temp folder is inside it, and
         // the other core would place this one's folders back on the originals.
         home: Some(dir.join("user")),
+        hosts: HostSearch::Off,
     };
     let core = AppCore::start_with(Store::open_at(dir.join("home")).unwrap(), None, opts).unwrap();
     core.act(Action::SetProjectsFolder(dir.join("Dev")));

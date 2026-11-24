@@ -74,6 +74,9 @@ impl App {
                             .small()
                             .color(Palette::of(ui.ctx()).muted()),
                     );
+                } else {
+                    // It parks connections here, from behind NAT.
+                    widgets::small_muted(ui, "connected from behind NAT");
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if widgets::primary(ui, "Pair").clicked() {
@@ -149,7 +152,7 @@ impl App {
     fn add_by_address(&mut self, ui: &mut Ui, s: &UiState) {
         let pal = Palette::of(ui.ctx());
         widgets::muted(ui, "Not listed? Add it by address");
-        let here = super::reach_text(&self.view.my_addresses, s.port);
+        let here = super::reach_text(&self.view.my_addresses, s.port, s.in_container);
         let text = format!("Type the address the other computer shows in its Settings. {here}");
         ui.add(egui::Label::new(super::preview_view::ticks(&text, pal.muted())).wrap());
         let mut send = false;

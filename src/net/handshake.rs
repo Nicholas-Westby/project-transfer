@@ -1,5 +1,6 @@
 //! TLS and the hello exchange on the calling side, the same for a direct
-//! connection and for one a paired computer passes along.
+//! connection, one a paired computer passes along, and a call back through a
+//! connection parked here.
 
 use super::client::{Connection, Io, NotThePairedComputer};
 use super::gate::IDENTITY_CHANGED_THERE;
@@ -24,22 +25,33 @@ pub(super) struct Via<'a> {
     pub name: &'a str,
 }
 
-/// TLS, then the hello exchange, over a TCP stream or over a relay's
-/// connection, so connections passed along are checked like direct ones.
-/// With `expected`, whoever answers must hold that paired computer's
-/// certificate before it hears anything about this one.
+/// How a connection reaches the other computer.
+pub(super) enum Route<'a> {
+    /// Dialled at this address.
+    Direct(SocketAddr),
+    /// Passed along by a paired computer, dialled at its address.
+    Relayed(Via<'a>, SocketAddr),
+    /// Through a connection the computer called `name` keeps open here,
+    /// which came from `from`; nothing can dial it there.
+    CalledBack { name: &'a str, from: SocketAddr },
+}
+
+/// TLS, then the hello exchange, over a TCP stream, a relay's connection or
+/// a parked one, so every way in is checked like a direct one. With
+/// `expected`, whoever answers must hold that paired computer's certificate
+/// before it hears anything about this one.
 pub(super) async fn handshake<IO: Io + 'static>(
     io: IO,
-    addr: SocketAddr,
+    route: Route<'_>,
     shared: &Shared,
-    via: Option<Via<'_>>,
     expected: Option<&Peer>,
 ) -> anyhow::Result<Connection> {
     // The relay's address would point at the relay, not at the computer that
     // failed to answer.
-    let place = match &via {
-        None => addr.to_string(),
-        Some(relay) => format!("the computer reached through {}", relay.name),
+    let place = match &route {
+        Route::Direct(addr) => addr.to_string(),
+        Route::Relayed(relay, _) => format!("the computer reached through {}", relay.name),
+        Route::CalledBack { name, .. } => name.to_string(),
     };
     let lead = upper_first(&place);
     let late = || {
@@ -62,9 +74,9 @@ pub(super) async fn handshake<IO: Io + 'static>(
         && p.fingerprint != peer_fingerprint
     {
         debug!("another computer than {} answered at {place}", p.name);
-        return Err(NotThePairedComputer::instead_of(p, addr, via.map(|r| r.name)).into());
+        return Err(NotThePairedComputer::instead_of(p, &route).into());
     }
-    let hello = hello(shared, via.as_ref().map(|r| r.id)).await;
+    let hello = hello(shared, &route).await;
     let reply = timeout_at(deadline, async {
         write_msg(&mut stream, &hello).await?;
         read_msg::<_, Response>(&mut stream).await
@@ -93,10 +105,16 @@ pub(super) async fn handshake<IO: Io + 'static>(
         return Err(NotThePairedComputer(why).into());
     }
     debug!("connected to {peer_name} ({peer_id}) at {place}");
+    let (addr, via, called_back) = match route {
+        Route::Direct(addr) => (addr, None, false),
+        Route::Relayed(relay, addr) => (addr, Some(relay.id), false),
+        Route::CalledBack { from, .. } => (from, None, true),
+    };
     Ok(Connection {
         stream: Box::new(stream),
         addr,
-        via: via.map(|relay| relay.id),
+        via,
+        called_back,
         peer_id,
         peer_name,
         peer_fingerprint,
@@ -105,10 +123,15 @@ pub(super) async fn handshake<IO: Io + 'static>(
     })
 }
 
-async fn hello(shared: &Shared, via: Option<InstanceId>) -> Request {
+async fn hello(shared: &Shared, route: &Route<'_>) -> Request {
     // Passed along, the call arrives from the relay's address, which can be
     // one of this computer's too; listed, it would be remembered as ours.
-    let addrs = if via.is_some() { Vec::new() } else { own_ips() };
+    // Called back, the other computer tells by them whether the address it
+    // reached this one at is this one's own, and so worth calling again.
+    let (addrs, via) = match route {
+        Route::Relayed(relay, _) => (Vec::new(), Some(relay.id)),
+        Route::Direct(_) | Route::CalledBack { .. } => (own_ips(), None),
+    };
     let s = shared.settings.read().await;
     Request::Hello {
         id: s.id,

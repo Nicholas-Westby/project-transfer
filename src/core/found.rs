@@ -1,6 +1,8 @@
-//! Other computers this one has found: on the network with mDNS, or added by
-//! address.
+//! Other computers this one has found: on the network with mDNS, added by
+//! address, at a host's usual address (`search`), or parking connections
+//! here (`net::park`).
 
+use super::sightings::Source;
 use super::{Core, lock};
 use crate::address::parse_address;
 use crate::discovery::{Discovered, Discovery, DiscoveryEvent};
@@ -11,9 +13,9 @@ use anyhow::{anyhow, bail};
 
 impl Core {
     /// mDNS is a convenience; without it "Add by address" still works.
-    pub(super) fn start_discovery(&self, name: &str, me: InstanceId, port: u16) {
+    pub(super) fn start_discovery(&self, name: &str, me: InstanceId, port: u16, ipv6: bool) {
         let (tx, rx) = std::sync::mpsc::channel();
-        match Discovery::start(me, name, port, tx) {
+        match Discovery::start(me, name, port, ipv6, tx) {
             Ok(d) => *lock(&self.discovery) = Some(d),
             Err(e) => {
                 self.ui.warn(format!(
@@ -23,43 +25,36 @@ impl Core {
                 return;
             }
         }
-        let core = self.clone();
+        // Ends when discovery stops and closes the channel.
+        let sight = self.sight.clone();
         std::thread::spawn(move || {
             while let Ok(ev) = rx.recv() {
-                core.discovery_event(ev);
+                sight.apply(Source::Network, ev);
             }
         });
     }
 
-    /// Runs on the discovery thread, outside the runtime, so it may wait for
-    /// the lock on `found`.
+    /// What mDNS sees. Outside the runtime only, as it waits for the lock on
+    /// `found`.
+    #[cfg(test)]
     pub(super) fn discovery_event(&self, ev: DiscoveryEvent) {
-        match &ev {
-            DiscoveryEvent::Found(d) => {
-                self.shared
-                    .found
-                    .blocking_write()
-                    .insert(d.id, d.addrs.clone());
-            }
-            DiscoveryEvent::Lost(id) => {
-                self.shared.found.blocking_write().remove(id);
-            }
-        }
-        self.ui.update(|s| match ev {
-            DiscoveryEvent::Found(d) => {
-                // mDNS resolves the same record repeatedly; log only news.
-                let known = s.discovered.iter().find(|x| x.id == d.id);
-                if known.is_none_or(|x| x.name != d.name || x.addrs != d.addrs) {
-                    tracing::info!("found {} ({}) at {:?}", d.name, d.id, d.addrs);
-                }
-                s.discovered.retain(|x| x.id != d.id);
-                s.discovered.push(d);
-            }
-            DiscoveryEvent::Lost(id) => {
-                tracing::info!("{id} left the network");
-                s.discovered.retain(|x| x.id != id);
-            }
-        });
+        self.sight.apply(Source::Network, ev);
+    }
+
+    /// A computer behind NAT parks connections here, or has kept none for a
+    /// while: listed while it does, so pairing can start from here too.
+    pub(super) fn parked(&self, id: InstanceId, name: Option<String>) {
+        let ev = match name {
+            Some(name) => DiscoveryEvent::Found(Discovered {
+                id,
+                name,
+                addrs: Vec::new(),
+                version: PROTOCOL_VERSION,
+                via: None,
+            }),
+            None => DiscoveryEvent::Lost(id),
+        };
+        let _ = self.sightings.send((Source::Parked, ev));
     }
 
     /// Lists the computers the paired `relay` says it can pass connections
@@ -116,16 +111,10 @@ impl Core {
         match result {
             Ok(d) => {
                 let text = format!("Found {} at {}.", d.name, d.addrs[0]);
-                self.shared
-                    .found
-                    .write()
-                    .await
-                    .insert(d.id, d.addrs.clone());
-                self.ui.update(|s| {
-                    s.address_error = None;
-                    s.discovered.retain(|x| x.id != d.id);
-                    s.discovered.push(d);
-                });
+                self.ui.update(|s| s.address_error = None);
+                let _ = self
+                    .sightings
+                    .send((Source::Network, DiscoveryEvent::Found(d)));
                 self.ui.info(text);
             }
             Err(e) => {

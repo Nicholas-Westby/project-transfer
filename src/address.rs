@@ -65,12 +65,21 @@ pub fn shareable(ips: impl IntoIterator<Item = IpAddr>, port: u16) -> Vec<String
 }
 
 /// This computer's addresses as `shareable` gives them; empty when the
-/// interfaces can't be read.
-pub fn this_computer(port: u16) -> Vec<String> {
+/// interfaces can't be read. IPv6 ones only when it listens on IPv6 too.
+pub fn this_computer(port: u16, ipv6: bool) -> Vec<String> {
     let ips = if_addrs::get_if_addrs()
         .map(|list| list.into_iter().map(|i| i.ip()).collect::<Vec<_>>())
         .unwrap_or_default();
-    shareable(ips, port)
+    shareable(ips.into_iter().filter(|ip| ipv6 || ip.is_ipv4()), port)
+}
+
+/// Whether this copy runs in a container, by the files Docker and Podman
+/// leave in one. Its addresses mean nothing outside the container.
+pub fn in_container() -> bool {
+    cfg!(target_os = "linux")
+        && ["/.dockerenv", "/run/.containerenv"]
+            .iter()
+            .any(|p| std::path::Path::new(p).exists())
 }
 
 /// Every local address of this computer, loopback included. A hello lists

@@ -3,7 +3,7 @@
 use crate::address::is_local;
 use crate::model::InstanceId;
 use anyhow::Context;
-use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
+use mdns_sd::{IfKind, ServiceDaemon, ServiceEvent, ServiceInfo};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::mpsc::Sender;
 
@@ -74,13 +74,21 @@ pub fn parse_txt(
 }
 
 impl Discovery {
+    /// Without `ipv6`, as when this computer listens on IPv4 alone, it
+    /// announces only its IPv4 addresses, which are the ones that answer.
     pub fn start(
         me: InstanceId,
         name: &str,
         port: u16,
+        ipv6: bool,
         events: Sender<DiscoveryEvent>,
     ) -> anyhow::Result<Discovery> {
         let daemon = ServiceDaemon::new().context("could not start mDNS")?;
+        if !ipv6 {
+            daemon
+                .disable_interface(IfKind::IPv6)
+                .context("could not leave IPv6 out of mDNS")?;
+        }
         let this = Discovery { daemon, me, port };
         this.register(name)?;
         let rx = this
@@ -243,8 +251,8 @@ mod tests {
         let (a, b) = (InstanceId::new_v4(), InstanceId::new_v4());
         let (txa, rxa) = mpsc::channel();
         let (txb, rxb) = mpsc::channel();
-        let da = Discovery::start(a, "Alpha", 4001, txa).unwrap();
-        let db = Discovery::start(b, "Beta", 4002, txb).unwrap();
+        let da = Discovery::start(a, "Alpha", 4001, true, txa).unwrap();
+        let db = Discovery::start(b, "Beta", 4002, true, txb).unwrap();
         let wait = |rx: &mpsc::Receiver<DiscoveryEvent>, want: InstanceId, port: u16| {
             let end = Instant::now() + Duration::from_secs(10);
             while let Some(left) = end.checked_duration_since(Instant::now()) {
@@ -273,8 +281,8 @@ mod tests {
         let (a, b) = (InstanceId::new_v4(), InstanceId::new_v4());
         let (txa, _rxa) = mpsc::channel();
         let (txb, rxb) = mpsc::channel();
-        let da = Discovery::start(a, "Before", 4011, txa).unwrap();
-        let db = Discovery::start(b, "Watcher", 4012, txb).unwrap();
+        let da = Discovery::start(a, "Before", 4011, true, txa).unwrap();
+        let db = Discovery::start(b, "Watcher", 4012, true, txb).unwrap();
         let wait_for = |name: &str| {
             let end = Instant::now() + Duration::from_secs(15);
             while let Some(left) = end.checked_duration_since(Instant::now()) {

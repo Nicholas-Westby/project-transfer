@@ -40,6 +40,8 @@ pub(super) fn shared(
         identity: Arc::new(identity),
         events: tx,
         found: Default::default(),
+        parked: Default::default(),
+        pair_slot: Default::default(),
         home: None,
     };
     (s, rx)
