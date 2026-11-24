@@ -216,6 +216,8 @@ alike
 alive
 all
 all-targets
+all-users
+all-zero
 alloc
 allocate
 allocating
@@ -284,6 +286,7 @@ append
 appender
 appl
 apple
+apple's
 application
 applications
 applied
@@ -294,6 +297,7 @@ applying
 appropriate
 apps
 april
+apt
 arc
 arch
 arch-pc-windows-msvc
@@ -306,6 +310,7 @@ areas
 aren't
 arg
 args
+argument
 arguments
 arising
 arm64
@@ -391,6 +396,7 @@ bar
 bare
 bars
 base
+bash
 basic
 basil
 batch
@@ -488,8 +494,10 @@ browse
 budget
 buf
 buffer
+buffer's
 build
 build-dependencies
+build-essential
 builder
 building
 builds
@@ -568,6 +576,7 @@ catalog
 catch
 catches
 catching
+categories
 caught
 cause
 cc
@@ -656,6 +665,7 @@ closed
 closer
 closes
 closing
+closure
 clutter
 cmd
 cmds
@@ -723,6 +733,7 @@ comparison
 compat
 compatibility
 compile
+compiler
 completed
 completes
 complex
@@ -766,6 +777,8 @@ const
 constraints
 contacted
 contain
+container
+container's
 containers
 contains
 content
@@ -857,7 +870,9 @@ danger
 dangerous
 daring
 dark
+darwin
 data
+database
 databases
 date
 dated
@@ -870,6 +885,7 @@ dead
 deadline
 deal
 dealings
+debian
 debug
 decide
 decided
@@ -903,6 +919,7 @@ deliberately
 delta
 deminiaturize
 denied
+dense
 dep
 depend
 dependencies
@@ -930,6 +947,7 @@ designer
 desired
 desk
 desktop
+desktops
 dest
 destination
 destination's
@@ -1000,9 +1018,13 @@ ditto
 div
 dm
 dn
+dnf
 dns
 do
 dock
+docker
+docker's
+docks
 docs
 doctype
 document
@@ -1039,6 +1061,7 @@ draws
 drew
 drive
 driven
+driver
 drop
 dropbox
 dropped
@@ -1059,8 +1082,10 @@ dy
 dyn
 dynamic
 e
+e0
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 e9
+e9j
 each
 eager
 earlier
@@ -1117,6 +1142,7 @@ entirely
 entity
 entries
 entry
+entry's
 enum
 enumerate
 env
@@ -1133,6 +1159,7 @@ equal
 equals
 equivalent
 er
+erange
 err
 error
 errors
@@ -1151,6 +1178,7 @@ event
 events
 ever
 every
+everyone
 everything
 everywhere
 evil
@@ -1238,6 +1266,7 @@ fc
 fd00
 features
 february
+fedora
 feed
 feff
 ferret
@@ -1279,6 +1308,7 @@ finished
 finishes
 firewall
 first
+fish
 fit
 fitness
 fits
@@ -1332,6 +1362,7 @@ formatter
 formed
 forms
 forward
+forwarded
 fot
 foto
 fotos
@@ -1379,6 +1410,7 @@ garden-planner-web-application-frontend-next
 gate
 gave
 gb
+gcc
 gecko
 general
 generate
@@ -1388,7 +1420,9 @@ generic
 gentle
 get
 gethostname
+getpwuid
 gets
+getuid
 gigabytes
 git
 githooks
@@ -1402,6 +1436,7 @@ giving
 glob
 glyph
 glyphs
+gnome
 go
 goals
 goes
@@ -1410,6 +1445,7 @@ golden
 gone
 good
 got
+gpu
 gradient
 gradle
 grant
@@ -1499,6 +1535,7 @@ heron
 hex
 hexdigit
 hi
+hicolor
 hidden
 hide
 hides
@@ -1516,10 +1553,12 @@ holding
 holds
 home
 home-root
+homes
 hook
 hooks
 horizontal
 host
+host's
 hostile
 hosts
 hour
@@ -1550,6 +1589,7 @@ ico
 icon
 icon's
 icon-only
+icons
 iconset
 iconutil
 id
@@ -1624,7 +1664,6 @@ inspect
 install
 installed
 installer
-installer's
 installing
 installs
 instance
@@ -1690,6 +1729,7 @@ k
 ka
 kale
 kb
+kde
 keen
 keep
 keeping
@@ -1737,11 +1777,16 @@ large
 larger
 last
 lastexitcode
+lasts
 late
 lately
 later
 latest
+latin-1
 launch
+launcher
+launcher's
+launchers
 layer
 layout
 lays
@@ -1802,6 +1847,8 @@ lining
 link
 link-local
 linked
+linker
+linking
 links
 lint
 lints
@@ -1844,6 +1891,7 @@ long
 longer
 longest
 look
+lookalike
 looked
 looking
 looks
@@ -1922,6 +1970,7 @@ meanwhile
 measure
 measured
 media
+meet
 meeting
 meg
 megabyte
@@ -1933,11 +1982,14 @@ memory
 men
 menu
 menu's
+menus
 merchantability
 merge
 merged
 merges
 merging
+mesa's
+mesa-vulkan-drivers
 message
 messages
 met
@@ -1960,6 +2012,7 @@ mine
 mini
 miniaturized
 minified
+minimized
 minimum
 minor
 mins
@@ -2045,6 +2098,7 @@ narrowest
 narrowing
 narrows
 narwhal
+nat
 native
 natural
 naïve
@@ -2132,6 +2186,7 @@ ns
 nth
 nudged
 nul
+nul-terminated
 null
 num
 number
@@ -2193,6 +2248,7 @@ operation
 opposed
 opposite
 ops
+opt
 opted
 option
 options
@@ -2292,7 +2348,9 @@ pass
 passed
 passes
 passing
+passwd
 past
+pasta
 pasting
 pat
 patch
@@ -2326,6 +2384,7 @@ perms
 persist
 persisted
 person
+person's
 persons
 pf
 pgid
@@ -2362,6 +2421,7 @@ pkill
 place
 placeholder
 plain
+plainer
 plan
 planned
 planner
@@ -2384,9 +2444,12 @@ plutil
 pm
 pn
 png
+podman
+podman's
 point
 pointed
 pointer
+pointers
 pointing
 points
 poisoned
@@ -2398,6 +2461,7 @@ pop
 pop-location
 popup
 port
+portal
 porting
 portions
 pos2
@@ -2446,13 +2510,17 @@ pro
 probe
 problem
 problems
+proc
 process
+process's
 processes
 processor
+procs
 prod
 production
 profile
 program
+program's
 programmer
 programs
 progress
@@ -2475,12 +2543,14 @@ proto
 protocol
 proud
 proved
+proves
 provide
 provided
 provider
 provisional
 ps
 ps1
+pt
 pt-a
 pt-b
 pt-home
@@ -2507,12 +2577,14 @@ pushes
 pushing
 put
 puts
+pw
 pwd
 px
 py
 pycache
 pytest
 q
+qemu
 quarter
 query
 queryable
@@ -2605,6 +2677,7 @@ redistribute
 redistributed
 redrawn
 redraws
+reentrant
 ref
 reference
 refers
@@ -2779,7 +2852,9 @@ roles
 rolling
 room
 root
+root's
 root-owned
+rootless
 roots
 rotation
 rougher
@@ -2887,6 +2962,7 @@ seeded
 seeds
 seeing
 seem
+seems
 seen
 sees
 segment
@@ -2972,6 +3048,8 @@ shot
 shots
 should
 show
+show-requests
+show-window
 showed
 showing
 shown
@@ -3058,6 +3136,7 @@ sorted
 sorts
 soup
 source
+source's
 sources
 space
 spaced
@@ -3080,6 +3159,7 @@ spellings
 spells
 spin
 spinner
+spinning
 splat
 split
 splits
@@ -3114,6 +3194,7 @@ start-up
 started
 starting
 starts
+startup
 stash
 state
 statement
@@ -3135,6 +3216,7 @@ stick
 still
 stimulate
 stoat
+stock
 stop
 stopped
 stopping
@@ -3195,6 +3277,7 @@ superpowers
 support
 supported
 supports
+sure
 surface
 surprise
 survive
@@ -3406,6 +3489,7 @@ trust
 trusted
 trusts
 try
+trying
 ttf
 tuple
 turn
@@ -3433,10 +3517,14 @@ u16
 u32
 u64
 u8
+ubuntu
+udp
+ufw
 ui
 ui's
 uid
 umask
+uname
 unanswered
 unbounded
 unchanged
@@ -3526,6 +3614,7 @@ usually
 utf-8
 utf8
 util
+utility
 uuid
 v
 v1
@@ -3580,6 +3669,7 @@ void
 volume
 volumes
 vs
+vulkan
 w
 w's
 wait
@@ -3601,6 +3691,7 @@ warns
 warranties
 warranty
 was
+watch
 watched
 watcher
 water
@@ -3669,6 +3760,7 @@ withdraws
 within
 without
 witty
+wm
 wombat
 won't
 wont
@@ -3714,7 +3806,11 @@ www
 x
 x0
 x1
+x11
 x86
+xdg
+xdg-desktop-portal
+xdg-open
 xml
 xtask
 y
@@ -3730,7 +3826,9 @@ yourself
 yy
 z
 zebra
+zenity
 zero
+zeroed
 zesty
 zip
 zombie

@@ -1,11 +1,24 @@
 #!/bin/sh
-# Builds Project Transfer and installs it in Applications, offering to install
-# Rust first if it's missing. Any arguments go to the installer, for example:
+# Builds Project Transfer and installs it, in Applications on a Mac and in
+# the app menu on Linux, offering to install Rust first if it's missing. Any
+# arguments go to the installer, for example:
 # ./install --dest ~/Desktop/test-install
 set -e
 
 # Double-clicking this in Finder starts it in the home folder.
 cd "$(dirname "$0")"
+
+# Linking needs a C compiler, and so does the ring crate, but rustup brings
+# none. Without one cargo stops at "linker `cc` not found", and the installer
+# can't explain, since it can't be built either. A Mac's cc offers to install
+# Apple's tools itself.
+if [ "$(uname -s)" != Darwin ] && ! command -v cc >/dev/null 2>&1; then
+    echo "Project Transfer needs a C compiler to build, and none was found." >&2
+    echo "Install one with your package manager, then run ./install again:" >&2
+    echo "    Debian or Ubuntu: sudo apt install build-essential" >&2
+    echo "    Fedora: sudo dnf install gcc" >&2
+    exit 1
+fi
 
 # Where rustup puts cargo. A terminal opened before Rust was installed doesn't
 # have it on its PATH yet.

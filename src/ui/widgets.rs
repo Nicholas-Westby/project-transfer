@@ -285,8 +285,14 @@ pub fn display_path(p: &Path) -> String {
     p.display().to_string()
 }
 
+/// What people call the computer they sit at; Linux computers have no
+/// such name of their own.
 pub fn this_computer() -> &'static str {
-    if cfg!(windows) { "this PC" } else { "this Mac" }
+    match crate::model::Os::current() {
+        crate::model::Os::Windows => "this PC",
+        crate::model::Os::MacOs => "this Mac",
+        crate::model::Os::Linux => "this computer",
+    }
 }
 
 #[cfg(test)]

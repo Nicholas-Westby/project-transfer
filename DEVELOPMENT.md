@@ -9,6 +9,10 @@ cargo test --workspace
 Tests that need multicast are ignored by default. Run them with
 `cargo test discovery -- --ignored`.
 
+On Linux, building needs a C compiler (`build-essential` on Debian and
+Ubuntu). Neither the app nor the tests need a GPU; without one, wgpu draws
+with Mesa's software Vulkan driver (`mesa-vulkan-drivers` on Ubuntu).
+
 To run two copies on one computer, give each its own home and open them in
 two terminals:
 
@@ -19,13 +23,16 @@ PROJECT_TRANSFER_HOME=/tmp/pt-b RUST_LOG=info cargo run
 
 On Windows PowerShell, set the variable first with
 `$env:PROJECT_TRANSFER_HOME = "$env:TEMP\pt-a"`. The second copy picks a free
-port by itself, and the two find each other within a few seconds.
+port by itself, and the two find each other within a few seconds. Two copies
+with the same home never run side by side: the second brings the first one's
+window forward and closes.
 
 `cargo xtask icon` redraws `assets/icon.png` and `assets/icon.ico`.
 `cargo xtask screenshot` redraws the README screenshot,
 `assets/images/project-transfer.webp`, from the UI tests' made-up computers
 and projects. Run it whenever the main window looks different, and commit the
-image.
+image. Render it on a Mac: elsewhere the computer's name is followed by "this
+PC" or "this computer" instead of "this Mac".
 
 `words.txt` lists every word in the files git tracks, one per line, and
 `word-changes.txt` lists the words a commit added (`+word`) or removed

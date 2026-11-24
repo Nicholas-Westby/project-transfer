@@ -17,7 +17,36 @@ pub fn scan(root: &Path, matcher: &Matcher, compose: bool) -> anyhow::Result<Man
     walk(root, "", matcher, compose, &mut m, &mut chain)?;
     m.entries.sort_by(|a, b| a.rel.cmp(&b.rel));
     m.ignored_dirs.sort();
+    m.not_utf8.sort();
     Ok(m)
+}
+
+/// Notes an entry whose name isn't valid UTF-8 and counts what it holds as
+/// ignored, since removing a folder around it removes it too.
+fn not_utf8(item: &std::fs::DirEntry, rel: &str, m: &mut Manifest, chain: &[String]) {
+    let name = item.file_name().to_string_lossy().into_owned();
+    m.not_utf8.push(if rel.is_empty() {
+        name
+    } else {
+        format!("{rel}/{name}")
+    });
+    let is_dir = item.file_type().is_ok_and(|t| t.is_dir());
+    bump(m, chain, if is_dir { files_in(&item.path()) } else { 1 });
+}
+
+/// Every file at any depth in `dir`, without following links; one for a
+/// folder that can't be read, which still holds something.
+fn files_in(dir: &Path) -> u64 {
+    let Ok(items) = std::fs::read_dir(dir) else {
+        return 1;
+    };
+    items
+        .flatten()
+        .map(|i| match i.file_type() {
+            Ok(t) if t.is_dir() => files_in(&i.path()),
+            _ => 1,
+        })
+        .sum()
 }
 
 fn walk(
@@ -30,8 +59,11 @@ fn walk(
 ) -> anyhow::Result<()> {
     for item in std::fs::read_dir(dir)? {
         let item = item?;
+        let Some(mut name) = item.file_name().to_str().map(str::to_owned) else {
+            not_utf8(&item, rel, m, chain);
+            continue;
+        };
         let meta = std::fs::symlink_metadata(item.path())?;
-        let mut name = item.file_name().to_string_lossy().into_owned();
         if compose {
             name = super::spelling::composed(dir, name, &meta);
         }

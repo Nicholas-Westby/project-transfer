@@ -4,7 +4,8 @@
 
 use super::prepare::unexpected;
 use super::preview::{FolderPreview, LeftOut, Replaced};
-use super::unholdable::{drop_unholdable, replaced_folders};
+use super::replaced::replaced_folders;
+use super::unholdable::drop_unholdable;
 use super::{ignored, safe_join};
 use crate::ignore_rules::{IgnoreSpec, Matcher};
 use crate::manifest::{Kind, Manifest, compare, compose_for, hash_file, resolve_hashes, scan};

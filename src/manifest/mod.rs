@@ -38,6 +38,13 @@ pub struct Manifest {
     /// versions count every one instead and name none.
     #[serde(default)]
     pub ignored_dirs: Vec<String>,
+    /// Files and folders whose names aren't valid UTF-8, as a Linux disk
+    /// allows. A name travels as text, so these can't be sent, asked for or
+    /// removed by name; their paths here have the bad bytes replaced and are
+    /// only for showing. They count as ignored in `ignored_in_dir`, as they
+    /// go with a folder that is removed. Sorted.
+    #[serde(default)]
+    pub not_utf8: Vec<String>,
     /// Temp files an unfinished transfer left, as paths on this computer,
     /// for the next transfer into the folder to remove. Never sent.
     #[serde(skip)]

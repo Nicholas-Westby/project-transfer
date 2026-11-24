@@ -93,3 +93,29 @@ async fn a_pull_renames_a_name_changed_only_in_case() {
         "the next push has nothing to do"
     );
 }
+
+/// Linux keeps names differing only by case apart, so a mirror between two
+/// Linux computers carries both, and a name changed in case replaces the old.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_disk_that_tells_case_apart_gets_both_names() {
+    let (a, b) = pair_full().await;
+    let src = a.project_dir("app");
+    if ignores_case(&src) {
+        return;
+    }
+    write(&src, "README.md", "upper");
+    write(&src, "readme.md", "lower");
+    let p = a.add_project("Garden", &[("app", &src)]).await;
+    let (preview, summary) = push(&a, &b, p.id, false).await;
+    assert!(preview.folders[0].skipped.is_empty(), "{preview:?}");
+    assert!(summary.failures.is_empty(), "{:?}", summary.failures);
+    let dest = b.dev().join("app");
+    assert_eq!(listed(&dest), ["README.md", "readme.md"]);
+    assert_eq!(read(&dest, "readme.md"), "lower");
+
+    std::fs::remove_file(src.join("readme.md")).unwrap();
+    std::fs::rename(src.join("README.md"), src.join("Readme.md")).unwrap();
+    push(&a, &b, p.id, false).await;
+    assert_eq!(listed(&dest), ["Readme.md"]);
+}

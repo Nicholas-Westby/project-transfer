@@ -1,6 +1,7 @@
 //! Project Transfer: mirrors project folders between computers on a LAN.
 //! Modules are added by later tasks.
 pub mod address;
+pub mod cli;
 pub mod command_inputs;
 pub mod commands;
 pub mod core;
@@ -17,6 +18,7 @@ pub mod nap;
 pub mod net;
 pub mod protocol;
 pub mod shared_commands;
+pub mod single_copy;
 pub mod store;
 pub mod transfer;
 pub mod ui;

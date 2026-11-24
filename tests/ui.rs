@@ -141,6 +141,7 @@ fn a_received_command_shows_its_text_before_it_runs() {
     let made = match elsewhere() {
         Os::MacOs => "macOS",
         Os::Windows => "Windows",
+        Os::Linux => "Linux",
     };
     h.get_by_label_contains(&format!("created on {made}"));
     assert!(fake.actions().is_empty());

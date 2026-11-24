@@ -14,6 +14,7 @@ mod paths;
 mod prepare;
 mod preview;
 pub mod projects;
+mod replaced;
 mod scans;
 pub mod sync;
 pub mod sync_count;
@@ -27,8 +28,9 @@ pub use op::Op;
 pub use paths::{safe_join, validate_name, validate_rel};
 pub use prepare::prepare;
 pub use preview::{Counts, FolderPreview, LeftOut, Preview, Replaced, TransferRequest};
+pub use replaced::replaced_folders;
 pub use sync::prepare_sync;
-pub use unholdable::{drop_unholdable, replaced_folders};
+pub use unholdable::drop_unholdable;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Progress {

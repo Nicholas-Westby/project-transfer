@@ -91,6 +91,23 @@ async fn a_call_from_an_address_the_caller_does_not_have_leaves_its_address_alon
     assert_eq!(stored, Some(addr("10.0.0.7:4242")));
 }
 
+/// Docker Desktop passes a container's call to the Mac along from the Mac's
+/// own loopback address, which the container has too. Kept, it would send
+/// this computer's next call for the container to itself.
+#[tokio::test]
+async fn a_call_from_loopback_by_a_computer_elsewhere_leaves_its_address_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let (s, _rx) = shared(dir.path());
+    let id = uuid::Uuid::new_v4();
+    s.peers.write().await.push(laptop(id, "127.0.0.1:47821"));
+    let mut client = answer(&s, "127.0.0.1:50000");
+    // An address from the range kept for documentation, which no computer
+    // running this test has.
+    hello(&mut client, id, &["127.0.0.1", "198.51.100.7"], None).await;
+    let stored = s.peers.read().await[0].last_address;
+    assert_eq!(stored, Some(addr("127.0.0.1:47821")));
+}
+
 /// Pairs as a computer that listens on port 4242 and has the addresses
 /// `own`, calling from `remote`. Returns what this computer stored.
 async fn pair_from(remote: &str, own: &[&str]) -> Peer {

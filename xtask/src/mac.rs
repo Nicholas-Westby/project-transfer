@@ -1,6 +1,6 @@
 //! macOS installer: builds Project Transfer.app and puts it in Applications.
 
-use crate::{app_version, build_release, icon, run};
+use crate::{app_version, build_release, icon, run, writable_dir};
 use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -99,13 +99,6 @@ fn refuse_root(uid: u32) -> Result<()> {
         );
     }
     Ok(())
-}
-
-fn writable_dir(dir: &Path) -> bool {
-    let probe = dir.join(format!(".write-test-{}", std::process::id()));
-    let ok = std::fs::create_dir(&probe).is_ok();
-    let _ = std::fs::remove_dir(&probe);
-    ok
 }
 
 /// A scratch directory removed on drop.

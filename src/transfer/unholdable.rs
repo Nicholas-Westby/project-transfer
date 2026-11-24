@@ -1,9 +1,10 @@
 //! Names one computer's disk can't hold, and what a plan does about them.
 
 use super::preview::Replaced;
+use super::replaced::{by, folder_replaced};
 use crate::manifest::{Change, Entry, Kind, Manifest, Plan};
 use crate::model::Os;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// The path a change creates or rewrites; None for removals.
 fn written(c: &Change) -> Option<&Entry> {
@@ -65,7 +66,8 @@ pub struct Holdable {
 
 /// Takes out of `plan` what the destination can't hold: names with a
 /// backslash always, names Windows forbids and symlinks when it is Windows,
-/// and later paths differing only by case always.
+/// later paths differing only by case when its disks ignore case, and names
+/// that aren't valid UTF-8, which can't travel.
 ///
 /// Some removals are left in place: names with a backslash, which can't be
 /// addressed safely, and names a copy on Windows can't hold, which it never
@@ -73,7 +75,9 @@ pub struct Holdable {
 /// as on a case-insensitive disk it would delete what was just written.
 /// When the two differ in kind (file against folder), writing the source
 /// still removes the destination entry on such a disk, so it is returned
-/// as `Replaced` for the preview to show.
+/// as `Replaced` for the preview to show. A Linux disk keeps such names
+/// apart, so there the removal goes ahead, unless the source ignores case
+/// and so could never hold every name the destination has.
 pub fn drop_unholdable(
     plan: Plan,
     src: &Manifest,
@@ -81,16 +85,23 @@ pub fn drop_unholdable(
     src_os: Os,
     dest_os: Os,
 ) -> Holdable {
-    let collisions: HashMap<String, String> =
-        crate::naming::case_collisions(src.entries.iter().map(|e| e.rel.as_str()))
+    let one_name_per_case = dest_os.ignores_case();
+    let collisions: HashMap<String, String> = match one_name_per_case {
+        true => crate::naming::case_collisions(src.entries.iter().map(|e| e.rel.as_str()))
             .into_iter()
             .map(|(kept, skipped)| (skipped, kept))
-            .collect();
+            .collect(),
+        false => HashMap::new(),
+    };
     let src_lower: HashMap<String, &Entry> = src
         .entries
         .iter()
         .map(|e| (e.rel.to_lowercase(), e))
         .collect();
+    let mut spellings: HashMap<String, usize> = HashMap::new();
+    for e in &dst.entries {
+        *spellings.entry(e.rel.to_lowercase()).or_default() += 1;
+    }
     // What each destination path is, which a removal from a copy on
     // Windows checks below.
     let dst_kinds: HashMap<&str, &Kind> = match src_os {
@@ -99,7 +110,7 @@ pub fn drop_unholdable(
             .iter()
             .map(|e| (e.rel.as_str(), &e.kind))
             .collect(),
-        Os::MacOs => HashMap::new(),
+        Os::MacOs | Os::Linux => HashMap::new(),
     };
     let mut skipped: Vec<(String, String)> = Vec::new();
     let mut left_in_place: Vec<(String, String)> = Vec::new();
@@ -137,8 +148,18 @@ pub fn drop_unholdable(
                 ));
                 continue;
             }
-            match src_lower.get(&rel.to_lowercase()) {
+            let lower = rel.to_lowercase();
+            match src_lower.get(&lower) {
                 None => kept.push(change),
+                // Both names are separate files here. A source that ignores
+                // case holds one at most, so it can't say this one should go
+                // while the other stays; with no other, the name changed case.
+                Some(s) if !one_name_per_case => match src_os.ignores_case() {
+                    true if spellings.get(&lower).is_some_and(|n| *n > 1) => {
+                        left_in_place.push((rel.clone(), case_reason(&s.rel, src_os)));
+                    }
+                    _ => kept.push(change),
+                },
                 Some(s) if (s.kind == Kind::Dir) != is_dir => {
                     let r = if is_dir {
                         folder_replaced(rel, dst, by(&s.kind))
@@ -187,6 +208,16 @@ pub fn drop_unholdable(
         .into_iter()
         .filter(|r| !skipped.iter().any(|(s, _)| s == r))
         .collect();
+    skipped.extend(
+        src.not_utf8
+            .iter()
+            .map(|rel| (rel.clone(), NOT_UTF8_SENT.into())),
+    );
+    left_in_place.extend(
+        not_utf8_kept(dst, &kept)
+            .into_iter()
+            .map(|rel| (rel, NOT_UTF8_KEPT.into())),
+    );
     Holdable {
         plan: Plan {
             changes: kept,
@@ -198,54 +229,46 @@ pub fn drop_unholdable(
     }
 }
 
-fn by(kind: &Kind) -> String {
-    match kind {
-        Kind::Dir => "a folder",
-        Kind::Symlink { .. } => "a link",
-        Kind::File { .. } => "a file",
-    }
-    .into()
-}
+const NOT_UTF8_SENT: &str =
+    "Its name isn't valid UTF-8, which can't be sent to another computer. Rename it to copy it.";
 
-/// Everything under the destination folder `rel`, ignored files included.
-fn folder_replaced(rel: &str, dst: &Manifest, by: String) -> Replaced {
-    let prefix = format!("{rel}/");
-    let tracked = dst
-        .entries
-        .iter()
-        .filter(|e| e.rel.starts_with(&prefix) && e.kind != Kind::Dir)
-        .count() as u64;
-    let ignored = dst.ignored_in_dir.get(rel).copied().unwrap_or(0);
-    Replaced {
-        rel: rel.to_string(),
-        files: tracked + ignored,
-        ignored,
-        by,
-        was_folder: true,
-    }
-}
+const NOT_UTF8_KEPT: &str = "Its name isn't valid UTF-8, so it can't be compared with the other \
+                             copy and is left in place. Rename or remove it by hand.";
 
-/// Destination folders a `Replace` turns into a file or link, which removes
-/// everything inside them without a removal line of their own.
-pub fn replaced_folders(plan: &Plan, dst: &Manifest) -> Vec<Replaced> {
-    let dst_dirs: std::collections::HashSet<&str> = dst
-        .entries
-        .iter()
-        .filter(|e| e.kind == Kind::Dir)
-        .map(|e| e.rel.as_str())
-        .collect();
-    plan.changes
+/// The destination's names that aren't valid UTF-8 and stay, which is all
+/// but those inside a folder the plan removes or replaces.
+fn not_utf8_kept(dst: &Manifest, kept: &[Change]) -> Vec<String> {
+    let gone: HashSet<&str> = kept
         .iter()
         .filter_map(|c| match c {
-            Change::Replace { entry }
-                if entry.kind != Kind::Dir && dst_dirs.contains(entry.rel.as_str()) =>
-            {
-                Some(folder_replaced(&entry.rel, dst, by(&entry.kind)))
-            }
+            Change::RemoveDir { rel, .. } => Some(rel.as_str()),
+            Change::Replace { entry } => Some(entry.rel.as_str()),
             _ => None,
         })
-        .filter(|r| r.files > 0)
+        .collect();
+    let inside_gone = |rel: &str| {
+        rel.match_indices('/')
+            .any(|(i, _)| gone.contains(&rel[..i]))
+    };
+    dst.not_utf8
+        .iter()
+        .filter(|rel| !inside_gone(rel))
+        .cloned()
         .collect()
+}
+
+/// Why a destination name differing only by case from the source's `name`
+/// stays, when the source, on `src_os`, can't hold both.
+fn case_reason(name: &str, src_os: Os) -> String {
+    let copy = match src_os {
+        Os::MacOs => "the Mac",
+        Os::Windows => "Windows",
+        Os::Linux => "Linux",
+    };
+    format!(
+        "It differs only by case from `{name}`. The copy on {copy} can't hold both, so it is left \
+         in place."
+    )
 }
 
 #[cfg(test)]

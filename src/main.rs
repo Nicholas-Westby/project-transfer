@@ -3,18 +3,45 @@
 // A release build on Windows opens no console window next to the app.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+use anyhow::Context;
 use eframe::egui;
 use project_transfer::core::AppCore;
 use project_transfer::dock::Dock;
 use project_transfer::nap::NoNap;
-use project_transfer::store::Store;
+use project_transfer::single_copy::{self, Claim};
+use project_transfer::store::{self, Store};
 use project_transfer::ui::{App, RfdPicker, theme};
 use std::sync::Arc;
 
+/// What Linux desktops know the window by. They match it to the launcher of
+/// the same name, `project-transfer.desktop` from `xtask/src/linux.rs`, for
+/// its icon and its place in the dock, and X11 shows it as the window class.
+const APP_ID: &str = "project-transfer";
+
 fn main() -> anyhow::Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(text) = project_transfer::cli::answer(&args, store::chosen_root().as_deref()) {
+        print!("{text}");
+        return Ok(());
+    }
     let store = Store::open_default()?;
     // Keeping the guard alive keeps the log file writer flushing.
     let _log = project_transfer::logging::init(&store.logs_dir())?;
+    let home = store.root().display().to_string();
+    let claim = single_copy::claim(store.root())
+        .with_context(|| format!("could not check whether {home} is in use"))?;
+    let only = match claim {
+        Claim::Only(guard) => guard,
+        Claim::Taken => {
+            tracing::info!(
+                "Project Transfer is already open with the data folder {home}, so that copy was \
+                 asked to show its window"
+            );
+            return Ok(());
+        }
+    };
+    // Kept here, not in the window's closure, so it lasts as long as the app.
+    let only = &only;
     // Other computers call at any time, also while the window is hidden.
     let _no_nap = NoNap::hold();
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png"))
@@ -22,6 +49,7 @@ fn main() -> anyhow::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Project Transfer")
+            .with_app_id(APP_ID)
             .with_icon(icon)
             .with_inner_size([1100.0, 720.0])
             .with_min_inner_size([900.0, 600.0]),
@@ -32,6 +60,7 @@ fn main() -> anyhow::Result<()> {
         options,
         Box::new(move |cc| {
             theme::install(&cc.egui_ctx);
+            only.answer_show_requests(&cc.egui_ctx);
             let core = AppCore::start(store, Some(cc.egui_ctx.clone()))?;
             // The window is open, so winit's app delegate, which the menu
             // is added to, is in place.

@@ -16,7 +16,8 @@ pub use framing::{read_msg, read_msg_limited, write_msg};
 mod types;
 pub use types::{FolderScan, ProjectSummary, Reachable, RemoteFolder, RemoteProject};
 
-pub const PROTOCOL_VERSION: u32 = 3;
+/// 4 added `Os::Linux`, which version 3 can't read in a scan or a command.
+pub const PROTOCOL_VERSION: u32 = 4;
 const MAX_MSG: u32 = 64 * 1024 * 1024;
 /// The most of a file one `ReadFile` answer carries, and so the most the
 /// file viewer shows of each copy.

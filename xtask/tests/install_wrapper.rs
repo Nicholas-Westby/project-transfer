@@ -1,10 +1,12 @@
-//! `./install` offers to install Rust when cargo is missing. These tests run
-//! it with an empty home folder and stand-ins for curl, rustup and cargo, so
-//! nothing is downloaded or built.
+//! `./install` offers to install Rust when cargo is missing, and on Linux
+//! first checks for a C compiler. These tests run it with an empty home
+//! folder and stand-ins for curl, rustup, cargo and cc, so nothing is
+//! downloaded or built.
 
-// macOS keeps cargo out of /usr/bin and /bin, the only real folders on the
-// tests' PATH, so each test decides whether there is a cargo to find.
-#![cfg(target_os = "macos")]
+// The PATH holds only the stand-ins and links to the few real tools the
+// scripts use, so each test decides whether there is a cargo or a cc to
+// find, even where the system has its own.
+#![cfg(unix)]
 
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
@@ -32,8 +34,11 @@ const CARGO: &str = r#"printf '%s\n' "$*" > "$HOME/cargo-ran-with""#;
 const HALF_INSTALLED_CARGO: &str = r#"echo "error: rustup could not choose a version of cargo to run" >&2
 exit 1"#;
 
-/// A home folder without Rust, a `bin` folder first on the PATH, and the
-/// stand-ins.
+/// The real programs the scripts run besides the stand-ins.
+const TOOLS: [&str; 6] = ["cat", "cp", "dirname", "mkdir", "sh", "uname"];
+
+/// A home folder without Rust, a `bin` folder that is the whole PATH, and
+/// the stand-ins.
 struct Sandbox(tempfile::TempDir);
 
 impl Sandbox {
@@ -41,8 +46,17 @@ impl Sandbox {
         let sandbox = Sandbox(tempfile::tempdir().unwrap());
         std::fs::create_dir(sandbox.path("home")).unwrap();
         sandbox.add_script("bin/curl", curl);
+        sandbox.add_script("bin/cc", "");
         sandbox.add_script("fakes/rustup-init.sh", RUSTUP);
         sandbox.add_script("fakes/cargo", CARGO);
+        for tool in TOOLS {
+            let real = ["/usr/bin", "/bin"]
+                .iter()
+                .map(|dir| Path::new(dir).join(tool))
+                .find(|p| p.exists())
+                .unwrap_or_else(|| panic!("no {tool} in /usr/bin or /bin"));
+            std::os::unix::fs::symlink(real, sandbox.path("bin").join(tool)).unwrap();
+        }
         sandbox
     }
 
@@ -60,7 +74,7 @@ impl Sandbox {
     /// Runs `./install` with `args`, typing `answer` if it asks.
     fn install(&self, answer: &str, args: &[&str]) -> Output {
         let repo = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-        let path = format!("{}:/usr/bin:/bin", self.path("bin").display());
+        let path = self.path("bin");
         let mut child = Command::new(repo.join("install"))
             .args(args)
             .env_clear()
@@ -162,4 +176,25 @@ fn a_failed_download_says_rust_didnt_install() {
     assert!(!out.status.success());
     let last = last_words(&out);
     assert!(last.starts_with("Rust didn't install"), "{last}");
+}
+
+#[test]
+fn a_missing_c_compiler_is_named_before_anything_is_installed() {
+    let sandbox = Sandbox::new(CURL);
+    std::fs::remove_file(sandbox.path("bin/cc")).unwrap();
+    let out = sandbox.install("y\n", &[]);
+    if cfg!(target_os = "macos") {
+        // A Mac's own cc offers Apple's tools when the build first needs it.
+        assert_eq!(sandbox.ran_with("rustup").as_deref(), Some("-y\n"));
+        return;
+    }
+    assert!(!out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("sudo apt install build-essential"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("sudo dnf install gcc"), "{stderr}");
+    assert_eq!(sandbox.ran_with("rustup"), None);
+    assert_eq!(sandbox.ran_with("cargo"), None);
 }

@@ -1,7 +1,7 @@
 //! The spelling a name travels under. A Mac's disk opens a file by the
 //! composed or the decomposed spelling of letters like "ú", and tools and
-//! older disks often leave the decomposed one; Windows disks and most
-//! databases use the composed one and tell the two apart. So a Mac sends
+//! older disks often leave the decomposed one; Windows and Linux disks and
+//! most databases use the composed one and tell the two apart. So a Mac sends
 //! the composed spelling (as Git, Syncthing and Dropbox do) to a computer
 //! that is not a Mac, and only when it reaches the very same file.
 
@@ -10,9 +10,10 @@ use std::path::Path;
 
 /// Whether a scan for `peer` lists names composed: only on a Mac, and only for
 /// a computer that is not a Mac. A Mac's disk opens a file by either spelling,
-/// while Windows keeps them apart and expects the composed one. Another Mac
-/// lists names as stored, so the two lists would differ, and an older one
-/// would then delete a file it just received under the other spelling.
+/// while Windows and Linux keep them apart and expect the composed one.
+/// Another Mac lists names as stored, so the two lists would differ, and an
+/// older one would then delete a file it just received under the other
+/// spelling.
 pub fn compose_for(peer: Os) -> bool {
     cfg!(target_os = "macos") && peer != Os::MacOs
 }
@@ -178,6 +179,8 @@ mod peer_tests {
     #[test]
     fn only_a_mac_composes_and_only_for_a_computer_that_is_not_a_mac() {
         assert_eq!(compose_for(Os::Windows), cfg!(target_os = "macos"));
+        // Linux disks keep the two spellings apart, as Windows ones do.
+        assert_eq!(compose_for(Os::Linux), cfg!(target_os = "macos"));
         assert!(!compose_for(Os::MacOs));
     }
 }

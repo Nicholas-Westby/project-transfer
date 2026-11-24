@@ -17,13 +17,18 @@ pub fn default_root() -> Option<PathBuf> {
     directories::BaseDirs::new().map(|b| b.data_local_dir().join("Project Transfer"))
 }
 
+/// The data home in use: `PROJECT_TRANSFER_HOME` when set, else the default.
+pub fn chosen_root() -> Option<PathBuf> {
+    match std::env::var_os("PROJECT_TRANSFER_HOME") {
+        Some(p) if !p.is_empty() => Some(PathBuf::from(p)),
+        _ => default_root(),
+    }
+}
+
 impl Store {
     pub fn open_default() -> anyhow::Result<Store> {
-        let root = match std::env::var_os("PROJECT_TRANSFER_HOME") {
-            Some(p) if !p.is_empty() => PathBuf::from(p),
-            _ => default_root()
-                .context("could not work out the data folder; set PROJECT_TRANSFER_HOME")?,
-        };
+        let root = chosen_root()
+            .context("could not work out the data folder; set PROJECT_TRANSFER_HOME")?;
         Store::open_at(root)
     }
 

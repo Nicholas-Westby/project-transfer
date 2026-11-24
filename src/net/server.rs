@@ -123,7 +123,7 @@ pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
     if changed {
         return refuse(shared, stream, &name, &Refusal::identity_changed()).await;
     }
-    let callback = callback(remote, port, &addrs);
+    let callback = callback(remote, port, &addrs, &crate::address::own_ips());
     let via = relay_of(shared, id, via).await;
     refresh_address(shared, id, &fingerprint, callback).await;
     refresh_via(shared, id, &fingerprint, via).await;

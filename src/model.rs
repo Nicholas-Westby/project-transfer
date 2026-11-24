@@ -95,19 +95,33 @@ pub struct Folder {
     pub local_path: Option<PathBuf>,
 }
 
+/// What a computer runs. It travels with folder scans and commands, so a
+/// version that doesn't know a new value can't read them: adding one means
+/// a new `PROTOCOL_VERSION`.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Os {
     MacOs,
     Windows,
+    Linux,
 }
 
 impl Os {
     pub fn current() -> Os {
         if cfg!(windows) {
             Os::Windows
-        } else {
+        } else if cfg!(target_os = "macos") {
             Os::MacOs
+        } else {
+            // Other unix systems share what matters here with Linux: disks
+            // that tell case apart, and names kept as written.
+            Os::Linux
         }
+    }
+
+    /// Whether its disks usually take two names differing only by case as
+    /// one, as Macs and Windows PCs do. Linux keeps them apart.
+    pub fn ignores_case(self) -> bool {
+        self != Os::Linux
     }
 }
 
@@ -235,6 +249,20 @@ mod tests {
         assert_eq!(mine.at_ms, 1_001);
         assert_eq!(ahead.newer(&mine), mine);
         assert_eq!(Description::edited("Later", &mine, 5_000).at_ms, 5_000);
+    }
+
+    // Before Linux had a value of its own it said it was a Mac, so other
+    // computers sent it names and commands meant for one.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_says_it_runs_linux() {
+        assert_eq!(Os::current(), Os::Linux);
+    }
+
+    #[test]
+    fn only_linux_tells_names_apart_by_case() {
+        assert!(Os::MacOs.ignores_case() && Os::Windows.ignores_case());
+        assert!(!Os::Linux.ignores_case());
     }
 
     #[test]

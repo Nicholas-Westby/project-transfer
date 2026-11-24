@@ -109,6 +109,16 @@ fn a_scan_from_an_older_version_names_no_ignored_folders() {
 }
 
 #[test]
+fn a_scan_says_when_the_computer_runs_linux() {
+    let scan = r#"{"Manifest":{"manifest":{"entries":[],"ignored_in_dir":{}},
+        "path":"/home/me/app","exists":true,"set_up":true,"os":"Linux"}}"#;
+    let Response::Manifest(scan) = serde_json::from_str(scan).unwrap() else {
+        panic!("not a folder scan");
+    };
+    assert_eq!(scan.os, Os::Linux);
+}
+
+#[test]
 fn a_command_exchange_from_an_older_version_carries_no_shared_commands() {
     let old = r#"{"ExchangeCommands":{"project":"00000000-0000-0000-0000-00000000000a",
         "commands":[]}}"#;

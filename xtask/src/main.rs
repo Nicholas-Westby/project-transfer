@@ -3,6 +3,7 @@
 
 mod addresses;
 mod icon;
+mod linux;
 mod mac;
 mod phrases;
 mod screenshot;
@@ -15,11 +16,14 @@ use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const USAGE: &str = "usage: cargo xtask <command>\n\n  install [--dest <folder>]   build the app and install it\n  icon                        render assets/icon.png (and icon.ico)\n  screenshot                  render the README screenshot from mock data\n  bump-version                count the version up and stage it\n  words                       rewrite the word and phrase lists and stage them\n  pre-commit                  bump-version, then words (the pre-commit hook runs this)\n  hooks                       turn on the pre-commit hook for this clone";
+const USAGE: &str = "usage: cargo xtask <command>\n\n  install [--dest <folder>]   build the app and install it\n          [--all-users]       on Linux, for everyone, under /usr/local (as root)\n  icon                        render assets/icon.png (and icon.ico)\n  screenshot                  render the README screenshot from mock data\n  bump-version                count the version up and stage it\n  words                       rewrite the word and phrase lists and stage them\n  pre-commit                  bump-version, then words (the pre-commit hook runs this)\n  hooks                       turn on the pre-commit hook for this clone";
 
 #[derive(Debug, PartialEq)]
 enum Task {
-    Install { dest: Option<PathBuf> },
+    Install {
+        dest: Option<PathBuf>,
+        all_users: bool,
+    },
     Icon,
     Screenshot,
     BumpVersion,
@@ -37,7 +41,7 @@ fn parse_args(args: &[String]) -> Result<Task> {
         Some("pre-commit") if args.len() == 1 => Ok(Task::PreCommit),
         Some("hooks") if args.len() == 1 => Ok(Task::Hooks),
         Some("install") => {
-            let mut dest = None;
+            let (mut dest, mut all_users) = (None, false);
             let mut rest = args[1..].iter();
             while let Some(arg) = rest.next() {
                 match arg.as_str() {
@@ -45,10 +49,11 @@ fn parse_args(args: &[String]) -> Result<Task> {
                         let value = rest.next().context("--dest needs a folder")?;
                         dest = Some(PathBuf::from(value));
                     }
+                    "--all-users" => all_users = true,
                     other => bail!("unknown option {other}\n{USAGE}"),
                 }
             }
-            Ok(Task::Install { dest })
+            Ok(Task::Install { dest, all_users })
         }
         _ => bail!("{USAGE}"),
     }
@@ -69,16 +74,24 @@ fn main() -> Result<()> {
             );
             Ok(())
         }
-        Task::Install { dest } => {
+        Task::Install { dest, all_users } => {
             // Resolve now: the installer changes nothing about the working
             // directory, but a relative path should mean the caller's.
             let dest = dest.map(|d| std::path::absolute(&d)).transpose()?;
+            if cfg!(target_os = "linux") {
+                return linux::install(&repo_root(), dest, all_users);
+            }
+            if all_users {
+                bail!(
+                    "--all-users is for Linux; elsewhere the installer already puts the app where every user finds it, or pass --dest"
+                );
+            }
             if cfg!(target_os = "macos") {
                 mac::install(&repo_root(), dest)
             } else if cfg!(windows) {
                 windows::install(&repo_root(), dest)
             } else {
-                bail!("the installer supports macOS and Windows only")
+                bail!("the installer supports macOS, Windows and Linux only")
             }
         }
     }
@@ -162,6 +175,14 @@ fn app_version(root: &Path) -> Result<String> {
         .context("project-transfer is not in the workspace")
 }
 
+/// Whether this user can make things in `dir`, found by trying.
+fn writable_dir(dir: &Path) -> bool {
+    let probe = dir.join(format!(".write-test-{}", std::process::id()));
+    let ok = std::fs::create_dir(&probe).is_ok();
+    let _ = std::fs::remove_dir(&probe);
+    ok
+}
+
 /// Runs a command, failing with its name when it exits non-zero.
 fn run(cmd: &mut Command) -> Result<()> {
     let name = format!("{:?}", cmd.get_program());
@@ -198,12 +219,23 @@ mod tests {
         assert_eq!(parse_args(&args(&["pre-commit"])).unwrap(), Task::PreCommit);
         assert_eq!(
             parse_args(&args(&["install"])).unwrap(),
-            Task::Install { dest: None }
+            Task::Install {
+                dest: None,
+                all_users: false
+            }
         );
         assert_eq!(
             parse_args(&args(&["install", "--dest", "/x"])).unwrap(),
             Task::Install {
-                dest: Some("/x".into())
+                dest: Some("/x".into()),
+                all_users: false
+            }
+        );
+        assert_eq!(
+            parse_args(&args(&["install", "--all-users"])).unwrap(),
+            Task::Install {
+                dest: None,
+                all_users: true
             }
         );
     }

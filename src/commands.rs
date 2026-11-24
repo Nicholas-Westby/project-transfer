@@ -77,15 +77,62 @@ pub fn must_confirm(cmd: &Command) -> bool {
 
 #[cfg(not(windows))]
 fn shell_command(line: &str) -> std::process::Command {
-    let shell = std::env::var("SHELL")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "/bin/zsh".to_string());
-    let mut c = std::process::Command::new(shell);
+    let mut c = std::process::Command::new(login_shell());
     c.arg("-lc").arg(line);
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut c, 0);
     c
+}
+
+/// A desktop session sets `$SHELL`; an app started some other way may not
+/// have it, so the user's entry in the user database comes next.
+#[cfg(unix)]
+fn login_shell() -> std::ffi::OsString {
+    let env = std::env::var_os("SHELL");
+    choose_shell(env, passwd_shell)
+}
+
+/// `/bin/sh` last: every unix system has it, unlike zsh, which stock Ubuntu
+/// lacks.
+#[cfg(unix)]
+fn choose_shell(
+    env: Option<std::ffi::OsString>,
+    passwd: impl FnOnce() -> Option<std::ffi::OsString>,
+) -> std::ffi::OsString {
+    env.filter(|s| !s.is_empty())
+        .or_else(passwd)
+        .unwrap_or_else(|| "/bin/sh".into())
+}
+
+/// The login shell the user database names for this user.
+#[cfg(unix)]
+fn passwd_shell() -> Option<std::ffi::OsString> {
+    use std::os::unix::ffi::OsStrExt;
+    // The reentrant call, since commands start from several threads.
+    let mut len = 1024;
+    loop {
+        let mut buf = vec![0 as libc::c_char; len];
+        // SAFETY: an all-zero passwd is valid (null pointers, zero ids), and
+        // getpwuid_r only fills it with pointers into `buf`.
+        let mut pwd: libc::passwd = unsafe { std::mem::zeroed() };
+        let mut found = std::ptr::null_mut();
+        // SAFETY: every pointer is to memory this frame owns, `len` is the
+        // buffer's real size, and getuid can't fail.
+        let rc = unsafe {
+            libc::getpwuid_r(libc::getuid(), &mut pwd, buf.as_mut_ptr(), len, &mut found)
+        };
+        if rc == libc::ERANGE && len < 1 << 20 {
+            len *= 4;
+            continue;
+        }
+        if rc != 0 || found.is_null() || pwd.pw_shell.is_null() {
+            return None;
+        }
+        // SAFETY: on success pw_shell points at a NUL-terminated string in
+        // `buf`, which is still alive here.
+        let shell = unsafe { std::ffi::CStr::from_ptr(pwd.pw_shell) }.to_bytes();
+        return (!shell.is_empty()).then(|| std::ffi::OsStr::from_bytes(shell).to_owned());
+    }
 }
 
 #[cfg(windows)]

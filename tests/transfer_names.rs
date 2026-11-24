@@ -4,8 +4,8 @@
 //! the same system, and between two Macs names travel as stored. Toward a
 //! computer that is not a Mac, a Mac sends a decomposed accented letter, such
 //! as "u" plus the combining accent U+0301, as the one composed letter "ú"
-//! (U+00FA), because Windows tells the two spellings apart. Nothing else is
-//! replaced.
+//! (U+00FA), because Windows and Linux tell the two spellings apart. Nothing
+//! else is replaced.
 
 mod support;
 
@@ -96,6 +96,7 @@ async fn a_mac_lists_the_composed_name_only_for_a_computer_that_is_not_a_mac() {
     let mut conn = a.open(&b).await;
     for (from_os, listed) in [
         (Some(Os::Windows), "sold\u{fa}.jpg"),
+        (Some(Os::Linux), "sold\u{fa}.jpg"),
         (Some(Os::MacOs), "soldu\u{301}.jpg"),
         (None, "soldu\u{301}.jpg"),
     ] {
@@ -191,4 +192,36 @@ async fn a_pull_that_writes_one_spelling_and_removes_another_keeps_the_file() {
         .unwrap();
     assert!(summary.failures.is_empty(), "{:?}", summary.failures);
     assert_eq!(read(&mine, "soldu\u{301}.jpg"), "new");
+}
+
+/// Linux allows a name that isn't valid UTF-8, which can't travel as text.
+/// It stays where it is on both sides, and the preview names it.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_name_that_is_not_utf8_stays_where_it_is() {
+    use std::os::unix::ffi::OsStrExt;
+    let raw = |dir: &Path| dir.join(std::ffi::OsStr::from_bytes(b"caf\xe9.txt"));
+    let (a, b) = pair_full().await;
+    let src = a.project_dir("media");
+    write(&src, "keep.txt", "k");
+    std::fs::write(raw(&src), "latin-1").unwrap();
+    let p = a.add_project("Garden", &[("media", &src)]).await;
+    let (preview, summary) = push(&a, &b, p.id, false).await;
+    let skipped: Vec<&str> = preview.folders[0]
+        .skipped
+        .iter()
+        .map(|s| s.0.as_str())
+        .collect();
+    assert_eq!(skipped, ["caf\u{fffd}.txt"]);
+    assert!(summary.failures.is_empty(), "{:?}", summary.failures);
+    let dest = b.dev().join("media");
+    assert_eq!(names(&dest), [(b"keep.txt".to_vec(), "k".to_string())]);
+
+    // On the receiving side such a name is never removed by a lookalike.
+    std::fs::write(raw(&dest), "theirs").unwrap();
+    std::fs::remove_file(raw(&src)).unwrap();
+    let (preview, summary) = push(&a, &b, p.id, false).await;
+    assert_eq!(preview.folders[0].left_in_place.len(), 1, "{preview:?}");
+    assert!(preview.files_match() && summary.failures.is_empty());
+    assert_eq!(std::fs::read_to_string(raw(&dest)).unwrap(), "theirs");
 }

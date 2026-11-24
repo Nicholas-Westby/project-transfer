@@ -168,5 +168,6 @@ pub fn os_name(os: Os) -> &'static str {
     match os {
         Os::MacOs => "macOS",
         Os::Windows => "Windows",
+        Os::Linux => "Linux",
     }
 }

@@ -142,6 +142,28 @@ fn decomposed_folders_and_files_are_composed_only_when_asked() {
     assert_eq!(rels(true), ["Caf\u{e9}", "Caf\u{e9}/men\u{fa}.md"]);
 }
 
+/// A name that isn't UTF-8 can't travel, so it is never listed as an entry,
+/// which another computer would ask for or remove by a name that reaches
+/// nothing. What it holds counts as ignored, since it goes with its folder.
+#[cfg(target_os = "linux")]
+#[test]
+fn names_that_are_not_utf8_are_noted_apart() {
+    use std::os::unix::ffi::OsStrExt;
+    let t = tempfile::tempdir().unwrap();
+    let raw = |bytes: &[u8]| t.path().join(std::ffi::OsStr::from_bytes(bytes));
+    write(t.path(), "src/main.rs", "fn main(){}");
+    std::fs::write(raw(b"src/caf\xe9.txt"), "latin-1").unwrap();
+    std::fs::create_dir(raw(b"d\xe9j\xe0")).unwrap();
+    std::fs::write(raw(b"d\xe9j\xe0/a"), "a").unwrap();
+    std::fs::write(raw(b"d\xe9j\xe0/b"), "b").unwrap();
+    let m = scan(t.path(), &matcher(), false).unwrap();
+    let rels: Vec<_> = m.entries.iter().map(|e| e.rel.as_str()).collect();
+    assert_eq!(rels, ["src", "src/main.rs"]);
+    assert_eq!(m.not_utf8, ["d\u{fffd}j\u{fffd}", "src/caf\u{fffd}.txt"]);
+    assert_eq!(m.ignored_in_dir.get(""), Some(&3));
+    assert_eq!(m.ignored_in_dir.get("src"), Some(&1));
+}
+
 #[test]
 fn hash_is_blake3_hex() {
     let t = tempfile::tempdir().unwrap();

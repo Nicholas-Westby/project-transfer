@@ -218,3 +218,66 @@ fn removing_a_destination_name_with_a_backslash_leaves_it_in_place() {
     );
     assert!(h.skipped.is_empty());
 }
+
+#[test]
+fn a_disk_that_tells_case_apart_gets_every_spelling() {
+    let src = man(
+        vec![f("README.md"), f("readme.md"), d("Docs"), d("docs")],
+        &[],
+    );
+    let h = holdable(&src, &Manifest::default(), Os::Linux, Os::Linux);
+    assert_eq!(rels(&h.plan), ["Docs", "README.md", "docs", "readme.md"]);
+    assert!(h.skipped.is_empty());
+    // A Mac holds one of each, and the preview says which stays behind.
+    let h = holdable(&src, &Manifest::default(), Os::Linux, Os::MacOs);
+    assert_eq!(names(&h.skipped), ["docs", "readme.md"]);
+}
+
+#[test]
+fn a_name_changed_only_in_case_is_renamed_on_a_disk_that_tells_case_apart() {
+    let src = man(vec![f("README.md"), d("src")], &[]);
+    let dst = man(vec![f("readme.md"), d("Src")], &[]);
+    for from in [Os::MacOs, Os::Windows, Os::Linux] {
+        let h = holdable(&src, &dst, from, Os::Linux);
+        assert_eq!(rels(&h.plan), ["README.md", "src", "-Src", "-readme.md"]);
+        assert!(h.left_in_place.is_empty() && h.replaced.is_empty());
+    }
+}
+
+#[test]
+fn a_spelling_the_source_cant_hold_stays_on_a_disk_that_tells_case_apart() {
+    let src = man(vec![f("README.md")], &[]);
+    let dst = man(vec![f("README.md"), f("readme.md")], &[]);
+    let h = holdable(&src, &dst, Os::MacOs, Os::Linux);
+    assert!(h.plan.changes.is_empty(), "{:?}", rels(&h.plan));
+    assert_eq!(
+        h.left_in_place,
+        [(
+            "readme.md".to_string(),
+            "It differs only by case from `README.md`. The copy on the Mac can't hold both, so \
+             it is left in place."
+                .to_string()
+        )]
+    );
+    // Another Linux copy could have held both, so it goes.
+    let h = holdable(&src, &dst, Os::Linux, Os::Linux);
+    assert_eq!(rels(&h.plan), ["-readme.md"]);
+}
+
+#[test]
+fn names_that_are_not_utf8_are_skipped_and_left_in_place() {
+    let mut src = man(vec![d("keep"), f("keep/a")], &[]);
+    src.not_utf8 = vec!["caf\u{fffd}.txt".into()];
+    let mut dst = man(vec![d("keep"), d("gone"), f("gone/b")], &[]);
+    dst.not_utf8 = vec!["gone/x\u{fffd}".into(), "keep/y\u{fffd}".into()];
+    let h = holdable(&src, &dst, Os::Linux, Os::Linux);
+    assert_eq!(names(&h.skipped), ["caf\u{fffd}.txt"]);
+    assert!(
+        h.skipped[0].1.contains("isn't valid UTF-8"),
+        "{:?}",
+        h.skipped
+    );
+    // The one in a folder that goes is removed with it, as counted there.
+    assert_eq!(names(&h.left_in_place), ["keep/y\u{fffd}"]);
+    assert!(rels(&h.plan).contains(&"-gone".to_string()));
+}

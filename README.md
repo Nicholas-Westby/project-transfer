@@ -1,7 +1,7 @@
 # Project Transfer
 
-Project Transfer is a desktop app for macOS and Windows that copies project
-folders between your computers on the same local network. Open it on two
+Project Transfer is a desktop app for macOS, Windows and Linux that copies
+project folders between your computers on the same local network. Open it on two
 computers, pair them once, and from then on push, pull or sync a project
 with one button. The app finds the other computer by itself, talks to it
 over its own encrypted connection, and shows you every change before it
@@ -18,23 +18,30 @@ your system:
 | ------- | ------------------------------- |
 | macOS   | `./install`                     |
 | Windows | `.\install.ps1` (in PowerShell) |
+| Linux   | `./install`                     |
 
-Both run `cargo xtask install`, which you can also run yourself. If Rust is
+Each runs `cargo xtask install`, which you can also run yourself. If Rust is
 missing, they offer to install it with [rustup](https://rustup.rs) first. If
 Windows says running scripts is disabled, run
-`powershell -ExecutionPolicy Bypass -File .\install.ps1` instead.
+`powershell -ExecutionPolicy Bypass -File .\install.ps1` instead. Linux also
+needs a C compiler to build: install `build-essential` (Debian, Ubuntu) or
+`gcc` (Fedora) first.
 
 The installer builds a release binary and installs it:
 
-| System  | What it does                                                                                                                                                                                                                            |
-|---------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| macOS   | Builds `Project Transfer.app`, signs it ad hoc and installs it in `/Applications`, or in `~/Applications` when `/Applications` is not writable. A running copy is quit first. The old copy is kept aside until the new one is in place. |
-| Windows | Copies `Project Transfer.exe` to `%LOCALAPPDATA%\Programs\Project Transfer` and adds a Start menu shortcut. A running copy is closed first.                                                                                             |
+| System  | What it does                                                                                                                                                                                                                                                    |
+|---------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| macOS   | Builds `Project Transfer.app`, signs it ad hoc and installs it in `/Applications`, or in `~/Applications` when `/Applications` is not writable. A running copy is quit first. The old copy is kept aside until the new one is in place.                         |
+| Windows | Copies `Project Transfer.exe` to `%LOCALAPPDATA%\Programs\Project Transfer` and adds a Start menu shortcut. A running copy is closed first.                                                                                                                     |
+| Linux   | Copies `project-transfer` to `~/.local/bin` and adds icons and a launcher under `~/.local/share`, so it shows up in the app menu; no root needed. A running copy is closed first. As root, `./install --all-users` installs it under `/usr/local` for everyone. |
 
 To install somewhere else, pass a folder, as in
-`./install --dest ~/Desktop/test-install`. The installed app does not need
-the source checkout. Settings and paired computers are kept when you
-reinstall.
+`./install --dest ~/Desktop/test-install`; on Linux that moves only the
+binary, which the launcher then opens. The installed app does not need the
+source checkout. Settings and paired computers are kept when you reinstall.
+On Linux, choosing a folder needs a desktop portal (`xdg-desktop-portal`,
+which GNOME and KDE bring) or `zenity`; without either, the folder picker
+never opens.
 
 ## Using it
 
@@ -68,7 +75,15 @@ which cannot leave the network, and the app refuses any address that is not a
 private one (such as `192.168.x.x`, `10.x.x.x` or `172.16.x.x` to
 `172.31.x.x`). Connections are encrypted with TLS. The app listens on TCP
 port 47820, or on another free port if that one is taken; if a firewall asks,
-allow it on private networks.
+allow it on private networks. A Linux firewall such as ufw doesn't ask: allow
+TCP port 47820, and UDP port 5353 for discovery.
 
 If your network blocks discovery, use **Add by address** with the address
-shown in the other computer's Settings.
+shown in the other computer's Settings. A computer behind NAT, such as a
+virtual machine or a container, can't be discovered, and the addresses it
+shows can't be reached. Add it on the host by its forwarded address, such as
+`127.0.0.1:47821`, and add the host on it by the host's address on that
+network, such as `10.0.2.2` under VirtualBox or QEMU, or `192.168.65.254`
+under Docker Desktop. Under Podman it is `192.168.127.254` on a Mac, and
+`169.254.1.2` from a rootless container on Linux. Each side needs the other
+added.
