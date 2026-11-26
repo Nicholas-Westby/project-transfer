@@ -7,6 +7,7 @@ mod actions;
 mod commands;
 mod details;
 mod found;
+mod installing;
 mod library;
 mod listen;
 mod options;
@@ -23,6 +24,7 @@ mod sightings;
 mod state;
 mod transfer_words;
 mod transfers;
+mod update;
 mod viewer;
 
 #[cfg(test)]
@@ -34,6 +36,7 @@ pub use state::{
     ACTIVITY_CAP, ActivityKind, ActivityLine, CommandRun, OUTPUT_CAP, OutgoingPairView, OutputLine,
     PairPromptView, PairState, PeerView, PromptState, RunStatus, TransferState, UiState,
 };
+pub use update::{UpdateState, UpdateStep};
 
 use crate::commands::Running;
 use crate::discovery::{Discovery, DiscoveryEvent};
@@ -88,6 +91,8 @@ struct Core {
     viewer: Arc<Mutex<Option<tokio::task::AbortHandle>>>,
     /// Counts files opened, so a late read of an earlier one is dropped.
     opened: Arc<std::sync::atomic::AtomicU64>,
+    /// None for a copy that doesn't update itself.
+    updates: Option<Arc<update::Updater>>,
 }
 
 /// A panic in one task must not wedge every other user of the lock.
@@ -148,6 +153,14 @@ impl AppCore {
         state.ipv6 = ipv6;
         state.in_container = crate::address::in_container();
         let ui = StateHandle::new(state, ctx);
+        let updates = match opts.updates {
+            crate::update::Updates::On(o) => Some(Arc::new(update::Updater::new(
+                *o,
+                store.root().to_path_buf(),
+                store.logs_dir(),
+            ))),
+            crate::update::Updates::Off => None,
+        };
         let shared = Shared {
             settings: Arc::new(RwLock::new(settings.clone())),
             peers: Arc::new(RwLock::new(peers)),
@@ -189,6 +202,7 @@ impl AppCore {
             poll_problems: Arc::new(Mutex::new(HashMap::new())),
             viewer: Default::default(),
             opened: Default::default(),
+            updates,
         };
 
         for listener in listeners {
@@ -214,6 +228,7 @@ impl AppCore {
         }
         let (tx, rx) = mpsc::unbounded_channel();
         runtime.spawn(core.clone().run_actions(rx));
+        runtime.spawn(core.clone().start_updates());
 
         if moved && old_port != 0 {
             ui.warn(format!(

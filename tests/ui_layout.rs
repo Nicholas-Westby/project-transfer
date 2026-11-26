@@ -3,12 +3,9 @@
 mod ui_support;
 
 use egui_kittest::kittest::{NodeT, Queryable};
-use project_transfer::core::{ActivityKind, ActivityLine, TransferState};
+use project_transfer::core::{ActivityKind, ActivityLine, TransferState, UpdateState};
 use std::time::{Duration, Instant};
-use ui_support::{FakeBackend, NoPicker, SIZE, build};
-
-/// The smallest window `main` allows.
-const SMALLEST: [f32; 2] = [900.0, 600.0];
+use ui_support::{FakeBackend, NoPicker, SIZE, SMALLEST, build};
 
 fn running(current: &str, left: Option<Duration>) -> TransferState {
     TransferState::Running {
@@ -52,7 +49,9 @@ fn nothing_runs_past_the_right_edge_of_the_smallest_window() {
                    Transfer."
                 .into(),
             kind: ActivityKind::Warn,
-        })
+        });
+        // The top bar's widest: an update on offer.
+        s.update = UpdateState::Available("10.100.1000".into());
     });
     let mut h = build(fake, Box::new(NoPicker), SMALLEST, 1.0, false);
     h.state_mut().view.activity_open = true;

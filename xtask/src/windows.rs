@@ -1,6 +1,6 @@
 //! Windows installer: copies the binary and adds a Start menu shortcut.
 
-use crate::{build_release, run};
+use crate::{build_release, open_again, run};
 use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -45,9 +45,10 @@ fn is_running() -> bool {
 }
 
 /// Asks a running copy to close, then force-stops it after ten seconds.
-fn stop_running() {
+/// Says whether one was running.
+fn stop_running() -> bool {
     if !is_running() {
-        return;
+        return false;
     }
     println!("Quitting the running Project Transfer");
     let _ = Command::new("taskkill").args(["/IM", EXE_NAME]).status();
@@ -61,6 +62,7 @@ fn stop_running() {
             .status();
         std::thread::sleep(Duration::from_millis(500));
     }
+    true
 }
 
 /// Old copy aside, new copy in, old copy deleted. On failure the old copy is
@@ -89,7 +91,7 @@ fn swap_in(staged: &Path, target: &Path, old: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn install(root: &Path, dest: Option<PathBuf>) -> Result<()> {
+pub fn install(root: &Path, dest: Option<PathBuf>, reopen: bool) -> Result<()> {
     let dest = match dest {
         Some(d) => d,
         None => default_destination(&PathBuf::from(
@@ -105,8 +107,13 @@ pub fn install(root: &Path, dest: Option<PathBuf>) -> Result<()> {
     let old = dest.join("Project Transfer.exe.old");
     std::fs::copy(&exe, &staged).context("could not copy the new build")?;
 
-    stop_running();
-    swap_in(&staged, &target, &old)?;
+    let closed = stop_running();
+    let swapped = swap_in(&staged, &target, &old);
+    // After a failed swap too, which put the old copy back.
+    if reopen && closed {
+        open_again(&target);
+    }
+    swapped?;
 
     let appdata = std::env::var("APPDATA").context("APPDATA is not set")?;
     let programs = PathBuf::from(appdata).join(r"Microsoft\Windows\Start Menu\Programs");

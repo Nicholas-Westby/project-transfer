@@ -4,6 +4,7 @@
 use project_transfer::core::{Action, AppCore, HostSearch, StartOptions, UiState};
 use project_transfer::model::Permissions;
 use project_transfer::store::Store;
+use project_transfer::update::Updates;
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -27,6 +28,7 @@ pub fn start(dir: &Path) -> AppCore {
         // the other core would place this one's folders back on the originals.
         home: Some(dir.join("user")),
         hosts: HostSearch::Off,
+        updates: Updates::Off,
     };
     let core = AppCore::start_with(Store::open_at(dir.join("home")).unwrap(), None, opts).unwrap();
     core.act(Action::SetProjectsFolder(dir.join("Dev")));

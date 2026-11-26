@@ -14,15 +14,17 @@ mod words;
 
 use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
-const USAGE: &str = "usage: cargo xtask <command>\n\n  install [--dest <folder>]   build the app and install it\n          [--all-users]       on Linux, for everyone, under /usr/local (as root)\n  icon                        render assets/icon.png (and icon.ico)\n  screenshot                  render the README screenshot from mock data\n  bump-version                count the version up and stage it\n  words                       rewrite the word and phrase lists and stage them\n  pre-commit                  bump-version, then words (the pre-commit hook runs this)\n  hooks                       turn on the pre-commit hook for this clone";
+const USAGE: &str = "usage: cargo xtask <command>\n\n  install [--dest <folder>]   build the app and install it\n          [--all-users]       on Linux, for everyone, under /usr/local (as root)\n          [--reopen]          open the app again if the install closed it (updates do)\n  icon                        render assets/icon.png (and icon.ico)\n  screenshot                  render the README screenshot from mock data\n  bump-version                count the version up and stage it\n  words                       rewrite the word and phrase lists and stage them\n  pre-commit                  bump-version, then words (the pre-commit hook runs this)\n  hooks                       turn on the pre-commit hook for this clone";
 
 #[derive(Debug, PartialEq)]
 enum Task {
     Install {
         dest: Option<PathBuf>,
         all_users: bool,
+        /// Opens the app again if the install closed it, as updates do.
+        reopen: bool,
     },
     Icon,
     Screenshot,
@@ -41,7 +43,7 @@ fn parse_args(args: &[String]) -> Result<Task> {
         Some("pre-commit") if args.len() == 1 => Ok(Task::PreCommit),
         Some("hooks") if args.len() == 1 => Ok(Task::Hooks),
         Some("install") => {
-            let (mut dest, mut all_users) = (None, false);
+            let (mut dest, mut all_users, mut reopen) = (None, false, false);
             let mut rest = args[1..].iter();
             while let Some(arg) = rest.next() {
                 match arg.as_str() {
@@ -50,10 +52,15 @@ fn parse_args(args: &[String]) -> Result<Task> {
                         dest = Some(PathBuf::from(value));
                     }
                     "--all-users" => all_users = true,
+                    "--reopen" => reopen = true,
                     other => bail!("unknown option {other}\n{USAGE}"),
                 }
             }
-            Ok(Task::Install { dest, all_users })
+            Ok(Task::Install {
+                dest,
+                all_users,
+                reopen,
+            })
         }
         _ => bail!("{USAGE}"),
     }
@@ -74,12 +81,16 @@ fn main() -> Result<()> {
             );
             Ok(())
         }
-        Task::Install { dest, all_users } => {
+        Task::Install {
+            dest,
+            all_users,
+            reopen,
+        } => {
             // Resolve now: the installer changes nothing about the working
             // directory, but a relative path should mean the caller's.
             let dest = dest.map(|d| std::path::absolute(&d)).transpose()?;
             if cfg!(target_os = "linux") {
-                return linux::install(&repo_root(), dest, all_users);
+                return linux::install(&repo_root(), dest, all_users, reopen);
             }
             if all_users {
                 bail!(
@@ -87,9 +98,9 @@ fn main() -> Result<()> {
                 );
             }
             if cfg!(target_os = "macos") {
-                mac::install(&repo_root(), dest)
+                mac::install(&repo_root(), dest, reopen)
             } else if cfg!(windows) {
-                windows::install(&repo_root(), dest)
+                windows::install(&repo_root(), dest, reopen)
             } else {
                 bail!("the installer supports macOS, Windows and Linux only")
             }
@@ -119,15 +130,14 @@ fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
-/// Builds the release binary and returns its path.
+/// Builds the release binary and returns its path. It is marked as an
+/// installed copy, the only kind that updates itself (`src/update`).
 fn build_release(root: &Path) -> Result<PathBuf> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-    run(Command::new(cargo).current_dir(root).args([
-        "build",
-        "--release",
-        "--package",
-        "project-transfer",
-    ]))?;
+    run(Command::new(cargo)
+        .current_dir(root)
+        .env("PROJECT_TRANSFER_INSTALLED", "1")
+        .args(["build", "--release", "--package", "project-transfer"]))?;
     let exe = if cfg!(windows) {
         "project-transfer.exe"
     } else {
@@ -183,6 +193,35 @@ fn writable_dir(dir: &Path) -> bool {
     ok
 }
 
+/// Starts the program at `exe` again after the install closed it for an
+/// update (macOS goes through `open` instead). It runs on its own, in its
+/// own folder, so the update's download can be removed while it runs.
+fn open_again(exe: &Path) {
+    let mut cmd = Command::new(exe);
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if let Some(dir) = exe.parent() {
+        cmd.current_dir(dir);
+    }
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
+    #[cfg(windows)]
+    {
+        const DETACHED_PROCESS: u32 = 0x0000_0008;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+        let flags = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP;
+        std::os::windows::process::CommandExt::creation_flags(&mut cmd, flags);
+    }
+    match cmd.spawn() {
+        Ok(_) => println!("Opened {}", exe.display()),
+        Err(e) => eprintln!(
+            "Could not open {} again ({e}). Open it yourself.",
+            exe.display()
+        ),
+    }
+}
+
 /// Runs a command, failing with its name when it exits non-zero.
 fn run(cmd: &mut Command) -> Result<()> {
     let name = format!("{:?}", cmd.get_program());
@@ -221,21 +260,45 @@ mod tests {
             parse_args(&args(&["install"])).unwrap(),
             Task::Install {
                 dest: None,
-                all_users: false
+                all_users: false,
+                reopen: false
             }
         );
         assert_eq!(
             parse_args(&args(&["install", "--dest", "/x"])).unwrap(),
             Task::Install {
                 dest: Some("/x".into()),
-                all_users: false
+                all_users: false,
+                reopen: false
             }
         );
         assert_eq!(
             parse_args(&args(&["install", "--all-users"])).unwrap(),
             Task::Install {
                 dest: None,
-                all_users: true
+                all_users: true,
+                reopen: false
+            }
+        );
+    }
+
+    #[test]
+    fn parses_install_for_an_update() {
+        assert_eq!(
+            parse_args(&args(&["install", "--reopen"])).unwrap(),
+            Task::Install {
+                dest: None,
+                all_users: false,
+                reopen: true
+            }
+        );
+        // What a copy that updates itself runs.
+        assert_eq!(
+            parse_args(&args(&["install", "--dest", "/x", "--reopen"])).unwrap(),
+            Task::Install {
+                dest: Some("/x".into()),
+                all_users: false,
+                reopen: true
             }
         );
     }

@@ -23,6 +23,11 @@ pub enum Action {
     /// compares an open preview again so it shows the difference.
     AddIgnore(String),
     OpenLogFolder,
+    /// Asks GitHub whether there is a newer version (`UiState::update`).
+    CheckForUpdate,
+    /// Downloads and installs the newer version on offer. The installer
+    /// closes this copy once it has built it and opens the new one.
+    InstallUpdate,
 
     SelectPeer(InstanceId),
     /// `requested` is what we ask the target to allow us; `offered` is what
@@ -127,6 +132,14 @@ impl Core {
             }
             Action::AddIgnore(pattern) => self.add_ignore(pattern).await,
             Action::OpenLogFolder => self.open_log_folder(),
+            Action::CheckForUpdate => {
+                self.check_for_update();
+                Ok(())
+            }
+            Action::InstallUpdate => {
+                self.install_update();
+                Ok(())
+            }
 
             Action::SelectPeer(id) => self.select_peer(id).await,
             Action::Pair {

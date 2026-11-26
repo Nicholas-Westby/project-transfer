@@ -15,6 +15,7 @@ use project_transfer::discovery::Discovered;
 use project_transfer::model::{Direction, InstanceId};
 use project_transfer::store::Store;
 use project_transfer::transfer::TransferRequest;
+use project_transfer::update::Updates;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -28,6 +29,7 @@ fn start_guest(dir: &Path, host_port: u16) -> Option<AppCore> {
         preferred_port: 0,
         home: Some(dir.join("user")),
         hosts: HostSearch::At(vec![host], Duration::from_millis(200)),
+        updates: Updates::Off,
     };
     let store = Store::open_at(dir.join("home")).unwrap();
     let Ok(core) = AppCore::start_with(store, None, opts) else {

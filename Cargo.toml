@@ -11,9 +11,11 @@ debug = false
 
 [package]
 name = "project-transfer"
-version = "0.1.94"
+version = "0.1.95"
 edition = "2024"
 description = "Mirror project folders between computers on a LAN"
+# Where installed copies look for updates (src/update).
+repository = "https://github.com/Nicholas-Westby/project-transfer"
 
 [lib]
 name = "project_transfer"
@@ -56,6 +58,10 @@ gethostname = "1"
 if-addrs = "0.15"
 socket2 = "0.6"
 similar = "3.2"
+# Updates: GitHub over the rustls and ring the app already has, and its tar.gz.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
 
 [dev-dependencies]
 egui_kittest = { version = "0.36", features = ["snapshot", "wgpu", "eframe"] }

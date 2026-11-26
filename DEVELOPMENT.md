@@ -35,6 +35,15 @@ real thing, run a copy in a container with no published port and one on the
 computer it runs on, both with `RUST_LOG=debug`: the guest logs each address
 it tries, and the host each connection the guest parks.
 
+Only copies built by `cargo xtask install` look for updates: `build_release`
+sets `PROJECT_TRANSFER_INSTALLED`, which the app reads when it is built, so
+`cargo run` and the tests never look. The update tests serve a made-up
+`Cargo.toml` and source archive from a server on `127.0.0.1`
+(`src/update/testing.rs`) and install with a stand-in for cargo, so no test
+reaches GitHub or builds anything. An installed copy logs each step of an
+update with `updates:` in front, and the installer's own output goes to
+`update.log` in the log folder.
+
 `cargo xtask icon` redraws `assets/icon.png` and `assets/icon.ico`.
 `cargo xtask screenshot` redraws the README screenshot,
 `assets/images/project-transfer.webp`, from the UI tests' made-up computers

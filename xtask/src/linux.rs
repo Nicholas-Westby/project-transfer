@@ -1,7 +1,7 @@
 //! Linux installer: the binary, icons and a launcher in the person's own
 //! folders, which needs no root, or under /usr/local for every user.
 
-use crate::{build_release, icon, writable_dir};
+use crate::{build_release, icon, open_again, writable_dir};
 use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -104,7 +104,7 @@ pub fn exec_arg(arg: &str) -> String {
     out
 }
 
-pub fn install(root: &Path, dest: Option<PathBuf>, all_users: bool) -> Result<()> {
+pub fn install(root: &Path, dest: Option<PathBuf>, all_users: bool, reopen: bool) -> Result<()> {
     let me = owner(Path::new("/proc/self"));
     let mut layout = if all_users {
         Layout::for_all_users()
@@ -142,16 +142,27 @@ pub fn install(root: &Path, dest: Option<PathBuf>, all_users: bool) -> Result<()
         let _ = std::fs::remove_file(&staged);
         return Err(e.context(format!("could not copy the new build to {}", bin.display())));
     }
-    close_running(&target, me);
-    if let Err(e) = std::fs::rename(&staged, &target) {
-        let _ = std::fs::remove_file(&staged);
+    let closed = close_running(&target, me);
+    let placed = put_in_place(root, &layout, &staged, &target);
+    // After a failure too, which left a copy that runs.
+    if reopen && closed {
+        open_again(&target);
+    }
+    placed?;
+    println!("{}", target.display());
+    Ok(())
+}
+
+/// Renames the staged copy over the old one, then adds the icons and the
+/// launcher.
+fn put_in_place(root: &Path, layout: &Layout, staged: &Path, target: &Path) -> Result<()> {
+    if let Err(e) = std::fs::rename(staged, target) {
+        let _ = std::fs::remove_file(staged);
         bail!("could not move the new copy into place: {e}; the old copy is unchanged");
     }
     install_icons(root, &layout.icons)?;
     let launcher = layout.applications.join(format!("{APP_ID}.desktop"));
-    write_replacing(&launcher, desktop_entry(&target)?.as_bytes())?;
-    println!("{}", target.display());
-    Ok(())
+    write_replacing(&launcher, desktop_entry(target)?.as_bytes())
 }
 
 /// Copies the build to `to`, runnable and on disk before it is renamed.
@@ -206,11 +217,12 @@ fn running(exe: &Path, uid: Option<u32>) -> Vec<String> {
         .collect()
 }
 
-/// Asks a running copy to quit, then kills it after ten seconds.
-fn close_running(exe: &Path, uid: Option<u32>) {
+/// Asks a running copy to quit, then kills it after ten seconds. Says
+/// whether one was running.
+fn close_running(exe: &Path, uid: Option<u32>) -> bool {
     let ids = running(exe, uid);
     if ids.is_empty() {
-        return;
+        return false;
     }
     println!("Quitting the running Project Transfer");
     let _ = Command::new("kill").arg("-TERM").args(&ids).status();
@@ -223,6 +235,7 @@ fn close_running(exe: &Path, uid: Option<u32>) {
         let _ = Command::new("kill").arg("-KILL").args(&left).status();
         std::thread::sleep(Duration::from_millis(500));
     }
+    true
 }
 
 #[cfg(unix)]

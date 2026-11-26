@@ -31,12 +31,17 @@
 0o444
 0o555
 0o600
+0o644
+0o666
+0o700
 0o755
+0o775
 0o777
 0u32
 0u64
 0u8
 0x
+0x0000
 0x0800
 0x1
 0x100
@@ -115,6 +120,7 @@
 1f
 1f2937
 1f600
+2-beta
 20-computers-address-error
 201a
 201b
@@ -129,6 +135,19 @@
 22b-description-narrow
 23-folder-menu
 23b-change-folder-on-peer
+24-update-available
+24a-update-available-light
+24b-update-confirm
+24c-update-settings-available
+24d-update-building
+24e-update-settings-building
+24f-update-settings-failed
+24g-update-confirm-after-failure
+24h-update-settings-unable
+24i-update-settings-latest
+24j-update-available-smallest
+24k-update-crowded
+24l-update-no-room
 255-byte
 2nd
 2x
@@ -176,6 +195,7 @@ accepted
 accepting
 acceptor
 accepts
+access
 accesskit
 acknowledge
 acquire
@@ -206,12 +226,14 @@ adopt
 adopted
 advance
 advertise
+advice
 af
 after
 afterwards
 again
 against
 age
+agent
 ages
 ago
 agree
@@ -240,6 +262,7 @@ allow
 allowed
 allowing
 allows
+almost
 alone
 along
 alongside
@@ -317,6 +340,8 @@ arch
 arch-pc-windows-msvc
 architecture
 archive
+archive's
+archives
 are
 area
 area's
@@ -368,12 +393,14 @@ author
 authors
 auto
 auto-answer
+automatic
 autorelease
 autoreleasepool
 aux
 aux1
 available
 average
+avoid
 avoids
 await
 awaited
@@ -408,6 +435,7 @@ bail
 banana
 bang
 bar
+bar's
 bare
 bars
 base
@@ -436,6 +464,7 @@ before
 began
 begin
 begins
+begun
 behind
 being
 belong
@@ -498,6 +527,7 @@ boxing
 br
 bracket
 brains
+branch
 brave
 break
 breaks
@@ -506,9 +536,11 @@ bring
 brings
 brisk
 broad
+broken
 broken-pipe
 brought
 browse
+browser
 bsd
 budget
 buf
@@ -574,6 +606,7 @@ capable
 capacity
 capital
 capitals
+capped
 caps
 caption
 capture
@@ -581,6 +614,7 @@ captures
 capturing
 card
 cargo
+cargo's
 cargo-ran-with
 carries
 carrot
@@ -653,14 +687,17 @@ chunks
 cid
 circle
 cjk
+cksum
 claim
 claims
 clamp
+clang
 clash
 clashing
 class
 claude
 clean
+cleans
 clear
 cleared
 clearing
@@ -697,6 +734,7 @@ coarsely
 code
 code-page
 codecs
+codeload
 codes
 codesign
 cog
@@ -757,6 +795,7 @@ compat
 compatibility
 compile
 compiler
+compiling
 completed
 completes
 complex
@@ -766,6 +805,8 @@ compose
 composed
 composes
 composition
+compress
+compression
 computer
 computer's
 computers
@@ -806,16 +847,19 @@ containerenv
 containers
 contains
 content
+content-length
 content-type
 contents
 context
 continue
 continues
+continuous
 contract
 contractions
 contributed
 contribution
 control
+controls
 convenience
 conventional
 convex
@@ -827,6 +871,7 @@ copy
 copy's
 copying
 copyright
+copys
 core
 core's
 core-foundation
@@ -868,10 +913,12 @@ crisp
 crlf
 cross
 crosses
+crowded
 crypto
 cst
 csv
 ctl
+ctrl-c
 ctx
 cur
 curl
@@ -880,6 +927,7 @@ cursor
 custom
 cut
 cuts
+cutting
 cwd
 cx
 cy
@@ -922,6 +970,7 @@ declined
 declines
 declining
 decode
+decoder
 decomposed
 dedup
 deep
@@ -960,6 +1009,9 @@ derivative
 derivatives
 derive
 derived
+descend
+descendant
+descends
 describe
 described
 describes
@@ -979,11 +1031,14 @@ dest
 destination
 destination's
 destructive
+detach
 detached
+detail
 details
 deterministic
 dev
 dev-dependencies
+developer
 developing
 development
 device
@@ -1078,7 +1133,9 @@ down
 downcast
 downgrade
 download
+download's
 downloaded
+downloading
 downloads
 dozen
 draft
@@ -1094,6 +1151,7 @@ drew
 drive
 driven
 driver
+drives
 drop
 dropbox
 dropped
@@ -1118,6 +1176,7 @@ dyn
 dynamic
 e
 e0
+e0425
 e1c0
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 e9
@@ -1236,6 +1295,7 @@ excluded
 exe
 exec
 executable
+executables
 execute
 execution
 executor
@@ -1245,6 +1305,7 @@ existing
 exists
 exit
 exited
+exiting
 exits
 expand
 expand2
@@ -1362,6 +1423,7 @@ flag
 flagged
 flags
 flat
+flate2
 flatten
 flight
 flush
@@ -1443,6 +1505,7 @@ future
 fuzzy
 g
 gained
+gains
 galley
 gap
 gaps
@@ -1453,6 +1516,7 @@ garden-planner-for-the-community-allotment-beds
 garden-planner-web-application-frontend-next
 gate
 gateway
+gathered
 gave
 gb
 gcc
@@ -1462,26 +1526,31 @@ generate
 generated
 generation
 generic
+generous
 gentle
 get
 gethostname
 getpwuid
 gets
 getuid
+gigabyte
 gigabytes
 git
 githooks
-github
+githubusercontent
 gitignore
 gitignore-style
+gitlab
 give
 given
 gives
 giving
 glob
+global
 glyph
 glyphs
 gnome
+gnu
 go
 goals
 goes
@@ -1517,6 +1586,7 @@ gui
 guide
 gw
 gz
+gzip
 h
 h1
 h2
@@ -1547,6 +1617,7 @@ happen
 happened
 happens
 happy
+hard
 harmless
 harness
 harness's
@@ -1596,6 +1667,7 @@ hint
 hinted
 hints
 history
+hits
 hoc
 hold
 holdable
@@ -1605,6 +1677,8 @@ holding
 holds
 home
 home-root
+homebrew
+homebrew's
 homes
 hook
 hooks
@@ -1621,8 +1695,11 @@ hovered
 hovering
 how
 however
+html
 http
 https
+hub
+hub's
 huge
 human-readable
 humble
@@ -1674,6 +1751,7 @@ imp
 impl
 implemented
 implied
+important
 impostor
 improved
 in
@@ -1700,7 +1778,9 @@ inferred
 infers
 infinity
 info
+information
 infos
+inherit
 inherited
 init
 initiated
@@ -1722,6 +1802,7 @@ inspect
 install
 installed
 installer
+installer's
 installing
 installs
 instance
@@ -1732,7 +1813,9 @@ instead
 instruction
 insufficient
 int
+intact
 integers
+intel
 inter
 inter-regular
 interact
@@ -1741,6 +1824,7 @@ interface
 interfaces
 intermediates
 internal
+internet
 interpreter
 interrupted
 intersects
@@ -1788,6 +1872,7 @@ jpg
 js
 json
 judged
+junk
 just
 k
 ka
@@ -1811,6 +1896,7 @@ kill
 kill-on-close
 killing
 kills
+kilobytes
 kind
 kinds
 kit
@@ -1827,6 +1913,7 @@ koala
 l
 label
 labeled
+labelled
 labels
 lacks
 laid
@@ -1900,6 +1987,7 @@ like
 likelier
 likeliest
 likely
+likes
 likewise
 lima
 limit
@@ -1948,6 +2036,8 @@ loads
 local
 localappdata
 localhost
+locally
+location
 lock
 locked
 log
@@ -1974,6 +2064,7 @@ loses
 lossless
 lossy
 lost
+lot
 low
 lower
 lowercase
@@ -1998,6 +2089,7 @@ machine-readable
 machines
 macs
 made
+made-here
 made-up
 main
 major
@@ -2019,6 +2111,8 @@ margin
 mark
 marked
 marker
+markers
+marks
 marmot
 mask
 match
@@ -2049,6 +2143,7 @@ meet
 meeting
 meg
 megabyte
+megabytes
 mellow
 mem
 member
@@ -2093,6 +2188,7 @@ minimized
 minimum
 minor
 mins
+minus
 minute
 minutes
 mirror
@@ -2148,6 +2244,7 @@ mtimes
 mtm
 mtu
 much
+mul
 multi
 multi-line
 multicast
@@ -2217,6 +2314,7 @@ next
 nfc
 nh
 nicholas
+nicholas-westby
 nil
 nimble
 nlines
@@ -2358,14 +2456,19 @@ our
 ours
 out
 outbound
+outcome
 outer
 outermost
 outgoing
+outgrow
+outlive
+outlives
 output
 outside
 outstanding
 outvoting
 over
+overdue
 overflow
 overflows
 overlap
@@ -2393,9 +2496,11 @@ package
 packages
 packed
 packet
+packs
 pad
 padded
 padding
+page
 painted
 painter
 paints
@@ -2455,7 +2560,9 @@ path
 paths
 pattern
 patterns
+pause
 paused
+pax
 payload
 pc
 pear
@@ -2516,6 +2623,7 @@ pkg
 pki
 pkill
 place
+placed
 placeholder
 places
 plain
@@ -2529,6 +2637,7 @@ plants
 platform
 platform's
 platforms
+plausibly
 player1
 plays
 plist
@@ -2600,8 +2709,10 @@ previous
 primary
 principal
 print
+printed
 printf
 println
+prints
 priority
 private
 private-network
@@ -2629,6 +2740,8 @@ progress
 project
 project's
 project-transfer
+project-transfer-evil
+project-transfer-main
 projects
 projtransfer
 promised
@@ -2658,6 +2771,10 @@ pt-b
 pt-home
 pt-install
 pt-tmp
+pt-update
+pt-update-0123456789ab
+pt-update-0123456789zz
+pt-update-ba9876543210
 ptr
 pts
 pub
@@ -2776,6 +2893,7 @@ recursive
 recv
 recycled
 red
+redirect
 redistribute
 redistributed
 redrawn
@@ -2788,6 +2906,7 @@ reflows
 refresh
 refreshes
 refreshing
+refs
 refusal
 refusals
 refuse
@@ -2840,6 +2959,10 @@ renamed
 renames
 render
 renders
+reopen
+reopened
+reopening
+reopens
 reorder
 repaint
 repainting
@@ -2906,6 +3029,7 @@ restores
 restriction
 result
 results
+resume
 resynchronised
 retain
 retained
@@ -2993,7 +3117,9 @@ runs
 runtime
 runtime's
 rust
+rust's
 rust-lang
+rustc
 rustic
 rustls
 rustup
@@ -3019,6 +3145,7 @@ same-named
 sample
 samples
 sandbox
+satisfy
 saturating
 save
 saved
@@ -3056,6 +3183,7 @@ sd
 se
 seal
 search
+searched
 season
 second
 secondary
@@ -3075,6 +3203,7 @@ seedable
 seeded
 seeds
 seeing
+seek
 seem
 seems
 seen
@@ -3119,6 +3248,7 @@ serde
 serialize
 serious
 serve
+served
 server
 serves
 service
@@ -3162,6 +3292,7 @@ shop
 short
 shortcut
 shortened
+shortens
 shot
 shots
 should
@@ -3200,6 +3331,7 @@ sil
 silence
 silent
 silently
+silicon
 silver
 similar
 simple
@@ -3312,6 +3444,8 @@ stamped
 stand
 stand-alone
 stand-in
+stand-in-target
+stand-in-xtask
 stand-ins
 standing
 stands
@@ -3339,6 +3473,7 @@ stdout
 steady
 stem
 step
+step's
 steps
 stick
 still
@@ -3414,6 +3549,7 @@ survives
 surviving
 svg
 swap
+swapped
 swapping
 swaps
 swept
@@ -3460,6 +3596,7 @@ tally
 tar
 target
 target's
+target-dir
 targets
 task
 taskkill
@@ -3493,6 +3630,7 @@ test-rust
 test-util
 tested
 tester
+testing
 tests
 text
 texts
@@ -3536,6 +3674,7 @@ tidy
 tie
 tied
 tiger
+tightest
 tilde
 time
 time-only
@@ -3556,6 +3695,7 @@ tls12
 tls13
 tlsv1
 tmp
+tmpdir
 to
 todo
 together
@@ -3566,11 +3706,13 @@ tokio-util
 told
 tomato
 toml
+toml's
 too
 took
 tool
 tooling
 tools
+tooltip
 top
 top-level
 topmost
@@ -3589,6 +3731,7 @@ trace
 tracing
 tracing-appender
 tracing-subscriber
+track
 tracked
 tracks
 trademark
@@ -3662,6 +3805,7 @@ ui
 ui's
 uid
 umask
+unable
 uname
 unanswered
 unbounded
@@ -3698,6 +3842,7 @@ unlinking
 unlinks
 unmodified
 unnamed
+unpack
 unpacked
 unpacking
 unpair
@@ -3731,14 +3876,23 @@ untracked
 untrackedword
 untried
 unusable
+unused
 unwind
 unwrap
 up
 update
+update's
+update-cleanup
+update-watch
 updated
+updater
 updates
+updating
 upper
 uppercase
+upstairs
+ureq
+url
 us
 usable
 usage
@@ -3762,8 +3916,10 @@ util
 utility
 uuid
 v
+v0
 v1
 v2
+v27
 v4
 v6
 val
@@ -3821,6 +3977,7 @@ wait
 waiters
 waiting
 waits
+wakes
 walk
 walked
 walking
@@ -3857,6 +4014,7 @@ went
 were
 westby
 wgpu
+wgpu-core
 what
 whatever
 wheel
@@ -3927,6 +4085,7 @@ workers
 workflows
 working
 works
+workshop
 workspace
 worktrees
 world
@@ -3957,6 +4116,8 @@ x0
 x1
 x11
 x86
+xcode
+xcode-select
 xdg
 xdg-desktop-portal
 xdg-open
@@ -3978,6 +4139,7 @@ zebra
 zenity
 zero
 zeroed
+zeros
 zesty
 zip
 zombie

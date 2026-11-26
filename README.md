@@ -43,6 +43,22 @@ On Linux, choosing a folder needs a desktop portal (`xdg-desktop-portal`,
 which GNOME and KDE bring) or `zenity`; without either, the folder picker
 never opens.
 
+### Updates
+
+An installed copy looks for a newer version on GitHub a few seconds after it
+starts, and again when you click **Check for updates** in Settings. When it
+finds one, an **Update to v…** button shows next to the version at the top.
+Updating downloads the newer source, builds it with the same installer, then
+closes the app and opens the new version. The build takes a few minutes, and
+the app keeps working meanwhile. If the update fails, Settings says why, and
+the installer's output is in `update.log` in the log folder.
+
+Updating needs what installing needs: Rust, plus Apple's command line tools
+(`xcode-select --install`) on macOS or a C compiler on Linux. Without them,
+or when the app is in a folder you can't change, such as an install for all
+users, Settings says what is missing and the app doesn't look for updates. A
+copy you run from the source folder with `cargo run` never updates itself.
+
 ## Using it
 
 - **Sync** pushes or pulls, whichever way has newer changes, and its preview
@@ -70,7 +86,8 @@ computer that starts a transfer applies to both sides.
 
 ## Local network only
 
-The app only talks to computers on your local network. Discovery uses mDNS,
+The app only talks to computers on your local network, apart from asking
+GitHub for updates (see below). Discovery uses mDNS,
 which cannot leave the network, and the app refuses any address that is not a
 private one (such as `192.168.x.x`, `10.x.x.x` or `172.16.x.x` to
 `172.31.x.x`). Connections are encrypted with TLS. The app listens on TCP
@@ -88,3 +105,8 @@ VirtualBox put it, and keeps a connection open there for the host to call it
 back through. Pair them from either side. Computers paired with the host list
 the guest through it, and can pair with it too. There's no need to forward a
 port or to add either one by address, though both still work.
+
+Updates are the one exception. An installed copy asks GitHub whether there
+is a newer version, a few seconds after it starts and when you click **Check
+for updates**, and downloads that version from GitHub when you update. It
+sends nothing about your projects or computers.

@@ -48,6 +48,7 @@ pub struct UiState {
     /// Whether this copy runs in a container, whose addresses mean nothing
     /// outside it.
     pub in_container: bool,
+    pub update: super::UpdateState,
 }
 
 impl UiState {
@@ -70,6 +71,7 @@ impl UiState {
             file_view: None,
             ipv6: false,
             in_container: false,
+            update: super::UpdateState::Off,
         }
     }
 

@@ -1,5 +1,5 @@
-//! Settings: this computer's name, the Projects folder, the theme, the
-//! ignore list and the log folder.
+//! Settings: this computer's name, the Projects folder, the theme, updates,
+//! the ignore list and the log folder.
 
 use super::patterns::{self, pattern_list};
 use super::theme::Palette;
@@ -127,6 +127,8 @@ impl App {
                 }
             }
         });
+
+        self.updates_section(ui, s);
 
         ui.add_space(16.0);
         widgets::section(ui, "Ignore list");

@@ -17,6 +17,8 @@ pub enum Confirm {
     /// The peer and what it may do once confirmed.
     Revoke(InstanceId, Permissions),
     SendEverything,
+    /// Installing the version on offer, which restarts the app.
+    Update(String),
 }
 
 /// What the peer loses, in words, between the current and the new allows.
@@ -164,6 +166,13 @@ impl App {
                 "Send everything",
                 false,
             ),
+            Confirm::Update(v) => {
+                if !super::update::on_offer(s, v) {
+                    self.view.confirm = None;
+                    return;
+                }
+                super::update::confirm(ui, s, v)
+            }
         };
         match answer {
             None => {}
@@ -184,6 +193,7 @@ impl App {
             Confirm::DeleteSharedCommand(id) => self.act(Action::DeleteSharedCommand(id)),
             Confirm::Revoke(id, allows) => self.act(Action::SetAllows(id, allows)),
             Confirm::SendEverything => self.view.send_everything = true,
+            Confirm::Update(_) => self.act(Action::InstallUpdate),
         }
     }
 }

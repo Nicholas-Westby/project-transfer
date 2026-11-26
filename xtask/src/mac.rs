@@ -2,9 +2,45 @@
 
 use crate::{app_version, build_release, icon, run, writable_dir};
 use anyhow::{Context, Result, bail};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
+
+/// What an app opened again keeps from the copy the install closed: Launch
+/// Services starts apps with none of the caller's environment.
+const FORWARD: [&str; 2] = ["PROJECT_TRANSFER_HOME", "RUST_LOG"];
+
+/// The arguments `open` takes to start a new copy of `app` with `env`.
+pub fn open_args(app: &Path, env: &[(String, String)]) -> Vec<OsString> {
+    let mut args = vec![OsString::from("-n")];
+    for (name, value) in env {
+        args.push("--env".into());
+        args.push(format!("{name}={value}").into());
+    }
+    args.push(app.into());
+    args
+}
+
+/// The `FORWARD` variables `get` finds set.
+pub fn forwarded(get: impl Fn(&str) -> Option<String>) -> Vec<(String, String)> {
+    FORWARD
+        .iter()
+        .filter_map(|name| Some((name.to_string(), get(name)?)))
+        .collect()
+}
+
+/// Opens the app again after the install closed it for an update.
+fn open_again(app: &Path) {
+    let env = forwarded(|name| std::env::var(name).ok());
+    match run(Command::new("open").args(open_args(app, &env))) {
+        Ok(()) => println!("Opened {}", app.display()),
+        Err(e) => eprintln!(
+            "Could not open {} again ({e:#}). Open it yourself.",
+            app.display()
+        ),
+    }
+}
 
 const APP_NAME: &str = "Project Transfer.app";
 const EXECUTABLE: &str = "project-transfer";
@@ -109,7 +145,7 @@ impl Drop for Scratch {
     }
 }
 
-pub fn install(root: &Path, dest: Option<PathBuf>) -> Result<()> {
+pub fn install(root: &Path, dest: Option<PathBuf>, reopen: bool) -> Result<()> {
     refuse_root(current_uid()?)?;
     let home = PathBuf::from(std::env::var("HOME").context("HOME is not set")?);
     let dest = choose_destination(dest, writable_dir(Path::new("/Applications")), &home);
@@ -140,12 +176,19 @@ pub fn install(root: &Path, dest: Option<PathBuf>) -> Result<()> {
     }
 
     let final_app = dest.join(APP_NAME);
-    quit_running(&final_app)?;
-    swap_in(&new_app, &final_app, &hidden.join("previous.app"))?;
-    let _ = std::fs::remove_dir_all(&hidden);
-
-    // Registration is a convenience; a failure must not undo the install.
-    let _ = Command::new(LSREGISTER).arg("-f").arg(&final_app).status();
+    let closed = quit_running(&final_app);
+    let swapped = swap_in(&new_app, &final_app, &hidden.join("previous.app"));
+    if swapped.is_ok() {
+        // A failed swap may have kept the old copy in there.
+        let _ = std::fs::remove_dir_all(&hidden);
+        // Registration is a convenience; a failure must not undo the install.
+        let _ = Command::new(LSREGISTER).arg("-f").arg(&final_app).status();
+    }
+    // After a failed swap too, which put the old copy back.
+    if reopen && closed {
+        open_again(&final_app);
+    }
+    swapped?;
     println!("{}", final_app.display());
     Ok(())
 }
@@ -213,9 +256,15 @@ fn copy_and_verify(from: &Path, to: &Path) -> Result<()> {
     verify(to)
 }
 
+/// How pgrep and pkill match the app: by its whole command line, among
+/// their own ancestors too, since an update's installer descends from the
+/// copy it closes.
+const MATCH: [&str; 2] = ["-a", "-f"];
+
 fn is_running(pattern: &str) -> bool {
     Command::new("pgrep")
-        .args(["-f", pattern])
+        .args(MATCH)
+        .arg(pattern)
         .output()
         .map(|o| o.status.success())
         .unwrap_or(false)
@@ -228,15 +277,18 @@ pub fn running_pattern(app: &Path) -> String {
     format!("^{}( |$)", regex_escape(&exe.to_string_lossy()))
 }
 
-/// Asks a running copy to quit, then kills it after ten seconds.
-fn quit_running(app: &Path) -> Result<()> {
+/// Asks a running copy to quit, then kills it after ten seconds. Says
+/// whether one was running.
+fn quit_running(app: &Path) -> bool {
     let pattern = running_pattern(app);
     if !is_running(&pattern) {
-        return Ok(());
+        return false;
     }
     println!("Quitting the running Project Transfer");
     let _ = Command::new("pkill")
-        .args(["-TERM", "-f", &pattern])
+        .arg("-TERM")
+        .args(MATCH)
+        .arg(&pattern)
         .status();
     let deadline = Instant::now() + Duration::from_secs(10);
     while is_running(&pattern) && Instant::now() < deadline {
@@ -244,11 +296,13 @@ fn quit_running(app: &Path) -> Result<()> {
     }
     if is_running(&pattern) {
         let _ = Command::new("pkill")
-            .args(["-KILL", "-f", &pattern])
+            .arg("-KILL")
+            .args(MATCH)
+            .arg(&pattern)
             .status();
         std::thread::sleep(Duration::from_millis(500));
     }
-    Ok(())
+    true
 }
 
 /// Old copy aside, new copy in, and the old one is only deleted by the
@@ -271,97 +325,5 @@ fn swap_in(new_app: &Path, final_app: &Path, aside: &Path) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn destination_prefers_flag_then_system_then_home() {
-        let home = Path::new("/Users/me");
-        assert_eq!(
-            choose_destination(Some("/x".into()), true, home),
-            PathBuf::from("/x")
-        );
-        assert_eq!(
-            choose_destination(None, true, home),
-            PathBuf::from("/Applications")
-        );
-        assert_eq!(
-            choose_destination(None, false, home),
-            PathBuf::from("/Users/me/Applications")
-        );
-    }
-
-    #[test]
-    fn iconset_covers_all_sizes() {
-        let entries = iconset_entries();
-        let mut sizes: Vec<u32> = entries.iter().map(|e| e.1).collect();
-        sizes.sort();
-        sizes.dedup();
-        assert_eq!(sizes, vec![16, 32, 64, 128, 256, 512, 1024]);
-        assert!(entries.contains(&("icon_512x512@2x.png".to_string(), 1024)));
-        assert!(entries.contains(&("icon_16x16.png".to_string(), 16)));
-    }
-
-    #[test]
-    fn plist_has_required_keys() {
-        let p = info_plist("1.2.3");
-        for needle in [
-            "<string>local.project-transfer</string>",
-            "<key>CFBundleShortVersionString</key>\n\t<string>1.2.3</string>",
-            "<key>CFBundleVersion</key>\n\t<string>1.2.3</string>",
-            "<key>LSMinimumSystemVersion</key>\n\t<string>12.0</string>",
-            "<key>NSLocalNetworkUsageDescription</key>\n\t<string>Project Transfer finds and connects to its copies on other computers on your local network.</string>",
-            "<array>\n\t\t<string>_projtransfer._tcp</string>",
-            "<key>CFBundleIconFile</key>\n\t<string>AppIcon</string>",
-        ] {
-            assert!(p.contains(needle), "missing {needle}");
-        }
-    }
-
-    #[test]
-    fn root_is_refused() {
-        assert!(refuse_root(0).is_err());
-        assert!(refuse_root(501).is_ok());
-    }
-
-    // Elsewhere the path joins with that system's separator; the pattern is
-    // only ever matched on a Mac.
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn running_pattern_is_anchored_at_both_ends() {
-        let p = running_pattern(Path::new("/Apps/Project Transfer.app"));
-        assert!(
-            p.starts_with("^/Apps/Project Transfer\\.app/Contents/MacOS/"),
-            "{p}"
-        );
-        assert!(p.ends_with("( |$)"), "{p}");
-    }
-
-    #[test]
-    fn regex_escape_handles_paths() {
-        assert_eq!(regex_escape("/a b/P.app"), "/a b/P\\.app");
-    }
-
-    #[test]
-    fn swap_replaces_and_restores() {
-        let dir = tempfile::tempdir().unwrap();
-        let (new, fin, aside) = (
-            dir.path().join("new"),
-            dir.path().join("final"),
-            dir.path().join("aside"),
-        );
-        std::fs::create_dir(&new).unwrap();
-        std::fs::write(new.join("v"), "new").unwrap();
-        std::fs::create_dir(&fin).unwrap();
-        std::fs::write(fin.join("v"), "old").unwrap();
-        swap_in(&new, &fin, &aside).unwrap();
-        assert_eq!(std::fs::read_to_string(fin.join("v")).unwrap(), "new");
-        assert_eq!(std::fs::read_to_string(aside.join("v")).unwrap(), "old");
-
-        // A missing new copy must put the old one back.
-        let gone = dir.path().join("gone");
-        let aside2 = dir.path().join("aside2");
-        assert!(swap_in(&gone, &fin, &aside2).is_err());
-        assert_eq!(std::fs::read_to_string(fin.join("v")).unwrap(), "new");
-    }
-}
+#[path = "mac_tests.rs"]
+mod tests;

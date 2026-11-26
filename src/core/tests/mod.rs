@@ -1,4 +1,5 @@
 use super::*;
+use crate::update::Updates;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::Path;
 
@@ -13,6 +14,7 @@ mod projects;
 mod reach;
 mod shared;
 mod sync;
+mod update;
 mod viewer;
 
 use std::time::{Duration, Instant};
@@ -27,6 +29,7 @@ pub(super) fn opts(dir: &Path) -> StartOptions {
         preferred_port: 0,
         home: Some(dir.join("user")),
         hosts: HostSearch::Off,
+        updates: Updates::Off,
     }
 }
 

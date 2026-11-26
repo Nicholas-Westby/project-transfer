@@ -16,11 +16,14 @@ use project_transfer::manifest::{Change, Entry, Kind};
 use project_transfer::protocol::PROTOCOL_VERSION;
 use project_transfer::store::Store;
 use project_transfer::ui::{App, Backend, FolderPicker};
+use project_transfer::update::Updates;
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 pub const SIZE: [f32; 2] = [1100.0, 720.0];
+/// The smallest window `main` allows.
+pub const SMALLEST: [f32; 2] = [900.0, 600.0];
 /// Tests click by position, so everything they touch must be on screen.
 pub const TEST_SIZE: [f32; 2] = [1300.0, 1100.0];
 
@@ -66,6 +69,7 @@ pub fn live(dir: &Path) -> (Arc<AppCore>, Harness<'static, App>) {
         preferred_port: 0,
         home: Some(dir.join("user")),
         hosts: HostSearch::Off,
+        updates: Updates::Off,
     };
     let core = Arc::new(
         AppCore::start_with(Store::open_at(dir.join("home")).unwrap(), None, opts).unwrap(),

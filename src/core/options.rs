@@ -1,6 +1,7 @@
 //! How a core starts: where it listens, and where it looks for others.
 
 use crate::address::DEFAULT_PORT;
+use crate::update::Updates;
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -20,6 +21,9 @@ pub struct StartOptions {
     pub home: Option<PathBuf>,
     /// Where to look for the computer this one runs on, behind NAT.
     pub hosts: HostSearch,
+    /// Whether and where this copy looks for a newer version of itself.
+    /// Tests serve one locally or turn it off.
+    pub updates: Updates,
 }
 
 impl Default for StartOptions {
@@ -30,6 +34,7 @@ impl Default for StartOptions {
             preferred_port: DEFAULT_PORT,
             home: crate::transfer::home::real_home(),
             hosts: HostSearch::Usual,
+            updates: Updates::for_this_copy(),
         }
     }
 }

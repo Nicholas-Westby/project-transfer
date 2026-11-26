@@ -43,13 +43,15 @@ impl App {
                     ui.add_space(14.0);
                     self.peer_picker(ui, s);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if widgets::icon_button(ui, "⚙", "Settings").clicked() {
+                        let cog = widgets::icon_button(ui, "⚙", "Settings");
+                        if cog.clicked() {
                             self.view.sheet = Sheet::Settings(settings::Draft::from(&s.me));
                         }
                         // Counts up with every commit, so a screenshot says
                         // which build is running.
                         widgets::small_muted(ui, VERSION)
                             .on_hover_text("The version of Project Transfer on this computer.");
+                        self.update_button(ui, s, cog.rect);
                     });
                 });
             });

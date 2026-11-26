@@ -100,6 +100,8 @@ CFBundleVersion
 CFString
 CFStringCreateMutableCopy
 CFStringNormalize
+CheckFailed
+CheckForUpdate
 ClassBuilder
 ClassType
 ClientCertVerified
@@ -113,6 +115,7 @@ Color32Image
 ComboBox
 CommandExt
 CommandId
+CommandLineTools
 CommandOutput
 CommandRun
 CommandsWithShared
@@ -129,6 +132,7 @@ CreateProject
 CreateShortcut
 CryptoProvider
 CStr
+CString
 CurDir
 CursorIcon
 DefaultGuard
@@ -138,6 +142,8 @@ DeleteSharedCommand
 DeserializeOwned
 DiffTag
 DigitallySignedStruct
+DirBuilder
+DirBuilderExt
 DirEntry
 DiscoveryEvent
 DismissPairing
@@ -159,6 +165,7 @@ endActivity
 EndEdit
 EndPull
 EndPush
+EntryType
 EnvFilter
 ErrorAction
 ErrorKind
@@ -200,9 +207,14 @@ FontId
 ForegroundColor
 FromIterator
 GardenPlanner-web
+GetExitCodeProcess
 GetFile
 GetIpForwardTable
+GitHub
+GitHub's
 GitignoreBuilder
+GzDecoder
+GzEncoder
 HandshakeSignatureValid
 HashMap
 HashSet
@@ -218,6 +230,7 @@ ImageFormat
 IndexedRandom
 initWithTitle
 InnerResponse
+InstallUpdate
 InstanceId
 InstanceSettings
 Inter-SemiBold
@@ -305,6 +318,7 @@ OpenFile
 OpenLogFolder
 OpenOptions
 OpenOptionsExt
+OpenProcess
 OsStr
 OsStrExt
 OsString
@@ -396,6 +410,7 @@ ScrollStyle
 SecurityProtocol
 SecurityProtocolType
 SeedableRng
+SeekFrom
 SelectPeer
 SendEverything
 SeqCst
@@ -452,6 +467,7 @@ TcpListener
 TcpStream
 TempDir
 TerminateJobObject
+TestServer
 TextEdit
 TextFormat
 TextInput
@@ -460,6 +476,7 @@ TextWrapMode
 TextWrapping
 ThemeChoice
 ThemePreference
+ThisComputer
 TimedOut
 TimestampOnly
 TlsAcceptor
@@ -480,6 +497,9 @@ UnboundedSender
 UnexpectedEof
 UnixTime
 UnlinkCommand
+UpdateOptions
+UpdateState
+UpdateStep
 UseBasicParsing
 UserDirs
 UserInitiatedAllowingIdleSystemSleep
@@ -500,3 +520,5 @@ WorkingDirectory
 WorldPeeps
 WouldBlock
 WScript
+XGlobalHeader
+XHeader

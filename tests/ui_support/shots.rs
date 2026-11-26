@@ -2,6 +2,7 @@
 
 mod commands;
 mod inputs;
+mod update;
 
 use super::{FakeBackend, SIZE, sample_preview, with_pair_prompt};
 use egui_kittest::Harness;
@@ -206,6 +207,7 @@ pub fn all(dir: &Path) {
     });
     commands::all(dir);
     inputs::all(dir);
+    update::all(dir);
     shot(
         dir,
         "17-confirm-send-everything",
