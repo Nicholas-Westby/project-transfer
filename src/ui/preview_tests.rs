@@ -35,6 +35,7 @@ fn preview(direction: Direction, changes: Vec<Change>) -> Preview {
             left_in_place: vec![],
             replaced: vec![],
             leftovers: vec![],
+            baseline: Default::default(),
         }],
         left_out: Vec::new(),
         warnings: vec![],

@@ -59,6 +59,7 @@ AppKit
 AppKit's
 applicationDockMenu
 AsRawHandle
+AsRef
 AssertUnwindSafe
 AssignProcessToJobObject
 AsyncRead
@@ -197,6 +198,7 @@ FontDefinitions
 FontFamily
 FontId
 ForegroundColor
+FromIterator
 GardenPlanner-web
 GetFile
 GetIpForwardTable
@@ -240,6 +242,7 @@ JoinHandle
 JoinSet
 kCFStringNormalizationFormC
 KeepOpen
+KeptBy
 keyEquivalent
 KeyPair
 KiB

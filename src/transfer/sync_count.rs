@@ -1,6 +1,8 @@
-//! How a sync picks its direction: count the files each side changed more
-//! recently, and go from the side with more.
+//! How a sync picks its direction: count the files each side changed,
+//! added or removed since the two computers' last transfer, and go from
+//! the side with more.
 
+use super::baseline::Baseline;
 use super::unholdable::windows_holds;
 use crate::manifest::{Kind, Manifest};
 use crate::model::Direction;
@@ -21,6 +23,9 @@ pub struct Tally {
     /// last transfer.
     pub removed_here: u64,
     pub removed_there: u64,
+    /// Files one side lacks that counted as new because nothing kept what
+    /// both held after the last transfer; some may have been removed.
+    pub unrecorded: u64,
 }
 
 /// Which way a sync went, and the counts that decided it.
@@ -67,15 +72,15 @@ fn files(m: &Manifest, windows: bool) -> (Files<'_>, Files<'_>) {
 
 /// Adds one folder's files to `t`. `here` and `there` are the folder on
 /// each computer, None where it is missing; `same` holds the paths whose
-/// content matches although their times differ; `since` is when the last
-/// transfer between these two computers read the folders, if the project
-/// last moved between them; `windows` says either computer runs Windows.
+/// content matches although their times differ; `both` is what both held
+/// when their last transfer ended, if the project last moved between them
+/// and one of them kept it; `windows` says either computer runs Windows.
 pub fn tally_folder(
     t: &mut Tally,
     here: Option<&Manifest>,
     there: Option<&Manifest>,
     same: &HashSet<String>,
-    since: Option<i64>,
+    both: Option<&Baseline>,
     windows: bool,
 ) {
     let empty = Manifest::default();
@@ -83,17 +88,17 @@ pub fn tally_folder(
     // file and a pull from it leaves the file in place.
     let (mine, my_repo) = files(here.unwrap_or(&empty), windows);
     let (theirs, their_repo) = files(there.unwrap_or(&empty), windows);
-    // A file one side lacks was removed there only if that side has files
-    // outside .git in the folder and the file is no newer than `since`,
-    // when both sides had it. A copy with no files is far likelier new than
-    // emptied on purpose; reading it as removals would empty the other copy.
-    let both = !mine.is_empty() && !theirs.is_empty();
-    let removed = |at: i64| both && since.is_some_and(|s| at <= s);
-    count(t, &mine, &theirs, same, removed);
+    let held = Held {
+        both,
+        // A copy with no files outside .git is far likelier new than
+        // emptied on purpose; reading it as removals would empty the other.
+        removals: !mine.is_empty() && !theirs.is_empty(),
+    };
+    count(t, &mine, &theirs, same, &held);
     // One commit rewrites a dozen files in .git, which the preview shows as
     // one line; outvoting the project's own files with them would surprise.
     let mut repo = Tally::default();
-    count(&mut repo, &my_repo, &their_repo, same, removed);
+    count(&mut repo, &my_repo, &their_repo, same, &held);
     if repo.here > 0 {
         t.here_changed(repo.newest_here);
     }
@@ -102,45 +107,80 @@ pub fn tally_folder(
     }
 }
 
-/// Counts each file for the side whose change is newer, or for the side
-/// that removed it when `removed` says one side lacks it on purpose.
-fn count(
-    t: &mut Tally,
-    mine: &Files,
-    theirs: &Files,
-    same: &HashSet<String>,
-    removed: impl Fn(i64) -> bool,
-) {
-    for (rel, &(size, at, exec)) in mine {
+/// What the last transfer left on both sides, as `count` reads it.
+struct Held<'a> {
+    both: Option<&'a Baseline>,
+    /// Whether a file one side lacks can count as removed there.
+    removals: bool,
+}
+
+impl Held<'_> {
+    /// Whether a side's copy of `rel` is still the one both held.
+    fn kept(&self, rel: &str, (size, at, _): (u64, i64, bool)) -> bool {
+        self.both.is_some_and(|b| b.holds(rel, size, at))
+    }
+
+    /// Whether the side that lacks `rel` removed it: both held it as `file`,
+    /// the copy the other side still has. A file both never held is new,
+    /// however old its time.
+    fn removed(&self, rel: &str, file: (u64, i64, bool)) -> bool {
+        self.removals && self.kept(rel, file)
+    }
+
+    /// Whether a file one side lacks counts as new only because nothing
+    /// says whether the other side removed it.
+    fn unsure(&self) -> u64 {
+        u64::from(self.removals && self.both.is_none())
+    }
+}
+
+/// Counts each file for the side that changed, added or removed it since
+/// the last transfer. Where that can't be told, as when both changed it,
+/// the later time wins.
+fn count(t: &mut Tally, mine: &Files, theirs: &Files, same: &HashSet<String>, held: &Held) {
+    for (rel, &file) in mine {
+        let (size, at, exec) = file;
         match theirs.get(rel) {
-            Some(&(their_size, their_at, their_exec)) => {
+            Some(&their) => {
+                let (their_size, their_at, their_exec) = their;
                 let same_content = size == their_size && exec == their_exec && same.contains(*rel);
-                // Equal times leave nothing to tell the newer by.
-                if same_content || at == their_at {
+                if same_content || (size, at) == (their_size, their_at) {
                     continue;
                 }
-                if at > their_at {
-                    t.here_changed(Some(at));
-                } else {
-                    t.there_changed(Some(their_at));
+                // The side whose copy is still the one both held changed
+                // nothing, whatever the times say.
+                match (held.kept(rel, file), held.kept(rel, their)) {
+                    (true, false) => t.there_changed(Some(their_at)),
+                    (false, true) => t.here_changed(Some(at)),
+                    // Equal times leave nothing to tell the newer by.
+                    _ => match at.cmp(&their_at) {
+                        Ordering::Greater => t.here_changed(Some(at)),
+                        Ordering::Less => t.there_changed(Some(their_at)),
+                        Ordering::Equal => {}
+                    },
                 }
             }
-            None if removed(at) => {
+            None if held.removed(rel, file) => {
                 t.there_changed(None);
                 t.removed_there += 1;
             }
-            None => t.here_changed(Some(at)),
+            None => {
+                t.here_changed(Some(at));
+                t.unrecorded += held.unsure();
+            }
         }
     }
-    for (rel, &(_, at, _)) in theirs {
+    for (rel, &file) in theirs {
         if mine.contains_key(rel) {
             continue;
         }
-        if removed(at) {
+        if held.removed(rel, file) {
             t.here_changed(None);
             t.removed_here += 1;
         } else {
+            let (_, at, _) = file;
             t.there_changed(Some(at));
+            t.unrecorded += held.unsure();
         }
     }
 }
@@ -200,14 +240,22 @@ impl SyncChoice {
             ),
         };
         let mut said = format!("Sync chose to {verb}: {why}.");
-        // A removal is only inferred from the files' times, so the user gets
-        // to check it.
+        // A removal is inferred, not seen: the other side lacks a file both
+        // held, so the user gets to check it.
         if t.removed_here + t.removed_there > 0 {
             said.push_str(&format!(
                 " Removed since the last transfer: {} here, {} on {peer}.",
                 none_or(t.removed_here),
                 none_or(t.removed_there)
             ));
+        }
+        // As after an update, until the next transfer keeps one.
+        if t.unrecorded > 0 {
+            said.push_str(
+                " There's no record yet of what both computers held after the last transfer, so \
+                 files removed since then count as new. To pass removals on, push or pull \
+                 instead.",
+            );
         }
         said
     }
@@ -243,3 +291,7 @@ fn none_or(n: u64) -> String {
 #[cfg(test)]
 #[path = "sync_count_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "sync_choice_tests.rs"]
+mod choice_tests;

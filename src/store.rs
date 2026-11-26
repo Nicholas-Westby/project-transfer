@@ -1,6 +1,8 @@
 //! Reads and writes the files in the data home.
 
-use crate::model::{InstanceSettings, Peer, Project, SharedCommand, ThemeChoice};
+use crate::model::{
+    Baselines, InstanceSettings, Peer, Project, ProjectId, SharedCommand, ThemeChoice,
+};
 use anyhow::Context;
 use serde::{Serialize, de::DeserializeOwned};
 use std::io::Write;
@@ -104,9 +106,37 @@ impl Store {
         self.root.join("logs")
     }
 
+    /// What both computers held after the last transfer of `project` that
+    /// this computer started, unless another transfer has replaced it.
+    pub fn load_baselines(&self, project: ProjectId) -> anyhow::Result<Option<Baselines>> {
+        self.read_json(baselines_name(project))
+    }
+
+    pub fn save_baselines(&self, project: ProjectId, b: &Baselines) -> anyhow::Result<()> {
+        let path = self.root.join(baselines_name(project));
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)
+                .with_context(|| format!("could not create {}", dir.display()))?;
+        }
+        // Not pretty: it holds a number for every file in the project.
+        let bytes = serde_json::to_vec(b)?;
+        write_atomic(&path, &bytes).with_context(|| format!("could not write {}", path.display()))
+    }
+
+    /// For a project that is gone or has a new id: nothing would read it.
+    pub fn remove_baselines(&self, project: ProjectId) -> anyhow::Result<()> {
+        let path = self.root.join(baselines_name(project));
+        match std::fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                Err(e).with_context(|| format!("could not remove {}", path.display()))
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// A missing file is None; an unreadable or corrupt one is an error so the
     /// caller never overwrites the user's data with an empty list.
-    fn read_json<T: DeserializeOwned>(&self, name: &str) -> anyhow::Result<Option<T>> {
+    fn read_json<T: DeserializeOwned>(&self, name: impl AsRef<Path>) -> anyhow::Result<Option<T>> {
         let path = self.root.join(name);
         let bytes = match std::fs::read(&path) {
             Ok(b) => b,
@@ -123,6 +153,10 @@ impl Store {
         let bytes = serde_json::to_vec_pretty(value)?;
         write_atomic(&path, &bytes).with_context(|| format!("could not write {}", path.display()))
     }
+}
+
+fn baselines_name(project: ProjectId) -> PathBuf {
+    Path::new("baselines").join(format!("{project}.json"))
 }
 
 /// Writes to a temp file in the same directory, syncs it, then renames over the

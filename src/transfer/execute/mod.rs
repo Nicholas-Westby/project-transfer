@@ -1,5 +1,6 @@
 //! Applying a confirmed preview: folders first, then files, times, removals.
 
+use super::baseline;
 use super::commands::swap_commands;
 use super::home::{hints_for, resolve};
 use super::prepare::{check_peer, local_project, unexpected};
@@ -110,6 +111,7 @@ impl Run<'_> {
         };
         let pf = shared.settings.read().await.projects_folder.clone();
         let hints = hints_for(&project, &pf, shared.home.as_deref());
+        let mut both = HashMap::new();
         for fp in &preview.folders {
             let side = match req.direction {
                 Direction::Push => {
@@ -143,7 +145,12 @@ impl Run<'_> {
                     Side::Pull(Applier::new(root), req.project, fp.folder)
                 }
             };
+            let before = self.summary.failures.len();
             self.folder(&side, fp).await?;
+            // Every answer about the folder is in by now.
+            let failed = self.summary.failures[before..].iter();
+            let failed = failed.map(|(rel, _)| rel.as_str()).collect();
+            both.insert(fp.folder, baseline::settled(fp, &failed));
         }
         swap_commands(self.conn, shared, req.project).await?;
         let end = match req.direction {
@@ -160,8 +167,7 @@ impl Run<'_> {
             req.peer,
             req.direction,
             self.summary.files,
-            StartedBy::Here,
-            self.conn.scanned_ms(),
+            StartedBy::Here(both),
         )
         .await
     }

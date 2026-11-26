@@ -1,6 +1,7 @@
 //! Sync: one look at both computers decides whether to push or pull, and
 //! the preview for that direction is built from what that look read.
 
+use super::baseline::{self, Baseline};
 use super::home::home_hint;
 use super::link;
 use super::prepare::{check_peer, prepare_with, unexpected};
@@ -44,14 +45,21 @@ pub async fn prepare_sync(
     spec.send_everything = req.send_everything;
     Matcher::new(&spec)?;
     let local = projects.iter().find(|p| p.id == project);
-    // Both sides had every file the last transfer between them read, as long
-    // as neither has moved the project with another computer since. A file
-    // made after the read never travelled; older records only know when the
-    // transfer ended.
-    let since = local
+    // What both held after their last transfer tells which side changed a
+    // file, as long as neither has moved the project with another computer
+    // since. The computer that started that transfer keeps it.
+    let last = local
         .and_then(|p| p.last_transfer.as_ref())
-        .filter(|t| t.peer == req.peer && info.as_ref().is_some_and(|i| i.last_with_you))
-        .map(|t| t.scanned_ms.unwrap_or(t.at_ms));
+        .filter(|t| t.peer == req.peer && info.as_ref().is_some_and(|i| i.last_with_you));
+    let kept_by = match last {
+        Some(t) if !t.by_peer => KeptBy::Here(
+            baseline::stored(shared, project, req.peer)
+                .await
+                .unwrap_or_default(),
+        ),
+        Some(_) => KeptBy::There,
+        None => KeptBy::Nobody,
+    };
     let mut ctx = Ctx {
         conn,
         spec,
@@ -59,12 +67,13 @@ pub async fn prepare_sync(
         warnings: Vec::new(),
         left_out: Vec::new(),
         scans: Scans::default(),
+        want_baseline: matches!(kept_by, KeptBy::There),
     };
     let mut tally = Tally::default();
     let look = Look {
         settings: &settings,
         home: shared.home.as_deref(),
-        since,
+        kept_by,
         // "Send everything" changes what moves, not which way: what the
         // usual list leaves out never travelled, so it tells nothing.
         usual: if req.send_everything {
@@ -73,8 +82,14 @@ pub async fn prepare_sync(
             None
         },
     };
+    let mut compared = 0;
     for f in folders(local, info.as_ref()) {
-        look.folder(&mut ctx, &f, &mut tally).await?;
+        compared += u32::from(look.folder(&mut ctx, &f, &mut tally).await?);
+    }
+    // Only computers that last moved the project with each other can have
+    // a record of it; between others, files one lacks always count as new.
+    if last.is_none() {
+        tally.unrecorded = 0;
     }
     let Ctx { scans, .. } = ctx;
     let choice = SyncChoice::from_tally(tally);
@@ -82,10 +97,11 @@ pub async fn prepare_sync(
         Direction::Push => "push",
         Direction::Pull => "pull",
     };
-    // So "why did it go that way?" can be answered from the log.
+    // So "why did it go that way?" can be answered from the log. Without
+    // the last transfer to compare with, a folder infers no removals.
     info!(
         "sync with {}: {} files newer here ({} removed here), {} there ({} removed there), so \
-         it will {verb}",
+         it will {verb}; folders compared with the last transfer: {compared}",
         conn.peer_name(),
         tally.here,
         tally.removed_here,
@@ -176,21 +192,32 @@ fn folders(local: Option<&Project>, info: Option<&RemoteProject>) -> Vec<Both> {
     out
 }
 
+/// Which computer keeps what both held when their last transfer ended.
+enum KeptBy {
+    /// This one, which started it: each folder's baseline.
+    Here(HashMap<FolderId, Vec<u64>>),
+    /// The other one, which sends it with each folder's scan.
+    There,
+    /// Neither, or the project moved with another computer since.
+    Nobody,
+}
+
 /// What counting a folder needs besides the folder.
 struct Look<'a> {
     settings: &'a InstanceSettings,
     home: Option<&'a std::path::Path>,
-    since: Option<i64>,
+    kept_by: KeptBy,
     /// The usual ignore list when "Send everything" is ticked.
     usual: Option<Matcher>,
 }
 
 impl Look<'_> {
     /// Scans one folder on both computers, adds its files to `tally`, and
-    /// keeps the scans and hashes in `ctx` for the preview.
-    async fn folder(&self, ctx: &mut Ctx<'_>, f: &Both, tally: &mut Tally) -> anyhow::Result<()> {
+    /// keeps the scans and hashes in `ctx` for the preview. Returns whether
+    /// it had what both held after the last transfer to compare with.
+    async fn folder(&self, ctx: &mut Ctx<'_>, f: &Both, tally: &mut Tally) -> anyhow::Result<bool> {
         if f.here.is_none() && !f.there {
-            return Ok(());
+            return Ok(false);
         }
         let hint = f
             .here
@@ -231,20 +258,29 @@ impl Look<'_> {
             }
         }
         let windows = Os::current() == Os::Windows || remote.os == Os::Windows;
+        let both: Option<Baseline> = match &self.kept_by {
+            KeptBy::Here(folders) => folders.get(&f.id).map(|b| b.iter().copied().collect()),
+            KeptBy::There => remote
+                .baseline
+                .as_ref()
+                .map(|b| b.iter().copied().collect()),
+            KeptBy::Nobody => None,
+        };
+        let both = both.as_ref();
         match &self.usual {
             Some(u) => {
                 let mine = here.as_ref().map(|m| kept(m, u));
                 let theirs = there.map(|m| kept(m, u));
                 let (mine, theirs) = (mine.as_ref(), theirs.as_ref());
-                tally_folder(tally, mine, theirs, &same, self.since, windows);
+                tally_folder(tally, mine, theirs, &same, both, windows);
             }
-            None => tally_folder(tally, here.as_ref(), there, &same, self.since, windows),
+            None => tally_folder(tally, here.as_ref(), there, &same, both, windows),
         }
         if let (Some(root), Some(m)) = (&f.here, here) {
             ctx.scans.local.insert((root.clone(), compose), m);
         }
         ctx.scans.remote.insert(f.id, remote);
-        Ok(())
+        Ok(both.is_some())
     }
 }
 

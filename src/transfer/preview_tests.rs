@@ -57,6 +57,7 @@ fn preview(plans: Vec<Plan>) -> Preview {
                 left_in_place: vec![],
                 replaced: vec![],
                 leftovers: vec![],
+                baseline: Default::default(),
             })
             .collect(),
         left_out: Vec::new(),

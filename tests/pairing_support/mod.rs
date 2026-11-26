@@ -145,6 +145,7 @@ pub fn manifest_req() -> Request {
         from_os: None,
         home_hint: None,
         name_ignored_dirs: true,
+        want_baseline: false,
     }
 }
 

@@ -158,6 +158,10 @@ impl Link {
             "matched project {} with the other computer's",
             self.their_name
         );
+        // Kept under the old id, so nothing reads it now.
+        if let Err(e) = shared.store.remove_baselines(self.from) {
+            tracing::warn!("{e:#}");
+        }
         Ok(())
     }
 }

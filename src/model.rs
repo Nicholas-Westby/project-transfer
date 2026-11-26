@@ -1,6 +1,7 @@
 //! Persisted data types shared by the store, the sync code and the UI.
 
 use serde::{Deserialize, Deserializer, Serialize};
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
@@ -172,11 +173,18 @@ pub struct TransferRecord {
     /// the peer's: a push by the peer landed here.
     #[serde(default)]
     pub by_peer: bool,
-    /// When this computer read its side for the transfer. A file made after
-    /// that never travelled, though it is older than `at_ms`. Missing from
-    /// older records.
-    #[serde(default)]
-    pub scanned_ms: Option<i64>,
+}
+
+/// What both computers held when a transfer this computer started ended,
+/// for the next sync between them: each folder's files as fingerprints
+/// (see `transfer::baseline`). Kept in `baselines/<project id>.json` rather
+/// than with the project, as it grows with the folders.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Baselines {
+    pub peer: InstanceId,
+    /// The `at_ms` of the transfer's record, which a later transfer replaces.
+    pub at_ms: i64,
+    pub folders: HashMap<FolderId, Vec<u64>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

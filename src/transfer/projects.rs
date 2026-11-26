@@ -3,11 +3,14 @@
 
 use super::commands::wire_commands;
 use super::validate_name;
-use crate::model::{Direction, Folder, FolderId, InstanceId, Project, ProjectId, TransferRecord};
+use crate::model::{
+    Baselines, Direction, Folder, FolderId, InstanceId, Project, ProjectId, TransferRecord,
+};
 use crate::net::Shared;
 use anyhow::anyhow;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use tracing::warn;
 
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -230,7 +233,9 @@ pub fn wire_project(p: &Project) -> Project {
 /// Which computer started a transfer, so each side describes it from where
 /// it sits.
 pub enum StartedBy {
-    Here,
+    /// This computer, which keeps what both computers hold now: each
+    /// folder's baseline, for the next sync between them.
+    Here(HashMap<FolderId, Vec<u64>>),
     Peer,
 }
 
@@ -241,24 +246,36 @@ pub async fn record_transfer(
     direction: Direction,
     files: u64,
     started: StartedBy,
-    scanned_ms: Option<i64>,
 ) -> anyhow::Result<()> {
+    let at_ms = now_ms();
     update_projects(shared, |all| {
         let p = all
             .iter_mut()
             .find(|p| p.id == project)
             .ok_or("The project is no longer on this computer.")?;
         p.last_transfer = Some(TransferRecord {
-            at_ms: now_ms(),
+            at_ms,
             peer,
             direction,
             files,
             by_peer: matches!(started, StartedBy::Peer),
-            scanned_ms,
         });
         Ok(())
     })
-    .await
+    .await?;
+    if let StartedBy::Here(folders) = started {
+        let kept = Baselines {
+            peer,
+            at_ms,
+            folders,
+        };
+        // The transfer went through either way; without this, the next
+        // sync infers no removals.
+        if let Err(e) = shared.store.save_baselines(project, &kept) {
+            warn!("could not keep what both computers hold after the transfer: {e:#}");
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

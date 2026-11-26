@@ -17,6 +17,11 @@ pub struct FolderScan {
     /// `path` is where a push would create it.
     pub set_up: bool,
     pub os: Os,
+    /// What both computers held when their last transfer ended (see
+    /// `transfer::baseline`), when asked for and the responder started that
+    /// transfer. Older versions never send it.
+    #[serde(default)]
+    pub baseline: Option<Vec<u64>>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]

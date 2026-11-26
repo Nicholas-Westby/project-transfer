@@ -83,7 +83,13 @@ impl Core {
                 "Removed project `{name}` from this computer. Its files are still on disk."
             ))
         })
-        .await
+        .await?;
+        // What both computers held after its last transfer; nothing reads
+        // it now.
+        if let Err(e) = self.shared.store.remove_baselines(id) {
+            tracing::warn!("{e:#}");
+        }
+        Ok(())
     }
 
     pub(super) async fn add_folder(&self, id: ProjectId, path: PathBuf) -> anyhow::Result<()> {

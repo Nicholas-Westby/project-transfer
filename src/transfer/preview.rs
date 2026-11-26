@@ -57,6 +57,11 @@ pub struct FolderPreview {
     /// a pull to clear before it writes. Empty for a push, whose receiver
     /// clears its own.
     pub leftovers: Vec<std::path::PathBuf>,
+    /// What both computers hold once this folder is transferred, unless a
+    /// file fails, for the next sync to compare with: see `baseline`. Shared,
+    /// as the window copies the preview every frame and this grows with
+    /// the folder.
+    pub baseline: std::sync::Arc<[u64]>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

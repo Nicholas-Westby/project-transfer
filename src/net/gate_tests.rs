@@ -72,6 +72,7 @@ fn all_requests() -> Vec<(Request, Need)> {
                 from_os: None,
                 home_hint: None,
                 name_ignored_dirs: true,
+                want_baseline: false,
             },
             Need::PullOrPush,
         ),

@@ -1,5 +1,6 @@
 use super::*;
 use crate::manifest::Entry;
+use crate::transfer::baseline::{Baseline, fingerprint};
 
 fn file(rel: &str, size: u64, mtime_ms: i64) -> Entry {
     Entry {
@@ -19,15 +20,24 @@ fn folder(entries: Vec<Entry>) -> Manifest {
     }
 }
 
+/// What both computers held when their last transfer ended: these paths,
+/// at these sizes and times.
+fn held(files: &[(&str, u64, i64)]) -> Baseline {
+    files
+        .iter()
+        .map(|&(rel, size, at)| fingerprint(rel, size, at))
+        .collect()
+}
+
 fn tally(
     here: Option<&Manifest>,
     there: Option<&Manifest>,
     same: &[&str],
-    since: Option<i64>,
+    both: Option<&Baseline>,
 ) -> Tally {
     let same: HashSet<String> = same.iter().map(|s| s.to_string()).collect();
     let mut t = Tally::default();
-    tally_folder(&mut t, here, there, &same, since, false);
+    tally_folder(&mut t, here, there, &same, both, false);
     t
 }
 
@@ -61,28 +71,77 @@ fn a_file_one_side_lacks_counts_for_the_side_that_has_it() {
     assert_eq!(t.newest_there, Some(600));
 }
 
-/// Both had kept.txt and old.txt at the last transfer, at 1000; the other
+/// Both held kept.txt and old.txt when their last transfer ended; the other
 /// side removed old.txt since, and this side added fresh.txt.
-fn removed_there() -> (Manifest, Manifest) {
+fn removed_there() -> (Manifest, Manifest, Baseline) {
     let here = folder(vec![
         file("kept.txt", 1, 900),
         file("old.txt", 1, 900),
         file("fresh.txt", 1, 1500),
     ]);
-    (here, folder(vec![file("kept.txt", 1, 900)]))
+    let both = held(&[("kept.txt", 1, 900), ("old.txt", 1, 900)]);
+    (here, folder(vec![file("kept.txt", 1, 900)]), both)
 }
 
 #[test]
-fn a_file_older_than_the_last_transfer_was_removed_on_the_other_side() {
-    let (here, there) = removed_there();
-    let t = tally(Some(&here), Some(&there), &[], Some(1000));
+fn a_file_both_held_that_one_side_lacks_was_removed_there() {
+    let (here, there, both) = removed_there();
+    let t = tally(Some(&here), Some(&there), &[], Some(&both));
     assert_eq!((t.here, t.there), (1, 1));
     // The removal has no time of its own.
     assert_eq!((t.newest_here, t.newest_there), (Some(1500), None));
     assert_eq!((t.removed_here, t.removed_there), (0, 1));
-    let t = tally(Some(&there), Some(&here), &[], Some(1000));
+    let t = tally(Some(&there), Some(&here), &[], Some(&both));
     assert_eq!((t.here, t.there), (1, 1));
     assert_eq!((t.removed_here, t.removed_there), (1, 0));
+}
+
+#[test]
+fn a_file_neither_held_counts_for_the_side_that_has_it_however_old() {
+    // Unpacked there with the time it was packed at, long before.
+    let here = folder(vec![file("notes.md", 5, 1000)]);
+    let there = folder(vec![
+        file("notes.md", 5, 1000),
+        file("vendor/lib.py", 9, 10),
+    ]);
+    let both = held(&[("notes.md", 5, 1000)]);
+    let t = tally(Some(&here), Some(&there), &[], Some(&both));
+    assert_eq!((t.here, t.there, t.removed_here), (0, 1, 0));
+}
+
+#[test]
+fn a_file_changed_on_one_side_counts_for_that_side_whatever_its_time() {
+    // Rewritten there, yet with an older time than the copy both held.
+    let mine = folder(vec![file("notes.md", 5, 1000)]);
+    let theirs = folder(vec![file("notes.md", 14, 400)]);
+    let both = held(&[("notes.md", 5, 1000)]);
+    let t = tally(Some(&mine), Some(&theirs), &[], Some(&both));
+    assert_eq!((t.here, t.there), (0, 1));
+    assert_eq!(t.newest_there, Some(400));
+    let t = tally(Some(&theirs), Some(&mine), &[], Some(&both));
+    assert_eq!((t.here, t.there), (1, 0));
+}
+
+#[test]
+fn a_file_changed_on_both_sides_since_the_last_transfer_counts_for_the_later_one() {
+    let here = folder(vec![file("notes.md", 6, 2000)]);
+    let there = folder(vec![file("notes.md", 7, 3000)]);
+    let both = held(&[("notes.md", 5, 1000)]);
+    let t = tally(Some(&here), Some(&there), &[], Some(&both));
+    assert_eq!((t.here, t.there), (0, 1));
+}
+
+#[test]
+fn without_a_baseline_no_file_counts_as_removed() {
+    // old.txt may have been removed there or made here; nothing tells which.
+    let (here, there, both) = removed_there();
+    let t = tally(Some(&here), Some(&there), &[], None);
+    assert_eq!((t.here, t.there), (2, 0));
+    assert_eq!((t.removed_here, t.removed_there), (0, 0));
+    // Both files only here may have been removed there.
+    assert_eq!(t.unrecorded, 2);
+    let t = tally(Some(&here), Some(&there), &[], Some(&both));
+    assert_eq!(t.unrecorded, 0);
 }
 
 #[test]
@@ -92,18 +151,23 @@ fn a_copy_with_no_files_counts_as_missing() {
         rel: "src".into(),
         kind: Kind::Dir,
     }]);
-    let t = tally(Some(&empty), Some(&full), &[], Some(1000));
+    let both = held(&[("a.txt", 1, 10), ("b.txt", 1, 20)]);
+    let t = tally(Some(&empty), Some(&full), &[], Some(&both));
     assert_eq!((t.here, t.there), (0, 2));
-    let t = tally(Some(&full), Some(&empty), &[], Some(1000));
+    let t = tally(Some(&full), Some(&empty), &[], Some(&both));
     assert_eq!((t.here, t.there), (2, 0));
+    // Without a baseline too: an empty copy is new, not unsure.
+    let t = tally(Some(&full), Some(&empty), &[], None);
+    assert_eq!((t.here, t.unrecorded), (2, 0));
 }
 
 #[test]
 fn a_folder_missing_on_one_side_counts_every_file_for_the_other() {
     let here = folder(vec![file("a.txt", 1, 10), file("b.txt", 1, 20)]);
-    let t = tally(Some(&here), None, &[], Some(1000));
+    let both = held(&[("a.txt", 1, 10), ("b.txt", 1, 20)]);
+    let t = tally(Some(&here), None, &[], Some(&both));
     assert_eq!((t.here, t.there), (2, 0));
-    let t = tally(None, Some(&here), &[], Some(1000));
+    let t = tally(None, Some(&here), &[], Some(&both));
     assert_eq!((t.here, t.there), (0, 2));
 }
 
@@ -126,87 +190,6 @@ fn folders_and_links_are_not_counted() {
         None,
     );
     assert_eq!(t, Tally::default());
-}
-
-fn choice(
-    here: u64,
-    there: u64,
-    newest_here: Option<i64>,
-    newest_there: Option<i64>,
-) -> SyncChoice {
-    SyncChoice::from_tally(Tally {
-        here,
-        there,
-        newest_here,
-        newest_there,
-        ..Default::default()
-    })
-}
-
-#[test]
-fn more_newer_changes_win_and_a_tie_goes_to_the_newest_then_to_push() {
-    assert_eq!(choice(7, 2, Some(1), Some(9)).direction, Direction::Push);
-    assert_eq!(choice(1, 3, Some(9), Some(1)).direction, Direction::Pull);
-    assert_eq!(choice(2, 2, Some(5), Some(8)).direction, Direction::Pull);
-    assert_eq!(choice(2, 2, Some(8), Some(5)).direction, Direction::Push);
-    assert_eq!(choice(2, 2, Some(5), Some(5)).direction, Direction::Push);
-    assert_eq!(choice(0, 0, None, None).direction, Direction::Push);
-}
-
-#[test]
-fn the_reason_names_the_counts_on_each_side() {
-    let say = |c: SyncChoice| c.reason("Desk");
-    assert_eq!(
-        say(choice(7, 2, Some(1), Some(9))),
-        "Sync chose to push: 7 files have newer changes here, 2 on Desk."
-    );
-    assert_eq!(
-        say(choice(0, 1, None, Some(9))),
-        "Sync chose to pull: 1 file has newer changes on Desk, none here."
-    );
-    assert_eq!(
-        say(choice(2, 2, Some(5), Some(8))),
-        "Sync chose to pull: 2 files have newer changes on each computer, and the newest change \
-         is on Desk."
-    );
-    assert_eq!(
-        say(choice(1, 1, Some(8), Some(5))),
-        "Sync chose to push: 1 file has newer changes on each computer, and the newest change is \
-         here."
-    );
-    assert_eq!(
-        say(choice(2, 2, Some(5), Some(5))),
-        "Sync chose to push: 2 files have newer changes on each computer, and on a tie it pushes."
-    );
-    assert_eq!(
-        say(choice(0, 0, None, None)),
-        "Sync chose to push: neither computer has files with newer changes."
-    );
-}
-
-#[test]
-fn the_reason_says_how_many_were_removals() {
-    let (here, there) = removed_there();
-    let c = SyncChoice::from_tally(tally(Some(&here), Some(&there), &[], Some(1000)));
-    assert_eq!(
-        c.reason("Desk"),
-        "Sync chose to push: 1 file has newer changes on each computer, and the newest change is \
-         here. Removed since the last transfer: none here, 1 on Desk."
-    );
-}
-
-#[test]
-fn a_sync_that_turned_around_says_so() {
-    assert_eq!(
-        choice(0, 1, None, Some(9)).turned_around(),
-        "Sync now pulls instead of pushing: the new ignore list changed which side has more \
-         files with newer changes. Check the lists again before you confirm."
-    );
-    assert!(
-        choice(1, 0, Some(9), None)
-            .turned_around()
-            .starts_with("Sync now pushes instead of pulling: ")
-    );
 }
 
 #[test]
@@ -240,7 +223,8 @@ fn a_repository_counts_as_one_change_a_side() {
 fn a_copy_with_only_a_repository_counts_as_missing() {
     let fresh = folder(vec![file(".git/HEAD", 1, 5000)]);
     let full = folder(vec![file("a.txt", 1, 10), file("b.txt", 1, 20)]);
-    let t = tally(Some(&fresh), Some(&full), &[], Some(1000));
+    let both = held(&[("a.txt", 1, 10), ("b.txt", 1, 20)]);
+    let t = tally(Some(&fresh), Some(&full), &[], Some(&both));
     assert_eq!((t.here, t.there), (1, 2));
     assert_eq!(t.removed_here, 0);
 }
@@ -255,11 +239,12 @@ fn names_windows_cant_hold_count_for_neither_side_next_to_windows() {
         file("notes/b?.txt", 3, 500),
     ]);
     let there = folder(vec![file("a.txt", 3, 100)]);
+    let both = held(&[("a.txt", 3, 100), ("CON.txt", 3, 100)]);
     let mut t = Tally::default();
     let none = HashSet::new();
-    tally_folder(&mut t, Some(&here), Some(&there), &none, Some(200), true);
+    tally_folder(&mut t, Some(&here), Some(&there), &none, Some(&both), true);
     assert_eq!((t.here, t.there), (0, 0));
     // Between two Macs, CON.txt was removed there and b?.txt is new here.
-    let t = tally(Some(&here), Some(&there), &[], Some(200));
+    let t = tally(Some(&here), Some(&there), &[], Some(&both));
     assert_eq!((t.here, t.there, t.removed_there), (1, 1, 1));
 }

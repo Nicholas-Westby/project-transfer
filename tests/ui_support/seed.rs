@@ -133,7 +133,6 @@ pub fn seeded_state() -> UiState {
                 direction: Direction::Push,
                 files: 42,
                 by_peer: false,
-                scanned_ms: None,
             }),
             description: Description {
                 text: "Plans which vegetables go in which raised bed each season, and \
@@ -283,6 +282,7 @@ pub fn sample_preview(s: &UiState) -> Preview {
         left_in_place: vec![],
         replaced: vec![],
         leftovers: vec![],
+        baseline: Default::default(),
     };
     let data = FolderPreview {
         folder: id(21),
@@ -298,6 +298,7 @@ pub fn sample_preview(s: &UiState) -> Preview {
         left_in_place: vec![],
         replaced: vec![],
         leftovers: vec![],
+        baseline: Default::default(),
     };
     Preview {
         request: TransferRequest {

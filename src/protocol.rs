@@ -99,6 +99,9 @@ pub enum Request {
         /// and get every one counted.
         #[serde(default)]
         name_ignored_dirs: bool,
+        /// A sync asks for the folder's `FolderScan::baseline`.
+        #[serde(default)]
+        want_baseline: bool,
     },
     /// Hashes of files in the folder the same connection last scanned, or the
     /// responder's own folder.

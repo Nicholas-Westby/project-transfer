@@ -109,6 +109,19 @@ fn a_scan_from_an_older_version_names_no_ignored_folders() {
 }
 
 #[test]
+fn a_scan_request_from_an_older_version_asks_for_no_baseline() {
+    let older = r#"{"Manifest":{"project":"00000000-0000-0000-0000-00000000000a",
+        "folder":"00000000-0000-0000-0000-00000000000b",
+        "ignore":{"patterns":[],"always_include":[],"send_everything":false},
+        "folder_name":"app","project_name":"Garden","multi_folder":false}}"#;
+    let parsed: Request = serde_json::from_str(older).unwrap();
+    let Request::Manifest { want_baseline, .. } = parsed else {
+        panic!("not a scan request");
+    };
+    assert!(!want_baseline);
+}
+
+#[test]
 fn a_scan_says_when_the_computer_runs_linux() {
     let scan = r#"{"Manifest":{"manifest":{"entries":[],"ignored_in_dir":{}},
         "path":"/home/me/app","exists":true,"set_up":true,"os":"Linux"}}"#;

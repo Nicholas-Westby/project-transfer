@@ -191,20 +191,6 @@ async fn syncing_needs_both_permissions() {
     }
 }
 
-/// A file made after a preview read the folders never travels with its
-/// transfer, so the preview notes when it first asked for a folder scan.
-#[tokio::test]
-async fn a_preview_notes_when_it_first_asked_for_a_scan() {
-    let (a, b, p, _) = pushed().await;
-    let mut conn = a.open(&b).await;
-    assert_eq!(conn.scanned_ms(), None);
-    let before = transfer::projects::now_ms();
-    let req = a.request(&b, p.id, Direction::Push).await;
-    transfer::prepare(&mut conn, &a.shared, req).await.unwrap();
-    let at = conn.scanned_ms().expect("the preview asked for a scan");
-    assert!((before..=transfer::projects::now_ms()).contains(&at));
-}
-
 #[tokio::test]
 async fn a_transfer_here_with_another_computer_stops_removals_being_inferred() {
     let (a, b, p, _) = pushed().await;
@@ -223,6 +209,9 @@ async fn a_transfer_here_with_another_computer_stops_removals_being_inferred() {
     assert_eq!((choice.tally.here, choice.tally.there), (0, 1));
     assert_eq!(choice.direction, Direction::Pull);
     assert_eq!(preview.counts().added, 1);
+    // No record of a transfer between A and B was to be had, so the
+    // preview doesn't say one is missing.
+    assert_eq!(choice.tally.unrecorded, 0);
 }
 
 #[tokio::test]
@@ -234,14 +223,11 @@ async fn a_file_made_while_the_last_preview_was_open_counts_where_it_was_made() 
     let mut conn = a.open(&b).await;
     let req = a.request(&b, p.id, Direction::Push).await;
     let preview = transfer::prepare(&mut conn, &a.shared, req).await.unwrap();
-    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     write(&here, "notes.md", "made while the preview was open");
     let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
     transfer::execute(&mut conn, &a.shared, preview, tx, Default::default())
         .await
         .unwrap();
-    let theirs = b.project(p.id).await.unwrap().last_transfer.unwrap();
-    assert!(theirs.scanned_ms.unwrap() < mtime(&here.join("notes.md")));
     write(&here, "b.txt", "changed here");
     write(&there, "c.txt", "changed there");
     let (preview, choice) = sync_preview(&a, &b, p.id).await;

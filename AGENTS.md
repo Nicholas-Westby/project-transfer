@@ -13,7 +13,7 @@ How to do local development: `DEVELOPMENT.md`.
 - Only private addresses: 10/8, 172.16/12, 192.168/16, 169.254/16, 127/8, ::1, fc00::/7, fe80::/10.
 - mDNS service type: `_projtransfer._tcp.local.`
 - Data home: `Project Transfer` in the per-user local app data folder (`store::default_root`; `~/.local/share` on Linux), overridden by env `PROJECT_TRANSFER_HOME`. One copy of the app runs per data home (`single_copy`).
-- Files in the data home: `instance.json`, `peers.json`, `projects.json`, `shared-commands.json`, `identity/cert.der`, `identity/key.der`, `logs/`, `instance.lock` and `show-window`. All JSON writes are temp-file-then-rename.
+- Files in the data home: `instance.json`, `peers.json`, `projects.json`, `shared-commands.json`, `baselines/<project id>.json`, `identity/cert.der`, `identity/key.der`, `logs/`, `instance.lock` and `show-window`. All JSON writes are temp-file-then-rename.
 - The window's app id, and so its X11 window class, is `project-transfer`. The Linux launcher (`project-transfer.desktop`, `StartupWMClass`) and icon go by the same name; change them together.
 - `Os` values travel in scans and commands, so a new one needs a new `PROTOCOL_VERSION`.
 - When a change alters what the main window looks like, run `cargo xtask screenshot` and commit the updated `assets/images/project-transfer.webp`. It renders mock data only.

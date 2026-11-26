@@ -7,6 +7,7 @@ use crate::ignore_rules::Matcher;
 use crate::manifest::compose_for;
 use crate::model::{FolderId, Os, Peer, ProjectId};
 use crate::protocol::{FolderScan, Request, Response, write_msg};
+use crate::transfer::baseline;
 use crate::transfer::commands::{exchange_commands, wire_commands};
 use crate::transfer::home::resolve;
 use crate::transfer::ignored;
@@ -45,8 +46,6 @@ pub struct SessionState {
     /// What the asking computer runs, as it said when it asked for a folder
     /// scan; older versions don't say.
     peer_os: Option<Os>,
-    /// When this computer first scanned a folder for this connection.
-    scanned_ms: Option<i64>,
     push: Option<push::PushState>,
 }
 
@@ -68,6 +67,7 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             from_os,
             home_hint,
             name_ignored_dirs,
+            want_baseline,
         } => {
             let names = Names {
                 project: &project_name,
@@ -79,6 +79,7 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
                 ignore,
                 from_os,
                 name_ignored_dirs,
+                want_baseline,
             };
             manifest(ctx, state, project, folder, names, listing).await
         }
@@ -119,9 +120,7 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             rel,
             max,
         } => return peek::read_file(ctx, stream, project, folder, &rel, max).await,
-        Request::EndPull { project, files } => {
-            pull::end_pull(ctx, project, files, state.scanned_ms).await
-        }
+        Request::EndPull { project, files } => pull::end_pull(ctx, project, files).await,
         Request::SyncProject {
             project,
             home_hints,
@@ -187,6 +186,7 @@ struct Listing {
     ignore: crate::ignore_rules::IgnoreSpec,
     from_os: Option<Os>,
     name_ignored_dirs: bool,
+    want_baseline: bool,
 }
 
 async fn manifest(
@@ -198,10 +198,6 @@ async fn manifest(
     listing: Listing,
 ) -> Response {
     let started = Instant::now();
-    // Before the scan: a file made after it never travels with this transfer.
-    state
-        .scanned_ms
-        .get_or_insert_with(crate::transfer::projects::now_ms);
     let (root, set_up) = match stored_root(ctx.shared, project, folder).await {
         Some(p) => (p, true),
         None => {
@@ -262,11 +258,18 @@ async fn manifest(
     let leftovers = std::mem::take(&mut manifest.leftovers);
     state.leftovers.insert((project, folder), leftovers);
     state.peer_os = listing.from_os;
+    let baseline = if listing.want_baseline {
+        let kept = baseline::stored(ctx.shared, project, ctx.peer.id).await;
+        kept.and_then(|mut folders| folders.remove(&folder))
+    } else {
+        None
+    };
     Response::Manifest(FolderScan {
         manifest,
         path: root.display().to_string(),
         exists: root.is_dir(),
         set_up,
         os: Os::current(),
+        baseline,
     })
 }

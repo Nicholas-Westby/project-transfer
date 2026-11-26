@@ -50,7 +50,6 @@ fn sample_project() -> Project {
             direction: Direction::Pull,
             files: 3,
             by_peer: false,
-            scanned_ms: None,
         }),
         description: Description {
             text: "Plans the beds.\nWaters on Mondays.".into(),
@@ -232,4 +231,23 @@ fn write_atomic_replaces_and_leaves_no_temp() {
         .map(|e| e.unwrap().file_name())
         .collect();
     assert_eq!(names, vec![std::ffi::OsString::from("f.json")]);
+}
+
+#[test]
+fn baselines_keep_every_bit_and_go_when_removed() {
+    let (_d, s) = store();
+    let project = Uuid::new_v4();
+    assert_eq!(s.load_baselines(project).unwrap(), None);
+    // Fingerprints use all 64 bits, which a JSON number must not round.
+    let kept = Baselines {
+        peer: Uuid::new_v4(),
+        at_ms: 9,
+        folders: [(Uuid::new_v4(), vec![1, u64::MAX])].into(),
+    };
+    s.save_baselines(project, &kept).unwrap();
+    assert_eq!(s.load_baselines(project).unwrap(), Some(kept));
+    s.remove_baselines(project).unwrap();
+    assert_eq!(s.load_baselines(project).unwrap(), None);
+    // Removing what isn't there is not an error.
+    s.remove_baselines(project).unwrap();
 }

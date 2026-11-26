@@ -2,6 +2,7 @@
 //! the hashes of files whose times differ. A sync reads them first, so its
 //! preview takes them from here instead of reading them again.
 
+use super::baseline;
 use super::prepare::unexpected;
 use super::preview::{FolderPreview, LeftOut, Replaced};
 use super::replaced::replaced_folders;
@@ -39,6 +40,8 @@ pub(super) struct Ctx<'a> {
     pub(super) warnings: Vec<String>,
     pub(super) left_out: Vec<LeftOut>,
     pub(super) scans: Scans,
+    /// Each folder scan asks for the other computer's baseline, for a sync.
+    pub(super) want_baseline: bool,
 }
 
 /// What the other computer needs to scan a folder, or to say where it
@@ -77,7 +80,6 @@ impl Ctx<'_> {
         if let Some(scan) = self.scans.remote.remove(&ask.folder) {
             return Ok(scan);
         }
-        self.conn.mark_scanned();
         let req = Request::Manifest {
             project: self.project,
             folder: ask.folder,
@@ -88,6 +90,7 @@ impl Ctx<'_> {
             from_os: Some(Os::current()),
             home_hint: ask.hint,
             name_ignored_dirs: true,
+            want_baseline: self.want_baseline,
         };
         match self.conn.request(&req).await? {
             Response::Manifest(mut s) => {
@@ -225,6 +228,7 @@ impl Ctx<'_> {
         let mut replaced = replaced_folders(&held.plan, dst);
         replaced.extend(held.replaced);
         self.warnings.extend(replaced.iter().map(Replaced::warning));
+        let baseline = baseline::expected(src, &self.spec, &held.skipped)?;
         Ok(FolderPreview {
             folder: s.folder,
             name: s.name,
@@ -236,6 +240,7 @@ impl Ctx<'_> {
             left_in_place: held.left_in_place,
             replaced,
             leftovers,
+            baseline: baseline.into(),
         })
     }
 }
@@ -272,33 +277,5 @@ async fn local_hashes(root: PathBuf, paths: Vec<String>) -> HashMap<String, Stri
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::manifest::Entry;
-
-    fn script(exec: bool) -> Manifest {
-        let kind = Kind::File {
-            size: 4,
-            mtime_ms: 7,
-            exec,
-        };
-        Manifest {
-            entries: vec![Entry {
-                rel: "install".into(),
-                kind,
-            }],
-            ..Default::default()
-        }
-    }
-
-    #[test]
-    fn a_script_is_unchanged_next_to_a_copy_on_windows() {
-        let (mut mac, mut pc) = (script(true), script(false));
-        exec_between(&mut mac, Os::MacOs, Os::MacOs);
-        assert_eq!(compare(&mac, &pc).changes.len(), 1, "two Macs keep the bit");
-        for m in [&mut mac, &mut pc] {
-            exec_between(m, Os::MacOs, Os::Windows);
-        }
-        assert!(compare(&mac, &pc).changes.is_empty());
-    }
-}
+#[path = "scans_tests.rs"]
+mod tests;

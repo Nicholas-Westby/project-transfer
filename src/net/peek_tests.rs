@@ -16,7 +16,6 @@ fn studio(stream: DuplexStream) -> Connection {
         peer_name: "Studio".into(),
         peer_fingerprint: "ab".repeat(32),
         peer_os: None,
-        scanned_ms: None,
     }
 }
 

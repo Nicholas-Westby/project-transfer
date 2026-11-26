@@ -121,7 +121,6 @@ async fn project_info_says_whether_the_last_transfer_was_with_the_asker() {
             direction: Direction::Push,
             files: 1,
             by_peer: true,
-            scanned_ms: None,
         });
         *b.shared.projects.write().await = vec![p.clone()];
         let ask = Request::ProjectInfo { project: p.id };
