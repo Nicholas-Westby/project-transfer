@@ -88,6 +88,26 @@ fn a_replaced_file_leaves_no_temp_file_behind() {
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
 }
 
+#[test]
+fn a_missing_keyboard_library_is_named_with_its_packages() {
+    assert_eq!(missing_library_advice(|_| true), None);
+    let advice = missing_library_advice(|lib| lib != "libxkbcommon-x11.so.0").unwrap();
+    for part in [
+        "libxkbcommon-x11, which isn't installed",
+        "sudo apt install libxkbcommon-x11-0",
+        "sudo dnf install libxkbcommon-x11",
+    ] {
+        assert!(advice.contains(part), "{part} is missing from\n{advice}");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_library_loads_only_if_the_linker_finds_it() {
+    assert!(loadable("libc.so.6"));
+    assert!(!loadable("libno-such-library.so.0"));
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn a_running_program_is_found_by_its_file() {

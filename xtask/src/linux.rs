@@ -150,7 +150,51 @@ pub fn install(root: &Path, dest: Option<PathBuf>, all_users: bool, reopen: bool
     }
     placed?;
     println!("{}", target.display());
+    if let Some(advice) = missing_library_advice(loadable) {
+        eprintln!("{advice}");
+    }
     Ok(())
+}
+
+/// What to install before the window can open, if anything. On X11, winit
+/// loads libxkbcommon-x11 as the window opens and panics without it, which
+/// a launcher doesn't show, so the app seems not to start. GTK desktops
+/// such as Xfce don't need the library, so it can be missing. Installing it
+/// brings libxkbcommon as well, which Wayland needs.
+fn missing_library_advice(loadable: impl Fn(&str) -> bool) -> Option<&'static str> {
+    if loadable("libxkbcommon-x11.so.0") {
+        return None;
+    }
+    Some(
+        "Project Transfer can't open its window on X11 without libxkbcommon-x11, which isn't \
+         installed.\nInstall it with your package manager, then open Project Transfer:\n    \
+         Debian or Ubuntu: sudo apt install libxkbcommon-x11-0\n    \
+         Fedora: sudo dnf install libxkbcommon-x11",
+    )
+}
+
+/// Whether the library `name` and the ones it needs load, found the way
+/// the app finds them when it opens its window.
+#[cfg(unix)]
+fn loadable(name: &str) -> bool {
+    let Ok(name) = std::ffi::CString::new(name) else {
+        return false;
+    };
+    // SAFETY: the name is a C string that outlives the call, and the handle
+    // is closed right away without anything in the library being used.
+    unsafe {
+        let handle = libc::dlopen(name.as_ptr(), libc::RTLD_LAZY | libc::RTLD_LOCAL);
+        if handle.is_null() {
+            return false;
+        }
+        libc::dlclose(handle);
+    }
+    true
+}
+
+#[cfg(not(unix))]
+fn loadable(_name: &str) -> bool {
+    true
 }
 
 /// Renames the staged copy over the old one, then adds the icons and the

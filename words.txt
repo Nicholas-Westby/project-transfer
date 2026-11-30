@@ -1100,6 +1100,8 @@ distribute
 distributed
 ditto
 div
+dlclose
+dlopen
 dm
 dn
 dnf
@@ -1577,6 +1579,7 @@ groups
 grow
 growing
 grows
+gtk
 guard
 guards
 guest
@@ -1943,6 +1946,7 @@ launchers
 layer
 layout
 lays
+lazy
 lc
 le
 lead
@@ -1975,7 +1979,11 @@ liability
 liable
 lib
 libc
+libno-such-library
 library
+libxkbcommon
+libxkbcommon-x11
+libxkbcommon-x11-0
 license
 licensed
 lie
@@ -2030,6 +2038,7 @@ ll
 lnk
 lo
 load
+loadable
 loaded
 loading
 loads
@@ -2816,6 +2825,7 @@ queues
 quick
 quiet
 quit
+quits
 quitting
 quokka
 quote
@@ -3106,6 +3116,7 @@ rsplit
 rt
 rta
 rtf
+rtld
 rtm
 rule
 rules
@@ -4000,6 +4011,7 @@ watcher
 water
 waters
 way
+wayland
 ways
 we
 weak
@@ -4121,6 +4133,7 @@ xcode-select
 xdg
 xdg-desktop-portal
 xdg-open
+xfce
 xml
 xtask
 y

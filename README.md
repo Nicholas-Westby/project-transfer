@@ -41,7 +41,9 @@ binary, which the launcher then opens. The installed app does not need the
 source checkout. Settings and paired computers are kept when you reinstall.
 On Linux, choosing a folder needs a desktop portal (`xdg-desktop-portal`,
 which GNOME and KDE bring) or `zenity`; without either, the folder picker
-never opens.
+never opens. On X11, the window also needs `libxkbcommon-x11`, which Xfce
+doesn't bring: without it the app quits as it opens, and the installer
+says what to install.
 
 ### Updates
 
