@@ -1,11 +1,10 @@
 //! `cargo xtask screenshot`: renders the main window from the tests' seeded
 //! fake state and saves it as the README's lossless webp.
 
-use crate::{run, target_dir};
+use crate::{run, target_dir, toolchain};
 use anyhow::{Context, Result};
 use image::codecs::webp::WebPEncoder;
 use std::path::Path;
-use std::process::Command;
 
 const OUT: &str = "assets/images/project-transfer.webp";
 
@@ -16,9 +15,8 @@ pub fn render(root: &Path) -> Result<()> {
     // A stale PNG would hide a test that ran but drew nothing.
     let _ = std::fs::remove_file(&png);
 
-    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-    run(Command::new(cargo)
-        .current_dir(root)
+    run(toolchain::cargo()
+        .command(root)
         .env("README_SHOT_PNG", &png)
         .args([
             "test",

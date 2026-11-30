@@ -1,4 +1,5 @@
 0-garden
+0-nightly
 00000000-0000-0000-0000-00000000000a
 00000000-0000-0000-0000-00000000000b
 000u32
@@ -149,6 +150,7 @@
 24k-update-crowded
 24l-update-no-room
 255-byte
+29ea6fb6a
 2nd
 2x
 37e
@@ -162,11 +164,13 @@
 65e5
 672c
 6f63
+797e8a9bc
 7d8b6c1e-2f4a-4b5c-9d6e-0f1a2b3c4d5e
 7d8b6c1e-2f4a-4b5c-9d6e-0f1a2b3c4d5f
 7d8b6c1e-2f4a-4b5c-9d6e-0f1a2b3c4d60
 7u8
 850-entry
+88d9e12ae
 8a9e
 a
 a's
@@ -531,6 +535,7 @@ branch
 brave
 break
 breaks
+brew
 bridge
 bring
 brings
@@ -616,6 +621,7 @@ card
 cargo
 cargo's
 cargo-ran-with
+cargos
 carries
 carrot
 carry
@@ -1254,6 +1260,7 @@ epoch
 eprintln
 eq
 equal
+equally
 equals
 equivalent
 er
@@ -1940,6 +1947,7 @@ later
 latest
 latin-1
 launch
+launchd's
 launcher
 launcher's
 launchers
@@ -2324,6 +2332,7 @@ nfc
 nh
 nicholas
 nicholas-westby
+nightly's
 nil
 nimble
 nlines
@@ -2566,6 +2575,7 @@ pat
 patch
 patent
 path
+path's
 paths
 pattern
 patterns
@@ -2908,6 +2918,7 @@ redistribute
 redistributed
 redrawn
 redraws
+reduce
 reentrant
 ref
 reference
@@ -3721,6 +3732,7 @@ toml's
 too
 took
 tool
+toolchain
 tooling
 tools
 tooltip
@@ -4028,6 +4040,7 @@ westby
 wgpu
 wgpu-core
 what
+what's
 whatever
 wheel
 when

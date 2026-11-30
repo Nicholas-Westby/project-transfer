@@ -42,7 +42,9 @@ sets `PROJECT_TRANSFER_INSTALLED`, which the app reads when it is built, so
 (`src/update/testing.rs`) and install with a stand-in for cargo, so no test
 reaches GitHub or builds anything. An installed copy logs each step of an
 update with `updates:` in front, and the installer's own output goes to
-`update.log` in the log folder.
+`update.log` in the log folder. Run without cargo, as an update runs it, the
+installer builds with the newest Rust it finds (`xtask/src/toolchain.rs`) and
+says which at the top of that log.
 
 `cargo xtask icon` redraws `assets/icon.png` and `assets/icon.ico`.
 `cargo xtask screenshot` redraws the README screenshot,

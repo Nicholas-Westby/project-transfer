@@ -142,6 +142,9 @@ pub fn find_tool(name: &str, path: Option<&OsStr>, extra: &[PathBuf]) -> Option<
 
 /// Where Rust's cargo usually is besides the PATH, which a desktop's often
 /// lacks: rustup's folder, as ./install adds it, and on a Mac Homebrew's.
+/// The first found only builds the installer, which looks in the same
+/// folders and builds the app with the newest Rust there
+/// (xtask/src/toolchain.rs).
 pub fn cargo_dirs(cargo_home: Option<PathBuf>, home: Option<PathBuf>, os: Os) -> Vec<PathBuf> {
     let rustup = cargo_home
         .filter(|c| !c.as_os_str().is_empty())

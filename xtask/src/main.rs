@@ -7,6 +7,7 @@ mod linux;
 mod mac;
 mod phrases;
 mod screenshot;
+mod toolchain;
 mod version;
 mod windows;
 mod word_list;
@@ -133,9 +134,8 @@ fn repo_root() -> PathBuf {
 /// Builds the release binary and returns its path. It is marked as an
 /// installed copy, the only kind that updates itself (`src/update`).
 fn build_release(root: &Path) -> Result<PathBuf> {
-    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-    run(Command::new(cargo)
-        .current_dir(root)
+    run(toolchain::cargo()
+        .command(root)
         .env("PROJECT_TRANSFER_INSTALLED", "1")
         .args(["build", "--release", "--package", "project-transfer"]))?;
     let exe = if cfg!(windows) {
@@ -160,9 +160,8 @@ fn target_dir(root: &Path) -> Result<PathBuf> {
 }
 
 fn metadata(root: &Path) -> Result<serde_json::Value> {
-    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-    let out = Command::new(cargo)
-        .current_dir(root)
+    let out = toolchain::cargo()
+        .command(root)
         .args(["metadata", "--no-deps", "--format-version", "1"])
         .output()
         .context("could not run cargo metadata")?;

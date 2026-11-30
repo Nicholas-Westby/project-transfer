@@ -58,8 +58,10 @@ the installer's output is in `update.log` in the log folder.
 Updating needs what installing needs: Rust, plus Apple's command line tools
 (`xcode-select --install`) on macOS or a C compiler on Linux. Without them,
 or when the app is in a folder you can't change, such as an install for all
-users, Settings says what is missing and the app doesn't look for updates. A
-copy you run from the source folder with `cargo run` never updates itself.
+users, Settings says what is missing and the app doesn't look for updates.
+Where there is more than one Rust, such as rustup's and Homebrew's, an update
+builds with the newest. A copy you run from the source folder with
+`cargo run` never updates itself.
 
 ## Using it
 
