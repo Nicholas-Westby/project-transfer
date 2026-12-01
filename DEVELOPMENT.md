@@ -45,11 +45,13 @@ it tries, and the host each connection the guest parks.
 
 Only copies built by `cargo xtask install` look for updates: `build_release`
 sets `PROJECT_TRANSFER_INSTALLED`, which the app reads when it is built, so
-`cargo run` and the tests never look. The update tests serve a made-up
-`Cargo.toml` and source archive from a server on `127.0.0.1`
-(`src/update/testing.rs`) and install with a stand-in for cargo, so no test
-reaches GitHub or builds anything. An installed copy logs each step of an
-update with `updates:` in front, and the installer's own output goes to
+`cargo run` and the tests never look. Installed copies read `main`'s
+`Cargo.toml` through GitHub's API, so a push is on offer as soon as it lands,
+where raw.githubusercontent.com would keep the old file for 5 minutes. The
+update tests serve a made-up `Cargo.toml` and source archive from a server on
+`127.0.0.1` (`src/update/testing.rs`) and install with a stand-in for cargo,
+so no test reaches GitHub or builds anything. An installed copy logs each step
+of an update with `updates:` in front, and the installer's own output goes to
 `update.log` in the log folder. Run without cargo, as an update runs it, the
 installer builds with the newest Rust it finds (`xtask/src/toolchain.rs`) and
 says which at the top of that log.

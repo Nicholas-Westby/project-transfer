@@ -159,7 +159,7 @@ fn settings_says_why_it_cannot_update() {
 
 #[test]
 fn a_failed_check_says_why() {
-    let why = "Could not reach raw.githubusercontent.com (timeout). Check the internet \
+    let why = "Could not reach api.github.com (timeout). Check the internet \
                connection and try again.";
     let fake = with(UpdateState::CheckFailed(why.into()));
     let mut h = ui_harness(fake.clone());

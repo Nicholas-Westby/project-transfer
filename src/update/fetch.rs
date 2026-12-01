@@ -9,6 +9,11 @@ use std::time::Duration;
 
 /// Sent with every request, so GitHub can tell these apart from a browser.
 const USER_AGENT: &str = concat!("project-transfer/", env!("CARGO_PKG_VERSION"));
+/// How the manifest is asked for: GitHub's API then sends the file itself,
+/// where it would otherwise describe it in JSON.
+pub(crate) const RAW: &str = "application/vnd.github.raw+json";
+/// Anything, as for the archive.
+const ANY: &str = "*/*";
 const CONNECT: Duration = Duration::from_secs(15);
 const CHECK_TIME: Duration = Duration::from_secs(30);
 /// Generous for a few megabytes, even on a slow connection.
@@ -31,7 +36,7 @@ pub(super) struct Caps {
 /// The newest version the source offers.
 pub fn latest(source: &Source) -> anyhow::Result<Version> {
     let host = host(&source.manifest);
-    let text = get(&source.manifest, CHECK_TIME)?
+    let text = get(&source.manifest, RAW, CHECK_TIME)?
         .into_with_config()
         .limit(MANIFEST_CAP)
         .lossy_utf8(true)
@@ -52,7 +57,7 @@ pub fn download(source: &Source, into: &Path) -> anyhow::Result<Version> {
 }
 
 pub(super) fn download_with(source: &Source, into: &Path, caps: Caps) -> anyhow::Result<Version> {
-    let body = get(&source.archive, DOWNLOAD_TIME)?;
+    let body = get(&source.archive, ANY, DOWNLOAD_TIME)?;
     let packed = Capped::new(body.into_reader(), caps.archive, "the download");
     let gz = flate2::read::GzDecoder::new(packed);
     let unpacked = Capped::new(gz, caps.unpacked, "the unpacked source");
@@ -64,7 +69,7 @@ pub(super) fn download_with(source: &Source, into: &Path, caps: Caps) -> anyhow:
         .context("The download's Cargo.toml has no version this copy can read")
 }
 
-fn get(url: &str, total: Duration) -> anyhow::Result<ureq::Body> {
+fn get(url: &str, accept: &str, total: Duration) -> anyhow::Result<ureq::Body> {
     let host = host(url);
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(CONNECT))
@@ -73,14 +78,28 @@ fn get(url: &str, total: Duration) -> anyhow::Result<ureq::Body> {
         .user_agent(USER_AGENT)
         .build()
         .into();
-    let response = agent.get(url).call().map_err(|e| {
-        anyhow!("Could not reach {host} ({e}). Check the internet connection and try again.")
-    })?;
+    let response = agent
+        .get(url)
+        .header("Accept", accept)
+        .call()
+        .map_err(|e| {
+            anyhow!("Could not reach {host} ({e}). Check the internet connection and try again.")
+        })?;
     let status = response.status();
-    if !status.is_success() {
-        bail!("{host} answered {status}. Try again later.");
+    if status.is_success() {
+        return Ok(response.into_body());
     }
-    Ok(response.into_body())
+    // GitHub's API refuses a network that has used up the hour's requests
+    // with a 403 or 429, which tells someone reading Settings nothing. This
+    // header sets that refusal apart from the others.
+    let left = response.headers().get("x-ratelimit-remaining");
+    if left.is_some_and(|n| n == "0") {
+        bail!(
+            "GitHub answers only so many requests an hour from each network, and this one \
+             has used them up. Try again within the hour."
+        );
+    }
+    bail!("{host} answered {status}. Try again later.");
 }
 
 /// The `host[:port]` of a URL, for messages.

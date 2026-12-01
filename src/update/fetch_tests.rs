@@ -1,11 +1,13 @@
 use super::*;
-use crate::update::testing::{Reply, TestServer, archive, header, source};
+use crate::update::testing::{
+    ARCHIVE_PATH, MANIFEST_PATH, Reply, TestServer, archive, header, source,
+};
 
 const MANIFEST: &str = "[workspace]\nmembers = [\".\", \"xtask\"]\n\n[package]\n\
                         name = \"project-transfer\"\nversion = \"0.1.95\"\n";
 
 fn serve_archive(server: &TestServer, bytes: Vec<u8>) {
-    server.serve("/archive/refs/heads/main.tar.gz", Reply::ok(bytes));
+    server.serve(ARCHIVE_PATH, Reply::ok(bytes));
 }
 
 fn error(r: anyhow::Result<Version>) -> String {
@@ -15,9 +17,11 @@ fn error(r: anyhow::Result<Version>) -> String {
 #[test]
 fn latest_reads_the_served_manifest() {
     let server = TestServer::start();
-    server.serve("/raw/main/Cargo.toml", Reply::ok(MANIFEST));
+    server.serve(MANIFEST_PATH, Reply::ok(MANIFEST));
     assert_eq!(latest(&source(&server)).unwrap(), Version(0, 1, 95));
     assert_eq!(server.hits(), 1);
+    // Asked for anything else, GitHub's API sends JSON about the file.
+    assert_eq!(server.accept(MANIFEST_PATH).as_deref(), Some(RAW));
 }
 
 #[test]
@@ -28,9 +32,20 @@ fn latest_explains_a_missing_page() {
 }
 
 #[test]
+fn latest_says_when_github_has_answered_enough_for_the_hour() {
+    let server = TestServer::start();
+    server.serve(MANIFEST_PATH, Reply::rate_limited());
+    let e = error(latest(&source(&server)));
+    assert!(
+        e.contains("used them up. Try again within the hour."),
+        "{e}"
+    );
+}
+
+#[test]
 fn latest_explains_a_page_without_a_version() {
     let server = TestServer::start();
-    server.serve("/raw/main/Cargo.toml", Reply::ok("<html>Sign in</html>"));
+    server.serve(MANIFEST_PATH, Reply::ok("<html>Sign in</html>"));
     let e = error(latest(&source(&server)));
     assert!(e.contains("no version"), "{e}");
 }
@@ -90,7 +105,7 @@ fn download_follows_a_redirect() {
     // GitHub sends archive requests on to codeload.github.com.
     let server = TestServer::start();
     let to = server.url("/codeload/tar.gz/refs/heads/main");
-    server.serve("/archive/refs/heads/main.tar.gz", Reply::redirect(to));
+    server.serve(ARCHIVE_PATH, Reply::redirect(to));
     let bytes = archive(&[("Cargo.toml", MANIFEST.as_bytes(), 0o644)]);
     server.serve("/codeload/tar.gz/refs/heads/main", Reply::ok(bytes));
     let dir = tempfile::tempdir().unwrap();

@@ -52,7 +52,7 @@ fn the_package_version_is_read_past_other_tables() {
 }
 
 #[test]
-fn github_sources_point_at_raw_and_archive() {
+fn github_sources_point_at_the_api_and_the_archive() {
     let s = Source::github(
         "https://github.com/Nicholas-Westby/project-transfer",
         "main",
@@ -60,7 +60,7 @@ fn github_sources_point_at_raw_and_archive() {
     .unwrap();
     assert_eq!(
         s.manifest,
-        "https://raw.githubusercontent.com/Nicholas-Westby/project-transfer/main/Cargo.toml"
+        "https://api.github.com/repos/Nicholas-Westby/project-transfer/contents/Cargo.toml?ref=main"
     );
     assert_eq!(
         s.archive,
@@ -70,7 +70,7 @@ fn github_sources_point_at_raw_and_archive() {
         let s = Source::github(same, "dev").unwrap();
         assert_eq!(
             s.manifest,
-            "https://raw.githubusercontent.com/a/b/dev/Cargo.toml"
+            "https://api.github.com/repos/a/b/contents/Cargo.toml?ref=dev"
         );
         assert_eq!(
             s.archive,

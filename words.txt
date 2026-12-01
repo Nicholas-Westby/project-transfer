@@ -1338,6 +1338,7 @@ exact
 exactly
 example
 examples
+exceeded
 except
 exception
 exchange
@@ -1505,6 +1506,7 @@ font's
 fonts
 foo
 for
+forbidden
 forbids
 force
 force-stops
@@ -1761,6 +1763,7 @@ host's
 hostile
 hosts
 hour
+hour's
 hours
 hover
 hovered
@@ -3101,6 +3104,7 @@ report
 reported
 reporting
 reports
+repos
 repository
 repository's
 req
@@ -4112,6 +4116,7 @@ visits
 visual
 visuals
 vivid
+vnd
 void
 volume
 volumes
@@ -4264,6 +4269,7 @@ wrong
 wrote
 www
 x
+x-ratelimit-remaining
 x0
 x1
 x11

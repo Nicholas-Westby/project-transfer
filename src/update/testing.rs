@@ -9,11 +9,15 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-/// Where `server` serves the newest version, laid out as on GitHub.
+/// Where `source` looks for the manifest and the archive, as on GitHub.
+pub(crate) const MANIFEST_PATH: &str = "/contents/Cargo.toml?ref=main";
+pub(crate) const ARCHIVE_PATH: &str = "/archive/refs/heads/main.tar.gz";
+
+/// Where `server` serves the newest version.
 pub(crate) fn source(server: &TestServer) -> Source {
     Source {
-        manifest: server.url("/raw/main/Cargo.toml"),
-        archive: server.url("/archive/refs/heads/main.tar.gz"),
+        manifest: server.url(MANIFEST_PATH),
+        archive: server.url(ARCHIVE_PATH),
     }
 }
 
@@ -28,9 +32,9 @@ pub(crate) fn manifest(version: &str) -> String {
 /// Serves `version` both as the manifest and as a source archive.
 pub(crate) fn offer(server: &TestServer, version: &str) {
     let toml = manifest(version);
-    server.serve("/raw/main/Cargo.toml", Reply::ok(toml.clone()));
+    server.serve(MANIFEST_PATH, Reply::ok(toml.clone()));
     let tar = archive(&[("Cargo.toml", toml.as_bytes(), 0o644)]);
-    server.serve("/archive/refs/heads/main.tar.gz", Reply::ok(tar));
+    server.serve(ARCHIVE_PATH, Reply::ok(tar));
 }
 
 /// A raw tar header, so a test can name paths the tar crate refuses to.
@@ -130,7 +134,8 @@ fn shell(script: &str) -> Step {
 #[derive(Clone, Debug)]
 pub(crate) struct Reply {
     pub status: u16,
-    pub location: Option<String>,
+    /// Header lines besides the length.
+    pub headers: Vec<String>,
     pub body: Vec<u8>,
 }
 
@@ -138,7 +143,7 @@ impl Reply {
     pub fn ok(body: impl Into<Vec<u8>>) -> Reply {
         Reply {
             status: 200,
-            location: None,
+            headers: Vec::new(),
             body: body.into(),
         }
     }
@@ -146,19 +151,31 @@ impl Reply {
     pub fn redirect(to: String) -> Reply {
         Reply {
             status: 302,
-            location: Some(to),
+            headers: vec![format!("Location: {to}")],
             body: Vec::new(),
+        }
+    }
+
+    /// GitHub's API, once this network has used up the hour's requests.
+    pub fn rate_limited() -> Reply {
+        Reply {
+            status: 403,
+            headers: vec!["x-ratelimit-remaining: 0".into()],
+            body: br#"{"message":"API rate limit exceeded"}"#.to_vec(),
         }
     }
 }
 
 type Routes = Arc<Mutex<HashMap<String, Reply>>>;
+/// The Accept header each path was last asked for with.
+type Accepts = Arc<Mutex<HashMap<String, String>>>;
 
 /// Answers each request for a path it was given with that reply, and any
 /// other with 404, until dropped.
 pub(crate) struct TestServer {
     addr: SocketAddr,
     routes: Routes,
+    accepts: Accepts,
     hits: Arc<AtomicUsize>,
     stop: Arc<AtomicBool>,
 }
@@ -170,11 +187,13 @@ impl TestServer {
         let server = TestServer {
             addr,
             routes: Default::default(),
+            accepts: Default::default(),
             hits: Default::default(),
             stop: Default::default(),
         };
-        let (routes, hits, stop) = (
+        let (routes, accepts, hits, stop) = (
             server.routes.clone(),
+            server.accepts.clone(),
             server.hits.clone(),
             server.stop.clone(),
         );
@@ -185,7 +204,7 @@ impl TestServer {
                 }
                 if let Ok(s) = stream {
                     hits.fetch_add(1, Ordering::SeqCst);
-                    answer(s, &routes);
+                    answer(s, &routes, &accepts);
                 }
             }
         });
@@ -204,6 +223,11 @@ impl TestServer {
     pub fn hits(&self) -> usize {
         self.hits.load(Ordering::SeqCst)
     }
+
+    /// The Accept header `path` was last asked for with.
+    pub fn accept(&self, path: &str) -> Option<String> {
+        self.accepts.lock().unwrap().get(path).cloned()
+    }
 }
 
 impl Drop for TestServer {
@@ -214,27 +238,34 @@ impl Drop for TestServer {
     }
 }
 
-fn answer(stream: TcpStream, routes: &Routes) {
+fn answer(stream: TcpStream, routes: &Routes, accepts: &Accepts) {
     let mut reader = BufReader::new(&stream);
     let mut request = String::new();
     if reader.read_line(&mut request).is_err() {
         return;
     }
+    let path = request.split_whitespace().nth(1).unwrap_or("/");
     // The headers end at the first empty line.
     let mut line = String::new();
     while reader.read_line(&mut line).is_ok_and(|n| n > 0) && line.trim() != "" {
+        if let Some((name, value)) = line.split_once(':')
+            && name.eq_ignore_ascii_case("accept")
+        {
+            let value = value.trim().to_string();
+            accepts.lock().unwrap().insert(path.to_string(), value);
+        }
         line.clear();
     }
-    let path = request.split_whitespace().nth(1).unwrap_or("/");
     let reply = routes.lock().unwrap().get(path).cloned();
     let reply = reply.unwrap_or(Reply {
         status: 404,
-        location: None,
+        headers: Vec::new(),
         body: b"Not Found".to_vec(),
     });
     let reason = match reply.status {
         200 => "OK",
         302 => "Found",
+        403 => "Forbidden",
         404 => "Not Found",
         _ => "Status",
     };
@@ -243,8 +274,8 @@ fn answer(stream: TcpStream, routes: &Routes) {
         reply.status,
         reply.body.len()
     );
-    if let Some(to) = &reply.location {
-        head.push_str(&format!("Location: {to}\r\n"));
+    for line in &reply.headers {
+        head.push_str(&format!("{line}\r\n"));
     }
     head.push_str("\r\n");
     let mut out = &stream;

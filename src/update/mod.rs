@@ -77,7 +77,8 @@ pub fn package_version(toml: &str) -> Option<String> {
 /// Where the newest version is said and served.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Source {
-    /// A Cargo.toml whose `[package]` version is the newest one.
+    /// A Cargo.toml whose `[package]` version is the newest one, sent as
+    /// is when asked for as `fetch::RAW`.
     pub manifest: String,
     /// A tar.gz of that version's source, with one folder at the top.
     pub archive: String,
@@ -86,6 +87,13 @@ pub struct Source {
 impl Source {
     /// GitHub's copy of `branch` of `repository`, a
     /// `https://github.com/<owner>/<name>` address like Cargo.toml's.
+    ///
+    /// The manifest comes from GitHub's API, which reads the branch as it
+    /// is: raw.githubusercontent.com keeps a file for 5 minutes, so a copy
+    /// that checked just after a push heard that the version before was
+    /// still the newest. The API answers 60 requests an hour from each
+    /// network that doesn't sign in, far more than copies make. The archive
+    /// is made from the branch as it is too.
     pub fn github(repository: &str, branch: &str) -> Option<Source> {
         let path = repository.strip_prefix("https://github.com/")?;
         let path = path.trim_end_matches('/');
@@ -96,7 +104,7 @@ impl Source {
         }
         Some(Source {
             manifest: format!(
-                "https://raw.githubusercontent.com/{owner}/{name}/{branch}/Cargo.toml"
+                "https://api.github.com/repos/{owner}/{name}/contents/Cargo.toml?ref={branch}"
             ),
             archive: format!(
                 "https://github.com/{owner}/{name}/archive/refs/heads/{branch}.tar.gz"
