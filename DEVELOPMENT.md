@@ -12,6 +12,11 @@ Tests that need multicast are ignored by default. Run them with
 On Linux, building needs a C compiler (`build-essential` on Debian and
 Ubuntu). Neither the app nor the tests need a GPU; without one, wgpu draws
 with Mesa's software Vulkan driver (`mesa-vulkan-drivers` on Ubuntu).
+On X11 without `libxkbcommon-x11`, the app opens a GTK dialog with the
+command that installs it instead of its window (`src/missing_library.rs`).
+It loads GTK as it runs, so building needs no GTK. The installer prints the
+same command: it includes `src/missing_library/package.rs`, which works the
+command out, so that file uses only std and libc.
 
 To run two copies on one computer, give each its own home and open them in
 two terminals:

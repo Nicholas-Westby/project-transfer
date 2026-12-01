@@ -14,6 +14,7 @@ pub mod ignore_rules;
 pub mod logging;
 pub mod manifest;
 pub mod merge;
+pub mod missing_library;
 pub mod model;
 pub mod naming;
 pub mod nap;

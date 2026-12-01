@@ -153,6 +153,7 @@
 29ea6fb6a
 2nd
 2x
+3's
 37e
 4a
 4b96
@@ -488,6 +489,7 @@ bigger
 bin
 binaries
 binary
+binary-arm64
 binaryword
 bind
 binds
@@ -646,6 +648,7 @@ ceil
 cell
 center
 centered
+centos
 central
 centred
 cert
@@ -716,6 +719,7 @@ clicked
 clicks
 client
 clients
+clipboard
 clipped
 clippy
 clock
@@ -741,6 +745,7 @@ code
 code-page
 codecs
 codeload
+codename
 codes
 codesign
 cog
@@ -812,6 +817,7 @@ composed
 composes
 composition
 compress
+compressed
 compression
 computer
 computer's
@@ -1036,6 +1042,7 @@ desktops
 dest
 destination
 destination's
+destroy
 destructive
 detach
 detached
@@ -1104,10 +1111,12 @@ distance
 distinguished
 distribute
 distributed
+dists
 ditto
 div
 dlclose
 dlopen
+dlsym
 dm
 dn
 dnf
@@ -1361,6 +1370,7 @@ fake
 fakes
 falcon
 fall
+fallback
 fallbacks
 falls
 false
@@ -1382,6 +1392,7 @@ feff
 ferret
 fetch
 fetched
+fetches
 few
 ff
 ff63
@@ -1392,6 +1403,7 @@ fg
 fi
 fid
 field
+field's
 fields
 file
 file's
@@ -1506,6 +1518,8 @@ fs
 ft
 full
 function
+function's
+functions
 furnished
 further
 furthest
@@ -1529,6 +1543,7 @@ gathered
 gave
 gb
 gcc
+gdk
 gecko
 general
 generate
@@ -1537,6 +1552,7 @@ generation
 generic
 generous
 gentle
+gentoo
 get
 gethostname
 getpwuid
@@ -1587,6 +1603,7 @@ grow
 growing
 grows
 gtk
+gtk's
 guard
 guards
 guest
@@ -1650,6 +1667,7 @@ header
 headers
 heading
 headings
+headline
 heads
 hear
 heard
@@ -1661,6 +1679,7 @@ hello
 help
 helper
 helpers
+hence
 herbs
 here
 hereby
@@ -1734,6 +1753,7 @@ icons
 iconset
 iconutil
 id
+id's
 idea
 idempotent
 identical
@@ -1753,6 +1773,7 @@ ignores
 ignoring
 im
 image
+image's
 imagename
 imageops
 images
@@ -1793,6 +1814,7 @@ infos
 inherit
 inherited
 init
+initializers
 initiated
 initiator
 initiator's
@@ -1833,6 +1855,7 @@ interactive
 interface
 interfaces
 intermediates
+intern
 internal
 internet
 interpreter
@@ -1987,7 +2010,9 @@ liability
 liable
 lib
 libc
+libgtk-3
 libno-such-library
+libraries
 library
 libxkbcommon
 libxkbcommon-x11
@@ -2026,6 +2051,7 @@ links
 lint
 lints
 linux
+linuxmint
 list
 list's
 listed
@@ -2094,9 +2120,11 @@ lpt9
 ls
 ls-files
 lsregister
+lts
 lucky
 ly
 lynx
+lz4
 m
 m's
 mac
@@ -2120,6 +2148,7 @@ management
 manager
 manifest
 manifests
+manjaro
 many
 map
 mapped
@@ -2445,6 +2474,8 @@ opened
 opener
 opening
 opens
+opensuse
+opensuse-tumbleweed
 operation
 opposed
 opposite
@@ -2465,6 +2496,7 @@ org
 original
 originals
 os
+os-release
 other
 other's
 others
@@ -2515,6 +2547,7 @@ packages
 packed
 packet
 packs
+pacman
 pad
 padded
 padding
@@ -2676,6 +2709,7 @@ podman's
 point
 pointed
 pointer
+pointer's
 pointers
 pointing
 points
@@ -2692,6 +2726,7 @@ port
 portal
 porting
 portions
+ports
 pos2
 position
 power
@@ -2725,6 +2760,7 @@ preview's
 previewed
 previews
 previous
+prgname
 primary
 principal
 print
@@ -2835,7 +2871,6 @@ queues
 quick
 quiet
 quit
-quits
 quitting
 quokka
 quote
@@ -3028,6 +3063,7 @@ reset
 resizable
 resize
 resized
+resolute
 resolution
 resolve
 resolved
@@ -3041,6 +3077,7 @@ responder
 responder's
 responds
 response
+responses
 rest
 restart
 restarts
@@ -3082,6 +3119,7 @@ rfind
 rgb
 rgba
 rgba8
+rhel
 rich
 rid
 ride
@@ -3098,6 +3136,7 @@ rng
 rngs
 roaming
 robin
+rocky
 role
 roles
 rolling
@@ -3345,6 +3384,7 @@ signal
 signalling
 signals
 signature
+signatures
 signed
 signing
 signs
@@ -3427,6 +3467,7 @@ spawn
 spawned
 speaks
 spec
+spec's
 special
 specific
 specified
@@ -3569,6 +3610,7 @@ surprise
 survive
 survives
 surviving
+suse
 svg
 swap
 swapped
@@ -3822,6 +3864,7 @@ u64
 u64s
 u8
 ubuntu
+ubuntu-ports
 udp
 ufw
 ui
@@ -3863,6 +3906,7 @@ unlink
 unlinked
 unlinking
 unlinks
+unloaded
 unmodified
 unnamed
 unpack
@@ -3992,6 +4036,7 @@ vivid
 void
 volume
 volumes
+vouches
 vs
 vulkan
 w
@@ -4024,6 +4069,7 @@ water
 waters
 way
 wayland
+wayland-0
 ways
 we
 weak
@@ -4147,6 +4193,7 @@ xdg
 xdg-desktop-portal
 xdg-open
 xfce
+xkbcommon-dl
 xml
 xtask
 y
@@ -4171,6 +4218,7 @@ zip
 zombie
 zsh
 zucchini
+zypper
 zz
 zzz
 é

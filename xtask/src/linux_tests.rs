@@ -89,23 +89,26 @@ fn a_replaced_file_leaves_no_temp_file_behind() {
 }
 
 #[test]
-fn a_missing_keyboard_library_is_named_with_its_packages() {
-    assert_eq!(missing_library_advice(|_| true), None);
-    let advice = missing_library_advice(|lib| lib != "libxkbcommon-x11.so.0").unwrap();
-    for part in [
-        "libxkbcommon-x11, which isn't installed",
-        "sudo apt install libxkbcommon-x11-0",
-        "sudo dnf install libxkbcommon-x11",
-    ] {
-        assert!(advice.contains(part), "{part} is missing from\n{advice}");
+fn a_missing_keyboard_library_comes_with_the_one_command_to_run() {
+    let command = "sudo apt update && sudo apt install libxkbcommon-x11-0";
+    let advice = missing_library_advice(Some(command));
+    assert!(
+        advice.starts_with("Project Transfer can't open on X11 without libxkbcommon-x11"),
+        "{advice}"
+    );
+    // On a line of its own, to select and copy.
+    assert!(
+        advice.ends_with(&format!("open Project Transfer:\n\n{command}")),
+        "{advice}"
+    );
+    let unknown = missing_library_advice(None);
+    assert!(
+        unknown.ends_with("Install it with your package manager, then open Project Transfer."),
+        "{unknown}"
+    );
+    for text in [advice, unknown] {
+        assert!(text.lines().all(|line| line.len() < 80), "{text}");
     }
-}
-
-#[cfg(target_os = "linux")]
-#[test]
-fn a_library_loads_only_if_the_linker_finds_it() {
-    assert!(loadable("libc.so.6"));
-    assert!(!loadable("libno-such-library.so.0"));
 }
 
 #[cfg(target_os = "linux")]
