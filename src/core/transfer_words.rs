@@ -14,6 +14,15 @@ pub(super) fn verb(d: Direction, past: bool) -> &'static str {
     }
 }
 
+/// "web", "web and api", "web, api and docs": names as a sentence lists them.
+pub fn name_list(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
 /// "Pushed 42 files to Desktop Swift Heron in 3.1 s."
 pub(super) fn done_sentence(d: Direction, peer: &str, s: &Summary) -> String {
     let dir = match d {

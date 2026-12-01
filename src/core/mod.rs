@@ -4,6 +4,9 @@
 //! never waits for it.
 
 mod actions;
+mod batch;
+mod batch_run;
+mod batch_state;
 mod commands;
 mod details;
 mod found;
@@ -22,6 +25,7 @@ mod search;
 mod settings;
 mod sightings;
 mod state;
+mod transfer_slot;
 mod transfer_words;
 mod transfers;
 mod update;
@@ -31,11 +35,13 @@ mod viewer;
 mod tests;
 
 pub use actions::Action;
+pub use batch_state::{Batch, BatchItem, BatchStep, ItemState, Underway};
 pub use options::{HostSearch, StartOptions};
 pub use state::{
     ACTIVITY_CAP, ActivityKind, ActivityLine, CommandRun, OUTPUT_CAP, OutgoingPairView, OutputLine,
     PairPromptView, PairState, PeerView, PromptState, RunStatus, TransferState, UiState,
 };
+pub use transfer_words::name_list;
 pub use update::{UpdateState, UpdateStep};
 
 use crate::commands::Running;

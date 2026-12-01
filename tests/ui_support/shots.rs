@@ -1,5 +1,6 @@
 //! Renders each screen and dialog to PNG files for a person to look at.
 
+mod batch;
 mod commands;
 mod inputs;
 mod update;
@@ -208,6 +209,7 @@ pub fn all(dir: &Path) {
     commands::all(dir);
     inputs::all(dir);
     update::all(dir);
+    batch::all(dir);
     shot(
         dir,
         "17-confirm-send-everything",

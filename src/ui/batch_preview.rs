@@ -1,0 +1,245 @@
+//! A batch's preview: what each project's transfer will do, before
+//! anything is written, and one confirmation for them all.
+
+use super::dialogs;
+use super::ignore_sheet::Draft;
+use super::preview::{self, file_count, group};
+use super::preview_view::{self, Lists, Picked, count, small_ticks};
+use super::theme::Palette;
+use super::transfer_sheet::done_row;
+use super::widgets::{self, plural};
+use crate::core::{Batch, BatchItem, ItemState};
+use crate::model::{Direction, TransferKind};
+use crate::transfer::{Counts, Preview};
+use crate::viewer::FileAsk;
+use egui::{CollapsingHeader, Label, RichText, Ui};
+
+/// What was picked in a batch's preview.
+pub(super) enum Pick {
+    /// A file to show, as the core is asked for it.
+    Open(FileAsk),
+    /// The ignore dialog to open, over every project.
+    Ignore(Box<Draft>),
+}
+
+impl Pick {
+    /// What was picked in `p`'s lists, as the sheet acts on it.
+    fn of(picked: Picked, p: &Preview) -> Pick {
+        match picked {
+            Picked::Open {
+                folder,
+                rel,
+                copies,
+            } => Pick::Open(FileAsk::new(p, folder, &rel, copies)),
+            Picked::Ignore(d) => Pick::Ignore(d),
+        }
+    }
+}
+
+/// The sheet's content. Returns the answer, true to run it, and what was
+/// picked in it.
+pub(super) fn show(ui: &mut Ui, b: &Batch, peer: &str) -> (Option<bool>, Option<Pick>) {
+    dialogs::sheet_title(ui, &title(b, peer));
+    let runs: Vec<&Preview> = b.to_run().map(|(_, p)| p).collect();
+    let mut picked = None;
+    if runs.is_empty() {
+        widgets::muted(ui, nothing(b, peer));
+    } else {
+        picked = totals(ui, &runs);
+    }
+    ui.add_space(10.0);
+    egui::ScrollArea::vertical()
+        .max_height(ui.ctx().content_rect().height() * 0.5)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            for item in &b.items {
+                if let Some(p) = project(ui, item, b.kind, peer) {
+                    picked = Some(p);
+                }
+            }
+        });
+    if runs.is_empty() {
+        return (done_row(ui).then_some(true), picked);
+    }
+    ui.add_space(4.0);
+    widgets::small_muted(ui, "Click a file to see both copies.");
+    let removes = runs.iter().any(|p| p.counts().removed_files > 0);
+    let changes: u64 = runs.iter().map(|p| file_count(p)).sum();
+    let label = confirm_label(b.kind, changes, peer);
+    (dialogs::button_row(ui, &label, removes, true), picked)
+}
+
+/// "Push 3 projects to Desktop Swift Heron", or "Push 2 of 3 projects…"
+/// when some won't run, so the count matches the one shown while running.
+pub fn title(b: &Batch, peer: &str) -> String {
+    let all = b.items.len() as u64;
+    let n = match b.to_run().count() as u64 {
+        runs if runs == 0 || runs == all => plural(all, "project", "projects"),
+        runs => format!("{runs} of {all} projects"),
+    };
+    match b.kind {
+        TransferKind::Push => format!("Push {n} to {peer}"),
+        TransferKind::Pull => format!("Pull {n} from {peer}"),
+        TransferKind::Sync => format!("Sync {n} with {peer}"),
+    }
+}
+
+pub fn confirm_label(kind: TransferKind, changes: u64, peer: &str) -> String {
+    // Only descriptions differ; the transfers still carry them.
+    let what = match changes {
+        0 => "the descriptions".to_string(),
+        n => plural(n, "file change", "file changes"),
+    };
+    match kind {
+        TransferKind::Push => format!("Push {what} to {peer}"),
+        TransferKind::Pull => format!("Pull {what} from {peer}"),
+        TransferKind::Sync => format!("Sync {what} with {peer}"),
+    }
+}
+
+/// Why the batch has nothing to run.
+fn nothing(b: &Batch, peer: &str) -> String {
+    if b.items
+        .iter()
+        .all(|i| matches!(i.state, ItemState::LeftOut(_)))
+    {
+        let done = match b.kind {
+            TransferKind::Push => "pushed",
+            TransferKind::Pull => "pulled",
+            TransferKind::Sync => "synced",
+        };
+        return format!("None of these projects can be {done}. Each says why below.");
+    }
+    match b.kind {
+        TransferKind::Push => format!("Nothing to push. {peer} already matches this computer."),
+        TransferKind::Pull => format!("Nothing to pull. This computer already matches {peer}."),
+        TransferKind::Sync => "Nothing to sync. Both computers already match.".into(),
+    }
+}
+
+/// What every project to run changes together, as one preview's counts,
+/// and "Ignore files…" for them all.
+fn totals(ui: &mut Ui, runs: &[&Preview]) -> Option<Pick> {
+    let pal = Palette::of(ui.ctx());
+    let mut c = Counts::default();
+    for p in runs {
+        let x = p.counts();
+        c.added += x.added;
+        c.changed += x.changed;
+        c.timestamp_only += x.timestamp_only;
+        c.removed_files += x.removed_files;
+    }
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 20.0;
+        count(ui, c.added, "added", pal.added);
+        count(ui, c.changed, "changed", pal.changed);
+        count(ui, c.timestamp_only, "timestamp only", pal.muted());
+        count(ui, c.removed_files, "removed", pal.removed);
+        // A batch sends everything for every project, or for none.
+        let first = runs[0];
+        preview_view::ignore_files(ui, first.request.send_everything).map(|d| Pick::of(d, first))
+    })
+    .inner
+}
+
+/// One project: what it changes and anything to check, its lists behind
+/// a fold, or why it is left out.
+fn project(ui: &mut Ui, item: &BatchItem, kind: TransferKind, peer: &str) -> Option<Pick> {
+    let pal = Palette::of(ui.ctx());
+    let preview = item.preview.as_deref();
+    let mut picked = None;
+    ui.push_id(item.project, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(&item.name).strong().color(pal.ink));
+            match (&item.state, preview) {
+                (ItemState::LeftOut(_), _) | (_, None) => {
+                    ui.label(RichText::new("Left out").color(pal.changed));
+                }
+                (_, Some(p)) => {
+                    if kind == TransferKind::Sync {
+                        widgets::badge(ui, way(p.request.direction));
+                    }
+                    changes(ui, p);
+                }
+            }
+        });
+        let small = |ui: &mut Ui, text: &str, color| {
+            ui.add(Label::new(small_ticks(text, color)).wrap());
+        };
+        match (&item.state, preview) {
+            (ItemState::LeftOut(why), _) => small(ui, why, pal.muted()),
+            (_, Some(p)) => {
+                if let Some(choice) = &p.sync {
+                    small(ui, &choice.reason(peer), pal.muted());
+                }
+                for w in preview::warnings(p, peer) {
+                    small(ui, &w, pal.changed);
+                }
+                for l in &p.left_out {
+                    small(
+                        ui,
+                        &format!("Leaves out {}: {}", l.name, l.reason),
+                        pal.changed,
+                    );
+                }
+                if p.description {
+                    small(ui, &description(p.request.direction, peer), pal.muted());
+                }
+                if !p.files_match() {
+                    // Open where work can be lost, as a single preview's
+                    // removals and rewrites are; closed, a batch stays short.
+                    let c = p.counts();
+                    CollapsingHeader::new(RichText::new("Changes").color(pal.ink))
+                        .default_open(c.removed_files > 0 || c.dest_newer > 0)
+                        .show(ui, |ui| {
+                            preview_view::folder_lines(ui, p);
+                            ui.add_space(4.0);
+                            let lists = preview_view::lists(ui, p, &group(p, peer), Lists::Batch);
+                            picked = lists.map(|l| Pick::of(l, p));
+                        });
+                }
+            }
+            _ => {}
+        }
+    });
+    ui.add_space(10.0);
+    picked
+}
+
+/// "12 added  3 changed  1 removed", or that there is nothing to do.
+fn changes(ui: &mut Ui, p: &Preview) {
+    let pal = Palette::of(ui.ctx());
+    if p.is_empty() {
+        widgets::muted(ui, "Already matches");
+        return;
+    }
+    if p.files_match() {
+        widgets::muted(ui, "Only the description changes");
+        return;
+    }
+    let c = p.counts();
+    for (n, what, color) in [
+        (c.added, "added", pal.added),
+        (c.changed, "changed", pal.changed),
+        (c.timestamp_only, "timestamp only", pal.muted()),
+        (c.removed_files, "removed", pal.removed),
+    ] {
+        if n > 0 {
+            ui.label(RichText::new(format!("{n} {what}")).color(color));
+        }
+    }
+}
+
+fn way(d: Direction) -> &'static str {
+    match d {
+        Direction::Push => "Push",
+        Direction::Pull => "Pull",
+    }
+}
+
+fn description(d: Direction, peer: &str) -> String {
+    match d {
+        Direction::Push => format!("Its description on {peer} is replaced with the one here."),
+        Direction::Pull => format!("Its description here is replaced with the one on {peer}."),
+    }
+}

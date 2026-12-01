@@ -6,7 +6,7 @@ use super::theme::{Palette, semibold};
 use crate::core::{Action, TransferState, UiState};
 use crate::model::{Direction, ProjectId};
 use crate::transfer::TransferRequest;
-use egui::{Align, FontId, Layout, RichText, Ui};
+use egui::{Align, FontId, Layout, RichText, Sense, Ui};
 
 /// The selected peer's projects that are not here, sorted by name.
 pub fn remote_only(s: &UiState) -> Vec<(ProjectId, String)> {
@@ -40,7 +40,8 @@ pub fn pull_blocked(s: &UiState) -> Option<String> {
 }
 
 impl App {
-    pub(super) fn remote_projects(&mut self, ui: &mut Ui, s: &UiState) {
+    /// `listed` is every project the list shows, for a Shift-click's range.
+    pub(super) fn remote_projects(&mut self, ui: &mut Ui, s: &UiState, listed: &[ProjectId]) {
         let list = remote_only(s);
         let peer = s.selected_peer.and_then(|id| s.peer(id));
         // An offline peer's list is from its last answer and may be stale.
@@ -61,15 +62,20 @@ impl App {
                 .truncate(),
             );
         });
-        if let Some(why) = &blocked {
+        let selecting = self.view.selection.is_some();
+        if let Some(why) = blocked.as_ref().filter(|_| !selecting) {
             ui.horizontal(|ui| {
                 ui.add_space(8.0);
                 ui.add(egui::Label::new(RichText::new(why).small().color(pal.muted())).wrap());
             });
         }
         ui.add_space(4.0);
-        let mut pull = None;
+        let (mut pull, mut tick) = (None, None);
         for (id, name) in &list {
+            if selecting {
+                self.tick_row(ui, *id, name, listed);
+                continue;
+            }
             ui.horizontal(|ui| {
                 ui.add_space(8.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -78,10 +84,20 @@ impl App {
                         pull = Some(*id);
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        ui.add(egui::Label::new(RichText::new(name).color(pal.muted())).truncate());
+                        let text = RichText::new(name).color(pal.muted());
+                        let label = egui::Label::new(text).truncate().sense(Sense::click());
+                        // Only on the other computer, there is no project to
+                        // show; a click can only start ticking, as on one here.
+                        let m = ui.input(|i| i.modifiers);
+                        if ui.add(label).clicked() && (m.command || m.shift) {
+                            tick = Some(*id);
+                        }
                     });
                 });
             });
+        }
+        if let Some(id) = tick {
+            self.clicked(ui, id, listed);
         }
         if let Some(project) = pull {
             // Selected once the pull has created it here.

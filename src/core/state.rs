@@ -114,6 +114,19 @@ pub enum TransferState {
     },
     Finished(Summary),
     Failed(String),
+    /// Several projects at once, from comparing them to the results.
+    Batch(super::Batch),
+}
+
+impl TransferState {
+    /// Comparing or copying, when nothing else may start.
+    pub fn busy(&self) -> bool {
+        match self {
+            TransferState::Preparing | TransferState::Running { .. } => true,
+            TransferState::Batch(b) => b.busy(),
+            _ => false,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

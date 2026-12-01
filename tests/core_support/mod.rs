@@ -1,6 +1,8 @@
 //! Two app cores on 127.0.0.1, driven only through actions, as the UI would.
 #![allow(dead_code)]
 
+pub mod batch;
+
 use project_transfer::core::{Action, AppCore, HostSearch, StartOptions, UiState};
 use project_transfer::model::Permissions;
 use project_transfer::store::Store;

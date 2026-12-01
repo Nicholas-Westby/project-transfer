@@ -5,7 +5,7 @@ use super::preview_view::Picked;
 use super::theme::Palette;
 use super::widgets::{self, plural};
 use super::{App, dialogs, file_view, preview, preview_view, transfer_running};
-use crate::core::{Action, TransferState, UiState};
+use crate::core::{Action, BatchStep, TransferState, UiState};
 use crate::model::Direction;
 use crate::transfer::{Preview, Summary};
 use crate::units::{size, speed, took};
@@ -17,7 +17,14 @@ const WIDTH: f32 = 680.0;
 
 impl App {
     pub(super) fn transfer_sheet(&mut self, ui: &mut Ui, s: &UiState) {
-        if !matches!(s.transfer, TransferState::Ready(_)) {
+        // The ignore dialog goes with an open preview, of one project or
+        // of a batch.
+        let previewing = match &s.transfer {
+            TransferState::Ready(_) => true,
+            TransferState::Batch(b) => b.step == BatchStep::Ready,
+            _ => false,
+        };
+        if !previewing {
             self.view.ignore = None;
         }
         let req = self.view.last_request.clone();
@@ -46,6 +53,7 @@ impl App {
 
         let action = match &s.transfer {
             TransferState::Idle => return,
+            TransferState::Batch(b) => self.batch_sheet(ui, s, b, wide),
             TransferState::Preparing => {
                 let r = dialogs::sheet(ui, "transfer_preparing", width, true, |ui| {
                     dialogs::sheet_title(ui, "Comparing folders");
@@ -84,7 +92,7 @@ impl App {
                     }) => self.act(Action::OpenFile(FileAsk::new(p, folder, &rel, copies))),
                     None => {}
                 }
-                self.ignore_sheet(ui, s, p, &peer);
+                self.ignore_sheet(ui, s, &[(None, p)], &peer);
                 if let Some(v) = &s.file_view
                     && file_view::sheet(ui, v, p.request.direction, &peer, folder_of(p, v))
                 {
@@ -188,7 +196,7 @@ fn ready(ui: &mut Ui, p: &Preview, peer: &str) -> (Option<bool>, Option<Picked>)
 
 /// The viewed file's folder, when the project has more than one: two
 /// folders can hold files with the same path.
-fn folder_of<'a>(p: &'a Preview, v: &FileView) -> Option<&'a str> {
+pub(super) fn folder_of<'a>(p: &'a Preview, v: &FileView) -> Option<&'a str> {
     let f = p.folders.iter().find(|f| f.folder == v.ask.folder)?;
     (p.folders.len() > 1).then_some(f.name.as_str())
 }
@@ -235,12 +243,12 @@ fn finished(ui: &mut Ui, sum: &Summary, dir: Direction, peer: &str) {
     }
 }
 
-fn cancel_row(ui: &mut Ui, label: &str) -> bool {
+pub(super) fn cancel_row(ui: &mut Ui, label: &str) -> bool {
     ui.add_space(12.0);
     dialogs::right_row(ui, |ui| ui.button(label).clicked()).inner
 }
 
-fn done_row(ui: &mut Ui) -> bool {
+pub(super) fn done_row(ui: &mut Ui) -> bool {
     ui.add_space(12.0);
     dialogs::right_row(ui, |ui| widgets::primary(ui, "Done").clicked()).inner
 }

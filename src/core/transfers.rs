@@ -6,73 +6,24 @@
 
 use super::progress;
 use super::state::TransferState;
+use super::transfer_slot::Asked;
+pub(super) use super::transfer_slot::Slot;
 use super::transfer_words::{done_sentence, verb};
-use super::{Core, lock};
+use super::{BatchStep, Core, lock};
 use crate::model::{Direction, LastStarted, TransferKind};
-use crate::net::Connection;
+use crate::transfer::link::Link;
 use crate::transfer::{self, Preview, TransferRequest};
 use anyhow::bail;
 use std::time::Instant;
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
-/// The preview and the connection that built it live together, so a
-/// confirmed plan can only ever run over its own connection. Generic so the
-/// bookkeeping can be tested without a network.
-pub(super) struct Slot<C = Connection> {
-    /// Bumped whenever the UI moves on, so late results are dropped.
-    generation: u64,
-    /// The latest request as the user made it, and whether it was a sync,
-    /// for comparing again. A matched project's preview names the other
-    /// computer's id, which this computer only takes on when the transfer
-    /// runs.
-    asked: Option<(TransferRequest, bool)>,
-    ready: Option<(C, Preview)>,
-    cancel: Option<CancellationToken>,
-}
-
-impl<C> Default for Slot<C> {
-    fn default() -> Slot<C> {
-        Slot {
-            generation: 0,
-            asked: None,
-            ready: None,
-            cancel: None,
-        }
-    }
-}
-
-impl<C> Slot<C> {
-    /// Forgets any preview and returns the generation a new one must match.
-    pub(super) fn reset(&mut self) -> u64 {
-        self.generation += 1;
-        self.ready = None;
-        self.generation
-    }
-
-    /// Keeps a finished preview only if nothing moved on since it started.
-    pub(super) fn offer(&mut self, generation: u64, conn: C, preview: Preview) -> bool {
-        if generation != self.generation {
-            return false;
-        }
-        self.ready = Some((conn, preview));
-        true
-    }
-
-    pub(super) fn take_ready(&mut self) -> Option<(C, Preview)> {
-        self.ready.take()
-    }
-}
-
 pub(super) const BUSY: &str =
     "A transfer is already under way. Wait for it to finish or cancel it.";
 
 impl Core {
     pub(super) fn busy(&self) -> bool {
-        matches!(
-            self.ui.lock().transfer,
-            TransferState::Preparing | TransferState::Running { .. }
-        )
+        self.ui.lock().transfer.busy()
     }
 
     /// A sync looks at both sides first and previews whichever direction
@@ -90,7 +41,7 @@ impl Core {
         let generation = {
             let mut slot = lock(&self.transfer);
             let g = slot.reset();
-            slot.asked = Some((req.clone(), sync));
+            slot.asked = Some(Asked::One(req.clone(), sync));
             self.stop_viewer();
             self.ui.update(|s| {
                 s.transfer = TransferState::Preparing;
@@ -146,17 +97,29 @@ impl Core {
         Ok(())
     }
 
-    /// Builds the open preview again from the request behind it, so a
-    /// changed ignore list shows at once.
+    /// Builds the open preview, of one project or a batch, again from the
+    /// request behind it, so a changed ignore list shows at once.
     pub(super) fn compare_again(&self) -> anyhow::Result<()> {
-        if !matches!(self.ui.lock().transfer, TransferState::Ready(_)) {
+        let open = match &self.ui.lock().transfer {
+            TransferState::Ready(_) => true,
+            TransferState::Batch(b) => b.step == BatchStep::Ready,
+            _ => false,
+        };
+        if !open {
             return Ok(());
         }
         let asked = lock(&self.transfer).asked.clone();
-        asked.map_or(Ok(()), |(req, sync)| self.prepare(req, sync))
+        match asked {
+            Some(Asked::One(req, sync)) => self.prepare(req, sync),
+            Some(Asked::Batch(req)) => self.prepare_batch(req),
+            None => Ok(()),
+        }
     }
 
     pub(super) fn execute(&self) -> anyhow::Result<()> {
+        if lock(&self.transfer).has_batch() {
+            return self.execute_batch();
+        }
         let started = Instant::now();
         let cancel = CancellationToken::new();
         let (mut conn, preview, generation) = {
@@ -200,21 +163,7 @@ impl Core {
                 .peer(req.peer)
                 .map_or_else(|| "the other computer".into(), |v| v.peer.name.clone());
             let result = transfer::execute(&mut conn, &core.shared, preview, tx, cancel).await;
-            core.sync_projects().await;
-            if let Some(l) = link {
-                core.follow_link(&l).await;
-                // Once the project has the new id, what the other computer
-                // has for it is filed under it too, until the next poll.
-                core.ui.update(|s| {
-                    if s.project(l.from).is_none()
-                        && s.project(l.to).is_some()
-                        && let Some(r) = s.remote_projects.remove(&l.from)
-                    {
-                        s.remote_projects.insert(l.to, r);
-                    }
-                });
-                core.poll_now.notify_one();
-            }
+            core.after_transfer(link.as_ref()).await;
             let state = match result {
                 Ok(summary) => {
                     let text = done_sentence(req.direction, &peer, &summary);
@@ -243,9 +192,28 @@ impl Core {
         Ok(())
     }
 
+    /// Shows what the transfer changed, and files what the other computer
+    /// has for a project under the id it just took on.
+    pub(super) async fn after_transfer(&self, link: Option<&Link>) {
+        self.sync_projects().await;
+        let Some(l) = link else {
+            return;
+        };
+        self.follow_link(l).await;
+        // Until the next poll, which is asked for now.
+        self.ui.update(|s| {
+            if s.project(l.from).is_none()
+                && s.project(l.to).is_some()
+                && let Some(r) = s.remote_projects.remove(&l.from)
+            {
+                s.remote_projects.insert(l.to, r);
+            }
+        });
+        self.poll_now.notify_one();
+    }
+
     pub(super) fn cancel_transfer(&self) {
-        let running = matches!(self.ui.lock().transfer, TransferState::Running { .. });
-        if running {
+        if running(&self.ui.lock().transfer) {
             if let Some(c) = &lock(&self.transfer).cancel {
                 c.cancel();
             }
@@ -257,7 +225,7 @@ impl Core {
     }
 
     pub(super) fn dismiss_transfer(&self) {
-        if matches!(self.ui.lock().transfer, TransferState::Running { .. }) {
+        if running(&self.ui.lock().transfer) {
             return;
         }
         let mut slot = lock(&self.transfer);
@@ -267,6 +235,15 @@ impl Core {
             s.transfer = TransferState::Idle;
             s.file_view = None;
         });
+    }
+}
+
+/// Copying files, which only cancelling stops.
+fn running(t: &TransferState) -> bool {
+    match t {
+        TransferState::Running { .. } => true,
+        TransferState::Batch(b) => matches!(b.step, BatchStep::Running(_)),
+        _ => false,
     }
 }
 

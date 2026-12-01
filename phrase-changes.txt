@@ -1,1 +1,8 @@
-+GLib
++BatchItem
++BatchRequest
++BatchStep
++CheckBox
++ItemState
++NotStarted
++PrepareBatch
++StrokeKind

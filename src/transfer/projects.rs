@@ -101,11 +101,7 @@ pub fn default_path(
                 .filter_map(move |f| Some((p.name.as_str(), f.local_path.as_deref()?)))
         })
         .collect();
-    let free = |path: &Path| {
-        !taken
-            .iter()
-            .any(|(_, t)| path.starts_with(t) || t.starts_with(path))
-    };
+    let free = |path: &Path| holder_of(all, project, folder, path).is_none();
     if let Some(h) = hint
         && h.parent().is_some()
         && !projects_folder.starts_with(h)
@@ -138,6 +134,26 @@ pub fn default_path(
          computer, then try again.",
         projects_folder.display()
     ))
+}
+
+/// The project with a folder that `path` equals, holds or lies in, apart
+/// from `folder` of `project` itself: a folder there would carry the other
+/// along, or be carried, with every transfer.
+fn holder_of<'a>(
+    all: &'a [Project],
+    project: ProjectId,
+    folder: FolderId,
+    path: &Path,
+) -> Option<&'a str> {
+    all.iter().find_map(|p| {
+        let overlaps = p
+            .folders
+            .iter()
+            .filter(|f| !(p.id == project && f.id == folder))
+            .filter_map(|f| f.local_path.as_deref())
+            .any(|t| path.starts_with(t) || t.starts_with(path));
+        overlaps.then_some(p.name.as_str())
+    })
 }
 
 /// Takes in `incoming` from the other computer: creates it if unknown, adds
@@ -176,7 +192,20 @@ pub fn adopt(
     // preview of the same transfer shows the same paths.
     for f in next.folders.iter_mut().filter(|f| f.local_path.is_none()) {
         let path = match chosen.get(&f.id) {
-            Some(p) => p.clone(),
+            // A preview chose it against the list as it was then. A transfer
+            // since, such as an earlier one in a batch, may have put a
+            // folder there.
+            Some(p) => match holder_of(projects, incoming.id, f.id, p) {
+                Some(other) => {
+                    return Err(format!(
+                        "`{}` became part of project `{other}` after the preview. Preview \
+                         again to give {} a folder of its own.",
+                        p.display(),
+                        f.name
+                    ));
+                }
+                None => p.clone(),
+            },
             None => default_path(
                 projects_folder,
                 projects,

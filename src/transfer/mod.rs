@@ -2,6 +2,7 @@
 
 pub mod apply;
 pub mod baseline;
+pub mod batch;
 mod case;
 pub mod commands;
 mod details;
@@ -22,6 +23,7 @@ pub mod sync_count;
 mod unholdable;
 
 pub use apply::{Applier, PendingFile};
+pub use batch::BatchRequest;
 pub use details::{Synced, set_peer_folder_path, sync_details};
 pub use execute::execute;
 pub use leftovers::clear_leftovers;

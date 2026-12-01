@@ -1,5 +1,6 @@
 //! The selected project on a Surface panel: title, folders, push and pull,
-//! commands, and when it last moved.
+//! commands, and when it last moved. While several are ticked, the panel
+//! is theirs instead (`batch_panel`).
 
 use super::theme::{Palette, SHEET_RADIUS, title_style};
 use super::widgets::{self, ago, plural};
@@ -29,6 +30,12 @@ impl App {
                     .show(ui, |ui| {
                         ui.set_min_size(ui.available_size());
                         let project = self.view.selected.and_then(|id| s.project(id)).cloned();
+                        if self.view.selection.is_some() {
+                            ScrollArea::vertical()
+                                .auto_shrink([false, false])
+                                .show(ui, |ui| self.batch_panel(ui, s));
+                            return;
+                        }
                         match project {
                             Some(p) => {
                                 ScrollArea::vertical()

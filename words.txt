@@ -154,6 +154,18 @@
 2nd
 2x
 3's
+30-select
+30b-select-two
+30c-select-two-light
+31-comparing
+32-preview-push
+32b-preview-push-folded
+32c-preview-sync
+32d-preview-sync-light
+32e-ignore-dialog
+32f-ignore-typed
+33-running
+34-finished
 37e
 4a
 4b96
@@ -412,6 +424,7 @@ awaited
 awaiting
 awaits
 awake
+aware
 away
 axis
 b
@@ -450,6 +463,8 @@ bash
 basic
 basil
 batch
+batch's
+batches
 baz
 bb
 bbbbbb
@@ -507,6 +522,7 @@ block
 blocked
 blocking
 blocks
+blog
 blur
 body
 bogus
@@ -524,6 +540,7 @@ both
 bottom
 bound
 boundary
+bounded
 bounding
 bounds
 box
@@ -624,6 +641,7 @@ cargo
 cargo's
 cargo-ran-with
 cargos
+carried
 carries
 carrot
 carry
@@ -674,7 +692,6 @@ chars
 cheap
 cheapest
 check
-checkbox
 checked
 checking
 checkout
@@ -702,6 +719,7 @@ claims
 clamp
 clang
 clash
+clashes
 clashing
 class
 claude
@@ -737,6 +755,7 @@ closing
 closure
 clutter
 cmd
+cmd-click
 cmds
 cmp
 cnt
@@ -802,6 +821,7 @@ compared
 compares
 comparing
 comparison
+comparison's
 compat
 compatibility
 compile
@@ -930,7 +950,9 @@ crypto
 cst
 csv
 ctl
+ctrl
 ctrl-c
+ctrl-click
 ctx
 cur
 curl
@@ -1044,6 +1066,7 @@ destination
 destination's
 destroy
 destructive
+dests
 detach
 detached
 detail
@@ -1431,6 +1454,7 @@ finished
 finishes
 firewall
 first
+first's
 fish
 fit
 fitness
@@ -1488,6 +1512,7 @@ forms
 forward
 forwarded
 forwarders
+forwarding
 fot
 foto
 fotos
@@ -1535,6 +1560,7 @@ gaps
 garden
 garden-2
 garden-planner
+garden-planner's
 garden-planner-for-the-community-allotment-beds
 garden-planner-web-application-frontend-next
 gate
@@ -1696,6 +1722,7 @@ hint
 hinted
 hints
 history
+hit
 hits
 hoc
 hold
@@ -2181,6 +2208,7 @@ meaning
 meaningless
 means
 meant
+meantime
 meanwhile
 measure
 measured
@@ -2248,6 +2276,7 @@ miss
 misses
 missing
 misspelt
+mistake
 mit
 mix
 mix-up
@@ -2511,6 +2540,7 @@ outer
 outermost
 outgoing
 outgrow
+outline
 outlive
 outlives
 output
@@ -2532,6 +2562,7 @@ overwrites
 overwriting
 overwritten
 ow
+owed
 owl
 own
 owned
@@ -2683,6 +2714,7 @@ plainer
 plan
 planned
 planner
+planning
 plans
 plant-data
 plants
@@ -2729,6 +2761,7 @@ portions
 ports
 pos2
 position
+posts
 power
 ppp
 pre
@@ -2758,6 +2791,7 @@ prev
 preview
 preview's
 previewed
+previewing
 previews
 previous
 prgname
@@ -2871,6 +2905,7 @@ queues
 quick
 quiet
 quit
+quits
 quitting
 quokka
 quote
@@ -3260,6 +3295,7 @@ see
 seed
 seed-bank
 seed-catalog
+seed-catalog's
 seedable
 seeded
 seeds
@@ -3348,6 +3384,9 @@ sheet's
 sheets
 shell
 shell's
+shift
+shift-click
+shift-click's
 ship
 shop
 short
@@ -3727,9 +3766,11 @@ threads
 three
 through
 throughout
+throw
 thumbs
 tick
 ticked
+ticking
 ticks
 tide
 tide-tables
@@ -3754,6 +3795,7 @@ tiny
 tip
 title
 titled
+titles
 tls
 tls12
 tls13
@@ -3763,6 +3805,9 @@ tmpdir
 to
 todo
 together
+toggle
+toggled
+toggles
 token
 tokio
 tokio-rustls
@@ -3806,6 +3851,7 @@ trait
 transfer
 transfer's
 transferred
+transferring
 transfers
 translates
 transmute
@@ -3882,6 +3928,7 @@ unclosed
 under
 underneath
 underscores
+underway
 undo
 undoes
 unequally
@@ -3894,6 +3941,7 @@ unhide
 unholdable
 unicast
 unicode
+unified
 union
 unique
 unit
@@ -3933,10 +3981,12 @@ unshared
 unspecified
 unstaged
 unstagedword
+unstarted
 unsupported
 unsure
 untick
 unticked
+unticks
 until
 untouched
 untracked
@@ -4074,6 +4124,7 @@ ways
 we
 weak
 weasel
+weather-log
 web
 webp
 wedge
@@ -4092,6 +4143,7 @@ wheel
 when
 whenever
 where
+whereabouts
 wherever
 whether
 which

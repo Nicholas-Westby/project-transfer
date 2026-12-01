@@ -4,6 +4,9 @@
 
 mod activity;
 pub mod add_command;
+mod batch_panel;
+pub mod batch_preview;
+mod batch_sheet;
 pub mod command_editor;
 mod commands_view;
 mod computers;
@@ -23,11 +26,13 @@ mod patterns;
 mod peer_folder;
 mod picker;
 mod preview;
+mod preview_line;
 mod preview_view;
 mod project_view;
 mod projects_list;
 pub mod remote_projects;
 pub mod run_sheet;
+pub mod selection;
 mod session_bar;
 mod settings;
 pub mod theme;
@@ -118,6 +123,11 @@ pub struct View {
     /// A project that takes the other computer's id when its transfer runs:
     /// (old, new), so the selection stays on it.
     pub follow: Option<(ProjectId, ProjectId)>,
+    /// The same for each project of a batch, so their ticks stay too.
+    pub batch_follow: Vec<(ProjectId, ProjectId)>,
+    /// Several projects ticked to transfer together; while this is set the
+    /// list shows boxes to tick and the main panel acts on all of them.
+    pub selection: Option<selection::Selection>,
     /// What this computer will allow a computer asking to pair, as edited.
     pub prompt_allows: Option<(crate::model::InstanceId, Permissions)>,
     /// This computer's addresses, read when a sheet opens.
@@ -177,6 +187,10 @@ impl App {
         if matches!(s.transfer, TransferState::Idle) {
             // Cancelled: the project kept its id.
             self.view.follow = None;
+            self.view.batch_follow.clear();
+        }
+        if let TransferState::Batch(b) = &s.transfer {
+            self.view.batch_follow = batch_panel::links(b);
         }
         if let TransferState::Ready(p) = &s.transfer {
             self.view.last_request = Some(p.request.clone());
@@ -202,6 +216,7 @@ impl App {
 
     /// Keeps a valid project selected, so a fresh list opens its first one.
     fn keep_selection(&mut self, s: &UiState) {
+        self.follow_batch(s);
         if let Some((from, to)) = self.view.follow
             && s.project(from).is_none()
             && s.project(to).is_some()

@@ -210,3 +210,37 @@ fn adopt_lands_a_new_folder_at_its_hint() {
     let path = all[0].folders[0].local_path.as_deref();
     assert_eq!(path, Some(Path::new("/u/.ms/abc")));
 }
+
+#[test]
+fn adopt_refuses_a_chosen_place_another_project_took_after_the_preview() {
+    let incoming = project(vec![folder("shop", None)]);
+    let chosen = HashMap::from([(incoming.folders[0].id, PathBuf::from("/dev/shop"))]);
+    // Pulled in the meantime: a project with a folder inside that place.
+    let mut blog = project(vec![folder("posts", Some("/dev/shop/posts"))]);
+    blog.name = "Blog".into();
+    let mut all = vec![blog];
+    let why = adopt(
+        &mut all,
+        &incoming,
+        Path::new("/dev"),
+        &chosen,
+        &HashMap::new(),
+    )
+    .expect_err("the place is taken");
+    assert!(why.contains("part of project `Blog`"), "{why}");
+    assert_eq!(all.len(), 1, "nothing is taken in");
+    // Still free, it is used as chosen.
+    let mut all = vec![];
+    adopt(
+        &mut all,
+        &incoming,
+        Path::new("/dev"),
+        &chosen,
+        &HashMap::new(),
+    )
+    .unwrap();
+    assert_eq!(
+        all[0].folders[0].local_path.as_deref(),
+        Some(Path::new("/dev/shop"))
+    );
+}

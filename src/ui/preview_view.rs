@@ -2,23 +2,18 @@
 
 use super::ignore_sheet::Draft;
 use super::preview::{Groups, Line, group, skipped, warnings};
-use super::theme::{CONTROL_RADIUS, Palette};
+use super::preview_line::{Click, path_line, row};
+use super::theme::Palette;
 use super::widgets::{self, plural};
 use crate::transfer::Preview;
 use crate::viewer::Copies;
 use egui::text::LayoutJob;
-use egui::{
-    Align, Align2, CollapsingHeader, Color32, CursorIcon, FontId, Id, Layout, Rect, RichText,
-    Sense, TextFormat, Ui, WidgetInfo, WidgetType, vec2,
-};
+use egui::{Align, CollapsingHeader, Color32, FontId, Layout, RichText, TextFormat, Ui};
 
-/// Room kept at the end of every row that can be ignored, so its text
-/// never reflows when the button shows.
-const IGNORE_ROOM: f32 = 64.0;
-
-/// Lines each list of matches shows: drawing more would slow every frame
-/// while a pattern is typed.
-const MATCHES_SHOWN: usize = 200;
+/// Lines each list of matches shows, drawn again with each key while a
+/// pattern is typed, and of a batch's projects, many lists at once:
+/// drawing more would slow every frame.
+const SHOWN_AT_MOST: usize = 200;
 
 /// What was picked in a preview's lists.
 #[derive(Clone, Debug, PartialEq)]
@@ -34,10 +29,16 @@ pub enum Picked {
     },
 }
 
-/// Which part of a line was clicked.
-enum Click {
-    Open,
-    Ignore,
+/// What `lists` shows them for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lists {
+    /// One transfer's preview: a line opens its file or ignores it.
+    Preview,
+    /// What a new pattern would leave out: every list open, nothing to pick.
+    Matches,
+    /// A project in a batch's preview: as `Preview`, with each list cut
+    /// short, as many show at once.
+    Batch,
 }
 
 /// Draws the body of a ready preview: folders, warnings, counts, lists.
@@ -62,14 +63,7 @@ pub fn show(ui: &mut Ui, p: &Preview, peer: &str) -> Option<Picked> {
         count(ui, c.changed, "changed", pal.changed);
         count(ui, c.timestamp_only, "timestamp only", pal.muted());
         count(ui, c.removed_files, "removed", pal.removed);
-        // Sending everything skips the list, so adding to it changes nothing.
-        if !p.request.send_everything {
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if widgets::quiet(ui, "Ignore files…", Some(pal.route)).clicked() {
-                    picked = Some(Picked::Ignore(Box::new(Draft::blank())));
-                }
-            });
-        }
+        picked = ignore_files(ui, p.request.send_everything);
     });
     ui.add_space(8.0);
 
@@ -77,7 +71,7 @@ pub fn show(ui: &mut Ui, p: &Preview, peer: &str) -> Option<Picked> {
         .max_height(ui.ctx().content_rect().height() * 0.42)
         .auto_shrink([false, true])
         .show(ui, |ui| {
-            if let Some(d) = lists(ui, p, &group(p, peer), false) {
+            if let Some(d) = lists(ui, p, &group(p, peer), Lists::Preview) {
                 picked = Some(d);
             }
         });
@@ -85,12 +79,13 @@ pub fn show(ui: &mut Ui, p: &Preview, peer: &str) -> Option<Picked> {
 }
 
 /// The preview's lists. Deletions and rewrites open by default: they are
-/// what can lose work. With `matches` they list what a new pattern would
-/// leave out instead: all open, and nothing to open, ignore or skip.
-pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, matches: bool) -> Option<Picked> {
+/// what can lose work. For `Lists::Matches` they list what a new pattern
+/// would leave out instead: all open, and nothing to open, ignore or skip.
+pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists) -> Option<Picked> {
     let pal = Palette::of(ui.ctx());
     let c = p.counts();
-    let shown = if matches { MATCHES_SHOWN } else { usize::MAX };
+    let (preview, matches) = (what == Lists::Preview, what == Lists::Matches);
+    let shown = if preview { usize::MAX } else { SHOWN_AT_MOST };
     let ignorable = !matches && !p.request.send_everything;
     let openable = !matches;
     let mut picked = None;
@@ -126,7 +121,22 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, matches: bool) -> Option<Pick
     picked
 }
 
-fn count(ui: &mut Ui, n: u64, what: &str, color: Color32) {
+/// "Ignore files…" at the end of a row of counts. Sending everything skips
+/// the list, so adding to it changes nothing.
+pub(super) fn ignore_files(ui: &mut Ui, send_everything: bool) -> Option<Picked> {
+    if send_everything {
+        return None;
+    }
+    let route = Palette::of(ui.ctx()).route;
+    let r = ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        widgets::quiet(ui, "Ignore files…", Some(route))
+    });
+    r.inner
+        .clicked()
+        .then(|| Picked::Ignore(Box::new(Draft::blank())))
+}
+
+pub(super) fn count(ui: &mut Ui, n: u64, what: &str, color: Color32) {
     let color = if n == 0 {
         Palette::of(ui.ctx()).muted()
     } else {
@@ -189,71 +199,6 @@ fn lines(
         widgets::small_muted(ui, format!("And {} more", items.len() - shown));
     }
     picked
-}
-
-/// One line. An openable one opens with a click anywhere on it. An
-/// ignorable one shows an "Ignore…" button at its end while the pointer is
-/// on the row, drawn by hand in room kept for it, so showing it never moves
-/// the text or the rows below.
-fn row(ui: &mut Ui, job: LayoutJob, id: Id, ignorable: bool, openable: bool) -> Option<Click> {
-    if !ignorable && !openable {
-        ui.label(job);
-        return None;
-    }
-    let width = ui.available_width();
-    let backdrop = ui.painter().add(egui::Shape::Noop);
-    let text = ui
-        .allocate_ui(vec2((width - IGNORE_ROOM).max(0.0), 0.0), |ui| {
-            ui.label(job)
-        })
-        .response
-        .rect;
-    let rect = Rect::from_min_size(text.min, vec2(width, text.height()));
-    // Added before the Ignore button, which then wins where they overlap.
-    // Mouse only, like the Ignore… button: as Tab stops the lines would be
-    // unseen stops, one per file, before the sheet's buttons.
-    let open = openable.then(|| {
-        ui.interact(rect, id.with("open"), Sense::CLICK)
-            .on_hover_cursor(CursorIcon::PointingHand)
-    });
-    if !ui.rect_contains_pointer(rect) {
-        return None;
-    }
-    let pal = Palette::of(ui.ctx());
-    let fill = ui.visuals().widgets.inactive.weak_bg_fill;
-    let shape = egui::epaint::RectShape::filled(rect.expand2(vec2(4.0, 1.0)), CONTROL_RADIUS, fill);
-    ui.painter().set(backdrop, shape);
-    if ignorable {
-        let room = Rect::from_min_max(egui::pos2(rect.right() - IGNORE_ROOM, rect.top()), rect.max);
-        let r = ui
-            .interact(room, id, Sense::click())
-            .on_hover_cursor(CursorIcon::PointingHand);
-        let color = if r.hovered() { pal.ink } else { pal.route };
-        let font = FontId::proportional(13.0);
-        ui.painter().text(
-            room.right_center(),
-            Align2::RIGHT_CENTER,
-            "Ignore…",
-            font,
-            color,
-        );
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Ignore…"));
-        if r.clicked() {
-            return Some(Click::Ignore);
-        }
-    }
-    open.filter(|r| r.clicked()).map(|_| Click::Open)
-}
-
-/// A list line with its marker in the signal color and the text in mono.
-fn path_line(text: &str, marker: Color32, ink: Color32) -> LayoutJob {
-    let mut job = LayoutJob::default();
-    let mono = FontId::monospace(13.0);
-    let mut dot = TextFormat::simple(FontId::proportional(8.0), marker);
-    dot.valign = egui::Align::Center;
-    job.append("●  ", 0.0, dot);
-    job.append(text, 0.0, TextFormat::simple(mono, ink));
-    job
 }
 
 /// Body text with `backticked` names set in mono, as the core writes them.

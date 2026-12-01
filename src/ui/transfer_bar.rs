@@ -59,7 +59,7 @@ pub fn sync_blocked(s: &UiState) -> Option<String> {
 
 /// What the selected peer, its permissions or an open transfer stand in
 /// the way of; `needs` goes after a missing permission.
-fn peer_blocked(s: &UiState, dir: Direction, needs: &str) -> Option<String> {
+pub(super) fn peer_blocked(s: &UiState, dir: Direction, needs: &str) -> Option<String> {
     let Some(peer) = s.selected_peer.and_then(|id| s.peer(id)) else {
         return Some(if s.peers.is_empty() {
             "Pair a computer first. Open the menu in the bar above.".into()
@@ -87,52 +87,69 @@ fn peer_blocked(s: &UiState, dir: Direction, needs: &str) -> Option<String> {
     }
 }
 
+/// The order of the three transfer buttons, left to right.
+pub(super) const KINDS: [TransferKind; 3] =
+    [TransferKind::Pull, TransferKind::Sync, TransferKind::Push];
+
+/// Pull, Sync and Push side by side, in the order of `KINDS`. Each takes
+/// (why it can't start, a note) and shows whichever it has under it; a
+/// reason all three share reads once, below them. Returns the one clicked.
+pub(super) fn transfer_buttons(
+    ui: &mut Ui,
+    peer: &str,
+    words: &[(Option<String>, Option<String>); 3],
+) -> Option<TransferKind> {
+    let pal = Palette::of(ui.ctx());
+    let reasons = words.each_ref().map(|(why, _)| why);
+    let shared = reasons[0].is_some() && reasons.iter().all(|r| *r == reasons[0]);
+    let mut start = None;
+    ui.columns(3, |cols| {
+        for ((ui, kind), (reason, note)) in cols.iter_mut().zip(KINDS).zip(words) {
+            let label = match kind {
+                TransferKind::Pull => format!("Pull from {peer}"),
+                TransferKind::Sync => format!("Sync with {peer}"),
+                TransferKind::Push => format!("Push to {peer}"),
+            };
+            ui.vertical(|ui| {
+                let r = ui
+                    .add_enabled_ui(reason.is_none(), |ui| {
+                        widgets::with_fill(ui, pal.route, |ui| {
+                            let text = RichText::new(&label).color(pal.on_fill()).strong();
+                            // Three to a row: a long name gives way.
+                            let button = egui::Button::new(text).wrap_mode(TextWrapMode::Truncate);
+                            ui.add_sized([ui.available_width(), 36.0], button)
+                        })
+                    })
+                    .inner;
+                let r = match kind {
+                    TransferKind::Sync => r.on_hover_text(SYNC_TRANSFER_HELP),
+                    _ => r,
+                };
+                if r.clicked() {
+                    start = Some(kind);
+                }
+                let under = match reason {
+                    Some(_) if shared => None,
+                    Some(why) => Some(why),
+                    None => note.as_ref(),
+                };
+                if let Some(text) = under {
+                    ui.add(egui::Label::new(RichText::new(text).small().color(pal.muted())).wrap());
+                }
+            });
+        }
+    });
+    if shared && let Some(why) = reasons[0] {
+        ui.label(RichText::new(why).small().color(pal.muted()));
+    }
+    start
+}
+
 impl App {
     pub(super) fn transfer_bar(&mut self, ui: &mut Ui, s: &UiState, p: &Project) {
-        let pal = Palette::of(ui.ctx());
         let peer = super::peer_name(s).unwrap_or_else(|| "the other computer".into());
-        let mut start = None;
-        let kinds = [TransferKind::Pull, TransferKind::Sync, TransferKind::Push];
-        let reasons = kinds.map(|k| blocked_kind(s, p, k));
-        // One shared reason reads once, under all three buttons.
-        let shared = reasons[0].is_some() && reasons.iter().all(|r| *r == reasons[0]);
-        ui.columns(3, |cols| {
-            for ((ui, kind), reason) in cols.iter_mut().zip(kinds).zip(&reasons) {
-                let label = match kind {
-                    TransferKind::Pull => format!("Pull from {peer}"),
-                    TransferKind::Sync => format!("Sync with {peer}"),
-                    TransferKind::Push => format!("Push to {peer}"),
-                };
-                ui.vertical(|ui| {
-                    let r = ui
-                        .add_enabled_ui(reason.is_none(), |ui| {
-                            widgets::with_fill(ui, pal.route, |ui| {
-                                let text = RichText::new(&label).color(pal.on_fill()).strong();
-                                // Three to a row: a long name gives way.
-                                let button =
-                                    egui::Button::new(text).wrap_mode(TextWrapMode::Truncate);
-                                ui.add_sized([ui.available_width(), 36.0], button)
-                            })
-                        })
-                        .inner;
-                    let r = match kind {
-                        TransferKind::Sync => r.on_hover_text(SYNC_TRANSFER_HELP),
-                        _ => r,
-                    };
-                    if r.clicked() {
-                        start = Some(kind);
-                    }
-                    if let Some(why) = reason.as_ref().filter(|_| !shared) {
-                        ui.add(
-                            egui::Label::new(RichText::new(why).small().color(pal.muted())).wrap(),
-                        );
-                    }
-                });
-            }
-        });
-        if shared && let Some(why) = &reasons[0] {
-            ui.label(RichText::new(why).small().color(pal.muted()));
-        }
+        let words = KINDS.map(|k| (blocked_kind(s, p, k), None));
+        let start = transfer_buttons(ui, &peer, &words);
         if let Some(waiting) = self.dock_waiting(s) {
             widgets::small_muted(ui, waiting);
         }
@@ -140,6 +157,14 @@ impl App {
             self.start_transfer(s, p.id, kind);
         }
         ui.add_space(6.0);
+        self.send_everything_row(ui);
+        ui.add_space(8.0);
+        self.sync_row(ui, s, p, &peer);
+    }
+
+    /// The tick that skips the ignore list for the next transfer, which
+    /// asks first.
+    pub(super) fn send_everything_row(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
             let mut ticked = self.view.send_everything;
             if ui
@@ -158,8 +183,6 @@ impl App {
                 "Includes ignored folders such as node_modules, next transfer only.",
             );
         });
-        ui.add_space(8.0);
-        self.sync_row(ui, s, p, &peer);
     }
 
     /// Starts what the button for `kind` starts: the preview of a push or

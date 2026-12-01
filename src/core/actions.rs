@@ -5,7 +5,7 @@ use crate::discovery::Discovered;
 use crate::model::{
     CommandId, FolderId, InstanceId, Permissions, ProjectId, SharedCommandId, ThemeChoice,
 };
-use crate::transfer::TransferRequest;
+use crate::transfer::{BatchRequest, TransferRequest};
 use crate::viewer::FileAsk;
 use std::path::PathBuf;
 
@@ -78,7 +78,10 @@ pub enum Action {
     /// Like `Prepare`, but the direction is whichever side has more files
     /// with newer changes; the request's own is ignored.
     PrepareSync(TransferRequest),
-    /// Runs the preview in `TransferState::Ready`.
+    /// Compares several projects with one computer, one after another, for
+    /// one preview of them all (`TransferState::Batch`).
+    PrepareBatch(BatchRequest),
+    /// Runs the preview in `TransferState::Ready`, or the batch's.
     Execute,
     CancelTransfer,
     /// Returns to `TransferState::Idle` after a preview, result or failure.
@@ -186,6 +189,7 @@ impl Core {
 
             Action::Prepare(req) => self.prepare(req, false),
             Action::PrepareSync(req) => self.prepare(req, true),
+            Action::PrepareBatch(req) => self.prepare_batch(req),
             Action::Execute => self.execute(),
             Action::CancelTransfer => {
                 self.cancel_transfer();

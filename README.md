@@ -67,6 +67,10 @@ builds with the newest. A copy you run from the source folder with
 
 - **Sync** pushes or pulls, whichever way has newer changes, and its preview
   says why.
+- To push, pull or sync several projects at once, such as back onto a
+  computer you set up again, click **Select** above the project list and
+  tick them, or Ctrl-click (Cmd-click on a Mac) or Shift-click them. One
+  preview shows them all before anything moves.
 - Click a file in a transfer's preview to see it next to the other
   computer's copy.
 - To put a folder somewhere else on the other computer, use the folder's

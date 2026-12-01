@@ -3,7 +3,7 @@
 
 use super::transfer_bar::blocked_kind;
 use super::{App, Sheet};
-use crate::core::{Action, TransferState, UiState};
+use crate::core::{Action, Batch, BatchStep, TransferState, UiState};
 use crate::dock::DockItem;
 use crate::model::{InstanceId, ProjectId, TransferKind};
 use egui::Ui;
@@ -55,6 +55,12 @@ pub fn dock_items(s: &UiState) -> Vec<DockItem> {
         .collect()
 }
 
+/// A batch with only results left to show, which a pick may close as
+/// Done would.
+fn finished(b: &Batch) -> bool {
+    matches!(b.step, BatchStep::Finished { .. }) || b.nothing_to_do()
+}
+
 /// What a waiting pick does this frame.
 #[derive(Debug, PartialEq)]
 enum Step {
@@ -75,6 +81,7 @@ fn step(p: &Pending, s: &UiState, selected: Option<ProjectId>, now: Instant) -> 
     let result = match &s.transfer {
         TransferState::Finished(_) | TransferState::Failed(_) => true,
         TransferState::Ready(r) => r.is_empty(),
+        TransferState::Batch(b) => finished(b),
         _ => false,
     };
     let mine = s.selected_peer == Some(p.peer);
@@ -105,6 +112,8 @@ impl App {
         {
             self.view.selected = Some(item.project);
             self.view.rename_project = None;
+            // The pick is about one project, which the panel then shows.
+            self.view.selection = None;
             if s.selected_peer != Some(item.peer) {
                 self.act(Action::SelectPeer(item.peer));
             }
@@ -125,6 +134,7 @@ impl App {
         let working = match &s.transfer {
             TransferState::Preparing | TransferState::Running { .. } => true,
             TransferState::Ready(p) => !p.is_empty(),
+            TransferState::Batch(b) => !finished(b),
             _ => false,
         };
         working || self.view.sheet != Sheet::None || self.view.confirm.is_some()
