@@ -43,7 +43,7 @@ mod update;
 pub mod widgets;
 
 pub use confirmations::Confirm;
-pub use picker::{FolderPicker, RfdPicker};
+pub use picker::{FolderPicker, NativePicker};
 
 use crate::core::{Action, AppCore, TransferState, UiState};
 use crate::discovery::Discovered;

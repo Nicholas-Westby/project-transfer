@@ -8,12 +8,17 @@ pub trait FolderPicker {
 }
 
 /// The platform's own folder picker. It is modal, so blocking the UI thread
-/// while it is open is what the person expects.
+/// while it is open is what the person expects. On Linux it is the one the
+/// desktop's portal shows or, where no portal shows one, GTK's.
 #[derive(Default)]
-pub struct RfdPicker;
+pub struct NativePicker;
 
-impl FolderPicker for RfdPicker {
+impl FolderPicker for NativePicker {
     fn pick_folder(&self, title: &str) -> Option<PathBuf> {
+        #[cfg(target_os = "linux")]
+        if let Some(chosen) = crate::gtk::folder::choose_without_portal(title) {
+            return chosen;
+        }
         rfd::FileDialog::new().set_title(title).pick_folder()
     }
 }

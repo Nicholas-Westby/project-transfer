@@ -585,6 +585,7 @@ bumped
 bumps
 bundle
 bundled
+bus
 busy
 but
 button
@@ -616,6 +617,7 @@ came
 can
 can't
 cancel
+cancellable
 cancellation
 cancelled
 cancelling
@@ -629,6 +631,7 @@ cap
 capable
 capacity
 capital
+capitalized
 capitals
 capped
 caps
@@ -657,6 +660,7 @@ catch
 catches
 catching
 categories
+category
 caught
 cause
 cc
@@ -705,6 +709,9 @@ children
 choice
 choices
 choose
+chooser
+choosers
+chooses
 choosing
 chose
 chosen
@@ -966,6 +973,8 @@ cwd
 cx
 cy
 d
+d-bus
+d-bus's
 d1
 d2
 d3
@@ -1129,6 +1138,7 @@ dismissed
 dismissing
 dispatches
 display
+displays
 dist
 distance
 distinguished
@@ -1269,6 +1279,7 @@ endings
 endorse
 ends
 engineer
+english
 enough
 enter
 entered
@@ -1471,6 +1482,7 @@ flat
 flate2
 flatten
 flight
+floating
 flush
 flushes
 flushing
@@ -1532,6 +1544,7 @@ framework
 frameworks
 framing
 free
+freedesktop
 freely
 frees
 fresh
@@ -1586,6 +1599,8 @@ gets
 getuid
 gigabyte
 gigabytes
+gio
+gio's
 git
 githooks
 githubusercontent
@@ -1652,6 +1667,7 @@ half-width
 half-written
 halfway
 halfwidth
+halves
 hand
 hand-built
 handed
@@ -1909,6 +1925,7 @@ item
 item's
 items
 iter
+iteration
 iterator
 its
 itself
@@ -1975,6 +1992,7 @@ label
 labeled
 labelled
 labels
+lack
 lacks
 laid
 lait
@@ -1984,6 +2002,7 @@ land
 landed
 landing
 lands
+language
 laptop
 laptop's
 large
@@ -2037,10 +2056,11 @@ liability
 liable
 lib
 libc
+libgio-2
 libgtk-3
 libno-such-library
-libraries
 library
+library's
 libxkbcommon
 libxkbcommon-x11
 libxkbcommon-x11-0
@@ -2105,6 +2125,7 @@ loading
 loads
 local
 localappdata
+locale
 localhost
 locally
 location
@@ -2252,6 +2273,7 @@ middle
 mighty
 millis
 millisecond
+milliseconds
 min
 mind
 mine
@@ -2364,6 +2386,7 @@ nedition
 need
 needed
 needle
+needn't
 needs
 negative
 neighbour
@@ -2756,6 +2779,7 @@ pop-location
 popup
 port
 portal
+portal's
 porting
 portions
 ports
@@ -2840,6 +2864,7 @@ prompt
 promptly
 prompts
 prop
+properties
 property
 proportional
 props
@@ -3354,6 +3379,7 @@ session
 session's
 sessions
 set
+setlocale
 sets
 setting
 settings
@@ -3702,6 +3728,7 @@ target's
 target-dir
 targets
 task
+taskbar
 taskkill
 tasklist
 tasks
@@ -3752,6 +3779,7 @@ there
 there's
 these
 they
+they're
 thief
 thing
 things
@@ -3973,6 +4001,7 @@ unreached
 unread
 unreadable
 unrecorded
+unref
 unrelated
 unsafe
 unseen
@@ -4246,6 +4275,7 @@ xdg-desktop-portal
 xdg-open
 xfce
 xkbcommon-dl
+xlib's
 xml
 xtask
 y

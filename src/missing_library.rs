@@ -5,8 +5,9 @@
 //! seems not to open. So before the window, the app looks for the library
 //! itself and, when it's missing, says what to install in the log and in a
 //! GTK dialog, as those desktops have GTK. GTK is looked up as the app
-//! runs, not linked, so building needs no GTK and the app runs without it.
-//! Every `unsafe` this takes lives in this file and in package.rs.
+//! runs (src/gtk.rs), not linked, so building needs no GTK and the app runs
+//! without it. Every `unsafe` this takes lives in this file, package.rs and
+//! src/gtk.rs.
 
 use std::ffi::OsString;
 
@@ -67,7 +68,8 @@ fn show_dialog(_headline: &str, _detail: &str, _command: Option<&str>) -> bool {
 /// A GTK 3 message dialog: the one window that can still open.
 #[cfg(target_os = "linux")]
 mod gtk {
-    use std::ffi::{CStr, CString, c_char, c_int, c_void};
+    use crate::gtk::Library;
+    use std::ffi::{CString, c_char, c_int, c_void};
     use std::ptr::null_mut;
 
     type Object = *mut c_void;
@@ -83,8 +85,6 @@ mod gtk {
     /// The functions the dialog calls, with the C signatures GTK 3, GDK 3
     /// and GLib document for them.
     struct Gtk {
-        set_prgname: unsafe extern "C" fn(*const c_char),
-        init_check: unsafe extern "C" fn(*mut c_int, *mut c_void) -> c_int,
         message_dialog_new:
             unsafe extern "C" fn(Object, c_int, c_int, c_int, *const c_char, ...) -> Object,
         format_secondary_text: unsafe extern "C" fn(Object, *const c_char, ...),
@@ -101,56 +101,29 @@ mod gtk {
     }
 
     impl Gtk {
-        /// GTK 3, if it's installed. It stays loaded: once started, GTK
-        /// can't be unloaded.
+        /// GTK 3, if it's installed.
         fn load() -> Option<Gtk> {
-            // SAFETY: loading runs only GTK's own initializers. GTK's
-            // modules expect its names to be visible to them, hence global.
-            let lib = unsafe {
-                libc::dlopen(
-                    c"libgtk-3.so.0".as_ptr(),
-                    libc::RTLD_NOW | libc::RTLD_GLOBAL,
-                )
-            };
-            if lib.is_null() {
-                return None;
-            }
+            let lib = Library::gtk()?;
             // SAFETY: each field's type is the signature of the function
             // named, from GTK or the GDK and GLib it loads with.
             unsafe {
                 Some(Gtk {
-                    set_prgname: function(lib, c"g_set_prgname")?,
-                    init_check: function(lib, c"gtk_init_check")?,
-                    message_dialog_new: function(lib, c"gtk_message_dialog_new")?,
-                    format_secondary_text: function(
-                        lib,
-                        c"gtk_message_dialog_format_secondary_text",
-                    )?,
-                    set_title: function(lib, c"gtk_window_set_title")?,
-                    set_icon_name: function(lib, c"gtk_window_set_icon_name")?,
-                    add_button: function(lib, c"gtk_dialog_add_button")?,
-                    run: function(lib, c"gtk_dialog_run")?,
-                    destroy: function(lib, c"gtk_widget_destroy")?,
-                    set_label: function(lib, c"gtk_button_set_label")?,
-                    intern_atom: function(lib, c"gdk_atom_intern_static_string")?,
-                    clipboard_get: function(lib, c"gtk_clipboard_get")?,
-                    clipboard_set_text: function(lib, c"gtk_clipboard_set_text")?,
-                    clipboard_store: function(lib, c"gtk_clipboard_store")?,
+                    message_dialog_new: lib.function(c"gtk_message_dialog_new")?,
+                    format_secondary_text: lib
+                        .function(c"gtk_message_dialog_format_secondary_text")?,
+                    set_title: lib.function(c"gtk_window_set_title")?,
+                    set_icon_name: lib.function(c"gtk_window_set_icon_name")?,
+                    add_button: lib.function(c"gtk_dialog_add_button")?,
+                    run: lib.function(c"gtk_dialog_run")?,
+                    destroy: lib.function(c"gtk_widget_destroy")?,
+                    set_label: lib.function(c"gtk_button_set_label")?,
+                    intern_atom: lib.function(c"gdk_atom_intern_static_string")?,
+                    clipboard_get: lib.function(c"gtk_clipboard_get")?,
+                    clipboard_set_text: lib.function(c"gtk_clipboard_set_text")?,
+                    clipboard_store: lib.function(c"gtk_clipboard_store")?,
                 })
             }
         }
-    }
-
-    /// The function `name` in `lib` or the libraries it loaded, as `F`.
-    ///
-    /// # Safety
-    /// `F` must be an `unsafe extern "C" fn` with the function's signature.
-    unsafe fn function<F: Copy>(lib: *mut c_void, name: &CStr) -> Option<F> {
-        const { assert!(size_of::<F>() == size_of::<*mut c_void>()) };
-        // SAFETY: `lib` came from dlopen and `name` is a C string.
-        let found = unsafe { libc::dlsym(lib, name.as_ptr()) };
-        // SAFETY: the caller vouches for `F`, a pointer's size as checked.
-        (!found.is_null()).then(|| unsafe { std::mem::transmute_copy::<*mut c_void, F>(&found) })
     }
 
     /// Shows the dialog until it's closed. False when GTK is missing or
@@ -167,9 +140,7 @@ mod gtk {
         // outlive each call, "%s" formats taking exactly one string, and
         // widgets GTK made.
         unsafe {
-            // So that the dialog's window class matches the launcher's.
-            (gtk.set_prgname)(c"project-transfer".as_ptr());
-            if (gtk.init_check)(null_mut(), null_mut()) == 0 {
+            if !crate::gtk::start() {
                 return false;
             }
             let dialog = (gtk.message_dialog_new)(
@@ -205,6 +176,21 @@ mod gtk {
             }
         }
         true
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// A misspelt name would leave the person with no dialog at all.
+        #[test]
+        fn every_function_the_dialog_calls_is_found_where_gtk_is() {
+            if Library::gtk().is_none() {
+                eprintln!("skipped: GTK 3 isn't installed");
+                return;
+            }
+            assert!(Gtk::load().is_some());
+        }
     }
 }
 

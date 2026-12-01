@@ -83,6 +83,7 @@ BufReader
 BufWriter
 BumpVersion
 CalledBack
+CallSync
 CancellationToken
 CancelTransfer
 cargoBin
@@ -139,6 +140,7 @@ CStr
 CString
 CurDir
 CursorIcon
+DBus
 DefaultGuard
 DeleteCommand
 DeleteProject
@@ -190,6 +192,7 @@ fe80::9855:9aff:fe55:9a55
 febf::1
 fec0::1
 FileAsk
+FileChooser
 FileCounts
 FileDialog
 FileHeader
@@ -233,6 +236,7 @@ IfKind
 IgnoreSpec
 ImageFormat
 IndexedRandom
+InitCheck
 initWithTitle
 InnerResponse
 InstallUpdate
@@ -289,6 +293,7 @@ MouseWheelUnit
 MutexGuard
 NameProblem
 NativeOptions
+NativePicker
 NATs
 NetEvent
 NetworkManagement
@@ -401,7 +406,6 @@ ReservedOnWindows
 ResolvesClientCert
 ResolvesServerCert
 respondsToSelector
-RfdPicker
 RgbaImage
 RichText
 RollingFileAppender
@@ -439,6 +443,7 @@ SetDescription
 SetFolderPath
 SetIgnores
 SetMtime
+SetName
 SetPeerFolderPath
 SetPrimary
 SetProjectsFolder

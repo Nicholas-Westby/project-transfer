@@ -39,11 +39,13 @@ To install somewhere else, pass a folder, as in
 `./install --dest ~/Desktop/test-install`; on Linux that moves only the
 binary, which the launcher then opens. The installed app does not need the
 source checkout. Settings and paired computers are kept when you reinstall.
-On Linux, choosing a folder needs a desktop portal (`xdg-desktop-portal`,
-which GNOME and KDE bring) or `zenity`; without either, the folder picker
-never opens. On X11, the window also needs `libxkbcommon-x11`, which Xfce
-doesn't bring. Without it, the installer prints the command that installs
-it, and opening the app shows the same command.
+On Linux, folders are chosen in the desktop portal's file chooser
+(`xdg-desktop-portal`, which GNOME and KDE bring), in GTK 3's where no
+portal offers one, as on a plain Xfce, or in `zenity`'s; without any of
+them, the folder picker never opens. On X11, the window also needs
+`libxkbcommon-x11`, which Xfce doesn't bring. Without it, the installer
+prints the command that installs it, and opening the app shows the same
+command.
 
 ### Updates
 

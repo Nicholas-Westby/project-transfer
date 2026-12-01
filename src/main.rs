@@ -10,7 +10,7 @@ use project_transfer::dock::Dock;
 use project_transfer::nap::NoNap;
 use project_transfer::single_copy::{self, Claim};
 use project_transfer::store::{self, Store};
-use project_transfer::ui::{App, RfdPicker, theme};
+use project_transfer::ui::{App, NativePicker, theme};
 use std::sync::Arc;
 
 /// What Linux desktops know the window by. They match it to the launcher of
@@ -68,7 +68,7 @@ fn main() -> anyhow::Result<()> {
             // The window is open, so winit's app delegate, which the menu
             // is added to, is in place.
             let dock = Dock::install(&cc.egui_ctx);
-            let app = App::new(Arc::new(core), Box::new(RfdPicker)).with_dock(dock);
+            let app = App::new(Arc::new(core), Box::new(NativePicker)).with_dock(dock);
             Ok(Box::new(app))
         }),
     )

@@ -8,6 +8,8 @@ pub mod core;
 pub mod discovery;
 pub mod dock;
 pub mod gateway;
+#[cfg(target_os = "linux")]
+mod gtk;
 pub mod hosts;
 pub mod identity;
 pub mod ignore_rules;
