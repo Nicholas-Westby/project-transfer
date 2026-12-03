@@ -1,5 +1,6 @@
 //! Persisted data types shared by the store, the sync code and the UI.
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -41,12 +42,37 @@ pub struct InstanceSettings {
     /// menu offers again.
     #[serde(default, deserialize_with = "forgiving")]
     pub last_started: Option<LastStarted>,
+    /// How the project list is sorted on this computer.
+    #[serde(default, deserialize_with = "forgiving")]
+    pub project_sort: ProjectSort,
+    /// The order the projects were dragged into, for `ProjectSort::Manual`.
+    #[serde(default)]
+    pub project_order: Vec<ProjectId>,
 }
 
-/// An entry this version can't read, such as a kind of transfer added
-/// later, is forgotten rather than keeping the app from starting.
-fn forgiving<'de, D: Deserializer<'de>>(d: D) -> Result<Option<LastStarted>, D::Error> {
-    Ok(serde_json::from_value(serde_json::Value::deserialize(d)?).ok())
+/// A value this version can't read, such as a kind of transfer or a sort
+/// added later, is forgotten rather than keeping the app from starting.
+fn forgiving<'de, D, T>(d: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned + Default,
+{
+    Ok(serde_json::from_value(serde_json::Value::deserialize(d)?).unwrap_or_default())
+}
+
+/// How the project list is ordered.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum ProjectSort {
+    /// As dragged in the list; projects never dragged follow in the order
+    /// added.
+    #[default]
+    Manual,
+    /// As created here or first pulled.
+    Added,
+    /// By name, whatever the case.
+    Name,
+    /// The latest transfer either way first; never transferred last.
+    Transferred,
 }
 
 /// What a transfer button does: push, pull, or sync, which does one of the
@@ -243,45 +269,5 @@ impl Description {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_edit_is_stamped_after_the_text_it_replaces() {
-        // That text came from a computer whose clock runs ahead.
-        let ahead = Description {
-            text: "From the other computer".into(),
-            at_ms: 1_000,
-        };
-        let mine = Description::edited("Mine", &ahead, 400);
-        assert_eq!(mine.at_ms, 1_001);
-        assert_eq!(ahead.newer(&mine), mine);
-        assert_eq!(Description::edited("Later", &mine, 5_000).at_ms, 5_000);
-    }
-
-    // Before Linux had a value of its own it said it was a Mac, so other
-    // computers sent it names and commands meant for one.
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn linux_says_it_runs_linux() {
-        assert_eq!(Os::current(), Os::Linux);
-    }
-
-    #[test]
-    fn only_linux_tells_names_apart_by_case() {
-        assert!(Os::MacOs.ignores_case() && Os::Windows.ignores_case());
-        assert!(!Os::Linux.ignores_case());
-    }
-
-    #[test]
-    fn a_description_from_elsewhere_is_cut_to_length() {
-        let long = Description {
-            text: "x".repeat(MAX_DESCRIPTION_CHARS + 50),
-            at_ms: 2,
-        };
-        let kept = Description::default().newer(&long);
-        assert_eq!(kept.text.chars().count(), MAX_DESCRIPTION_CHARS);
-        assert!(long.replaces(&Description::default()));
-        assert!(!Description::default().replaces(&long));
-    }
-}
+#[path = "model_tests.rs"]
+mod tests;

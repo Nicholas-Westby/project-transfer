@@ -29,6 +29,8 @@ pub(super) fn shared(
         theme: Default::default(),
         port: 0,
         last_started: None,
+        project_sort: Default::default(),
+        project_order: Vec::new(),
     };
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     let s = Shared {

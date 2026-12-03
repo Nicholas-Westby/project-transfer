@@ -20,6 +20,7 @@ mod folders;
 mod ignore_effect;
 mod ignore_sheet;
 mod ignoring;
+mod new_project;
 mod pairing;
 mod path_cut;
 mod patterns;
@@ -28,6 +29,8 @@ mod picker;
 mod preview;
 mod preview_line;
 mod preview_view;
+mod project_drag;
+pub mod project_order;
 mod project_view;
 mod projects_list;
 pub mod remote_projects;
@@ -136,6 +139,9 @@ pub struct View {
     pub ignore: Option<ignore_sheet::Draft>,
     /// A transfer picked in the Dock menu, waiting for its computer.
     pub dock_pending: Option<dock_menu::Pending>,
+    /// The project being dragged in the list, and the order last asked for.
+    pub drag: Option<project_drag::Drag>,
+    pub order: Option<project_order::Asked>,
     applied_theme: Option<ThemeChoice>,
 }
 
@@ -198,6 +204,7 @@ impl App {
                 self.view.follow = Some((l.from, l.to));
             }
         }
+        self.settle_order(&s);
         self.keep_selection(&s);
         self.dock_menu(ui, &s);
 
@@ -212,30 +219,6 @@ impl App {
         self.transfer_sheet(ui, &s);
         self.confirmations(ui, &s);
         self.pairing(ui, &s);
-    }
-
-    /// Keeps a valid project selected, so a fresh list opens its first one.
-    fn keep_selection(&mut self, s: &UiState) {
-        self.follow_batch(s);
-        if let Some((from, to)) = self.view.follow
-            && s.project(from).is_none()
-            && s.project(to).is_some()
-        {
-            if self.view.selected == Some(from) {
-                self.view.selected = Some(to);
-            }
-            self.view.follow = None;
-        }
-        if let Some(name) = &self.view.select_when_added
-            && let Some(p) = s.projects.iter().rev().find(|p| &p.name == name)
-        {
-            self.view.selected = Some(p.id);
-            self.view.select_when_added = None;
-        }
-        let valid = self.view.selected.is_some_and(|id| s.project(id).is_some());
-        if !valid {
-            self.view.selected = s.projects.first().map(|p| p.id);
-        }
     }
 
     fn sheets(&mut self, ui: &mut egui::Ui, s: &UiState) {

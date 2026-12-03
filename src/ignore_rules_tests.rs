@@ -171,6 +171,8 @@ fn spec_from_settings_applies_removals_and_extras() {
         theme: Default::default(),
         port: 0,
         last_started: None,
+        project_sort: Default::default(),
+        project_order: Vec::new(),
     };
     let spec = IgnoreSpec::from_settings(&s);
     assert!(!spec.patterns.contains(&"bin/".to_string()));

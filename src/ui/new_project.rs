@@ -1,0 +1,101 @@
+//! The sheet that adds a project: its folder on this computer, and a name.
+
+use super::widgets::{self, display_path};
+use super::{App, Sheet, dialogs};
+use crate::core::Action;
+use egui::Ui;
+use std::path::PathBuf;
+
+impl App {
+    pub(super) fn start_new_project(&mut self) {
+        if let Some(folder) = self.pick_folder("Choose the project's folder") {
+            let name = folder_name(&folder);
+            self.view.sheet = Sheet::NewProject { name, folder };
+        }
+    }
+
+    pub(super) fn new_project_sheet(&mut self, ui: &mut Ui, mut name: String, mut folder: PathBuf) {
+        let r = dialogs::sheet(ui, "new_project", 460.0, true, |ui| {
+            dialogs::sheet_title(ui, "New project");
+            widgets::muted(ui, "Folder on this computer");
+            ui.horizontal(|ui| {
+                ui.label(widgets::mono(display_path(&folder)));
+            });
+            if widgets::quiet(ui, "Choose another folder", None).clicked()
+                && let Some(f) = self.pick_folder("Choose the project's folder")
+            {
+                if name == folder_name(&folder) {
+                    name = folder_name(&f);
+                }
+                folder = f;
+            }
+            ui.add_space(10.0);
+            widgets::muted(ui, "Name");
+            let edit = ui.add(egui::TextEdit::singleline(&mut name).desired_width(f32::INFINITY));
+            if edit.gained_focus() || !edit.has_focus() && ui.memory(|m| m.focused().is_none()) {
+                edit.request_focus();
+            }
+            let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            widgets::small_muted(
+                ui,
+                "Other computers get this name too. You can add more folders later.",
+            );
+            let problem = name_problem(&name, &folder);
+            if let Some(why) = &problem {
+                widgets::error_text(ui, why);
+            }
+            let ok = problem.is_none() && !name.trim().is_empty();
+            match dialogs::button_row(ui, "Create project", false, ok) {
+                Some(answer) => Some(answer),
+                None if enter && ok => Some(true),
+                None => None,
+            }
+        });
+        match (r.dismissed, r.inner) {
+            (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
+            (_, Some(true)) => {
+                self.act(Action::CreateProject {
+                    name: name.trim().to_string(),
+                    folder,
+                });
+                self.view.sheet = Sheet::None;
+                // Shown once added, which needs the panel back.
+                self.view.selection = None;
+                self.view.select_when_added = Some(name.trim().to_string());
+            }
+            _ => self.view.sheet = Sheet::NewProject { name, folder },
+        }
+    }
+}
+
+/// Why the project can't be created as entered, for an inline error. Any
+/// name will do; a blank one only disables the button, so only the folder's
+/// name, which other computers use as a folder name, is checked.
+fn name_problem(name: &str, folder: &std::path::Path) -> Option<String> {
+    if name.trim().is_empty() {
+        return None;
+    }
+    crate::naming::name_problem("Folder", &folder_name(folder))
+        .map(|why| format!("{why} Rename the folder on disk or choose another one."))
+}
+
+fn folder_name(p: &std::path::Path) -> String {
+    p.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::name_problem;
+    use std::path::Path;
+
+    #[test]
+    fn a_trailing_space_while_typing_a_project_name_is_no_problem() {
+        let folder = Path::new("/work/app");
+        assert_eq!(name_problem("My ", folder), None);
+        assert_eq!(name_problem("What Next?", folder), None);
+        // The folder name is used as it is on disk.
+        assert!(name_problem("My", Path::new("/work/app ")).is_some());
+    }
+}

@@ -49,6 +49,8 @@ pub fn seeded_state() -> UiState {
         theme: ThemeChoice::Dark,
         port: 47820,
         last_started: None,
+        project_sort: Default::default(),
+        project_order: Vec::new(),
     };
     let mut s = UiState::new(me, 47820);
     let peer = |n, name: &str, online, seen| PeerView {

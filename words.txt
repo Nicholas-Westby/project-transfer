@@ -306,6 +306,7 @@ and-more
 angstrom
 animal
 animals
+animate
 animation
 announce
 announced
@@ -398,6 +399,7 @@ associated
 assumes
 async
 at
+atlas
 atom
 atomic
 attempt
@@ -744,6 +746,7 @@ clicked
 clicks
 client
 clients
+clip
 clipboard
 clipped
 clippy
@@ -1191,6 +1194,10 @@ dozen
 draft
 draft-2
 drafts
+drag
+drag's
+dragged
+dragging
 drain
 draw
 drawing
@@ -1210,6 +1217,7 @@ drops
 ds
 dss
 dst
+dt
 dtd
 dual-stack
 due
@@ -1239,6 +1247,7 @@ easily
 easy
 echo
 edge
+edges
 edit
 edited
 editing
@@ -1415,6 +1424,7 @@ faq
 far
 farther
 fast
+faster
 fatal
 fbfd86e
 fc
@@ -1628,6 +1638,8 @@ gone
 good
 got
 gpu
+grab
+grabbing
 gradient
 gradle
 grant
@@ -1952,6 +1964,7 @@ jpg
 js
 json
 judged
+jump
 junk
 just
 k
@@ -2073,6 +2086,8 @@ lie
 lies
 lieu
 lifetimes
+lifted
+lifts
 light
 like
 likelier
@@ -2200,6 +2215,7 @@ manager
 manifest
 manifests
 manjaro
+manual
 many
 map
 mapped
@@ -2384,6 +2400,7 @@ naïve
 nb
 ne
 near
+nearer
 nearest
 nedition
 need
@@ -2544,10 +2561,12 @@ or
 orchard
 ord
 order
+ordered
 ordering
 orders
 ordinary
 org
+origin
 original
 originals
 os
@@ -2647,6 +2666,7 @@ parses
 parsing
 part
 part's
+parted
 partial
 particular
 partition
@@ -2724,6 +2744,7 @@ pinned
 pipe
 piped
 pipes
+pitch
 pixel
 pixels
 pk
@@ -2786,6 +2807,7 @@ portal's
 porting
 portions
 ports
+pos
 pos2
 position
 posts
@@ -3000,6 +3022,7 @@ receivers
 receives
 receiving
 recent
+recently
 reconcile
 reconciling
 record
@@ -3167,6 +3190,7 @@ reusing
 rev
 rev-parse
 reveal
+reverse
 review
 reviewer
 revoke
@@ -3322,6 +3346,7 @@ secure
 security
 see
 seed
+seed's
 seed-bank
 seed-catalog
 seed-catalog's
@@ -3499,6 +3524,7 @@ sm
 small
 smaller
 smallest
+smoothly
 snake
 snapshot
 snowy
@@ -3810,6 +3836,7 @@ tides
 tidy
 tie
 tied
+ties
 tiger
 tightest
 tilde
@@ -4302,6 +4329,7 @@ zero
 zeroed
 zeros
 zesty
+zines
 zip
 zombie
 zsh

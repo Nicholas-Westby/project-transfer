@@ -72,9 +72,13 @@ fn state() -> UiState {
 #[test]
 fn the_list_ends_with_projects_only_on_the_other_computer_while_it_answers() {
     let mut s = state();
-    assert_eq!(listed(&s), vec![id(1), id(2), id(3), id(9)]);
+    let here = |s: &UiState| -> Vec<ProjectId> {
+        let mine: Vec<&Project> = s.projects.iter().collect();
+        listed(s, &mine)
+    };
+    assert_eq!(here(&s), vec![id(1), id(2), id(3), id(9)]);
     s.peers[0].online = false;
-    assert_eq!(listed(&s), vec![id(1), id(2), id(3)]);
+    assert_eq!(here(&s), vec![id(1), id(2), id(3)]);
 }
 
 #[test]

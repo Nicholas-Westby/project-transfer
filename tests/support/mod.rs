@@ -51,6 +51,8 @@ impl Instance {
             theme: Default::default(),
             port: 0,
             last_started: None,
+            project_sort: Default::default(),
+            project_order: Vec::new(),
         };
         let (tx, mut rx) = mpsc::unbounded_channel();
         let shared = Shared {

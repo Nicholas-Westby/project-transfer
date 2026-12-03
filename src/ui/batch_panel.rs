@@ -15,7 +15,7 @@ impl App {
     pub(super) fn batch_panel(&mut self, ui: &mut Ui, s: &UiState) {
         let pal = Palette::of(ui.ctx());
         self.escape(ui, s);
-        let listed = selection::listed(s);
+        let listed = selection::listed(s, &self.shown(s));
         let chosen = match &self.view.selection {
             Some(sel) => sel.in_order(&listed),
             None => return,

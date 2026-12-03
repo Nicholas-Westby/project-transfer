@@ -2,7 +2,7 @@
 
 use super::{Core, lock};
 use crate::ignore_rules::{DEFAULT_IGNORES, IgnoreSpec, Matcher, trim};
-use crate::model::{InstanceSettings, ThemeChoice};
+use crate::model::{InstanceSettings, ProjectId, ProjectSort, ThemeChoice};
 use crate::transfer::link::Link;
 use anyhow::{Context, bail};
 use std::path::PathBuf;
@@ -27,8 +27,9 @@ impl Core {
         Ok(next)
     }
 
-    /// Keeps the transfer the Dock menu offers on its project when `l`
-    /// gave the project another id, or failed to before it was saved.
+    /// Keeps the transfer the Dock menu offers, and the project's place in
+    /// the list, on its project when `l` gave the project another id, or
+    /// failed to before it was saved.
     pub(super) async fn follow_link(&self, l: &Link) {
         let (to_here, from_here) = {
             let all = self.shared.projects.read().await;
@@ -40,8 +41,10 @@ impl Core {
             (false, true) => (l.from, l.to),
             (false, false) => return,
         };
-        let last = self.shared.settings.read().await.last_started;
-        if last.is_some_and(|t| t.project == old) {
+        let follows = |s: &InstanceSettings| {
+            s.last_started.is_some_and(|t| t.project == old) || s.project_order.contains(&old)
+        };
+        if follows(&*self.shared.settings.read().await) {
             let moved = self.update_settings(|s| {
                 // Another transfer may have been confirmed since the read.
                 if let Some(t) = &mut s.last_started
@@ -49,9 +52,12 @@ impl Core {
                 {
                     t.project = now;
                 }
+                for id in s.project_order.iter_mut().filter(|id| **id == old) {
+                    *id = now;
+                }
             });
             if let Err(e) = moved.await {
-                warn!("could not keep the Dock menu on its project: {e:#}");
+                warn!("could not keep the Dock menu and the list order on the project: {e:#}");
             }
         }
     }
@@ -91,6 +97,22 @@ impl Core {
             ThemeChoice::Light => "Switched to the light theme.",
             ThemeChoice::System => "The theme now follows the system setting.",
         });
+        Ok(())
+    }
+
+    pub(super) async fn set_project_sort(&self, sort: ProjectSort) -> anyhow::Result<()> {
+        self.update_settings(|s| s.project_sort = sort).await?;
+        Ok(())
+    }
+
+    /// Dragging a project puts the list in manual order, starting from the
+    /// order it showed.
+    pub(super) async fn set_project_order(&self, order: Vec<ProjectId>) -> anyhow::Result<()> {
+        self.update_settings(|s| {
+            s.project_order = order;
+            s.project_sort = ProjectSort::Manual;
+        })
+        .await?;
         Ok(())
     }
 

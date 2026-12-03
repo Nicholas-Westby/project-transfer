@@ -1,17 +1,16 @@
-//! The left column: every project, the way to add one, and boxes to tick
-//! several to transfer together.
+//! The left column: every project, in the order chosen, the way to add
+//! one, and boxes to tick several to transfer together.
 
+use super::App;
 use super::selection::{self, Selection};
 use super::theme::{CONTROL_RADIUS, Palette, semibold};
-use super::widgets::{self, display_path};
-use super::{App, Sheet, dialogs};
-use crate::core::{Action, UiState};
+use super::widgets;
+use crate::core::UiState;
 use crate::model::{Os, ProjectId};
 use egui::{
-    Align, Button, CornerRadius, FontId, Frame, Layout, Margin, Panel, RichText, ScrollArea,
+    Align, Button, CornerRadius, FontId, Frame, Layout, Margin, Panel, RichText, ScrollArea, Sense,
     Stroke, Ui, Vec2, WidgetInfo, WidgetType,
 };
-use std::path::PathBuf;
 
 impl App {
     pub(super) fn projects_list(&mut self, ui: &mut Ui, s: &UiState) {
@@ -26,24 +25,40 @@ impl App {
                     .inner_margin(Margin::symmetric(12, 18)),
             )
             .show(ui, |ui| {
-                let listed = selection::listed(s);
-                self.list_header(ui, listed.len());
+                self.settle_drag(ui, s);
+                let shown = self.shown(s);
+                let listed = selection::listed(s, &shown);
+                self.list_header(ui, s, listed.len());
                 ui.add_space(6.0);
                 ScrollArea::vertical()
                     .auto_shrink([false, true])
                     .max_height(ui.available_height() - 48.0)
                     .show(ui, |ui| {
-                        for p in &s.projects {
+                        self.find_place(ui, shown.len().saturating_sub(1));
+                        // How many rows are drawn, the dragged one left out.
+                        let mut place = 0;
+                        for p in &shown {
                             if self.view.selection.is_some() {
                                 self.tick_row(ui, p.id, &p.name, &listed);
-                            } else {
-                                let selected = self.view.selected == Some(p.id);
-                                if project_row(ui, &p.name, selected).clicked() {
-                                    self.clicked(ui, p.id, &listed);
-                                }
+                                continue;
                             }
+                            if self.held(p.id) {
+                                continue;
+                            }
+                            self.gap(ui, place);
+                            let selected = self.view.selected == Some(p.id);
+                            // Known by its project, so a drag holds on to it
+                            // even if the list changes under it.
+                            let r = ui.push_id(p.id, |ui| project_row(ui, &p.name, selected));
+                            if r.inner.clicked() {
+                                self.clicked(ui, p.id, &listed);
+                            }
+                            self.drag_row(ui, p.id, &r.inner, place);
+                            place += 1;
                         }
+                        self.gap(ui, place);
                         self.remote_projects(ui, s, &listed);
+                        self.drag_over(ui, s);
                     });
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
@@ -55,8 +70,9 @@ impl App {
             });
     }
 
-    /// "Projects", and the way into ticking several of them and back out.
-    fn list_header(&mut self, ui: &mut Ui, listed: usize) {
+    /// "Projects", the way to sort them, and the way into ticking several
+    /// of them and back out.
+    fn list_header(&mut self, ui: &mut Ui, s: &UiState, listed: usize) {
         let pal = Palette::of(ui.ctx());
         ui.horizontal(|ui| {
             ui.add_space(8.0);
@@ -73,7 +89,9 @@ impl App {
                     if stop.clicked() {
                         self.view.selection = None;
                     }
-                } else if listed > 1 {
+                    return;
+                }
+                if listed > 1 {
                     let key = match Os::current() {
                         Os::MacOs => "Cmd",
                         Os::Windows | Os::Linux => "Ctrl",
@@ -87,8 +105,36 @@ impl App {
                         self.view.selection = Some(Selection::default());
                     }
                 }
+                if s.projects.len() > 1 {
+                    self.sort_button(ui, s);
+                }
             });
         });
+    }
+
+    /// Keeps a valid project selected, so a fresh list opens the first one
+    /// it shows.
+    pub(super) fn keep_selection(&mut self, s: &UiState) {
+        self.follow_batch(s);
+        if let Some((from, to)) = self.view.follow
+            && s.project(from).is_none()
+            && s.project(to).is_some()
+        {
+            if self.view.selected == Some(from) {
+                self.view.selected = Some(to);
+            }
+            self.view.follow = None;
+        }
+        if let Some(name) = &self.view.select_when_added
+            && let Some(p) = s.projects.iter().rev().find(|p| &p.name == name)
+        {
+            self.view.selected = Some(p.id);
+            self.view.select_when_added = None;
+        }
+        let valid = self.view.selected.is_some_and(|id| s.project(id).is_some());
+        if !valid {
+            self.view.selected = self.shown(s).first().map(|p| p.id);
+        }
     }
 
     /// A project's row clicked while one project shows: a Ctrl-click (Cmd
@@ -133,83 +179,6 @@ impl App {
             }
         }
     }
-
-    pub(super) fn start_new_project(&mut self) {
-        if let Some(folder) = self.pick_folder("Choose the project's folder") {
-            let name = folder_name(&folder);
-            self.view.sheet = Sheet::NewProject { name, folder };
-        }
-    }
-
-    pub(super) fn new_project_sheet(&mut self, ui: &mut Ui, mut name: String, mut folder: PathBuf) {
-        let r = dialogs::sheet(ui, "new_project", 460.0, true, |ui| {
-            dialogs::sheet_title(ui, "New project");
-            widgets::muted(ui, "Folder on this computer");
-            ui.horizontal(|ui| {
-                ui.label(widgets::mono(display_path(&folder)));
-            });
-            if widgets::quiet(ui, "Choose another folder", None).clicked()
-                && let Some(f) = self.pick_folder("Choose the project's folder")
-            {
-                if name == folder_name(&folder) {
-                    name = folder_name(&f);
-                }
-                folder = f;
-            }
-            ui.add_space(10.0);
-            widgets::muted(ui, "Name");
-            let edit = ui.add(egui::TextEdit::singleline(&mut name).desired_width(f32::INFINITY));
-            if edit.gained_focus() || !edit.has_focus() && ui.memory(|m| m.focused().is_none()) {
-                edit.request_focus();
-            }
-            let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            widgets::small_muted(
-                ui,
-                "Other computers get this name too. You can add more folders later.",
-            );
-            let problem = name_problem(&name, &folder);
-            if let Some(why) = &problem {
-                widgets::error_text(ui, why);
-            }
-            let ok = problem.is_none() && !name.trim().is_empty();
-            match dialogs::button_row(ui, "Create project", false, ok) {
-                Some(answer) => Some(answer),
-                None if enter && ok => Some(true),
-                None => None,
-            }
-        });
-        match (r.dismissed, r.inner) {
-            (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
-            (_, Some(true)) => {
-                self.act(Action::CreateProject {
-                    name: name.trim().to_string(),
-                    folder,
-                });
-                self.view.sheet = Sheet::None;
-                // Shown once added, which needs the panel back.
-                self.view.selection = None;
-                self.view.select_when_added = Some(name.trim().to_string());
-            }
-            _ => self.view.sheet = Sheet::NewProject { name, folder },
-        }
-    }
-}
-
-/// Why the project can't be created as entered, for an inline error. Any
-/// name will do; a blank one only disables the button, so only the folder's
-/// name, which other computers use as a folder name, is checked.
-fn name_problem(name: &str, folder: &std::path::Path) -> Option<String> {
-    if name.trim().is_empty() {
-        return None;
-    }
-    crate::naming::name_problem("Folder", &folder_name(folder))
-        .map(|why| format!("{why} Rename the folder on disk or choose another one."))
-}
-
-fn folder_name(p: &std::path::Path) -> String {
-    p.file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default()
 }
 
 /// A project's row with a box before its name, tinted like a selected row
@@ -261,6 +230,7 @@ fn tick_box(ui: &Ui, rect: egui::Rect, ticked: bool) {
     p.add(egui::Shape::line(mark, Stroke::new(1.8, pal.on_fill())));
 }
 
+/// A project's row: clicked to show the project, dragged to move it.
 fn project_row(ui: &mut Ui, name: &str, selected: bool) -> egui::Response {
     let pal = Palette::of(ui.ctx());
     let fill = if selected {
@@ -276,22 +246,8 @@ fn project_row(ui: &mut Ui, name: &str, selected: bool) -> egui::Response {
             Button::new((RichText::new(name).color(color), egui::Atom::grow()))
                 .corner_radius(CornerRadius::same(CONTROL_RADIUS))
                 .min_size(Vec2::new(width, 30.0))
-                .wrap_mode(egui::TextWrapMode::Truncate),
+                .wrap_mode(egui::TextWrapMode::Truncate)
+                .sense(Sense::click_and_drag()),
         )
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::name_problem;
-    use std::path::Path;
-
-    #[test]
-    fn a_trailing_space_while_typing_a_project_name_is_no_problem() {
-        let folder = Path::new("/work/app");
-        assert_eq!(name_problem("My ", folder), None);
-        assert_eq!(name_problem("What Next?", folder), None);
-        // The folder name is used as it is on disk.
-        assert!(name_problem("My", Path::new("/work/app ")).is_some());
-    }
 }

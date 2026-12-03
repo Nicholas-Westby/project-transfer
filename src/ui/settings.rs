@@ -226,6 +226,8 @@ mod tests {
             theme: ThemeChoice::Dark,
             port: 0,
             last_started: None,
+            project_sort: Default::default(),
+            project_order: Vec::new(),
         }
     }
 

@@ -1,7 +1,7 @@
 //! Reads and writes the files in the data home.
 
 use crate::model::{
-    Baselines, InstanceSettings, Peer, Project, ProjectId, SharedCommand, ThemeChoice,
+    Baselines, InstanceSettings, Peer, Project, ProjectId, ProjectSort, SharedCommand, ThemeChoice,
 };
 use anyhow::Context;
 use serde::{Serialize, de::DeserializeOwned};
@@ -65,6 +65,8 @@ impl Store {
             theme: ThemeChoice::Dark,
             port: 0,
             last_started: None,
+            project_sort: ProjectSort::Manual,
+            project_order: Vec::new(),
         };
         self.save_instance(&settings)?;
         Ok(settings)

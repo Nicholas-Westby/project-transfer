@@ -2,7 +2,7 @@
 
 use super::remote_projects::remote_only;
 use crate::core::{UiState, name_list};
-use crate::model::{ProjectId, TransferKind};
+use crate::model::{Project, ProjectId, TransferKind};
 use std::collections::HashSet;
 
 /// What is ticked while the list shows boxes to tick.
@@ -45,10 +45,11 @@ impl Selection {
     }
 }
 
-/// Every project the list shows, in its order: this computer's, then
-/// those only on the selected computer while it answers.
-pub fn listed(s: &UiState) -> Vec<ProjectId> {
-    let mut ids: Vec<ProjectId> = s.projects.iter().map(|p| p.id).collect();
+/// Every project the list shows, in its order: this computer's, as
+/// `shown` sorts them, then those only on the selected computer while it
+/// answers.
+pub fn listed(s: &UiState, shown: &[&Project]) -> Vec<ProjectId> {
+    let mut ids: Vec<ProjectId> = shown.iter().map(|p| p.id).collect();
     let online = s
         .selected_peer
         .and_then(|id| s.peer(id))

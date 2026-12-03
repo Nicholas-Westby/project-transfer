@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::{Command, Os};
+use crate::model::{Command, Os, ProjectSort};
 
 #[test]
 fn create_project_makes_the_first_folder_primary_and_saves() {
@@ -119,6 +119,22 @@ fn delete_project_forgets_it_but_keeps_the_files() {
         std::fs::read_to_string(f.folder("app").join("keep.txt")).unwrap(),
         "x"
     );
+}
+
+#[test]
+fn the_list_sort_is_kept_and_a_dragged_order_makes_it_manual() {
+    let f = Fixture::new();
+    let saved = || f.store().load_or_create_instance().unwrap();
+    f.act(Action::SetProjectSort(ProjectSort::Name));
+    assert_eq!(saved().project_sort, ProjectSort::Name);
+    let order = vec![uuid::Uuid::from_u128(2), uuid::Uuid::from_u128(1)];
+    f.act(Action::SetProjectOrder(order.clone()));
+    let s = saved();
+    assert_eq!(
+        (s.project_sort, s.project_order),
+        (ProjectSort::Manual, order)
+    );
+    assert_eq!(f.core.state().me, saved());
 }
 
 #[test]
