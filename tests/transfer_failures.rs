@@ -7,7 +7,7 @@
 mod support;
 
 use project_transfer::model::Direction;
-use project_transfer::net::Connection;
+use project_transfer::net::{Connection, Place};
 use project_transfer::transfer::{self, Preview, Summary};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -69,8 +69,13 @@ fn folder_in_the_way(root: &Path) {
 }
 
 fn reason(s: &Summary, rel: &str) -> String {
-    let found = s.failures.iter().find(|(r, _)| r == rel);
-    found.map(|(_, why)| why.clone()).unwrap_or_default()
+    let found = s.failures.iter().find(|f| f.rel == rel);
+    found.map(|f| f.why.clone()).unwrap_or_default()
+}
+
+/// Which computer `rel` failed on.
+fn place(s: &Summary, rel: &str) -> Option<Place> {
+    s.failures.iter().find(|f| f.rel == rel).map(|f| f.place)
 }
 
 #[tokio::test]
@@ -104,6 +109,9 @@ async fn a_push_says_which_step_failed_and_both_computers_log_each_refusal() {
     );
     let new = reason(&summary, "sub/new.txt");
     assert!(new.contains("write"), "{new}");
+    // B refused both, so both failed there.
+    assert_eq!(place(&summary, "same.txt"), Some(Place::Peer));
+    assert_eq!(place(&summary, "sub/new.txt"), Some(Place::Peer));
 
     let (a_name, b_name) = (name(&a).await, name(&b).await);
     let (src, dest) = (src.display().to_string(), dest.display().to_string());
@@ -147,6 +155,8 @@ async fn a_pull_logs_what_failed_here_and_what_the_other_computer_could_not_send
 
     assert_eq!(summary.failures.len(), 2, "{:?}", summary.failures);
     assert!(reason(&summary, "same.txt").contains("modified time"));
+    assert_eq!(place(&summary, "same.txt"), Some(Place::Here));
+    assert_eq!(place(&summary, "gone.txt"), Some(Place::Peer));
     let (a_name, b_name) = (name(&a).await, name(&b).await);
     let mine = mine.display().to_string();
     // A, which pulled: its own step failed for one, B refused the other.
@@ -207,7 +217,7 @@ fn numbered(i: u32) -> String {
 /// The batch is bigger than the window, so answers are read while later
 /// requests go out; each refusal must still name its own entry.
 fn assert_only_failed(s: &Summary, stuck: &[u32]) {
-    let failed: Vec<&str> = s.failures.iter().map(|(rel, _)| rel.as_str()).collect();
+    let failed: Vec<&str> = s.failures.iter().map(|f| f.rel.as_str()).collect();
     let want: Vec<String> = stuck.iter().map(|&i| numbered(i)).collect();
     assert_eq!(failed, want);
     assert_eq!(s.files, 40 - stuck.len() as u64);

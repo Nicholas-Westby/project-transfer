@@ -42,7 +42,11 @@ mod tests {
             bytes: 1_500_000,
             removed: 1,
             took_ms: 2_000,
-            failures: vec![("a.txt".into(), "The file is in use.".into())],
+            failures: vec![crate::transfer::Failure {
+                rel: "a.txt".into(),
+                why: "The file is in use.".into(),
+                place: crate::net::Place::Peer,
+            }],
             unticked: 2,
         }
     }

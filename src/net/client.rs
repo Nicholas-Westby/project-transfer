@@ -2,6 +2,7 @@
 //! passed along by a paired computer.
 
 use super::Shared;
+use super::fault::lost;
 use super::handshake::{Route, Via, handshake};
 use crate::address::is_local;
 use crate::model::{InstanceId, Os, Peer};
@@ -236,23 +237,26 @@ impl Connection {
         self.peer_os = Some(os);
     }
 
+    // What goes wrong reading or writing the stream goes wrong in the
+    // connection, which the error says by its type (see `fault`).
+
     pub async fn request(&mut self, req: &Request) -> anyhow::Result<Response> {
-        write_msg(&mut self.stream, req).await?;
-        read_msg(&mut self.stream).await
+        write_msg(&mut self.stream, req).await.map_err(lost)?;
+        read_msg(&mut self.stream).await.map_err(lost)
     }
 
     /// Sends without waiting, for a request followed by raw bytes.
     pub async fn send(&mut self, req: &Request) -> anyhow::Result<()> {
-        write_msg(&mut self.stream, req).await
+        write_msg(&mut self.stream, req).await.map_err(lost)
     }
 
     pub async fn recv(&mut self) -> anyhow::Result<Response> {
-        read_msg(&mut self.stream).await
+        read_msg(&mut self.stream).await.map_err(lost)
     }
 
     /// Reads up to `buf.len()` raw bytes; 0 means the peer closed.
     pub async fn read_raw(&mut self, buf: &mut [u8]) -> anyhow::Result<usize> {
-        Ok(self.stream.read(buf).await?)
+        self.stream.read(buf).await.map_err(lost)
     }
 
     /// Ends the connection, so a peer waiting for the rest of a file stops
@@ -262,9 +266,8 @@ impl Connection {
     }
 
     pub async fn send_raw(&mut self, bytes: &[u8]) -> anyhow::Result<()> {
-        self.stream.write_all(bytes).await?;
-        self.stream.flush().await?;
-        Ok(())
+        self.stream.write_all(bytes).await.map_err(lost)?;
+        self.stream.flush().await.map_err(lost)
     }
 
     /// Copies exactly `len` raw bytes from the peer into `sink`.
@@ -273,12 +276,15 @@ impl Connection {
         len: u64,
         sink: &mut (impl AsyncWrite + Unpin),
     ) -> anyhow::Result<()> {
-        let copied = tokio::io::copy(&mut (&mut self.stream).take(len), sink).await?;
+        // Only the viewer reads this way, into memory, so whatever fails
+        // fails in the connection.
+        let copied = tokio::io::copy(&mut (&mut self.stream).take(len), sink).await;
+        let copied = copied.map_err(lost)?;
         if copied != len {
-            bail!(
+            return Err(lost(anyhow!(
                 "{} closed the connection after {copied} of {len} bytes",
                 self.peer_name
-            );
+            )));
         }
         Ok(())
     }

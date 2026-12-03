@@ -328,6 +328,7 @@ NSWindow
 numberOfItems
 objectAtIndex
 OnceLock
+OnPeer
 OpenFile
 OpenLogFolder
 OpenOptions

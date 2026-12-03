@@ -224,7 +224,11 @@ mod tests {
         assert!(left.is_some());
 
         // The caller sets the final state; a late event must not undo it.
-        let end = TransferState::Failed("stopped".into());
+        let end = TransferState::Failed(crate::core::Stopped {
+            why: "stopped".into(),
+            place: Some(crate::net::Place::Connection),
+            writing: true,
+        });
         ui.update(|s| s.transfer = end.clone());
         tx.send(file("c.txt", 3_000)).unwrap();
         settle().await;

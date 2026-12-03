@@ -43,6 +43,7 @@ mod settings;
 pub mod theme;
 mod tick_mark;
 mod transfer_bar;
+mod transfer_failed;
 mod transfer_running;
 mod transfer_sheet;
 mod update;

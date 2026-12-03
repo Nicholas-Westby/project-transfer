@@ -1,13 +1,14 @@
 //! Streaming file content in 256 KiB chunks, either direction.
 
 use super::window::{Awaiting, Counts};
-use super::{CANCELLED, Run, Side};
+use super::{Run, Side};
 use crate::manifest::{is_exec, mtime_ms};
 use crate::model::{FolderId, Os, ProjectId};
+use crate::net::{Place, lost};
 use crate::protocol::{Request, Response};
 use crate::transfer::prepare::unexpected;
-use crate::transfer::{Applier, Progress, safe_join};
-use anyhow::bail;
+use crate::transfer::{Applier, Cancelled, Progress, safe_join};
+use anyhow::anyhow;
 use std::io::Read;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -36,9 +37,9 @@ impl Run<'_> {
     /// The peer works through everything already sent, and mid-file it waits
     /// for the rest, so stopping early closes the connection; the peer then
     /// discards any file it has not finished.
-    pub(super) async fn abort(&mut self, why: String) -> anyhow::Error {
+    pub(super) async fn abort(&mut self, e: anyhow::Error) -> anyhow::Error {
         self.conn.close().await;
-        anyhow::anyhow!(why)
+        e
     }
 
     async fn send_file(&mut self, side: &Side, root: &Path, rel: &str) -> anyhow::Result<()> {
@@ -51,11 +52,11 @@ impl Run<'_> {
         let (mut f, meta) = match opened {
             Ok(x) if x.1.is_file() => x,
             Ok(_) => {
-                self.fail(rel, "It is no longer a file here.".into());
+                self.fail(rel, "It is no longer a file here.".into(), Place::Here);
                 return Ok(());
             }
             Err(e) => {
-                self.fail(rel, format!("Could not read it: {e}"));
+                self.fail(rel, format!("Could not read it: {e}"), Place::Here);
                 return Ok(());
             }
         };
@@ -72,13 +73,13 @@ impl Run<'_> {
         let mut left = size;
         while left > 0 {
             if self.cancel.is_cancelled() {
-                return Err(self.abort(CANCELLED.into()).await);
+                return Err(self.abort(Cancelled.into()).await);
             }
             let want = left.min(CHUNK as u64) as usize;
             let n = match f.read(&mut buf[..want]) {
                 Ok(0) | Err(_) => {
                     let why = format!("\"{rel}\" changed while it was being sent. Try again.");
-                    return Err(self.abort(why).await);
+                    return Err(self.abort(anyhow!(why)).await);
                 }
                 Ok(n) => n,
             };
@@ -125,7 +126,7 @@ impl Run<'_> {
                 exec,
             } => (size, mtime_ms, exec),
             Response::Refused { reason } => {
-                self.fail(rel, reason);
+                self.fail(rel, reason, Place::Peer);
                 return Ok(());
             }
             other => return Err(unexpected(self.conn, "a file request", other)),
@@ -133,7 +134,7 @@ impl Run<'_> {
         let mut pending = match a.begin_file(rel) {
             Ok(p) => Some(p),
             Err(e) => {
-                self.fail(rel, format!("Could not write it: {e}"));
+                self.fail(rel, format!("Could not write it: {e}"), Place::Here);
                 None
             }
         };
@@ -141,20 +142,20 @@ impl Run<'_> {
         let mut left = size;
         while left > 0 {
             if self.cancel.is_cancelled() {
-                return Err(self.abort(CANCELLED.into()).await);
+                return Err(self.abort(Cancelled.into()).await);
             }
             let want = left.min(CHUNK as u64) as usize;
             let n = self.conn.read_raw(&mut buf[..want]).await?;
             if n == 0 {
-                bail!(
+                return Err(lost(anyhow!(
                     "{} closed the connection in the middle of \"{rel}\".",
                     self.conn.peer_name()
-                );
+                )));
             }
             if let Some(p) = &mut pending
                 && let Err(e) = p.write(&buf[..n])
             {
-                self.fail(rel, format!("Could not write it: {e}"));
+                self.fail(rel, format!("Could not write it: {e}"), Place::Here);
                 pending = None;
             }
             left -= n as u64;
@@ -170,7 +171,7 @@ impl Run<'_> {
                     self.summary.files += 1;
                     self.summary.bytes += size;
                 }
-                Err(e) => self.fail(rel, format!("Could not write it: {e}")),
+                Err(e) => self.fail(rel, format!("Could not write it: {e}"), Place::Here),
             }
         }
         Ok(())

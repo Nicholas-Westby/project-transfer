@@ -113,7 +113,7 @@ pub enum TransferState {
         left: Option<Duration>,
     },
     Finished(Summary),
-    Failed(String),
+    Failed(super::Stopped),
     /// Several projects at once, from comparing them to the results.
     Batch(super::Batch),
 }

@@ -25,6 +25,7 @@ mod search;
 mod settings;
 mod sightings;
 mod state;
+mod stopped;
 mod transfer_slot;
 mod transfer_words;
 mod transfers;
@@ -41,6 +42,7 @@ pub use state::{
     ACTIVITY_CAP, ActivityKind, ActivityLine, CommandRun, OUTPUT_CAP, OutgoingPairView, OutputLine,
     PairPromptView, PairState, PeerView, PromptState, RunStatus, TransferState, UiState,
 };
+pub use stopped::{Stopped, happened, placed};
 pub use transfer_words::{left_unticked, name_list};
 pub use update::{UpdateState, UpdateStep};
 

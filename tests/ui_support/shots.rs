@@ -10,7 +10,8 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::{Action, OutgoingPairView, PairState, PromptState, TransferState};
 use project_transfer::model::ThemeChoice;
-use project_transfer::transfer::Summary;
+use project_transfer::net::Place;
+use project_transfer::transfer::{Failure, Summary};
 use project_transfer::ui::{App, FolderPicker};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -122,7 +123,11 @@ pub fn all(dir: &Path) {
                 bytes: 9_800_000,
                 removed: 2,
                 took_ms: 3_100,
-                failures: vec![("app/locked.db".into(), "The file is in use.".into())],
+                failures: vec![Failure {
+                    rel: "app/locked.db".into(),
+                    why: "The file is in use.".into(),
+                    place: Place::Peer,
+                }],
                 unticked: 0,
             })
         });

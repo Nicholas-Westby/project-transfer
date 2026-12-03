@@ -2,8 +2,10 @@
 //! never sits idle for a round trip per file or folder. The other computer
 //! answers in the order it was asked, so answers match the queue's order.
 
-use super::{CANCELLED, Run, Side};
+use super::{Run, Side};
+use crate::net::Place;
 use crate::protocol::Response;
+use crate::transfer::Cancelled;
 use crate::transfer::prepare::unexpected;
 
 /// How many requests may wait for their answers. The computer that is not
@@ -58,7 +60,7 @@ impl Run<'_> {
             Some(Awaiting::Answer { rel, counts, what }) => {
                 match self.answer().await? {
                     Response::Ok => self.count(counts),
-                    Response::Refused { reason } => self.fail(&rel, reason),
+                    Response::Refused { reason } => self.fail(&rel, reason, Place::Peer),
                     other => return Err(unexpected(self.conn, what, other)),
                 }
                 Ok(())
@@ -80,7 +82,7 @@ impl Run<'_> {
             Some(r) => r,
             // Giving up a read half-way through a message leaves the stream
             // out of step, so the connection is closed rather than reused.
-            None => Err(self.abort(CANCELLED.into()).await),
+            None => Err(self.abort(Cancelled.into()).await),
         }
     }
 

@@ -10,9 +10,9 @@ use super::prepare::{local_project, unexpected};
 use super::projects::{adopt, update_projects, wire_project};
 use super::validate_name;
 use crate::model::{Folder, FolderId, Project, ProjectId};
-use crate::net::{Connection, Shared};
+use crate::net::{Connection, Shared, on_peer};
 use crate::protocol::{RemoteProject, Request, Response};
-use anyhow::{Context, anyhow, bail};
+use anyhow::{Context, anyhow};
 use std::collections::HashMap;
 use tracing::info;
 
@@ -38,10 +38,12 @@ pub async fn sync_details(
         Response::Status {
             allows, projects, ..
         } if allows.may_push_to_me => projects,
-        Response::Status { .. } => bail!(
-            "{name} doesn't let this computer push to it, and syncing details decides where \
-             pushed files land there. Allow pushing for it on {name}, then try again."
-        ),
+        Response::Status { .. } => {
+            return Err(on_peer(format!(
+                "{name} doesn't let this computer push to it, and syncing details decides where \
+                 pushed files land there. Allow pushing for it on {name}, then try again."
+            )));
+        }
         other => return Err(unexpected(conn, "the status request", other)),
     };
     let all = shared.projects.read().await.clone();

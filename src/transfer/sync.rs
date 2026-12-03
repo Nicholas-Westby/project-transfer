@@ -11,9 +11,9 @@ use super::sync_count::{SyncChoice, Tally, tally_folder};
 use crate::ignore_rules::{IgnoreSpec, Matcher};
 use crate::manifest::{Kind, Manifest, compare, compose_for};
 use crate::model::{Direction, FolderId, InstanceSettings, Os, Project};
-use crate::net::{Connection, Shared};
+use crate::net::{Connection, Shared, on_peer};
 use crate::protocol::{ProjectSummary, RemoteProject, Request, Response};
-use anyhow::{Context, anyhow, bail};
+use anyhow::{Context, anyhow};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use tracing::info;
@@ -116,22 +116,22 @@ async fn both_allowed(conn: &mut Connection) -> anyhow::Result<Vec<ProjectSummar
         other => return Err(unexpected(conn, "the status request", other)),
     };
     if !allows.may_push_to_me && !allows.may_pull_from_me {
-        bail!(
+        return Err(on_peer(format!(
             "{name} doesn't let this computer push to it or pull from it, which syncing needs. \
              Allow both for it on {name}, then try again."
-        );
+        )));
     }
     if !allows.may_push_to_me {
-        bail!(
+        return Err(on_peer(format!(
             "{name} doesn't let this computer push to it, which syncing needs. Allow pushing for \
              it on {name}, then try again."
-        );
+        )));
     }
     if !allows.may_pull_from_me {
-        bail!(
+        return Err(on_peer(format!(
             "{name} doesn't let this computer pull from it, which syncing needs. Allow pulling \
              for it on {name}, then try again."
-        );
+        )));
     }
     Ok(projects)
 }

@@ -5,7 +5,7 @@ mod ui_support;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
-use project_transfer::core::{Action, TransferState};
+use project_transfer::core::{Action, Stopped, TransferState};
 use ui_support::{FakeBackend, ui_harness};
 use uuid::Uuid;
 
@@ -31,7 +31,13 @@ fn sync_details_says_why_it_cannot_run() {
     let cases: [(Setup, &str); 3] = [
         (|s| s.peers[0].online = false, "is offline"),
         (
-            |s| s.transfer = TransferState::Failed("stopped".into()),
+            |s| {
+                s.transfer = TransferState::Failed(Stopped {
+                    why: "stopped".into(),
+                    place: None,
+                    writing: true,
+                })
+            },
             "Another transfer is open",
         ),
         (

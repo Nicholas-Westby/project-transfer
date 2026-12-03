@@ -9,8 +9,9 @@ use super::state::TransferState;
 pub(super) use super::transfer_slot::Slot;
 use super::transfer_slot::{Asked, Choice};
 use super::transfer_words::{done_sentence, verb};
-use super::{BatchStep, Core, lock};
+use super::{BatchStep, Core, Stopped, lock};
 use crate::model::{Direction, LastStarted, TransferKind};
+use crate::net::lost;
 use crate::transfer::link::Link;
 use crate::transfer::{self, Preview, TransferRequest};
 use anyhow::bail;
@@ -53,7 +54,7 @@ impl Core {
         let core = self.clone();
         tokio::spawn(async move {
             let result = async {
-                let mut conn = core.connect(req.peer).await?;
+                let mut conn = core.connect(req.peer).await.map_err(lost)?;
                 let preview = if sync {
                     let (mut p, choice) =
                         transfer::prepare_sync(&mut conn, &core.shared, req.clone()).await?;
@@ -83,15 +84,17 @@ impl Core {
                     core.ui.update(|s| s.transfer = TransferState::Ready(shown));
                 }
                 Err(e) => {
-                    let why = format!("{e:#}");
+                    let stopped = Stopped::of(&e, false);
                     let verb = if sync {
                         "sync"
                     } else {
                         verb(req.direction, false)
                     };
+                    let said = stopped.said(&core.peer_name(req.peer));
                     core.ui
-                        .error(format!("Could not prepare the {verb}: {why}"));
-                    core.ui.update(|s| s.transfer = TransferState::Failed(why));
+                        .error(format!("Could not prepare the {verb}: {said}"));
+                    core.ui
+                        .update(|s| s.transfer = TransferState::Failed(stopped));
                 }
             }
         });
@@ -158,11 +161,7 @@ impl Core {
             }
             let req = preview.request.clone();
             let link = preview.link.clone();
-            let peer = core
-                .ui
-                .lock()
-                .peer(req.peer)
-                .map_or_else(|| "the other computer".into(), |v| v.peer.name.clone());
+            let peer = core.peer_name(req.peer);
             let result = transfer::execute(&mut conn, &core.shared, preview, tx, cancel).await;
             core.after_transfer(link.as_ref()).await;
             let state = match result {
@@ -177,11 +176,11 @@ impl Core {
                     TransferState::Finished(summary)
                 }
                 Err(e) => {
-                    let why = format!("{e:#}");
-                    let verb = verb(req.direction, false);
+                    let stopped = Stopped::of(&e, true);
+                    let (verb, said) = (verb(req.direction, false), stopped.said(&peer));
                     core.ui
-                        .error(format!("The {verb} with {peer} stopped: {why}"));
-                    TransferState::Failed(why)
+                        .error(format!("The {verb} with {peer} stopped: {said}"));
+                    TransferState::Failed(stopped)
                 }
             };
             let mut slot = lock(&core.transfer);

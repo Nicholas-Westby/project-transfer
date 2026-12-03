@@ -36,7 +36,7 @@ enum Click {
 /// What a line shows besides its text.
 struct Row {
     job: LayoutJob,
-    /// Its box and its list's colour; None for a line whose text starts
+    /// Its box and its list's color; None for a line whose text starts
     /// with a marker instead.
     tick: Option<(Tick, Color32)>,
     ignorable: bool,

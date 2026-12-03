@@ -159,14 +159,15 @@ fn a_lost_connection_stops_the_batch_and_says_what_did_not_start() {
     ask(&a, &b, TransferKind::Push, vec![first, second]);
     compared(&a);
     // B quits after the preview, taking the connection with it.
+    let b_name = b.state().me.name.clone();
     drop(b);
     a.act(Action::Execute);
     let done = finished(&a);
-    assert!(
-        matches!(&done.items[0].state, ItemState::Failed(_)),
-        "{:?}",
-        done.items[0]
-    );
+    let ItemState::Failed(why) = &done.items[0].state else {
+        panic!("{:?}", done.items[0]);
+    };
+    let place = format!("This happened in the connection to {b_name}.");
+    assert!(why.ends_with(&place), "{why}");
     assert_eq!(done.items[1].state, ItemState::NotStarted);
     assert!(done.stopped());
     assert!(!db.path().join("Dev/second").exists());

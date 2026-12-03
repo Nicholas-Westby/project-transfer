@@ -4,8 +4,9 @@ mod ui_support;
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use project_transfer::core::{Action, TransferState, UiState};
+use project_transfer::core::{Action, Stopped, TransferState, UiState};
 use project_transfer::model::{Direction, LastStarted, TransferKind};
+use project_transfer::net::Place;
 use project_transfer::transfer::TransferRequest;
 use project_transfer::ui::{App, Sheet};
 use std::sync::Arc;
@@ -223,7 +224,13 @@ fn a_pick_is_forgotten_once_another_project_is_selected() {
 fn a_pick_while_the_last_result_is_open_closes_it_and_starts() {
     let results: [fn(&mut UiState); 3] = [
         |s| s.transfer = TransferState::Finished(Default::default()),
-        |s| s.transfer = TransferState::Failed("Desktop Swift Heron went away.".into()),
+        |s| {
+            s.transfer = TransferState::Failed(Stopped {
+                why: "Desktop Swift Heron went away.".into(),
+                place: Some(Place::Connection),
+                writing: true,
+            })
+        },
         nothing_to_do,
     ];
     for result in results {

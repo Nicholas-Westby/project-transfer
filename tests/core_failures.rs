@@ -5,8 +5,9 @@
 mod core_support;
 
 use core_support::*;
-use project_transfer::core::{Action, ActivityKind, AppCore, TransferState};
+use project_transfer::core::{Action, ActivityKind, AppCore, Stopped, TransferState};
 use project_transfer::model::Direction;
+use project_transfer::net::Place;
 use project_transfer::transfer::TransferRequest;
 use std::path::Path;
 
@@ -82,4 +83,61 @@ fn both_activity_strips_warn_when_entries_could_not_be_applied() {
                 && l.text.contains("log folder in Settings")
         })
     });
+}
+
+/// Fails A's preview of a push of `req`, with `locked` unreadable while it
+/// compares, and returns why it stopped and A's last activity line.
+#[cfg(unix)]
+fn preview_without(a: &AppCore, req: &TransferRequest, locked: &Path) -> (Stopped, String) {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = |m| std::fs::Permissions::from_mode(m);
+    std::fs::set_permissions(locked, mode(0o000)).unwrap();
+    a.act(Action::Prepare(req.clone()));
+    wait(a, "the preview to stop", |s| {
+        matches!(s.transfer, TransferState::Failed(_))
+    });
+    std::fs::set_permissions(locked, mode(0o755)).unwrap();
+    let (state, line) = {
+        let s = a.state();
+        (s.transfer.clone(), s.activity.last().unwrap().text.clone())
+    };
+    a.act(Action::DismissTransfer);
+    a.settle();
+    let TransferState::Failed(stopped) = state else {
+        unreachable!()
+    };
+    (stopped, line)
+}
+
+/// Each computer keeps the project at its own path, which reads the same in
+/// an error from either: where it happened says which one to fix.
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cannot_be_read_says_which_computer_it_is_on() {
+    let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (a, b) = batch::paired(da.path(), db.path());
+    let app = batch::project(&a, da.path(), "app", &[("a.txt", "a")]);
+    let req = TransferRequest {
+        peer: b.state().me.id,
+        project: app,
+        direction: Direction::Push,
+        send_everything: false,
+    };
+    push_through(&a, &req, || {});
+    let b_name = b.state().me.name.clone();
+
+    let (there, line) = preview_without(&a, &req, &db.path().join("Dev/app"));
+    assert_eq!((there.place, there.writing), (Some(Place::Peer), false));
+    assert!(there.why.starts_with("Could not read "), "{}", there.why);
+    let on_b = format!("This happened on {b_name}.");
+    assert!(
+        line.starts_with("Could not prepare the push: Could not read "),
+        "{line}"
+    );
+    assert!(line.ends_with(&on_b), "{line}");
+
+    let (here, line) = preview_without(&a, &req, &da.path().join("src/app"));
+    assert_eq!((here.place, here.writing), (Some(Place::Here), false));
+    assert!(here.why.starts_with("Could not read "), "{}", here.why);
+    assert!(line.ends_with("This happened on this computer."), "{line}");
 }

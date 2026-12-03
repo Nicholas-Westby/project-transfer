@@ -2,6 +2,7 @@
 
 use super::window::{Awaiting, Counts};
 use super::{Run, Side};
+use crate::net::Place;
 use crate::protocol::{Request, Response};
 use crate::transfer::Op;
 use crate::transfer::prepare::unexpected;
@@ -52,7 +53,7 @@ impl Run<'_> {
             }
             Side::Pull(a, ..) => match op.apply(a, rel) {
                 Ok(()) => self.count(counts),
-                Err(reason) => self.fail(rel, reason),
+                Err(reason) => self.fail(rel, reason, Place::Here),
             },
         }
         Ok(())

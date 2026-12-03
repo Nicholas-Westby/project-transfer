@@ -5,8 +5,9 @@ use super::seed::sample_preview;
 use project_transfer::core::{Batch, BatchItem, BatchStep, ItemState, UiState};
 use project_transfer::manifest::{Change, Entry, Kind, Plan};
 use project_transfer::model::{Direction, TransferKind};
+use project_transfer::net::Place;
 use project_transfer::transfer::sync_count::{SyncChoice, Tally};
-use project_transfer::transfer::{FolderPreview, Preview, Summary, TransferRequest};
+use project_transfer::transfer::{Failure, FolderPreview, Preview, Summary, TransferRequest};
 use std::sync::Arc;
 
 pub fn id(n: u128) -> uuid::Uuid {
@@ -149,12 +150,18 @@ pub fn finished_batch(s: &UiState) -> Batch {
         bytes: 9_800_000,
         removed: 2,
         took_ms: 3_100,
-        failures: vec![("app/locked.db".into(), "The file is in use.".into())],
+        failures: vec![Failure {
+            rel: "app/locked.db".into(),
+            why: "The file is in use.".into(),
+            place: Place::Peer,
+        }],
         unticked: 0,
     });
     b.items[1] = item(11, "tide-tables", Some(matching(s)), ItemState::Ready);
     b.items[2].state = ItemState::Failed(
-        "Desktop Swift Heron closed the connection. Check that it is still running.".into(),
+        "Desktop Swift Heron closed the connection. This happened in the connection to Desktop \
+         Swift Heron."
+            .into(),
     );
     let mut later = new_here(s);
     later.request.project = id(13);

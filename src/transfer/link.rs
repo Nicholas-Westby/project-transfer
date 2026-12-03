@@ -7,7 +7,6 @@ use super::projects::update_projects;
 use crate::model::{FolderId, Project, ProjectId};
 use crate::net::{Connection, Shared};
 use crate::protocol::{ProjectSummary, RemoteProject, Request, Response};
-use anyhow::bail;
 use std::collections::HashMap;
 use tracing::info;
 
@@ -186,11 +185,13 @@ pub(super) async fn plan(
         Response::ProjectInfo(Some(info)) => info,
         // Gone since it listed it: nothing to match.
         Response::ProjectInfo(None) => return Ok(None),
-        Response::Refused { reason } => bail!("{reason}"),
-        other => bail!(
-            "{} answered the project request with {other:?}",
-            conn.peer_name()
-        ),
+        other => {
+            return Err(super::prepare::unexpected(
+                conn,
+                "the project request",
+                other,
+            ));
+        }
     };
     Ok(Some(Link {
         from: project,

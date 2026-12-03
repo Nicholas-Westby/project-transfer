@@ -245,7 +245,7 @@ fn the_result_says_what_each_project_did() {
     let mut h = ui_harness(fake.clone());
     h.get_by_label("The transfers stopped");
     h.get_by_label_contains("Pushed 42 files to Desktop Swift Heron in 3.1 s.");
-    h.get_by_label("1 file could not be written:");
+    h.get_by_label("1 file could not be written on Desktop Swift Heron:");
     h.get_by_label("Already matched.");
     h.get_by_label_contains("Stopped: Desktop Swift Heron closed the connection.");
     h.get_by_label("Not started.");

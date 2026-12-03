@@ -13,9 +13,9 @@ use super::state::TransferState;
 use super::transfer_slot::Asked;
 use super::transfer_words::verb;
 use super::transfers::BUSY;
-use super::{Core, lock};
+use super::{Core, Stopped, lock};
 use crate::model::{Direction, ProjectId, TransferKind};
-use crate::net::Connection;
+use crate::net::{Connection, lost};
 use crate::protocol::{Request, Response};
 use crate::transfer::batch::clashes;
 use crate::transfer::{self, BatchRequest, TransferRequest};
@@ -83,7 +83,7 @@ impl Core {
         let peer = self.peer_name(req.peer);
         let mut conn = match self.connect(req.peer).await {
             Ok(conn) => conn,
-            Err(e) => return self.fail_batch(generation, &peer, format!("{e:#}")),
+            Err(e) => return self.fail_batch(generation, &peer, Stopped::of(&lost(e), false)),
         };
         self.name_the_rest(&mut conn, generation).await;
         let mut previews = Vec::with_capacity(req.projects.len());
@@ -119,7 +119,7 @@ impl Core {
             if let Err(e) = &result
                 && !answers(&mut conn).await
             {
-                self.fail_batch(generation, &peer, format!("{e:#}"));
+                self.fail_batch(generation, &peer, Stopped::of(e, false));
                 return;
             }
             let result = result.map(|mut p| {
@@ -128,7 +128,7 @@ impl Core {
             });
             let (shown, state) = match &result {
                 Ok(p) => (Some(Arc::new(p.clone())), ItemState::Ready),
-                Err(e) => (None, ItemState::LeftOut(format!("{e:#}"))),
+                Err(e) => (None, ItemState::LeftOut(Stopped::of(e, false).said(&peer))),
             };
             let changed = self.change_batch(generation, |b| {
                 b.items[i].preview = shown;
@@ -183,12 +183,15 @@ impl Core {
     }
 
     /// Ends a batch that can't go on, as a single transfer's failure does.
-    fn fail_batch(&self, generation: u64, peer: &str, why: String) {
+    fn fail_batch(&self, generation: u64, peer: &str, stopped: Stopped) {
         let slot = lock(&self.transfer);
         if slot.current(generation) {
+            let said = stopped.said(peer);
+            self.ui.error(format!(
+                "Could not compare the projects with {peer}: {said}"
+            ));
             self.ui
-                .error(format!("Could not compare the projects with {peer}: {why}"));
-            self.ui.update(|s| s.transfer = TransferState::Failed(why));
+                .update(|s| s.transfer = TransferState::Failed(stopped));
         }
     }
 
@@ -253,13 +256,6 @@ impl Core {
                 _ => None,
             })
             .collect()
-    }
-
-    fn peer_name(&self, id: crate::model::InstanceId) -> String {
-        self.ui
-            .lock()
-            .peer(id)
-            .map_or_else(|| "the other computer".into(), |v| v.peer.name.clone())
     }
 }
 

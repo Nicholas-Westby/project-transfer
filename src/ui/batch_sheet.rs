@@ -5,7 +5,7 @@ use super::batch_preview::{self, Pick};
 use super::theme::Palette;
 use super::transfer_sheet::{cancel_row, done_row, folder_of, viewed_tick};
 use super::widgets::{self, plural};
-use super::{App, dialogs, file_view, transfer_running};
+use super::{App, dialogs, file_view, transfer_failed, transfer_running};
 use crate::core::{Action, Batch, BatchItem, BatchStep, ItemState, UiState, left_unticked};
 use crate::model::{Direction, TransferKind};
 use crate::transfer::Summary;
@@ -239,14 +239,16 @@ fn result(ui: &mut Ui, item: &BatchItem, peer: &str) {
     if let ItemState::Done(sum) = &item.state
         && !sum.failures.is_empty()
     {
-        let n = sum.failures.len() as u64;
-        let head = format!("{} could not be written:", plural(n, "file", "files"));
-        ui.label(RichText::new(head).small().color(pal.removed));
-        for (rel, why) in sum.failures.iter().take(FAILURES_SHOWN) {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(widgets::mono(rel).color(pal.ink));
-                widgets::small_muted(ui, why);
-            });
+        let mut room = FAILURES_SHOWN;
+        for (head, failed) in transfer_failed::by_computer(&sum.failures, peer) {
+            ui.label(RichText::new(head).small().color(pal.removed));
+            for f in failed.iter().take(room) {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(widgets::mono(&f.rel).color(pal.ink));
+                    widgets::small_muted(ui, &f.why);
+                });
+            }
+            room = room.saturating_sub(failed.len());
         }
         if sum.failures.len() > FAILURES_SHOWN {
             widgets::small_muted(

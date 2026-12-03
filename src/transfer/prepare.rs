@@ -7,17 +7,17 @@ use super::scans::{Ask, Ctx, Scans, Sides};
 use super::{home, link};
 use crate::ignore_rules::{IgnoreSpec, Matcher};
 use crate::model::{Direction, FolderId, Os, Project, ProjectId};
-use crate::net::{Connection, Shared};
+use crate::net::{Connection, Shared, lost, on_peer};
 use crate::protocol::{ProjectSummary, Request, Response};
-use anyhow::{Context, bail};
+use anyhow::{Context, anyhow};
 
 /// Fails unless `conn` reaches the computer the request names.
 pub(super) fn check_peer(conn: &Connection, req: &TransferRequest) -> anyhow::Result<()> {
     if conn.peer_id() != req.peer {
-        bail!(
+        return Err(lost(anyhow!(
             "This connection goes to {}, which is not the computer you chose. Try again.",
             conn.peer_name()
-        );
+        )));
     }
     Ok(())
 }
@@ -34,8 +34,11 @@ pub(super) async fn local_project(shared: &Shared, id: ProjectId) -> Option<Proj
 
 pub(super) fn unexpected(conn: &Connection, what: &str, r: Response) -> anyhow::Error {
     match r {
-        Response::Refused { reason } => anyhow::anyhow!("{reason}"),
-        other => anyhow::anyhow!("{} answered {what} with {other:?}", conn.peer_name()),
+        Response::Refused { reason } => on_peer(reason),
+        other => on_peer(format!(
+            "{} answered {what} with {other:?}",
+            conn.peer_name()
+        )),
     }
 }
 
@@ -53,12 +56,12 @@ async fn check_allowed(
         other => return Err(unexpected(conn, "the status request", other)),
     };
     match direction {
-        Direction::Push if !allows.may_push_to_me => bail!(
+        Direction::Push if !allows.may_push_to_me => Err(on_peer(format!(
             "{name} doesn't let this computer push to it. Allow pushing for it on {name}, then try again."
-        ),
-        Direction::Pull if !allows.may_pull_from_me => bail!(
+        ))),
+        Direction::Pull if !allows.may_pull_from_me => Err(on_peer(format!(
             "{name} doesn't let this computer pull from it. Allow pulling for it on {name}, then try again."
-        ),
+        ))),
         _ => Ok(projects),
     }
 }
@@ -177,7 +180,9 @@ pub(super) async fn prepare_with(
                 .await?
             {
                 Response::ProjectInfo(Some(info)) => info,
-                Response::ProjectInfo(None) => bail!("{peer} does not have this project."),
+                Response::ProjectInfo(None) => {
+                    return Err(on_peer(format!("{peer} does not have this project.")));
+                }
                 other => return Err(unexpected(ctx.conn, "the project request", other)),
             };
             let names: Vec<&str> = info.folders.iter().map(|f| f.name.as_str()).collect();

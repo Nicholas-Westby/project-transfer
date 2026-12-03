@@ -107,6 +107,14 @@ impl Core {
         self.ui.info(allows_sentence(&name, allows));
         Ok(())
     }
+
+    /// The name of paired computer `id`, for sentences about it.
+    pub(super) fn peer_name(&self, id: crate::model::InstanceId) -> String {
+        self.ui
+            .lock()
+            .peer(id)
+            .map_or_else(|| "the other computer".into(), |v| v.peer.name.clone())
+    }
 }
 
 pub(super) const NOT_PAIRED: &str = "That computer is no longer paired.";

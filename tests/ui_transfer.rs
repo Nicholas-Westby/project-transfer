@@ -4,8 +4,9 @@ mod ui_support;
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use project_transfer::core::TransferState;
-use project_transfer::transfer::Summary;
+use project_transfer::core::{Stopped, TransferState};
+use project_transfer::net::Place;
+use project_transfer::transfer::{Failure, Summary};
 use project_transfer::ui::App;
 use std::time::{Duration, Instant};
 use ui_support::{FakeBackend, sample_preview, ui_harness};
@@ -90,4 +91,77 @@ fn the_sheet_names_folders_it_leaves_out() {
     let h = ui_harness(fake);
     h.get_by_label("Left out.");
     h.get_by_label_contains("pushing it would empty the copy");
+}
+
+/// The sheet after a transfer, or the comparison before it, stopped with
+/// `why`, which happened at `place`.
+fn failed(why: &str, place: Option<Place>, writing: bool) -> Harness<'static, App> {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| s.transfer = TransferState::Ready(sample_preview(s)));
+    let mut h = ui_harness(fake.clone());
+    let why = why.to_string();
+    fake.update(|s| {
+        s.transfer = TransferState::Failed(Stopped {
+            why,
+            place,
+            writing,
+        })
+    });
+    h.run();
+    h
+}
+
+#[test]
+fn a_comparison_that_stopped_says_which_computer_to_fix() {
+    let why = "Could not read /home/sam/dev/app: Permission denied (os error 13)";
+    let h = failed(why, Some(Place::Peer), false);
+    h.get_by_label("Could not compare the folders");
+    h.get_by_label(why);
+    h.get_by_label("This happened on Desktop Swift Heron.");
+    h.get_by_label("Nothing was copied. Fix it on Desktop Swift Heron, then try again.");
+
+    let h = failed(why, Some(Place::Here), false);
+    h.get_by_label("This happened on this computer.");
+    h.get_by_label("Nothing was copied. Fix it on this computer, then try again.");
+}
+
+#[test]
+fn a_transfer_cut_off_says_so_and_what_stays() {
+    let h = failed("unexpected end of file", Some(Place::Connection), true);
+    h.get_by_label("The transfer stopped");
+    h.get_by_label("This happened in the connection to Desktop Swift Heron.");
+    h.get_by_label(
+        "Files already copied stay in place. Try again when Desktop Swift Heron is reachable.",
+    );
+    // An error that says what to do is left to say it.
+    let h = failed(
+        "\"a.txt\" changed while it was being sent. Try again.",
+        Some(Place::Here),
+        true,
+    );
+    h.get_by_label("Files already copied stay in place.");
+    // A cancel happened nowhere.
+    let h = failed("The transfer was cancelled.", None, true);
+    assert!(h.query_by_label_contains("This happened").is_none());
+}
+
+#[test]
+fn files_that_could_not_be_written_are_listed_by_computer() {
+    let fail = |rel: &str, place| Failure {
+        rel: rel.into(),
+        why: "The file is in use.".into(),
+        place,
+    };
+    let h = finished(Summary {
+        files: 3,
+        took_ms: 1_000,
+        failures: vec![
+            fail("a.db", Place::Peer),
+            fail("b.db", Place::Here),
+            fail("c.db", Place::Peer),
+        ],
+        ..Default::default()
+    });
+    h.get_by_label("1 file could not be written on this computer:");
+    h.get_by_label("2 files could not be written on Desktop Swift Heron:");
 }

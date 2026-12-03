@@ -6,7 +6,7 @@ use super::batch_state::{BatchStep, ItemState, Underway};
 use super::progress::Pace;
 use super::state::{StateHandle, TransferState};
 use super::transfer_words::{done_sentence, name_list, verb};
-use super::{Core, lock};
+use super::{Core, Stopped, lock};
 use crate::net::Connection;
 use crate::transfer::{self, Preview, Progress, Summary};
 use anyhow::bail;
@@ -100,7 +100,7 @@ impl Core {
                     ItemState::Done(summary)
                 }
                 Err(e) => {
-                    let why = format!("{e:#}");
+                    let why = Stopped::of(&e, true).said(&peer);
                     let verb = verb(direction, false);
                     self.ui
                         .error(format!("{name}: the {verb} with {peer} stopped: {why}"));

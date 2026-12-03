@@ -36,6 +36,8 @@ pub use replaced::replaced_folders;
 pub use sync::prepare_sync;
 pub use unholdable::drop_unholdable;
 
+use crate::net::Place;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Progress {
     Started {
@@ -60,8 +62,31 @@ pub struct Summary {
     /// Removed entries (a removed folder counts once).
     pub removed: u64,
     pub took_ms: u64,
-    /// (rel, reason) for entries that could not be applied.
-    pub failures: Vec<(String, String)>,
+    /// Entries that could not be applied, each with why and where.
+    pub failures: Vec<Failure>,
     /// Files left as they were because their line was unticked.
     pub unticked: u64,
 }
+
+/// An entry a transfer could not write, change or remove.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Failure {
+    pub rel: String,
+    pub why: String,
+    /// On this computer or the other one: the same words can come from
+    /// either.
+    pub place: Place,
+}
+
+/// The transfer stopped because it was cancelled, which happened nowhere
+/// in particular.
+#[derive(Debug)]
+pub struct Cancelled;
+
+impl std::fmt::Display for Cancelled {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("The transfer was cancelled. Files already copied stay in place.")
+    }
+}
+
+impl std::error::Error for Cancelled {}

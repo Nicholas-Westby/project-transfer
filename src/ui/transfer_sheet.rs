@@ -4,7 +4,7 @@
 use super::preview_view::Picked;
 use super::theme::Palette;
 use super::widgets::{self, plural};
-use super::{App, dialogs, file_view, preview, preview_view, transfer_running};
+use super::{App, dialogs, file_view, preview, preview_view, transfer_failed, transfer_running};
 use crate::core::{Action, BatchStep, TransferState, UiState, left_unticked};
 use crate::model::Direction;
 use crate::transfer::{Preview, Summary};
@@ -139,17 +139,9 @@ impl App {
                 });
                 (r.inner || r.dismissed).then_some(Action::DismissTransfer)
             }
-            TransferState::Failed(why) => {
+            TransferState::Failed(stopped) => {
                 let r = dialogs::sheet(ui, "transfer_failed", width, true, |ui| {
-                    dialogs::sheet_title(ui, "The transfer stopped");
-                    let pal = Palette::of(ui.ctx());
-                    ui.add(egui::Label::new(RichText::new(why).color(pal.removed)).wrap());
-                    widgets::small_muted(
-                        ui,
-                        "Files already copied stay in place. Try again when the other computer \
-                         is reachable.",
-                    );
-                    done_row(ui)
+                    transfer_failed::body(ui, stopped, &peer)
                 });
                 (r.inner || r.dismissed).then_some(Action::DismissTransfer)
             }
@@ -259,21 +251,16 @@ fn finished(ui: &mut Ui, sum: &Summary, dir: Direction, peer: &str) {
         None => format!("{} sent.", size(sum.bytes)),
     };
     widgets::small_muted(ui, sent);
-    if !sum.failures.is_empty() {
+    for (head, failed) in transfer_failed::by_computer(&sum.failures, peer) {
         ui.add_space(8.0);
-        ui.label(
-            RichText::new(format!(
-                "{} could not be written:",
-                plural(sum.failures.len() as u64, "file", "files")
-            ))
-            .color(pal.removed),
-        );
+        ui.label(RichText::new(&head).color(pal.removed));
         egui::ScrollArea::vertical()
+            .id_salt(&head)
             .max_height(160.0)
             .show(ui, |ui| {
-                for (rel, why) in &sum.failures {
-                    ui.label(widgets::mono(rel).color(pal.ink));
-                    widgets::small_muted(ui, why);
+                for f in failed {
+                    ui.label(widgets::mono(&f.rel).color(pal.ink));
+                    widgets::small_muted(ui, &f.why);
                 }
             });
     }

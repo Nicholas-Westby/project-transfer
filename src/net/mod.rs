@@ -12,6 +12,7 @@ use tokio::sync::RwLock;
 
 mod call_back;
 mod client;
+mod fault;
 mod gate;
 mod handlers;
 mod handshake;
@@ -38,6 +39,7 @@ mod test_support;
 mod through_tests;
 
 pub use client::{Connection, NotThePairedComputer};
+pub use fault::{Disconnected, OnPeer, Place, lost, on_peer};
 pub use gate::may_ask;
 pub use pair_client::{PairStarted, pair_finish, pair_start};
 pub use pair_server::PairSlot;

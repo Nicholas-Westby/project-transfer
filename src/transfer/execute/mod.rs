@@ -6,13 +6,13 @@ use super::home::{hints_for, resolve};
 use super::prepare::{check_peer, local_project, unexpected};
 use super::preview::{FolderPreview, Preview};
 use super::projects::{StartedBy, adopt, record_transfer, update_projects, wire_project};
-use super::{Applier, Progress, Summary, clear_leftovers};
+use super::{Applier, Cancelled, Failure, Progress, Summary, clear_leftovers};
 use crate::logging::one_line;
 use crate::manifest::{Change, Entry, Kind};
 use crate::model::{Direction, Folder, Project};
-use crate::net::{Connection, Shared};
+use crate::net::{Connection, Place, Shared};
 use crate::protocol::{Request, Response};
-use anyhow::{Context, bail};
+use anyhow::Context;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -30,8 +30,6 @@ use super::Op;
 use plan::{content, is_dir_change, totals, written_rel};
 use report::log_done;
 use window::{Awaiting, Counts};
-
-const CANCELLED: &str = "The transfer was cancelled. Files already copied stay in place.";
 
 pub async fn execute(
     conn: &mut Connection,
@@ -150,7 +148,7 @@ impl Run<'_> {
             self.folder(&side, fp).await?;
             // Every answer about the folder is in by now.
             let failed = self.summary.failures[before..].iter();
-            let failed = failed.map(|(rel, _)| rel.as_str()).collect();
+            let failed = failed.map(|f| f.rel.as_str()).collect();
             both.insert(fp.folder, baseline::settled(fp, &failed));
         }
         swap_commands(self.conn, shared, req.project).await?;
@@ -276,21 +274,27 @@ impl Run<'_> {
 
     fn check_cancel(&self) -> anyhow::Result<()> {
         if self.cancel.is_cancelled() {
-            bail!(CANCELLED);
+            return Err(Cancelled.into());
         }
         Ok(())
     }
 
     /// The summary that lists failures closes for good, so each one is
     /// logged here as well.
-    fn fail(&mut self, rel: &str, reason: String) {
+    fn fail(&mut self, rel: &str, why: String, place: Place) {
         let (here, peer) = (&self.here, self.conn.peer_name());
+        let on = if place == Place::Peer { peer } else { here };
         // Escaped, so no file name can break the line.
-        let why = one_line(&reason);
+        let line = one_line(&why);
         match self.direction {
-            Direction::Push => warn!("could not push {rel:?} from {here} to {peer}: {why}"),
-            Direction::Pull => warn!("could not pull {rel:?} from {peer} to {here}: {why}"),
+            Direction::Push => {
+                warn!("could not push {rel:?} from {here} to {peer}, on {on}: {line}")
+            }
+            Direction::Pull => {
+                warn!("could not pull {rel:?} from {peer} to {here}, on {on}: {line}")
+            }
         }
-        self.summary.failures.push((rel.to_string(), reason));
+        let rel = rel.to_string();
+        self.summary.failures.push(Failure { rel, why, place });
     }
 }
