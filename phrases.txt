@@ -214,6 +214,7 @@ FontId
 ForegroundColor
 FromIterator
 GardenPlanner-web
+Get-ChildItem
 GetExitCodeProcess
 GetFile
 GetIpForwardTable

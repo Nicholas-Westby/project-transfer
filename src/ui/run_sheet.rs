@@ -4,7 +4,7 @@
 //! changed while it was open; the run carries the hash of what it showed,
 //! so text that changes after the click is refused rather than run unseen.
 
-use super::command_editor::named;
+use super::command_editor::{SCRIPT_HEIGHT, named};
 use super::commands_view::os_name;
 use super::theme::{CONTROL_RADIUS, Palette};
 use super::widgets::{self, mono};
@@ -13,7 +13,7 @@ use crate::command_inputs::{self, Input};
 use crate::commands::{command_hash, must_confirm};
 use crate::core::UiState;
 use crate::model::{Command, CommandId, Os, ProjectId};
-use egui::{Frame, Label, Margin, RichText, TextEdit, Ui};
+use egui::{Color32, Frame, Label, Margin, RichText, ScrollArea, TextEdit, Ui};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -81,10 +81,7 @@ impl App {
             }
             match check {
                 true => text_to_check(ui, &c),
-                false => {
-                    let muted = Palette::of(ui.ctx()).muted();
-                    ui.add(Label::new(mono(&c.line).color(muted)).wrap());
-                }
+                false => script(ui, &c.line, Palette::of(ui.ctx()).muted()),
             }
             for (n, input) in asked.iter().enumerate() {
                 let value = d.values.entry(input.var.clone()).or_default();
@@ -130,7 +127,7 @@ fn text_to_check(ui: &mut Ui, c: &Command) {
         .inner_margin(Margin::same(12))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.add(Label::new(mono(&c.line).color(pal.ink)).wrap());
+            script(ui, &c.line, pal.ink);
         });
     if c.created_on != Os::current() {
         ui.add_space(6.0);
@@ -143,6 +140,16 @@ fn text_to_check(ui: &mut Ui, c: &Command) {
             .color(pal.changed),
         );
     }
+}
+
+/// The command's text in full, scrolling once it is taller than the box
+/// it was written in, so the Run button stays on the window.
+fn script(ui: &mut Ui, line: &str, color: Color32) {
+    ScrollArea::vertical()
+        .id_salt("script")
+        .max_height(SCRIPT_HEIGHT)
+        .auto_shrink([false, true])
+        .show(ui, |ui| ui.add(Label::new(mono(line).color(color)).wrap()));
 }
 
 /// One input's box, a few lines high, for text such as release notes.

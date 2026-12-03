@@ -83,6 +83,34 @@ fn streams_output_then_exit_code() {
     assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))));
 }
 
+/// A script of several lines, saved as the command box leaves it: what
+/// one line sets is there on the next, and a here-document can end it.
+#[test]
+fn the_lines_of_a_command_run_as_one_script() {
+    let dir = tempfile::tempdir().unwrap();
+    for f in ["a.txt", "b.txt", "c.md"] {
+        std::fs::write(dir.path().join(f), "").unwrap();
+    }
+    let line = if cfg!(windows) {
+        "$count = @(Get-ChildItem -Filter *.txt).Count\n\
+         Write-Output \"Looks like $count text files are present.\""
+    } else {
+        "count=$(ls | grep -c '\\.txt$')\n\
+         cat <<EOF\n\
+         Looks like $count text files are present.\n\
+         EOF"
+    };
+    let (tx, rx) = mpsc::channel();
+    run(line, dir.path(), &[], tx).unwrap();
+    let got = collect(&rx, 20);
+    let said = CommandOutput::Line {
+        stderr: false,
+        text: "Looks like 2 text files are present.".into(),
+    };
+    assert!(got.contains(&said), "{got:?}");
+    assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))));
+}
+
 #[cfg(unix)]
 #[test]
 fn reports_exit_code() {

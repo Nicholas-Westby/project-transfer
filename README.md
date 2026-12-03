@@ -81,8 +81,9 @@ builds with the newest. A copy you run from the source folder with
 - To put a folder somewhere else on the other computer, use the folder's
   **…** menu.
 - **Add command** saves a command, such as `make deps`, to run in the project
-  with one click. It can be shared with other projects, and a variable such
-  as `$INPUT_RELEASE_NOTES` in it asks for a value each time it runs.
+  with one click. It can take several lines, which run as one script. It can
+  be shared with other projects, and a variable such as
+  `$INPUT_RELEASE_NOTES` in it asks for a value each time it runs.
 - On a Mac, right-click the Dock icon to repeat the last transfer.
 
 ## Ignore list

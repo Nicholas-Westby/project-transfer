@@ -1,5 +1,1 @@
-+LayerId
-+ProjectSort
-+ScrollAnimation
-+SetProjectOrder
-+SetProjectSort
++Get-ChildItem

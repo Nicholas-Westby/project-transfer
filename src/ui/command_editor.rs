@@ -9,7 +9,11 @@ use super::{App, Sheet, dialogs};
 use crate::command_inputs::{self, PREFIX};
 use crate::core::{Action, UiState};
 use crate::model::{Command, CommandId, ProjectId, SharedCommandId};
-use egui::{Label, Response, RichText, TextEdit, Ui, WidgetInfo};
+use egui::{Label, Response, RichText, ScrollArea, TextEdit, Ui, WidgetInfo};
+
+/// The most the command box grows to before it scrolls, so a long script
+/// leaves the sheet's buttons on the window.
+pub(super) const SCRIPT_HEIGHT: f32 = 150.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
@@ -79,27 +83,40 @@ pub(super) fn command_fields(ui: &mut Ui, label: &mut String, line: &mut String)
     widgets::muted(ui, "Label");
     let r = ui.add(
         TextEdit::singleline(label)
-            .hint_text(widgets::hint("Fetch dependencies"))
+            .hint_text(widgets::hint("Install and build"))
             .desired_width(f32::INFINITY),
     );
     named(&r, "Label", label);
     ui.add_space(8.0);
     widgets::muted(ui, "Command");
-    let r = ui.add(
-        TextEdit::multiline(line)
-            .font(egui::TextStyle::Monospace)
-            .hint_text(widgets::hint("make deps").monospace())
-            .desired_rows(3)
-            .desired_width(f32::INFINITY),
-    );
+    let r = ScrollArea::vertical()
+        .id_salt("command box")
+        .max_height(SCRIPT_HEIGHT)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            ui.add(
+                TextEdit::multiline(line)
+                    .font(egui::TextStyle::Monospace)
+                    // Two lines, to show that the box takes a script.
+                    .hint_text(widgets::hint("npm install\nnpm run build").monospace())
+                    .desired_rows(3)
+                    .desired_width(f32::INFINITY),
+            )
+        })
+        .inner;
     named(&r, "Command", line);
     let shell = if cfg!(windows) {
-        "Runs with PowerShell in the primary folder, only on the computer where you click it."
+        "PowerShell"
     } else {
-        "Runs with your login shell in the primary folder, only on the computer where you \
-         click it."
+        "your login shell"
     };
-    widgets::small_muted(ui, shell);
+    widgets::small_muted(
+        ui,
+        format!(
+            "Runs with {shell} in the primary folder, only on the computer where you click it. \
+             Press Enter for another line: all the lines run as one script."
+        ),
+    );
     inputs_help(ui, line);
 }
 
@@ -213,8 +230,12 @@ pub(super) fn filled(label: &str, line: &str) -> bool {
     !label.trim().is_empty() && !line.trim().is_empty()
 }
 
+/// The label and command as saved. A script pasted from a Windows file
+/// brings carriage returns, which a shell elsewhere takes as part of each
+/// line, so its line ends are made plain.
 pub(super) fn trimmed(label: &str, line: &str) -> (String, String) {
-    (label.trim().to_string(), line.trim().to_string())
+    let line = line.trim().replace("\r\n", "\n");
+    (label.trim().to_string(), line)
 }
 
 #[cfg(test)]
@@ -231,5 +252,12 @@ mod tests {
             "garden, tides and notes"
         );
         assert_eq!(and_list(&names(&["a", "b", "c", "d"])), "4 projects");
+    }
+
+    #[test]
+    fn a_pasted_script_keeps_its_lines_without_windows_line_ends() {
+        let (label, line) = trimmed(" Build ", "\r\nnpm install\r\nnpm run build\r\n");
+        assert_eq!(label, "Build");
+        assert_eq!(line, "npm install\nnpm run build");
     }
 }

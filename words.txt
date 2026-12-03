@@ -646,6 +646,7 @@ cargo
 cargo's
 cargo-ran-with
 cargos
+carriage
 carried
 carries
 carrot
@@ -1533,6 +1534,7 @@ formats
 formatter
 formed
 forms
+forty
 forward
 forwarded
 forwarders
@@ -1649,6 +1651,7 @@ greater
 greek
 greenhouse
 greets
+grep
 grid
 ground
 group
@@ -1738,6 +1741,7 @@ helpers
 hence
 herbs
 here
+here-document
 hereby
 heron
 hex
@@ -2680,6 +2684,7 @@ passing
 passwd
 past
 pasta
+pasted
 pasting
 pat
 patch
