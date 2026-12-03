@@ -1,9 +1,9 @@
 //! The preview: what a push or pull will change, before anything is written.
 
 use super::widgets::plural;
-use crate::manifest::{Change, Kind};
+use crate::manifest::Change;
 use crate::model::Direction;
-use crate::transfer::Preview;
+use crate::transfer::{FolderPreview, Preview};
 use crate::viewer::Copies;
 
 /// Paths under these folders collapse to one line with a count.
@@ -33,6 +33,33 @@ pub struct Line {
     /// Which copies of the file the viewer shows for this line; None when
     /// it is not about one file.
     pub copies: Option<Copies>,
+    /// The path the line's box ticks or unticks: its own, or for an entry
+    /// that something else replaces, the path of what replaces it.
+    pub tick_rel: Option<String>,
+    pub tick: Tick,
+}
+
+/// A line's box.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tick {
+    /// The transfer makes the change.
+    On,
+    /// Unticked: the transfer leaves the path as it is.
+    Off,
+    /// Left as it is with the unticked folder it is in, so it can't be
+    /// ticked on its own.
+    Under,
+}
+
+/// The box of the line about `rel` in `f`.
+pub fn tick_of(f: &FolderPreview, rel: &str) -> Tick {
+    if f.unticked.contains(rel) {
+        Tick::Off
+    } else if f.is_unticked(rel) {
+        Tick::Under
+    } else {
+        Tick::On
+    }
 }
 
 /// How many files the transfer touches, in the same unit as the counts row:
@@ -52,14 +79,7 @@ pub fn confirm_label(p: &Preview, peer: &str) -> String {
 
 /// The path a change is about, and whether it is a folder.
 pub fn path_of(c: &Change) -> (&str, bool) {
-    match c {
-        Change::Add(e) | Change::TimestampOnly(e) => (&e.rel, e.kind == Kind::Dir),
-        Change::Update { entry, .. } | Change::Replace { entry } => {
-            (&entry.rel, entry.kind == Kind::Dir)
-        }
-        Change::RemoveFile(r) => (r, false),
-        Change::RemoveDir { rel, .. } => (rel, true),
-    }
+    (c.rel(), c.is_dir())
 }
 
 fn noise_root(rel: &str) -> Option<&'static str> {
@@ -85,6 +105,8 @@ pub fn group(p: &Preview, peer: &str) -> Groups {
             text,
             ignorable: true,
             copies,
+            tick_rel: Some(rel.to_string()),
+            tick: tick_of(f, rel),
         };
         // (list, root) -> count, so noise folders become one line per list.
         let mut noise: Vec<(u8, &str, u64)> = Vec::new();
@@ -107,10 +129,11 @@ pub fn group(p: &Preview, peer: &str) -> Groups {
                 bump(list, root);
                 continue;
             }
+            let newer = f.newer.contains(rel);
             let text = match c {
-                Change::Update {
-                    dest_newer: true, ..
-                } => format!("{rel} ({newer_where})"),
+                Change::Replace { .. } if newer => {
+                    format!("{rel} (replaces a different kind of entry, {newer_where})")
+                }
                 Change::Replace { .. } => format!("{rel} (replaces a different kind of entry)"),
                 Change::RemoveDir { files, ignored, .. } => {
                     let total = files + ignored;
@@ -118,11 +141,17 @@ pub fn group(p: &Preview, peer: &str) -> Groups {
                         0 => String::new(),
                         n => format!(", {n} of them ignored"),
                     };
+                    let newer = if newer {
+                        format!(", some {newer_where}")
+                    } else {
+                        String::new()
+                    };
                     format!(
-                        "Remove folder {rel} ({}{ignored})",
+                        "Remove folder {rel} ({}{ignored}{newer})",
                         plural(total, "file", "files")
                     )
                 }
+                _ if newer => format!("{rel} ({newer_where})"),
                 _ => rel.to_string(),
             };
             let copies = Copies::of(c, p.request.direction);
@@ -144,8 +173,12 @@ pub fn group(p: &Preview, peer: &str) -> Groups {
             } else {
                 format!("Replace file {} with {}", r.rel, r.by)
             };
+            // Its box is the box of what replaces it.
+            let writer = f.writer_of(r);
             g.removed.push(Line {
                 ignorable: false,
+                tick_rel: writer.map(String::from),
+                tick: writer.map_or(Tick::On, |w| tick_of(f, w)),
                 ..line(&r.rel, r.was_folder, text, None)
             });
         }
@@ -183,24 +216,11 @@ impl Groups {
 
 /// Warnings for the top of the preview, most serious first.
 pub fn warnings(p: &Preview, peer: &str) -> Vec<String> {
-    let c = p.counts();
-    let mut w = Vec::new();
-    if c.dest_newer > 0 {
-        let whose = match p.request.direction {
-            Direction::Push => format!("on {peer}"),
-            Direction::Pull => "on this computer".into(),
-        };
-        let files = plural(c.dest_newer, "file", "files");
-        w.push(format!(
-            "{files} {whose} {} newer than the copy replacing {}. Check before you continue.",
-            if c.dest_newer == 1 { "is" } else { "are" },
-            if c.dest_newer == 1 { "it" } else { "them" },
-        ));
-    }
+    let mut w = super::preview_notes::newer(p, peer);
     w.extend(
         p.folders
             .iter()
-            .flat_map(|f| &f.replaced)
+            .flat_map(|f| f.replaced.iter().filter(|r| !f.keeps(r)))
             .map(|r| r.warning()),
     );
     w.extend(p.warnings.iter().cloned());

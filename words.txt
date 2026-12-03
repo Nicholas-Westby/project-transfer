@@ -95,6 +95,7 @@
 13-settings
 13b-settings-patterns
 14-new-project
+14-point
 15-peer-offline
 15b-peer-shares-nothing
 16-command-editor
@@ -245,6 +246,7 @@ advance
 advertise
 advice
 af
+afresh
 after
 afterwards
 again
@@ -257,6 +259,7 @@ agree
 agreeing
 agrees
 ahead
+ai
 aimed
 algorithm
 algorithms
@@ -546,6 +549,7 @@ bounded
 bounding
 bounds
 box
+box's
 boxed
 boxes
 boxing
@@ -797,6 +801,7 @@ color
 color32
 colored
 colors
+colour
 cols
 column
 column's
@@ -1117,6 +1122,7 @@ digit
 digitally
 digits
 dir
+dir2
 direct
 direction
 direction's
@@ -1427,6 +1433,7 @@ farther
 fast
 faster
 fatal
+fate
 fbfd86e
 fc
 fd00
@@ -1486,6 +1493,7 @@ five
 fix
 fixed
 fixes
+fixing
 fixture
 flag
 flagged
@@ -1582,6 +1590,7 @@ g
 gained
 gains
 galley
+gamma
 gap
 gaps
 garden
@@ -2370,6 +2379,7 @@ multi-line
 multicast
 multiline
 multiple
+multiply
 must
 mustn't
 mut
@@ -2539,6 +2549,7 @@ ones
 oneshot
 online
 only
+only-there
 onto
 oops
 op
@@ -2570,6 +2581,7 @@ ordering
 orders
 ordinary
 org
+orig
 origin
 original
 originals
@@ -2898,6 +2910,7 @@ properties
 property
 proportional
 props
+protect
 proto
 protocol
 proud
@@ -3311,6 +3324,7 @@ saying
 says
 sc
 scale
+scaled
 scales
 scan
 scanned
@@ -3565,6 +3579,7 @@ spanning
 sparrow
 spawn
 spawned
+speak
 speaks
 spec
 spec's
@@ -3593,6 +3608,7 @@ spring-and-summer-beds
 spry
 square
 src
+src2
 srv
 ss
 ssh-2
@@ -4044,6 +4060,7 @@ unseen
 unset
 unshared
 unspecified
+unstable
 unstaged
 unstagedword
 unstarted
@@ -4051,6 +4068,7 @@ unsupported
 unsure
 untick
 unticked
+unticking
 unticks
 until
 untouched
@@ -4116,6 +4134,7 @@ variable
 variables
 variant
 vars
+vault
 ve
 vec
 vec2
@@ -4294,6 +4313,7 @@ write-host
 write-output
 write-test
 writer
+writers
 writes
 writing
 written

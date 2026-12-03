@@ -55,6 +55,7 @@ pub async fn execute(
     let result = run.all(shared, &preview).await;
     let mut s = run.summary;
     s.took_ms = started.elapsed().as_millis() as u64;
+    s.unticked = preview.counts().unticked;
     log_done(run.direction, run.conn.peer_name(), &s, result.is_err());
     match result {
         Ok(()) => {
@@ -232,12 +233,12 @@ impl Run<'_> {
             Side::Push(root) => root.display().to_string(),
             Side::Pull(a, ..) => a.root().display().to_string(),
         };
-        let changes = &fp.plan.changes;
-        for c in changes.iter().filter(|c| is_dir_change(c)) {
+        // An unticked change leaves its path as it is on both computers.
+        for c in fp.chosen().filter(|c| is_dir_change(c)) {
             let rel = written_rel(c);
             self.simple(side, rel, Op::MakeDir, Counts::Nothing).await?;
         }
-        for e in changes.iter().filter_map(content) {
+        for e in fp.chosen().filter_map(content) {
             self.check_cancel()?;
             match &e.kind {
                 Kind::Symlink { target } => {
@@ -249,7 +250,7 @@ impl Run<'_> {
         }
         // Content lands before times and removals, as it always has.
         self.settle_all(side).await?;
-        for c in changes {
+        for c in fp.chosen() {
             if let Change::TimestampOnly(Entry {
                 rel,
                 kind: Kind::File { mtime_ms, .. },
@@ -259,7 +260,7 @@ impl Run<'_> {
                 self.simple(side, rel, op, Counts::File(0)).await?;
             }
         }
-        for c in changes {
+        for c in fp.chosen() {
             let (rel, is_dir) = match c {
                 Change::RemoveFile(r) => (r, false),
                 Change::RemoveDir { rel, .. } => (rel, true),

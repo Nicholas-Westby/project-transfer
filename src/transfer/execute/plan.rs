@@ -35,11 +35,12 @@ impl Preview {
     }
 }
 
-/// Files and links to write (plus times to fix), and the bytes to copy.
+/// Files and links to write (plus times to fix), and the bytes to copy,
+/// of the ticked changes.
 pub(super) fn totals(p: &Preview) -> (u64, u64) {
     let mut files = 0;
     let mut bytes = 0;
-    for c in p.folders.iter().flat_map(|f| &f.plan.changes) {
+    for c in p.folders.iter().flat_map(|f| f.chosen()) {
         if let Some(e) = content(c) {
             files += 1;
             if let Kind::File { size, .. } = e.kind {

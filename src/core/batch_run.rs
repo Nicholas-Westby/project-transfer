@@ -25,7 +25,7 @@ impl Core {
             };
             slot.cancel = Some(cancel.clone());
             let (mut files, mut total) = (0, 0);
-            for p in previews.iter().flatten().filter(|p| !p.is_empty()) {
+            for p in previews.iter().flatten().filter(|p| p.does_something()) {
                 let (f, b) = p.totals();
                 files += f;
                 total += b;
@@ -34,6 +34,13 @@ impl Core {
             self.ui.update(|s| {
                 s.file_view = None;
                 if let TransferState::Batch(b) = &mut s.transfer {
+                    for (item, p) in b.items.iter_mut().zip(&previews) {
+                        if p.as_ref()
+                            .is_some_and(|p| p.all_unticked() && !p.description)
+                        {
+                            item.state = ItemState::LeftOut(UNTICKED.into());
+                        }
+                    }
                     b.step = BatchStep::Running(Underway {
                         done: 0,
                         total,
@@ -67,7 +74,7 @@ impl Core {
         let mut stopped_at: Option<String> = None;
         let mut skipped = Vec::new();
         for (i, preview) in previews.into_iter().enumerate() {
-            let Some(preview) = preview.filter(|p| !p.is_empty()) else {
+            let Some(preview) = preview.filter(|p| p.does_something()) else {
                 continue;
             };
             let name = run.names.get(i).cloned().unwrap_or_default();
@@ -127,6 +134,9 @@ impl Core {
         }
     }
 }
+
+/// Why a project whose lines were all unticked didn't run.
+const UNTICKED: &str = "Every line was unticked, so it was left as it is.";
 
 /// A confirmed batch on its way.
 struct Run {

@@ -25,6 +25,7 @@ fn preview(n: u128, direction: Direction, dests: &[&str]) -> Preview {
                 replaced: vec![],
                 leftovers: vec![],
                 baseline: Default::default(),
+                ..Default::default()
             })
             .collect(),
         left_out: vec![],

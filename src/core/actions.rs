@@ -92,6 +92,15 @@ pub enum Action {
     CancelTransfer,
     /// Returns to `TransferState::Idle` after a preview, result or failure.
     DismissTransfer,
+    /// Ticks or unticks a line of the open preview, of one project or a
+    /// batch. The transfer leaves an unticked line's path as it is, with
+    /// everything under it.
+    Tick {
+        project: ProjectId,
+        folder: FolderId,
+        rel: String,
+        ticked: bool,
+    },
     /// Shows a file of the open preview, reading both computers' copies.
     OpenFile(FileAsk),
     /// Closes the file the viewer shows.
@@ -205,6 +214,21 @@ impl Core {
             }
             Action::DismissTransfer => {
                 self.dismiss_transfer();
+                Ok(())
+            }
+            Action::Tick {
+                project,
+                folder,
+                rel,
+                ticked,
+            } => {
+                let c = super::transfer_slot::Choice {
+                    project,
+                    folder,
+                    rel,
+                    ticked,
+                };
+                self.choose(c);
                 Ok(())
             }
             Action::OpenFile(ask) => {

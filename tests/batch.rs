@@ -193,3 +193,53 @@ fn cancelling_a_comparison_closes_the_batch_for_good() {
     assert_eq!(a.state().transfer, TransferState::Idle);
     assert!(!db.path().join("Dev/one").exists());
 }
+
+#[test]
+fn a_project_with_every_line_unticked_is_left_out_when_the_batch_runs() {
+    let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (a, b) = paired(da.path(), db.path());
+    let web = project(&a, da.path(), "web", &[("index.html", "<p>hi</p>")]);
+    let docs = project(
+        &a,
+        da.path(),
+        "docs",
+        &[("guide.md", "# Guide"), ("draft.md", "…")],
+    );
+
+    ask(&a, &b, TransferKind::Push, vec![web, docs]);
+    let ready = compared(&a);
+    let item = |id| ready.items.iter().find(|i| i.project == id).unwrap();
+    let untick = |project, rel: &str| Action::Tick {
+        project,
+        folder: item(project).preview.as_ref().unwrap().folders[0].folder,
+        rel: rel.into(),
+        ticked: false,
+    };
+    a.act(untick(web, "index.html"));
+    a.act(untick(docs, "draft.md"));
+    a.settle();
+    let shown = batch(&a);
+    let web_preview = shown.items[0].preview.as_ref().unwrap();
+    assert!(web_preview.all_unticked(), "the window sees it at once");
+
+    a.act(Action::Execute);
+    let done = finished(&a);
+    let why = "Every line was unticked, so it was left as it is.";
+    assert_eq!(done.items[0].state, ItemState::LeftOut(why.into()));
+    assert!(
+        matches!(done.items[1].state, ItemState::Done(_)),
+        "{done:?}"
+    );
+    let dev = db.path().join("Dev");
+    assert!(!dev.join("web").exists());
+    assert_eq!(read(&dev.join("docs/guide.md")), "# Guide");
+    assert!(!dev.join("docs/draft.md").exists());
+    let lines: Vec<String> = a.state().activity.iter().map(|l| l.text.clone()).collect();
+    let left = "Left 1 unticked file as it was.";
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.starts_with("docs: Pushed ") && l.contains(left)),
+        "{lines:#?}"
+    );
+}

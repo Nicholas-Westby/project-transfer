@@ -34,6 +34,17 @@ fn a_finished_transfer_reads_its_time_in_minutes_and_its_speed() {
 }
 
 #[test]
+fn a_finished_transfer_says_what_it_left_unticked() {
+    let h = finished(Summary {
+        files: 3,
+        unticked: 2,
+        took_ms: 1_000,
+        ..Default::default()
+    });
+    h.get_by_label("Left 2 unticked files as they were.");
+}
+
+#[test]
 fn a_transfer_too_small_to_measure_gives_no_speed() {
     let h = finished(Summary {
         files: 1,

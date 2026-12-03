@@ -5,7 +5,7 @@ use super::preview_view::Picked;
 use super::theme::Palette;
 use super::widgets::{self, plural};
 use super::{App, dialogs, file_view, preview, preview_view, transfer_running};
-use crate::core::{Action, BatchStep, TransferState, UiState};
+use crate::core::{Action, BatchStep, TransferState, UiState, left_unticked};
 use crate::model::Direction;
 use crate::transfer::{Preview, Summary};
 use crate::units::{size, speed, took};
@@ -90,13 +90,21 @@ impl App {
                         rel,
                         copies,
                     }) => self.act(Action::OpenFile(FileAsk::new(p, folder, &rel, copies))),
+                    Some(Picked::Tick {
+                        folder,
+                        rel,
+                        ticked,
+                    }) => self.act(Picked::tick(p, folder, rel, ticked)),
                     None => {}
                 }
                 self.ignore_sheet(ui, s, &[(None, p)], &peer);
-                if let Some(v) = &s.file_view
-                    && file_view::sheet(ui, v, p.request.direction, &peer, folder_of(p, v))
-                {
-                    self.act(Action::CloseFile);
+                if let Some(v) = &s.file_view {
+                    let (folder, tick) = (folder_of(p, v), viewed_tick(p, v));
+                    if let Some(a) =
+                        file_view::sheet(ui, v, p.request.direction, &peer, folder, tick)
+                    {
+                        self.act(a);
+                    }
                 }
                 match (r.dismissed, answer) {
                     (true, _) | (_, Some(false)) => Some(Action::CancelTransfer),
@@ -171,6 +179,10 @@ fn ready(ui: &mut Ui, p: &Preview, peer: &str) -> (Option<bool>, Option<Picked>)
         Direction::Push => format!("The description on {peer} is replaced with this one."),
         Direction::Pull => format!("The description here is replaced with the one on {peer}."),
     };
+    let description_only = match p.request.direction {
+        Direction::Push => format!("Push the description to {peer}"),
+        Direction::Pull => format!("Pull the description from {peer}"),
+    };
     if p.files_match() {
         // Only the description differs; the transfer still carries it.
         widgets::muted(ui, "The files already match.");
@@ -179,19 +191,34 @@ fn ready(ui: &mut Ui, p: &Preview, peer: &str) -> (Option<bool>, Option<Picked>)
         for w in preview::warnings(p, peer) {
             ui.label(preview_view::ticks(&w, pal.changed));
         }
-        let label = match p.request.direction {
-            Direction::Push => format!("Push the description to {peer}"),
-            Direction::Pull => format!("Pull the description from {peer}"),
-        };
-        return (dialogs::button_row(ui, &label, false, true), None);
+        return (
+            dialogs::button_row(ui, &description_only, false, true),
+            None,
+        );
     }
     if p.description {
         widgets::muted(ui, description);
     }
     let picked = preview_view::show(ui, p, peer);
+    // With every line unticked, only the description can still go.
+    if p.all_unticked() && !p.description {
+        let what = match p.request.direction {
+            Direction::Push => "push",
+            Direction::Pull => "pull",
+        };
+        let note = format!(
+            "Every line is unticked, so there is nothing to {what}. Tick one to {what} it."
+        );
+        ui.label(RichText::new(note).color(pal.changed));
+    }
+    let label = if p.all_unticked() && p.description {
+        description_only
+    } else {
+        preview::confirm_label(p, peer)
+    };
     let removes = p.counts().removed_files > 0;
-    let label = preview::confirm_label(p, peer);
-    (dialogs::button_row(ui, &label, removes, true), picked)
+    let go = dialogs::button_row(ui, &label, removes, p.does_something());
+    (go, picked)
 }
 
 /// The viewed file's folder, when the project has more than one: two
@@ -199,6 +226,12 @@ fn ready(ui: &mut Ui, p: &Preview, peer: &str) -> (Option<bool>, Option<Picked>)
 pub(super) fn folder_of<'a>(p: &'a Preview, v: &FileView) -> Option<&'a str> {
     let f = p.folders.iter().find(|f| f.folder == v.ask.folder)?;
     (p.folders.len() > 1).then_some(f.name.as_str())
+}
+
+/// The viewed file's box, as its line has it.
+pub(super) fn viewed_tick(p: &Preview, v: &FileView) -> Option<preview::Tick> {
+    let f = p.folders.iter().find(|f| f.folder == v.ask.folder)?;
+    Some(preview::tick_of(f, &v.ask.rel))
 }
 
 fn finished(ui: &mut Ui, sum: &Summary, dir: Direction, peer: &str) {
@@ -217,6 +250,9 @@ fn finished(ui: &mut Ui, sum: &Summary, dir: Direction, peer: &str) {
                 plural(sum.removed, "file or folder", "files or folders")
             ),
         );
+    }
+    if let Some(left) = left_unticked(sum.unticked) {
+        widgets::muted(ui, left);
     }
     let sent = match speed(sum.bytes, elapsed) {
         Some(rate) => format!("{} sent at {rate}.", size(sum.bytes)),

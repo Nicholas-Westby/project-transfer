@@ -1,10 +1,12 @@
 //! Drawing the preview body: folders, warnings, counts and the lists.
 
 use super::ignore_sheet::Draft;
-use super::preview::{Groups, Line, group, skipped, warnings};
-use super::preview_line::{Click, path_line, row};
+use super::preview::{Groups, group, skipped, warnings};
+use super::preview_line::{lines, path_line};
 use super::theme::Palette;
 use super::widgets::{self, plural};
+use crate::core::Action;
+use crate::model::Direction;
 use crate::transfer::Preview;
 use crate::viewer::Copies;
 use egui::text::LayoutJob;
@@ -27,12 +29,32 @@ pub enum Picked {
         rel: String,
         copies: Copies,
     },
+    /// A line's box: its folder's index, the path it ticks or unticks, and
+    /// whether it is now ticked.
+    Tick {
+        folder: usize,
+        rel: String,
+        ticked: bool,
+    },
+}
+
+impl Picked {
+    /// What unticking or ticking a line of `p` asks of the core.
+    pub fn tick(p: &Preview, folder: usize, rel: String, ticked: bool) -> Action {
+        Action::Tick {
+            project: p.request.project,
+            folder: p.folders[folder].folder,
+            rel,
+            ticked,
+        }
+    }
 }
 
 /// What `lists` shows them for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lists {
-    /// One transfer's preview: a line opens its file or ignores it.
+    /// One transfer's preview: a line opens its file or ignores it, and
+    /// its box ticks or unticks it.
     Preview,
     /// What a new pattern would leave out: every list open, nothing to pick.
     Matches,
@@ -63,6 +85,9 @@ pub fn show(ui: &mut Ui, p: &Preview, peer: &str) -> Option<Picked> {
         count(ui, c.changed, "changed", pal.changed);
         count(ui, c.timestamp_only, "timestamp only", pal.muted());
         count(ui, c.removed_files, "removed", pal.removed);
+        if c.unticked > 0 {
+            count(ui, c.unticked, "unticked", pal.muted());
+        }
         picked = ignore_files(ui, p.request.send_everything);
     });
     ui.add_space(8.0);
@@ -75,6 +100,18 @@ pub fn show(ui: &mut Ui, p: &Preview, peer: &str) -> Option<Picked> {
                 picked = Some(d);
             }
         });
+    ui.add_space(4.0);
+    let there = match p.request.direction {
+        Direction::Push => format!("on {peer}"),
+        Direction::Pull => "here".to_string(),
+    };
+    widgets::small_muted(
+        ui,
+        format!(
+            "Untick a line to leave it as it is {there} this time. Click a file to see both \
+             copies."
+        ),
+    );
     picked
 }
 
@@ -83,13 +120,17 @@ pub fn show(ui: &mut Ui, p: &Preview, peer: &str) -> Option<Picked> {
 /// would leave out instead: all open, and nothing to open, ignore or skip.
 pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists) -> Option<Picked> {
     let pal = Palette::of(ui.ctx());
-    let c = p.counts();
+    let (c, all) = (p.counts(), p.counts_all_ticked());
     let (preview, matches) = (what == Lists::Preview, what == Lists::Matches);
     let shown = if preview { usize::MAX } else { SHOWN_AT_MOST };
-    let ignorable = !matches && !p.request.send_everything;
-    let openable = !matches;
     let mut picked = None;
-    for (title, files, items, color, open) in [
+    let unticked_of = [
+        all.removed_files - c.removed_files,
+        all.changed - c.changed,
+        all.added - c.added,
+        all.timestamp_only - c.timestamp_only,
+    ];
+    for ((title, files, items, color, open), unticked) in [
         ("Removed", c.removed_files, &g.removed, pal.removed, true),
         ("Changed", c.changed, &g.changed, pal.changed, true),
         ("Added", c.added, &g.added, pal.added, matches),
@@ -100,19 +141,30 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists) -> Option<Picked
             pal.muted(),
             matches,
         ),
-    ] {
+    ]
+    .into_iter()
+    .zip(unticked_of)
+    {
         if items.is_empty() {
             continue;
         }
-        list(ui, title, files, open, |ui| {
-            if let Some(pick) = lines(ui, p, items, shown, color, ignorable, openable) {
+        let header = match unticked {
+            0 => format!("{title} ({})", plural(files, "file", "files")),
+            n => format!("{title} ({}, {n} unticked)", plural(files, "file", "files")),
+        };
+        list(ui, title, header, open, |ui| {
+            if let Some(pick) = lines(ui, p, items, shown, color, what) {
                 picked = Some(pick);
             }
         });
     }
     let skipped = skipped(p);
     if !matches && !skipped.is_empty() {
-        list(ui, "Skipped", skipped.len() as u64, true, |ui| {
+        let header = format!(
+            "Skipped ({})",
+            plural(skipped.len() as u64, "file", "files")
+        );
+        list(ui, "Skipped", header, true, |ui| {
             for s in &skipped {
                 ui.label(path_line(s, pal.changed, pal.ink));
             }
@@ -145,60 +197,14 @@ pub(super) fn count(ui: &mut Ui, n: u64, what: &str, color: Color32) {
     ui.label(RichText::new(format!("{n} {what}")).strong().color(color));
 }
 
-/// One collapsible list; its header counts files, as the counts row does.
-fn list(ui: &mut Ui, title: &str, files: u64, open: bool, add: impl FnOnce(&mut Ui)) {
+/// One collapsible list, which keeps its state by `title`; its header
+/// counts files, as the counts row does.
+fn list(ui: &mut Ui, title: &str, header: String, open: bool, add: impl FnOnce(&mut Ui)) {
     let pal = Palette::of(ui.ctx());
-    let header = format!("{title} ({})", plural(files, "file", "files"));
     CollapsingHeader::new(RichText::new(header).color(pal.ink))
         .id_salt(title)
         .default_open(open)
         .show(ui, add);
-}
-
-/// A list's first `shown` lines, under their folder's name when the
-/// project has more than one: the paths start inside the folder, as
-/// patterns do. Returns what was picked on a line.
-fn lines(
-    ui: &mut Ui,
-    p: &Preview,
-    items: &[Line],
-    shown: usize,
-    color: Color32,
-    ignorable: bool,
-    openable: bool,
-) -> Option<Picked> {
-    let pal = Palette::of(ui.ctx());
-    let multi = p.folders.len() > 1;
-    let mut folder = None;
-    let mut picked = None;
-    for line in items.iter().take(shown) {
-        if multi && folder != Some(line.folder) {
-            folder = Some(line.folder);
-            let name = &p.folders[line.folder].name;
-            ui.label(RichText::new(name).small().strong().color(pal.muted()));
-        }
-        let id = ui.id().with((line.folder, &line.rel));
-        let copies = line.copies.filter(|_| openable);
-        let job = path_line(&line.text, color, pal.ink);
-        match row(ui, job, id, ignorable && line.ignorable, copies.is_some()) {
-            Some(Click::Ignore) => {
-                let d = Draft::for_path(&line.rel, line.is_dir);
-                picked = Some(Picked::Ignore(Box::new(d)));
-            }
-            Some(Click::Open) => {
-                picked = copies.map(|copies| Picked::Open {
-                    folder: line.folder,
-                    rel: line.rel.clone(),
-                    copies,
-                })
-            }
-            None => {}
-        }
-    }
-    if items.len() > shown {
-        widgets::small_muted(ui, format!("And {} more", items.len() - shown));
-    }
-    picked
 }
 
 /// Body text with `backticked` names set in mono, as the core writes them.

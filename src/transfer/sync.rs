@@ -1,7 +1,7 @@
 //! Sync: one look at both computers decides whether to push or pull, and
 //! the preview for that direction is built from what that look read.
 
-use super::baseline::{self, Baseline};
+use super::baseline::{Baseline, KeptBy};
 use super::home::home_hint;
 use super::link;
 use super::prepare::{check_peer, prepare_with, unexpected};
@@ -46,20 +46,10 @@ pub async fn prepare_sync(
     Matcher::new(&spec)?;
     let local = projects.iter().find(|p| p.id == project);
     // What both held after their last transfer tells which side changed a
-    // file, as long as neither has moved the project with another computer
-    // since. The computer that started that transfer keeps it.
-    let last = local
-        .and_then(|p| p.last_transfer.as_ref())
-        .filter(|t| t.peer == req.peer && info.as_ref().is_some_and(|i| i.last_with_you));
-    let kept_by = match last {
-        Some(t) if !t.by_peer => KeptBy::Here(
-            baseline::stored(shared, project, req.peer)
-                .await
-                .unwrap_or_default(),
-        ),
-        Some(_) => KeptBy::There,
-        None => KeptBy::Nobody,
-    };
+    // file.
+    let with_you = info.as_ref().is_some_and(|i| i.last_with_you);
+    let kept_by = KeptBy::find(shared, local, req.peer, with_you).await;
+    let recorded = !matches!(kept_by, KeptBy::Nobody);
     let mut ctx = Ctx {
         conn,
         spec,
@@ -88,7 +78,7 @@ pub async fn prepare_sync(
     }
     // Only computers that last moved the project with each other can have
     // a record of it; between others, files one lacks always count as new.
-    if last.is_none() {
+    if !recorded {
         tally.unrecorded = 0;
     }
     let Ctx { scans, .. } = ctx;
@@ -192,16 +182,6 @@ fn folders(local: Option<&Project>, info: Option<&RemoteProject>) -> Vec<Both> {
     out
 }
 
-/// Which computer keeps what both held when their last transfer ended.
-enum KeptBy {
-    /// This one, which started it: each folder's baseline.
-    Here(HashMap<FolderId, Vec<u64>>),
-    /// The other one, which sends it with each folder's scan.
-    There,
-    /// Neither, or the project moved with another computer since.
-    Nobody,
-}
-
 /// What counting a folder needs besides the folder.
 struct Look<'a> {
     settings: &'a InstanceSettings,
@@ -258,14 +238,7 @@ impl Look<'_> {
             }
         }
         let windows = Os::current() == Os::Windows || remote.os == Os::Windows;
-        let both: Option<Baseline> = match &self.kept_by {
-            KeptBy::Here(folders) => folders.get(&f.id).map(|b| b.iter().copied().collect()),
-            KeptBy::There => remote
-                .baseline
-                .as_ref()
-                .map(|b| b.iter().copied().collect()),
-            KeptBy::Nobody => None,
-        };
+        let both: Option<Baseline> = self.kept_by.folder(f.id, &remote);
         let both = both.as_ref();
         match &self.usual {
             Some(u) => {

@@ -59,7 +59,7 @@ impl Core {
         let generation = {
             let mut slot = lock(&self.transfer);
             let g = slot.reset();
-            slot.asked = Some(Asked::Batch(req.clone()));
+            slot.ask(Asked::Batch(req.clone()));
             self.stop_viewer();
             self.ui.update(|s| {
                 s.transfer = TransferState::Batch(batch);
@@ -122,6 +122,10 @@ impl Core {
                 self.fail_batch(generation, &peer, format!("{e:#}"));
                 return;
             }
+            let result = result.map(|mut p| {
+                lock(&self.transfer).apply_choices(&mut p);
+                p
+            });
             let (shown, state) = match &result {
                 Ok(p) => (Some(Arc::new(p.clone())), ItemState::Ready),
                 Err(e) => (None, ItemState::LeftOut(format!("{e:#}"))),

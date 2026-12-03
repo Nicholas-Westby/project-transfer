@@ -58,6 +58,7 @@ fn preview(plans: Vec<Plan>) -> Preview {
                 replaced: vec![],
                 leftovers: vec![],
                 baseline: Default::default(),
+                ..Default::default()
             })
             .collect(),
         left_out: Vec::new(),
@@ -102,7 +103,8 @@ fn counts_add_up_across_folders() {
             changed: 2,
             timestamp_only: 1,
             removed_files: 8,
-            dest_newer: 1,
+            dest_newer: 0,
+            unticked: 0,
         }
     );
     assert!(!p.is_empty());
@@ -179,4 +181,81 @@ fn replacing_a_folder_counts_every_file_inside_it() {
     let mut p = preview(vec![plan]);
     p.folders[0].replaced = r;
     assert_eq!(p.counts().removed_files, 8);
+}
+
+#[test]
+fn an_unticked_line_counts_everything_inside_it() {
+    let plan = Plan {
+        changes: vec![
+            Change::Add(d("dir")),
+            Change::Add(f("dir/a")),
+            Change::Add(f("dir2")),
+            Change::Update {
+                entry: f("u"),
+                dest_newer: true,
+            },
+            Change::Update {
+                entry: f("v"),
+                dest_newer: false,
+            },
+            Change::Replace { entry: f("x") },
+            Change::RemoveDir {
+                rel: "old".into(),
+                files: 3,
+                ignored: 4,
+            },
+        ],
+        needs_hash: vec![],
+    };
+    let mut p = preview(vec![plan]);
+    let fp = &mut p.folders[0];
+    fp.replaced = vec![Replaced {
+        rel: "x".into(),
+        files: 2,
+        ignored: 0,
+        by: "a file".into(),
+        was_folder: true,
+    }];
+    fp.newer = ["u".to_string(), "v".to_string()].into();
+    // A folder takes what is inside along, but not a name that only starts
+    // like it; replacing x goes with the folder it replaces.
+    fp.unticked = ["dir", "u", "x", "old"].map(String::from).into();
+    assert_eq!(
+        p.counts(),
+        Counts {
+            added: 1,
+            changed: 1,
+            timestamp_only: 0,
+            removed_files: 0,
+            dest_newer: 1,
+            unticked: 2 + 1 + 1 + 7 + 2,
+        }
+    );
+    assert!(p.does_something() && !p.all_unticked());
+    let fp = &mut p.folders[0];
+    fp.unticked.extend(["dir2", "v"].map(String::from));
+    assert!(p.all_unticked() && !p.does_something());
+    p.description = true;
+    assert!(p.does_something(), "the description still goes");
+}
+
+#[test]
+fn a_replaced_entry_follows_the_change_that_writes_over_it() {
+    let plan = Plan {
+        changes: vec![Change::Add(f("readme.md")), Change::Add(f("Readme.MD"))],
+        needs_hash: vec![],
+    };
+    let mut p = preview(vec![plan]);
+    let r = Replaced {
+        rel: "README.md".into(),
+        files: 3,
+        ignored: 0,
+        by: "a file".into(),
+        was_folder: true,
+    };
+    // On a disk that ignores case, the first path differing only by case.
+    assert_eq!(p.folders[0].writer_of(&r), Some("readme.md"));
+    p.folders[0].replaced = vec![r];
+    p.folders[0].unticked.insert("readme.md".into());
+    assert_eq!((p.counts().removed_files, p.counts().unticked), (0, 4));
 }

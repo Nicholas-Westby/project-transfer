@@ -173,8 +173,9 @@ fn the_preview_names_every_project_and_confirms_them_all_at_once() {
     h.get_by_label_contains("Sync chose to pull: 3 files have newer changes");
     h.get_by_label_contains("Permission denied");
     h.get_by_label("Left out");
-    // garden-planner's 320 changes and seed-catalog's 3; removals go red.
-    h.get_by_label("Sync 323 file changes with Desktop Swift Heron")
+    // garden-planner's 319 ticked changes and seed-catalog's 3; removals
+    // go red.
+    h.get_by_label("Sync 322 file changes with Desktop Swift Heron")
         .click();
     h.run();
     assert_eq!(fake.actions(), vec![Action::Execute]);

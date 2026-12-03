@@ -224,6 +224,9 @@ async fn a_push_lands_in_the_same_named_project_made_there() {
         .await;
     let theirs_dir = b.dev().join("garden-planner");
     write(&theirs_dir, "beds.txt", "older");
+    // Older by its time too: without a last transfer to go by, a copy
+    // newer there would be left as it is.
+    set_mtime(&theirs_dir.join("beds.txt"), 1_000_000);
     let theirs = b
         .add_project("garden planner", &[("garden-planner", &theirs_dir)])
         .await;

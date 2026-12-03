@@ -8,7 +8,7 @@ use super::preview_view::{self, Lists, Picked, count, small_ticks};
 use super::theme::Palette;
 use super::transfer_sheet::done_row;
 use super::widgets::{self, plural};
-use crate::core::{Batch, BatchItem, ItemState};
+use crate::core::{Action, Batch, BatchItem, ItemState};
 use crate::model::{Direction, TransferKind};
 use crate::transfer::{Counts, Preview};
 use crate::viewer::FileAsk;
@@ -20,6 +20,8 @@ pub(super) enum Pick {
     Open(FileAsk),
     /// The ignore dialog to open, over every project.
     Ignore(Box<Draft>),
+    /// A line ticked or unticked, as the core is asked for it.
+    Tick(Action),
 }
 
 impl Pick {
@@ -32,6 +34,11 @@ impl Pick {
                 copies,
             } => Pick::Open(FileAsk::new(p, folder, &rel, copies)),
             Picked::Ignore(d) => Pick::Ignore(d),
+            Picked::Tick {
+                folder,
+                rel,
+                ticked,
+            } => Pick::Tick(Picked::tick(p, folder, rel, ticked)),
         }
     }
 }
@@ -62,18 +69,34 @@ pub(super) fn show(ui: &mut Ui, b: &Batch, peer: &str) -> (Option<bool>, Option<
         return (done_row(ui).then_some(true), picked);
     }
     ui.add_space(4.0);
-    widgets::small_muted(ui, "Click a file to see both copies.");
+    widgets::small_muted(
+        ui,
+        "Untick a line to leave it as it is this time. Click a file to see both copies.",
+    );
     let removes = runs.iter().any(|p| p.counts().removed_files > 0);
     let changes: u64 = runs.iter().map(|p| file_count(p)).sum();
-    let label = confirm_label(b.kind, changes, peer);
-    (dialogs::button_row(ui, &label, removes, true), picked)
+    // A project with every line unticked is left out when the batch runs.
+    let any = runs.iter().any(|p| p.does_something());
+    if !any {
+        let what = match b.kind {
+            TransferKind::Push => "push",
+            TransferKind::Pull => "pull",
+            TransferKind::Sync => "sync",
+        };
+        let note = format!("Every line is unticked, so there is nothing to {what}.");
+        ui.label(RichText::new(note).color(Palette::of(ui.ctx()).changed));
+    }
+    let descriptions = runs.iter().any(|p| p.description);
+    let label = confirm_label(b.kind, changes, descriptions, peer);
+    (dialogs::button_row(ui, &label, removes, any), picked)
 }
 
 /// "Push 3 projects to Desktop Swift Heron", or "Push 2 of 3 projects…"
 /// when some won't run, so the count matches the one shown while running.
 pub fn title(b: &Batch, peer: &str) -> String {
     let all = b.items.len() as u64;
-    let n = match b.to_run().count() as u64 {
+    let runs = b.to_run().filter(|(_, p)| p.does_something());
+    let n = match runs.count() as u64 {
         runs if runs == 0 || runs == all => plural(all, "project", "projects"),
         runs => format!("{runs} of {all} projects"),
     };
@@ -84,10 +107,10 @@ pub fn title(b: &Batch, peer: &str) -> String {
     }
 }
 
-pub fn confirm_label(kind: TransferKind, changes: u64, peer: &str) -> String {
+pub fn confirm_label(kind: TransferKind, changes: u64, descriptions: bool, peer: &str) -> String {
     // Only descriptions differ; the transfers still carry them.
     let what = match changes {
-        0 => "the descriptions".to_string(),
+        0 if descriptions => "the descriptions".to_string(),
         n => plural(n, "file change", "file changes"),
     };
     match kind {
@@ -128,6 +151,7 @@ fn totals(ui: &mut Ui, runs: &[&Preview]) -> Option<Pick> {
         c.changed += x.changed;
         c.timestamp_only += x.timestamp_only;
         c.removed_files += x.removed_files;
+        c.unticked += x.unticked;
     }
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 20.0;
@@ -135,6 +159,9 @@ fn totals(ui: &mut Ui, runs: &[&Preview]) -> Option<Pick> {
         count(ui, c.changed, "changed", pal.changed);
         count(ui, c.timestamp_only, "timestamp only", pal.muted());
         count(ui, c.removed_files, "removed", pal.removed);
+        if c.unticked > 0 {
+            count(ui, c.unticked, "unticked", pal.muted());
+        }
         // A batch sends everything for every project, or for none.
         let first = runs[0];
         preview_view::ignore_files(ui, first.request.send_everything).map(|d| Pick::of(d, first))
@@ -190,7 +217,7 @@ fn project(ui: &mut Ui, item: &BatchItem, kind: TransferKind, peer: &str) -> Opt
                     // removals and rewrites are; closed, a batch stays short.
                     let c = p.counts();
                     CollapsingHeader::new(RichText::new("Changes").color(pal.ink))
-                        .default_open(c.removed_files > 0 || c.dest_newer > 0)
+                        .default_open(c.removed_files > 0 || c.dest_newer > 0 || c.unticked > 0)
                         .show(ui, |ui| {
                             preview_view::folder_lines(ui, p);
                             ui.add_space(4.0);
@@ -223,6 +250,7 @@ fn changes(ui: &mut Ui, p: &Preview) {
         (c.changed, "changed", pal.changed),
         (c.timestamp_only, "timestamp only", pal.muted()),
         (c.removed_files, "removed", pal.removed),
+        (c.unticked, "unticked", pal.muted()),
     ] {
         if n > 0 {
             ui.label(RichText::new(format!("{n} {what}")).color(color));

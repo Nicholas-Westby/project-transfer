@@ -1,5 +1,6 @@
 //! Building the preview: scan both sides, compare, hash only what is unclear.
 
+use super::baseline::KeptBy;
 use super::preview::{Preview, TransferRequest};
 use super::projects::{check_names_for, default_path};
 use super::scans::{Ask, Ctx, Scans, Sides};
@@ -114,11 +115,16 @@ pub(super) async fn prepare_with(
             let ask = Request::ProjectInfo {
                 project: req.project,
             };
-            let theirs = match ctx.conn.request(&ask).await? {
-                Response::ProjectInfo(info) => info.map(|i| i.description).unwrap_or_default(),
+            let info = match ctx.conn.request(&ask).await? {
+                Response::ProjectInfo(info) => info,
                 other => return Err(unexpected(ctx.conn, "the project request", other)),
             };
-            description = p.description.replaces(&theirs);
+            let with_you = info.as_ref().is_some_and(|i| i.last_with_you);
+            let kept_by = KeptBy::find(shared, Some(&p), req.peer, with_you).await;
+            ctx.want_baseline = matches!(kept_by, KeptBy::There);
+            description = p
+                .description
+                .replaces(&info.map(|i| i.description).unwrap_or_default());
             let multi = p.folders.len() > 1;
             let home = shared.home.as_deref();
             for f in &p.folders {
@@ -148,6 +154,7 @@ pub(super) async fn prepare_with(
                 }
                 let mine = ctx.local_scan(root.clone(), remote.os).await?;
                 let side = Sides {
+                    before: kept_by.folder(f.id, &remote),
                     folder: f.id,
                     name: f.name.clone(),
                     src: (mine, root.display().to_string()),
@@ -177,6 +184,8 @@ pub(super) async fn prepare_with(
             check_names_for(&names, Os::current(), "This computer")?;
             let mine = local.as_ref().map(|p| p.description.clone());
             description = info.description.replaces(&mine.unwrap_or_default());
+            let kept_by = KeptBy::find(shared, local.as_ref(), req.peer, info.last_with_you).await;
+            ctx.want_baseline = matches!(kept_by, KeptBy::There);
             let multi = info.folders.len() > 1;
             for rf in &info.folders {
                 let ask = Ask {
@@ -226,6 +235,7 @@ pub(super) async fn prepare_with(
                         .push(unclaimed(&dest.display().to_string(), &settings.name));
                 }
                 let side = Sides {
+                    before: kept_by.folder(rf.id, &remote),
                     folder: rf.id,
                     name: known.map_or(rf.name.clone(), |f| f.name.clone()),
                     src: (remote.manifest, remote.path),

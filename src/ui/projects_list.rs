@@ -4,12 +4,13 @@
 use super::App;
 use super::selection::{self, Selection};
 use super::theme::{CONTROL_RADIUS, Palette, semibold};
+use super::tick_mark;
 use super::widgets;
 use crate::core::UiState;
 use crate::model::{Os, ProjectId};
 use egui::{
     Align, Button, CornerRadius, FontId, Frame, Layout, Margin, Panel, RichText, ScrollArea, Sense,
-    Stroke, Ui, Vec2, WidgetInfo, WidgetType,
+    Ui, Vec2, WidgetInfo, WidgetType,
 };
 
 impl App {
@@ -204,30 +205,12 @@ fn tick_button(ui: &mut Ui, name: &str, ticked: bool) -> egui::Response {
         .atom_ui(ui)
     });
     if let Some(rect) = laid.rect(mark) {
-        tick_box(ui, rect, ticked);
+        tick_mark::draw(ui, rect, 14.0, ticked, pal.route, pal.muted());
     }
     let r = laid.response;
     let name = name.to_string();
     r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, ticked, &name));
     r
-}
-
-/// The box of a row that can be ticked, drawn centred in `rect`: filled
-/// with a check mark while ticked, an outline while not.
-fn tick_box(ui: &Ui, rect: egui::Rect, ticked: bool) {
-    let pal = Palette::of(ui.ctx());
-    let r = egui::Rect::from_center_size(rect.center(), Vec2::splat(14.0));
-    let p = ui.painter();
-    let corner = CornerRadius::same(3);
-    if !ticked {
-        let stroke = Stroke::new(1.2, pal.muted());
-        p.rect_stroke(r, corner, stroke, egui::StrokeKind::Inside);
-        return;
-    }
-    p.rect_filled(r, corner, pal.route);
-    let at = |x: f32, y: f32| r.min + Vec2::new(x, y);
-    let mark = vec![at(3.5, 7.3), at(6.0, 9.8), at(10.6, 4.4)];
-    p.add(egui::Shape::line(mark, Stroke::new(1.8, pal.on_fill())));
 }
 
 /// A project's row: clicked to show the project, dragged to move it.

@@ -2,8 +2,9 @@
 
 mod ui_support;
 
+use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::{Action, TransferState};
 use project_transfer::net::FilePart;
 use project_transfer::ui::App;
@@ -96,9 +97,17 @@ fn more_lines_add_no_keyboard_stops() {
     assert_eq!(focus_stops(&mut a), focus_stops(&mut b));
 }
 
-/// The sample preview with README.md open in the viewer.
-fn viewing() -> (Arc<FakeBackend>, Harness<'static, App>) {
+/// The sample preview with README.md open in the viewer, its line ticked
+/// or, as the preview leaves a file newer there, unticked.
+fn viewing(ticked: bool) -> (Arc<FakeBackend>, Harness<'static, App>) {
     let (fake, mut h) = preview();
+    fake.update(|s| {
+        if let TransferState::Ready(p) = &mut s.transfer
+            && ticked
+        {
+            p.folders[0].unticked.clear();
+        }
+    });
     let fetched = |text: &str| {
         Some(Ok(FilePart {
             size: text.len() as u64,
@@ -120,7 +129,7 @@ fn viewing() -> (Arc<FakeBackend>, Harness<'static, App>) {
 
 #[test]
 fn the_viewer_shows_over_the_preview_and_close_closes_it() {
-    let (fake, mut h) = viewing();
+    let (fake, mut h) = viewing(true);
     // The folders table behind the sheet heads its column the same way.
     assert_eq!(h.get_all_by_label("On Desktop Swift Heron").count(), 2);
     h.get_by_label("Replaced");
@@ -133,8 +142,28 @@ fn the_viewer_shows_over_the_preview_and_close_closes_it() {
 
 #[test]
 fn escape_closes_the_viewer_and_leaves_the_preview_open() {
-    let (fake, mut h) = viewing();
+    let (fake, mut h) = viewing(true);
     h.key_press(egui::Key::Escape);
     h.run();
     assert_eq!(fake.actions(), vec![Action::CloseFile]);
+}
+
+#[test]
+fn an_unticked_file_says_it_stays_as_it_is_and_its_box_ticks_it() {
+    let (fake, mut h) = viewing(false);
+    h.get_by_label("Not sent");
+    h.get_by_label("Stays as it is");
+    h.get_by_label("It is unticked, so the push leaves the copy on Desktop Swift Heron as it is.");
+    let include = "Include this file in the push";
+    let r#box = h.get_by_role_and_label(Role::CheckBox, include);
+    assert_eq!(r#box.accesskit_node().toggled(), Some(Toggled::False));
+    r#box.click();
+    h.run();
+    let want = Action::Tick {
+        project: id(10),
+        folder: id(20),
+        rel: "README.md".into(),
+        ticked: true,
+    };
+    assert_eq!(fake.actions(), vec![want]);
 }

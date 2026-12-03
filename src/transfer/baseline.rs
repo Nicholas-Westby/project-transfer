@@ -4,11 +4,12 @@
 //! file's time can't tell that: copying or unpacking a file keeps its old
 //! time, and the two computers' clocks need not agree.
 
-use super::preview::FolderPreview;
+use super::preview::{FolderPreview, under_any};
 use crate::ignore_rules::{IgnoreSpec, Matcher};
 use crate::manifest::{Change, Kind, Manifest};
-use crate::model::{FolderId, InstanceId, ProjectId};
+use crate::model::{FolderId, InstanceId, Project, ProjectId};
 use crate::net::Shared;
+use crate::protocol::FolderScan;
 use std::collections::{HashMap, HashSet};
 use tracing::warn;
 
@@ -20,7 +21,13 @@ pub struct Baseline(HashSet<u64>);
 impl Baseline {
     /// Whether both computers held `rel` at this size and time.
     pub fn holds(&self, rel: &str, size: u64, mtime_ms: i64) -> bool {
-        self.0.contains(&fingerprint(rel, size, mtime_ms))
+        self.fingerprint_of(rel, size, mtime_ms).is_some()
+    }
+
+    /// The file's fingerprint, if both computers held it.
+    pub fn fingerprint_of(&self, rel: &str, size: u64, mtime_ms: i64) -> Option<u64> {
+        let fp = fingerprint(rel, size, mtime_ms);
+        self.0.contains(&fp).then_some(fp)
     }
 }
 
@@ -45,33 +52,33 @@ pub fn fingerprint(rel: &str, size: u64, mtime_ms: i64) -> u64 {
     u64::from_le_bytes(first)
 }
 
-/// The fingerprints of the files a transfer from `src` leaves alike on
-/// both computers, unless writing one fails. Not among them: the files the
-/// usual ignore list leaves out, which only "Send everything" moves and a
-/// sync never counts, and the names the destination can't hold.
-pub(super) fn expected(
-    src: &Manifest,
-    spec: &IgnoreSpec,
-    skipped: &[(String, String)],
-) -> anyhow::Result<Vec<u64>> {
-    let usual = spec
-        .send_everything
+/// With "Send everything", the usual ignore list: what it leaves out never
+/// travels otherwise, so no baseline holds it.
+pub(super) fn usual(spec: &IgnoreSpec) -> anyhow::Result<Option<Matcher>> {
+    spec.send_everything
         .then(|| {
             Matcher::new(&IgnoreSpec {
                 send_everything: false,
                 ..spec.clone()
             })
         })
-        .transpose()?;
+        .transpose()
+}
+
+/// The fingerprints of the files a transfer from `src` leaves alike on
+/// both computers, unless writing one fails. Not among them: the files
+/// `usual` leaves out, which only "Send everything" moves and a sync never
+/// counts, and the names the destination can't hold.
+pub(super) fn expected(
+    src: &Manifest,
+    usual: Option<&Matcher>,
+    skipped: &[(String, String)],
+) -> Vec<u64> {
     let skipped: HashSet<&str> = skipped.iter().map(|(rel, _)| rel.as_str()).collect();
     let mut seen = HashMap::new();
-    let mut usual_keeps = |rel: &str| {
-        usual
-            .as_ref()
-            .is_none_or(|u| !u.leaves_out_with(rel, false, &mut seen))
-    };
-    Ok(src
-        .entries
+    let mut usual_keeps =
+        |rel: &str| usual.is_none_or(|u| !u.leaves_out_with(rel, false, &mut seen));
+    src.entries
         .iter()
         .filter_map(|e| match e.kind {
             Kind::File { size, mtime_ms, .. }
@@ -81,15 +88,18 @@ pub(super) fn expected(
             }
             _ => None,
         })
-        .collect())
+        .collect()
 }
 
-/// `f.baseline` without the files `failed` names, which may now differ
-/// between the two computers.
+/// `f.baseline` as the transfer leaves it. The files of a change that was
+/// unticked or `failed` may now differ between the two computers: each loses
+/// its new fingerprint and keeps what both held before, if anything, so
+/// the next transfer still sees which side changed it.
 pub(super) fn settled(f: &FolderPreview, failed: &HashSet<&str>) -> Vec<u64> {
-    if failed.is_empty() {
+    if failed.is_empty() && f.unticked.is_empty() {
         return f.baseline.to_vec();
     }
+    let left = |rel: &str| f.is_unticked(rel) || under_any(rel, |p| failed.contains(p));
     let gone: HashSet<u64> = f
         .plan
         .changes
@@ -101,17 +111,62 @@ pub(super) fn settled(f: &FolderPreview, failed: &HashSet<&str>) -> Vec<u64> {
             | Change::TimestampOnly(e) => Some(e),
             Change::RemoveFile(_) | Change::RemoveDir { .. } => None,
         })
-        .filter(|e| failed.contains(e.rel.as_str()))
+        .filter(|e| left(&e.rel))
         .filter_map(|e| match e.kind {
             Kind::File { size, mtime_ms, .. } => Some(fingerprint(&e.rel, size, mtime_ms)),
             _ => None,
         })
         .collect();
+    let kept = f.before.iter().filter(|(rel, _)| left(rel));
     f.baseline
         .iter()
         .copied()
         .filter(|fp| !gone.contains(fp))
+        .chain(kept.map(|(_, fp)| *fp))
         .collect()
+}
+
+/// Which computer keeps what both held when their last transfer ended.
+pub(super) enum KeptBy {
+    /// This one, which started it: each folder's baseline.
+    Here(HashMap<FolderId, Vec<u64>>),
+    /// The other one, which sends it with each folder's scan.
+    There,
+    /// Neither, or the project moved with another computer since.
+    Nobody,
+}
+
+impl KeptBy {
+    /// Who keeps the record of the last transfer of `local` with `peer`,
+    /// as long as neither moved the project with another computer since:
+    /// `with_you` is the other computer's word on that. The computer that
+    /// started the transfer keeps it.
+    pub(super) async fn find(
+        shared: &Shared,
+        local: Option<&Project>,
+        peer: InstanceId,
+        with_you: bool,
+    ) -> KeptBy {
+        let last = local
+            .and_then(|p| Some((p.id, p.last_transfer.as_ref()?)))
+            .filter(|(_, t)| t.peer == peer && with_you);
+        match last {
+            Some((id, t)) if !t.by_peer => {
+                KeptBy::Here(stored(shared, id, peer).await.unwrap_or_default())
+            }
+            Some(_) => KeptBy::There,
+            None => KeptBy::Nobody,
+        }
+    }
+
+    /// One folder's record, given its scan on the other computer.
+    pub(super) fn folder(&self, id: FolderId, scan: &FolderScan) -> Option<Baseline> {
+        match self {
+            KeptBy::Here(folders) => folders.get(&id).map(|b| b.iter().copied().collect()),
+            KeptBy::There => scan.baseline.as_ref().map(|b| b.iter().copied().collect()),
+            KeptBy::Nobody => None,
+        }
+    }
 }
 
 /// Each folder's baseline from this computer's last transfer of `project`,

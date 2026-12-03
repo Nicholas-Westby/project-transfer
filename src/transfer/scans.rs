@@ -2,7 +2,8 @@
 //! the hashes of files whose times differ. A sync reads them first, so its
 //! preview takes them from here instead of reading them again.
 
-use super::baseline;
+use super::baseline::{self, Baseline};
+use super::newer;
 use super::prepare::unexpected;
 use super::preview::{FolderPreview, LeftOut, Replaced};
 use super::replaced::replaced_folders;
@@ -66,6 +67,8 @@ pub(super) struct Sides {
     pub(super) dest_exists: bool,
     pub(super) src_os: Os,
     pub(super) dest_os: Os,
+    /// What both held after their last transfer, if either kept it.
+    pub(super) before: Option<Baseline>,
 }
 
 impl Ctx<'_> {
@@ -228,7 +231,14 @@ impl Ctx<'_> {
         let mut replaced = replaced_folders(&held.plan, dst);
         replaced.extend(held.replaced);
         self.warnings.extend(replaced.iter().map(Replaced::warning));
-        let baseline = baseline::expected(src, &self.spec, &held.skipped)?;
+        let usual = baseline::usual(&self.spec)?;
+        let baseline = baseline::expected(src, usual.as_ref(), &held.skipped);
+        let read = newer::Read {
+            dst,
+            both: s.before.as_ref(),
+            usual: usual.as_ref(),
+        };
+        let found = newer::find(&held.plan, &read);
         Ok(FolderPreview {
             folder: s.folder,
             name: s.name,
@@ -241,6 +251,9 @@ impl Ctx<'_> {
             replaced,
             leftovers,
             baseline: baseline.into(),
+            unticked: found.newer.clone(),
+            newer: found.newer,
+            before: found.before.into(),
         })
     }
 }

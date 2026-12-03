@@ -90,8 +90,8 @@ fn dialog_for_a_drawing() -> (Arc<FakeBackend>, Harness<'static, App>) {
 fn each_choice_says_what_it_leaves_out_before_it_is_added() {
     let (fake, mut h) = dialog_for_a_drawing();
     h.get_by_label("Ignore files");
-    // The path the choices are about, as patterns see it.
-    h.get_by_label("exports/2026/plot-01.svg");
+    // The path the choices are about, as patterns see it, besides its line.
+    assert_eq!(h.get_all_by_label("exports/2026/plot-01.svg").count(), 2);
     h.get_by_label("Leaves out 1 file of this transfer:");
     h.get_by_label("Everything in exports").click();
     h.run();
@@ -129,7 +129,7 @@ fn a_typed_pattern_shows_what_it_leaves_out_or_that_nothing_matches() {
     h.key_press(egui::Key::Escape);
     h.run();
     assert!(h.state().view.ignore.is_none());
-    h.get_by_label("Push 320 file changes to Desktop Swift Heron");
+    h.get_by_label("Push 319 file changes to Desktop Swift Heron");
     assert!(fake.actions().is_empty(), "{:?}", fake.actions());
 }
 

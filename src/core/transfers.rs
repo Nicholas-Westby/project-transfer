@@ -6,8 +6,8 @@
 
 use super::progress;
 use super::state::TransferState;
-use super::transfer_slot::Asked;
 pub(super) use super::transfer_slot::Slot;
+use super::transfer_slot::{Asked, Choice};
 use super::transfer_words::{done_sentence, verb};
 use super::{BatchStep, Core, lock};
 use crate::model::{Direction, LastStarted, TransferKind};
@@ -41,7 +41,7 @@ impl Core {
         let generation = {
             let mut slot = lock(&self.transfer);
             let g = slot.reset();
-            slot.asked = Some(Asked::One(req.clone(), sync));
+            slot.ask(Asked::One(req.clone(), sync));
             self.stop_viewer();
             self.ui.update(|s| {
                 s.transfer = TransferState::Preparing;
@@ -76,7 +76,8 @@ impl Core {
                 return;
             }
             match result {
-                Ok((conn, preview)) => {
+                Ok((conn, mut preview)) => {
+                    slot.apply_choices(&mut preview);
                     let shown = preview.clone();
                     slot.offer(generation, conn, preview);
                     core.ui.update(|s| s.transfer = TransferState::Ready(shown));
@@ -229,11 +230,26 @@ impl Core {
             return;
         }
         let mut slot = lock(&self.transfer);
-        slot.reset();
+        slot.close();
         self.stop_viewer();
         self.ui.update(|s| {
             s.transfer = TransferState::Idle;
             s.file_view = None;
+        });
+    }
+
+    /// Unticks a line of the open preview, or ticks it again.
+    pub(super) fn choose(&self, c: Choice) {
+        let mut slot = lock(&self.transfer);
+        slot.choose(c.clone());
+        self.ui.update(|s| match &mut s.transfer {
+            TransferState::Ready(p) => c.apply(p),
+            TransferState::Batch(b) if b.step == BatchStep::Ready => {
+                for p in b.items.iter_mut().filter_map(|i| i.preview.as_mut()) {
+                    c.apply(std::sync::Arc::make_mut(p));
+                }
+            }
+            _ => {}
         });
     }
 }

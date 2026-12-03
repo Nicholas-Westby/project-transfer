@@ -4,8 +4,10 @@
 mod support;
 
 use project_transfer::manifest::Change;
+use project_transfer::model::Direction;
 use project_transfer::transfer::Preview;
 use std::path::Path;
+use support::ticks::{tick_all, transfer_with};
 use support::*;
 
 fn removals(p: &Preview) -> Vec<Change> {
@@ -42,7 +44,12 @@ async fn a_push_counts_the_ignored_files_a_removed_folder_takes() {
     push(&a, &b, p.id, false).await;
     let dest = b.dev().join("app");
     only_here(&dest);
-    let (preview, _) = push(&a, &b, p.id, false).await;
+    // Made there since the last transfer: left as it is unless ticked.
+    let tick = |p: &mut Preview| {
+        assert!(p.folders[0].is_unticked("old"));
+        tick_all(p);
+    };
+    let (preview, _) = transfer_with(&a, &b, p.id, Direction::Push, tick).await;
     assert_eq!(removals(&preview), [old_folder("old", 1, 3)]);
     assert_eq!(preview.counts().removed_files, 4);
     assert!(!dest.join("old").exists());
@@ -57,7 +64,7 @@ async fn a_pull_counts_the_ignored_files_a_removed_folder_takes() {
     pull(&a, &b, p.id).await;
     let mine = a.dev().join("app");
     only_here(&mine);
-    let (preview, _) = pull(&a, &b, p.id).await;
+    let (preview, _) = transfer_with(&a, &b, p.id, Direction::Pull, tick_all).await;
     assert_eq!(removals(&preview), [old_folder("old", 1, 3)]);
     assert!(!mine.join("old").exists());
 }

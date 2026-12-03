@@ -48,8 +48,10 @@ async fn the_side_with_more_newer_changes_wins() {
     assert_eq!((choice.tally.here, choice.tally.there), (2, 1));
     assert_eq!(preview.request.direction, Direction::Push);
     let c = preview.counts();
-    // The push writes all three; c.txt is newer on B.
-    assert_eq!((c.changed, c.dest_newer), (3, 1));
+    // B changed c.txt since the last transfer, so the push leaves it as it
+    // is unless it is ticked.
+    assert_eq!((c.changed, c.dest_newer, c.unticked), (2, 0, 1));
+    assert!(preview.folders[0].is_unticked("c.txt"));
 
     write(&there, "d.txt", "new there");
     set_mtime(&there.join("d.txt"), at + 180_000);

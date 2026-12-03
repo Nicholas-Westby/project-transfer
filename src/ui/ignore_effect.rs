@@ -50,6 +50,8 @@ pub fn left_out(p: &Preview, m: &Matcher) -> Effect {
         f.plan.changes.retain(|_| gone.next() == Some(true));
         f.skipped.clear();
         f.left_in_place.clear();
+        // A pattern leaves a path out of every transfer, unticked or not.
+        f.unticked.clear();
     }
     out.left_out.clear();
     out.warnings.clear();

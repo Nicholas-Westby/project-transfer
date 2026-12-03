@@ -78,6 +78,12 @@ builds with the newest. A copy you run from the source folder with
   preview shows them all before anything moves.
 - Click a file in a transfer's preview to see it next to the other
   computer's copy.
+- Untick a line in a transfer's preview to leave that file or folder as it
+  is this time, such as a note you are still editing on the other computer.
+  Lines that would replace or remove something newer on the receiving
+  computer start unticked. Newer means only that copy changed since the last
+  transfer between the two computers or, when that doesn't settle it, that
+  it was saved later.
 - To put a folder somewhere else on the other computer, use the folder's
   **…** menu.
 - **Add command** saves a command, such as `make deps`, to run in the project

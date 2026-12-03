@@ -41,7 +41,7 @@ pub use state::{
     ACTIVITY_CAP, ActivityKind, ActivityLine, CommandRun, OUTPUT_CAP, OutgoingPairView, OutputLine,
     PairPromptView, PairState, PeerView, PromptState, RunStatus, TransferState, UiState,
 };
-pub use transfer_words::name_list;
+pub use transfer_words::{left_unticked, name_list};
 pub use update::{UpdateState, UpdateStep};
 
 use crate::commands::Running;

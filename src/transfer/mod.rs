@@ -11,6 +11,7 @@ pub mod home;
 pub mod ignored;
 mod leftovers;
 pub mod link;
+mod newer;
 mod op;
 mod paths;
 mod prepare;
@@ -61,4 +62,6 @@ pub struct Summary {
     pub took_ms: u64,
     /// (rel, reason) for entries that could not be applied.
     pub failures: Vec<(String, String)>,
+    /// Files left as they were because their line was unticked.
+    pub unticked: u64,
 }

@@ -51,6 +51,28 @@ pub struct Manifest {
     pub leftovers: Vec<PathBuf>,
 }
 
+impl Change {
+    /// The path the change is about: what it writes or removes.
+    pub fn rel(&self) -> &str {
+        match self {
+            Change::Add(e) | Change::TimestampOnly(e) => &e.rel,
+            Change::Update { entry, .. } | Change::Replace { entry } => &entry.rel,
+            Change::RemoveFile(rel) | Change::RemoveDir { rel, .. } => rel,
+        }
+    }
+
+    /// Whether that path is a folder once the change is made, or was one
+    /// for a removal.
+    pub fn is_dir(&self) -> bool {
+        match self {
+            Change::Add(e) | Change::TimestampOnly(e) => e.kind == Kind::Dir,
+            Change::Update { entry, .. } | Change::Replace { entry } => entry.kind == Kind::Dir,
+            Change::RemoveFile(_) => false,
+            Change::RemoveDir { .. } => true,
+        }
+    }
+}
+
 mod compare;
 mod scan;
 mod spelling;

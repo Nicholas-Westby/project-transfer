@@ -44,6 +44,7 @@ fn folder(name: &str, changes: Vec<Change>, replaced: Vec<Replaced>) -> FolderPr
         replaced,
         leftovers: vec![],
         baseline: Default::default(),
+        ..Default::default()
     }
 }
 

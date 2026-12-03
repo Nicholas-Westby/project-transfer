@@ -285,6 +285,10 @@ pub fn sample_preview(s: &UiState) -> Preview {
         replaced: vec![],
         leftovers: vec![],
         baseline: Default::default(),
+        // As a preview leaves it: newer there, so unticked.
+        newer: ["README.md".to_string()].into(),
+        unticked: ["README.md".to_string()].into(),
+        ..Default::default()
     };
     let data = FolderPreview {
         folder: id(21),
@@ -301,6 +305,7 @@ pub fn sample_preview(s: &UiState) -> Preview {
         replaced: vec![],
         leftovers: vec![],
         baseline: Default::default(),
+        ..Default::default()
     };
     Preview {
         request: TransferRequest {

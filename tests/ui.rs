@@ -95,22 +95,24 @@ fn the_preview_shows_counts_and_names_the_push() {
     let fake = FakeBackend::seeded();
     fake.update(|s| s.transfer = TransferState::Ready(sample_preview(s)));
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("Push 320 file changes to Desktop Swift Heron");
+    h.get_by_label("Push 319 file changes to Desktop Swift Heron");
     // One unit everywhere: the counts row, the list headers and the button count files.
     h.get_by_label("4 added");
     h.get_by_label("Removed (313 files)");
-    h.get_by_label("Changed (2 files)");
+    // README.md is newer there, so it starts unticked.
+    h.get_by_label("Changed (1 file, 1 unticked)");
     h.get_by_label("Skipped (1 file)");
     h.get_by_label_contains("1 file can't be copied to Desktop Swift Heron");
     assert!(
         h.query_by_label_contains("reserved name on Windows, so")
             .is_none()
     );
-    h.get_by_label("2 changed");
+    h.get_by_label("1 changed");
     h.get_by_label("1 timestamp only");
     h.get_by_label("313 removed");
+    h.get_by_label("1 unticked");
     h.get_by_label_contains("Remove folder old-sketches (312 files, 280 of them ignored)");
-    h.get_by_label("Push 320 file changes to Desktop Swift Heron")
+    h.get_by_label("Push 319 file changes to Desktop Swift Heron")
         .click();
     h.run();
     assert_eq!(fake.actions(), vec![Action::Execute]);

@@ -3,6 +3,8 @@
 use super::sync_count::SyncChoice;
 use crate::manifest::{Change, Plan};
 use crate::model::{Direction, FolderId, InstanceId, ProjectId};
+use std::collections::BTreeSet;
+use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TransferRequest {
@@ -37,7 +39,7 @@ pub struct LeftOut {
     pub reason: String,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct FolderPreview {
     pub folder: FolderId,
     pub name: String,
@@ -61,7 +63,54 @@ pub struct FolderPreview {
     /// file fails, for the next sync to compare with: see `baseline`. Shared,
     /// as the window copies the preview every frame and this grows with
     /// the folder.
-    pub baseline: std::sync::Arc<[u64]>,
+    pub baseline: Arc<[u64]>,
+    /// Paths this transfer leaves as they are, with everything under them:
+    /// the lines unticked in the preview. Starts as `newer`.
+    pub unticked: BTreeSet<String>,
+    /// Paths whose change would overwrite or remove what the receiving
+    /// computer changed since the last transfer, or has newer: see `newer`.
+    pub newer: BTreeSet<String>,
+    /// Each file a change touches, on either computer, as both held it
+    /// after their last transfer: (path, fingerprint). A file left as it
+    /// was keeps its fingerprint in the next baseline.
+    pub before: Arc<[(String, u64)]>,
+}
+
+impl FolderPreview {
+    /// Whether this transfer leaves `rel` as it is: its line, or the line
+    /// of a folder above it, is unticked.
+    pub fn is_unticked(&self, rel: &str) -> bool {
+        !self.unticked.is_empty() && under_any(rel, |p| self.unticked.contains(p))
+    }
+
+    /// The changes this transfer makes.
+    pub fn chosen(&self) -> impl Iterator<Item = &Change> {
+        self.plan
+            .changes
+            .iter()
+            .filter(|c| !self.is_unticked(c.rel()))
+    }
+
+    /// The path of the change that writes what takes `r`'s place: the same
+    /// path, or on a disk that ignores case, one differing only by case.
+    pub fn writer_of(&self, r: &Replaced) -> Option<&str> {
+        let writes = |c: &&Change| matches!(c, Change::Add(_) | Change::Replace { .. });
+        let mut writers = self.plan.changes.iter().filter(writes).map(Change::rel);
+        let lower = r.rel.to_lowercase();
+        let exact = writers.clone().find(|w| *w == r.rel);
+        exact.or_else(|| writers.find(|w| w.to_lowercase() == lower))
+    }
+
+    /// Whether this transfer leaves `r` as it is, as the line of what
+    /// would take its place is unticked.
+    pub fn keeps(&self, r: &Replaced) -> bool {
+        self.writer_of(r).is_some_and(|w| self.is_unticked(w))
+    }
+}
+
+/// Whether `rel` or a folder above it is one `hit` picks.
+pub(crate) fn under_any(rel: &str, hit: impl Fn(&str) -> bool) -> bool {
+    hit(rel) || rel.match_indices('/').any(|(i, _)| hit(&rel[..i]))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -103,31 +152,53 @@ pub struct Counts {
     pub timestamp_only: u64,
     /// Files that will be deleted, including those inside removed folders.
     pub removed_files: u64,
+    /// Changes this transfer makes although what they replace or remove
+    /// is newer on the receiving computer (`FolderPreview::newer`).
     pub dest_newer: u64,
+    /// Files the transfer leaves as they are, as the line about them is
+    /// unticked; an unticked folder counts the files inside it.
+    pub unticked: u64,
 }
 
 impl Preview {
+    /// What the transfer does, file by file, apart from unticked lines.
     pub fn counts(&self) -> Counts {
+        self.tally(true)
+    }
+
+    /// What it would do with every line ticked.
+    pub fn counts_all_ticked(&self) -> Counts {
+        self.tally(false)
+    }
+
+    fn tally(&self, with_ticks: bool) -> Counts {
         let mut c = Counts::default();
-        for change in self.folders.iter().flat_map(|f| &f.plan.changes) {
-            match change {
-                Change::Add(_) => c.added += 1,
-                Change::Update { dest_newer, .. } => {
-                    c.changed += 1;
-                    c.dest_newer += u64::from(*dest_newer);
+        for f in &self.folders {
+            for change in &f.plan.changes {
+                let files = match change {
+                    Change::RemoveDir { files, ignored, .. } => files + ignored,
+                    _ => 1,
+                };
+                if with_ticks && f.is_unticked(change.rel()) {
+                    c.unticked += files;
+                    continue;
                 }
-                Change::Replace { .. } => c.changed += 1,
-                Change::TimestampOnly(_) => c.timestamp_only += 1,
-                Change::RemoveFile(_) => c.removed_files += 1,
-                Change::RemoveDir { files, ignored, .. } => c.removed_files += files + ignored,
+                match change {
+                    Change::Add(_) => c.added += 1,
+                    Change::Update { .. } | Change::Replace { .. } => c.changed += 1,
+                    Change::TimestampOnly(_) => c.timestamp_only += 1,
+                    Change::RemoveFile(_) | Change::RemoveDir { .. } => c.removed_files += files,
+                }
+                c.dest_newer += u64::from(f.newer.contains(change.rel()));
+            }
+            for r in &f.replaced {
+                if with_ticks && f.keeps(r) {
+                    c.unticked += r.files;
+                } else {
+                    c.removed_files += r.files;
+                }
             }
         }
-        c.removed_files += self
-            .folders
-            .iter()
-            .flat_map(|f| &f.replaced)
-            .map(|r| r.files)
-            .sum::<u64>();
         c
     }
 
@@ -138,6 +209,17 @@ impl Preview {
 
     pub fn files_match(&self) -> bool {
         self.folders.iter().all(|f| f.plan.changes.is_empty())
+    }
+
+    /// Whether running it changes anything: a ticked change, or the
+    /// description.
+    pub fn does_something(&self) -> bool {
+        self.description || self.folders.iter().any(|f| f.chosen().next().is_some())
+    }
+
+    /// Files differ, but every change is unticked.
+    pub fn all_unticked(&self) -> bool {
+        !self.files_match() && self.folders.iter().all(|f| f.chosen().next().is_none())
     }
 }
 

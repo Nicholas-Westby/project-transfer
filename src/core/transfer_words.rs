@@ -23,6 +23,15 @@ pub fn name_list(names: &[String]) -> String {
     }
 }
 
+/// "Left 2 unticked files as they were.", once a transfer has left any.
+pub fn left_unticked(n: u64) -> Option<String> {
+    match n {
+        0 => None,
+        1 => Some("Left 1 unticked file as it was.".into()),
+        n => Some(format!("Left {n} unticked files as they were.")),
+    }
+}
+
 /// "Pushed 42 files to Desktop Swift Heron in 3.1 s."
 pub(super) fn done_sentence(d: Direction, peer: &str, s: &Summary) -> String {
     let dir = match d {
@@ -43,6 +52,10 @@ pub(super) fn done_sentence(d: Direction, peer: &str, s: &Summary) -> String {
                 n => format!("{n} items"),
             }
         ));
+    }
+    if let Some(left) = left_unticked(s.unticked) {
+        text.push(' ');
+        text.push_str(&left);
     }
     if !s.failures.is_empty() {
         text.push_str(&format!(

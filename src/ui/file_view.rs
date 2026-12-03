@@ -2,14 +2,17 @@
 //! it.
 
 use super::dialogs;
+use super::file_notes::{alike_note, endings_note, note, text_of};
 use super::file_panes::{side_by_side, single};
+use super::preview::Tick;
 use super::theme::Palette;
 use super::widgets::{self, ago};
+use crate::core::Action;
 use crate::model::Direction;
 use crate::transfer::projects::now_ms;
 use crate::units::size;
-use crate::viewer::text::{Body, Endings, Text};
-use crate::viewer::{Alike, Copies, FileView, Pane, Shown};
+use crate::viewer::text::Body;
+use crate::viewer::{Copies, FileView, Pane, Shown};
 use egui::{Color32, Id, RichText, Ui, Vec2};
 
 /// Room the sheet keeps around the panes for its title, notes, headers and
@@ -24,30 +27,61 @@ enum Side {
 }
 
 /// Draws the viewer for `view` over a preview going `direction`; `folder`
-/// names the file's folder when the project has several. True once it asks
-/// to close: Close, Escape, or a click beside it.
+/// names the file's folder when the project has several, and `tick` is
+/// its line's box. Returns what it asks of the core: to close, on Close,
+/// Escape or a click beside it, or to tick or untick the file.
 pub fn sheet(
     ui: &mut Ui,
     view: &FileView,
     direction: Direction,
     peer: &str,
     folder: Option<&str>,
-) -> bool {
+    tick: Option<Tick>,
+) -> Option<Action> {
     let wide = (ui.ctx().content_rect().width() - 96.0).max(400.0);
     let title = match folder {
         Some(folder) => format!("{} in {folder}", view.ask.rel),
         None => view.ask.rel.clone(),
     };
+    let unticked = tick.is_some_and(|t| t != Tick::On);
+    let mut ticked = None;
     let r = dialogs::sheet(ui, "file_view", wide, true, |ui| {
         dialogs::sheet_title(ui, &title);
         match &view.shown {
             None => loading(ui, view.ask.copies, peer),
-            Some(shown) => body(ui, view, shown, direction, peer),
+            Some(shown) => body(ui, view, shown, direction, peer, unticked),
+        }
+        if let Some(t) = tick {
+            ticked = include_box(ui, t, direction);
         }
         ui.add_space(12.0);
         dialogs::right_row(ui, |ui| widgets::primary(ui, "Close").clicked()).inner
     });
-    r.inner || r.dismissed
+    if let Some(on) = ticked {
+        return Some(Action::Tick {
+            project: view.ask.project,
+            folder: view.ask.folder,
+            rel: view.ask.rel.clone(),
+            ticked: on,
+        });
+    }
+    (r.inner || r.dismissed).then_some(Action::CloseFile)
+}
+
+/// The file's box, as its line has it. Returns true to tick it or false
+/// to untick it once changed.
+fn include_box(ui: &mut Ui, tick: Tick, direction: Direction) -> Option<bool> {
+    let verb = match direction {
+        Direction::Push => "push",
+        Direction::Pull => "pull",
+    };
+    let mut on = tick == Tick::On;
+    ui.add_space(8.0);
+    let label = format!("Include this file in the {verb}");
+    let r = ui
+        .add_enabled(tick != Tick::Under, egui::Checkbox::new(&mut on, label))
+        .on_disabled_hover_text("The folder it is in is unticked.");
+    r.changed().then_some(on)
 }
 
 fn loading(ui: &mut Ui, copies: Copies, peer: &str) {
@@ -62,11 +96,18 @@ fn loading(ui: &mut Ui, copies: Copies, peer: &str) {
     });
 }
 
-fn body(ui: &mut Ui, view: &FileView, shown: &Shown, direction: Direction, peer: &str) {
+fn body(
+    ui: &mut Ui,
+    view: &FileView,
+    shown: &Shown,
+    direction: Direction,
+    peer: &str,
+    unticked: bool,
+) {
     let copies = view.ask.copies;
     let endings = endings_note(shown, peer);
     let alike = alike_note(shown, endings.is_some()).map(String::from);
-    for line in [note(copies, direction, peer), endings, alike]
+    for line in [note(copies, direction, peer, unticked), endings, alike]
         .into_iter()
         .flatten()
     {
@@ -83,8 +124,24 @@ fn body(ui: &mut Ui, view: &FileView, shown: &Shown, direction: Direction, peer:
     let next = match (&shown.here, &shown.there) {
         (Some(here), Some(there)) => {
             ui.columns(2, |cols| {
-                header(&mut cols[0], Side::Here, here, copies, direction, peer);
-                header(&mut cols[1], Side::There, there, copies, direction, peer);
+                header(
+                    &mut cols[0],
+                    Side::Here,
+                    here,
+                    view,
+                    direction,
+                    peer,
+                    unticked,
+                );
+                header(
+                    &mut cols[1],
+                    Side::There,
+                    there,
+                    view,
+                    direction,
+                    peer,
+                    unticked,
+                );
             });
             match (text_of(here), text_of(there)) {
                 (Some(a), Some(b)) => side_by_side(ui, a, b, &shown.rows, offset, height),
@@ -102,7 +159,15 @@ fn body(ui: &mut Ui, view: &FileView, shown: &Shown, direction: Direction, peer:
         (Some(here), None) if shown.waiting => {
             let mut next = offset;
             ui.columns(2, |cols| {
-                header(&mut cols[0], Side::Here, here, copies, direction, peer);
+                header(
+                    &mut cols[0],
+                    Side::Here,
+                    here,
+                    view,
+                    direction,
+                    peer,
+                    unticked,
+                );
                 next = content(&mut cols[0], here, offset, height).unwrap_or(offset);
                 cols[1].horizontal(|ui| {
                     ui.spinner();
@@ -117,7 +182,7 @@ fn body(ui: &mut Ui, view: &FileView, shown: &Shown, direction: Direction, peer:
             } else {
                 Side::There
             };
-            header(ui, side, only, copies, direction, peer);
+            header(ui, side, only, view, direction, peer, unticked);
             content(ui, only, offset, height).unwrap_or(offset)
         }
         (None, None) => offset,
@@ -134,16 +199,17 @@ fn header(
     ui: &mut Ui,
     side: Side,
     pane: &Result<Pane, String>,
-    copies: Copies,
+    view: &FileView,
     direction: Direction,
     peer: &str,
+    unticked: bool,
 ) {
     let pal = Palette::of(ui.ctx());
     let name = match side {
         Side::Here => "Here".to_string(),
         Side::There => format!("On {peer}"),
     };
-    let (role, color) = role(copies, side, direction, &pal);
+    let (role, color) = role(view.ask.copies, side, direction, unticked, &pal);
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new(name).strong().color(pal.ink));
         if let Ok(p) = pane {
@@ -163,11 +229,13 @@ fn header(
     }
 }
 
-/// What the transfer does to the copy on `side`.
+/// What the transfer does to the copy on `side`; nothing when the file is
+/// `unticked`.
 fn role(
     copies: Copies,
     side: Side,
     direction: Direction,
+    unticked: bool,
     pal: &Palette,
 ) -> (&'static str, Color32) {
     let source = matches!(
@@ -176,6 +244,8 @@ fn role(
     );
     match copies {
         Copies::SameContent => ("Same content", pal.muted()),
+        _ if unticked && source => ("Not sent", pal.muted()),
+        _ if unticked => ("Stays as it is", pal.muted()),
         _ if source => ("Sent", pal.route),
         Copies::Both => ("Replaced", pal.changed),
         Copies::Here | Copies::There => ("Removed", pal.removed),
@@ -215,78 +285,6 @@ fn content(ui: &mut Ui, pane: &Result<Pane, String>, offset: Vec2, height: f32) 
             ..
         }) => Some(single(ui, t, offset, height)),
     }
-}
-
-fn text_of(pane: &Result<Pane, String>) -> Option<&Text> {
-    match pane {
-        Ok(Pane {
-            body: Body::Text(t),
-            ..
-        }) => Some(t),
-        _ => None,
-    }
-}
-
-/// What a single pane, or the same content, means for this transfer.
-fn note(copies: Copies, direction: Direction, peer: &str) -> Option<String> {
-    Some(match (copies, direction) {
-        (Copies::Both, _) => return None,
-        (Copies::SameContent, _) => {
-            format!("Only the modified time differs. The content is the same here and on {peer}.")
-        }
-        (Copies::Here, Direction::Push) => {
-            format!("Only this computer has this file. The push copies it to {peer}.")
-        }
-        (Copies::Here, Direction::Pull) => {
-            "Only this computer has this file. The pull removes it here.".to_string()
-        }
-        (Copies::There, Direction::Push) => {
-            format!("Only {peer} has this file. The push removes it there.")
-        }
-        (Copies::There, Direction::Pull) => {
-            format!("Only {peer} has this file. The pull copies it here.")
-        }
-    })
-}
-
-/// Said when the copies end their lines differently, which lining them up
-/// leaves out.
-fn endings_note(shown: &Shown, peer: &str) -> Option<String> {
-    let (Some(here), Some(there)) = (&shown.here, &shown.there) else {
-        return None;
-    };
-    let (a, b) = (text_of(here)?.endings, text_of(there)?.endings);
-    if a == b || a == Endings::None || b == Endings::None {
-        return None;
-    }
-    Some(format!(
-        "Line endings differ: {} here, {} on {peer}. Lines are lined up without them.",
-        a.name(),
-        b.name()
-    ))
-}
-
-/// Said when every line matches, so two panes that look the same still
-/// say why the file is listed.
-fn alike_note(shown: &Shown, endings_said: bool) -> Option<&'static str> {
-    let cut = [&shown.here, &shown.there]
-        .iter()
-        .any(|p| matches!(p, Some(Ok(p)) if p.cut));
-    Some(match shown.alike? {
-        _ if cut => {
-            "The part shown reads the same in both copies. The difference is further on in \
-             the file, or in something the viewer doesn't show."
-        }
-        Alike::Lines if endings_said => return None,
-        Alike::Lines => {
-            "The lines are the same in both copies. They differ only in line endings, a \
-             byte-order mark or the line break at the end."
-        }
-        Alike::Bytes => {
-            "Both copies have the same content. The transfer rewrites this file for another \
-             reason, most likely whether it can be run as a program."
-        }
-    })
 }
 
 #[cfg(test)]

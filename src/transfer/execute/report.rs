@@ -23,10 +23,11 @@ fn summary_line(direction: Direction, peer: &str, s: &Summary, stopped: bool) ->
     let mb = s.bytes as f64 / 1e6;
     format!(
         "{verb} {} files ({mb:.1} MB) {way} {peer} in {secs:.1} s, {:.2} MB/s; \
-         {} removed, {} not applied",
+         {} removed, {} unticked, {} not applied",
         s.files,
         mb / secs.max(0.001),
         s.removed,
+        s.unticked,
         s.failures.len()
     )
 }
@@ -42,6 +43,7 @@ mod tests {
             removed: 1,
             took_ms: 2_000,
             failures: vec![("a.txt".into(), "The file is in use.".into())],
+            unticked: 2,
         }
     }
 
@@ -49,7 +51,8 @@ mod tests {
     fn a_finished_transfer_says_what_moved_and_how_fast() {
         assert_eq!(
             summary_line(Direction::Push, "Desk", &summary(), false),
-            "pushed 3 files (1.5 MB) to Desk in 2.0 s, 0.75 MB/s; 1 removed, 1 not applied"
+            "pushed 3 files (1.5 MB) to Desk in 2.0 s, 0.75 MB/s; 1 removed, 2 unticked, 1 not \
+             applied"
         );
     }
 
@@ -58,7 +61,7 @@ mod tests {
         assert_eq!(
             summary_line(Direction::Pull, "Desk", &summary(), true),
             "stopped after pulling 3 files (1.5 MB) from Desk in 2.0 s, 0.75 MB/s; \
-             1 removed, 1 not applied"
+             1 removed, 2 unticked, 1 not applied"
         );
         let push = summary_line(Direction::Push, "Desk", &summary(), true);
         assert!(

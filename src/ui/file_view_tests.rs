@@ -1,7 +1,7 @@
 use super::*;
 use crate::net::FilePart;
 use crate::protocol::MAX_PART;
-use crate::viewer::FileAsk;
+use crate::viewer::{Alike, FileAsk};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use std::path::PathBuf;
@@ -36,7 +36,7 @@ fn harness(v: FileView) -> Harness<'static, bool> {
         .with_size(egui::vec2(1200.0, 800.0))
         .build_ui_state(
             move |ui, closed: &mut bool| {
-                if sheet(ui, &v, Direction::Push, "Desk", None) {
+                if sheet(ui, &v, Direction::Push, "Desk", None, None) == Some(Action::CloseFile) {
                     *closed = true;
                 }
             },
@@ -174,7 +174,7 @@ fn each_opening_starts_at_the_top() {
         .with_size(egui::vec2(1200.0, 800.0))
         .build_ui_state(
             |ui, v: &mut FileView| {
-                sheet(ui, v, Direction::Push, "Desk", None);
+                sheet(ui, v, Direction::Push, "Desk", None, None);
             },
             v,
         );

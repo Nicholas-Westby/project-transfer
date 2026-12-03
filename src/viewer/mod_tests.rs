@@ -80,6 +80,7 @@ fn a_pull_reads_this_computers_copy_in_the_destination() {
             replaced: vec![],
             leftovers: vec![],
             baseline: Default::default(),
+            ..Default::default()
         }],
         left_out: vec![],
         warnings: vec![],

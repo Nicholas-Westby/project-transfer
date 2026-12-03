@@ -29,6 +29,7 @@ fn folder(n: u128, name: &str, from: &str, to: &str, changes: Vec<Change>) -> Fo
         replaced: vec![],
         leftovers: vec![],
         baseline: Default::default(),
+        ..Default::default()
     }
 }
 
@@ -149,6 +150,7 @@ pub fn finished_batch(s: &UiState) -> Batch {
         removed: 2,
         took_ms: 3_100,
         failures: vec![("app/locked.db".into(), "The file is in use.".into())],
+        unticked: 0,
     });
     b.items[1] = item(11, "tide-tables", Some(matching(s)), ItemState::Ready);
     b.items[2].state = ItemState::Failed(

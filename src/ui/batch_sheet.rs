@@ -3,10 +3,10 @@
 
 use super::batch_preview::{self, Pick};
 use super::theme::Palette;
-use super::transfer_sheet::{cancel_row, done_row, folder_of};
+use super::transfer_sheet::{cancel_row, done_row, folder_of, viewed_tick};
 use super::widgets::{self, plural};
 use super::{App, dialogs, file_view, transfer_running};
-use crate::core::{Action, Batch, BatchItem, BatchStep, ItemState, UiState};
+use crate::core::{Action, Batch, BatchItem, BatchStep, ItemState, UiState, left_unticked};
 use crate::model::{Direction, TransferKind};
 use crate::transfer::Summary;
 use crate::units::{size, speed, took};
@@ -77,6 +77,7 @@ impl App {
         match picked {
             Some(Pick::Open(ask)) => self.act(Action::OpenFile(ask)),
             Some(Pick::Ignore(d)) => self.view.ignore = Some(*d),
+            Some(Pick::Tick(a)) => self.act(a),
             None => {}
         }
         let runs: Vec<_> = b
@@ -93,9 +94,16 @@ impl App {
             Some((v, p))
         });
         if let Some((v, p)) = open
-            && file_view::sheet(ui, v, p.request.direction, peer, folder_of(p, v))
+            && let Some(a) = file_view::sheet(
+                ui,
+                v,
+                p.request.direction,
+                peer,
+                folder_of(p, v),
+                viewed_tick(p, v),
+            )
         {
-            self.act(Action::CloseFile);
+            self.act(a);
         }
         match (r.dismissed, answer) {
             (true, _) | (_, Some(false)) => Some(Action::CancelTransfer),
@@ -267,6 +275,10 @@ fn done_text(sum: &Summary, d: Direction, peer: &str) -> String {
     if sum.removed > 0 {
         let removed = plural(sum.removed, "file or folder", "files or folders");
         text.push_str(&format!(" Removed {removed}."));
+    }
+    if let Some(left) = left_unticked(sum.unticked) {
+        text.push(' ');
+        text.push_str(&left);
     }
     text
 }

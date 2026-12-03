@@ -36,6 +36,7 @@ fn preview(direction: Direction, changes: Vec<Change>) -> Preview {
             replaced: vec![],
             leftovers: vec![],
             baseline: Default::default(),
+            ..Default::default()
         }],
         left_out: Vec::new(),
         warnings: vec![],
@@ -45,16 +46,105 @@ fn preview(direction: Direction, changes: Vec<Change>) -> Preview {
     }
 }
 
+/// `preview` with `newer` newer on the receiving computer.
+fn with_newer(direction: Direction, changes: Vec<Change>, newer: &[&str]) -> Preview {
+    let mut p = preview(direction, changes);
+    p.folders[0].newer = newer.iter().map(|r| r.to_string()).collect();
+    p
+}
+
 #[test]
 fn a_pull_says_the_newer_file_is_on_this_computer() {
     let changes = vec![Change::Update {
         entry: file("README.md"),
-        dest_newer: true,
+        dest_newer: false,
     }];
-    let g = group(&preview(Direction::Pull, changes.clone()), "Desk");
-    assert_eq!(g.changed[0].text, "README.md (newer on this computer)");
-    let g = group(&preview(Direction::Push, changes), "Desk");
-    assert_eq!(g.changed[0].text, "README.md (newer on Desk)");
+    let p = with_newer(Direction::Pull, changes.clone(), &["README.md"]);
+    assert_eq!(
+        group(&p, "Desk").changed[0].text,
+        "README.md (newer on this computer)"
+    );
+    let p = with_newer(Direction::Push, changes, &["README.md"]);
+    assert_eq!(
+        group(&p, "Desk").changed[0].text,
+        "README.md (newer on Desk)"
+    );
+}
+
+#[test]
+fn a_line_under_an_unticked_folder_is_unticked_with_it() {
+    let changes = vec![
+        Change::Add(Entry {
+            rel: "src".into(),
+            kind: Kind::Dir,
+        }),
+        Change::Add(file("src/a.rs")),
+        Change::Add(file("src2.rs")),
+    ];
+    let mut p = preview(Direction::Push, changes);
+    p.folders[0].unticked.insert("src".into());
+    let ticks: Vec<_> = group(&p, "Desk").added.iter().map(|l| l.tick).collect();
+    assert_eq!(ticks, [Tick::Off, Tick::Under, Tick::On]);
+}
+
+#[test]
+fn a_replaced_entry_s_box_is_the_box_of_what_replaces_it() {
+    let mut p = preview(Direction::Push, vec![Change::Replace { entry: file("x") }]);
+    p.folders[0].replaced = vec![crate::transfer::Replaced {
+        rel: "x".into(),
+        files: 2,
+        ignored: 0,
+        by: "a file".into(),
+        was_folder: true,
+    }];
+    p.folders[0].unticked.insert("x".into());
+    let g = group(&p, "Desk");
+    let r = &g.removed[0];
+    assert_eq!((r.tick_rel.as_deref(), r.tick), (Some("x"), Tick::Off));
+    // Nothing replaces it, so nothing warns about it.
+    assert_eq!(warnings(&p, "Desk").len(), 1, "{:?}", warnings(&p, "Desk"));
+}
+
+#[test]
+fn newer_lines_say_whether_they_are_unticked_or_will_be_lost() {
+    let changes = vec![
+        Change::Update {
+            entry: file("a.md"),
+            dest_newer: true,
+        },
+        Change::Update {
+            entry: file("b.md"),
+            dest_newer: true,
+        },
+        Change::RemoveDir {
+            rel: "notes".into(),
+            files: 2,
+            ignored: 0,
+        },
+    ];
+    let mut p = with_newer(Direction::Push, changes, &["a.md", "b.md", "notes"]);
+    p.folders[0].unticked = p.folders[0].newer.clone();
+    assert_eq!(
+        warnings(&p, "Desk")[0],
+        "2 files and 1 folder newer on Desk are unticked, so they stay as they are. Tick them \
+         to include them anyway."
+    );
+    assert_eq!(
+        group(&p, "Desk").removed[0].text,
+        "Remove folder notes (2 files, some newer on Desk)"
+    );
+    p.folders[0].unticked.remove("a.md");
+    p.folders[0].unticked.remove("notes");
+    let w = warnings(&p, "Desk");
+    assert_eq!(
+        w[..2],
+        [
+            "1 file and 1 folder newer on Desk will be replaced or removed. Check before you \
+             continue.",
+            "1 file newer on Desk is unticked, so it stays as it is. Tick it to include it \
+             anyway.",
+        ]
+    );
 }
 
 #[test]

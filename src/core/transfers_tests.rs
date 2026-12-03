@@ -56,3 +56,68 @@ fn a_confirmed_sync_is_remembered_as_a_sync_whichever_way_it_goes() {
         (uuid::Uuid::from_u128(3), uuid::Uuid::from_u128(3))
     );
 }
+
+/// `preview(tag)` with one folder, id `folder`.
+fn with_folder(tag: u128, folder: u128) -> Preview {
+    let mut p = preview(tag);
+    p.folders.push(crate::transfer::FolderPreview {
+        folder: uuid::Uuid::from_u128(folder),
+        newer: ["notes.md".to_string()].into(),
+        unticked: ["notes.md".to_string()].into(),
+        ..Default::default()
+    });
+    p
+}
+
+fn choice(tag: u128, folder: u128, rel: &str, ticked: bool) -> Choice {
+    Choice {
+        project: uuid::Uuid::from_u128(tag),
+        folder: uuid::Uuid::from_u128(folder),
+        rel: rel.into(),
+        ticked,
+    }
+}
+
+#[test]
+fn lines_ticked_in_a_preview_stay_ticked_when_it_is_compared_again() {
+    let mut slot: Slot<&str> = Slot::default();
+    let asked = || Asked::One(preview(1).request, false);
+    let g = slot.reset();
+    slot.ask(asked());
+    assert!(slot.offer(g, "conn", with_folder(1, 7)));
+    slot.choose(choice(1, 7, "notes.md", true));
+    slot.choose(choice(1, 7, "drafts", false));
+    // A choice about another project, or another folder, changes nothing.
+    slot.choose(choice(2, 7, "a.md", false));
+    slot.choose(choice(1, 8, "b.md", false));
+    let (_, p) = slot.take_ready().unwrap();
+    let want: std::collections::BTreeSet<String> = ["drafts".to_string()].into();
+    assert_eq!(p.folders[0].unticked, want);
+
+    // Running it forgets them; comparing again keeps them.
+    let mut again = with_folder(1, 7);
+    slot.apply_choices(&mut again);
+    assert_eq!(
+        again.folders[0].unticked,
+        with_folder(1, 7).folders[0].unticked
+    );
+    slot.choose(choice(1, 7, "notes.md", true));
+    slot.reset();
+    slot.ask(asked());
+    let mut again = with_folder(1, 7);
+    slot.apply_choices(&mut again);
+    assert!(again.folders[0].unticked.is_empty());
+
+    // Another request starts afresh, and so does closing the preview.
+    slot.ask(Asked::One(preview(2).request, false));
+    let mut other = with_folder(1, 7);
+    slot.apply_choices(&mut other);
+    assert_eq!(other.folders[0].unticked.len(), 1);
+    slot.ask(asked());
+    slot.choose(choice(1, 7, "notes.md", true));
+    slot.close();
+    slot.ask(asked());
+    let mut reopened = with_folder(1, 7);
+    slot.apply_choices(&mut reopened);
+    assert_eq!(reopened.folders[0].unticked.len(), 1);
+}
