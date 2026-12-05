@@ -51,6 +51,7 @@ pub fn seeded_state() -> UiState {
         last_started: None,
         project_sort: Default::default(),
         project_order: Vec::new(),
+        watch: Default::default(),
     };
     let mut s = UiState::new(me, 47820);
     let peer = |n, name: &str, online, seen| PeerView {

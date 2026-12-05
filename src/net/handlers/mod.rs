@@ -17,7 +17,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Instant;
 use tokio::io::{AsyncRead, AsyncWrite};
-use tracing::info;
+use tracing::{debug, info};
 
 mod details;
 mod peek;
@@ -68,6 +68,7 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             home_hint,
             name_ignored_dirs,
             want_baseline,
+            check,
         } => {
             let names = Names {
                 project: &project_name,
@@ -80,6 +81,7 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
                 from_os,
                 name_ignored_dirs,
                 want_baseline,
+                check,
             };
             manifest(ctx, state, project, folder, names, listing).await
         }
@@ -187,6 +189,7 @@ struct Listing {
     from_os: Option<Os>,
     name_ignored_dirs: bool,
     want_baseline: bool,
+    check: bool,
 }
 
 async fn manifest(
@@ -245,15 +248,22 @@ async fn manifest(
         Err(e) => return refused(format!("Scanning {} stopped: {e}", root.display())),
     };
     // A preview the other computer shows is built from this; say what it saw
-    // and how long that took.
-    info!(
-        "{} looked at {} for a preview: {} entries in {:.1} s{}",
-        ctx.peer.name,
-        root.display(),
-        manifest.entries.len(),
-        started.elapsed().as_secs_f64(),
-        if set_up { "" } else { ", not set up here yet" }
-    );
+    // and how long that took. Checks for changes come every few minutes.
+    let (seen, took) = (manifest.entries.len(), started.elapsed().as_secs_f64());
+    let note = if set_up { "" } else { ", not set up here yet" };
+    if listing.check {
+        debug!(
+            "{} looked at {} for changes: {seen} entries in {took:.1} s{note}",
+            ctx.peer.name,
+            root.display()
+        );
+    } else {
+        info!(
+            "{} looked at {} for a preview: {seen} entries in {took:.1} s{note}",
+            ctx.peer.name,
+            root.display()
+        );
+    }
     state.roots.insert((project, folder), root.clone());
     let leftovers = std::mem::take(&mut manifest.leftovers);
     state.leftovers.insert((project, folder), leftovers);

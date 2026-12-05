@@ -102,6 +102,10 @@ pub enum Request {
         /// A sync asks for the folder's `FolderScan::baseline`.
         #[serde(default)]
         want_baseline: bool,
+        /// A check for changes rather than a preview. It comes every few
+        /// minutes, so the answering computer logs it only when debugging.
+        #[serde(default)]
+        check: bool,
     },
     /// Hashes of files in the folder the same connection last scanned, or the
     /// responder's own folder.

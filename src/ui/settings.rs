@@ -1,5 +1,5 @@
 //! Settings: this computer's name, the Projects folder, the theme, updates,
-//! the ignore list and the log folder.
+//! checks for changes, the ignore list and the log folder.
 
 use super::patterns::{self, pattern_list};
 use super::theme::Palette;
@@ -20,6 +20,10 @@ pub struct Draft {
     pub removed_defaults: Vec<String>,
     pub new_pattern: String,
     pub new_include: String,
+    /// Whether starred projects are checked for changes, and how many
+    /// minutes apart.
+    pub watch_on: bool,
+    pub every_min: u32,
 }
 
 impl From<&InstanceSettings> for Draft {
@@ -32,6 +36,8 @@ impl From<&InstanceSettings> for Draft {
             removed_defaults: s.removed_default_ignores.clone(),
             new_pattern: String::new(),
             new_include: String::new(),
+            watch_on: s.watch.on,
+            every_min: s.watch.every_min,
         }
     }
 }
@@ -55,6 +61,12 @@ impl Draft {
                 extra: self.extra.clone(),
                 always_include: self.always_include.clone(),
                 removed_defaults: self.removed_defaults.clone(),
+            });
+        }
+        if self.watch_on != me.watch.on || self.every_min != me.watch.every_min {
+            out.push(Action::SetWatch {
+                on: self.watch_on,
+                every_min: self.every_min,
             });
         }
         out
@@ -129,6 +141,7 @@ impl App {
         });
 
         self.updates_section(ui, s);
+        checks_section(ui, d);
 
         ui.add_space(16.0);
         widgets::section(ui, "Ignore list");
@@ -210,6 +223,33 @@ impl App {
     }
 }
 
+/// The intervals offered for checks for changes, in minutes.
+const EVERY: [(u32, &str); 4] = [(5, "5 min"), (15, "15 min"), (30, "30 min"), (60, "1 hour")];
+
+/// The part of Settings about checks for changes.
+fn checks_section(ui: &mut Ui, d: &mut Draft) {
+    ui.add_space(16.0);
+    widgets::section(ui, "Checks for changes");
+    ui.checkbox(&mut d.watch_on, "Check starred projects for changes");
+    ui.add_enabled_ui(d.watch_on, |ui| {
+        ui.horizontal(|ui| {
+            widgets::muted(ui, "Every");
+            for (minutes, label) in EVERY {
+                if ui.selectable_label(d.every_min == minutes, label).clicked() {
+                    d.every_min = minutes;
+                }
+            }
+        });
+    });
+    widgets::small_muted(
+        ui,
+        "Star a project with ☆ at its top. Starred projects are compared with the computer \
+         chosen at the top of the window, and the list marks each: ↓ for changes on that \
+         computer, ↑ for changes on this one, ✓ when the two match. They are also checked when \
+         this window comes forward and after each transfer.",
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -228,6 +268,7 @@ mod tests {
             last_started: None,
             project_sort: Default::default(),
             project_order: Vec::new(),
+            watch: Default::default(),
         }
     }
 

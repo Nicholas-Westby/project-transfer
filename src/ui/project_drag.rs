@@ -3,6 +3,7 @@
 //! Letting go there puts the list in manual order; Escape puts it back.
 
 use super::App;
+use super::changes_words::{Mark, mark};
 use super::theme::{CONTROL_RADIUS, Palette};
 use crate::core::UiState;
 use crate::model::ProjectId;
@@ -133,7 +134,8 @@ impl App {
         }
         ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
         if let Some(pointer) = ui.input(|i| i.pointer.latest_pos()) {
-            lifted(ui, &p.name, d.row, pointer.y - d.grab);
+            let mark = mark(s, p.id, &Palette::of(ui.ctx()));
+            lifted(ui, &p.name, mark.as_ref(), d.row, pointer.y - d.grab);
             scroll_near_edges(ui, pointer.y);
         }
     }
@@ -158,7 +160,7 @@ pub fn landed(order: &[ProjectId], id: ProjectId, place: usize) -> Option<Vec<Pr
 
 /// The dragged row's copy, its top at `top`, kept inside the list and drawn
 /// over everything in it.
-fn lifted(ui: &Ui, name: &str, row: Rect, top: f32) {
+fn lifted(ui: &Ui, name: &str, mark: Option<&Mark>, row: Rect, top: f32) {
     let pal = Palette::of(ui.ctx());
     let clip = ui.clip_rect();
     let top = top.clamp(clip.top(), (clip.bottom() - row.height()).max(clip.top()));
@@ -169,8 +171,22 @@ fn lifted(ui: &Ui, name: &str, row: Rect, top: f32) {
     let edge = Stroke::new(1.0, pal.border());
     painter.rect(rect, CONTROL_RADIUS, pal.surface, edge, StrokeKind::Inside);
     let pad = ui.spacing().button_padding.x;
+    let mut right = rect.right() - pad;
+    if let Some(m) = mark {
+        let text = WidgetText::from(RichText::new(&m.text).small().color(m.color));
+        let galley = text.into_galley(
+            ui,
+            Some(TextWrapMode::Extend),
+            f32::INFINITY,
+            TextStyle::Button,
+        );
+        right -= galley.size().x;
+        let at = pos2(right, rect.center().y - galley.size().y / 2.0);
+        painter.galley(at, galley, m.color);
+        right -= ui.spacing().item_spacing.x;
+    }
     let text = WidgetText::from(RichText::new(name).color(pal.ink));
-    let width = rect.width() - 2.0 * pad;
+    let width = right - rect.left() - pad;
     let galley = text.into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
     let at = pos2(rect.left() + pad, rect.center().y - galley.size().y / 2.0);
     painter.galley(at, galley, pal.ink);

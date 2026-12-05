@@ -7,6 +7,8 @@ pub mod add_command;
 mod batch_panel;
 pub mod batch_preview;
 mod batch_sheet;
+mod changes;
+mod changes_words;
 pub mod command_editor;
 mod commands_view;
 mod computers;
@@ -69,6 +71,9 @@ pub trait Backend: Send + Sync {
     /// Whether the Computers dialog is open, told every frame; the app looks
     /// for computers more often while it is.
     fn looking(&self, _open: bool) {}
+    /// Whether the window has the focus, told every frame; coming forward
+    /// checks the starred projects for changes again.
+    fn focused(&self, _focused: bool) {}
 }
 
 impl Backend for AppCore {
@@ -83,6 +88,10 @@ impl Backend for AppCore {
 
     fn looking(&self, open: bool) {
         AppCore::looking(self, open);
+    }
+
+    fn focused(&self, focused: bool) {
+        AppCore::focused(self, focused);
     }
 }
 
@@ -190,6 +199,7 @@ impl App {
             return;
         }
         let s = self.backend.snapshot();
+        self.backend.focused(ui.input(|i| i.focused));
         if self.view.applied_theme != Some(s.me.theme) {
             ui.ctx().set_theme(theme::preference(s.me.theme));
             self.view.applied_theme = Some(s.me.theme);

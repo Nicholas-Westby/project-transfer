@@ -79,8 +79,14 @@ pub fn quiet(ui: &mut Ui, text: &str, color: Option<Color32>) -> Response {
 /// while pressed. Drawn behind it rather than as a frame, so the button
 /// keeps lining up with the text around it.
 pub fn frameless(ui: &mut Ui, button: Button) -> Response {
+    frameless_if(ui, true, button)
+}
+
+/// `frameless`, greyed out unless `enabled`. Added straight to `ui`, so a
+/// wrapping row can still move it to the next line.
+pub fn frameless_if(ui: &mut Ui, enabled: bool, button: Button) -> Response {
     let backdrop = ui.painter().add(egui::Shape::Noop);
-    let r = ui.add(button.frame(false));
+    let r = ui.add_enabled(enabled, button.frame(false));
     // Focus too, so moving through with Tab shows where it is.
     if r.enabled() && (r.hovered() || r.has_focus() || r.is_pointer_button_down_on()) {
         let w = &ui.visuals().widgets;
@@ -296,52 +302,5 @@ pub fn this_computer() -> &'static str {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn ages_read_like_speech() {
-        let now = 10_000_000_000;
-        assert_eq!(ago(now, now - 5_000), "just now");
-        assert_eq!(ago(now, now - 3 * 60_000), "3 min ago");
-        assert_eq!(ago(now, now - 3_600_000), "1 hour ago");
-        assert_eq!(ago(now, now - 5 * 3_600_000), "5 hours ago");
-        assert_eq!(ago(now, now - 30 * 3_600_000), "yesterday");
-        assert_eq!(ago(now, now - 4 * 86_400_000), "4 days ago");
-    }
-
-    #[test]
-    fn a_time_from_any_clock_never_overflows() {
-        assert!(ago(1_700_000_000_000, i64::MIN).ends_with("days ago"));
-        assert_eq!(ago(0, i64::MAX), "just now");
-    }
-
-    #[test]
-    fn a_filled_button_changes_under_the_pointer_and_when_pressed() {
-        let ctx = egui::Context::default();
-        let mut seen = Vec::new();
-        let mut out = ctx.run_ui(Default::default(), |ui| {
-            for rest in [Color32::from_rgb(90, 150, 230), Color32::TRANSPARENT] {
-                with_fill(ui, rest, |ui| {
-                    let w = &ui.visuals().widgets;
-                    seen.push([
-                        w.inactive.weak_bg_fill,
-                        w.hovered.weak_bg_fill,
-                        w.active.weak_bg_fill,
-                    ]);
-                });
-            }
-        });
-        // Nothing draws this frame; its font textures are not needed.
-        out.textures_delta.clear();
-        for [rest, hover, press] in seen {
-            assert!(rest != hover && hover != press && rest != press);
-        }
-    }
-
-    #[test]
-    fn plurals() {
-        assert_eq!(plural(1, "file", "files"), "1 file");
-        assert_eq!(plural(3, "file", "files"), "3 files");
-    }
-}
+#[path = "widgets_tests.rs"]
+mod tests;

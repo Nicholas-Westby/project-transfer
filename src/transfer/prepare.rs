@@ -109,6 +109,7 @@ pub(super) async fn prepare_with(
         left_out: Vec::new(),
         scans,
         want_baseline: false,
+        check: false,
     };
     let mut folders = Vec::new();
     let description;

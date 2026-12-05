@@ -1,7 +1,9 @@
 //! The left column: every project, in the order chosen, the way to add
-//! one, and boxes to tick several to transfer together.
+//! one, and boxes to tick several to transfer together. A starred project
+//! carries a mark once checked for changes (`changes_words`).
 
 use super::App;
+use super::changes_words::{self, Mark};
 use super::selection::{self, Selection};
 use super::theme::{CONTROL_RADIUS, Palette, semibold};
 use super::tick_mark;
@@ -9,8 +11,8 @@ use super::widgets;
 use crate::core::UiState;
 use crate::model::{Os, ProjectId};
 use egui::{
-    Align, Button, CornerRadius, FontId, Frame, Layout, Margin, Panel, RichText, ScrollArea, Sense,
-    Ui, Vec2, WidgetInfo, WidgetType,
+    Align, Atoms, Button, CornerRadius, FontId, Frame, Layout, Margin, Panel, RichText, ScrollArea,
+    Sense, Ui, Vec2, WidgetInfo, WidgetType,
 };
 
 impl App {
@@ -39,8 +41,9 @@ impl App {
                         // How many rows are drawn, the dragged one left out.
                         let mut place = 0;
                         for p in &shown {
+                            let mark = changes_words::mark(s, p.id, &pal);
                             if self.view.selection.is_some() {
-                                self.tick_row(ui, p.id, &p.name, &listed);
+                                self.tick_row(ui, p.id, &p.name, mark.as_ref(), &listed);
                                 continue;
                             }
                             if self.held(p.id) {
@@ -50,7 +53,9 @@ impl App {
                             let selected = self.view.selected == Some(p.id);
                             // Known by its project, so a drag holds on to it
                             // even if the list changes under it.
-                            let r = ui.push_id(p.id, |ui| project_row(ui, &p.name, selected));
+                            let r = ui.push_id(p.id, |ui| {
+                                project_row(ui, &p.name, selected, mark.as_ref())
+                            });
                             if r.inner.clicked() {
                                 self.clicked(ui, p.id, &listed);
                             }
@@ -82,6 +87,7 @@ impl App {
                     .font(FontId::new(15.0, semibold()))
                     .color(pal.muted()),
             );
+            self.check_all_button(ui, s);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(4.0);
                 if self.view.selection.is_some() {
@@ -166,13 +172,14 @@ impl App {
         ui: &mut Ui,
         id: ProjectId,
         name: &str,
+        mark: Option<&Mark>,
         listed: &[ProjectId],
     ) {
         let Some(sel) = &mut self.view.selection else {
             return;
         };
         let ticked = sel.ticked.contains(&id);
-        if tick_button(ui, name, ticked).clicked() {
+        if tick_button(ui, name, mark, ticked).clicked() {
             if ui.input(|i| i.modifiers.shift) {
                 sel.extend(listed, id);
             } else {
@@ -184,7 +191,7 @@ impl App {
 
 /// A project's row with a box before its name, tinted like a selected row
 /// while ticked. Screen readers hear a checkbox.
-fn tick_button(ui: &mut Ui, name: &str, ticked: bool) -> egui::Response {
+fn tick_button(ui: &mut Ui, name: &str, mark: Option<&Mark>, ticked: bool) -> egui::Response {
     let pal = Palette::of(ui.ctx());
     let fill = match ticked {
         true => pal.route_tint(),
@@ -192,29 +199,44 @@ fn tick_button(ui: &mut Ui, name: &str, ticked: bool) -> egui::Response {
     };
     let color = if ticked { pal.ink } else { pal.muted() };
     let width = ui.available_width();
-    let mark = egui::Id::new("tick");
+    let tick = egui::Id::new("tick");
+    let mut atoms = Atoms::new((
+        egui::Atom::custom(tick, Vec2::splat(14.0)),
+        RichText::new(name).color(color),
+        egui::Atom::grow(),
+    ));
+    if let Some(m) = mark {
+        atoms.push_right(RichText::new(&m.text).small().color(m.color));
+    }
     let laid = widgets::with_fill(ui, fill, |ui| {
-        Button::new((
-            egui::Atom::custom(mark, Vec2::splat(14.0)),
-            RichText::new(name).color(color),
-            egui::Atom::grow(),
-        ))
-        .corner_radius(CornerRadius::same(CONTROL_RADIUS))
-        .min_size(Vec2::new(width, 30.0))
-        .wrap_mode(egui::TextWrapMode::Truncate)
-        .atom_ui(ui)
+        Button::new(atoms)
+            .corner_radius(CornerRadius::same(CONTROL_RADIUS))
+            .min_size(Vec2::new(width, 30.0))
+            .wrap_mode(egui::TextWrapMode::Truncate)
+            .atom_ui(ui)
     });
-    if let Some(rect) = laid.rect(mark) {
+    if let Some(rect) = laid.rect(tick) {
         tick_mark::draw(ui, rect, 14.0, ticked, pal.route, pal.muted());
     }
     let r = laid.response;
-    let name = name.to_string();
-    r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, ticked, &name));
-    r
+    let label = said(name, mark);
+    r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, ticked, &label));
+    match mark {
+        Some(m) => r.on_hover_text(&m.said),
+        None => r,
+    }
+}
+
+/// A row's name for screen readers, with what its mark means.
+fn said(name: &str, mark: Option<&Mark>) -> String {
+    match mark {
+        Some(m) => format!("{name}. {}", m.said),
+        None => name.to_string(),
+    }
 }
 
 /// A project's row: clicked to show the project, dragged to move it.
-fn project_row(ui: &mut Ui, name: &str, selected: bool) -> egui::Response {
+fn project_row(ui: &mut Ui, name: &str, selected: bool, mark: Option<&Mark>) -> egui::Response {
     let pal = Palette::of(ui.ctx());
     let fill = if selected {
         pal.route_tint()
@@ -223,14 +245,25 @@ fn project_row(ui: &mut Ui, name: &str, selected: bool) -> egui::Response {
     };
     let color = if selected { pal.ink } else { pal.muted() };
     let width = ui.available_width();
-    widgets::with_fill(ui, fill, |ui| {
+    // The grow atom keeps the name on the left of a wide row, and the mark
+    // on the right; a long name gives way to the mark.
+    let mut atoms = Atoms::new((RichText::new(name).color(color), egui::Atom::grow()));
+    if let Some(m) = mark {
+        atoms.push_right(RichText::new(&m.text).small().color(m.color));
+    }
+    let r = widgets::with_fill(ui, fill, |ui| {
         ui.add(
-            // The trailing grow atom keeps the name on the left of a wide row.
-            Button::new((RichText::new(name).color(color), egui::Atom::grow()))
+            Button::new(atoms)
                 .corner_radius(CornerRadius::same(CONTROL_RADIUS))
                 .min_size(Vec2::new(width, 30.0))
                 .wrap_mode(egui::TextWrapMode::Truncate)
                 .sense(Sense::click_and_drag()),
         )
-    })
+    });
+    let Some(m) = mark else {
+        return r;
+    };
+    let label = said(name, mark);
+    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));
+    r.on_hover_text(&m.said)
 }

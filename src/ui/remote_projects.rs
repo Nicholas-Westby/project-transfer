@@ -73,7 +73,7 @@ impl App {
         let (mut pull, mut tick) = (None, None);
         for (id, name) in &list {
             if selecting {
-                self.tick_row(ui, *id, name, listed);
+                self.tick_row(ui, *id, name, None, listed);
                 continue;
             }
             ui.horizontal(|ui| {

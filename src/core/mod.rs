@@ -31,6 +31,9 @@ mod transfer_words;
 mod transfers;
 mod update;
 mod viewer;
+mod watch;
+mod watch_plan;
+mod watch_round;
 
 #[cfg(test)]
 mod tests;
@@ -45,6 +48,7 @@ pub use state::{
 pub use stopped::{Stopped, happened, placed};
 pub use transfer_words::{left_unticked, name_list};
 pub use update::{UpdateState, UpdateStep};
+pub use watch::{Changes, Checked, every, how_often};
 
 use crate::commands::Running;
 use crate::discovery::{Discovery, DiscoveryEvent};
@@ -101,6 +105,8 @@ struct Core {
     opened: Arc<std::sync::atomic::AtomicU64>,
     /// None for a copy that doesn't update itself.
     updates: Option<Arc<update::Updater>>,
+    /// What is asked of the checks for changes.
+    watcher: Arc<watch::Watcher>,
 }
 
 /// A panic in one task must not wedge every other user of the lock.
@@ -211,6 +217,7 @@ impl AppCore {
             viewer: Default::default(),
             opened: Default::default(),
             updates,
+            watcher: Default::default(),
         };
 
         for listener in listeners {
@@ -227,6 +234,7 @@ impl AppCore {
         }
         runtime.spawn(core.clone().net_events(net_rx));
         runtime.spawn(core.clone().poll_loop());
+        runtime.spawn(core.clone().watch_loop());
         if opts.hosts != HostSearch::Off {
             runtime.spawn(core.clone().search(opts.hosts));
         }

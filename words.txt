@@ -245,6 +245,7 @@ adopted
 advance
 advertise
 advice
+advised
 af
 afresh
 after
@@ -306,6 +307,7 @@ anchor
 anchored
 and
 and-more
+anew
 angstrom
 animal
 animals
@@ -393,6 +395,7 @@ asker
 asker's
 asking
 asks
+asleep
 assert
 assertion
 assertions
@@ -405,6 +408,7 @@ at
 atlas
 atom
 atomic
+atoms
 attempt
 attempts
 attr
@@ -706,6 +710,7 @@ chars
 cheap
 cheapest
 check
+check's
 checked
 checking
 checkout
@@ -767,6 +772,7 @@ cloned
 clones
 close
 closed
+closely
 closer
 closes
 closing
@@ -818,6 +824,7 @@ combining
 combo
 come
 comes
+coming
 command
 command's
 commands
@@ -1015,6 +1022,7 @@ deal
 dealings
 debian
 debug
+debugging
 decide
 decided
 decides
@@ -1447,6 +1455,7 @@ february
 fedora
 feed
 feff
+fell
 ferret
 fetch
 fetched
@@ -1666,6 +1675,7 @@ greek
 greenhouse
 greets
 grep
+greyed
 grid
 ground
 group
@@ -1690,6 +1700,7 @@ h
 h1
 h2
 had
+hadn't
 hairlines
 half
 half-minute
@@ -1877,6 +1888,7 @@ indent
 independent
 index
 indexed
+indicator
 indices
 indirect
 individual
@@ -1937,6 +1949,7 @@ internet
 interpreter
 interrupted
 intersects
+intervals
 into
 invalid
 invites
@@ -2037,6 +2050,8 @@ landed
 landing
 lands
 language
+lapse
+lapses
 laptop
 laptop's
 large
@@ -2361,6 +2376,7 @@ mondays
 mono
 monospace
 more
+morning
 most
 mount
 mounted
@@ -2452,6 +2468,7 @@ nfc
 nh
 nicholas
 nicholas-westby
+night
 nightly's
 nil
 nimble
@@ -2946,6 +2963,7 @@ publish
 published
 puffin
 pull
+pull's
 pullable
 pulled
 pulling
@@ -3038,6 +3056,7 @@ reason
 reasons
 rebuilds
 rec
+recall
 receive
 received
 receiver
@@ -3167,6 +3186,7 @@ requoted
 rerun-if-changed
 reruns
 res
+reschedule
 reserve
 reserved
 reserves
@@ -3202,6 +3222,7 @@ resume
 resynchronised
 retain
 retained
+retried
 retry
 return
 returned
@@ -3474,6 +3495,7 @@ short
 shortcut
 shortened
 shortens
+shorter
 shot
 shots
 should
@@ -3538,7 +3560,9 @@ skips
 slash
 slashes
 sleep
+sleeps
 sleepy
+slept
 slice
 slices
 slip
@@ -3627,6 +3651,7 @@ stake
 stale
 stamp
 stamped
+stamps
 stand
 stand-alone
 stand-in
@@ -3635,6 +3660,9 @@ stand-in-xtask
 stand-ins
 standing
 stands
+star
+starred
+stars
 start
 start-process
 start-up
@@ -3873,6 +3901,7 @@ time-only
 timed
 timeout
 timer's
+timers
 times
 timestamp
 timing
@@ -3976,6 +4005,8 @@ turning
 turns
 turtle
 twelve
+twentieth
+twenty
 twice
 twin
 twitch
@@ -4007,6 +4038,7 @@ umask
 unable
 uname
 unanswered
+unasked
 unbounded
 unchanged
 unclaimed
@@ -4053,6 +4085,7 @@ unpairing
 unpairs
 unparked
 unpin
+unplugged
 unpublished
 unreachability
 unreachable
@@ -4070,6 +4103,8 @@ unspecified
 unstable
 unstaged
 unstagedword
+unstarred
+unstars
 unstarted
 unsupported
 unsure
@@ -4187,11 +4222,14 @@ wait
 waiters
 waiting
 waits
+wake
 wakes
+waking
 walk
 walked
 walking
 walks
+wall
 walrus
 want
 wanted
@@ -4207,6 +4245,7 @@ was
 watch
 watched
 watcher
+watching
 water
 waters
 way
@@ -4351,6 +4390,7 @@ yesterday
 yet
 yield
 you
+younger
 your
 yourself
 yy

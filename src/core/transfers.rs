@@ -10,7 +10,7 @@ pub(super) use super::transfer_slot::Slot;
 use super::transfer_slot::{Asked, Choice};
 use super::transfer_words::{done_sentence, verb};
 use super::{BatchStep, Core, Stopped, lock};
-use crate::model::{Direction, LastStarted, TransferKind};
+use crate::model::{Direction, LastStarted, ProjectId, TransferKind};
 use crate::net::lost;
 use crate::transfer::link::Link;
 use crate::transfer::{self, Preview, TransferRequest};
@@ -49,6 +49,9 @@ impl Core {
                 // A file of the old preview may be gone from the new one.
                 s.file_view = None;
             });
+            // A transfer goes first: the check under way follows it. Once
+            // it is under way, so a check can't start in between.
+            self.stop_checks();
             g
         };
         let core = self.clone();
@@ -163,7 +166,7 @@ impl Core {
             let link = preview.link.clone();
             let peer = core.peer_name(req.peer);
             let result = transfer::execute(&mut conn, &core.shared, preview, tx, cancel).await;
-            core.after_transfer(link.as_ref()).await;
+            core.after_transfer(req.project, link.as_ref()).await;
             let state = match result {
                 Ok(summary) => {
                     let text = done_sentence(req.direction, &peer, &summary);
@@ -192,14 +195,18 @@ impl Core {
         Ok(())
     }
 
-    /// Shows what the transfer changed, and files what the other computer
-    /// has for a project under the id it just took on.
-    pub(super) async fn after_transfer(&self, link: Option<&Link>) {
+    /// Shows what the transfer of `project` changed, files what the other
+    /// computer has for it under the id it just took on, and checks it for
+    /// changes again if it is starred.
+    pub(super) async fn after_transfer(&self, project: ProjectId, link: Option<&Link>) {
         self.sync_projects().await;
         let Some(l) = link else {
+            self.check_soon(project);
             return;
         };
         self.follow_link(l).await;
+        // Under the id the star moved to.
+        self.check_soon(l.to);
         // Until the next poll, which is asked for now.
         self.ui.update(|s| {
             if s.project(l.from).is_none()

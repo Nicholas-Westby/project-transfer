@@ -69,6 +69,16 @@ builds with the newest. A copy you run from the source folder with
 
 - **Sync** pushes or pulls, whichever way has newer changes, and its preview
   says why.
+- Star a project with the ☆ at its top to learn when it needs a transfer.
+  The app compares starred projects with the chosen computer every 15
+  minutes, when its window comes forward and after each transfer. The list
+  marks each one: ✓ when both copies match, ↓3 for three files changed on
+  the other computer, ↑2 for two changed on this one. A line above the
+  project's transfer buttons says which way to go. **Check now** compares
+  it at once, and ↻ next to **Projects** compares them all. A check reads
+  file sizes and times, and the contents of files that differ only in
+  time, and changes nothing. Settings turns checks off or changes how often
+  they run.
 - Drag a project up or down the list to put it where you want it. **Sort**
   above the list orders the projects by hand, as added, alphabetically or
   by their latest transfer.

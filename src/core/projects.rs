@@ -89,6 +89,22 @@ impl Core {
         if let Err(e) = self.shared.store.remove_baselines(id) {
             tracing::warn!("{e:#}");
         }
+        // A project pulled back later under the same id starts unstarred.
+        if self
+            .shared
+            .settings
+            .read()
+            .await
+            .watch
+            .starred
+            .contains(&id)
+        {
+            self.update_settings(|s| s.watch.starred.retain(|p| *p != id))
+                .await?;
+        }
+        self.ui.update(|s| {
+            s.changes.checked.remove(&id);
+        });
         Ok(())
     }
 

@@ -55,6 +55,7 @@ async fn start(answer: Option<Option<Permissions>>) -> Instance {
         last_started: None,
         project_sort: Default::default(),
         project_order: Vec::new(),
+        watch: Default::default(),
     };
     let (tx, mut rx) = mpsc::unbounded_channel();
     let shared = Shared {
@@ -148,6 +149,7 @@ pub fn manifest_req() -> Request {
         home_hint: None,
         name_ignored_dirs: true,
         want_baseline: false,
+        check: false,
     }
 }
 

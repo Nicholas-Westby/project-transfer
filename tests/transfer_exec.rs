@@ -45,6 +45,7 @@ async fn a_push_from_windows_keeps_the_bit_here() {
             home_hint: None,
             name_ignored_dirs: true,
             want_baseline: false,
+            check: false,
         };
         let answer = conn.request(&scan).await.unwrap();
         assert!(matches!(answer, Response::Manifest(_)), "{answer:?}");

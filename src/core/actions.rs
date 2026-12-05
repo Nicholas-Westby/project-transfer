@@ -34,6 +34,16 @@ pub enum Action {
     /// Downloads and installs the newer version on offer. The installer
     /// closes this copy once it has built it and opens the new one.
     InstallUpdate,
+    /// Whether the starred projects are checked for changes, and how many
+    /// minutes apart.
+    SetWatch {
+        on: bool,
+        every_min: u32,
+    },
+    /// Stars a project, so it is checked for changes, or takes the star away.
+    Star(ProjectId, bool),
+    /// Checks a starred project for changes now, or with None every one.
+    CheckChanges(Option<ProjectId>),
 
     SelectPeer(InstanceId),
     /// `requested` is what we ask the target to allow us; `offered` is what
@@ -158,6 +168,16 @@ impl Core {
             }
             Action::InstallUpdate => {
                 self.install_update();
+                Ok(())
+            }
+            Action::SetWatch { on, every_min } => self.set_watch(on, every_min).await,
+            Action::Star(id, on) => self.star(id, on).await,
+            Action::CheckChanges(Some(id)) => {
+                self.check_soon(id);
+                Ok(())
+            }
+            Action::CheckChanges(None) => {
+                self.check_all();
                 Ok(())
             }
 

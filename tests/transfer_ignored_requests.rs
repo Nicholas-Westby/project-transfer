@@ -26,6 +26,7 @@ fn manifest_request(p: &Project) -> serde_json::Value {
         home_hint: None,
         name_ignored_dirs: true,
         want_baseline: false,
+        check: false,
     };
     serde_json::to_value(ask).unwrap()
 }

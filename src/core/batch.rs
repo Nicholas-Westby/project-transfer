@@ -65,6 +65,7 @@ impl Core {
                 s.transfer = TransferState::Batch(batch);
                 s.file_view = None;
             });
+            self.stop_checks();
             g
         };
         tokio::spawn(self.clone().compare_all(req, generation, shown));

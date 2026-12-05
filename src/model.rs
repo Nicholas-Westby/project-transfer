@@ -48,6 +48,33 @@ pub struct InstanceSettings {
     /// The order the projects were dragged into, for `ProjectSort::Manual`.
     #[serde(default)]
     pub project_order: Vec<ProjectId>,
+    /// Which projects this computer checks for changes by itself, and how
+    /// often.
+    #[serde(default, deserialize_with = "forgiving")]
+    pub watch: Watch,
+}
+
+/// The starred projects are compared with the selected computer every so
+/// often, so the list can show which have changes waiting on either side.
+/// Kept on this computer only.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Watch {
+    /// Off, nothing is checked and the window shows nothing about checks.
+    pub on: bool,
+    /// Minutes between checks.
+    pub every_min: u32,
+    pub starred: Vec<ProjectId>,
+}
+
+impl Default for Watch {
+    fn default() -> Watch {
+        Watch {
+            on: true,
+            every_min: 15,
+            starred: Vec::new(),
+        }
+    }
 }
 
 /// A value this version can't read, such as a kind of transfer or a sort

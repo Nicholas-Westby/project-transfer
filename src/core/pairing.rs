@@ -246,6 +246,7 @@ impl Core {
                 failed,
             } => {
                 self.sync_projects().await;
+                self.check_soon(project);
                 let (what, who) = {
                     let s = self.ui.lock();
                     (
@@ -269,6 +270,12 @@ impl Core {
             NetEvent::ProjectsChanged(text) => {
                 self.sync_projects().await;
                 self.ui.info(text);
+            }
+            NetEvent::Sent { project } => {
+                // Its last transfer shows, and it may match the other copy
+                // now.
+                self.sync_projects().await;
+                self.check_soon(project);
             }
             NetEvent::Parked { id, name } => self.parked(id, Some(name)),
             NetEvent::Unparked(id) => self.parked(id, None),

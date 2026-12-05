@@ -49,6 +49,8 @@ pub struct UiState {
     /// outside it.
     pub in_container: bool,
     pub update: super::UpdateState,
+    /// What the checks for changes found in the starred projects.
+    pub changes: super::Changes,
 }
 
 impl UiState {
@@ -72,6 +74,7 @@ impl UiState {
             ipv6: false,
             in_container: false,
             update: super::UpdateState::Off,
+            changes: Default::default(),
         }
     }
 

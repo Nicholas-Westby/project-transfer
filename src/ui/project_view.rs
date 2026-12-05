@@ -4,7 +4,7 @@
 
 use super::theme::{Palette, SHEET_RADIUS, title_style};
 use super::widgets::{self, ago, plural};
-use super::{App, Confirm, peer_name};
+use super::{App, Confirm, changes, peer_name};
 use crate::core::{Action, UiState};
 use crate::model::{Direction, Project};
 use crate::transfer::projects::now_ms;
@@ -62,12 +62,15 @@ impl App {
     }
 
     fn project_body(&mut self, ui: &mut Ui, s: &UiState, p: &Project) {
-        self.title_row(ui, p);
+        self.title_row(ui, s, p);
         ui.add_space(6.0);
         self.description(ui, p);
         ui.add_space(12.0);
         self.folders(ui, s, p);
         ui.add_space(16.0);
+        if self.changes_line(ui, s, p) {
+            ui.add_space(10.0);
+        }
         self.transfer_bar(ui, s, p);
         ui.add_space(20.0);
         self.commands_section(ui, s, p);
@@ -75,16 +78,20 @@ impl App {
         last_transfer(ui, s, p);
     }
 
-    fn title_row(&mut self, ui: &mut Ui, p: &Project) {
+    fn title_row(&mut self, ui: &mut Ui, s: &UiState, p: &Project) {
         let pal = Palette::of(ui.ctx());
-        // The button goes first, so a long name gives way to it.
+        // The buttons go first, so a long name gives way to them.
         let sides = Sides::new()
             .height(ui.text_style_height(&title_style()))
             .shrink_left()
             .truncate();
-        let delete_button =
-            |ui: &mut Ui| widgets::quiet(ui, "Delete project", Some(pal.removed)).clicked();
-        let (_, delete) = sides.show(
+        let buttons = |ui: &mut Ui| {
+            let delete = widgets::quiet(ui, "Delete project", Some(pal.removed)).clicked();
+            // Apart, so a star isn't clicked for Delete or the other way.
+            ui.add_space(12.0);
+            (delete, changes::star(ui, s, p))
+        };
+        let (_, (delete, star)) = sides.show(
             ui,
             |ui| {
                 let editing = self
@@ -128,10 +135,14 @@ impl App {
                     }
                 }
             },
-            delete_button,
+            buttons,
         );
         if delete {
             self.view.confirm = Some(Confirm::DeleteProject(p.id));
+        }
+        if star {
+            let starred = s.me.watch.starred.contains(&p.id);
+            self.act(Action::Star(p.id, !starred));
         }
     }
 }

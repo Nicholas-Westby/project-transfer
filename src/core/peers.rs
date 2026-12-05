@@ -50,6 +50,7 @@ impl Core {
             if s.selected_peer.is_some_and(|id| s.peer(id).is_none()) {
                 s.selected_peer = None;
                 s.remote_projects.clear();
+                s.changes = Default::default();
             }
         });
     }
@@ -68,8 +69,12 @@ impl Core {
         self.ui.update(|s| {
             s.selected_peer = Some(id);
             s.remote_projects.clear();
+            // What the checks found was about the other computer.
+            s.changes = Default::default();
         });
         self.poll_now.notify_one();
+        self.stop_checks();
+        self.check_all();
         self.ui.info(format!("Working with {name}."));
         Ok(())
     }

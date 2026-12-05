@@ -52,6 +52,9 @@ impl Core {
                             l.their_name
                         ));
                     }
+                    // The descriptions may match now. Asked once the star
+                    // is on the id the project took on.
+                    core.check_soon(synced.link.as_ref().map_or(project, |l| l.to));
                     core.ui
                         .info(format!("Synced details of {what} with {name}."));
                 }
@@ -85,9 +88,12 @@ impl Core {
             }
             .await;
             match result {
-                Ok(()) => core
-                    .ui
-                    .info(format!("{name} now keeps {folder_name} at {path}.")),
+                Ok(()) => {
+                    // The other computer's copy is another folder now.
+                    core.check_soon(project);
+                    core.ui
+                        .info(format!("{name} now keeps {folder_name} at {path}."));
+                }
                 Err(e) => core.ui.error(format!(
                     "Could not change where {folder_name} lives on {name}: {e:#}"
                 )),

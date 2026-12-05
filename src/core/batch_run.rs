@@ -85,10 +85,10 @@ impl Core {
             }
             self.change_batch(run.generation, |b| b.items[i].state = ItemState::Running);
             let (direction, link) = (preview.request.direction, preview.link.clone());
-            let bytes = preview.totals().1;
+            let (project, bytes) = (preview.request.project, preview.totals().1);
             let result = run_one(&mut run, &self, preview, &tx, before).await;
             before += bytes;
-            self.after_transfer(link.as_ref()).await;
+            self.after_transfer(project, link.as_ref()).await;
             let state = match result {
                 Ok(summary) => {
                     let text = format!("{name}: {}", done_sentence(direction, &peer, &summary));

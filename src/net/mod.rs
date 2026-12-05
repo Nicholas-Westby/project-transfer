@@ -111,6 +111,10 @@ pub enum NetEvent {
         /// Entries this computer refused; the log says why for each.
         failed: u64,
     },
+    /// A paired computer pulled `project` from this one.
+    Sent {
+        project: ProjectId,
+    },
     Log(String),
     /// A paired computer changed this computer's projects; the text says
     /// what, for the activity strip.

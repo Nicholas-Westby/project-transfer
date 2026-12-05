@@ -4,6 +4,7 @@ use super::{Ctx, refused, stored_root};
 use crate::logging::one_line;
 use crate::manifest::{is_exec, mtime_ms};
 use crate::model::{Direction, FolderId, ProjectId};
+use crate::net::NetEvent;
 use crate::protocol::{Response, write_msg};
 use crate::transfer::projects::{StartedBy, record_transfer};
 use crate::transfer::safe_join;
@@ -106,6 +107,7 @@ pub async fn end_pull(ctx: &Ctx<'_>, project: ProjectId, files: u64) -> Response
     {
         Ok(()) => {
             info!("{} pulled {files} files", ctx.peer.name);
+            let _ = ctx.shared.events.send(NetEvent::Sent { project });
             Response::Ok
         }
         Err(e) => refused(format!("{e:#}")),

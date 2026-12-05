@@ -3,7 +3,9 @@
 
 mod ui_support;
 
-use project_transfer::core::{OutputLine, RunStatus};
+use project_transfer::core::{Checked, OutputLine, RunStatus};
+use project_transfer::transfer::check::{Found, Newer};
+use ui_support::seed::now_ms;
 use ui_support::{FakeBackend, NoPicker, SIZE, build};
 
 #[test]
@@ -21,6 +23,21 @@ fn readme_screenshot() {
                 text: "Done.".into(),
             });
         }
+        // Both projects starred: the one shown has changes waiting on the
+        // other computer, which its row in the list marks too.
+        let (garden, tides) = (s.projects[0].id, s.projects[1].id);
+        s.me.watch.starred = vec![garden, tides];
+        let checked = |found| Checked {
+            at_ms: now_ms() - 3 * 60_000,
+            found: Ok(found),
+        };
+        let three_there = Found::Newer(Newer {
+            here: 0,
+            there: 3,
+            description: None,
+        });
+        s.changes.checked.insert(garden, checked(three_there));
+        s.changes.checked.insert(tides, checked(Found::Same));
     });
     let mut h = build(fake, Box::new(NoPicker), SIZE, 1.0, true);
     h.run_ok();

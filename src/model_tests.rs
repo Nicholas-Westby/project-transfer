@@ -62,3 +62,29 @@ fn settings_from_another_version_load_with_the_list_in_manual_order() {
     let named = read(serde_json::json!({ "project_sort": "Name" }));
     assert_eq!(named.project_sort, ProjectSort::Name);
 }
+
+#[test]
+fn settings_from_before_checks_for_changes_check_every_quarter_hour() {
+    let read = |watch: Option<serde_json::Value>| -> InstanceSettings {
+        let mut v = serde_json::json!({
+            "id": uuid::Uuid::nil(),
+            "name": "Desk",
+            "projects_folder": "/dev",
+        });
+        if let Some(w) = watch {
+            v["watch"] = w;
+        }
+        serde_json::from_value(v).unwrap()
+    };
+    let older = read(None);
+    assert_eq!(older.watch, Watch::default());
+    assert!(older.watch.on && older.watch.starred.is_empty());
+    assert_eq!(older.watch.every_min, 15);
+    // A part missing keeps the rest.
+    let part = read(Some(serde_json::json!({ "on": false })));
+    assert!(!part.watch.on);
+    assert_eq!(part.watch.every_min, 15);
+    // A value this version can't read is forgotten, not fatal.
+    let odd = read(Some(serde_json::json!({ "every_min": "often" })));
+    assert_eq!(odd.watch, Watch::default());
+}

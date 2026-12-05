@@ -1,5 +1,6 @@
 //! This computer's own settings: name, Projects folder, theme, ignore list.
 
+use super::watch::how_often;
 use super::{Core, lock};
 use crate::ignore_rules::{DEFAULT_IGNORES, IgnoreSpec, Matcher, trim};
 use crate::model::{InstanceSettings, ProjectId, ProjectSort, ThemeChoice};
@@ -27,9 +28,9 @@ impl Core {
         Ok(next)
     }
 
-    /// Keeps the transfer the Dock menu offers, and the project's place in
-    /// the list, on its project when `l` gave the project another id, or
-    /// failed to before it was saved.
+    /// Keeps the transfer the Dock menu offers, the project's place in the
+    /// list and its star on its project when `l` gave the project another
+    /// id, or failed to before it was saved.
     pub(super) async fn follow_link(&self, l: &Link) {
         let (to_here, from_here) = {
             let all = self.shared.projects.read().await;
@@ -42,7 +43,9 @@ impl Core {
             (false, false) => return,
         };
         let follows = |s: &InstanceSettings| {
-            s.last_started.is_some_and(|t| t.project == old) || s.project_order.contains(&old)
+            s.last_started.is_some_and(|t| t.project == old)
+                || s.project_order.contains(&old)
+                || s.watch.starred.contains(&old)
         };
         if follows(&*self.shared.settings.read().await) {
             let moved = self.update_settings(|s| {
@@ -52,14 +55,23 @@ impl Core {
                 {
                     t.project = now;
                 }
-                for id in s.project_order.iter_mut().filter(|id| **id == old) {
+                let ids = s.project_order.iter_mut().chain(&mut s.watch.starred);
+                for id in ids.filter(|id| **id == old) {
                     *id = now;
                 }
             });
             if let Err(e) = moved.await {
-                warn!("could not keep the Dock menu and the list order on the project: {e:#}");
+                warn!(
+                    "could not keep the Dock menu, the list order and the star on the project: \
+                     {e:#}"
+                );
             }
         }
+        self.ui.update(|s| {
+            if let Some(c) = s.changes.checked.remove(&old) {
+                s.changes.checked.insert(now, c);
+            }
+        });
     }
 
     pub(super) async fn rename(&self, name: String) -> anyhow::Result<()> {
@@ -113,6 +125,62 @@ impl Core {
             s.project_sort = ProjectSort::Manual;
         })
         .await?;
+        Ok(())
+    }
+
+    /// Saves whether the starred projects are checked for changes and how
+    /// often; turned on, it checks them at once.
+    pub(super) async fn set_watch(&self, on: bool, every_min: u32) -> anyhow::Result<()> {
+        let was = self.shared.settings.read().await.watch.on;
+        let every_min = every_min.clamp(1, 24 * 60);
+        self.update_settings(|s| {
+            s.watch.on = on;
+            s.watch.every_min = every_min;
+        })
+        .await?;
+        if !on {
+            self.stop_checks();
+            self.ui.update(|s| s.changes = Default::default());
+        }
+        match on && !was {
+            true => self.check_all(),
+            false => self.reschedule(),
+        }
+        self.ui.info(match on {
+            true => format!(
+                "Starred projects are checked for changes {}.",
+                how_often(every_min)
+            ),
+            false => "Starred projects are no longer checked for changes.".into(),
+        });
+        Ok(())
+    }
+
+    /// Stars `project`, which checks it at once, or takes the star away.
+    pub(super) async fn star(&self, project: ProjectId, on: bool) -> anyhow::Result<()> {
+        let here = self
+            .shared
+            .projects
+            .read()
+            .await
+            .iter()
+            .any(|p| p.id == project);
+        if on && !here {
+            bail!("That project is no longer on this computer.");
+        }
+        self.update_settings(|s| {
+            s.watch.starred.retain(|id| *id != project);
+            if on {
+                s.watch.starred.push(project);
+            }
+        })
+        .await?;
+        match on {
+            true => self.check_soon(project),
+            false => self.ui.update(|s| {
+                s.changes.checked.remove(&project);
+            }),
+        }
         Ok(())
     }
 

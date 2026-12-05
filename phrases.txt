@@ -105,6 +105,7 @@ CFString
 CFStringCreateMutableCopy
 CFStringNormalize
 CheckBox
+CheckChanges
 CheckFailed
 CheckForUpdate
 ClassBuilder
@@ -310,6 +311,7 @@ NotADirectory
 NotFound
 NotStarted
 NotThePairedComputer
+NotThere
 NSActivityOptions
 NSApplication
 NSArray
@@ -380,6 +382,7 @@ PrivateKeyDer
 PrivatePkcs8KeyDer
 processInfo
 ProgressBar
+ProgressIndicator
 ProgressPreference
 ProjectId
 ProjectInfo
@@ -457,6 +460,7 @@ SetProjectSort
 setTag
 setTarget
 SetTheme
+SetWatch
 ShareCommand
 sharedApplication
 SharedCommand

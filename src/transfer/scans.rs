@@ -43,6 +43,8 @@ pub(super) struct Ctx<'a> {
     pub(super) scans: Scans,
     /// Each folder scan asks for the other computer's baseline, for a sync.
     pub(super) want_baseline: bool,
+    /// The scans are for a check for changes, not a preview.
+    pub(super) check: bool,
 }
 
 /// What the other computer needs to scan a folder, or to say where it
@@ -94,6 +96,7 @@ impl Ctx<'_> {
             home_hint: ask.hint,
             name_ignored_dirs: true,
             want_baseline: self.want_baseline,
+            check: self.check,
         };
         match self.conn.request(&req).await? {
             Response::Manifest(mut s) => {

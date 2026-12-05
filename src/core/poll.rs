@@ -98,6 +98,9 @@ impl Core {
                         Ok(()) => self.ui.info(granted_sentence(&name, granted)),
                         Err(e) => self.ui.error(format!("{e:#}")),
                     }
+                    // A check it turned away may work now, or one that
+                    // worked not.
+                    self.check_all();
                 }
                 self.ui.update(|s| {
                     if s.selected_peer == Some(id) {
@@ -110,6 +113,8 @@ impl Core {
                 });
                 if !was_online {
                     info!("{name} is online");
+                    // Its files may have changed while it was away.
+                    self.check_if_stale();
                 }
                 super::lock(&self.poll_problems).remove(&id);
             }

@@ -1,0 +1,190 @@
+//! A check for changes: one project's copies on both computers counted as
+//! Sync counts them before it picks a way, with no preview built. The core
+//! checks the starred projects every few minutes (`core::watch`), so what
+//! earlier checks learned by hashing is kept (`Known`).
+
+use super::look::look;
+use super::preview::TransferRequest;
+use super::scans::Hashes;
+use crate::manifest::{Kind, Manifest};
+use crate::model::{Direction, FolderId, ProjectId};
+use crate::net::{Connection, Shared};
+use crate::protocol::ProjectSummary;
+use std::collections::{HashMap, HashSet};
+
+/// What a check found.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Found {
+    /// Neither computer has newer files or a newer description.
+    Same,
+    Newer(Newer),
+    /// The other computer doesn't have the project yet. `files` is how many
+    /// a push would send it.
+    NotThere {
+        files: u64,
+    },
+}
+
+/// What is newer on each computer.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Newer {
+    /// Files changed, added or removed here since the two computers' last
+    /// transfer, as Sync counts them.
+    pub here: u64,
+    /// The same, on the other computer.
+    pub there: u64,
+    /// Where the description was edited later, when the two differ.
+    pub description: Option<Side>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Here,
+    There,
+}
+
+/// Counts what is newer on each side of `project`, as Sync would before
+/// choosing a way. `theirs` is the other computer's list of projects.
+pub async fn check(
+    conn: &mut Connection,
+    shared: &Shared,
+    project: ProjectId,
+    theirs: &[ProjectSummary],
+    known: &mut Known,
+) -> anyhow::Result<Found> {
+    let req = TransferRequest {
+        peer: conn.peer_id(),
+        project,
+        // A look counts both ways; nothing reads this.
+        direction: Direction::Push,
+        send_everything: false,
+    };
+    let looked = look(conn, shared, &req, theirs, Some(known)).await?;
+    let t = looked.tally;
+    let Some(info) = looked.info else {
+        return Ok(Found::NotThere { files: t.here });
+    };
+    let mine = looked.local.map(|p| p.description).unwrap_or_default();
+    let description = if mine.replaces(&info.description) {
+        Some(Side::Here)
+    } else if info.description.replaces(&mine) {
+        Some(Side::There)
+    } else {
+        None
+    };
+    let newer = Newer {
+        here: t.here,
+        there: t.there,
+        description,
+    };
+    Ok(match newer == Newer::default() {
+        true => Found::Same,
+        false => Found::Newer(newer),
+    })
+}
+
+/// What hashing found in earlier checks: whether a file whose two copies
+/// differ only in time holds the same content on both. That stands while
+/// neither copy changes size or time, so such a file is hashed once rather
+/// than at every check, which matters after a tool touched many files.
+#[derive(Debug, Default)]
+pub struct Known {
+    folders: HashMap<FolderId, HashMap<String, Learned>>,
+}
+
+/// One file's two copies as they were when hashed, as (size, time) each,
+/// and whether their content matched.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Learned {
+    here: (u64, i64),
+    there: (u64, i64),
+    same: bool,
+}
+
+impl Known {
+    /// Of `needs`, the paths in `folder` whose copies are known to hold the
+    /// same content, and those still to hash.
+    pub(super) fn recall(
+        &self,
+        folder: FolderId,
+        needs: &[String],
+        here: &Manifest,
+        there: &Manifest,
+    ) -> (HashSet<String>, Vec<String>) {
+        let learned = self.folders.get(&folder);
+        let mut same = HashSet::new();
+        let mut ask = Vec::new();
+        for rel in needs {
+            let now = stamps(rel, here, there);
+            let still = learned
+                .and_then(|l| l.get(rel))
+                .filter(|l| now == Some((l.here, l.there)));
+            match still {
+                Some(l) if l.same => {
+                    same.insert(rel.clone());
+                }
+                Some(_) => {}
+                None => ask.push(rel.clone()),
+            }
+        }
+        (same, ask)
+    }
+
+    /// Keeps, for each of `needs` in `folder`, what `hashes` found or what
+    /// was known already, and forgets the folder's other paths, whose
+    /// copies no longer differ only in time.
+    pub(super) fn keep(
+        &mut self,
+        folder: FolderId,
+        needs: &[String],
+        (mine, theirs): &Hashes,
+        here: &Manifest,
+        there: &Manifest,
+    ) {
+        let old = self.folders.remove(&folder).unwrap_or_default();
+        let mut now = HashMap::new();
+        for rel in needs {
+            let Some((h, t)) = stamps(rel, here, there) else {
+                continue;
+            };
+            let learned = match (mine.get(rel), theirs.get(rel)) {
+                (Some(a), Some(b)) => Learned {
+                    here: h,
+                    there: t,
+                    same: a == b,
+                },
+                // Not hashed this time, or a copy couldn't be read: only
+                // what was known about these very copies still holds.
+                _ => match old.get(rel) {
+                    Some(l) if (l.here, l.there) == (h, t) => *l,
+                    _ => continue,
+                },
+            };
+            now.insert(rel.clone(), learned);
+        }
+        if !now.is_empty() {
+            self.folders.insert(folder, now);
+        }
+    }
+}
+
+/// `rel`'s (size, time) on each side, when it is a file on both.
+fn stamps(rel: &str, here: &Manifest, there: &Manifest) -> Option<((u64, i64), (u64, i64))> {
+    Some((stamp(rel, here)?, stamp(rel, there)?))
+}
+
+fn stamp(rel: &str, m: &Manifest) -> Option<(u64, i64)> {
+    // Entries are sorted by path; a miss only means hashing again.
+    let at = m
+        .entries
+        .binary_search_by(|e| e.rel.as_str().cmp(rel))
+        .ok()?;
+    match m.entries[at].kind {
+        Kind::File { size, mtime_ms, .. } => Some((size, mtime_ms)),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+#[path = "check_tests.rs"]
+mod tests;
