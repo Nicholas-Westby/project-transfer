@@ -1,7 +1,4 @@
-+editors
-+grew
-+optional
-+publishes
-+tags
-+tidied
-+undescribed
++a-project-whose-name-is-far-too-long-for-the-list
++ellipsis
++intrinsic
++leftmost

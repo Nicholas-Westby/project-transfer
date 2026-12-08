@@ -190,6 +190,7 @@
 8a9e
 a
 a's
+a-project-whose-name-is-far-too-long-for-the-list
 a1
 a2
 aa
@@ -1292,6 +1293,7 @@ egui's
 either
 elapsed
 elided
+ellipsis
 else
 else's
 elsewhere
@@ -1966,6 +1968,7 @@ intersects
 interval
 intervals
 into
+intrinsic
 invalid
 invites
 invoke
@@ -2101,6 +2104,7 @@ leave
 leaves
 leaving
 left
+leftmost
 leftover
 leftovers
 legal

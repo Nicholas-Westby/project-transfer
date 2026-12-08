@@ -222,9 +222,24 @@ fn tick_button(ui: &mut Ui, name: &str, mark: Option<&Mark>, ticked: bool) -> eg
     let r = laid.response;
     let label = said(name, mark);
     r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, ticked, &label));
-    match mark {
-        Some(m) => r.on_hover_text(&m.said),
-        None => r,
+    hover_text(r, name, mark)
+}
+
+/// What a row shows on hover: its name when the row cuts it short, and
+/// what its mark means.
+fn hover_text(r: egui::Response, name: &str, mark: Option<&Mark>) -> egui::Response {
+    // A row is as wide as the list; only a cut name asks for more.
+    let cut = r
+        .intrinsic_size()
+        .is_some_and(|s| s.x > r.rect.width() + 0.5);
+    match (cut, mark) {
+        (false, None) => r,
+        (false, Some(m)) => r.on_hover_text(&m.said),
+        (true, None) => r.on_hover_text(name),
+        (true, Some(m)) => r.on_hover_ui(|ui| {
+            ui.label(name);
+            ui.label(&m.said);
+        }),
     }
 }
 
@@ -261,10 +276,9 @@ fn project_row(ui: &mut Ui, name: &str, selected: bool, mark: Option<&Mark>) -> 
                 .sense(Sense::click_and_drag()),
         )
     });
-    let Some(m) = mark else {
-        return r;
-    };
-    let label = said(name, mark);
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));
-    r.on_hover_text(&m.said)
+    if mark.is_some() {
+        let label = said(name, mark);
+        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));
+    }
+    hover_text(r, name, mark)
 }
