@@ -1,0 +1,84 @@
+//! What the window keeps between frames and the core doesn't: the sheet
+//! that is open, drafts, the selection, and work under way such as a drag.
+
+use super::{
+    Confirm, add_command, command_editor, description, dock_menu, ignore_sheet, list_edge,
+    list_width, peer_folder, project_drag, project_order, run_sheet, selection, settings,
+};
+use crate::discovery::Discovered;
+use crate::model::{CommandId, Permissions, ProjectId, ThemeChoice};
+use crate::transfer::TransferRequest;
+use std::collections::HashSet;
+use std::path::PathBuf;
+
+/// A sheet opened from the window, at most one at a time.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Sheet {
+    #[default]
+    None,
+    NewProject {
+        name: String,
+        folder: PathBuf,
+    },
+    Computers,
+    PairSetup {
+        target: Discovered,
+        requested: Permissions,
+        offered: Permissions,
+    },
+    Settings(settings::Draft),
+    AddCommand(add_command::Draft),
+    EditCommand(command_editor::Draft),
+    RunCommand(run_sheet::Draft),
+    PeerFolder(peer_folder::PeerFolderDraft),
+}
+
+/// What only the window remembers: selection, open sheets, drafts.
+#[derive(Default)]
+pub struct View {
+    pub selected: Option<ProjectId>,
+    pub sheet: Sheet,
+    pub confirm: Option<Confirm>,
+    pub rename_me: Option<String>,
+    pub rename_project: Option<(ProjectId, String)>,
+    /// The description being typed, until its box loses focus.
+    pub description: Option<description::Draft>,
+    pub send_everything: bool,
+    pub activity_open: bool,
+    pub address: String,
+    pub hidden_output: HashSet<CommandId>,
+    /// The request behind the current transfer, for the running sheet's
+    /// wording after the preview is gone.
+    pub last_request: Option<TransferRequest>,
+    /// A project just asked for, selected once the core adds it.
+    pub select_when_added: Option<String>,
+    /// A project that takes the other computer's id when its transfer runs:
+    /// (old, new), so the selection stays on it.
+    pub follow: Option<(ProjectId, ProjectId)>,
+    /// The same for each project of a batch, so their ticks stay too.
+    pub batch_follow: Vec<(ProjectId, ProjectId)>,
+    /// Several projects ticked to transfer together; while this is set the
+    /// list shows boxes to tick and the main panel acts on all of them.
+    pub selection: Option<selection::Selection>,
+    /// What this computer will allow a computer asking to pair, as edited.
+    pub prompt_allows: Option<(crate::model::InstanceId, Permissions)>,
+    /// This computer's addresses, read when a sheet opens.
+    pub my_addresses: Option<Vec<String>>,
+    /// The ignore dialog over the open preview.
+    pub ignore: Option<ignore_sheet::Draft>,
+    /// A transfer picked in the Dock menu, waiting for its computer.
+    pub dock_pending: Option<dock_menu::Pending>,
+    /// The project being dragged in the list, and the order last asked for.
+    pub drag: Option<project_drag::Drag>,
+    pub order: Option<project_order::Asked>,
+    /// A width for the list just asked for, shown until the settings have it.
+    pub width_asked: Option<list_width::Asked>,
+    /// The list's edge while it is dragged.
+    pub(super) edge_drag: Option<list_edge::Drag>,
+    /// Where keys still down have moved the list's edge, saved once they
+    /// are let go.
+    pub(super) edge_held: Option<f32>,
+    /// The list's width last frame, where a list made resizable starts.
+    pub(super) list_shown: f32,
+    pub(super) applied_theme: Option<ThemeChoice>,
+}

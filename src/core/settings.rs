@@ -3,7 +3,7 @@
 use super::watch::how_often;
 use super::{Core, lock};
 use crate::ignore_rules::{DEFAULT_IGNORES, IgnoreSpec, Matcher, trim};
-use crate::model::{InstanceSettings, ProjectId, ProjectSort, ThemeChoice};
+use crate::model::{InstanceSettings, ListWidth, ProjectId, ProjectSort, ThemeChoice};
 use crate::transfer::link::Link;
 use anyhow::{Context, bail};
 use std::path::PathBuf;
@@ -114,6 +114,11 @@ impl Core {
 
     pub(super) async fn set_project_sort(&self, sort: ProjectSort) -> anyhow::Result<()> {
         self.update_settings(|s| s.project_sort = sort).await?;
+        Ok(())
+    }
+
+    pub(super) async fn set_list_width(&self, width: ListWidth) -> anyhow::Result<()> {
+        self.update_settings(|s| s.list_width = width).await?;
         Ok(())
     }
 

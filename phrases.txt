@@ -37,7 +37,10 @@
 aB3xQ9zK
 AbortHandle
 aBxQzK
+AccessKitActionRequest
+ActionData
 ActionFn
+ActionRequest
 activateIgnoringOtherApps
 ActivityKind
 ActivityLine
@@ -58,6 +61,8 @@ AppIcon
 AppKit
 AppKit's
 applicationDockMenu
+ArrowLeft
+ArrowRight
 AsRawHandle
 AsRef
 AssertUnwindSafe
@@ -177,6 +182,7 @@ EntryType
 EnvFilter
 ErrorAction
 ErrorKind
+EventFilter
 ExchangeCommands
 ExecutionPolicy
 ExtendedColorType
@@ -202,6 +208,7 @@ FilePart
 FileTime
 FileView
 FilterType
+FitContent
 FixedPicker
 FnMut
 FnOnce
@@ -278,6 +285,7 @@ LayerId
 LayoutJob
 LeftOut
 LinkSharedCommand
+ListWidth
 LiteralPath
 LSMinimumSystemVersion
 MacBook
@@ -311,6 +319,7 @@ NonInteractive
 NoPicker
 NoProfile
 NotADirectory
+NotAllowed
 NotFound
 NotStarted
 NotThePairedComputer
@@ -331,6 +340,7 @@ NSResponder
 NSString
 NSWindow
 numberOfItems
+NumericValue
 objectAtIndex
 OnceLock
 OnPeer
@@ -373,6 +383,7 @@ PermissionDenied
 PermissionsExt
 PkgInfo
 PNGs
+PointerButton
 PointerMoved
 PointingHand
 PowerShell
@@ -413,6 +424,10 @@ RemoveFile
 RemoveFolder
 RenameProject
 ReservedOnWindows
+ResizeEast
+ResizeHandle
+ResizeHorizontal
+ResizeWest
 ResolvesClientCert
 ResolvesServerCert
 respondsToSelector
@@ -453,6 +468,7 @@ setDelegate
 SetDescription
 SetFolderPath
 SetIgnores
+SetListWidth
 SetMtime
 SetName
 SetPeerFolderPath
@@ -463,6 +479,7 @@ SetProjectSort
 setTag
 setTarget
 SetTheme
+SetValue
 SetWatch
 ShareCommand
 sharedApplication

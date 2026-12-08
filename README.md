@@ -90,6 +90,10 @@ builds with the newest. A copy you run from the source folder with
 - Drag a project up or down the list to put it where you want it. **Sort**
   above the list orders the projects by hand, as added, alphabetically or
   by their latest transfer.
+- Settings sets how wide the project list is: small, medium, wide enough
+  for every name, or resizable. A resizable list's right edge can be
+  dragged, or reached with Tab and moved with the arrow keys, and a
+  double-click or Enter on it fits the names.
 - To push, pull or sync several projects at once, such as back onto a
   computer you set up again, click **Select** above the project list and
   tick them, or Ctrl-click (Cmd-click on a Mac) or Shift-click them. One

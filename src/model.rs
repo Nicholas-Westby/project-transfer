@@ -1,7 +1,6 @@
 //! Persisted data types shared by the store, the sync code and the UI.
 
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -12,95 +11,8 @@ pub type FolderId = uuid::Uuid;
 pub type CommandId = uuid::Uuid;
 pub type SharedCommandId = uuid::Uuid;
 
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
-pub enum ThemeChoice {
-    #[default]
-    Dark,
-    Light,
-    System,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-pub struct InstanceSettings {
-    pub id: InstanceId,
-    pub name: String,
-    pub projects_folder: PathBuf,
-    #[serde(default)]
-    pub extra_ignores: Vec<String>,
-    #[serde(default)]
-    pub always_include: Vec<String>,
-    #[serde(default)]
-    pub removed_default_ignores: Vec<String>,
-    #[serde(default)]
-    pub last_peer: Option<InstanceId>,
-    #[serde(default)]
-    pub theme: ThemeChoice,
-    /// 0 means pick a free port at start-up.
-    #[serde(default)]
-    pub port: u16,
-    /// The last transfer this computer's user confirmed, which the Dock
-    /// menu offers again.
-    #[serde(default, deserialize_with = "forgiving")]
-    pub last_started: Option<LastStarted>,
-    /// How the project list is sorted on this computer.
-    #[serde(default, deserialize_with = "forgiving")]
-    pub project_sort: ProjectSort,
-    /// The order the projects were dragged into, for `ProjectSort::Manual`.
-    #[serde(default)]
-    pub project_order: Vec<ProjectId>,
-    /// Which projects this computer checks for changes by itself, and how
-    /// often.
-    #[serde(default, deserialize_with = "forgiving")]
-    pub watch: Watch,
-}
-
-/// The starred projects are compared with the selected computer every so
-/// often, so the list can show which have changes waiting on either side.
-/// Kept on this computer only.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(default)]
-pub struct Watch {
-    /// Off, nothing is checked and the window shows nothing about checks.
-    pub on: bool,
-    /// Minutes between checks.
-    pub every_min: u32,
-    pub starred: Vec<ProjectId>,
-}
-
-impl Default for Watch {
-    fn default() -> Watch {
-        Watch {
-            on: true,
-            every_min: 15,
-            starred: Vec::new(),
-        }
-    }
-}
-
-/// A value this version can't read, such as a kind of transfer or a sort
-/// added later, is forgotten rather than keeping the app from starting.
-fn forgiving<'de, D, T>(d: D) -> Result<T, D::Error>
-where
-    D: Deserializer<'de>,
-    T: DeserializeOwned + Default,
-{
-    Ok(serde_json::from_value(serde_json::Value::deserialize(d)?).unwrap_or_default())
-}
-
-/// How the project list is ordered.
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
-pub enum ProjectSort {
-    /// As dragged in the list; projects never dragged follow in the order
-    /// added.
-    #[default]
-    Manual,
-    /// As created here or first pulled.
-    Added,
-    /// By name, whatever the case.
-    Name,
-    /// The latest transfer either way first; never transferred last.
-    Transferred,
-}
+mod settings;
+pub use settings::{InstanceSettings, ListWidth, ProjectSort, ThemeChoice, Watch};
 
 /// What a transfer button does: push, pull, or sync, which does one of the
 /// two.

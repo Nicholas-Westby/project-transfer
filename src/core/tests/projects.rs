@@ -1,6 +1,6 @@
 use super::*;
 use crate::command_text::CommandText;
-use crate::model::{Command, Os, ProjectSort};
+use crate::model::{Command, ListWidth, Os, ProjectSort};
 
 #[test]
 fn create_project_makes_the_first_folder_primary_and_saves() {
@@ -135,6 +135,17 @@ fn the_list_sort_is_kept_and_a_dragged_order_makes_it_manual() {
         (s.project_sort, s.project_order),
         (ProjectSort::Manual, order)
     );
+    assert_eq!(f.core.state().me, saved());
+}
+
+#[test]
+fn the_list_width_is_kept() {
+    let f = Fixture::new();
+    let saved = || f.store().load_or_create_instance().unwrap();
+    f.act(Action::SetListWidth(ListWidth::Resizable(312.0)));
+    assert_eq!(saved().list_width, ListWidth::Resizable(312.0));
+    f.act(Action::SetListWidth(ListWidth::FitContent));
+    assert_eq!(saved().list_width, ListWidth::FitContent);
     assert_eq!(f.core.state().me, saved());
 }
 

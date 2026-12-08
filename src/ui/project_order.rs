@@ -31,7 +31,7 @@ pub struct Asked {
 /// How long the list shows an order the settings haven't taken. Past it,
 /// the save failed, the activity strip says why, and the list shows what
 /// was saved.
-const SAVE_WAIT: Duration = Duration::from_secs(3);
+pub(super) const SAVE_WAIT: Duration = Duration::from_secs(3);
 
 /// `projects`, kept in the order added, sorted by `sort`. In manual order,
 /// projects never dragged follow those that were.

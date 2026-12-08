@@ -1,8 +1,8 @@
 //! Projects the selected computer has and this one doesn't, under the local
 //! ones in the project list, each pullable into a new local project.
 
-use super::App;
 use super::theme::{Palette, semibold};
+use super::{App, list_width};
 use crate::core::{Action, TransferState, UiState};
 use crate::model::{Direction, ProjectId};
 use crate::transfer::TransferRequest;
@@ -24,6 +24,17 @@ pub fn remote_only(s: &UiState) -> Vec<(ProjectId, String)> {
     list
 }
 
+/// The projects only on the selected computer, while the list shows them:
+/// while that computer is online. Offline, its list is from its last
+/// answer and may be stale.
+pub fn showing(s: &UiState) -> Vec<(ProjectId, String)> {
+    let peer = s.selected_peer.and_then(|id| s.peer(id));
+    match peer {
+        Some(p) if p.online => remote_only(s),
+        _ => Vec::new(),
+    }
+}
+
 /// Why pulling a project that is not here can't start, or None when it can.
 pub fn pull_blocked(s: &UiState) -> Option<String> {
     let peer = s.selected_peer.and_then(|id| s.peer(id))?;
@@ -42,10 +53,9 @@ pub fn pull_blocked(s: &UiState) -> Option<String> {
 impl App {
     /// `listed` is every project the list shows, for a Shift-click's range.
     pub(super) fn remote_projects(&mut self, ui: &mut Ui, s: &UiState, listed: &[ProjectId]) {
-        let list = remote_only(s);
+        let list = showing(s);
         let peer = s.selected_peer.and_then(|id| s.peer(id));
-        // An offline peer's list is from its last answer and may be stale.
-        let Some(peer) = peer.filter(|p| p.online && !list.is_empty()) else {
+        let Some(peer) = peer.filter(|_| !list.is_empty()) else {
             return;
         };
         let pal = Palette::of(ui.ctx());
@@ -77,7 +87,7 @@ impl App {
                 continue;
             }
             ui.horizontal(|ui| {
-                ui.add_space(8.0);
+                ui.add_space(list_width::REMOTE_INDENT);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let button = ui.add_enabled(blocked.is_none(), egui::Button::new("Pull"));
                     if button.clicked() {

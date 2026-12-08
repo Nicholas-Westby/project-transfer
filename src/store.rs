@@ -68,6 +68,7 @@ impl Store {
             project_sort: ProjectSort::Manual,
             project_order: Vec::new(),
             watch: Default::default(),
+            list_width: Default::default(),
         };
         self.save_instance(&settings)?;
         Ok(settings)

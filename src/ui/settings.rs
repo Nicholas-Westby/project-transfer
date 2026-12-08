@@ -7,7 +7,7 @@ use super::widgets::{self, display_path};
 use super::{App, Sheet, dialogs, links};
 use crate::core::{Action, UiState};
 use crate::ignore_rules::DEFAULT_IGNORES;
-use crate::model::{InstanceSettings, ThemeChoice};
+use crate::model::InstanceSettings;
 use egui::{Grid, ScrollArea, TextEdit, Ui};
 use std::path::PathBuf;
 
@@ -126,20 +126,7 @@ impl App {
         );
 
         ui.add_space(16.0);
-        widgets::section(ui, "Appearance");
-        ui.horizontal(|ui| {
-            for (choice, label) in [
-                (ThemeChoice::Dark, "Dark"),
-                (ThemeChoice::Light, "Light"),
-                (ThemeChoice::System, "Match system"),
-            ] {
-                if ui.selectable_label(s.me.theme == choice, label).clicked()
-                    && s.me.theme != choice
-                {
-                    self.act(Action::SetTheme(choice));
-                }
-            }
-        });
+        self.appearance(ui, s);
 
         self.updates_section(ui, s);
         checks_section(ui, d);
@@ -254,6 +241,7 @@ fn checks_section(ui: &mut Ui, d: &mut Draft) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::ThemeChoice;
 
     fn me() -> InstanceSettings {
         InstanceSettings {
@@ -270,6 +258,7 @@ mod tests {
             project_sort: Default::default(),
             project_order: Vec::new(),
             watch: Default::default(),
+            list_width: Default::default(),
         }
     }
 

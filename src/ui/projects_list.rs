@@ -2,30 +2,33 @@
 //! one, and boxes to tick several to transfer together. A starred project
 //! carries a mark once checked for changes (`changes_words`).
 
-use super::App;
 use super::changes_words::{self, Mark};
+use super::list_width::{MARGIN, TICK};
 use super::selection::{self, Selection};
 use super::theme::{CONTROL_RADIUS, Palette, semibold};
 use super::widgets;
+use super::{App, list_edge};
 use super::{links, tick_mark};
 use crate::core::UiState;
-use crate::model::{Os, ProjectId};
+use crate::model::{ListWidth, Os, ProjectId};
 use egui::{
     Align, Atoms, Button, CornerRadius, FontId, Frame, Layout, Margin, Panel, RichText, ScrollArea,
     Sense, Ui, Vec2, WidgetInfo, WidgetType,
 };
 
 impl App {
-    pub(super) fn projects_list(&mut self, ui: &mut Ui, s: &UiState) {
+    /// Returns how a resizable list's edge looks, to draw over the project.
+    pub(super) fn projects_list(&mut self, ui: &mut Ui, s: &UiState) -> Option<list_edge::Look> {
         let pal = Palette::of(ui.ctx());
-        Panel::left("projects")
+        let size = self.list_size(ui, s);
+        let list = Panel::left("projects")
             .resizable(false)
-            .exact_size(230.0)
+            .exact_size(size.width)
             .show_separator_line(false)
             .frame(
                 Frame::new()
                     .fill(pal.ground)
-                    .inner_margin(Margin::symmetric(12, 18)),
+                    .inner_margin(Margin::symmetric(MARGIN, 18)),
             )
             .show(ui, |ui| {
                 self.settle_drag(ui, s);
@@ -74,6 +77,8 @@ impl App {
                     }
                 });
             });
+        let resizable = matches!(self.width_setting(s), ListWidth::Resizable(_));
+        resizable.then(|| self.list_edge(ui, list.response.rect, size))
     }
 
     /// "Projects", the way to sort them, and the way into ticking several
@@ -202,7 +207,7 @@ fn tick_button(ui: &mut Ui, name: &str, mark: Option<&Mark>, ticked: bool) -> eg
     let width = ui.available_width();
     let tick = egui::Id::new("tick");
     let mut atoms = Atoms::new((
-        egui::Atom::custom(tick, Vec2::splat(14.0)),
+        egui::Atom::custom(tick, Vec2::splat(TICK)),
         RichText::new(name).color(color),
         egui::Atom::grow(),
     ));
@@ -217,7 +222,7 @@ fn tick_button(ui: &mut Ui, name: &str, mark: Option<&Mark>, ticked: bool) -> eg
             .atom_ui(ui)
     });
     if let Some(rect) = laid.rect(tick) {
-        tick_mark::draw(ui, rect, 14.0, ticked, pal.route, pal.muted());
+        tick_mark::draw(ui, rect, TICK, ticked, pal.route, pal.muted());
     }
     let r = laid.response;
     let label = said(name, mark);

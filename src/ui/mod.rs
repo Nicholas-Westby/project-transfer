@@ -4,6 +4,7 @@
 
 mod activity;
 pub mod add_command;
+mod appearance;
 mod batch_panel;
 pub mod batch_preview;
 mod batch_sheet;
@@ -24,6 +25,8 @@ mod ignore_effect;
 mod ignore_sheet;
 mod ignoring;
 mod links;
+mod list_edge;
+mod list_width;
 mod menu;
 mod new_project;
 mod pairing;
@@ -52,17 +55,15 @@ mod transfer_failed;
 mod transfer_running;
 mod transfer_sheet;
 mod update;
+mod view;
 pub mod widgets;
 
 pub use confirmations::Confirm;
 pub use picker::{FolderPicker, NativePicker};
+pub use view::{Sheet, View};
 
 use crate::core::{Action, AppCore, TransferState, UiState};
-use crate::discovery::Discovered;
 use crate::dock::Dock;
-use crate::model::{CommandId, Permissions, ProjectId, ThemeChoice};
-use crate::transfer::TransferRequest;
-use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -96,69 +97,6 @@ impl Backend for AppCore {
     fn focused(&self, focused: bool) {
         AppCore::focused(self, focused);
     }
-}
-
-/// A sheet opened from the window, at most one at a time.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub enum Sheet {
-    #[default]
-    None,
-    NewProject {
-        name: String,
-        folder: PathBuf,
-    },
-    Computers,
-    PairSetup {
-        target: Discovered,
-        requested: Permissions,
-        offered: Permissions,
-    },
-    Settings(settings::Draft),
-    AddCommand(add_command::Draft),
-    EditCommand(command_editor::Draft),
-    RunCommand(run_sheet::Draft),
-    PeerFolder(peer_folder::PeerFolderDraft),
-}
-
-/// What only the window remembers: selection, open sheets, drafts.
-#[derive(Default)]
-pub struct View {
-    pub selected: Option<ProjectId>,
-    pub sheet: Sheet,
-    pub confirm: Option<Confirm>,
-    pub rename_me: Option<String>,
-    pub rename_project: Option<(ProjectId, String)>,
-    /// The description being typed, until its box loses focus.
-    pub description: Option<description::Draft>,
-    pub send_everything: bool,
-    pub activity_open: bool,
-    pub address: String,
-    pub hidden_output: HashSet<CommandId>,
-    /// The request behind the current transfer, for the running sheet's
-    /// wording after the preview is gone.
-    pub last_request: Option<TransferRequest>,
-    /// A project just asked for, selected once the core adds it.
-    pub select_when_added: Option<String>,
-    /// A project that takes the other computer's id when its transfer runs:
-    /// (old, new), so the selection stays on it.
-    pub follow: Option<(ProjectId, ProjectId)>,
-    /// The same for each project of a batch, so their ticks stay too.
-    pub batch_follow: Vec<(ProjectId, ProjectId)>,
-    /// Several projects ticked to transfer together; while this is set the
-    /// list shows boxes to tick and the main panel acts on all of them.
-    pub selection: Option<selection::Selection>,
-    /// What this computer will allow a computer asking to pair, as edited.
-    pub prompt_allows: Option<(crate::model::InstanceId, Permissions)>,
-    /// This computer's addresses, read when a sheet opens.
-    pub my_addresses: Option<Vec<String>>,
-    /// The ignore dialog over the open preview.
-    pub ignore: Option<ignore_sheet::Draft>,
-    /// A transfer picked in the Dock menu, waiting for its computer.
-    pub dock_pending: Option<dock_menu::Pending>,
-    /// The project being dragged in the list, and the order last asked for.
-    pub drag: Option<project_drag::Drag>,
-    pub order: Option<project_order::Asked>,
-    applied_theme: Option<ThemeChoice>,
 }
 
 pub struct App {
@@ -222,13 +160,15 @@ impl App {
             }
         }
         self.settle_order(&s);
+        self.settle_width(&s);
         self.keep_selection(&s);
         self.dock_menu(ui, &s);
 
         self.session_bar(ui, &s);
         self.activity(ui, &s);
-        self.projects_list(ui, &s);
+        let edge = self.projects_list(ui, &s);
         self.project_view(ui, &s);
+        list_edge::paint(ui, edge);
 
         // Later modals draw on top: sheets, then the transfer, then
         // confirmations, then anything another computer started.

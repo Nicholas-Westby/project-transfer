@@ -4,8 +4,8 @@ use super::Core;
 use crate::command_text::CommandText;
 use crate::discovery::Discovered;
 use crate::model::{
-    CommandId, FolderId, InstanceId, Permissions, ProjectId, ProjectSort, SharedCommandId,
-    ThemeChoice,
+    CommandId, FolderId, InstanceId, ListWidth, Permissions, ProjectId, ProjectSort,
+    SharedCommandId, ThemeChoice,
 };
 use crate::transfer::{BatchRequest, TransferRequest};
 use crate::viewer::FileAsk;
@@ -18,6 +18,7 @@ pub enum Action {
     SetTheme(ThemeChoice),
     /// How the project list is sorted.
     SetProjectSort(ProjectSort),
+    SetListWidth(ListWidth),
     /// The project list as dragged into a new order, which also sorts it
     /// that way.
     SetProjectOrder(Vec<ProjectId>),
@@ -150,6 +151,7 @@ impl Core {
             Action::SetProjectsFolder(p) => self.set_projects_folder(p).await,
             Action::SetTheme(t) => self.set_theme(t).await,
             Action::SetProjectSort(sort) => self.set_project_sort(sort).await,
+            Action::SetListWidth(width) => self.set_list_width(width).await,
             Action::SetProjectOrder(order) => self.set_project_order(order).await,
             Action::SetIgnores {
                 extra,

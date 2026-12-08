@@ -88,3 +88,28 @@ fn settings_from_before_checks_for_changes_check_every_quarter_hour() {
     let odd = read(Some(serde_json::json!({ "every_min": "often" })));
     assert_eq!(odd.watch, Watch::default());
 }
+
+#[test]
+fn settings_from_another_version_keep_the_list_small() {
+    let read = |width: Option<serde_json::Value>| -> InstanceSettings {
+        let mut v = serde_json::json!({
+            "id": uuid::Uuid::nil(),
+            "name": "Desk",
+            "projects_folder": "/dev",
+        });
+        if let Some(w) = width {
+            v["list_width"] = w;
+        }
+        serde_json::from_value(v).unwrap()
+    };
+    assert_eq!(read(None).list_width, ListWidth::Small);
+    let later = read(Some(serde_json::json!("Huge")));
+    assert_eq!(later.list_width, ListWidth::Small);
+    let dragged = read(Some(serde_json::json!({ "Resizable": 312.0 })));
+    assert_eq!(dragged.list_width, ListWidth::Resizable(312.0));
+    let back = serde_json::to_value(&dragged).unwrap();
+    assert_eq!(
+        back["list_width"],
+        serde_json::json!({ "Resizable": 312.0 })
+    );
+}

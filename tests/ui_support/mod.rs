@@ -4,6 +4,7 @@
 
 pub mod batch;
 pub mod drawn;
+pub mod list;
 pub mod seed;
 pub mod shots;
 
