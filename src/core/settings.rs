@@ -131,7 +131,10 @@ impl Core {
     /// Saves whether the starred projects are checked for changes and how
     /// often; turned on, it checks them at once.
     pub(super) async fn set_watch(&self, on: bool, every_min: u32) -> anyhow::Result<()> {
-        let was = self.shared.settings.read().await.watch.on;
+        let (was, was_every) = {
+            let w = &self.shared.settings.read().await.watch;
+            (w.on, w.every_min)
+        };
         let every_min = every_min.clamp(1, 24 * 60);
         self.update_settings(|s| {
             s.watch.on = on;
@@ -141,6 +144,10 @@ impl Core {
         if !on {
             self.stop_checks();
             self.ui.update(|s| s.changes = Default::default());
+        } else if every_min != was_every {
+            // That time was for the old interval. The loop shows the new
+            // one once a transfer or an offline computer lets it.
+            self.ui.update(|s| s.changes.next_ms = None);
         }
         match on && !was {
             true => self.check_all(),

@@ -96,6 +96,7 @@
 13b-settings-patterns
 14-new-project
 14-point
+15-minute
 15-peer-offline
 15b-peer-shares-nothing
 16-command-editor
@@ -1949,6 +1950,7 @@ internet
 interpreter
 interrupted
 intersects
+interval
 intervals
 into
 invalid

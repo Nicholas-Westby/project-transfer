@@ -94,3 +94,29 @@ fn advice_names_the_ways_the_other_computer_allows() {
     assert_eq!(advised(newer(2, 0, None), pull_only), None);
     assert_eq!(advised(Found::NotThere { files: 3 }, pull_only), None);
 }
+
+#[test]
+fn the_next_check_reads_like_speech() {
+    let (now, min) = (10_000_000_000, 60_000);
+    let next = |ms: i64| next_check(now, now + ms);
+    assert_eq!(next(5_000), "next check in under a minute");
+    assert_eq!(next(min - 1), "next check in under a minute");
+    assert_eq!(next(min), "next check in 1 min");
+    assert_eq!(next(12 * min), "next check in 12 min");
+    // To the nearest minute: a round that took two seconds leaves 14:58 of
+    // 15 minutes, which still reads 15.
+    assert_eq!(next(15 * min - 2_000), "next check in 15 min");
+    assert_eq!(next(59 * min + 29_000), "next check in 59 min");
+    assert_eq!(next(60 * min - 2_000), "next check in 1 hour");
+    assert_eq!(next(89 * min), "next check in 1 hour");
+    assert_eq!(next(5 * 60 * min), "next check in 5 hours");
+}
+
+#[test]
+fn a_next_check_by_any_clock_never_overflows() {
+    assert_eq!(
+        next_check(i64::MAX, i64::MIN),
+        "next check in under a minute"
+    );
+    assert!(next_check(i64::MIN, i64::MAX).ends_with(" hours"));
+}

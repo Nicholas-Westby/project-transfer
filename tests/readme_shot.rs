@@ -38,6 +38,8 @@ fn readme_screenshot() {
         });
         s.changes.checked.insert(garden, checked(three_there));
         s.changes.checked.insert(tides, checked(Found::Same));
+        // Checked 3 minutes ago, every 15.
+        s.changes.next_ms = Some(now_ms() + 12 * 60_000);
     });
     let mut h = build(fake, Box::new(NoPicker), SIZE, 1.0, true);
     h.run_ok();

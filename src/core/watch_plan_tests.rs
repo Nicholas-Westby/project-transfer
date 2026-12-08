@@ -60,7 +60,7 @@ fn a_round_is_due_once_its_time_has_passed() {
     let mut r = after(T0, Duration::from_secs(2));
     let mut asks = Asks::default();
     let early = decide(&now(T0 + ms(14 * MIN)), &mut asks, &mut r);
-    assert_eq!(early, Plan::Wait(Some(MIN)));
+    assert_eq!(early, Plan::Due(MIN));
     assert!(checks_all(decide(
         &now(T0 + ms(15 * MIN)),
         &mut asks,
@@ -96,7 +96,7 @@ fn coming_forward_checks_again_only_after_a_minute() {
         ..Asks::default()
     };
     let soon = decide(&now(T0 + 30_000), &mut asks, &mut r);
-    assert_eq!(soon, Plan::Wait(Some(15 * MIN - Duration::from_secs(30))));
+    assert_eq!(soon, Plan::Due(15 * MIN - Duration::from_secs(30)));
     assert!(!asks.fresh, "a fresh round makes the ask lapse");
     asks.fresh = true;
     assert!(checks_all(decide(&now(T0 + 60_000), &mut asks, &mut r)));
@@ -192,7 +192,7 @@ fn slow_rounds_space_out_the_next_unless_one_was_a_one_off() {
     };
     let mut asks = Asks::default();
     let plan = decide(&five(T0 + ms(29 * MIN)), &mut asks, &mut r);
-    assert_eq!(plan, Plan::Wait(Some(MIN)));
+    assert_eq!(plan, Plan::Due(MIN));
     // A first round that hashed a lot, then a quick one: the quick one
     // counts.
     let mut r = after(T0, 10 * MIN);

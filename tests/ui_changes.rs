@@ -13,7 +13,7 @@ use project_transfer::ui::App;
 use project_transfer::ui::widgets::this_computer;
 use std::sync::Arc;
 use ui_support::seed::now_ms;
-use ui_support::{FakeBackend, ui_harness};
+use ui_support::{FakeBackend, NoPicker, SIZE, build, ui_harness};
 use uuid::Uuid;
 
 const PEER: &str = "Desktop Swift Heron";
@@ -82,6 +82,73 @@ fn the_line_above_the_buttons_says_which_way_and_checks_again() {
     h.get_by_label("Check now").click();
     h.run();
     assert_eq!(fake.actions(), vec![Action::CheckChanges(Some(garden()))]);
+}
+
+#[test]
+fn the_line_says_when_the_next_check_is() {
+    let fake = starred(Ok(Found::Same));
+    fake.update(|s| s.changes.next_ms = Some(now_ms() + 12 * 60_000));
+    // The room kept for the widest time still fits beside a short sentence.
+    let h = build(fake, Box::new(NoPicker), SIZE, 1.0, false);
+    let row = |label: &str| h.get_by_label(label).rect().center().y;
+    let said = row(&format!("Up to date with {PEER}."));
+    let time = row("Checked 3 min ago, next check in 12 min");
+    assert!((time - said).abs() < 2.0, "the time left its sentence");
+}
+
+#[test]
+fn no_next_check_shows_once_its_time_passed_offline_or_while_checking() {
+    let fake = starred(Ok(Found::Same));
+    fake.update(|s| s.changes.next_ms = Some(now_ms() - 1_000));
+    let mut h = ui_harness(fake.clone());
+    h.get_by_label("Checked 3 min ago");
+    // The check waits for the other computer, however soon it was due.
+    fake.update(|s| {
+        s.changes.next_ms = Some(now_ms() + 12 * 60_000);
+        s.peers[0].online = false;
+    });
+    h.run();
+    h.get_by_label("Checked 3 min ago");
+    // Beside Checking…, a time for the next check would read as this one.
+    fake.update(|s| {
+        s.peers[0].online = true;
+        s.changes.checking = Some(garden());
+    });
+    // The spinner keeps it drawing, so a few frames rather than until still.
+    h.run_steps(3);
+    h.get_by_label("Checked 3 min ago");
+}
+
+#[test]
+fn the_time_and_check_now_go_to_the_next_line_together() {
+    let fake = starred(newer(0, 3));
+    fake.update(|s| s.changes.next_ms = Some(now_ms() + 12 * 60_000));
+    let h = build(fake, Box::new(NoPicker), SIZE, 1.0, false);
+    let rect = |label: &str| h.get_by_label(label).rect();
+    let time = rect("Checked 3 min ago, next check in 12 min");
+    let button = rect("Check now");
+    let apart = (time.center().y - button.center().y).abs();
+    assert!(apart < 2.0, "the button sits alone");
+    // This wide, the sentence leaves no room for both after it.
+    let said = format!("3 files changed on {PEER}. Pull to bring the changes here.");
+    assert!(time.top() >= rect(&said).bottom());
+}
+
+#[test]
+fn the_transfer_buttons_stay_put_while_the_next_check_comes_and_goes() {
+    let fake = starred(newer(0, 3));
+    fake.update(|s| s.changes.next_ms = Some(now_ms() + 12 * 60_000));
+    let mut h = build(fake.clone(), Box::new(NoPicker), SIZE, 1.0, false);
+    let pull = format!("Pull from {PEER}");
+    let top = h.get_by_label(&pull).rect().top();
+    // A round of every starred project hides the next check until it ends.
+    fake.update(|s| s.changes.next_ms = None);
+    h.run();
+    assert_eq!(h.get_by_label(&pull).rect().top(), top);
+    // This project's own check puts a spinner where Check now was.
+    fake.update(|s| s.changes.checking = Some(garden()));
+    h.run_steps(3);
+    assert_eq!(h.get_by_label(&pull).rect().top(), top);
 }
 
 #[test]

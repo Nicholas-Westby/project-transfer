@@ -131,6 +131,25 @@ pub fn advice(found: &Found, peer: &str, may: Permissions) -> Option<String> {
     })
 }
 
+/// "next check in 12 min", after the last check's age above the transfer
+/// buttons. To the nearest minute, so a fresh 15-minute wait reads 15, and
+/// from an hour on to the nearest hour.
+pub fn next_check(now_ms: i64, next_ms: i64) -> String {
+    let ms = next_ms.saturating_sub(now_ms).max(0);
+    let when = if ms < 60_000 {
+        "under a minute".to_string()
+    } else {
+        match ms.saturating_add(30_000) / 60_000 {
+            m @ ..60 => format!("{m} min"),
+            m => match (m + 30) / 60 {
+                1 => "1 hour".into(),
+                h => format!("{h} hours"),
+            },
+        }
+    };
+    format!("next check in {when}")
+}
+
 #[cfg(test)]
 #[path = "changes_words_tests.rs"]
 mod tests;

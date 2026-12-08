@@ -1,7 +1,8 @@
 //! Checks for changes between two app cores on 127.0.0.1, driven through
 //! actions as the window would: a starred project is compared with the
 //! selected computer when starred, after a transfer and when asked, and
-//! not at all while checks are off.
+//! not at all while checks are off. The window learns when the next round
+//! is due.
 
 mod core_support;
 
@@ -11,6 +12,7 @@ use project_transfer::core::{Action, AppCore, TransferState, UiState};
 use project_transfer::model::{Direction, ProjectId};
 use project_transfer::transfer::TransferRequest;
 use project_transfer::transfer::check::{Found, Newer};
+use project_transfer::transfer::projects::now_ms;
 use std::time::{Duration, SystemTime};
 
 /// What the last check of `id` found, when it could compare the copies.
@@ -19,6 +21,14 @@ fn found(s: &UiState, id: ProjectId) -> Option<Found> {
         .checked
         .get(&id)
         .and_then(|c| c.found.clone().ok())
+}
+
+/// Whether the window says the next round is due `minutes` after the start
+/// of one that began at `since` or later.
+fn next_in(s: &UiState, minutes: i64, since: i64) -> bool {
+    let after = |at: i64| at + minutes * 60_000;
+    let due = after(since)..=after(now_ms());
+    s.changes.next_ms.is_some_and(|next| due.contains(&next))
 }
 
 /// Pushes `project` from `a` to `b`, the preview as it comes.
@@ -104,6 +114,58 @@ fn turned_off_nothing_is_checked_until_it_is_on_again() {
         s.changes.checked.contains_key(&web)
     });
     assert_eq!(a.state().me.watch.every_min, 30);
+}
+
+#[test]
+fn the_window_learns_when_the_next_round_is_due() {
+    let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (a, _b) = paired(da.path(), db.path());
+    let web = project(&a, da.path(), "web", &[("index.html", "<p>hi</p>")]);
+    let before = now_ms();
+    a.act(Action::Star(web, true));
+    wait(&a, "the next round, 15 minutes after the first", |s| {
+        next_in(s, 15, before)
+    });
+
+    a.act(Action::SetWatch {
+        on: true,
+        every_min: 30,
+    });
+    wait(&a, "the next round, 30 minutes after it", |s| {
+        next_in(s, 30, before)
+    });
+
+    a.act(Action::SetWatch {
+        on: false,
+        every_min: 30,
+    });
+    a.settle();
+    assert_eq!(a.state().changes.next_ms, None);
+}
+
+#[test]
+fn a_new_interval_takes_away_the_time_worked_out_for_the_old_one() {
+    let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (a, b) = paired(da.path(), db.path());
+    let web = project(&a, da.path(), "web", &[("index.html", "<p>hi</p>")]);
+    let before = now_ms();
+    a.act(Action::Star(web, true));
+    wait(&a, "the next round, 15 minutes after the first", |s| {
+        next_in(s, 15, before)
+    });
+    // Offline, like during a transfer, the new time can't be worked out
+    // until the checks can run again.
+    let theirs = b.state().me.id;
+    drop(b);
+    wait(&a, "the other computer to go offline", |s| {
+        s.peer(theirs).is_some_and(|p| !p.online)
+    });
+    a.act(Action::SetWatch {
+        on: true,
+        every_min: 30,
+    });
+    a.settle();
+    assert_eq!(a.state().changes.next_ms, None);
 }
 
 #[test]

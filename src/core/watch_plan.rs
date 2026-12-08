@@ -34,6 +34,9 @@ pub(super) struct Now {
 pub(super) enum Plan {
     /// Until asked, or until this long has passed.
     Wait(Option<Duration>),
+    /// Nothing was asked, and the next round of every starred project is
+    /// due in this long.
+    Due(Duration),
     /// These projects, with this computer; `all` when they are every one
     /// starred.
     Check {
@@ -123,7 +126,7 @@ pub(super) fn decide(now: &Now, asks: &mut Asks, r: &mut Round) -> Plan {
         }
     }
     if list.is_empty() {
-        return Plan::Wait(Some(r.until(now.every, now.at_ms)));
+        return Plan::Due(r.until(now.every, now.at_ms));
     }
     Plan::Check { peer, list, all }
 }

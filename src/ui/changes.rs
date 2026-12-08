@@ -4,7 +4,7 @@
 //! found; Settings has the rest.
 
 use super::App;
-use super::changes_words::{advice, summary};
+use super::changes_words::{advice, next_check, summary};
 use super::theme::Palette;
 use super::widgets::{self, ago};
 use crate::core::{Action, Checked, UiState, how_often};
@@ -97,12 +97,16 @@ impl App {
                     ui.add(Label::new(RichText::new(text).color(pal.ink)).wrap());
                 }
             }
+            let checking = s.changes.checking == Some(p.id);
             if let Some(c) = checked {
-                when(ui, c, w.every_min);
+                // Offline, the next check waits for the other computer.
+                // Beside Checking…, it would read as the one under way.
+                let next_ms = s.changes.next_ms.filter(|_| online && !checking);
+                when(ui, c, next_ms, w.every_min);
             }
-            if s.changes.checking == Some(p.id) {
-                ui.add(Spinner::new().size(12.0));
-                ui.add(Label::new(small_muted("Checking…", &pal)).extend());
+            if checking {
+                ui.add(Spinner::new().size(SPINNER));
+                ui.add(Label::new(small_muted(CHECKING, &pal)).extend());
             } else if check_now(ui, online, name).clicked() {
                 self.act(Action::CheckChanges(Some(p.id)));
             }
@@ -150,27 +154,58 @@ impl App {
     }
 }
 
-// The time and the button never wrap inside: a long sentence before them
-// moves them whole to the next line.
+const CHECK_NOW: &str = "Check now";
+const CHECKING: &str = "Checking…";
+const SPINNER: f32 = 12.0;
+/// The time at its widest. Checks are at most a day apart, so the age
+/// beside a next check stays in hours.
+const WIDEST: &str = "Checked 23 hours ago, next check in under a minute";
 
-/// "Checked 3 min ago", or "Tried" when the copies couldn't be compared,
-/// which says on hover when checks run.
-fn when(ui: &mut Ui, c: &Checked, every_min: u32) {
-    // Keeps the age right while nothing else moves.
+/// "Checked 3 min ago, next check in 12 min", or "Tried" when the copies
+/// couldn't be compared, which says on hover when checks run. A next check
+/// already due shows nothing: one is about to start or waits for a
+/// transfer.
+fn when(ui: &mut Ui, c: &Checked, next_ms: Option<i64>, every_min: u32) {
+    // Keeps the age and the next check right while nothing else moves.
     ui.ctx().request_repaint_after(Duration::from_secs(30));
     let pal = Palette::of(ui.ctx());
+    let now = now_ms();
     let verb = if c.found.is_ok() { "Checked" } else { "Tried" };
-    let text = small_muted(&format!("{verb} {}", ago(now_ms(), c.at_ms)), &pal);
-    ui.add(Label::new(text).extend()).on_hover_text(format!(
-        "Starred projects are checked {}, when this window comes forward and after each \
-         transfer. Settings changes how often.",
-        how_often(every_min)
-    ));
+    let mut text = format!("{verb} {}", ago(now, c.at_ms));
+    if let Some(next) = next_ms.filter(|next| *next > now) {
+        text = format!("{text}, {}", next_check(now, next));
+    }
+    make_room(ui, &pal);
+    ui.add(Label::new(small_muted(&text, &pal)).extend())
+        .on_hover_text(format!(
+            "Starred projects are checked {}, when this window comes forward and after each \
+             transfer. Settings changes how often.",
+            how_often(every_min)
+        ));
+}
+
+/// Starts the next line unless the time and the button after it fit on
+/// this one at their widest, so a long sentence before them moves them
+/// there together, and the line keeps its shape, with the transfer
+/// buttons under it, while the next check comes and goes, the age grows
+/// or a check runs.
+fn make_room(ui: &mut Ui, pal: &Palette) {
+    let gap = ui.spacing().item_spacing.x;
+    let spinner = SPINNER + gap + widgets::text_width(ui, small_muted(CHECKING, pal));
+    // Frameless, so no padding.
+    let follows = widgets::text_width(ui, CHECK_NOW).max(spinner);
+    let needs = widgets::text_width(ui, small_muted(WIDEST, pal)) + gap + follows;
+    if ui.available_size_before_wrap().x < needs {
+        // As high as this row, as wrapping makes it, so the two line up.
+        let height = ui.cursor().height();
+        ui.end_row();
+        ui.set_row_height(height);
+    }
 }
 
 fn check_now(ui: &mut Ui, online: bool, peer: &str) -> Response {
     let pal = Palette::of(ui.ctx());
-    let text = RichText::new("Check now").color(pal.route);
+    let text = RichText::new(CHECK_NOW).color(pal.route);
     let button = Button::new(text).wrap_mode(TextWrapMode::Extend);
     widgets::frameless_if(ui, online, button).on_disabled_hover_text(offline(peer))
 }

@@ -81,8 +81,9 @@ builds with the newest. A copy you run from the source folder with
   minutes, when its window comes forward and after each transfer. The list
   marks each one: ✓ when both copies match, ↓3 for three files changed on
   the other computer, ↑2 for two changed on this one. A line above the
-  project's transfer buttons says which way to go. **Check now** compares
-  it at once, and ↻ next to **Projects** compares them all. A check reads
+  project's transfer buttons says which way to go and when the next check
+  is. **Check now** compares it at once, and ↻ next to **Projects**
+  compares them all. A check reads
   file sizes and times, and the contents of files that differ only in
   time, and changes nothing. Settings turns checks off or changes how often
   they run.

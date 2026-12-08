@@ -6,7 +6,7 @@
 //! first. When to check is `watch_plan`'s; a round is `watch_round`'s.
 
 use super::watch_plan::{Now, Plan, Round, decide};
-use super::{AppCore, Core, lock};
+use super::{AppCore, Core, UiState, lock};
 use crate::model::{InstanceId, ProjectId};
 use crate::transfer::check::{Found, Known};
 use crate::transfer::projects::now_ms;
@@ -28,6 +28,9 @@ pub struct Changes {
     pub checked: HashMap<ProjectId, Checked>,
     /// The project being compared right now.
     pub checking: Option<ProjectId>,
+    /// When the next round of every starred project is due, by the wall
+    /// clock.
+    pub next_ms: Option<i64>,
 }
 
 /// The latest check of one project.
@@ -116,17 +119,25 @@ impl Core {
             let now = self.now();
             let plan = decide(&now, &mut lock(&self.watcher.asks), &mut r);
             match plan {
-                Plan::Wait(None) => self.watcher.wake.notified().await,
-                Plan::Wait(Some(wait)) => {
-                    tokio::select! {
-                        _ = tokio::time::sleep(wait.min(TICK)) => {}
-                        _ = self.watcher.wake.notified() => {}
-                    }
+                Plan::Wait(None) => {
+                    self.show_next(&now, None);
+                    self.watcher.wake.notified().await;
+                }
+                // Held up by a transfer or an offline computer: the time
+                // shown stands, and the window stops showing it once past.
+                Plan::Wait(Some(wait)) => self.nap(wait).await,
+                Plan::Due(wait) => {
+                    let wait_ms = i64::try_from(wait.as_millis()).unwrap_or(i64::MAX);
+                    self.show_next(&now, Some(now.at_ms.saturating_add(wait_ms)));
+                    self.nap(wait).await;
                 }
                 Plan::Check { peer, list, all } => {
                     let started = Instant::now();
                     if all {
                         r.started(now.at_ms);
+                        // The projects this round hasn't reached yet are
+                        // checked now, so no time shows until it ends.
+                        self.show_next(&now, None);
                     }
                     self.round(peer, list, known.entry(peer).or_default()).await;
                     if all {
@@ -134,6 +145,30 @@ impl Core {
                     }
                 }
             }
+        }
+    }
+
+    /// Waits `wait`, or until asked. A look at least every `TICK` notices
+    /// a night asleep.
+    async fn nap(&self, wait: Duration) {
+        tokio::select! {
+            _ = tokio::time::sleep(wait.min(TICK)) => {}
+            _ = self.watcher.wake.notified() => {}
+        }
+    }
+
+    /// Tells the window when the next round is due, unless it moved on to
+    /// another computer or checks were turned off since `now` was read.
+    fn show_next(&self, now: &Now, next_ms: Option<i64>) {
+        let shown = |s: &UiState| next_ms.filter(|_| s.selected_peer == now.peer && s.me.watch.on);
+        // Every look while waiting works the same time out again, which
+        // needs no repaint.
+        let same = {
+            let s = self.ui.lock();
+            s.changes.next_ms == shown(&s)
+        };
+        if !same {
+            self.ui.update(|s| s.changes.next_ms = shown(s));
         }
     }
 
