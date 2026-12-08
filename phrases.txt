@@ -288,6 +288,8 @@ MakeDir
 makeKeyAndOrderFront
 MakeSymlink
 mDNS
+MenuBar
+MenuButton
 MenuFn
 MetadataExt
 MiB

@@ -3,12 +3,12 @@
 use super::path_cut::path_cut;
 use super::theme::Palette;
 use super::widgets::{self, display_path};
-use super::{App, Confirm, peer_name};
+use super::{App, Confirm, links, menu, peer_name};
 use crate::core::{Action, UiState};
 use crate::model::{Folder, Project};
 use crate::net::may_ask;
 use crate::protocol::Request;
-use egui::{Grid, Popup, RichText, TextWrapMode, Ui};
+use egui::{Grid, RichText, TextWrapMode, Ui};
 
 /// The gap between columns, the "More" button that ends each row, and the
 /// narrowest a column gets.
@@ -138,6 +138,7 @@ impl App {
                                         self.pick_path(p, f);
                                     }
                                     if primary {
+                                        links::room(ui);
                                         primary_badge(ui);
                                     }
                                 });
@@ -173,7 +174,7 @@ impl App {
         let pal = Palette::of(ui.ctx());
         ui.horizontal(|ui| {
             let more = widgets::more_button(ui, &format!("More for {}", f.name));
-            Popup::menu(&more).show(|ui| {
+            menu::under(&more).show(|ui| {
                 if f.local_path.is_some() && ui.button("Change folder here…").clicked() {
                     self.pick_path(p, f);
                 }

@@ -4,7 +4,7 @@
 use super::patterns::{self, pattern_list};
 use super::theme::Palette;
 use super::widgets::{self, display_path};
-use super::{App, Sheet, dialogs};
+use super::{App, Sheet, dialogs, links};
 use crate::core::{Action, UiState};
 use crate::ignore_rules::DEFAULT_IGNORES;
 use crate::model::{InstanceSettings, ThemeChoice};
@@ -113,6 +113,7 @@ impl App {
         widgets::muted(ui, "Projects folder");
         ui.horizontal(|ui| {
             ui.label(widgets::mono(display_path(&d.projects_folder)).color(pal.ink));
+            links::room(ui);
             if widgets::quiet(ui, "Choose folder", Some(pal.route)).clicked()
                 && let Some(p) = self.pick_folder("Choose the Projects folder")
             {

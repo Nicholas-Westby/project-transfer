@@ -129,6 +129,9 @@ fn the_time_and_check_now_go_to_the_next_line_together() {
     let button = rect("Check now");
     let apart = (time.center().y - button.center().y).abs();
     assert!(apart < 2.0, "the button sits alone");
+    // Far enough along that Check now's highlight stays off the time.
+    let padding = h.ctx.global_style().spacing.button_padding.x;
+    assert!(button.left() - time.right() >= padding);
     // This wide, the sentence leaves no room for both after it.
     let said = format!("3 files changed on {PEER}. Pull to bring the changes here.");
     assert!(time.top() >= rect(&said).bottom());

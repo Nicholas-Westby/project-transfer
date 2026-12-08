@@ -6,8 +6,8 @@ use super::App;
 use super::changes_words::{self, Mark};
 use super::selection::{self, Selection};
 use super::theme::{CONTROL_RADIUS, Palette, semibold};
-use super::tick_mark;
 use super::widgets;
+use super::{links, tick_mark};
 use crate::core::UiState;
 use crate::model::{Os, ProjectId};
 use egui::{
@@ -89,6 +89,7 @@ impl App {
             );
             self.check_all_button(ui, s);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = links::gap(ui);
                 ui.add_space(4.0);
                 if self.view.selection.is_some() {
                     let stop = widgets::quiet(ui, "Stop selecting", Some(pal.route))

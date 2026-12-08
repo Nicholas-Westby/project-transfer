@@ -4,7 +4,7 @@
 use super::ignoring::without_folder_name;
 use super::preview_view::ticks;
 use super::theme::Palette;
-use super::widgets;
+use super::{links, widgets};
 use crate::ignore_rules::{check, trim};
 use egui::{Grid, TextEdit, Ui, WidgetInfo};
 
@@ -60,6 +60,7 @@ pub(super) fn pattern_list(
     for (i, pat) in list.iter().enumerate() {
         ui.horizontal(|ui| {
             ui.label(widgets::mono(pat).color(pal.ink));
+            links::room(ui);
             if widgets::quiet(ui, "Remove", Some(pal.removed)).clicked() {
                 remove = Some(i);
             }
@@ -72,6 +73,7 @@ pub(super) fn pattern_list(
                 );
                 ui.label(ticks(&why, pal.changed));
                 let change = format!("Change to {fixed}");
+                links::room(ui);
                 if widgets::quiet(ui, &change, Some(pal.route)).clicked() {
                     fix = Some((i, fixed));
                 }

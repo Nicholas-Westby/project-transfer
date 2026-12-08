@@ -158,3 +158,13 @@ fn the_estimate_arriving_keeps_the_transfer_sheet_the_same_height() {
         assert_eq!(after, before, "at {ppp} pixels per point");
     }
 }
+
+#[test]
+fn the_status_leaves_room_for_the_computer_choosers_highlight() {
+    let h = build(FakeBackend::seeded(), Box::new(NoPicker), SIZE, 1.0, false);
+    let chooser = h.get_by_label("Choose a computer").rect();
+    let status = h.get_by_label("Online").rect();
+    // A link's highlight reaches the button padding past its edges.
+    let padding = h.ctx.global_style().spacing.button_padding.x;
+    assert!(status.left() - chooser.right() >= padding);
+}

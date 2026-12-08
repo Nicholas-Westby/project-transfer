@@ -9,7 +9,7 @@ use super::command_editor::{
 use super::commands_view::os_name;
 use super::theme::Palette;
 use super::widgets::{self, mono};
-use super::{App, Confirm, Sheet, dialogs};
+use super::{App, Confirm, Sheet, dialogs, links};
 use crate::core::{Action, UiState};
 use crate::model::{Os, Project, ProjectId, SharedCommand, SharedCommandId};
 use egui::{Response, ScrollArea, Sides, Ui, WidgetInfo, WidgetType};
@@ -216,22 +216,27 @@ fn shared_row(
 ) -> Option<Asked> {
     let pal = Palette::of(ui.ctx());
     let (picked, (delete, edit)) = grouped(ui, |ui| {
-        let row = Sides::new().shrink_left().truncate().show(
-            ui,
-            |ui| {
-                let r = ui.radio(d.picked == Some(c.id), &c.label);
-                ui.label(mono(&c.line).color(pal.muted()));
-                r.clicked()
-            },
-            |ui| {
-                let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
-                let edit = widgets::quiet(ui, "Edit", None);
-                (
-                    named(delete, &format!("Delete shared command {}", c.label)).clicked(),
-                    named(edit, &format!("Edit shared command {}", c.label)).clicked(),
-                )
-            },
-        );
+        let row = Sides::new()
+            .shrink_left()
+            .truncate()
+            .spacing(links::gap(ui))
+            .show(
+                ui,
+                |ui| {
+                    let r = ui.radio(d.picked == Some(c.id), &c.label);
+                    ui.label(mono(&c.line).color(pal.muted()));
+                    r.clicked()
+                },
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = links::gap(ui);
+                    let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
+                    let edit = widgets::quiet(ui, "Edit", None);
+                    (
+                        named(delete, &format!("Delete shared command {}", c.label)).clicked(),
+                        named(edit, &format!("Edit shared command {}", c.label)).clicked(),
+                    )
+                },
+            );
         choice_note(ui, about(s, c));
         row
     });

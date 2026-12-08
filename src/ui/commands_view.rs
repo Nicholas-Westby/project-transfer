@@ -3,7 +3,7 @@
 
 use super::theme::{CONTROL_RADIUS, Palette};
 use super::widgets::{self, mono};
-use super::{App, Confirm, Sheet, add_command, command_editor, run_sheet};
+use super::{App, Confirm, Sheet, add_command, command_editor, links, run_sheet};
 use crate::core::{Action, CommandRun, RunStatus, UiState};
 use crate::model::{Command, CommandId, Os, Project, ProjectId};
 use egui::{Align, Frame, Layout, Margin, RichText, ScrollArea, Sides, Ui};
@@ -40,40 +40,45 @@ impl App {
         let running = run.is_some_and(|r| r.status == RunStatus::Running);
         let linked = c.linked_to.is_some();
         // The buttons on the right go first; the command line gives way.
-        let (start, (delete, edit, unlink, stop)) = Sides::new().shrink_left().truncate().show(
-            ui,
-            |ui| {
-                let r = ui.add_enabled(!running, egui::Button::new(format!("▶ {}", c.label)));
-                if linked {
-                    widgets::badge(ui, "Shared").on_hover_text(
+        let (start, (delete, edit, unlink, stop)) = Sides::new()
+            .shrink_left()
+            .truncate()
+            .spacing(links::gap(ui))
+            .show(
+                ui,
+                |ui| {
+                    let r = ui.add_enabled(!running, egui::Button::new(format!("▶ {}", c.label)));
+                    if linked {
+                        widgets::badge(ui, "Shared").on_hover_text(
                         "Linked to a shared command: editing it changes every project that uses \
                          it.",
                     );
-                }
-                let note = (c.created_on != Os::current()).then(|| {
-                    let text = format!("Made on {}", os_name(c.created_on));
-                    RichText::new(text).small().color(pal.muted())
-                });
-                let room = note.as_ref().map_or(0.0, |n| {
-                    widgets::text_width(ui, n.clone()) + ui.spacing().item_spacing.x
-                });
-                ui.scope(|ui| {
-                    ui.set_max_width((ui.available_width() - room).max(0.0));
-                    ui.label(mono(&c.line).color(pal.muted()));
-                });
-                if let Some(n) = note {
-                    ui.label(n);
-                }
-                r.clicked()
-            },
-            |ui| {
-                let delete = widgets::quiet(ui, "Delete", Some(pal.removed)).clicked();
-                let edit = widgets::quiet(ui, "Edit", None).clicked();
-                let unlink = linked && widgets::quiet(ui, "Unlink", None).clicked();
-                let stop = running && widgets::quiet(ui, "Stop", Some(pal.removed)).clicked();
-                (delete, edit, unlink, stop)
-            },
-        );
+                    }
+                    let note = (c.created_on != Os::current()).then(|| {
+                        let text = format!("Made on {}", os_name(c.created_on));
+                        RichText::new(text).small().color(pal.muted())
+                    });
+                    let room = note.as_ref().map_or(0.0, |n| {
+                        widgets::text_width(ui, n.clone()) + ui.spacing().item_spacing.x
+                    });
+                    ui.scope(|ui| {
+                        ui.set_max_width((ui.available_width() - room).max(0.0));
+                        ui.label(mono(&c.line).color(pal.muted()));
+                    });
+                    if let Some(n) = note {
+                        ui.label(n);
+                    }
+                    r.clicked()
+                },
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = links::gap(ui);
+                    let delete = widgets::quiet(ui, "Delete", Some(pal.removed)).clicked();
+                    let edit = widgets::quiet(ui, "Edit", None).clicked();
+                    let unlink = linked && widgets::quiet(ui, "Unlink", None).clicked();
+                    let stop = running && widgets::quiet(ui, "Stop", Some(pal.removed)).clicked();
+                    (delete, edit, unlink, stop)
+                },
+            );
         if start {
             self.request_run(p.id, c);
         }
@@ -149,14 +154,18 @@ impl App {
                     RunStatus::Failed(e) => (e.clone(), pal.removed),
                 };
                 // A long failure wraps beside the button rather than past it.
-                let (_, hide) = Sides::new().shrink_left().wrap().show(
-                    ui,
-                    |ui| ui.label(RichText::new(text).small().color(color)),
-                    |ui| {
-                        run.status != RunStatus::Running
-                            && widgets::quiet(ui, "Hide output", None).clicked()
-                    },
-                );
+                let (_, hide) = Sides::new()
+                    .shrink_left()
+                    .wrap()
+                    .spacing(links::gap(ui))
+                    .show(
+                        ui,
+                        |ui| ui.label(RichText::new(text).small().color(color)),
+                        |ui| {
+                            run.status != RunStatus::Running
+                                && widgets::quiet(ui, "Hide output", None).clicked()
+                        },
+                    );
                 if hide {
                     self.view.hidden_output.insert(id);
                 }

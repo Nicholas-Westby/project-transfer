@@ -1,0 +1,17 @@
+# egui's own menus pad their items 2 points across and none up and down, so
+# a highlighted item looks crowded next to every other button. `ui::menu`
+# makes menus that keep the theme's button padding.
+disallowed-methods = [
+    { path = "egui::containers::popup::Popup::menu", reason = "use ui::menu::under, which pads items like other buttons" },
+    { path = "egui::containers::popup::Popup::context_menu", reason = "add a context menu maker to ui::menu that styles it as ui::menu::under does" },
+    { path = "egui::ui::Ui::menu_button", reason = "use ui::menu::under, which pads items like other buttons" },
+    { path = "egui::ui::Ui::menu_image_button", reason = "use ui::menu::under, which pads items like other buttons" },
+    { path = "egui::ui::Ui::menu_image_text_button", reason = "use ui::menu::under, which pads items like other buttons" },
+    { path = "egui::response::Response::context_menu", reason = "add a context menu maker to ui::menu that styles it as ui::menu::under does" },
+]
+# Menu bars and menu buttons start from the same style. Submenus take the
+# style of the menu they open from, so they are fine inside ui::menu::under.
+disallowed-types = [
+    { path = "egui::containers::menu::MenuBar", reason = "its menus crowd their items; style them as ui::menu::under does" },
+    { path = "egui::containers::menu::MenuButton", reason = "its menu crowds its items; use ui::menu::under, which pads them like other buttons" },
+]

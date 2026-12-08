@@ -274,3 +274,14 @@ fn deleting_a_linked_command_says_the_shared_one_stays() {
     h.get_by_label("Delete Release?");
     h.get_by_label_contains("The shared command stays");
 }
+
+#[test]
+fn a_commands_actions_leave_room_for_each_others_highlight() {
+    let h = ui_harness(FakeBackend::seeded());
+    let edit = h.get_all_by_label("Edit").next().unwrap().rect();
+    let delete = h.get_all_by_label("Delete").next().unwrap().rect();
+    assert!((edit.center().y - delete.center().y).abs() < 1.0, "one row");
+    // A link's highlight reaches the button padding past its text.
+    let padding = h.ctx.global_style().spacing.button_padding.x;
+    assert!(delete.left() - edit.right() >= padding);
+}

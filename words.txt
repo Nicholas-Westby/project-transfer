@@ -119,6 +119,7 @@
 17-confirm-send-everything
 18-activity-open
 19-peer-menu
+19b-sort-menu
 1e6
 1f
 1f2937
@@ -446,6 +447,7 @@ ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 babe
 back
 backdrop
+backdropped
 backend
 background
 backs
@@ -601,6 +603,7 @@ bus
 busy
 but
 button
+button's
 buttons
 by
 bye
@@ -971,7 +974,9 @@ crisp
 crlf
 cross
 crosses
+crowd
 crowded
+crowds
 crypto
 cst
 csv
@@ -1146,6 +1151,9 @@ dirs
 disable
 disabled
 disables
+disallowed
+disallowed-methods
+disallowed-types
 discards
 disclaimer
 disconnected
@@ -1778,6 +1786,9 @@ hidden
 hide
 hides
 high
+highlight
+highlighted
+highlights
 hint
 hinted
 hints
@@ -2143,6 +2154,7 @@ lingers
 linguistic
 lining
 link
+link's
 link-local
 linked
 linker
@@ -2241,6 +2253,7 @@ main
 major
 make
 makefile
+maker
 makes
 malformed
 man
@@ -2447,6 +2460,7 @@ needn't
 needs
 negative
 neighbour
+neighbours
 neither
 nested
 net
@@ -2519,6 +2533,7 @@ notified
 notify
 notmatch
 now
+now's
 nowhere
 npm
 nrtux0
@@ -2667,6 +2682,7 @@ pacman
 pad
 padded
 padding
+pads
 page
 painted
 painter
@@ -3050,6 +3066,7 @@ readme-shot
 readonly
 reads
 ready
+ready-made
 real
 realistic
 really
@@ -3218,6 +3235,7 @@ restore
 restored
 restores
 restriction
+rests
 result
 results
 resume
@@ -3477,6 +3495,7 @@ shaft
 shall
 shape
 shaped
+shapes
 share
 shareable
 shared
@@ -3733,6 +3752,7 @@ sub
 subject
 subjects
 sublicense
+submenus
 submodule
 subscriber
 substantial
@@ -3774,6 +3794,7 @@ swift
 switched
 sx
 sy
+symbol
 symbolic
 symlink
 symlinks
@@ -3861,6 +3882,7 @@ their
 theirs
 them
 theme
+theme's
 themselves
 then
 there
@@ -4293,6 +4315,7 @@ why
 wide
 widen
 widened
+widens
 wider
 widest
 widget

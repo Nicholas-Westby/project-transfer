@@ -3,12 +3,12 @@
 
 use super::theme::{Palette, semibold};
 use super::widgets::{self, ago, dot, this_computer};
-use super::{App, Sheet, settings};
+use super::{App, Sheet, links, menu, settings};
 use crate::core::{Action, PeerView, UiState};
 use crate::transfer::projects::now_ms;
 use egui::{
-    Align, Button, FontId, Frame, Key, Layout, Margin, Panel, Popup, RichText, Sense, TextEdit, Ui,
-    WidgetInfo, WidgetType,
+    Align, Atom, Button, FontId, Frame, Key, Layout, Margin, Panel, RichText, Sense, TextEdit, Ui,
+    Vec2, WidgetInfo, WidgetType,
 };
 
 /// "Online", "Offline, last seen 3 min ago" and so on.
@@ -23,6 +23,11 @@ pub fn peer_status(p: &PeerView, now: i64) -> String {
 }
 
 const VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"));
+/// The square a status dot takes, as `widgets::dot` draws it.
+const DOT: f32 = 10.0;
+/// How wide `widgets::chevron` draws, and how far it sits from the name.
+const CHEVRON: f32 = 7.0;
+const CHEVRON_GAP: f32 = 7.0;
 
 impl App {
     pub(super) fn session_bar(&mut self, ui: &mut Ui, s: &UiState) {
@@ -103,14 +108,27 @@ impl App {
             None if s.peers.is_empty() => (pal.muted(), "Pair a computer".to_string()),
             None => (pal.muted(), "Choose a computer".to_string()),
         };
-        dot(ui, dot_color);
-        // Trailing room for the drawn chevron.
-        let text = RichText::new(format!("{label}     "))
+        let text = RichText::new(label)
             .font(FontId::new(15.0, semibold()))
             .color(pal.ink);
-        let button = widgets::frameless(ui, Button::new(text));
-        let at = egui::pos2(button.rect.right() - 9.0, button.rect.center().y);
-        widgets::chevron(ui, at, true, pal.muted());
+        // The dot and the chevron are drawn inside the button, so its
+        // highlight and its click take in the whole control. The name keeps
+        // the place a dot beside it gave it.
+        let spacing = ui.spacing();
+        let dot_room = Vec2::new(DOT + spacing.item_spacing.x - spacing.icon_spacing, DOT);
+        let chevron_room = Vec2::new(CHEVRON_GAP - spacing.icon_spacing + CHEVRON, CHEVRON);
+        let atoms = (
+            Atom::custom(ui.id().with("peer dot"), dot_room),
+            text,
+            Atom::custom(ui.id().with("peer chevron"), chevron_room),
+        );
+        let button = widgets::frameless(ui, Button::new(atoms));
+        let (rect, mid) = (button.rect, button.rect.center().y);
+        let dot_at = egui::pos2(rect.left() + DOT / 2.0, mid);
+        ui.painter()
+            .circle_filled(dot_at, DOT / 2.0 - 1.0, dot_color);
+        let chevron_at = egui::pos2(rect.right() - CHEVRON / 2.0, mid);
+        widgets::chevron(ui, chevron_at, true, pal.muted());
         button.widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, true, "Choose a computer"));
         let now = now_ms();
         let status = match selected {
@@ -118,13 +136,13 @@ impl App {
             None if s.peers.is_empty() => "Not paired yet".into(),
             None => "No computer selected".into(),
         };
-        ui.add_space(6.0);
+        links::room(ui);
         widgets::muted(ui, status);
 
-        Popup::menu(&button).width(300.0).show(|ui| {
+        menu::under(&button).width(300.0).show(|ui| {
             ui.set_min_width(280.0);
             if s.peers.is_empty() {
-                widgets::small_muted(ui, "No paired computers yet.");
+                menu::note(ui, "No paired computers yet.");
             }
             for p in &s.peers {
                 let is_selected = Some(p.peer.id) == s.selected_peer;

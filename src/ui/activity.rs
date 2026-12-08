@@ -1,8 +1,8 @@
 //! The strip at the bottom: what the app has done this session.
 
-use super::App;
 use super::theme::Palette;
 use super::widgets::{self, ago};
+use super::{App, links};
 use crate::core::{ActivityKind, UiState};
 use crate::transfer::projects::now_ms;
 use egui::{Button, Frame, Margin, Panel, RichText, ScrollArea, Ui};
@@ -41,6 +41,7 @@ impl App {
                     if !self.view.activity_open
                         && let Some(last) = s.activity.last()
                     {
+                        links::room(ui);
                         ui.add(
                             egui::Label::new(RichText::new(&last.text).color(color(last.kind)))
                                 .truncate(),

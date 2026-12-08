@@ -23,6 +23,8 @@ mod folders;
 mod ignore_effect;
 mod ignore_sheet;
 mod ignoring;
+mod links;
+mod menu;
 mod new_project;
 mod pairing;
 mod path_cut;

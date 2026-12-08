@@ -5,7 +5,7 @@ use super::selection::{self, for_kind, kind_words, name_of};
 use super::theme::{Palette, title_style};
 use super::transfer_bar::{KINDS, peer_blocked, sync_transfer_blocked, transfer_buttons};
 use super::widgets;
-use super::{App, Sheet};
+use super::{App, Sheet, links};
 use crate::core::{Action, Batch, TransferState, UiState};
 use crate::model::{Direction, ProjectId, TransferKind};
 use crate::transfer::BatchRequest;
@@ -71,6 +71,7 @@ impl App {
         };
         let sides = Sides::new()
             .height(ui.text_style_height(&title_style()))
+            .spacing(links::gap(ui))
             .shrink_left()
             .truncate();
         let (_, (all, none)) = sides.show(
@@ -83,6 +84,7 @@ impl App {
                 );
             },
             |ui| {
+                ui.spacing_mut().item_spacing.x = links::gap(ui);
                 let none = ticked > 0 && widgets::quiet(ui, "Clear selection", None).clicked();
                 let all = ticked < listed.len()
                     && widgets::quiet(ui, "Select all", Some(pal.route)).clicked();

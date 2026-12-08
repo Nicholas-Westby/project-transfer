@@ -4,10 +4,10 @@
 
 use super::App;
 use super::theme::Palette;
-use super::widgets;
+use super::{menu, widgets};
 use crate::core::{Action, UiState};
 use crate::model::{Project, ProjectId, ProjectSort};
-use egui::{Button, Popup, Ui};
+use egui::{Button, Ui};
 use std::cmp::Reverse;
 use std::time::{Duration, Instant};
 
@@ -112,14 +112,14 @@ impl App {
         let button = widgets::quiet(ui, "Sort", Some(pal.route))
             .on_hover_text("Choose the order of the projects in this list.");
         let mut picked = None;
-        Popup::menu(&button).width(220.0).show(|ui| {
+        menu::under(&button).width(220.0).show(|ui| {
             for (sort, name) in SORTS {
                 if ui.add(Button::selectable(sort == current, name)).clicked() {
                     picked = Some(sort);
                 }
             }
             ui.separator();
-            widgets::small_muted(
+            menu::note(
                 ui,
                 "Drag a project to move it. The list then keeps your order.",
             );

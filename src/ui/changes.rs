@@ -5,6 +5,7 @@
 
 use super::App;
 use super::changes_words::{advice, next_check, summary};
+use super::links;
 use super::theme::Palette;
 use super::widgets::{self, ago};
 use crate::core::{Action, Checked, UiState, how_often};
@@ -41,7 +42,7 @@ pub(super) fn star(ui: &mut Ui, s: &UiState, p: &Project) -> bool {
         )
     };
     let text = RichText::new(icon).size(17.0).color(color);
-    let r = widgets::frameless(ui, Button::new(text)).on_hover_text(tip);
+    let r = links::frameless_icon_if(ui, true, Button::new(text)).on_hover_text(tip);
     // A toggle, so screen readers say whether it is on.
     r.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, starred, "Star"));
     r.clicked()
@@ -139,7 +140,7 @@ impl App {
             return;
         }
         let icon = RichText::new("↻").size(15.0).color(pal.muted());
-        let r = widgets::frameless_if(ui, peer.online, Button::new(icon))
+        let r = links::frameless_icon_if(ui, peer.online, Button::new(icon))
             .on_hover_text(format!(
                 "Check the starred projects for changes with {name} now."
             ))
@@ -191,10 +192,10 @@ fn when(ui: &mut Ui, c: &Checked, next_ms: Option<i64>, every_min: u32) {
 /// or a check runs.
 fn make_room(ui: &mut Ui, pal: &Palette) {
     let gap = ui.spacing().item_spacing.x;
-    let spinner = SPINNER + gap + widgets::text_width(ui, small_muted(CHECKING, pal));
-    // Frameless, so no padding.
-    let follows = widgets::text_width(ui, CHECK_NOW).max(spinner);
-    let needs = widgets::text_width(ui, small_muted(WIDEST, pal)) + gap + follows;
+    let spinner = gap + SPINNER + gap + widgets::text_width(ui, small_muted(CHECKING, pal));
+    // Frameless, so no padding, but room for its backdrop.
+    let button = links::gap(ui) + widgets::text_width(ui, CHECK_NOW);
+    let needs = widgets::text_width(ui, small_muted(WIDEST, pal)) + button.max(spinner);
     if ui.available_size_before_wrap().x < needs {
         // As high as this row, as wrapping makes it, so the two line up.
         let height = ui.cursor().height();
@@ -204,6 +205,7 @@ fn make_room(ui: &mut Ui, pal: &Palette) {
 }
 
 fn check_now(ui: &mut Ui, online: bool, peer: &str) -> Response {
+    links::room(ui);
     let pal = Palette::of(ui.ctx());
     let text = RichText::new(CHECK_NOW).color(pal.route);
     let button = Button::new(text).wrap_mode(TextWrapMode::Extend);

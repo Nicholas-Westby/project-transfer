@@ -3,6 +3,7 @@
 mod batch;
 mod commands;
 mod inputs;
+mod menus;
 mod update;
 
 use super::{FakeBackend, SIZE, sample_preview, with_pair_prompt};
@@ -216,6 +217,7 @@ pub fn all(dir: &Path) {
     inputs::all(dir);
     update::all(dir);
     batch::all(dir);
+    menus::all(dir);
     shot(
         dir,
         "17-confirm-send-everything",
@@ -226,9 +228,6 @@ pub fn all(dir: &Path) {
     );
     shot(dir, "18-activity-open", FakeBackend::seeded(), |h| {
         h.get_by_label_contains("Activity").click_accesskit();
-    });
-    shot(dir, "19-peer-menu", FakeBackend::seeded(), |h| {
-        h.get_by_label("Choose a computer").click_accesskit();
     });
     let f = FakeBackend::seeded();
     f.update(|s| {
@@ -251,20 +250,6 @@ pub fn all(dir: &Path) {
     shot(dir, "22-description-editing", FakeBackend::seeded(), |h| {
         h.get_by_label("Description").focus();
     });
-    shot(dir, "23-folder-menu", FakeBackend::seeded(), |h| {
-        h.get_by_label("More for app").click_accesskit();
-    });
-    shot(
-        dir,
-        "23b-change-folder-on-peer",
-        FakeBackend::seeded(),
-        |h| {
-            h.get_by_label("More for app").click_accesskit();
-            h.run_ok();
-            h.get_by_label("Change folder on Desktop Swift Heron…")
-                .click_accesskit();
-        },
-    );
     // A word longer than the box still wraps inside it.
     let f = FakeBackend::seeded();
     f.update(|s| {

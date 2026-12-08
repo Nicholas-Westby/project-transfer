@@ -155,3 +155,27 @@ fn a_project_let_go_where_it_was_or_after_escape_stays() {
     assert_eq!(order(&h), ["garden-planner", "tide-tables", "atlas"]);
     assert!(fake.actions().is_empty(), "{:?}", fake.actions());
 }
+
+#[test]
+fn the_sort_menus_note_lines_up_with_its_choices() {
+    let mut h = ui_harness(FakeBackend::seeded());
+    h.get_by_label("Sort").click();
+    h.run();
+    let choice = h.get_by_label("Manual").rect();
+    let note = h.get_by_label_contains("Drag a project to move it").rect();
+    // Its text starts where the choices' text does, inside their padding.
+    let padding = h.ctx.global_style().spacing.button_padding.x;
+    assert_eq!(note.left(), choice.left() + padding);
+}
+
+#[test]
+fn sort_and_select_leave_room_for_each_others_highlight() {
+    let h = ui_harness(FakeBackend::seeded());
+    let (sort, select) = (
+        h.get_by_label("Sort").rect(),
+        h.get_by_label("Select").rect(),
+    );
+    // A link's highlight reaches the button padding past its text.
+    let padding = h.ctx.global_style().spacing.button_padding.x;
+    assert!(select.left() - sort.right() >= padding);
+}

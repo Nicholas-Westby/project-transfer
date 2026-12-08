@@ -1,6 +1,7 @@
 //! Small building blocks shared by the screens, so buttons and text look the
 //! same everywhere.
 
+pub use super::links::{frameless, frameless_if, icon_button, quiet};
 use super::theme::{CONTROL_RADIUS, Palette, mix, semibold};
 use egui::{
     Button, Color32, CornerRadius, FontId, Response, RichText, Sense, Stroke, TextStyle,
@@ -66,54 +67,6 @@ pub fn primary(ui: &mut Ui, text: &str) -> Response {
 pub fn danger(ui: &mut Ui, text: &str) -> Response {
     let removed = Palette::of(ui.ctx()).removed;
     filled(ui, true, text, removed, false)
-}
-
-/// A frameless text button for secondary row actions.
-pub fn quiet(ui: &mut Ui, text: &str, color: Option<Color32>) -> Response {
-    let pal = Palette::of(ui.ctx());
-    let text = RichText::new(text).color(color.unwrap_or(pal.muted()));
-    frameless(ui, Button::new(text))
-}
-
-/// Adds a frameless button that gets a backdrop under the pointer and
-/// while pressed. Drawn behind it rather than as a frame, so the button
-/// keeps lining up with the text around it.
-pub fn frameless(ui: &mut Ui, button: Button) -> Response {
-    frameless_if(ui, true, button)
-}
-
-/// `frameless`, greyed out unless `enabled`. Added straight to `ui`, so a
-/// wrapping row can still move it to the next line.
-pub fn frameless_if(ui: &mut Ui, enabled: bool, button: Button) -> Response {
-    let backdrop = ui.painter().add(egui::Shape::Noop);
-    let r = ui.add_enabled(enabled, button.frame(false));
-    // Focus too, so moving through with Tab shows where it is.
-    if r.enabled() && (r.hovered() || r.has_focus() || r.is_pointer_button_down_on()) {
-        let w = &ui.visuals().widgets;
-        let fill = match r.is_pointer_button_down_on() {
-            true => w.active.weak_bg_fill,
-            false => w.hovered.weak_bg_fill,
-        };
-        let rect = r.rect.expand2(Vec2::new(5.0, 2.0));
-        ui.painter().set(
-            backdrop,
-            egui::epaint::RectShape::filled(rect, CornerRadius::same(CONTROL_RADIUS), fill),
-        );
-    }
-    r
-}
-
-/// An icon-only button that still reads as `label` to screen readers.
-pub fn icon_button(ui: &mut Ui, icon: &str, label: &str) -> Response {
-    let pal = Palette::of(ui.ctx());
-    let r = frameless(
-        ui,
-        Button::new(RichText::new(icon).size(17.0).color(pal.ink)),
-    )
-    .on_hover_text(label);
-    let label = label.to_string();
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));
-    r
 }
 
 /// A quiet "more" button for a row's menu, drawn as three dots.
