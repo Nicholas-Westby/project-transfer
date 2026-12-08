@@ -1,4 +1,5 @@
 use super::*;
+use crate::command_text::CommandText;
 
 // The command line is unix shell; the runner itself is tested per OS.
 #[cfg(unix)]
@@ -7,7 +8,7 @@ fn a_command_runs_with_the_values_typed_for_its_inputs() {
     let f = Fixture::new();
     let p = f.create("Garden", "app");
     let line = "printf '%s\\n' \"$INPUT_WORDS\"";
-    f.act(Action::AddCommand(p.id, "Say".into(), line.into()));
+    f.act(Action::AddCommand(p.id, CommandText::new("Say", line)));
     let c = f.project().commands[0].clone();
     let hash = Some(crate::commands::command_hash(&c));
     f.act(Action::RunCommand(p.id, c.id, hash.clone(), vec![]));
@@ -41,11 +42,15 @@ fn values_do_not_get_a_changed_command_past_its_confirmation() {
     let f = Fixture::new();
     let p = f.create("Garden", "app");
     let line = "echo \"$INPUT_WORDS\"";
-    f.act(Action::AddCommand(p.id, "Say".into(), line.into()));
+    f.act(Action::AddCommand(p.id, CommandText::new("Say", line)));
     let c = f.project().commands[0].clone();
     let old = crate::commands::command_hash(&c);
     let edited = format!("{line} \"$INPUT_MORE\"");
-    f.act(Action::EditCommand(p.id, c.id, "Say".into(), edited));
+    f.act(Action::EditCommand(
+        p.id,
+        c.id,
+        CommandText::new("Say", edited),
+    ));
     let values = vec![
         ("INPUT_WORDS".to_string(), "a".to_string()),
         ("INPUT_MORE".to_string(), "b".to_string()),

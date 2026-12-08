@@ -3,6 +3,7 @@
 pub mod address;
 pub mod cli;
 pub mod command_inputs;
+pub mod command_text;
 pub mod commands;
 pub mod core;
 pub mod discovery;

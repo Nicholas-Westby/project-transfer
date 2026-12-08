@@ -1,4 +1,5 @@
 use super::*;
+use crate::command_text::CommandText;
 use crate::model::{Peer, ThemeChoice};
 
 // The command lines are unix shell; the runner itself is tested per OS.
@@ -8,7 +9,7 @@ fn running_a_command_uses_the_primary_folder_and_records_its_hash() {
     let f = Fixture::new();
     let p = f.create("Garden", "app");
     std::fs::write(f.folder("app").join("marker.txt"), "").unwrap();
-    f.act(Action::AddCommand(p.id, "List".into(), "ls".into()));
+    f.act(Action::AddCommand(p.id, CommandText::new("List", "ls")));
     let c = f.project().commands[0].clone();
     assert!(crate::commands::needs_confirmation(&c));
     let hash = crate::commands::command_hash(&c);
@@ -31,7 +32,10 @@ fn running_a_command_uses_the_primary_folder_and_records_its_hash() {
 fn a_running_command_can_be_stopped() {
     let f = Fixture::new();
     let p = f.create("Garden", "app");
-    f.act(Action::AddCommand(p.id, "Wait".into(), "sleep 30".into()));
+    f.act(Action::AddCommand(
+        p.id,
+        CommandText::new("Wait", "sleep 30"),
+    ));
     let c = f.project().commands[0].clone();
     let hash = Some(crate::commands::command_hash(&c));
     f.act(Action::RunCommand(p.id, c.id, hash.clone(), vec![]));
@@ -47,7 +51,7 @@ fn a_running_command_can_be_stopped() {
 fn a_command_runs_only_as_confirmed() {
     let f = Fixture::new();
     let p = f.create("Garden", "app");
-    f.act(Action::AddCommand(p.id, "Build".into(), "make".into()));
+    f.act(Action::AddCommand(p.id, CommandText::new("Build", "make")));
     let c = f.project().commands[0].clone();
     // New here, so running without a confirmation is refused.
     f.act(Action::RunCommand(p.id, c.id, None, vec![]));
@@ -57,8 +61,7 @@ fn a_command_runs_only_as_confirmed() {
     f.act(Action::EditCommand(
         p.id,
         c.id,
-        "Build".into(),
-        "make all".into(),
+        CommandText::new("Build", "make all"),
     ));
     f.act(Action::RunCommand(p.id, c.id, Some(old), vec![]));
     let line = f.last_activity();

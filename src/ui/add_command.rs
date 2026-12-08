@@ -1,24 +1,20 @@
 //! The sheet that adds a command to a project: a new one, which can be
 //! shared too, or one of the shared commands, linked or as a separate copy.
-//! Its list of shared commands is where they are edited and deleted too.
+//! Its list of shared commands (`shared_list`) is where they are edited and
+//! deleted too.
 
-use super::command_editor::{
-    and_list, choice_note, command_fields, filled, grouped, linked_note, projects_using, share_box,
-    trimmed,
-};
-use super::commands_view::os_name;
-use super::theme::Palette;
-use super::widgets::{self, mono};
-use super::{App, Confirm, Sheet, dialogs, links};
+use super::command_editor::{command_fields, linked_note, share_box};
+use super::shared_list::{live_shared, pick_shared};
+use super::{App, Confirm, Sheet, dialogs};
+use crate::command_text::CommandText;
 use crate::core::{Action, UiState};
-use crate::model::{Os, Project, ProjectId, SharedCommand, SharedCommandId};
-use egui::{Response, ScrollArea, Sides, Ui, WidgetInfo, WidgetType};
+use crate::model::{ProjectId, SharedCommandId};
+use egui::Ui;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
     pub project: ProjectId,
-    pub label: String,
-    pub line: String,
+    pub text: CommandText,
     pub share: bool,
     /// Showing the shared commands rather than a new command's boxes.
     pub from_shared: bool,
@@ -32,16 +28,14 @@ pub struct Draft {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SharedEdit {
     pub id: SharedCommandId,
-    pub label: String,
-    pub line: String,
+    pub text: CommandText,
 }
 
 impl Draft {
     pub fn new(project: ProjectId) -> Draft {
         Draft {
             project,
-            label: String::new(),
-            line: String::new(),
+            text: CommandText::default(),
             share: false,
             from_shared: false,
             picked: None,
@@ -52,7 +46,7 @@ impl Draft {
 }
 
 /// What the sheet was asked for this frame.
-enum Asked {
+pub(super) enum Asked {
     Add,
     Close,
     Edit(SharedCommandId),
@@ -118,17 +112,15 @@ impl App {
                 return;
             }
             Some(Asked::Edit(id)) => {
-                d.editing = list.iter().find(|c| c.id == id).map(|c| SharedEdit {
-                    id,
-                    label: c.label.clone(),
-                    line: c.line.clone(),
-                });
+                d.editing = list
+                    .iter()
+                    .find(|c| c.id == id)
+                    .map(|c| SharedEdit { id, text: c.text() });
             }
             Some(Asked::Delete(id)) => self.view.confirm = Some(Confirm::DeleteSharedCommand(id)),
             Some(Asked::SaveEdit) => {
                 if let Some(e) = d.editing.take() {
-                    let (label, line) = trimmed(&e.label, &e.line);
-                    self.act(Action::EditSharedCommand(e.id, label, line));
+                    self.act(Action::EditSharedCommand(e.id, e.text.tidied()));
                 }
             }
             Some(Asked::EndEdit) => d.editing = None,
@@ -141,10 +133,10 @@ impl App {
 /// The action the Add button sends, if the sheet holds enough for one.
 fn adding(d: &Draft) -> Option<Action> {
     if !d.from_shared {
-        let (label, line) = trimmed(&d.label, &d.line);
+        let text = d.text.tidied();
         return Some(match d.share {
-            true => Action::AddSharedCommand(d.project, label, line),
-            false => Action::AddCommand(d.project, label, line),
+            true => Action::AddSharedCommand(d.project, text),
+            false => Action::AddCommand(d.project, text),
         });
     }
     let id = d.picked?;
@@ -155,151 +147,28 @@ fn adding(d: &Draft) -> Option<Action> {
 }
 
 fn new_command(ui: &mut Ui, d: &mut Draft) -> Option<Asked> {
-    command_fields(ui, &mut d.label, &mut d.line);
-    share_box(ui, &mut d.share);
-    let ok = filled(&d.label, &d.line);
-    dialogs::button_row(ui, "Add command", false, ok).map(added)
-}
-
-fn pick_shared(
-    ui: &mut Ui,
-    s: &UiState,
-    p: &Project,
-    list: &[&SharedCommand],
-    d: &mut Draft,
-) -> Option<Asked> {
-    let mut asked = None;
-    ScrollArea::vertical()
-        .max_height(260.0)
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
-            for c in list {
-                if let Some(a) = shared_row(ui, s, p, c, d) {
-                    asked = Some(a);
-                }
-                ui.add_space(8.0);
-            }
-        });
-    let here = d.picked.is_some_and(|id| linked_in(p, id));
-    ui.add_space(8.0);
-    widgets::muted(ui, "Add it as");
-    grouped(ui, |ui| {
-        ui.add_enabled_ui(!here, |ui| ui.radio_value(&mut d.linked, true, "Linked"));
-        choice_note(
-            ui,
-            match here {
-                true => "Already linked in this project.",
-                false => "Editing it changes the shared command in every project that uses it.",
-            },
-        );
+    dialogs::sheet_body(ui, |ui| {
+        command_fields(ui, &mut d.text);
+        share_box(ui, &mut d.share);
     });
-    ui.add_space(4.0);
-    grouped(ui, |ui| {
-        ui.radio_value(&mut d.linked, false, "Separate");
-        choice_note(
-            ui,
-            "A copy of its text as it is now. Changes to it stay in this project.",
-        );
-    });
-    let ok = d.picked.is_some() && !(d.linked && here);
-    asked.or(dialogs::button_row(ui, "Add command", false, ok).map(added))
-}
-
-/// One shared command: picked with its radio, edited or deleted with its
-/// buttons, and where it is used underneath.
-fn shared_row(
-    ui: &mut Ui,
-    s: &UiState,
-    p: &Project,
-    c: &SharedCommand,
-    d: &mut Draft,
-) -> Option<Asked> {
-    let pal = Palette::of(ui.ctx());
-    let (picked, (delete, edit)) = grouped(ui, |ui| {
-        let row = Sides::new()
-            .shrink_left()
-            .truncate()
-            .spacing(links::gap(ui))
-            .show(
-                ui,
-                |ui| {
-                    let r = ui.radio(d.picked == Some(c.id), &c.label);
-                    ui.label(mono(&c.line).color(pal.muted()));
-                    r.clicked()
-                },
-                |ui| {
-                    ui.spacing_mut().item_spacing.x = links::gap(ui);
-                    let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
-                    let edit = widgets::quiet(ui, "Edit", None);
-                    (
-                        named(delete, &format!("Delete shared command {}", c.label)).clicked(),
-                        named(edit, &format!("Edit shared command {}", c.label)).clicked(),
-                    )
-                },
-            );
-        choice_note(ui, about(s, c));
-        row
-    });
-    if picked {
-        d.picked = Some(c.id);
-        // A second link would only show the same command twice.
-        if linked_in(p, c.id) {
-            d.linked = false;
-        }
-    }
-    match (delete, edit) {
-        (true, _) => Some(Asked::Delete(c.id)),
-        (_, true) => Some(Asked::Edit(c.id)),
-        _ => None,
-    }
+    dialogs::button_row(ui, "Add command", false, d.text.filled()).map(added)
 }
 
 fn edit_shared(ui: &mut Ui, s: &UiState, e: &mut SharedEdit) -> Option<Asked> {
     dialogs::sheet_title(ui, "Edit shared command");
-    linked_note(ui, s, e.id);
-    command_fields(ui, &mut e.label, &mut e.line);
-    let ok = filled(&e.label, &e.line);
-    dialogs::button_row(ui, "Save shared command", false, ok).map(|save| match save {
+    dialogs::sheet_body(ui, |ui| {
+        linked_note(ui, s, e.id);
+        command_fields(ui, &mut e.text);
+    });
+    dialogs::button_row(ui, "Save shared command", false, e.text.filled()).map(|save| match save {
         true => Asked::SaveEdit,
         false => Asked::EndEdit,
     })
 }
 
-fn added(add: bool) -> Asked {
+pub(super) fn added(add: bool) -> Asked {
     match add {
         true => Asked::Add,
         false => Asked::Close,
     }
-}
-
-/// The shown text says Edit or Delete; a screen reader hears which one.
-fn named(r: Response, label: &str) -> Response {
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, label));
-    r
-}
-
-/// "Used in garden-planner · Made on Windows".
-fn about(s: &UiState, c: &SharedCommand) -> String {
-    let names = projects_using(s, c.id);
-    let used = match names.is_empty() {
-        true => "Not used in a project yet".to_string(),
-        false => format!("Used in {}", and_list(&names)),
-    };
-    match c.created_on == Os::current() {
-        true => used,
-        false => format!("{used} · Made on {}", os_name(c.created_on)),
-    }
-}
-
-fn linked_in(p: &Project, id: SharedCommandId) -> bool {
-    p.commands
-        .iter()
-        .any(|c| !c.deleted && c.linked_to == Some(id))
-}
-
-/// The shared commands that aren't deleted, by label.
-fn live_shared(s: &UiState) -> Vec<&SharedCommand> {
-    let mut list: Vec<&SharedCommand> = s.shared_commands.iter().filter(|c| !c.deleted).collect();
-    list.sort_by_key(|c| (c.label.to_lowercase(), c.id));
-    list
 }

@@ -4,6 +4,7 @@
 use super::Core;
 use super::commands::command_text;
 use super::projects::Edit;
+use crate::command_text::CommandText;
 use crate::model::{Project, SharedCommand, SharedCommandId};
 use crate::shared_commands::stamp_after;
 use crate::transfer::projects::now_ms;
@@ -14,12 +15,11 @@ impl Core {
     pub(super) async fn edit_shared_command(
         &self,
         shared: SharedCommandId,
-        label: String,
-        line: String,
+        text: CommandText,
     ) -> anyhow::Result<()> {
         self.edit_commands(|all, library| {
-            let (label, line) = command_text(&label, &line)?;
-            edit_shared(all, library, shared, label, line)
+            let text = command_text(&text)?;
+            edit_shared(all, library, shared, text)
         })
         .await
     }
@@ -70,15 +70,13 @@ pub(super) fn edit_shared(
     all: &[Project],
     library: &mut [SharedCommand],
     id: SharedCommandId,
-    label: String,
-    line: String,
+    text: CommandText,
 ) -> Edit<String> {
     let s = library
         .iter_mut()
         .find(|s| s.id == id && !s.deleted)
         .ok_or(GONE_SHARED)?;
-    s.label = label;
-    s.line = line;
+    (s.label, s.line, s.description) = (text.label, text.line, text.description);
     s.updated_at_ms = stamp_after(s.updated_at_ms, now_ms());
     Ok(match uses(all, id) {
         0 | 1 => format!("Saved shared command `{}`.", s.label),

@@ -20,6 +20,7 @@ fn with_release(trusted: bool) -> Arc<FakeBackend> {
         id: uuid::Uuid::from_u128(50),
         label: "Release".into(),
         line: RELEASE.into(),
+        description: String::new(),
         created_on: Os::current(),
         updated_at_ms: 1,
         deleted: false,

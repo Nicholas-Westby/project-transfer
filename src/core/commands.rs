@@ -6,6 +6,7 @@
 use super::Core;
 use super::library::{edit_shared, live_shared};
 use super::projects::{Edit, project, required};
+use crate::command_text::CommandText;
 use crate::model::{Command, CommandId, Os, Project, ProjectId, SharedCommand, SharedCommandId};
 use crate::shared_commands::stamp_after;
 use crate::transfer::commands::update_commands;
@@ -23,18 +24,13 @@ impl Core {
         Ok(())
     }
 
-    pub(super) async fn add_command(
-        &self,
-        id: ProjectId,
-        label: String,
-        line: String,
-    ) -> anyhow::Result<()> {
+    pub(super) async fn add_command(&self, id: ProjectId, text: CommandText) -> anyhow::Result<()> {
         self.edit_commands(|all, _| {
-            let (label, line) = command_text(&label, &line)?;
+            let text = command_text(&text)?;
             let p = project(all, id)?;
             p.commands
-                .push(new_command(&label, &line, Os::current(), now_ms(), None));
-            Ok(format!("Added command `{label}` to `{}`.", p.name))
+                .push(new_command(&text, Os::current(), now_ms(), None));
+            Ok(format!("Added command `{}` to `{}`.", text.label, p.name))
         })
         .await
     }
@@ -42,23 +38,24 @@ impl Core {
     pub(super) async fn add_shared_command(
         &self,
         id: ProjectId,
-        label: String,
-        line: String,
+        text: CommandText,
     ) -> anyhow::Result<()> {
         self.edit_commands(|all, library| {
-            let (label, line) = command_text(&label, &line)?;
+            let text = command_text(&text)?;
             let p = project(all, id)?;
+            let said = format!("Added shared command `{}` to `{}`.", text.label, p.name);
             let s = SharedCommand {
                 id: SharedCommandId::new_v4(),
-                label: label.clone(),
-                line,
+                label: text.label,
+                line: text.line,
+                description: text.description,
                 created_on: Os::current(),
                 updated_at_ms: now_ms(),
                 deleted: false,
             };
             p.commands.push(linked_to(&s));
             library.push(s);
-            Ok(format!("Added shared command `{label}` to `{}`.", p.name))
+            Ok(said)
         })
         .await
     }
@@ -69,19 +66,18 @@ impl Core {
         &self,
         id: ProjectId,
         cmd: CommandId,
-        label: String,
-        line: String,
+        text: CommandText,
     ) -> anyhow::Result<()> {
         self.edit_commands(|all, library| {
-            let (label, line) = command_text(&label, &line)?;
+            let text = command_text(&text)?;
             let c = live_command(project(all, id)?, cmd)?;
             let Some(shared) = c.linked_to else {
-                c.label = label.clone();
-                c.line = line;
+                let said = format!("Saved command `{}`.", text.label);
+                (c.label, c.line, c.description) = (text.label, text.line, text.description);
                 c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms());
-                return Ok(format!("Saved command `{label}`."));
+                return Ok(said);
             };
-            edit_shared(all, library, shared, label, line)
+            edit_shared(all, library, shared, text)
         })
         .await
     }
@@ -109,6 +105,7 @@ impl Core {
                 id: SharedCommandId::new_v4(),
                 label: c.label.clone(),
                 line: c.line.clone(),
+                description: c.description.clone(),
                 created_on: c.created_on,
                 updated_at_ms: stamp_after(c.updated_at_ms, now_ms()),
                 deleted: false,
@@ -176,7 +173,7 @@ impl Core {
             let p = project(all, id)?;
             // Made where the text was written, so another system still warns.
             p.commands
-                .push(new_command(&s.label, &s.line, s.created_on, now_ms(), None));
+                .push(new_command(&s.text(), s.created_on, now_ms(), None));
             Ok(format!(
                 "Added a separate copy of `{}` to `{}`.",
                 s.label, p.name
@@ -196,16 +193,16 @@ pub(super) fn live_command(p: &mut Project, id: CommandId) -> Edit<&mut Command>
 }
 
 fn new_command(
-    label: &str,
-    line: &str,
+    text: &CommandText,
     created_on: Os,
     at_ms: i64,
     linked_to: Option<SharedCommandId>,
 ) -> Command {
     Command {
         id: CommandId::new_v4(),
-        label: label.to_string(),
-        line: line.to_string(),
+        label: text.label.clone(),
+        line: text.line.clone(),
+        description: text.description.clone(),
         created_on,
         updated_at_ms: at_ms,
         deleted: false,
@@ -217,11 +214,13 @@ fn new_command(
 /// A new command following `s`, carrying its version as every linked
 /// command does.
 fn linked_to(s: &SharedCommand) -> Command {
-    new_command(&s.label, &s.line, s.created_on, s.updated_at_ms, Some(s.id))
+    new_command(&s.text(), s.created_on, s.updated_at_ms, Some(s.id))
 }
 
-pub(super) fn command_text(label: &str, line: &str) -> Edit<(String, String)> {
-    let label = required(label, "Enter a label for the command.")?;
-    let line = required(line, "Enter the command to run.")?;
-    Ok((label, line))
+/// The text as saved, once it has a label and something to run.
+pub(super) fn command_text(text: &CommandText) -> Edit<CommandText> {
+    let text = text.tidied();
+    required(&text.label, "Enter a label for the command.")?;
+    required(&text.line, "Enter the command to run.")?;
+    Ok(text)
 }

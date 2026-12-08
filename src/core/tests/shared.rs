@@ -1,4 +1,5 @@
 use super::*;
+use crate::command_text::CommandText;
 use crate::model::{Command, Os, Project, ProjectId, SharedCommand};
 use crate::transfer::projects::now_ms;
 
@@ -29,8 +30,7 @@ fn release_in_both(f: &Fixture) -> (ProjectId, ProjectId, uuid::Uuid) {
     let (garden, tides) = two_projects(f);
     f.act(Action::AddSharedCommand(
         garden,
-        "Release".into(),
-        "./release.sh".into(),
+        CommandText::new("Release", "./release.sh"),
     ));
     let id = library(f)[0].id;
     f.act(Action::LinkSharedCommand(tides, id));
@@ -43,8 +43,7 @@ fn a_new_shared_command_is_listed_and_linked_in_its_project() {
     let (garden, _) = two_projects(&f);
     f.act(Action::AddSharedCommand(
         garden,
-        " Release ".into(),
-        "./release.sh".into(),
+        CommandText::new(" Release ", "./release.sh"),
     ));
     let lib = library(&f);
     assert_eq!(lib.len(), 1);
@@ -69,8 +68,7 @@ fn editing_a_linked_command_changes_every_project_that_uses_it() {
     f.act(Action::EditCommand(
         tides,
         there.id,
-        "Release".into(),
-        "./release.sh --notes".into(),
+        CommandText::new("Release", "./release.sh --notes"),
     ));
     assert_eq!(library(&f)[0].line, "./release.sh --notes");
     for p in [garden, tides] {
@@ -90,8 +88,7 @@ fn editing_a_shared_command_reaches_its_linked_commands() {
     let (garden, tides, id) = release_in_both(&f);
     f.act(Action::EditSharedCommand(
         id,
-        "Ship".into(),
-        "./ship.sh".into(),
+        CommandText::new("Ship", "./ship.sh"),
     ));
     for p in [garden, tides] {
         let c = &commands(&f, p)[0];
@@ -106,8 +103,7 @@ fn a_separate_copy_does_not_follow_later_edits_nor_lead_them() {
     let (garden, tides) = two_projects(&f);
     f.act(Action::AddSharedCommand(
         garden,
-        "Release".into(),
-        "./release.sh".into(),
+        CommandText::new("Release", "./release.sh"),
     ));
     let id = library(&f)[0].id;
     f.act(Action::CopySharedCommand(tides, id));
@@ -115,15 +111,13 @@ fn a_separate_copy_does_not_follow_later_edits_nor_lead_them() {
     assert_eq!((copy.line.as_str(), copy.linked_to), ("./release.sh", None));
     f.act(Action::EditSharedCommand(
         id,
-        "Release".into(),
-        "./release.sh v2".into(),
+        CommandText::new("Release", "./release.sh v2"),
     ));
     assert_eq!(commands(&f, tides)[0].line, "./release.sh");
     f.act(Action::EditCommand(
         tides,
         copy.id,
-        "Release".into(),
-        "./mine.sh".into(),
+        CommandText::new("Release", "./mine.sh"),
     ));
     assert_eq!(library(&f)[0].line, "./release.sh v2");
     assert_eq!(commands(&f, garden)[0].line, "./release.sh v2");
@@ -141,8 +135,7 @@ fn an_unlinked_command_keeps_its_text_and_stops_following() {
     assert!(unlinked.updated_at_ms > there.updated_at_ms);
     f.act(Action::EditSharedCommand(
         id,
-        "Release".into(),
-        "./release.sh v2".into(),
+        CommandText::new("Release", "./release.sh v2"),
     ));
     assert_eq!(commands(&f, tides)[0].line, "./release.sh");
     assert_eq!(commands(&f, garden)[0].line, "./release.sh v2");
@@ -170,7 +163,10 @@ fn deleting_a_shared_command_unlinks_its_commands_and_they_keep_their_text() {
 fn sharing_a_command_adds_it_linked() {
     let f = Fixture::new();
     let (garden, _) = two_projects(&f);
-    f.act(Action::AddCommand(garden, "Build".into(), "make".into()));
+    f.act(Action::AddCommand(
+        garden,
+        CommandText::new("Build", "make"),
+    ));
     let c = commands(&f, garden)[0].clone();
     f.act(Action::ShareCommand(garden, c.id));
     let lib = library(&f);
@@ -212,6 +208,7 @@ fn an_edit_wins_over_a_version_stamped_ahead_of_this_clock() {
         id: uuid::Uuid::new_v4(),
         label: "Build".into(),
         line: "make".into(),
+        description: String::new(),
         created_on: Os::current(),
         updated_at_ms: ahead,
         deleted: false,
@@ -234,8 +231,7 @@ fn an_edit_wins_over_a_version_stamped_ahead_of_this_clock() {
     core.act(Action::EditCommand(
         p.id,
         c.id,
-        "Build".into(),
-        "make all".into(),
+        CommandText::new("Build", "make all"),
     ));
     core.settle();
     let edited = core.state().projects[0].commands[0].clone();
@@ -250,6 +246,7 @@ fn garden_with_releases(dir: &Path, links: &[uuid::Uuid]) -> AppCore {
         id: uuid::Uuid::new_v4(),
         label: "Release".into(),
         line: "./release.sh".into(),
+        description: String::new(),
         created_on: Os::MacOs,
         updated_at_ms: 7,
         deleted: false,

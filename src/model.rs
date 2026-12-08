@@ -184,6 +184,10 @@ pub struct Command {
     pub id: CommandId,
     pub label: String,
     pub line: String,
+    /// What it is for, or nothing. An older version of the app keeps
+    /// commands without it, so an edit made there clears it everywhere.
+    #[serde(default)]
+    pub description: String,
     pub created_on: Os,
     pub updated_at_ms: i64,
     pub deleted: bool,
@@ -204,6 +208,9 @@ pub struct SharedCommand {
     pub id: SharedCommandId,
     pub label: String,
     pub line: String,
+    /// As for a `Command`.
+    #[serde(default)]
+    pub description: String,
     pub created_on: Os,
     pub updated_at_ms: i64,
     /// Kept as a marker so the deletion reaches other computers.

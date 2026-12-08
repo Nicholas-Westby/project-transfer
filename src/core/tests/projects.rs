@@ -1,4 +1,5 @@
 use super::*;
+use crate::command_text::CommandText;
 use crate::model::{Command, Os, ProjectSort};
 
 #[test]
@@ -160,8 +161,7 @@ fn commands_are_added_edited_and_deleted_with_fresh_times() {
     let before = crate::transfer::projects::now_ms();
     f.act(Action::AddCommand(
         p.id,
-        "Build".into(),
-        "cargo build".into(),
+        CommandText::new("Build", "cargo build"),
     ));
     let c = f.project().commands[0].clone();
     assert_eq!(
@@ -175,8 +175,7 @@ fn commands_are_added_edited_and_deleted_with_fresh_times() {
     f.act(Action::EditCommand(
         p.id,
         c.id,
-        "Test".into(),
-        "cargo test".into(),
+        CommandText::new("Test", "cargo test"),
     ));
     let e = f.project().commands[0].clone();
     assert_eq!((e.label.as_str(), e.line.as_str()), ("Test", "cargo test"));

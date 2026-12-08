@@ -6,6 +6,7 @@ mod ui_support;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use project_transfer::command_text::CommandText;
 use project_transfer::core::Action;
 use project_transfer::model::{Command, Os, SharedCommand};
 use project_transfer::ui::{App, Backend};
@@ -18,6 +19,7 @@ fn release() -> SharedCommand {
         id: Uuid::from_u128(40),
         label: "Release".into(),
         line: "./release.sh".into(),
+        description: String::new(),
         created_on: Os::MacOs,
         updated_at_ms: 1,
         deleted: false,
@@ -38,6 +40,7 @@ fn link_release(fake: &FakeBackend, n: usize, id: u128) -> Command {
         id: Uuid::from_u128(id),
         label: r.label,
         line: r.line,
+        description: String::new(),
         created_on: r.created_on,
         updated_at_ms: r.updated_at_ms,
         deleted: false,
@@ -91,8 +94,7 @@ fn a_new_command_can_be_shared_as_it_is_added() {
         fake.actions(),
         vec![Action::AddSharedCommand(
             garden(&fake),
-            "Release".into(),
-            "./release.sh".into()
+            CommandText::new("Release", "./release.sh")
         )]
     );
 }
@@ -109,8 +111,7 @@ fn an_unshared_new_command_stays_in_its_project() {
         fake.actions(),
         vec![Action::AddCommand(
             garden(&fake),
-            "Build".into(),
-            "make".into()
+            CommandText::new("Build", "make")
         )]
     );
 }
@@ -199,8 +200,7 @@ fn a_shared_command_is_edited_from_the_list_which_comes_back() {
         fake.actions(),
         vec![Action::EditSharedCommand(
             release().id,
-            "Release".into(),
-            "./release.sh --notes".into()
+            CommandText::new("Release", "./release.sh --notes")
         )]
     );
     h.get_by_role_and_label(Role::RadioButton, "Release");
@@ -238,8 +238,7 @@ fn editing_a_linked_command_names_the_projects_it_changes() {
         vec![Action::EditCommand(
             garden(&fake),
             c.id,
-            "Release".into(),
-            "./release.sh --notes".into()
+            CommandText::new("Release", "./release.sh --notes")
         )]
     );
 }
@@ -258,7 +257,7 @@ fn a_plain_command_is_shared_from_its_edit_sheet() {
     assert_eq!(
         fake.actions(),
         vec![
-            Action::EditCommand(p, hooks.id, hooks.label, hooks.line),
+            Action::EditCommand(p, hooks.id, CommandText::new(hooks.label, hooks.line)),
             Action::ShareCommand(p, hooks.id),
         ]
     );

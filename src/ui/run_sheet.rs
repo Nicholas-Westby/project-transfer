@@ -4,7 +4,7 @@
 //! changed while it was open; the run carries the hash of what it showed,
 //! so text that changes after the click is refused rather than run unseen.
 
-use super::command_editor::{SCRIPT_HEIGHT, named};
+use super::command_editor::{DESCRIPTION_HEIGHT, SCRIPT_HEIGHT, named};
 use super::commands_view::os_name;
 use super::theme::{CONTROL_RADIUS, Palette};
 use super::widgets::{self, mono};
@@ -68,26 +68,31 @@ impl App {
                 false => format!("Run {}", c.label),
             };
             dialogs::sheet_title(ui, &title);
-            if command_hash(&c) != d.opened {
-                let changed = Palette::of(ui.ctx()).changed;
-                ui.label(
-                    RichText::new(
-                        "The command changed while this was open, so check it again before \
-                         you run it.",
-                    )
-                    .color(changed),
-                );
-                ui.add_space(6.0);
-            }
-            match check {
-                true => text_to_check(ui, &c),
-                false => script(ui, &c.line, Palette::of(ui.ctx()).muted()),
-            }
-            for (n, input) in asked.iter().enumerate() {
-                let value = d.values.entry(input.var.clone()).or_default();
-                let first = n == 0 && !d.focused;
-                value_box(ui, input, value, first);
-            }
+            dialogs::sheet_body(ui, |ui| {
+                if !c.description.is_empty() {
+                    description(ui, &c.description);
+                }
+                if command_hash(&c) != d.opened {
+                    let changed = Palette::of(ui.ctx()).changed;
+                    ui.label(
+                        RichText::new(
+                            "The command changed while this was open, so check it again \
+                             before you run it.",
+                        )
+                        .color(changed),
+                    );
+                    ui.add_space(6.0);
+                }
+                match check {
+                    true => text_to_check(ui, &c),
+                    false => script(ui, &c.line, Palette::of(ui.ctx()).muted()),
+                }
+                for (n, input) in asked.iter().enumerate() {
+                    let value = d.values.entry(input.var.clone()).or_default();
+                    let first = n == 0 && !d.focused;
+                    value_box(ui, input, value, first);
+                }
+            });
             d.focused = true;
             dialogs::button_row(ui, &format!("Run {}", c.label), false, true)
         });
@@ -107,6 +112,19 @@ impl App {
             _ => self.view.sheet = Sheet::RunCommand(d),
         }
     }
+}
+
+/// What the command is for, scrolling past a few lines.
+fn description(ui: &mut Ui, text: &str) {
+    let muted = Palette::of(ui.ctx()).muted();
+    ScrollArea::vertical()
+        .id_salt("description")
+        .max_height(DESCRIPTION_HEIGHT)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            ui.add(Label::new(RichText::new(text).color(muted)).wrap())
+        });
+    ui.add_space(6.0);
 }
 
 /// Why the text is shown, the text in full, and a warning when it was

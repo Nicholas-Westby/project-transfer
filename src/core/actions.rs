@@ -1,6 +1,7 @@
 //! Everything the UI can ask for, and where each request goes.
 
 use super::Core;
+use crate::command_text::CommandText;
 use crate::discovery::Discovered;
 use crate::model::{
     CommandId, FolderId, InstanceId, Permissions, ProjectId, ProjectSort, SharedCommandId,
@@ -116,13 +117,12 @@ pub enum Action {
     /// Closes the file the viewer shows.
     CloseFile,
 
-    /// Project, label, command line.
-    AddCommand(ProjectId, String, String),
+    AddCommand(ProjectId, CommandText),
     /// Like `AddCommand`, and adds it to the shared commands, linked.
-    AddSharedCommand(ProjectId, String, String),
+    AddSharedCommand(ProjectId, CommandText),
     /// Edits a linked command's shared command, and so every command
     /// linked to it.
-    EditCommand(ProjectId, CommandId, String, String),
+    EditCommand(ProjectId, CommandId, CommandText),
     DeleteCommand(ProjectId, CommandId),
     /// Adds the command to the shared commands and links it.
     ShareCommand(ProjectId, CommandId),
@@ -132,8 +132,7 @@ pub enum Action {
     LinkSharedCommand(ProjectId, SharedCommandId),
     /// Adds a separate copy of the shared command to the project.
     CopySharedCommand(ProjectId, SharedCommandId),
-    /// Shared command, label, command line.
-    EditSharedCommand(SharedCommandId, String, String),
+    EditSharedCommand(SharedCommandId, CommandText),
     /// The commands linked to it keep their text and become separate.
     DeleteSharedCommand(SharedCommandId),
     /// The hash of the command text the run sheet showed, or None when the
@@ -260,19 +259,15 @@ impl Core {
                 Ok(())
             }
 
-            Action::AddCommand(p, label, line) => self.add_command(p, label, line).await,
-            Action::AddSharedCommand(p, label, line) => {
-                self.add_shared_command(p, label, line).await
-            }
-            Action::EditCommand(p, c, label, line) => self.edit_command(p, c, label, line).await,
+            Action::AddCommand(p, text) => self.add_command(p, text).await,
+            Action::AddSharedCommand(p, text) => self.add_shared_command(p, text).await,
+            Action::EditCommand(p, c, text) => self.edit_command(p, c, text).await,
             Action::DeleteCommand(p, c) => self.delete_command(p, c).await,
             Action::ShareCommand(p, c) => self.share_command(p, c).await,
             Action::UnlinkCommand(p, c) => self.unlink_command(p, c).await,
             Action::LinkSharedCommand(p, s) => self.link_shared_command(p, s).await,
             Action::CopySharedCommand(p, s) => self.copy_shared_command(p, s).await,
-            Action::EditSharedCommand(s, label, line) => {
-                self.edit_shared_command(s, label, line).await
-            }
+            Action::EditSharedCommand(s, text) => self.edit_shared_command(s, text).await,
             Action::DeleteSharedCommand(s) => self.delete_shared_command(s).await,
             Action::RunCommand(p, c, confirmed, values) => {
                 self.run_command(p, c, confirmed, values).await

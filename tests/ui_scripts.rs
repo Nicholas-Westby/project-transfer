@@ -8,8 +8,9 @@ use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use project_transfer::command_text::CommandText;
 use project_transfer::core::Action;
-use project_transfer::ui::{App, Backend, Sheet, command_editor, run_sheet};
+use project_transfer::ui::{App, Backend, Sheet, add_command, command_editor, run_sheet};
 use ui_support::{FakeBackend, NoPicker, SMALLEST, build, ui_harness};
 
 fn type_into(h: &mut Harness<'static, App>, field: &str, text: &str) {
@@ -54,35 +55,58 @@ fn enter_in_the_command_box_starts_another_line() {
     let script = "npm install\nnpm run build".to_string();
     assert_eq!(
         fake.actions(),
-        [Action::AddCommand(garden, "Build".into(), script)]
+        [Action::AddCommand(
+            garden,
+            CommandText::new("Build", script)
+        )]
     );
 }
 
 #[test]
-fn a_long_script_leaves_the_sheet_buttons_on_the_window() {
+fn a_long_script_and_description_leave_the_sheet_buttons_on_the_window() {
     let fake = FakeBackend::seeded();
+    // With three values to ask for, each in a box of its own.
+    let line = format!(
+        "{}\necho $INPUT_NOTES $INPUT_TAG $INPUT_TARGET",
+        long_script()
+    );
+    // Past what can be typed: the other computer's copy comes as it is.
+    let description = "A sentence that says what it is for. ".repeat(60);
     // Made on another system and never run here, so its run sheet shows
     // all of it to check, with a warning.
-    fake.update(|s| s.projects[0].commands[1].line = long_script());
+    fake.update(|s| {
+        let c = &mut s.projects[0].commands[1];
+        c.line = line.clone();
+        c.description = description.clone();
+    });
     let s = fake.snapshot();
     let (project, c) = (s.projects[0].id, &s.projects[0].commands[1]);
+    let mut add = add_command::Draft::new(project);
+    add.text = CommandText {
+        label: "Release".into(),
+        line,
+        description,
+    };
     // Opened directly: the smallest window has the command's buttons below
     // the fold, where a click can't reach them.
     let sheets = [
+        ("Run", Sheet::RunCommand(run_sheet::Draft::of(project, c))),
         (
-            Sheet::RunCommand(run_sheet::Draft::of(project, c)),
-            "Run Fetch dependencies",
-        ),
-        (
+            "Edit",
             Sheet::EditCommand(command_editor::Draft::of(project, c)),
-            "Save command",
         ),
+        ("Add", Sheet::AddCommand(add)),
     ];
-    for (sheet, button) in sheets {
+    let mut off = Vec::new();
+    for (name, sheet) in sheets {
         let mut h = build(fake.clone(), Box::new(NoPicker), SMALLEST, 1.0, false);
         h.state_mut().view.sheet = sheet;
         h.run_steps(6);
-        let r = h.get_by_label(button).rect();
-        assert!(r.bottom() <= SMALLEST[1], "{button} ends at {}", r.bottom());
+        // Beside the sheet's confirm button, and only on the sheet.
+        let bottom = h.get_by_label("Cancel").rect().bottom();
+        if bottom > SMALLEST[1] {
+            off.push(format!("{name} sheet's buttons end at {bottom}"));
+        }
     }
+    assert!(off.is_empty(), "{off:?}");
 }

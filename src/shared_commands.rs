@@ -4,17 +4,24 @@
 //! `reconcile` never touches a command's run hash, so text that reaches a
 //! project this way is still shown for a check before it runs.
 
+use crate::merge::replaces;
 use crate::model::{Command, Project, SharedCommand, SharedCommandId};
 use std::collections::HashMap;
 
-/// Union by id; the newer edit wins and a tie keeps the local copy, as for a
-/// project's commands.
+/// Union by id, as for a project's commands (`merge_commands`).
 pub fn merge_shared(local: &[SharedCommand], remote: &[SharedCommand]) -> Vec<SharedCommand> {
     let mut by_id: HashMap<SharedCommandId, SharedCommand> =
         local.iter().map(|s| (s.id, s.clone())).collect();
     for r in remote {
         match by_id.get_mut(&r.id) {
-            Some(mine) if r.updated_at_ms > mine.updated_at_ms => *mine = r.clone(),
+            Some(mine)
+                if replaces(
+                    (r.updated_at_ms, &r.description),
+                    (mine.updated_at_ms, &mine.description),
+                ) =>
+            {
+                *mine = r.clone()
+            }
             Some(_) => {}
             None => {
                 by_id.insert(r.id, r.clone());
@@ -69,11 +76,13 @@ pub fn reconcile(projects: &mut [Project], library: &mut Vec<SharedCommand>) -> 
             c.linked_to = None;
             c.label = s.label.clone();
             c.line = s.line.clone();
+            c.description = s.description.clone();
             c.created_on = s.created_on;
             c.updated_at_ms = c.updated_at_ms.max(s.updated_at_ms);
         } else if !follows(c, s) {
             c.label = s.label.clone();
             c.line = s.line.clone();
+            c.description = s.description.clone();
             c.created_on = s.created_on;
             c.updated_at_ms = s.updated_at_ms;
         } else {
@@ -90,6 +99,7 @@ fn version_in(c: &Command, id: SharedCommandId) -> SharedCommand {
         id,
         label: c.label.clone(),
         line: c.line.clone(),
+        description: c.description.clone(),
         created_on: c.created_on,
         updated_at_ms: c.updated_at_ms,
         deleted: false,
@@ -99,6 +109,7 @@ fn version_in(c: &Command, id: SharedCommandId) -> SharedCommand {
 fn follows(c: &Command, s: &SharedCommand) -> bool {
     c.label == s.label
         && c.line == s.line
+        && c.description == s.description
         && c.created_on == s.created_on
         && c.updated_at_ms == s.updated_at_ms
 }

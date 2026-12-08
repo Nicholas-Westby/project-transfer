@@ -3,13 +3,19 @@
 use crate::model::{Command, CommandId};
 use std::collections::HashMap;
 
-/// Union by id; the newer edit wins and a tie keeps the local copy. The run
-/// hash is local state, so it always comes from the local side.
+/// Union by id; the copy that `replaces` the other wins, and otherwise a tie
+/// keeps the local copy. The run hash is local state, so it always comes
+/// from the local side.
 pub fn merge_commands(local: &[Command], remote: &[Command]) -> Vec<Command> {
     let mut by_id: HashMap<CommandId, Command> = local.iter().map(|c| (c.id, c.clone())).collect();
     for r in remote {
         match by_id.get_mut(&r.id) {
-            Some(mine) if r.updated_at_ms > mine.updated_at_ms => {
+            Some(mine)
+                if replaces(
+                    (r.updated_at_ms, &r.description),
+                    (mine.updated_at_ms, &mine.description),
+                ) =>
+            {
                 let hash = mine.last_run_hash.take();
                 *mine = Command {
                     last_run_hash: hash,
@@ -33,10 +39,21 @@ pub fn merge_commands(local: &[Command], remote: &[Command]) -> Vec<Command> {
     merged
 }
 
+/// Whether the other computer's copy of a command, as (stamp, description),
+/// replaces this one's: it is a newer edit, or the same edit with the
+/// description an older version of the app dropped on its way here. Every
+/// edit is stamped after the one it replaces, so only that can give one
+/// stamp two descriptions; taking the one with it lets the computers agree.
+pub fn replaces(theirs: (i64, &str), mine: (i64, &str)) -> bool {
+    let ((their_ms, their_text), (my_ms, my_text)) = (theirs, mine);
+    their_ms > my_ms || (their_ms == my_ms && my_text.is_empty() && !their_text.is_empty())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Os;
+    use crate::model::{Os, SharedCommand};
+    use crate::shared_commands::merge_shared;
     use uuid::Uuid;
 
     fn cmd(id: Uuid, label: &str, at: i64) -> Command {
@@ -44,6 +61,7 @@ mod tests {
             id,
             label: label.into(),
             line: format!("run {label}"),
+            description: String::new(),
             created_on: Os::MacOs,
             updated_at_ms: at,
             deleted: false,
@@ -88,6 +106,36 @@ mod tests {
         let id = Uuid::new_v4();
         let m = merge_commands(&[cmd(id, "mine", 5)], &[cmd(id, "theirs", 5)]);
         assert_eq!(m[0].label, "mine");
+    }
+
+    #[test]
+    fn a_tie_takes_the_description_an_older_version_dropped() {
+        let id = Uuid::new_v4();
+        let dropped = cmd(id, "x", 5);
+        let mut kept = cmd(id, "x", 5);
+        kept.description = "Builds the app".into();
+        for (mine, theirs) in [(&dropped, &kept), (&kept, &dropped)] {
+            let m = merge_commands(std::slice::from_ref(mine), std::slice::from_ref(theirs));
+            assert_eq!(m[0].description, "Builds the app");
+        }
+    }
+
+    #[test]
+    fn shared_commands_settle_on_the_description_too() {
+        let shared = |description: &str| SharedCommand {
+            id: Uuid::nil(),
+            label: "Release".into(),
+            line: "./release.sh".into(),
+            description: description.into(),
+            created_on: Os::MacOs,
+            updated_at_ms: 5,
+            deleted: false,
+        };
+        let (dropped, kept) = (shared(""), shared("Tags a release"));
+        for (mine, theirs) in [(&dropped, &kept), (&kept, &dropped)] {
+            let m = merge_shared(std::slice::from_ref(mine), std::slice::from_ref(theirs));
+            assert_eq!(m[0].description, "Tags a release");
+        }
     }
 
     #[test]

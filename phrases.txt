@@ -125,6 +125,7 @@ CommandLineTools
 CommandOutput
 CommandRun
 CommandsWithShared
+CommandText
 CommonName
 ComObject
 ConfirmPairCode

@@ -17,6 +17,7 @@ fn with_shared_commands() -> Arc<FakeBackend> {
         id: uuid::Uuid::from_u128(40),
         label: "Release".into(),
         line: "./release.sh --notes \"$INPUT_RELEASE_NOTES\"".into(),
+        description: "Tags the release and publishes it with your notes.".into(),
         created_on: Os::MacOs,
         updated_at_ms: 1,
         deleted: false,
@@ -25,6 +26,7 @@ fn with_shared_commands() -> Arc<FakeBackend> {
         id: uuid::Uuid::from_u128(43),
         label: "Restore packages".into(),
         line: "dotnet restore".into(),
+        description: String::new(),
         created_on: Os::Windows,
         ..release.clone()
     };
@@ -35,6 +37,7 @@ fn with_shared_commands() -> Arc<FakeBackend> {
                 id: uuid::Uuid::from_u128(41 + n as u128),
                 label: release.label.clone(),
                 line: release.line.clone(),
+                description: release.description.clone(),
                 created_on: release.created_on,
                 updated_at_ms: release.updated_at_ms,
                 deleted: false,

@@ -1,12 +1,13 @@
 //! The sheet that edits one of a project's commands, and what every command
-//! sheet shares: the label and command boxes, the share box, and the note
-//! on a shared command saying which projects an edit reaches.
+//! sheet shares: the label, description and command boxes, the share box,
+//! and the note on a shared command saying which projects an edit reaches.
 
 use super::preview_view::small_ticks;
 use super::theme::Palette;
 use super::widgets;
 use super::{App, Sheet, dialogs};
 use crate::command_inputs::{self, PREFIX};
+use crate::command_text::{CommandText, MAX_COMMAND_DESCRIPTION_CHARS};
 use crate::core::{Action, UiState};
 use crate::model::{Command, CommandId, ProjectId, SharedCommandId};
 use egui::{Label, Response, RichText, ScrollArea, TextEdit, Ui, WidgetInfo};
@@ -15,12 +16,16 @@ use egui::{Label, Response, RichText, ScrollArea, TextEdit, Ui, WidgetInfo};
 /// leaves the sheet's buttons on the window.
 pub(super) const SCRIPT_HEIGHT: f32 = 150.0;
 
+/// About three lines. A longer description scrolls, for the same reason.
+pub(super) const DESCRIPTION_HEIGHT: f32 = 64.0;
+
+const DESCRIBE: &str = "Description (optional)";
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
     pub project: ProjectId,
     pub id: CommandId,
-    pub label: String,
-    pub line: String,
+    pub text: CommandText,
     /// Add it to the shared commands too; offered while it isn't linked.
     pub share: bool,
 }
@@ -30,8 +35,7 @@ impl Draft {
         Draft {
             project,
             id: c.id,
-            label: c.label.clone(),
-            line: c.line.clone(),
+            text: c.text(),
             share: false,
         }
     }
@@ -50,24 +54,25 @@ impl App {
         };
         let r = dialogs::sheet(ui, "edit_command", 520.0, true, |ui| {
             dialogs::sheet_title(ui, "Edit command");
-            if let Some(id) = linked {
-                linked_note(ui, s, id);
-            }
-            command_fields(ui, &mut d.label, &mut d.line);
-            if linked.is_none() {
-                share_box(ui, &mut d.share);
-            }
+            dialogs::sheet_body(ui, |ui| {
+                if let Some(id) = linked {
+                    linked_note(ui, s, id);
+                }
+                command_fields(ui, &mut d.text);
+                if linked.is_none() {
+                    share_box(ui, &mut d.share);
+                }
+            });
             let confirm = match linked {
                 Some(_) => "Save shared command",
                 None => "Save command",
             };
-            dialogs::button_row(ui, confirm, false, filled(&d.label, &d.line))
+            dialogs::button_row(ui, confirm, false, d.text.filled())
         });
         match (r.dismissed, r.inner) {
             (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
             (_, Some(true)) => {
-                let (label, line) = trimmed(&d.label, &d.line);
-                self.act(Action::EditCommand(d.project, d.id, label, line));
+                self.act(Action::EditCommand(d.project, d.id, d.text.tidied()));
                 if d.share && linked.is_none() {
                     self.act(Action::ShareCommand(d.project, d.id));
                 }
@@ -78,15 +83,34 @@ impl App {
     }
 }
 
-/// The label and command boxes, and where and how the command runs.
-pub(super) fn command_fields(ui: &mut Ui, label: &mut String, line: &mut String) {
+/// The label, description and command boxes, and where and how the
+/// command runs.
+pub(super) fn command_fields(ui: &mut Ui, text: &mut CommandText) {
     widgets::muted(ui, "Label");
     let r = ui.add(
-        TextEdit::singleline(label)
+        TextEdit::singleline(&mut text.label)
             .hint_text(widgets::hint("Install and build"))
             .desired_width(f32::INFINITY),
     );
-    named(&r, "Label", label);
+    named(&r, "Label", &text.label);
+    ui.add_space(8.0);
+    // Not "Description", which names the project's own box behind the sheet.
+    widgets::muted(ui, DESCRIBE);
+    let r = ScrollArea::vertical()
+        .id_salt("description box")
+        .max_height(DESCRIPTION_HEIGHT)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            ui.add(
+                TextEdit::multiline(&mut text.description)
+                    .hint_text(widgets::hint("Installs the packages, then builds the app"))
+                    .char_limit(MAX_COMMAND_DESCRIPTION_CHARS)
+                    .desired_rows(1)
+                    .desired_width(f32::INFINITY),
+            )
+        })
+        .inner;
+    named(&r, DESCRIBE, &text.description);
     ui.add_space(8.0);
     widgets::muted(ui, "Command");
     let r = ScrollArea::vertical()
@@ -95,7 +119,7 @@ pub(super) fn command_fields(ui: &mut Ui, label: &mut String, line: &mut String)
         .auto_shrink([false, true])
         .show(ui, |ui| {
             ui.add(
-                TextEdit::multiline(line)
+                TextEdit::multiline(&mut text.line)
                     .font(egui::TextStyle::Monospace)
                     // Two lines, to show that the box takes a script.
                     .hint_text(widgets::hint("npm install\nnpm run build").monospace())
@@ -104,7 +128,7 @@ pub(super) fn command_fields(ui: &mut Ui, label: &mut String, line: &mut String)
             )
         })
         .inner;
-    named(&r, "Command", line);
+    named(&r, "Command", &text.line);
     let shell = if cfg!(windows) {
         "PowerShell"
     } else {
@@ -117,7 +141,7 @@ pub(super) fn command_fields(ui: &mut Ui, label: &mut String, line: &mut String)
              Press Enter for another line: all the lines run as one script."
         ),
     );
-    inputs_help(ui, line);
+    inputs_help(ui, &text.line);
 }
 
 /// How to make the command ask for a value when it runs, and what it asks
@@ -226,18 +250,6 @@ pub(super) fn and_list(names: &[String]) -> String {
     }
 }
 
-pub(super) fn filled(label: &str, line: &str) -> bool {
-    !label.trim().is_empty() && !line.trim().is_empty()
-}
-
-/// The label and command as saved. A script pasted from a Windows file
-/// brings carriage returns, which a shell elsewhere takes as part of each
-/// line, so its line ends are made plain.
-pub(super) fn trimmed(label: &str, line: &str) -> (String, String) {
-    let line = line.trim().replace("\r\n", "\n");
-    (label.trim().to_string(), line)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,12 +264,5 @@ mod tests {
             "garden, tides and notes"
         );
         assert_eq!(and_list(&names(&["a", "b", "c", "d"])), "4 projects");
-    }
-
-    #[test]
-    fn a_pasted_script_keeps_its_lines_without_windows_line_ends() {
-        let (label, line) = trimmed(" Build ", "\r\nnpm install\r\nnpm run build\r\n");
-        assert_eq!(label, "Build");
-        assert_eq!(line, "npm install\nnpm run build");
     }
 }

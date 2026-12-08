@@ -44,6 +44,7 @@ pub mod run_sheet;
 pub mod selection;
 mod session_bar;
 mod settings;
+mod shared_list;
 pub mod theme;
 mod tick_mark;
 mod transfer_bar;

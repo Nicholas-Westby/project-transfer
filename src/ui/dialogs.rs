@@ -2,10 +2,16 @@
 
 use super::theme::{Palette, SHEET_RADIUS};
 use super::widgets;
-use egui::{Align, Frame, Id, Layout, Margin, Modal, RichText, Ui};
+use egui::{Align, Frame, Id, Layout, Margin, Modal, RichText, ScrollArea, Ui};
 use std::hash::Hash;
 
 pub const CONFIRM_WIDTH: f32 = 440.0;
+/// A sheet's margin on every side.
+const MARGIN: i8 = 24;
+/// The space above a sheet's buttons.
+const ROW_GAP: f32 = 12.0;
+/// What a sheet leaves free under it.
+const GAP_UNDER: f32 = 16.0;
 
 pub fn sheet_frame(ui: &Ui) -> Frame {
     let pal = Palette::of(ui.ctx());
@@ -13,7 +19,7 @@ pub fn sheet_frame(ui: &Ui) -> Frame {
         .fill(pal.surface)
         .stroke(egui::Stroke::new(1.0, pal.border()))
         .corner_radius(SHEET_RADIUS)
-        .inner_margin(Margin::same(24))
+        .inner_margin(Margin::same(MARGIN))
         .shadow(ui.visuals().window_shadow)
 }
 
@@ -41,7 +47,7 @@ pub fn sheet<T>(
     let top = (ui.ctx().content_rect().height() * 0.08).clamp(24.0, 72.0);
     // An area's content may only use the size it had last frame, so the
     // first frame offers the whole height; the sheet then shrinks to fit.
-    let tall = ui.ctx().content_rect().height() - top - 16.0;
+    let tall = ui.ctx().content_rect().height() - top - GAP_UNDER;
     let area = Modal::default_area(id)
         .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, top))
         .default_size(egui::vec2(width + 48.0, tall));
@@ -66,10 +72,33 @@ pub fn sheet_title(ui: &mut Ui, title: &str) {
     ui.add_space(8.0);
 }
 
+/// A sheet's content between its title and its buttons. It scrolls once
+/// the window is too short for all of it, so the buttons stay on the window.
+pub fn sheet_body<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let spacing = ui.spacing();
+    let row = right_row_height(ui);
+    let under = 2.0 * spacing.item_spacing.y + ROW_GAP + row + f32::from(MARGIN) + GAP_UNDER;
+    // Short of that, the window is too small for any sheet.
+    let room = (ui.ctx().content_rect().bottom() - ui.cursor().top() - under).max(120.0);
+    ScrollArea::vertical()
+        .id_salt("sheet body")
+        .max_height(room)
+        // A sheet's content only has the height the sheet had last frame;
+        // this lets a sheet whose content grew reach its room at once.
+        .min_scrolled_height(room)
+        .auto_shrink([false, true])
+        .show(ui, add)
+        .inner
+}
+
+fn right_row_height(ui: &Ui) -> f32 {
+    ui.spacing().interact_size.y + 4.0
+}
+
 /// A one-line row of buttons on the right edge. Its height is fixed, so a
 /// sheet that remembers a larger size never pushes the buttons down.
 pub fn right_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
-    let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y + 4.0);
+    let size = egui::vec2(ui.available_width(), right_row_height(ui));
     ui.allocate_ui_with_layout(size, Layout::right_to_left(Align::Center), add)
 }
 
@@ -83,7 +112,7 @@ pub fn button_row(
 ) -> Option<bool> {
     let pal = Palette::of(ui.ctx());
     let fill = if destructive { pal.removed } else { pal.route };
-    ui.add_space(12.0);
+    ui.add_space(ROW_GAP);
     right_row(ui, |ui| {
         if widgets::filled(ui, enabled, confirm_label, fill, false).clicked() {
             return Some(true);

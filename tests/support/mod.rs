@@ -365,6 +365,7 @@ pub fn command(label: &str, at: i64, hash: Option<&str>) -> Command {
         id: uuid::Uuid::new_v4(),
         label: label.into(),
         line: format!("run {label}"),
+        description: String::new(),
         created_on: Os::current(),
         updated_at_ms: at,
         deleted: false,

@@ -23,6 +23,7 @@ fn with_release(line: &str, trusted: bool) -> (Arc<FakeBackend>, Command) {
         id: Uuid::from_u128(50),
         label: "Release".into(),
         line: line.into(),
+        description: String::new(),
         created_on: Os::current(),
         updated_at_ms: 1,
         deleted: false,

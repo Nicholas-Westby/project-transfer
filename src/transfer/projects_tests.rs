@@ -121,6 +121,7 @@ fn wire_forms_drop_local_state() {
         id: Uuid::new_v4(),
         label: "b".into(),
         line: "b".into(),
+        description: String::new(),
         created_on: crate::model::Os::MacOs,
         updated_at_ms: 1,
         deleted: false,

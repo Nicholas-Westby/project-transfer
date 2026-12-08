@@ -8,6 +8,7 @@ fn shared(id: Uuid, line: &str, at: i64) -> SharedCommand {
         id,
         label: "Release".into(),
         line: line.into(),
+        description: String::new(),
         created_on: Os::MacOs,
         updated_at_ms: at,
         deleted: false,
@@ -19,6 +20,7 @@ fn linked(id: Uuid, to: Uuid, line: &str, at: i64) -> Command {
         id,
         label: "Release".into(),
         line: line.into(),
+        description: String::new(),
         created_on: Os::MacOs,
         updated_at_ms: at,
         deleted: false,
@@ -149,6 +151,31 @@ fn a_deleted_shared_command_unlinks_its_commands_and_they_keep_their_text() {
     let c = &projects[0].commands[0];
     assert_eq!(c.linked_to, None);
     assert_eq!((c.line.as_str(), c.updated_at_ms), ("./release.sh", 20));
+}
+
+#[test]
+fn a_description_travels_with_the_rest_of_the_text() {
+    let s = Uuid::new_v4();
+    let with = |text: &str, c: SharedCommand| SharedCommand {
+        description: text.into(),
+        ..c
+    };
+    // Even at the same stamp, a linked command takes the shared one's text.
+    let mut lib = vec![with("Tags it.", shared(s, "./release.sh", 5))];
+    let mut projects = vec![project(vec![linked(Uuid::new_v4(), s, "./release.sh", 5)])];
+    assert!(reconcile(&mut projects, &mut lib));
+    assert_eq!(projects[0].commands[0].description, "Tags it.");
+    let c = &mut projects[0].commands[0];
+    (c.description, c.updated_at_ms) = ("Publishes it.".into(), 6);
+    assert!(reconcile(&mut projects, &mut lib));
+    assert_eq!(lib[0].description, "Publishes it.");
+    lib[0] = SharedCommand {
+        deleted: true,
+        updated_at_ms: 7,
+        ..with("Last words.", lib[0].clone())
+    };
+    assert!(reconcile(&mut projects, &mut lib));
+    assert_eq!(projects[0].commands[0].description, "Last words.");
 }
 
 #[test]

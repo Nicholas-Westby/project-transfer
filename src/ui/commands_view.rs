@@ -6,7 +6,7 @@ use super::widgets::{self, mono};
 use super::{App, Confirm, Sheet, add_command, command_editor, links, run_sheet};
 use crate::core::{Action, CommandRun, RunStatus, UiState};
 use crate::model::{Command, CommandId, Os, Project, ProjectId};
-use egui::{Align, Frame, Layout, Margin, RichText, ScrollArea, Sides, Ui};
+use egui::{Align, Frame, Label, Layout, Margin, RichText, ScrollArea, Sides, Ui};
 
 impl App {
     pub(super) fn commands_section(&mut self, ui: &mut Ui, s: &UiState, p: &Project) {
@@ -79,6 +79,10 @@ impl App {
                     (delete, edit, unlink, stop)
                 },
             );
+        if !c.description.is_empty() {
+            let text = RichText::new(&c.description).small().color(pal.muted());
+            ui.add(Label::new(text).wrap());
+        }
         if start {
             self.request_run(p.id, c);
         }

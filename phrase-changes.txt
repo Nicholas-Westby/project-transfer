@@ -1,2 +1,1 @@
-+MenuBar
-+MenuButton
++CommandText

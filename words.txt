@@ -1281,6 +1281,7 @@ editing
 edition
 editmsg
 editor
+editors
 edits
 effect
 effects
@@ -1684,6 +1685,7 @@ greek
 greenhouse
 greets
 grep
+grew
 greyed
 grid
 ground
@@ -2609,6 +2611,7 @@ ops
 opt
 opted
 option
+optional
 options
 opts
 or
@@ -2979,6 +2982,7 @@ pub
 public
 publish
 published
+publishes
 puffin
 pull
 pull's
@@ -3820,6 +3824,7 @@ table
 tables
 tabs
 tag
+tags
 tail
 take
 taken
@@ -3913,6 +3918,7 @@ ticks
 tide
 tide-tables
 tides
+tidied
 tidy
 tie
 tied
@@ -4072,6 +4078,7 @@ under
 underneath
 underscores
 underway
+undescribed
 undo
 undoes
 unequally
