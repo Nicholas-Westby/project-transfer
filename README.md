@@ -11,8 +11,15 @@ writes anything.
 
 ## Install
 
-You need Rust (stable) to build it. From the repository, run the helper for
-your system:
+You need Rust (stable) to build it. Clone the repository without its
+history, which the install doesn't need:
+
+```
+git clone --depth 1 https://github.com/Nicholas-Westby/project-transfer.git
+cd project-transfer
+```
+
+Then run the helper for your system:
 
 | System  | Command                         |
 | ------- | ------------------------------- |
