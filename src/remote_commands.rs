@@ -65,6 +65,7 @@ pub fn offered(projects: &[Project], computer: InstanceId) -> Vec<RemoteCommand>
                 label: c.label.clone(),
                 line: c.line.clone(),
                 description: c.description.clone(),
+                input_types: c.input_types.clone(),
                 os: Os::current(),
             });
         }
@@ -149,6 +150,7 @@ pub fn deleted_here(c: &mut Command) {
         c.label.clear();
         c.line.clear();
         c.description.clear();
+        c.input_types.clear();
     }
     c.deleted = true;
     c.remote = None;
@@ -169,6 +171,7 @@ pub fn as_sent(c: &Command) -> Command {
         label: String::new(),
         line: String::new(),
         description: String::new(),
+        input_types: Vec::new(),
         linked_to: None,
         deleted: true,
         ..plain

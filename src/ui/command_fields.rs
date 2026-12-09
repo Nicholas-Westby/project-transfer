@@ -1,11 +1,13 @@
 //! The boxes every command sheet has: the label, the description and the
 //! command itself, with how the command runs and what it asks for.
 
+use super::input_picker::typed_inputs;
 use super::preview_view::small_ticks;
 use super::theme::Palette;
 use super::widgets;
-use crate::command_inputs::{self, PREFIX};
+use crate::command_inputs::PREFIX;
 use crate::command_text::{CommandText, MAX_COMMAND_DESCRIPTION_CHARS};
+use crate::input_types::CustomType;
 use egui::{Label, Response, ScrollArea, TextEdit, Ui, WidgetInfo};
 
 /// The most the command box grows to before it scrolls, so a long script
@@ -19,8 +21,14 @@ const DESCRIBE: &str = "Description (optional)";
 
 /// The label, description and command boxes, and where and how the
 /// command runs. `for_others` when another computer can run it here: a
-/// click there runs it on this computer, not on that one.
-pub(super) fn command_fields(ui: &mut Ui, text: &mut CommandText, for_others: bool) {
+/// click there runs it on this computer, not on that one. `custom` are the
+/// types made in Settings, which an input can be held to.
+pub(super) fn command_fields(
+    ui: &mut Ui,
+    text: &mut CommandText,
+    for_others: bool,
+    custom: &[CustomType],
+) {
     widgets::muted(ui, "Label");
     let r = ui.add(
         TextEdit::singleline(&mut text.label)
@@ -80,29 +88,15 @@ pub(super) fn command_fields(ui: &mut Ui, text: &mut CommandText, for_others: bo
              the lines run as one script."
         ),
     );
-    inputs_help(ui, &text.line);
-}
-
-/// How to make the command ask for a value when it runs, and what it asks
-/// for as the text stands.
-fn inputs_help(ui: &mut Ui, line: &str) {
+    // How to make the command ask for a value when it runs, then what it
+    // asks for as the text stands.
     let muted = Palette::of(ui.ctx()).muted();
     let help = format!(
         "To ask for a value each time it runs, use a variable that starts with `{PREFIX}`, \
          such as `\"${PREFIX}RELEASE_NOTES\"`."
     );
     ui.add(Label::new(small_ticks(&help, muted)).wrap());
-    let asked = command_inputs::inputs(line);
-    if asked.is_empty() {
-        return;
-    }
-    ui.add_space(4.0);
-    ui.horizontal_wrapped(|ui| {
-        widgets::small_muted(ui, "Asks when it runs");
-        for i in &asked {
-            widgets::badge(ui, &i.label);
-        }
-    });
+    typed_inputs(ui, text, custom);
 }
 
 /// Screen readers, and the tests, find a box by the caption over it.

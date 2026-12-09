@@ -158,6 +158,7 @@ fn a_received_command_shows_its_text_before_it_runs() {
 }
 
 /// Writes PNGs of each screen for review when `UI_SHOTS_DIR` is set.
+/// `UI_SHOTS_ONLY` narrows it to the shots whose names start with it.
 #[test]
 fn screenshots() {
     let Ok(dir) = std::env::var("UI_SHOTS_DIR") else {

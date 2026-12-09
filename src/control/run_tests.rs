@@ -122,6 +122,7 @@ fn token_on_host() -> crate::control::commands::Offered {
             label: "Token".into(),
             line: "gh auth token".into(),
             description: String::new(),
+            input_types: Vec::new(),
             os: crate::model::Os::MacOs,
         },
     }

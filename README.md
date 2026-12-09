@@ -112,9 +112,85 @@ builds with the newest. A copy you run from the source folder with
   with one click. An optional description says what it is for. It can take
   several lines, which run as one script. It can be shared with other
   projects, and a variable such as `$INPUT_RELEASE_NOTES` in it asks for a
-  value each time it runs. It can also run for another computer that asks
-  for it: see Remote commands.
+  value each time it runs. Each such input can be held to a type, such as a
+  whole number or a date: see Input types. It can also run for another
+  computer that asks for it: see Remote commands.
 - On a Mac, right-click the Dock icon to repeat the last transfer.
+
+## Input types
+
+A command's input (`$INPUT_…`) takes any text unless you give it a type. With
+a type, a value that doesn't fit stops the run before anything starts,
+whether the command is run from this window, by another computer or through
+the control API.
+
+In a command's editor, each input is listed under **Asks when it runs** with
+its type next to it. Choose another from the menu, and what fits it and what
+doesn't shows under it. Whoever runs the command sees what to type under
+each box, and what is wrong with a value that doesn't fit.
+
+| Type | Takes | Fits | Doesn't fit |
+| --- | --- | --- | --- |
+| Any text | Anything, also nothing or several lines | `Fix the login page` | |
+| One line of text | Text on one line, not empty and not only spaces | `v2.4 (beta)` | an empty value |
+| Whole number | Digits, with a minus sign in front below zero and no zero in front that it doesn't need | `42`, `-7` | `4.5`, `1,000`, `007`, `ten` |
+| Number | A whole number, or one with a point before its decimals | `3.14`, `-0.5` | `1,5`, `1e3`, `01.5` |
+| True or false | `true` or `false`, chosen with a click | `true`, `false` | `yes`, `1` |
+| Date | A day of the calendar as YYYY-MM-DD | `2026-03-09` | `09/03/2026`, `2026-02-30` |
+| Email address | One plain address | `ada@example.com` | `Ada <ada@example.com>`, `-rf@example.com` |
+| Web address | A link that starts with `http://` or `https://` | `https://example.com/docs?page=2` | `example.com`, `ftp://example.com` |
+| Simple name | Letters, digits, dots, dashes and underscores | `release-2.4` | `my branch`, `$(whoami)` |
+| Path in the project folder | A file or folder under the folder the command runs in | `data/report.csv` | `../secrets.txt`, `/etc/hosts`, `~/notes.txt`, `--force` |
+| JSON | One JSON value | `{"name": "Ada"}` | `{name: "Ada"}` |
+
+A path can't start at the top of a disk or at a home folder, step out of a
+folder with `..`, or pass through a link that leads out of the project
+folder. It can't start with a dash, which a command could take for an
+option (write `./-x` for a file called `-x`), and no name in it ends with a
+dot or a space, which Windows leaves off. The computer that runs the command
+follows it on its own disk as the run starts: the check can't see what
+changes in the folder after that. The file or folder doesn't have to be
+there yet.
+
+The types are stricter than the wider world on purpose, so that a value that
+fits is one a script can use as it is. A whole number has no zero in front,
+because a shell's arithmetic reads `010` as eight. One line of text has
+nothing in it that ends a line for some program, and no control characters.
+
+When none of these fits, make a type of your own in **Settings**, under
+**Input types**. It has a name, a pattern (a regular expression) that the
+whole of a value has to fit, and at least one value that fits, which whoever
+fills the input in gets to see. Three ticks settle what a pattern alone
+leaves open. Each is off until you tick it:
+
+- **Ignore upper and lower case**. Off, `a` in the pattern takes `a` and not
+  `A`.
+- **Allow several lines**. Off, a value with more than one line doesn't fit.
+  On, each line has to fit the pattern on its own.
+- **Allow an empty value**. Off, an empty value doesn't fit, whatever the
+  pattern. On, it fits, whatever the pattern.
+
+The editor says at once when the pattern can't be read or a listed value
+disagrees with it, and **Try a value** shows whether any other value fits.
+In a pattern, `\d`, `\w` and `\s` stand for the plain digits, letters and
+spaces of English only. With **Ignore upper and lower case** ticked, letters
+of every language match in either case, and by Unicode's pairing `k` then
+also takes the Kelvin sign and `s` the long s. Set case with the tick, not
+with `(?i)` in the pattern.
+
+A command carries the types its inputs use, so they travel with it and are
+checked the same way on every computer. A type you change in Settings
+changes in every command on this computer that uses it, and one you remove
+stays in the commands that use it until you choose another type for them.
+The computer that runs a command always checks the values itself, so a value
+another computer or a program sends is held to the type as well. A command
+with a type from a newer version of Project Transfer doesn't run on a
+computer whose version can't read that type, and says to update it there.
+
+Two things stop a command whatever values it is given, and it says so when
+you run it. At most 64 of a command's inputs can have a type. And on
+Windows, where PowerShell reads `$env:INPUT_COUNT` and `$env:INPUT_Count` as
+one variable, an input with a type has to be written the same way each time.
 
 ## Remote commands
 
@@ -145,7 +221,8 @@ to ask for.
 - The asking computer chooses a command and gives values for its inputs
   (`$INPUT_…`). It can't send a command of its own or change one: only the
   text saved on the other computer runs, in that project's primary folder
-  there.
+  there. A value that doesn't fit its input's type (see Input types) is
+  refused there before anything runs.
 - Runs of one command take turns. One that waits for another to end says it
   is waiting to start.
 - A command runs for other computers or is shared with other projects, not
@@ -160,8 +237,9 @@ to ask for.
 
 Other programs on a computer, such as scripts and AI assistants, can use the
 remote commands offered to it through a small HTTP API. It lists them with
-their names, descriptions and text, runs one, and returns its exit code and
-what it printed, as it printed it:
+their names, descriptions and text, and with what each input takes and
+values that fit it. It runs one, unless a value doesn't fit its input's
+type, and returns its exit code and what it printed, as it printed it:
 
 ```
 printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/commands"

@@ -9,6 +9,7 @@ fn shared(id: Uuid, line: &str, at: i64) -> SharedCommand {
         label: "Release".into(),
         line: line.into(),
         description: String::new(),
+        input_types: Vec::new(),
         created_on: Os::MacOs,
         updated_at_ms: at,
         deleted: false,
@@ -21,6 +22,7 @@ fn linked(id: Uuid, to: Uuid, line: &str, at: i64) -> Command {
         label: "Release".into(),
         line: line.into(),
         description: String::new(),
+        input_types: Vec::new(),
         created_on: Os::MacOs,
         updated_at_ms: at,
         deleted: false,
@@ -159,6 +161,7 @@ fn a_description_travels_with_the_rest_of_the_text() {
     let s = Uuid::new_v4();
     let with = |text: &str, c: SharedCommand| SharedCommand {
         description: text.into(),
+        input_types: Vec::new(),
         ..c
     };
     // Even at the same stamp, a linked command takes the shared one's text.

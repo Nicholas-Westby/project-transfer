@@ -32,6 +32,7 @@ pub fn offered(s: &mut UiState, token_line: &str) {
         label: "API token".into(),
         line: token_line.into(),
         description: "Prints a token for the staging API.".into(),
+        input_types: Vec::new(),
         os: Os::MacOs,
     };
     let logs = RemoteCommand {
@@ -41,6 +42,7 @@ pub fn offered(s: &mut UiState, token_line: &str) {
         label: "Tail logs".into(),
         line: "tail -n 50 /var/log/app.log".into(),
         description: String::new(),
+        input_types: Vec::new(),
         os: Os::MacOs,
     };
     s.remote_commands.insert(DESKTOP, vec![token, logs]);

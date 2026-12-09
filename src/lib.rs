@@ -15,6 +15,7 @@ mod gtk;
 pub mod hosts;
 pub mod identity;
 pub mod ignore_rules;
+pub mod input_types;
 pub mod logging;
 pub mod manifest;
 pub mod merge;

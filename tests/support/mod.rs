@@ -57,6 +57,7 @@ impl Instance {
             watch: Default::default(),
             list_width: Default::default(),
             control_api: Default::default(),
+            input_types: Vec::new(),
         };
         let (tx, mut rx) = mpsc::unbounded_channel();
         let shared = Shared {
@@ -368,6 +369,7 @@ pub fn command(label: &str, at: i64, hash: Option<&str>) -> Command {
         label: label.into(),
         line: format!("run {label}"),
         description: String::new(),
+        input_types: Vec::new(),
         created_on: Os::current(),
         updated_at_ms: at,
         deleted: false,

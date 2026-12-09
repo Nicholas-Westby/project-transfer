@@ -1,7 +1,8 @@
-//! What a person writes for a command: its label, the command line, and
-//! what it is for. The editors hand it to the core whole, so its parts
-//! can't be mixed up on the way.
+//! What a person writes for a command: its label, the command line, what
+//! it is for, and what its inputs may be given. The editors hand it to the
+//! core whole, so its parts can't be mixed up on the way.
 
+use crate::input_types::{self, TypedInput};
 use crate::model::{Command, SharedCommand};
 
 /// Room for a sentence or two under a command. Held to wherever a person
@@ -15,6 +16,8 @@ pub struct CommandText {
     pub line: String,
     /// What the command is for, or nothing.
     pub description: String,
+    /// The types its inputs were given; an input without one takes any text.
+    pub types: Vec<TypedInput>,
 }
 
 impl CommandText {
@@ -23,6 +26,7 @@ impl CommandText {
             label: label.into(),
             line: line.into(),
             description: String::new(),
+            types: Vec::new(),
         }
     }
 
@@ -31,6 +35,10 @@ impl CommandText {
             description: description.into(),
             ..self
         }
+    }
+
+    pub fn typed(self, types: Vec<TypedInput>) -> CommandText {
+        CommandText { types, ..self }
     }
 
     /// Whether it can be saved: the description is optional.
@@ -43,13 +51,16 @@ impl CommandText {
     /// line ends are made plain.
     pub fn tidied(&self) -> CommandText {
         let description = self.description.trim();
+        let line = self.line.trim().replace("\r\n", "\n");
         CommandText {
             label: self.label.trim().to_string(),
-            line: self.line.trim().replace("\r\n", "\n"),
             description: description
                 .chars()
                 .take(MAX_COMMAND_DESCRIPTION_CHARS)
                 .collect(),
+            // A type outlives neither its input nor a change of its name.
+            types: input_types::for_line(&self.types, &line),
+            line,
         }
     }
 }
@@ -60,6 +71,7 @@ impl Command {
             label: self.label.clone(),
             line: self.line.clone(),
             description: self.description.clone(),
+            types: self.input_types.clone(),
         }
     }
 }
@@ -70,6 +82,7 @@ impl SharedCommand {
             label: self.label.clone(),
             line: self.line.clone(),
             description: self.description.clone(),
+            types: self.input_types.clone(),
         }
     }
 }

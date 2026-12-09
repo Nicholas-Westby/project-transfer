@@ -1,6 +1,7 @@
 //! Merging of a project's command list between two computers.
 
-use crate::model::{Command, CommandId};
+use crate::input_types::TypedInput;
+use crate::model::{Command, CommandId, SharedCommand};
 use crate::remote_commands::{from_peer, kept_here};
 use std::collections::HashMap;
 
@@ -14,12 +15,7 @@ pub fn merge_commands(local: &[Command], remote: &[Command]) -> Vec<Command> {
     for r in remote {
         match by_id.get_mut(&r.id) {
             Some(mine) if kept_here(mine) => {}
-            Some(mine)
-                if replaces(
-                    (r.updated_at_ms, &r.description),
-                    (mine.updated_at_ms, &mine.description),
-                ) =>
-            {
+            Some(mine) if replaces(r.version(), mine.version()) => {
                 let hash = mine.last_run_hash.take();
                 *mine = Command {
                     last_run_hash: hash,
@@ -37,20 +33,53 @@ pub fn merge_commands(local: &[Command], remote: &[Command]) -> Vec<Command> {
     merged
 }
 
-/// Whether the other computer's copy of a command, as (stamp, description),
-/// replaces this one's: it is a newer edit, or the same edit with the
-/// description an older version of the app dropped on its way here. Every
-/// edit is stamped after the one it replaces, so only that can give one
-/// stamp two descriptions; taking the one with it lets the computers agree.
-pub fn replaces(theirs: (i64, &str), mine: (i64, &str)) -> bool {
-    let ((their_ms, their_text), (my_ms, my_text)) = (theirs, mine);
-    their_ms > my_ms || (their_ms == my_ms && my_text.is_empty() && !their_text.is_empty())
+/// What decides between two copies of a command: the stamp of its last
+/// edit, then what an older version of the app drops from a command on
+/// its way through, the types of its inputs and its description.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Version {
+    at_ms: i64,
+    typed: bool,
+    described: bool,
+}
+
+impl Version {
+    pub fn new(at_ms: i64, description: &str, types: &[TypedInput]) -> Version {
+        Version {
+            at_ms,
+            typed: !types.is_empty(),
+            described: !description.is_empty(),
+        }
+    }
+}
+
+impl Command {
+    pub fn version(&self) -> Version {
+        Version::new(self.updated_at_ms, &self.description, &self.input_types)
+    }
+}
+
+impl SharedCommand {
+    pub fn version(&self) -> Version {
+        Version::new(self.updated_at_ms, &self.description, &self.input_types)
+    }
+}
+
+/// Whether the other computer's copy of a command replaces this one's: it
+/// is a newer edit, or the same edit with something an older version of
+/// the app dropped on its way here. Every edit is stamped after the one it
+/// replaces, so only that can give one stamp two contents; taking the
+/// fuller one lets the computers agree. A version that keeps types keeps
+/// descriptions too, so the fuller of two copies is always the same one.
+pub fn replaces(theirs: Version, mine: Version) -> bool {
+    theirs > mine
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Os, SharedCommand};
+    use crate::input_types::InputType;
+    use crate::model::Os;
     use crate::shared_commands::merge_shared;
     use uuid::Uuid;
 
@@ -60,6 +89,7 @@ mod tests {
             label: label.into(),
             line: format!("run {label}"),
             description: String::new(),
+            input_types: Vec::new(),
             created_on: Os::MacOs,
             updated_at_ms: at,
             deleted: false,
@@ -120,12 +150,41 @@ mod tests {
     }
 
     #[test]
+    fn a_tie_takes_the_types_an_older_version_dropped() {
+        let id = Uuid::new_v4();
+        let dropped = cmd(id, "x", 5);
+        let mut kept = cmd(id, "x", 5);
+        kept.input_types = vec![TypedInput {
+            var: "INPUT_COUNT".into(),
+            kind: InputType::builtin("integer"),
+        }];
+        for (mine, theirs) in [(&dropped, &kept), (&kept, &dropped)] {
+            let m = merge_commands(std::slice::from_ref(mine), std::slice::from_ref(theirs));
+            assert_eq!(m[0].input_types, kept.input_types);
+        }
+        // A copy that lost only its types still has less than one with both.
+        let mut described = cmd(id, "x", 5);
+        described.description = "Counts".into();
+        let mut full = described.clone();
+        full.input_types = kept.input_types.clone();
+        for (mine, theirs) in [(&described, &full), (&full, &described)] {
+            let m = merge_commands(std::slice::from_ref(mine), std::slice::from_ref(theirs));
+            assert_eq!(m[0], full);
+        }
+        // A newer edit that took the types away still wins.
+        let untyped = cmd(id, "x", 6);
+        let m = merge_commands(std::slice::from_ref(&full), std::slice::from_ref(&untyped));
+        assert!(m[0].input_types.is_empty());
+    }
+
+    #[test]
     fn shared_commands_settle_on_the_description_too() {
         let shared = |description: &str| SharedCommand {
             id: Uuid::nil(),
             label: "Release".into(),
             line: "./release.sh".into(),
             description: description.into(),
+            input_types: Vec::new(),
             created_on: Os::MacOs,
             updated_at_ms: 5,
             deleted: false,

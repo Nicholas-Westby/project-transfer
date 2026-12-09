@@ -122,6 +122,7 @@ fn wire_forms_drop_local_state() {
         label: "b".into(),
         line: "b".into(),
         description: String::new(),
+        input_types: Vec::new(),
         created_on: crate::model::Os::MacOs,
         updated_at_ms: 1,
         deleted: false,

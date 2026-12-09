@@ -9,6 +9,7 @@ fn cmd(line: &str, last: Option<String>) -> Command {
         label: "x".into(),
         line: line.into(),
         description: String::new(),
+        input_types: Vec::new(),
         created_on: Os::MacOs,
         updated_at_ms: 0,
         deleted: false,

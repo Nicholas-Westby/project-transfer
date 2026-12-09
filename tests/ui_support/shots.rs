@@ -5,6 +5,7 @@ mod commands;
 mod inputs;
 mod menus;
 mod remote;
+mod types;
 mod update;
 
 use super::{FakeBackend, SIZE, sample_preview, with_pair_prompt};
@@ -33,6 +34,10 @@ fn shot(
     fake: Arc<FakeBackend>,
     setup: impl FnOnce(&mut Harness<'static, App>),
 ) {
+    // `UI_SHOTS_ONLY=17` renders only the shots whose names start so.
+    if std::env::var("UI_SHOTS_ONLY").is_ok_and(|only| !name.starts_with(&only)) {
+        return;
+    }
     let mut h = super::build(fake, Box::new(FixedPicker), SIZE, 2.0, true);
     h.run_ok();
     setup(&mut h);
@@ -216,6 +221,7 @@ pub fn all(dir: &Path) {
     });
     commands::all(dir);
     inputs::all(dir);
+    types::all(dir);
     update::all(dir);
     batch::all(dir);
     menus::all(dir);

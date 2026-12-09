@@ -48,6 +48,7 @@ fn with_release() -> Arc<FakeBackend> {
             label: "Release".into(),
             line: "./release.sh".into(),
             description: "Tags and publishes a release.".into(),
+            input_types: Vec::new(),
             created_on: Os::current(),
             updated_at_ms: 1,
             deleted: false,

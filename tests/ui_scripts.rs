@@ -86,6 +86,7 @@ fn a_long_script_and_description_leave_the_sheet_buttons_on_the_window() {
         label: "Release".into(),
         line,
         description,
+        types: Vec::new(),
     };
     // Opened directly: the smallest window has the command's buttons below
     // the fold, where a click can't reach them.

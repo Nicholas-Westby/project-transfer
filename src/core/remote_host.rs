@@ -7,6 +7,7 @@ use super::state::{CommandRun, RunStatus};
 use super::{Core, runs};
 use crate::command_inputs;
 use crate::commands::{self, CommandOutput};
+use crate::input_types;
 use crate::model::{Command, CommandId, InstanceId, ProjectId};
 use crate::net::{Refusal, RemoteRun, RemoteRunRequest};
 use crate::remote_commands::{self, MAX_INPUT_BYTES};
@@ -127,6 +128,11 @@ impl Core {
                 missing.label
             ))
         })?;
+        // The asking computer checks too, to say so sooner; only this
+        // check decides, from this computer's own copy of the types.
+        if let Some(why) = input_types::refusal(&c.input_types, &c.line, &env, Some(&cwd)) {
+            return Err(Refusal::same(format!("`{label}` did not run: {why}")));
+        }
         Ok(Job {
             command: c.clone(),
             project: p.name.clone(),

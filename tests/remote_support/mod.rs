@@ -94,6 +94,11 @@ pub fn project(core: &AppCore, dir: &Path, name: &str) -> ProjectId {
 
 pub fn command(core: &AppCore, project: ProjectId, label: &str, line: &str) -> CommandId {
     let text = CommandText::new(label, line).described(format!("What {label} is for"));
+    command_with(core, project, text)
+}
+
+pub fn command_with(core: &AppCore, project: ProjectId, text: CommandText) -> CommandId {
+    let label = text.label.clone();
     core.act(Action::AddCommand(project, text));
     core.settle();
     let s = core.state();
@@ -104,7 +109,12 @@ pub fn command(core: &AppCore, project: ProjectId, label: &str, line: &str) -> C
 impl Pair {
     /// A command on the host that the sandbox may run.
     pub fn offered(&self, project: ProjectId, label: &str, line: &str) -> CommandId {
-        let id = command(&self.host, project, label, line);
+        let text = CommandText::new(label, line).described(format!("What {label} is for"));
+        self.offered_with(project, text)
+    }
+
+    pub fn offered_with(&self, project: ProjectId, text: CommandText) -> CommandId {
+        let id = command_with(&self.host, project, text);
         self.host
             .act(Action::AllowRemoteRuns(project, id, vec![self.sandbox_id]));
         self.host.settle();

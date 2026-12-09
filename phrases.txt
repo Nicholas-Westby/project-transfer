@@ -1,3 +1,4 @@
+0-9A-Za-z
 0.0.0.0
 10.0.0.1
 10.0.0.2
@@ -96,6 +97,7 @@ CancelTransfer
 cargoBin
 cargoHome
 CaseCollision
+CaseInsensitive
 CentralPanel
 CertificateDer
 CertificateParams
@@ -153,6 +155,7 @@ CStr
 CString
 CurDir
 CursorIcon
+CustomType
 DBus
 DefaultGuard
 DeleteCommand
@@ -238,6 +241,7 @@ GitHub
 GitHub's
 GitignoreBuilder
 GLib
+GroupKind
 GzDecoder
 GzEncoder
 HandshakeSignatureValid
@@ -250,12 +254,15 @@ IcoFrame
 IdleDisplaySleepDisabled
 IdleSystemSleepDisabled
 IfKind
+IgnoredAny
 IgnoreSpec
 ImageFormat
 IndexedRandom
 InitCheck
 initWithTitle
 InnerResponse
+InputType
+InputTypeId
 InstallUpdate
 InstanceId
 InstanceSettings
@@ -290,6 +297,7 @@ LastStarted
 LaunchServices
 LayerId
 LayoutJob
+LazyLock
 LeftOut
 LetCommandTravel
 LineEnd
@@ -319,12 +327,15 @@ NameProblem
 NativeOptions
 NativePicker
 NATs
+nCD
+nCD-
 NetEvent
 NetworkManagement
 NewProject
 NodeT
 NoKnownAddress
 NoNap
+NonCapturing
 NonInteractive
 NoPicker
 NoProfile
@@ -382,6 +393,7 @@ PairSlot
 PairStarted
 PairState
 ParentDir
+ParserBuilder
 PartError
 PartialEq
 PartialOrd
@@ -394,6 +406,7 @@ PendingFile
 PermissionDenied
 PermissionsExt
 PkgInfo
+pL
 PNGs
 PointerButton
 PointerMoved
@@ -455,6 +468,7 @@ respondsToSelector
 RgbaImage
 RichText
 RollingFileAppender
+RootDir
 RunBody
 RunCommand
 RunEvent
@@ -493,6 +507,7 @@ setDelegate
 SetDescription
 SetFolderPath
 SetIgnores
+SetInputTypes
 SetListWidth
 SetMtime
 SetName
@@ -555,6 +570,7 @@ TlsAcceptor
 TLSConfig
 TlsConnector
 TooLong
+TooMuch
 TouchPhase
 TrailingDotOrSpace
 TransferKind
@@ -562,6 +578,8 @@ TransferRecord
 TransferRequest
 TransferState
 TryLockError
+TypedInput
+TypeDraft
 TypeRef
 UiBuilder
 UiState
@@ -593,6 +611,9 @@ WorkingDirectory
 WorldPeeps
 WouldBlock
 WScript
+x0B
+x0C
 x2Qd
+xAB-1234
 XGlobalHeader
 XHeader

@@ -20,6 +20,7 @@ impl Core {
                 self.set_ignores(extra, always_include, removed_defaults)
                     .await
             }
+            Action::SetInputTypes(types) => self.set_input_types(types).await,
             Action::AddIgnore(pattern) => self.add_ignore(pattern).await,
             Action::OpenLogFolder => self.open_log_folder(),
             Action::CheckForUpdate => {

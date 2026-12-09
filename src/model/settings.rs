@@ -4,6 +4,7 @@
 //! file never keeps the app from starting.
 
 use super::{InstanceId, LastStarted, ProjectId};
+use crate::input_types::CustomType;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::path::PathBuf;
@@ -54,6 +55,10 @@ pub struct InstanceSettings {
     /// Whether other programs on this computer can use the control API.
     #[serde(default, deserialize_with = "forgiving")]
     pub control_api: ControlApi,
+    /// The types of input this computer's user made, which any command's
+    /// input can be held to (`input_types`).
+    #[serde(default, deserialize_with = "each_that_reads")]
+    pub input_types: Vec<CustomType>,
 }
 
 /// The control API lets a program on this computer run the commands
@@ -110,6 +115,17 @@ where
     T: DeserializeOwned + Default,
 {
     Ok(serde_json::from_value(serde_json::Value::deserialize(d)?).unwrap_or_default())
+}
+
+/// The types of input that still read, each on its own: one this version
+/// can't read, such as one a newer version gave another rule, costs only
+/// itself.
+fn each_that_reads<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<CustomType>, D::Error> {
+    let serde_json::Value::Array(all) = serde_json::Value::deserialize(d)? else {
+        return Ok(Vec::new());
+    };
+    let read = |one| serde_json::from_value(one).ok();
+    Ok(all.into_iter().filter_map(read).collect())
 }
 
 /// How the project list is ordered.

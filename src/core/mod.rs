@@ -13,6 +13,7 @@ mod control_routes;
 mod details;
 mod found;
 mod handle;
+mod input_types;
 mod installing;
 mod library;
 mod listen;

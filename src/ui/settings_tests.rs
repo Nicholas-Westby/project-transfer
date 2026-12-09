@@ -1,0 +1,60 @@
+use super::*;
+use crate::model::ThemeChoice;
+
+fn me() -> InstanceSettings {
+    InstanceSettings {
+        id: uuid::Uuid::nil(),
+        name: "Studio".into(),
+        projects_folder: "/dev".into(),
+        extra_ignores: vec![],
+        always_include: vec![],
+        removed_default_ignores: vec![],
+        last_peer: None,
+        theme: ThemeChoice::Dark,
+        port: 0,
+        last_started: None,
+        project_sort: Default::default(),
+        project_order: Vec::new(),
+        watch: Default::default(),
+        list_width: Default::default(),
+        control_api: Default::default(),
+        input_types: Vec::new(),
+    }
+}
+
+#[test]
+fn an_unchanged_draft_sends_nothing() {
+    assert!(Draft::from(&me()).actions(&me()).is_empty());
+}
+
+#[test]
+fn only_changed_parts_are_sent() {
+    let mut d = Draft::from(&me());
+    d.name = "  Desk  ".into();
+    d.extra.push("*.log".into());
+    let a = d.actions(&me());
+    assert_eq!(a[0], Action::Rename("Desk".into()));
+    assert!(matches!(a[1], Action::SetIgnores { .. }));
+    assert_eq!(a.len(), 2);
+}
+
+#[test]
+fn the_types_of_input_are_sent_only_when_the_list_changed() {
+    use crate::input_types::{CustomType, InputTypeId};
+    let ticket = CustomType {
+        id: InputTypeId::from_u128(7),
+        name: "Ticket number".into(),
+        pattern: "[A-Z]{2}-[0-9]{4}".into(),
+        ignore_case: false,
+        several_lines: false,
+        allow_empty: false,
+        valid: vec!["AB-1234".into()],
+        invalid: Vec::new(),
+    };
+    let mut me = me();
+    me.input_types = vec![ticket.clone()];
+    let mut d = Draft::from(&me);
+    assert!(d.actions(&me).is_empty());
+    d.types.list.clear();
+    assert_eq!(d.actions(&me), [Action::SetInputTypes(Vec::new())]);
+}

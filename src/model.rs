@@ -1,5 +1,6 @@
 //! Persisted data types shared by the store, the sync code and the UI.
 
+use crate::input_types::TypedInput;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -109,6 +110,11 @@ pub struct Command {
     /// commands without it, so an edit made there clears it everywhere.
     #[serde(default)]
     pub description: String,
+    /// What each of its inputs may be given (`input_types`). An input
+    /// without an entry takes any text. Dropped by an older version, as
+    /// the description is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub input_types: Vec<TypedInput>,
     pub created_on: Os,
     pub updated_at_ms: i64,
     pub deleted: bool,
@@ -148,6 +154,9 @@ pub struct SharedCommand {
     /// As for a `Command`.
     #[serde(default)]
     pub description: String,
+    /// As for a `Command`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub input_types: Vec<TypedInput>,
     pub created_on: Os,
     pub updated_at_ms: i64,
     /// Kept as a marker so the deletion reaches other computers.

@@ -13,6 +13,7 @@ fn command(n: u128, label: &str, line: &str) -> Command {
         label: label.into(),
         line: line.into(),
         description: format!("What {label} is for"),
+        input_types: Vec::new(),
         created_on: Os::current(),
         updated_at_ms: 10,
         deleted: false,

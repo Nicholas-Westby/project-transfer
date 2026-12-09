@@ -19,6 +19,7 @@ mod reach;
 mod remote;
 mod shared;
 mod sync;
+mod types;
 mod update;
 mod viewer;
 

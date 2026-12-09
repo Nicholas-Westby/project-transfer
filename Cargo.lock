@@ -3033,7 +3033,7 @@ checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
 
 [[package]]
 name = "project-transfer"
-version = "0.1.113"
+version = "0.1.120"
 dependencies = [
  "anyhow",
  "blake3",
@@ -3054,6 +3054,8 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "rand",
  "rcgen",
+ "regex-automata",
+ "regex-syntax",
  "rfd",
  "rustls",
  "serde",

@@ -77,6 +77,7 @@ pub(super) fn edit_shared(
         .find(|s| s.id == id && !s.deleted)
         .ok_or(GONE_SHARED)?;
     (s.label, s.line, s.description) = (text.label, text.line, text.description);
+    s.input_types = text.types;
     s.updated_at_ms = stamp_after(s.updated_at_ms, now_ms());
     Ok(match uses(all, id) {
         0 | 1 => format!("Saved shared command `{}`.", s.label),

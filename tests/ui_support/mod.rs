@@ -8,6 +8,7 @@ pub mod list;
 pub mod remote;
 pub mod seed;
 pub mod shots;
+pub mod typed;
 
 use seed::seeded_state;
 pub use seed::{sample_preview, with_pair_prompt};

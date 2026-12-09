@@ -58,6 +58,7 @@ async fn start(answer: Option<Option<Permissions>>) -> Instance {
         watch: Default::default(),
         list_width: Default::default(),
         control_api: Default::default(),
+        input_types: Vec::new(),
     };
     let (tx, mut rx) = mpsc::unbounded_channel();
     let shared = Shared {

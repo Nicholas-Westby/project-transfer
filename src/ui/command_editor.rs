@@ -63,7 +63,7 @@ impl App {
                 if let Some(id) = linked {
                     linked_note(ui, s, id);
                 }
-                command_fields(ui, &mut d.text, !d.remote.is_empty());
+                command_fields(ui, &mut d.text, !d.remote.is_empty(), &s.me.input_types);
                 if linked.is_none() {
                     let stays = kept.is_some() && d.keep;
                     share_box(ui, &mut d.share, not_shared(&d.remote, stays));

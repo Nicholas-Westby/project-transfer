@@ -6,6 +6,7 @@ use super::state::{CommandRun, OutputLine, RunStatus, StateHandle};
 use super::{Core, lock};
 use crate::command_inputs;
 use crate::commands::{self, CommandOutput, Running};
+use crate::input_types;
 use crate::model::{CommandId, InstanceId, ProjectId};
 use crate::transfer::projects::update_projects;
 use anyhow::{Context, bail};
@@ -148,6 +149,12 @@ impl Core {
                 missing.label
             ),
         };
+        // Checked here whatever the sheet checked: this is what runs. The
+        // words name the input and its type, never the value.
+        let types = &command.input_types;
+        if let Some(why) = input_types::refusal(types, &command.line, &env, Some(&cwd)) {
+            bail!("`{}` did not run: {why}", command.label);
+        }
         // In place before the first line of output can arrive.
         self.ui.update(|s| {
             s.command_runs.insert(cmd, CommandRun::started(None));

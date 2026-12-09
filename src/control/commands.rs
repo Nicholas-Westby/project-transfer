@@ -3,6 +3,7 @@
 
 use super::http::Reply;
 use crate::command_inputs::{self, PREFIX};
+use crate::input_types::{self, InputType};
 use crate::model::InstanceId;
 use crate::protocol::RemoteCommand;
 use crate::remote_commands::MAX_INPUT_BYTES;
@@ -42,12 +43,31 @@ impl Want {
 }
 
 /// One entry of the list: what a program needs to choose the command
-/// and to run it.
+/// and to run it, down to what each input takes.
 pub fn listed(o: &Offered) -> Value {
     let c = &o.command;
     let inputs: Vec<Value> = command_inputs::inputs(&c.line)
         .into_iter()
-        .map(|i| json!({ "name": i.var, "label": i.label }))
+        .map(|i| {
+            let kind = input_types::type_of(&c.input_types, &i.var);
+            let mut input = json!({
+                "name": i.var,
+                "label": i.label,
+                "type": kind.id(),
+                "type_name": kind.name(),
+                "accepts": kind.accepts(),
+                "valid": kind.valid(),
+                "invalid": kind.invalid(),
+            });
+            // The rule itself, for a program that checks before it asks.
+            if let InputType::Custom(custom) = &kind {
+                input["pattern"] = json!(custom.pattern);
+                input["ignore_case"] = json!(custom.ignore_case);
+                input["several_lines"] = json!(custom.several_lines);
+                input["allow_empty"] = json!(custom.allow_empty);
+            }
+            input
+        })
         .collect();
     json!({
         "id": c.id,
@@ -196,7 +216,7 @@ pub fn inputs_for(
         }
         values.push((input.var.clone(), text.to_string()));
     }
-    command_inputs::values_for(&c.line, &values).map_err(|missing| {
+    let values = command_inputs::values_for(&c.line, &values).map_err(|missing| {
         Reply::error(
             400,
             format!(
@@ -204,9 +224,24 @@ pub fn inputs_for(
                 missing.var
             ),
         )
-    })
+    })?;
+    // As the one asking: the computer that runs the command has the last
+    // word, and follows a path on its own disk.
+    match input_types::asking_problem(&c.input_types, &c.line, &values) {
+        None => Ok(values),
+        Some(p) => Err(Reply::error(
+            400,
+            format!(
+                "The value for {} {} GET /v1/commands lists what each input takes.",
+                p.input.var, p.why
+            ),
+        )),
+    }
 }
 
 #[cfg(test)]
 #[path = "commands_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "typed_tests.rs"]
+mod typed_tests;

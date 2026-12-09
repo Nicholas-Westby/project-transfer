@@ -1,0 +1,80 @@
+use super::*;
+use crate::command_inputs::inputs;
+use crate::input_types::{InputType, asking_problem};
+
+fn typed(var: &str, id: &str) -> TypedInput {
+    TypedInput {
+        var: var.into(),
+        kind: InputType::builtin(id),
+    }
+}
+
+/// A command with `count` inputs, each a whole number.
+fn numbers(count: usize) -> (String, Vec<TypedInput>) {
+    let vars: Vec<String> = (0..count).map(|n| format!("INPUT_N{n}")).collect();
+    let line: Vec<String> = vars.iter().map(|v| format!("${v}")).collect();
+    let types = vars.iter().map(|v| typed(v, "integer")).collect();
+    (format!("sum {}", line.join(" ")), types)
+}
+
+fn all(line: &str, value: &str) -> Vec<(String, String)> {
+    let asked = inputs(line).into_iter();
+    asked.map(|i| (i.var, value.to_string())).collect()
+}
+
+#[test]
+fn a_run_is_refused_for_a_value_that_does_not_fit_and_says_which() {
+    let (line, types) = numbers(MAX_TYPED_INPUTS);
+    assert_eq!(refusal(&types, &line, &all(&line, "7"), None), None);
+    assert_eq!(
+        refusal(&types, &line, &all(&line, "seven"), None).unwrap(),
+        "N0 must be a whole number, such as 42."
+    );
+}
+
+#[test]
+fn more_typed_inputs_than_are_checked_stop_the_run_whatever_the_values() {
+    let (line, types) = numbers(MAX_TYPED_INPUTS + 1);
+    let why = refusal(&types, &line, &all(&line, "7"), None).unwrap();
+    assert_eq!(
+        why,
+        "More than 64 of this command's inputs have a type, which is more than Project \
+         Transfer checks. Give fewer of them a type."
+    );
+    assert!(too_many(&types) && !too_many(&types[1..]));
+    // A computer that only asks reads none of them and leaves it to the
+    // one that runs the command.
+    assert_eq!(asking_problem(&types, &line, &all(&line, "seven")), None);
+}
+
+#[test]
+fn a_typed_input_written_two_ways_is_one_too_many_for_powershell() {
+    let line = "tool $env:INPUT_COUNT; echo $env:INPUT_Count $env:INPUT_DAY";
+    let said = |types: &[TypedInput]| written_two_ways(types, &inputs(line));
+    assert_eq!(
+        said(&[typed("INPUT_COUNT", "integer")]).unwrap(),
+        "`INPUT_COUNT` and `INPUT_Count` are one input to PowerShell, which reads names in any \
+         case, and one of them has a type. Write the name one way in the command's text."
+    );
+    assert!(said(&[typed("INPUT_Count", "integer")]).is_some());
+    // Without a type on either there is nothing to get around.
+    assert_eq!(said(&[typed("INPUT_DAY", "date")]), None);
+    assert_eq!(said(&[]), None);
+    // The later of three is found too.
+    let three = inputs("$INPUT_a $INPUT_A $INPUT_b $INPUT_B");
+    assert!(written_two_ways(&[typed("INPUT_B", "integer")], &three).is_some());
+}
+
+#[test]
+fn only_a_shell_that_reads_names_in_any_case_takes_two_spellings_for_one_input() {
+    let line = "tool $env:INPUT_COUNT; echo $env:INPUT_Count";
+    let types = [typed("INPUT_COUNT", "integer")];
+    let given = vec![
+        ("INPUT_COUNT".to_string(), "5".to_string()),
+        ("INPUT_Count".to_string(), "five".to_string()),
+    ];
+    // There, the later value is the one both get, so nothing runs. In sh
+    // they are two variables, and only the one given a type is held to it.
+    assert_eq!(unfit(&types, line).is_some(), cfg!(windows));
+    assert_eq!(refusal(&types, line, &given, None).is_some(), cfg!(windows));
+}

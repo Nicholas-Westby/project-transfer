@@ -176,6 +176,7 @@ fn spec_from_settings_applies_removals_and_extras() {
         watch: Default::default(),
         list_width: Default::default(),
         control_api: Default::default(),
+        input_types: Vec::new(),
     };
     let spec = IgnoreSpec::from_settings(&s);
     assert!(!spec.patterns.contains(&"bin/".to_string()));

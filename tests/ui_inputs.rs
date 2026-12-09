@@ -24,6 +24,7 @@ fn with_release(line: &str, trusted: bool) -> (Arc<FakeBackend>, Command) {
         label: "Release".into(),
         line: line.into(),
         description: String::new(),
+        input_types: Vec::new(),
         created_on: Os::current(),
         updated_at_ms: 1,
         deleted: false,

@@ -1,8 +1,10 @@
 //! Settings: this computer's name, the Projects folder, the theme, updates,
-//! checks for changes, the ignore list, the log folder and the control API.
+//! checks for changes, the ignore list, the types of input, the log folder
+//! and the control API.
 
 use super::patterns::{self, pattern_list};
 use super::theme::Palette;
+use super::types_settings::{self, Types};
 use super::widgets::{self, display_path};
 use super::{App, Sheet, control_api, dialogs, links};
 use crate::core::{Action, UiState};
@@ -26,6 +28,8 @@ pub struct Draft {
     pub every_min: u32,
     /// Whether other programs on this computer can use the control API.
     pub control_api: bool,
+    /// The types of input made here, and the one being edited.
+    pub types: Types,
     /// Scroll to the control API's part once: Help opened Settings for it.
     pub reveal_control_api: bool,
 }
@@ -43,6 +47,7 @@ impl From<&InstanceSettings> for Draft {
             watch_on: s.watch.on,
             every_min: s.watch.every_min,
             control_api: s.control_api == ControlApi::On,
+            types: Types::of(&s.input_types),
             reveal_control_api: false,
         }
     }
@@ -78,13 +83,24 @@ impl Draft {
         if self.control_api != (me.control_api == ControlApi::On) {
             out.push(Action::SetControlApi(self.control_api));
         }
+        if self.types.list != me.input_types {
+            out.push(Action::SetInputTypes(self.types.list.clone()));
+        }
         out
     }
 }
 
 impl App {
     pub(super) fn settings_sheet(&mut self, ui: &mut Ui, s: &UiState, mut d: Draft) {
-        let r = dialogs::sheet(ui, "settings", 640.0, true, |ui| {
+        // A type's editor takes the place of Settings while it is open.
+        if d.types.edit(ui) {
+            self.view.sheet = Sheet::Settings(d);
+            return;
+        }
+        // A type takes a while to get right, so the ones made or changed
+        // here aren't lost to a stray click outside or Escape.
+        let types_as_saved = d.types.list == s.me.input_types;
+        let r = dialogs::sheet(ui, "settings", 640.0, types_as_saved, |ui| {
             dialogs::sheet_title(ui, "Settings");
             ScrollArea::vertical()
                 .max_height((ui.ctx().content_rect().height() - 230.0).max(240.0))
@@ -206,6 +222,8 @@ impl App {
              left out.",
         );
 
+        types_settings::section(ui, &mut d.types, &s.me.input_types);
+
         ui.add_space(16.0);
         widgets::section(ui, "Logs");
         ui.horizontal(|ui| {
@@ -252,43 +270,5 @@ fn checks_section(ui: &mut Ui, d: &mut Draft) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::model::ThemeChoice;
-
-    fn me() -> InstanceSettings {
-        InstanceSettings {
-            id: uuid::Uuid::nil(),
-            name: "Studio".into(),
-            projects_folder: "/dev".into(),
-            extra_ignores: vec![],
-            always_include: vec![],
-            removed_default_ignores: vec![],
-            last_peer: None,
-            theme: ThemeChoice::Dark,
-            port: 0,
-            last_started: None,
-            project_sort: Default::default(),
-            project_order: Vec::new(),
-            watch: Default::default(),
-            list_width: Default::default(),
-            control_api: Default::default(),
-        }
-    }
-
-    #[test]
-    fn an_unchanged_draft_sends_nothing() {
-        assert!(Draft::from(&me()).actions(&me()).is_empty());
-    }
-
-    #[test]
-    fn only_changed_parts_are_sent() {
-        let mut d = Draft::from(&me());
-        d.name = "  Desk  ".into();
-        d.extra.push("*.log".into());
-        let a = d.actions(&me());
-        assert_eq!(a[0], Action::Rename("Desk".into()));
-        assert!(matches!(a[1], Action::SetIgnores { .. }));
-        assert_eq!(a.len(), 2);
-    }
-}
+#[path = "settings_tests.rs"]
+mod tests;

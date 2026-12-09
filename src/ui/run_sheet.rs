@@ -4,17 +4,17 @@
 //! changed while it was open; the run carries the hash of what it showed,
 //! so text that changes after the click is refused rather than run unseen.
 
-use super::command_editor::{DESCRIPTION_HEIGHT, SCRIPT_HEIGHT, named};
+use super::command_editor::{DESCRIPTION_HEIGHT, SCRIPT_HEIGHT};
 use super::commands_view::os_name;
+use super::input_values::{Judge, Values};
 use super::theme::{CONTROL_RADIUS, Palette};
-use super::widgets::{self, mono};
+use super::widgets::mono;
 use super::{App, Sheet, dialogs};
-use crate::command_inputs::{self, Input};
+use crate::command_inputs;
 use crate::commands::{command_hash, must_confirm};
 use crate::core::UiState;
 use crate::model::{Command, CommandId, Os, ProjectId};
-use egui::{Color32, Frame, Label, Margin, RichText, ScrollArea, TextEdit, Ui};
-use std::collections::BTreeMap;
+use egui::{Color32, Frame, Label, Margin, RichText, ScrollArea, Ui};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
@@ -22,10 +22,8 @@ pub struct Draft {
     pub id: CommandId,
     /// The hash of the text when the sheet opened.
     pub opened: String,
-    /// What has been typed, by variable.
-    pub values: BTreeMap<String, String>,
-    /// The first box has had the keyboard once, so typing can start at once.
-    pub focused: bool,
+    /// What has been typed for its inputs.
+    pub values: Values,
 }
 
 impl Draft {
@@ -34,8 +32,7 @@ impl Draft {
             project,
             id: c.id,
             opened: command_hash(c),
-            values: BTreeMap::new(),
-            focused: false,
+            values: Values::default(),
         }
     }
 }
@@ -57,11 +54,15 @@ impl App {
             self.view.sheet = Sheet::None;
             return;
         };
-        // Drawn from the text as it is now, which is the text that runs.
-        let asked = command_inputs::inputs(&c.line);
+        // Where it runs, for a path to be followed on disk as the run will.
+        let folder = s.project(d.project).and_then(|p| {
+            let primary = p.folders.iter().find(|f| f.id == p.primary);
+            primary.and_then(|f| f.local_path.clone())
+        });
+        let judge = Judge::Here(folder.as_deref());
         let check = must_confirm(&c);
         // Typed values aren't lost to a stray click outside or Escape.
-        let blank = d.values.values().all(|v| v.trim().is_empty());
+        let blank = d.values.blank();
         let r = dialogs::sheet(ui, "run_command", 520.0, blank, |ui| {
             let title = match check {
                 true => format!("Run {}?", c.label),
@@ -87,28 +88,22 @@ impl App {
                     true => text_to_check(ui, &c),
                     false => script(ui, &c.line, Palette::of(ui.ctx()).muted()),
                 }
-                for (n, input) in asked.iter().enumerate() {
-                    let value = d.values.entry(input.var.clone()).or_default();
-                    let first = n == 0 && !d.focused;
-                    value_box(ui, input, value, first);
-                }
+                // Drawn from the text as it is now, which is the text that
+                // runs, and held to the types it has now.
+                d.values.boxes(ui, &c.line, &c.input_types, judge);
             });
-            d.focused = true;
             dialogs::button_row(ui, &format!("Run {}", c.label), false, true)
         });
         match (r.dismissed, r.inner) {
             (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
-            (_, Some(true)) => {
-                let values = asked
-                    .iter()
-                    .map(|i| {
-                        let v = d.values.get(&i.var).map_or("", |v| v.trim_end());
-                        (i.var.clone(), v.to_string())
-                    })
-                    .collect();
-                self.view.sheet = Sheet::None;
-                self.run_now(d.project, d.id, Some(command_hash(&c)), values);
-            }
+            (_, Some(true)) => match d.values.to_run(&c.line, &c.input_types, judge) {
+                Some(values) => {
+                    self.view.sheet = Sheet::None;
+                    self.run_now(d.project, d.id, Some(command_hash(&c)), values);
+                }
+                // A value doesn't fit: the sheet stays open and says which.
+                None => self.view.sheet = Sheet::RunCommand(d),
+            },
             _ => self.view.sheet = Sheet::RunCommand(d),
         }
     }
@@ -168,22 +163,4 @@ pub(super) fn script(ui: &mut Ui, line: &str, color: Color32) {
         .max_height(SCRIPT_HEIGHT)
         .auto_shrink([false, true])
         .show(ui, |ui| ui.add(Label::new(mono(line).color(color)).wrap()));
-}
-
-/// One input's box, a few lines high, for text such as release notes.
-pub(super) fn value_box(ui: &mut Ui, input: &Input, value: &mut String, focus: bool) {
-    ui.add_space(8.0);
-    widgets::muted(ui, &input.label);
-    let r = ui.add(
-        TextEdit::multiline(value)
-            // Named by its variable, not its place, so a notice appearing
-            // above it doesn't take away the keyboard mid-sentence.
-            .id_salt(("run input", &input.var))
-            .desired_rows(2)
-            .desired_width(f32::INFINITY),
-    );
-    named(&r, &input.label, value);
-    if focus {
-        r.request_focus();
-    }
 }

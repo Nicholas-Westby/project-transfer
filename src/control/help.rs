@@ -1,6 +1,7 @@
 //! The instructions for the control API: one text, shown in the app's
 //! Help to copy for an AI assistant and served by the API itself.
 
+use crate::input_types::{BUILTINS, InputType};
 use std::path::Path;
 
 /// What the instructions say about this copy of the app.
@@ -14,10 +15,25 @@ pub struct Info<'a> {
 }
 
 /// The text, with `{url}`, `{file}` and `{computer}` where this copy's
-/// own go, and `{file_sh}` where the file goes as a shell reads it. Its
+/// own go, `{file_sh}` where the file goes as a shell reads it, and
+/// `{types}` where the app's own types of input are listed. Its
 /// paragraphs are one line each, so that a terminal, an assistant and the
 /// app's Help each wrap them to their own width.
 const TEXT: &str = include_str!("help.md");
+
+/// The app's own types, one to a line, each with what fits it and what
+/// doesn't. Written from the types themselves, so the help can't tell a
+/// program anything the checks don't do.
+fn types() -> String {
+    let lines: Vec<String> = BUILTINS
+        .iter()
+        .map(|b| {
+            let about = InputType::builtin(b.id).described();
+            format!("- `{}` ({}): {about}", b.id, b.name)
+        })
+        .collect();
+    lines.join("\n")
+}
 
 /// Everything a program, or an assistant writing one, needs to use the
 /// API. It names the file that holds the token, never the token.
@@ -26,11 +42,13 @@ pub fn instructions(info: &Info) -> String {
     // In single quotes a shell takes every character as it is, but for
     // the quote itself.
     let quoted = format!("'{}'", file.replace('\'', "'\\''"));
+    let types = types();
     let fills = [
         ("{url}", info.url),
         ("{file}", file.as_str()),
         ("{file_sh}", quoted.as_str()),
         ("{computer}", info.computer),
+        ("{types}", types.as_str()),
     ];
     // In one pass, so a name that holds a placeholder stays as typed.
     let mut out = String::with_capacity(TEXT.len() + 256);
@@ -58,6 +76,7 @@ mod tests {
     use super::*;
     use crate::control::commands::{Offered, listed};
     use crate::control::run::{Collected, Ended, RunBody, result};
+    use crate::input_types::TypedInput;
     use crate::protocol::RemoteCommand;
 
     fn text() -> String {
@@ -111,6 +130,23 @@ mod tests {
         let wait = ASK_WAIT.as_secs();
         says(format!("can take {wait} seconds to give up on"));
         assert_eq!(LEFT_ALONE.as_secs(), 60, "the text says a minute");
+    }
+
+    #[test]
+    fn every_type_is_listed_with_what_fits_it_and_what_does_not() {
+        let text = text();
+        assert!(!text.contains("{types}"), "{text}");
+        for b in BUILTINS {
+            let line = format!("- `{}` ({}): {}", b.id, b.name, b.accepts);
+            assert!(text.contains(&line), "{line}");
+            for example in b.valid.iter().chain(b.invalid) {
+                let shown = example.replace('\n', "\\n");
+                assert!(example.is_empty() || text.contains(&shown), "{example}");
+            }
+        }
+        assert!(text.contains("- `integer` (Whole number): "), "{text}");
+        assert!(text.contains(" Fits: `42`, `-7`, `0`. Doesn't fit: `4.5`,"));
+        assert!(text.contains("- `custom`: a type the other computer's user made"));
     }
 
     #[test]
@@ -170,14 +206,22 @@ mod tests {
                 project_name: "garden".into(),
                 id: uuid::Uuid::nil(),
                 label: "Token".into(),
-                line: "gh auth token".into(),
+                line: "./scripts/token.sh \"$INPUT_ENVIRONMENT\"".into(),
                 description: String::new(),
+                input_types: vec![TypedInput {
+                    var: "INPUT_ENVIRONMENT".into(),
+                    kind: InputType::builtin("name"),
+                }],
                 os: crate::model::Os::MacOs,
             },
         };
         let list: serde_json::Value = serde_json::from_str(&blocks[0]).unwrap();
         assert_eq!(keys(&list), ["commands", "unreachable"]);
         assert_eq!(keys(&list["commands"][0]), keys(&listed(&cmd)));
+        // The input, word for word: what a type takes is said in one place.
+        let shown = &list["commands"][0];
+        assert_eq!(shown["command"], cmd.command.line);
+        assert_eq!(shown["inputs"], listed(&cmd)["inputs"]);
         assert!(RunBody::read(blocks[1].as_bytes()).is_ok(), "{}", blocks[1]);
         let out = Collected::with_room(8);
         let answer = result(&cmd, &out, &Ended::TimedOut, Default::default());

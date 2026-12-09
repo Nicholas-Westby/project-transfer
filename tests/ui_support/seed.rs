@@ -54,6 +54,7 @@ pub fn seeded_state() -> UiState {
         watch: Default::default(),
         list_width: Default::default(),
         control_api: Default::default(),
+        input_types: Vec::new(),
     };
     let mut s = UiState::new(me, 47820);
     s.control = ControlState::On {
@@ -93,6 +94,7 @@ pub fn seeded_state() -> UiState {
         label: "Install git hooks".into(),
         line: "git config core.hooksPath .githooks".into(),
         description: String::new(),
+        input_types: Vec::new(),
         created_on: Os::MacOs,
         updated_at_ms: 0,
         deleted: false,
@@ -109,6 +111,7 @@ pub fn seeded_state() -> UiState {
         label: "Fetch dependencies".into(),
         line: "make deps".into(),
         description: "Installs the packages the app needs.".into(),
+        input_types: Vec::new(),
         created_on: elsewhere(),
         updated_at_ms: 0,
         deleted: false,

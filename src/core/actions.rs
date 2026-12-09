@@ -2,6 +2,7 @@
 
 use crate::command_text::CommandText;
 use crate::discovery::Discovered;
+use crate::input_types::CustomType;
 use crate::model::{
     CommandId, FolderId, InstanceId, ListWidth, Permissions, ProjectId, ProjectSort,
     SharedCommandId, ThemeChoice,
@@ -28,6 +29,9 @@ pub enum Action {
         always_include: Vec<String>,
         removed_defaults: Vec<String>,
     },
+    /// The types of input made on this computer, as they are from now on.
+    /// A command that uses one of them follows it.
+    SetInputTypes(Vec<CustomType>),
     /// Adds one pattern to the ignore list, or turns a default back on, and
     /// compares an open preview again so it shows the difference.
     AddIgnore(String),

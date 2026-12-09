@@ -154,7 +154,7 @@ fn adding(d: &Draft) -> Option<Action> {
 
 fn new_command(ui: &mut Ui, s: &UiState, d: &mut Draft) -> Option<Asked> {
     dialogs::sheet_body(ui, |ui| {
-        command_fields(ui, &mut d.text, !d.remote.is_empty());
+        command_fields(ui, &mut d.text, !d.remote.is_empty(), &s.me.input_types);
         share_box(ui, &mut d.share, not_shared(&d.remote, false));
         let blocked = match d.share {
             true => Blocked::Sharing,
@@ -169,7 +169,7 @@ fn edit_shared(ui: &mut Ui, s: &UiState, e: &mut SharedEdit) -> Option<Asked> {
     dialogs::sheet_title(ui, "Edit shared command");
     dialogs::sheet_body(ui, |ui| {
         linked_note(ui, s, e.id);
-        command_fields(ui, &mut e.text, false);
+        command_fields(ui, &mut e.text, false, &s.me.input_types);
     });
     dialogs::button_row(ui, "Save shared command", false, e.text.filled()).map(|save| match save {
         true => Asked::SaveEdit,

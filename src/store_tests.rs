@@ -39,6 +39,7 @@ fn sample_project() -> Project {
             label: "Build".into(),
             line: "cargo build".into(),
             description: String::new(),
+            input_types: Vec::new(),
             created_on: Os::current(),
             updated_at_ms: 5,
             deleted: false,
@@ -133,6 +134,27 @@ fn an_unknown_last_transfer_is_forgotten_not_fatal() {
 }
 
 #[test]
+fn a_type_of_input_this_version_cannot_read_costs_only_itself() {
+    let (_d, s) = store();
+    // The second has a rule a newer version added; the third is damaged.
+    let newer = r#"{"id":"7d8b6c1e-2f4a-4b5c-9d6e-0f1a2b3c4d5e","name":"Desk",
+        "projects_folder":"/work/Dev","input_types":[
+        {"id":"00000000-0000-0000-0000-00000000000a","name":"Env","pattern":"staging|production"},
+        {"id":"00000000-0000-0000-0000-00000000000b","name":"Size","pattern":"[a-z]+","longest":3},
+        {"id":7,"name":"Broken"},
+        {"id":"00000000-0000-0000-0000-00000000000c","name":"Ticket","pattern":"[A-Z]+-[0-9]+"}]}"#;
+    std::fs::write(s.root().join("instance.json"), newer).unwrap();
+    let loaded = s.load_or_create_instance().unwrap();
+    let names: Vec<&str> = loaded.input_types.iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(names, ["Env", "Ticket"]);
+    // Not a list at all: none, and the app still starts.
+    let odd = r#"{"id":"7d8b6c1e-2f4a-4b5c-9d6e-0f1a2b3c4d5e","name":"Desk",
+        "projects_folder":"/work/Dev","input_types":"none"}"#;
+    std::fs::write(s.root().join("instance.json"), odd).unwrap();
+    assert!(s.load_or_create_instance().unwrap().input_types.is_empty());
+}
+
+#[test]
 fn peers_round_trip_and_missing_is_empty() {
     let (_d, s) = store();
     assert!(s.load_peers().unwrap().is_empty());
@@ -203,6 +225,7 @@ fn shared_commands_round_trip_and_missing_is_empty() {
         label: "Release".into(),
         line: "./release.sh".into(),
         description: String::new(),
+        input_types: Vec::new(),
         created_on: Os::MacOs,
         updated_at_ms: 3,
         deleted: false,

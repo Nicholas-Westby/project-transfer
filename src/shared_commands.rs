@@ -14,14 +14,7 @@ pub fn merge_shared(local: &[SharedCommand], remote: &[SharedCommand]) -> Vec<Sh
         local.iter().map(|s| (s.id, s.clone())).collect();
     for r in remote {
         match by_id.get_mut(&r.id) {
-            Some(mine)
-                if replaces(
-                    (r.updated_at_ms, &r.description),
-                    (mine.updated_at_ms, &mine.description),
-                ) =>
-            {
-                *mine = r.clone()
-            }
+            Some(mine) if replaces(r.version(), mine.version()) => *mine = r.clone(),
             Some(_) => {}
             None => {
                 by_id.insert(r.id, r.clone());
@@ -54,7 +47,9 @@ pub fn reconcile(projects: &mut [Project], library: &mut Vec<SharedCommand>) -> 
             continue;
         };
         match library.iter_mut().find(|s| s.id == id) {
-            Some(s) if c.updated_at_ms <= s.updated_at_ms => continue,
+            // The same edit can be here twice, once as a computer that drops
+            // types passed it on: the fuller copy is the edit.
+            Some(s) if !replaces(c.version(), s.version()) => continue,
             Some(s) => *s = version_in(c, id),
             None => library.push(version_in(c, id)),
         }
@@ -77,12 +72,14 @@ pub fn reconcile(projects: &mut [Project], library: &mut Vec<SharedCommand>) -> 
             c.label = s.label.clone();
             c.line = s.line.clone();
             c.description = s.description.clone();
+            c.input_types = s.input_types.clone();
             c.created_on = s.created_on;
             c.updated_at_ms = c.updated_at_ms.max(s.updated_at_ms);
         } else if !follows(c, s) {
             c.label = s.label.clone();
             c.line = s.line.clone();
             c.description = s.description.clone();
+            c.input_types = s.input_types.clone();
             c.created_on = s.created_on;
             c.updated_at_ms = s.updated_at_ms;
         } else {
@@ -100,6 +97,7 @@ fn version_in(c: &Command, id: SharedCommandId) -> SharedCommand {
         label: c.label.clone(),
         line: c.line.clone(),
         description: c.description.clone(),
+        input_types: c.input_types.clone(),
         created_on: c.created_on,
         updated_at_ms: c.updated_at_ms,
         deleted: false,
@@ -110,6 +108,7 @@ fn follows(c: &Command, s: &SharedCommand) -> bool {
     c.label == s.label
         && c.line == s.line
         && c.description == s.description
+        && c.input_types == s.input_types
         && c.created_on == s.created_on
         && c.updated_at_ms == s.updated_at_ms
 }

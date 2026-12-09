@@ -2,6 +2,7 @@
 //! the projects and computers it tells about. And the signals on a parked
 //! connection.
 
+use crate::input_types::TypedInput;
 use crate::manifest::Manifest;
 use crate::model::{CommandId, Description, FolderId, InstanceId, Os, ProjectId};
 use serde::{Deserialize, Serialize};
@@ -77,6 +78,10 @@ pub struct RemoteCommand {
     pub line: String,
     #[serde(default)]
     pub description: String,
+    /// What each input must be, for the asking computer to show and to
+    /// check early. The answering computer checks again from its own copy.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub input_types: Vec<TypedInput>,
     /// What the answering computer runs, whose shell the text is for.
     pub os: Os,
 }

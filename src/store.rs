@@ -70,6 +70,7 @@ impl Store {
             watch: Default::default(),
             list_width: Default::default(),
             control_api: Default::default(),
+            input_types: Vec::new(),
         };
         self.save_instance(&settings)?;
         Ok(settings)

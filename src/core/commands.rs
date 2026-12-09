@@ -65,6 +65,7 @@ impl Core {
                 label: text.label,
                 line: text.line,
                 description: text.description,
+                input_types: text.types,
                 created_on: Os::current(),
                 updated_at_ms: now_ms(),
                 deleted: false,
@@ -90,6 +91,7 @@ impl Core {
             let Some(shared) = c.linked_to else {
                 let said = format!("Saved command `{}`.", text.label);
                 (c.label, c.line, c.description) = (text.label, text.line, text.description);
+                c.input_types = text.types;
                 c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms());
                 remote_commands::edited_here(c);
                 return Ok(said);
@@ -145,6 +147,7 @@ impl Core {
                 label: c.label.clone(),
                 line: c.line.clone(),
                 description: c.description.clone(),
+                input_types: c.input_types.clone(),
                 created_on: c.created_on,
                 updated_at_ms: stamp_after(c.updated_at_ms, now_ms()),
                 deleted: false,
@@ -242,6 +245,7 @@ fn new_command(
         label: text.label.clone(),
         line: text.line.clone(),
         description: text.description.clone(),
+        input_types: text.types.clone(),
         created_on,
         updated_at_ms: at_ms,
         deleted: false,
