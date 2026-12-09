@@ -112,8 +112,75 @@ builds with the newest. A copy you run from the source folder with
   with one click. An optional description says what it is for. It can take
   several lines, which run as one script. It can be shared with other
   projects, and a variable such as `$INPUT_RELEASE_NOTES` in it asks for a
-  value each time it runs.
+  value each time it runs. It can also run for another computer that asks
+  for it: see Remote commands.
 - On a Mac, right-click the Dock icon to repeat the last transfer.
+
+## Remote commands
+
+A command can run for another computer: that computer starts it, it runs on
+the computer that keeps it, and what it prints goes back. Use it for what
+only one computer can do, such as printing a token for an API that only that
+computer is signed in to. Running one needs no permission to push or pull,
+so a computer that may change nothing can still be given a few safe things
+to ask for.
+
+- On the computer that runs the command, add or edit it and tick the paired
+  computers under **Remote runs**. A ticked computer can then run it whenever
+  it asks, and so can a program on it that uses its control API. From then on
+  the command stays on the computer that keeps it: transfers no longer send
+  it, the next one deletes the copies other computers have, and nothing
+  another computer sends changes it or who may run it. Its row says who it
+  runs for, and the output of a run says who asked.
+- It stays there when you untick every computer, or unpair them, so a command
+  that holds something private never leaves by itself. To have it travel with
+  its project again, untick **Keep it on this computer** in its editor.
+  Deleting it sends none of its text either.
+- On a ticked computer, choose the other one at the top of the window. The
+  command shows with its project's commands, marked **Runs on** and the
+  computer's name, with nothing to edit or delete. A link next to the
+  computer's name, such as **2 remote commands**, lists them all, including
+  those of projects that aren't on this computer. The computer's menu has
+  the same list.
+- The asking computer chooses a command and gives values for its inputs
+  (`$INPUT_…`). It can't send a command of its own or change one: only the
+  text saved on the other computer runs, in that project's primary folder
+  there.
+- Runs of one command take turns. One that waits for another to end says it
+  is waiting to start.
+- A command runs for other computers or is shared with other projects, not
+  both, since any computer can change a shared command.
+- A computer that may push can change the project's files, and with them
+  what a command that uses those files does. For a command that has to do
+  exactly what you saved, tick only computers that may not push. The app
+  says so where you tick one that may. No other computer can move the folder
+  such a command runs in.
+
+### Control API
+
+Other programs on a computer, such as scripts and AI assistants, can use the
+remote commands offered to it through a small HTTP API. It lists them with
+their names, descriptions and text, runs one, and returns its exit code and
+what it printed, as it printed it:
+
+```
+printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/commands"
+printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/run" \
+  -d '{"command": "API token"}'
+```
+
+`$URL` and `$TOKEN` are the API's address and token. Both are in
+`control-api.json`, a file only you can read, which is there while the API
+answers. The token is a new one each time the app starts, so programs read
+the file rather than keep it, and hand the token to curl as above rather
+than on a command line, which other users of the computer can see.
+
+**Help**, the ? at the top of the window, has instructions to copy for an AI
+assistant, and `GET /v1/help` returns the same text. They say where the file
+is and how to read it. The API listens on this computer only (`127.0.0.1`,
+port 47821 or another free port if that one is taken). Apart from that
+help, it answers only a program that sends the token, and never a web page.
+Settings turns it off.
 
 ## Ignore list
 

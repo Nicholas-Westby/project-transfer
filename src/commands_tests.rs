@@ -14,10 +14,11 @@ fn cmd(line: &str, last: Option<String>) -> Command {
         deleted: false,
         last_run_hash: last,
         linked_to: None,
+        remote: None,
     }
 }
 
-fn collect(rx: &mpsc::Receiver<CommandOutput>, secs: u64) -> Vec<CommandOutput> {
+pub(super) fn collect(rx: &mpsc::Receiver<CommandOutput>, secs: u64) -> Vec<CommandOutput> {
     let end = Instant::now() + Duration::from_secs(secs);
     let mut all = vec![];
     while let Some(left) = end.checked_duration_since(Instant::now()) {
@@ -75,11 +76,13 @@ fn streams_output_then_exit_code() {
     let got = collect(&rx, 10);
     assert!(got.contains(&CommandOutput::Line {
         stderr: false,
-        text: "hi".into()
+        text: "hi".into(),
+        open: false,
     }));
     assert!(got.contains(&CommandOutput::Line {
         stderr: true,
-        text: "oops".into()
+        text: "oops".into(),
+        open: false,
     }));
     assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))));
 }
@@ -107,6 +110,7 @@ fn the_lines_of_a_command_run_as_one_script() {
     let said = CommandOutput::Line {
         stderr: false,
         text: "Looks like 2 text files are present.".into(),
+        open: false,
     };
     assert!(got.contains(&said), "{got:?}");
     assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))));
@@ -134,7 +138,8 @@ fn runs_in_the_given_folder() {
     let got = collect(&rx, 10);
     assert!(got.contains(&CommandOutput::Line {
         stderr: false,
-        text: want
+        text: want,
+        open: false,
     }));
 }
 
@@ -166,13 +171,15 @@ fn invalid_utf8_does_not_end_the_stream() {
     assert!(
         got.contains(&CommandOutput::Line {
             stderr: false,
-            text: "bad\u{fffd}".into()
+            text: "bad\u{fffd}".into(),
+            open: false,
         }),
         "{got:?}"
     );
     assert!(got.contains(&CommandOutput::Line {
         stderr: false,
-        text: "after".into()
+        text: "after".into(),
+        open: false,
     }));
     assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))));
 }

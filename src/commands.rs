@@ -1,28 +1,59 @@
 //! Runs a project's commands on this computer and streams their output.
 use crate::model::Command;
 use anyhow::Context;
+use pieces::{Piece, Pieces};
 use sha2::{Digest, Sha256};
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufReader, Read};
 use std::path::Path;
 use std::process::Stdio;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{Sender, SyncSender};
+
+/// The longest piece of output handed on as one line. A line that never
+/// ends would otherwise be held whole, however much the command prints.
+pub const MAX_LINE: usize = 64 * 1024;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum CommandOutput {
+    /// A line, or a piece of one too long to hand on whole. `open` when
+    /// no line end followed the text: the line goes on in the next piece,
+    /// or the output ended without one.
     Line {
         stderr: bool,
         text: String,
+        open: bool,
     },
     /// None when the process was ended by a signal, for example by Stop.
     Exited(Option<i32>),
     Failed(String),
 }
 
+/// Where a command's output goes.
+pub trait Sink: Clone + Send + 'static {
+    /// False once nobody reads it any more.
+    fn put(&self, out: CommandOutput) -> bool;
+}
+
+impl Sink for Sender<CommandOutput> {
+    fn put(&self, out: CommandOutput) -> bool {
+        self.send(out).is_ok()
+    }
+}
+
+/// Holds the command back while its reader falls behind: it waits to
+/// print, as it would at a full pipe, and nothing piles up here.
+impl Sink for SyncSender<CommandOutput> {
+    fn put(&self, out: CommandOutput) -> bool {
+        self.send(out).is_ok()
+    }
+}
+
 #[cfg(windows)]
 #[path = "commands_job.rs"]
 mod job;
+#[path = "commands_pieces.rs"]
+mod pieces;
 
 pub struct Running {
     /// Unix stops the command's process group by its id.
@@ -165,23 +196,12 @@ fn powershell_line(line: &str, env: &[(String, String)]) -> String {
 fn pump(
     r: impl Read + Send + 'static,
     stderr: bool,
-    out: Sender<CommandOutput>,
+    out: impl Sink,
 ) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
-        let mut r = BufReader::new(r);
-        let mut buf = Vec::new();
-        loop {
-            buf.clear();
-            // Keep reading on bad UTF-8: dropping the pipe would give the
-            // command a broken-pipe error mid-run.
-            if !matches!(r.read_until(b'\n', &mut buf), Ok(n) if n > 0) {
-                break;
-            }
-            while matches!(buf.last(), Some(b'\n' | b'\r')) {
-                buf.pop();
-            }
-            let text = String::from_utf8_lossy(&buf).into_owned();
-            if out.send(CommandOutput::Line { stderr, text }).is_err() {
+        let mut pieces = Pieces::new(BufReader::new(r));
+        while let Some(Piece { text, open }) = pieces.next() {
+            if !out.put(CommandOutput::Line { stderr, text, open }) {
                 break;
             }
         }
@@ -195,7 +215,7 @@ pub fn run(
     line: &str,
     cwd: &Path,
     env: &[(String, String)],
-    out: Sender<CommandOutput>,
+    out: impl Sink,
 ) -> anyhow::Result<Running> {
     if !cwd.is_dir() {
         anyhow::bail!(
@@ -239,7 +259,7 @@ pub fn run(
             let _ = r.join();
         }
         d.store(true, Ordering::SeqCst);
-        let _ = out.send(match status {
+        out.put(match status {
             Ok(s) => CommandOutput::Exited(s.code()),
             Err(e) => CommandOutput::Failed(e),
         });
@@ -253,6 +273,9 @@ pub fn run(
     })
 }
 
+#[cfg(test)]
+#[path = "commands_output_tests.rs"]
+mod output_tests;
 #[cfg(test)]
 #[path = "commands_tests.rs"]
 mod tests;

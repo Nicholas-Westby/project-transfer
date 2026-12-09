@@ -2,8 +2,8 @@
 //! projects, a preview with every kind of change, a running command.
 
 use project_transfer::core::{
-    ActivityKind, ActivityLine, CommandRun, OutputLine, PairPromptView, PeerView, PromptState,
-    RunStatus, UiState,
+    ActivityKind, ActivityLine, CommandRun, ControlState, OutputLine, PairPromptView, PeerView,
+    PromptState, RunStatus, UiState,
 };
 use project_transfer::manifest::{Change, Entry, Kind, Plan};
 use project_transfer::model::{
@@ -53,8 +53,13 @@ pub fn seeded_state() -> UiState {
         project_order: Vec::new(),
         watch: Default::default(),
         list_width: Default::default(),
+        control_api: Default::default(),
     };
     let mut s = UiState::new(me, 47820);
+    s.control = ControlState::On {
+        url: "http://127.0.0.1:47821".into(),
+        file: "/Users/jdoe/Library/Application Support/Project Transfer/control-api.json".into(),
+    };
     let peer = |n, name: &str, online, seen| PeerView {
         peer: Peer {
             id: id(n),
@@ -93,6 +98,7 @@ pub fn seeded_state() -> UiState {
         deleted: false,
         last_run_hash: None,
         linked_to: None,
+        remote: None,
     };
     let hooks = Command {
         last_run_hash: Some(project_transfer::commands::command_hash(&hooks)),
@@ -108,6 +114,7 @@ pub fn seeded_state() -> UiState {
         deleted: false,
         last_run_hash: None,
         linked_to: None,
+        remote: None,
     };
     let folder = |n, name: &str, path: &str| Folder {
         id: id(n),
@@ -213,6 +220,8 @@ pub fn seeded_state() -> UiState {
                 out("warning: commit-msg hook is not executable", true),
             ],
             status: RunStatus::Running,
+            asked_by: None,
+            waiting: false,
         },
     );
     let line = |ago: i64, text: &str, kind| ActivityLine {

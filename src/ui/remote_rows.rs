@@ -1,0 +1,162 @@
+//! Remote commands on the computer that asks for them: the ones the
+//! selected computer keeps and runs for this one. Each shows under its
+//! project as a row with nothing to edit, and `remote_sheet` lists them
+//! all, with the ones whose project isn't on this computer.
+
+use super::command_output::output_panel;
+use super::theme::Palette;
+use super::widgets::{self, mono, plural};
+use super::{App, Sheet, links, remote_sheet, update};
+use crate::command_inputs;
+use crate::core::{Action, PeerView, RunStatus, UiState};
+use crate::model::ProjectId;
+use crate::protocol::RemoteCommand;
+use crate::transfer::link::same_name;
+use egui::{Button, Label, RichText, Sides, Ui};
+
+/// The selected computer and what it runs for this one, if anything.
+pub(super) fn offered(s: &UiState) -> Option<(&PeerView, &[RemoteCommand])> {
+    let peer = s.selected_peer.and_then(|id| s.peer(id))?;
+    let list = s.remote_commands.get(&peer.peer.id)?;
+    (!list.is_empty()).then_some((peer, list.as_slice()))
+}
+
+/// The part of `offered` that belongs to project `id`: what the other
+/// computer runs in that project, or in its one of the same name where the
+/// two were made apart and no transfer has joined them yet. As a transfer
+/// would, only when the name means one project on each computer.
+pub(super) fn for_project(s: &UiState, id: ProjectId) -> Option<(&PeerView, Vec<&RemoteCommand>)> {
+    let (peer, all) = offered(s)?;
+    let name = &s.project(id)?.name;
+    let named = |c: &&RemoteCommand| same_name(&c.project_name, name);
+    let one_here = s
+        .projects
+        .iter()
+        .filter(|p| same_name(&p.name, name))
+        .count()
+        == 1;
+    let belongs = |c: &&RemoteCommand| {
+        let one_there = all.iter().filter(named).all(|o| o.project == c.project);
+        let new_here = s.project(c.project).is_none();
+        c.project == id || (named(c) && one_here && one_there && new_here)
+    };
+    let list: Vec<&RemoteCommand> = all.iter().filter(belongs).collect();
+    (!list.is_empty()).then_some((peer, list))
+}
+
+impl App {
+    /// One command `peer` runs for this computer. `in_list` says the row
+    /// is in the sheet that lists them all, which a run sheet returns to.
+    pub(super) fn remote_row(
+        &mut self,
+        ui: &mut Ui,
+        s: &UiState,
+        peer: &PeerView,
+        c: &RemoteCommand,
+        in_list: bool,
+    ) {
+        let pal = Palette::of(ui.ctx());
+        let (name, key) = (&peer.peer.name, (peer.peer.id, c.id));
+        let run = s.remote_runs.get(&key);
+        let running = run.is_some_and(|r| r.status == RunStatus::Running);
+        let waiting = run.is_some_and(|r| r.waiting);
+        // The button on the right goes first; the command line gives way.
+        let (start, stop) = Sides::new()
+            .shrink_left()
+            .truncate()
+            .spacing(links::gap(ui))
+            .show(
+                ui,
+                |ui| {
+                    let button = Button::new(format!("▶ {}", c.label));
+                    let r = ui
+                        .add_enabled(peer.online && !running, button)
+                        .on_disabled_hover_text(match (peer.online, waiting) {
+                            (false, _) => format!("{name} is offline."),
+                            (true, true) => format!("It is waiting to start on {name}."),
+                            (true, false) => format!("It is running on {name}."),
+                        });
+                    // The list is of one computer's commands, and says so.
+                    if !in_list {
+                        widgets::badge(ui, &format!("Runs on {name}")).on_hover_text(format!(
+                            "{name} keeps this command and runs it there. It can only be \
+                             changed on {name}."
+                        ));
+                    }
+                    // In full on hover: there is no editor to read it in.
+                    ui.label(mono(&c.line).color(pal.muted()))
+                        .on_hover_text(mono(&c.line));
+                    r.clicked()
+                },
+                |ui| running && widgets::quiet(ui, "Stop", Some(pal.removed)).clicked(),
+            );
+        if !c.description.is_empty() {
+            let text = RichText::new(&c.description).small().color(pal.muted());
+            ui.add(Label::new(text).wrap());
+        }
+        if start {
+            self.request_remote(peer, c, in_list);
+        }
+        if stop {
+            self.act(Action::StopRemote(key.0, key.1));
+        }
+        if let Some(run) = run
+            && !self.view.hidden_remote.contains(&key)
+            && output_panel(ui, key, run, Some(name))
+        {
+            self.view.hidden_remote.insert(key);
+        }
+    }
+
+    /// Runs at once, or asks for the values of its inputs first. Its text
+    /// needs no check here: it runs on the computer whose user wrote it.
+    fn request_remote(&mut self, peer: &PeerView, c: &RemoteCommand, in_list: bool) {
+        if command_inputs::inputs(&c.line).is_empty() {
+            self.run_remote_now(peer.peer.id, c, Vec::new());
+        } else {
+            self.view.sheet = Sheet::RunRemote(remote_sheet::Draft::of(peer.peer.id, c, in_list));
+        }
+    }
+
+    pub(super) fn run_remote_now(
+        &mut self,
+        peer: crate::model::InstanceId,
+        c: &RemoteCommand,
+        inputs: Vec<(String, String)>,
+    ) {
+        self.view.hidden_remote.remove(&(peer, c.id));
+        self.act(Action::RunRemote {
+            peer,
+            project: c.project,
+            command: c.id,
+            inputs,
+        });
+    }
+
+    /// In the session bar: how many commands the selected computer runs
+    /// for this one, which opens the list of them. It gives way when the
+    /// bar has no room; the computer's menu has the list too.
+    pub(super) fn remote_link(&mut self, ui: &mut Ui, s: &UiState) {
+        let Some((peer, list)) = offered(s) else {
+            return;
+        };
+        let pal = Palette::of(ui.ctx());
+        let text = plural(list.len() as u64, "remote command", "remote commands");
+        // The gap before it, its text, and its backdrop past the text.
+        let wide = links::gap(ui)
+            + widgets::text_width(ui, RichText::new(&text))
+            + ui.spacing().button_padding.x;
+        let room = self.view.bar_end_from - ui.cursor().left() - update::wanted(ui, s);
+        if wide > room {
+            return;
+        }
+        links::room(ui);
+        let link = widgets::quiet(ui, &text, Some(pal.route)).on_hover_text(format!(
+            "Commands {} runs for this computer.",
+            peer.peer.name
+        ));
+        if link.clicked() {
+            self.view.sheet = Sheet::RemoteCommands;
+        }
+    }
+}

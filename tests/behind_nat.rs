@@ -30,6 +30,7 @@ fn start_guest(dir: &Path, host_port: u16) -> Option<AppCore> {
         home: Some(dir.join("user")),
         hosts: HostSearch::At(vec![host], Duration::from_millis(200)),
         updates: Updates::Off,
+        control: project_transfer::core::ControlPort::Never,
     };
     let store = Store::open_at(dir.join("home")).unwrap();
     let Ok(core) = AppCore::start_with(store, None, opts) else {

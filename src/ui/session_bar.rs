@@ -1,9 +1,10 @@
-//! The strip across the top: this computer, the selected peer, and the way
-//! to Settings. It is the one place the window uses Route as a fill.
+//! The strip across the top: this computer, the selected peer with what it
+//! runs for this one, and the way to Settings and Help. It is the one
+//! place the window uses Route as a fill.
 
 use super::theme::{Palette, semibold};
 use super::widgets::{self, ago, dot, this_computer};
-use super::{App, Sheet, links, menu, settings};
+use super::{App, Sheet, help, links, menu, remote_rows, settings};
 use crate::core::{Action, PeerView, UiState};
 use crate::transfer::projects::now_ms;
 use egui::{
@@ -47,19 +48,33 @@ impl App {
                     widgets::swap_glyph(ui, pal.route);
                     ui.add_space(14.0);
                     self.peer_picker(ui, s);
+                    self.remote_link(ui, s);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if widgets::icon_button(ui, "?", "Help").clicked() {
+                            self.view.sheet = Sheet::Help(help::Draft::default());
+                        }
                         let cog = widgets::icon_button(ui, "⚙", "Settings");
                         if cog.clicked() {
                             self.view.sheet = Sheet::Settings(settings::Draft::from(&s.me));
                         }
                         // Counts up with every commit, so a screenshot says
                         // which build is running.
-                        widgets::small_muted(ui, VERSION)
+                        let version = widgets::small_muted(ui, VERSION)
                             .on_hover_text("The version of Project Transfer on this computer.");
+                        self.bar_end_from(ui, version.rect.left());
                         self.update_button(ui, s, cog.rect);
                     });
                 });
             });
+    }
+
+    /// Remembers where the bar's right end begins, and draws again when
+    /// that moved: what gives way to it was laid out before it was known.
+    fn bar_end_from(&mut self, ui: &Ui, x: f32) {
+        if (self.view.bar_end_from - x).abs() > 0.5 {
+            self.view.bar_end_from = x;
+            ui.ctx().request_repaint();
+        }
     }
 
     fn my_name(&mut self, ui: &mut Ui, s: &UiState) {
@@ -163,6 +178,13 @@ impl App {
                 }
             }
             ui.separator();
+            // Here too: the bar's own link gives way when it is crowded.
+            if let Some((peer, _)) = remote_rows::offered(s) {
+                let item = format!("Remote commands on {}…", peer.peer.name);
+                if ui.button(item).clicked() {
+                    self.view.sheet = Sheet::RemoteCommands;
+                }
+            }
             if ui.button("Pair another computer…").clicked() {
                 self.view.sheet = Sheet::Computers;
             }

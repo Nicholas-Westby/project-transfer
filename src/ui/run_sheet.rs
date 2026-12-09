@@ -115,7 +115,7 @@ impl App {
 }
 
 /// What the command is for, scrolling past a few lines.
-fn description(ui: &mut Ui, text: &str) {
+pub(super) fn description(ui: &mut Ui, text: &str) {
     let muted = Palette::of(ui.ctx()).muted();
     ScrollArea::vertical()
         .id_salt("description")
@@ -162,7 +162,7 @@ fn text_to_check(ui: &mut Ui, c: &Command) {
 
 /// The command's text in full, scrolling once it is taller than the box
 /// it was written in, so the Run button stays on the window.
-fn script(ui: &mut Ui, line: &str, color: Color32) {
+pub(super) fn script(ui: &mut Ui, line: &str, color: Color32) {
     ScrollArea::vertical()
         .id_salt("script")
         .max_height(SCRIPT_HEIGHT)
@@ -171,7 +171,7 @@ fn script(ui: &mut Ui, line: &str, color: Color32) {
 }
 
 /// One input's box, a few lines high, for text such as release notes.
-fn value_box(ui: &mut Ui, input: &Input, value: &mut String, focus: bool) {
+pub(super) fn value_box(ui: &mut Ui, input: &Input, value: &mut String, focus: bool) {
     ui.add_space(8.0);
     widgets::muted(ui, &input.label);
     let r = ui.add(

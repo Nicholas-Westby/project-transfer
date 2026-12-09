@@ -43,6 +43,7 @@ fn with_shared_commands() -> Arc<FakeBackend> {
                 deleted: false,
                 last_run_hash: None,
                 linked_to: Some(release.id),
+                remote: None,
             });
         }
         s.shared_commands = vec![release, deps];

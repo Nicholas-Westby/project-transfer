@@ -46,6 +46,7 @@ fn link_release(fake: &FakeBackend, n: usize, id: u128) -> Command {
         deleted: false,
         last_run_hash: None,
         linked_to: Some(r.id),
+        remote: None,
     };
     fake.update(|s| s.projects[n].commands.push(c.clone()));
     c

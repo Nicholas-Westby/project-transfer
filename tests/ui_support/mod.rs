@@ -5,6 +5,7 @@
 pub mod batch;
 pub mod drawn;
 pub mod list;
+pub mod remote;
 pub mod seed;
 pub mod shots;
 
@@ -73,6 +74,7 @@ pub fn live(dir: &Path) -> (Arc<AppCore>, Harness<'static, App>) {
         home: Some(dir.join("user")),
         hosts: HostSearch::Off,
         updates: Updates::Off,
+        control: project_transfer::core::ControlPort::Never,
     };
     let core = Arc::new(
         AppCore::start_with(Store::open_at(dir.join("home")).unwrap(), None, opts).unwrap(),

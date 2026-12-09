@@ -1,0 +1,9 @@
+//! The control API: other programs on this computer ask this app, over
+//! HTTP on the loopback address, which commands paired computers run for
+//! it, and to run one and hand back what it printed.
+
+pub mod access;
+pub mod commands;
+pub mod help;
+pub mod http;
+pub mod run;

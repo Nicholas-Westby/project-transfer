@@ -2,13 +2,94 @@
 //! Output goes only to the UI, never to the log.
 
 use super::commands::live_command;
-use super::state::{CommandRun, OutputLine, RunStatus};
+use super::state::{CommandRun, OutputLine, RunStatus, StateHandle};
 use super::{Core, lock};
 use crate::command_inputs;
-use crate::commands::{self, CommandOutput};
-use crate::model::{CommandId, ProjectId};
+use crate::commands::{self, CommandOutput, Running};
+use crate::model::{CommandId, InstanceId, ProjectId};
 use crate::transfer::projects::update_projects;
 use anyhow::{Context, bail};
+use std::collections::HashMap;
+use std::sync::mpsc::Receiver;
+use std::sync::{Arc, Mutex};
+use tokio::sync::Notify;
+use tokio_util::sync::CancellationToken;
+
+/// The commands running here: one run of each at a time, whoever asked.
+#[derive(Clone, Default)]
+pub(super) struct Runs {
+    live: Arc<Mutex<HashMap<CommandId, Live>>>,
+    /// Held from finding a command free to listing its run, so that two
+    /// requests for it never both start it.
+    pub(super) starting: Arc<tokio::sync::Mutex<()>>,
+    /// Notified when a run ends, for the runs waiting their turn.
+    pub(super) ended: Arc<Notify>,
+}
+
+struct Live {
+    run: Arc<Running>,
+    /// The paired computer it runs for, when it isn't this one's user.
+    asker: Option<Asker>,
+}
+
+/// The paired computer a run is for.
+pub(super) struct Asker {
+    pub(super) id: InstanceId,
+    /// Cancelled when this computer stops the run, so that handing its
+    /// output on doesn't wait for a reader that may be gone.
+    pub(super) stopped_here: CancellationToken,
+}
+
+impl Runs {
+    pub(super) fn running(&self, cmd: CommandId) -> bool {
+        lock(&self.live).contains_key(&cmd)
+    }
+
+    pub(super) fn add(&self, cmd: CommandId, run: Running, asker: Option<Asker>) -> Arc<Running> {
+        let run = Arc::new(run);
+        let live = Live {
+            run: run.clone(),
+            asker,
+        };
+        lock(&self.live).insert(cmd, live);
+        run
+    }
+
+    fn remove(&self, cmd: CommandId) {
+        lock(&self.live).remove(&cmd);
+        self.ended.notify_waiters();
+    }
+
+    pub(super) fn stop(&self, cmd: CommandId) {
+        if let Some(l) = lock(&self.live).get(&cmd) {
+            l.stop();
+        }
+    }
+
+    pub(super) fn stop_all(&self) {
+        for (_, l) in lock(&self.live).drain() {
+            l.stop();
+        }
+    }
+
+    /// The commands running for other computers, each with who asked.
+    pub(super) fn asked(&self) -> Vec<(CommandId, InstanceId)> {
+        let live = lock(&self.live);
+        let asked = live
+            .iter()
+            .filter_map(|(cmd, l)| Some((*cmd, l.asker.as_ref()?.id)));
+        asked.collect()
+    }
+}
+
+impl Live {
+    fn stop(&self) {
+        if let Some(asker) = &self.asker {
+            asker.stopped_here.cancel();
+        }
+        self.run.stop();
+    }
+}
 
 impl Core {
     pub(super) async fn run_command(
@@ -18,7 +99,8 @@ impl Core {
         confirmed: Option<String>,
         values: Vec<(String, String)>,
     ) -> anyhow::Result<()> {
-        if lock(&self.runs).contains_key(&cmd) {
+        let _starting = self.runs.starting.clone().lock_owned().await;
+        if self.runs.running(cmd) {
             bail!("That command is already running. Stop it first to run it again.");
         }
         let (command, cwd, project) = {
@@ -68,13 +150,7 @@ impl Core {
         };
         // In place before the first line of output can arrive.
         self.ui.update(|s| {
-            s.command_runs.insert(
-                cmd,
-                CommandRun {
-                    lines: Vec::new(),
-                    status: RunStatus::Running,
-                },
-            );
+            s.command_runs.insert(cmd, CommandRun::started(None));
         });
         let (tx, rx) = std::sync::mpsc::channel();
         let running = match commands::run(&command.line, &cwd, &env, tx) {
@@ -89,7 +165,7 @@ impl Core {
                 bail!(why);
             }
         };
-        lock(&self.runs).insert(cmd, running);
+        self.runs.add(cmd, running, None);
         let hash = commands::command_hash(&command);
         let saved = update_projects(&self.shared, |all| {
             let p = all
@@ -118,11 +194,38 @@ impl Core {
         };
         self.ui
             .info(format!("Running `{}` in `{project}`{with}.", command.label));
-        let (ui, runs, label) = (self.ui.clone(), self.runs.clone(), command.label);
+        let label = command.label;
+        self.follow(
+            cmd,
+            rx,
+            |_| {},
+            move |ui, status| match status {
+                RunStatus::Exited(Some(code)) => {
+                    ui.info(format!("`{label}` finished with exit code {code}."))
+                }
+                RunStatus::Exited(None) => ui.info(format!("`{label}` was stopped.")),
+                RunStatus::Failed(e) => ui.error(format!("`{label}` failed: {e}")),
+                RunStatus::Running => {}
+            },
+        );
+        Ok(())
+    }
+
+    /// Shows what a started command prints until it ends. `each` sees every
+    /// event first, and `ended` says how it went.
+    pub(super) fn follow(
+        &self,
+        cmd: CommandId,
+        rx: Receiver<CommandOutput>,
+        mut each: impl FnMut(&CommandOutput) + Send + 'static,
+        ended: impl FnOnce(&StateHandle, &RunStatus) + Send + 'static,
+    ) {
+        let (ui, runs) = (self.ui.clone(), self.runs.clone());
         std::thread::spawn(move || {
             for out in rx {
+                each(&out);
                 let status = match out {
-                    CommandOutput::Line { stderr, text } => {
+                    CommandOutput::Line { stderr, text, .. } => {
                         ui.update(|s| {
                             if let Some(r) = s.command_runs.get_mut(&cmd) {
                                 r.push(OutputLine { stderr, text });
@@ -133,15 +236,8 @@ impl Core {
                     CommandOutput::Exited(code) => RunStatus::Exited(code),
                     CommandOutput::Failed(e) => RunStatus::Failed(e),
                 };
-                lock(&runs).remove(&cmd);
-                match &status {
-                    RunStatus::Exited(Some(code)) => {
-                        ui.info(format!("`{label}` finished with exit code {code}."))
-                    }
-                    RunStatus::Exited(None) => ui.info(format!("`{label}` was stopped.")),
-                    RunStatus::Failed(e) => ui.error(format!("`{label}` failed: {e}")),
-                    RunStatus::Running => {}
-                }
+                runs.remove(cmd);
+                ended(&ui, &status);
                 ui.update(|s| {
                     if let Some(r) = s.command_runs.get_mut(&cmd) {
                         r.status = status;
@@ -150,12 +246,9 @@ impl Core {
                 break;
             }
         });
-        Ok(())
     }
 
     pub(super) fn stop_command(&self, cmd: CommandId) {
-        if let Some(r) = lock(&self.runs).get(&cmd) {
-            r.stop();
-        }
+        self.runs.stop(cmd);
     }
 }

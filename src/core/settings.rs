@@ -3,7 +3,7 @@
 use super::watch::how_often;
 use super::{Core, lock};
 use crate::ignore_rules::{DEFAULT_IGNORES, IgnoreSpec, Matcher, trim};
-use crate::model::{InstanceSettings, ListWidth, ProjectId, ProjectSort, ThemeChoice};
+use crate::model::{ControlApi, InstanceSettings, ListWidth, ProjectId, ProjectSort, ThemeChoice};
 use crate::transfer::link::Link;
 use anyhow::{Context, bail};
 use std::path::PathBuf;
@@ -108,6 +108,20 @@ impl Core {
             ThemeChoice::Dark => "Switched to the dark theme.",
             ThemeChoice::Light => "Switched to the light theme.",
             ThemeChoice::System => "The theme now follows the system setting.",
+        });
+        Ok(())
+    }
+
+    pub(super) async fn set_control_api(&self, on: bool) -> anyhow::Result<()> {
+        let choice = match on {
+            true => ControlApi::On,
+            false => ControlApi::Off,
+        };
+        self.update_settings(|s| s.control_api = choice).await?;
+        self.apply_control().await;
+        self.ui.info(match on {
+            true => "Other programs on this computer can use the control API again.",
+            false => "Turned the control API off. Other programs can no longer use it.",
         });
         Ok(())
     }

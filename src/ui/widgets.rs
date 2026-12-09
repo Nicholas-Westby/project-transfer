@@ -108,6 +108,13 @@ pub fn error_text(ui: &mut Ui, text: &str) -> Response {
     ui.add(egui::Label::new(RichText::new(text).color(c)).wrap())
 }
 
+/// A small note on something its reader may not expect, wrapped to the
+/// column, in the colour warnings have in the activity list.
+pub fn caution(ui: &mut Ui, text: &str) -> Response {
+    let c = Palette::of(ui.ctx()).changed;
+    ui.add(egui::Label::new(RichText::new(text).small().color(c)).wrap())
+}
+
 /// Placeholder text for an empty field: "e.g. …". egui draws it in the
 /// faint `weak_text_color` the theme sets.
 pub fn hint(text: &str) -> RichText {

@@ -32,6 +32,7 @@ fn linked(s: &SharedCommand) -> Command {
         deleted: false,
         last_run_hash: None,
         linked_to: Some(s.id),
+        remote: None,
     }
 }
 

@@ -11,9 +11,12 @@ mod batch_sheet;
 mod changes;
 mod changes_words;
 pub mod command_editor;
+mod command_fields;
+mod command_output;
 mod commands_view;
 mod computers;
 mod confirmations;
+mod control_api;
 pub mod description;
 pub mod dialogs;
 mod dock_menu;
@@ -21,6 +24,7 @@ mod file_notes;
 mod file_panes;
 mod file_view;
 mod folders;
+pub mod help;
 mod ignore_effect;
 mod ignore_sheet;
 mod ignoring;
@@ -42,7 +46,10 @@ mod project_drag;
 pub mod project_order;
 mod project_view;
 mod projects_list;
+mod remote_box;
 pub mod remote_projects;
+mod remote_rows;
+pub mod remote_sheet;
 pub mod run_sheet;
 pub mod selection;
 mod session_bar;
@@ -201,6 +208,9 @@ impl App {
             Sheet::EditCommand(draft) => self.edit_command_sheet(ui, s, draft),
             Sheet::RunCommand(draft) => self.run_command_sheet(ui, s, draft),
             Sheet::PeerFolder(draft) => self.peer_folder_sheet(ui, s, draft),
+            Sheet::RemoteCommands => self.remote_commands_sheet(ui, s),
+            Sheet::RunRemote(draft) => self.run_remote_sheet(ui, s, draft),
+            Sheet::Help(draft) => self.help_sheet(ui, s, draft),
         }
     }
 

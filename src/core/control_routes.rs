@@ -1,0 +1,230 @@
+//! What the control API answers once a request is read: the help, the
+//! list of what paired computers run for this one, and a run. Who is let
+//! in is `control::access`'s to say, and the server is in `control.rs`.
+
+use super::remote_offers::Silent;
+use super::state::ControlState;
+use super::{Core, RemoteAsk};
+use crate::control::access::Access;
+use crate::control::commands::{Offered, Want, inputs_for, listed, pick};
+use crate::control::help::{Info, instructions};
+use crate::control::http::{Reply, Request};
+use crate::control::run::{
+    Collected, Ended, OUTPUT_ROOM, Reached, RunBody, never_started, result, seconds,
+    unfound_in_time,
+};
+use serde_json::{Value, json};
+use std::time::Instant;
+
+impl Core {
+    pub(super) async fn answer(&self, access: &Access, req: &Request) -> Reply {
+        let help = matches!(req.path.as_str(), "/" | "/v1/help");
+        if let Err(reply) = access.check(req, !help) {
+            if reply.status == 401 && access.worth_telling(Instant::now()) {
+                self.ui
+                    .warn("Turned away a program that called the control API without its token.");
+            }
+            return reply;
+        }
+        // HEAD is GET, answered with the headers alone.
+        let method = match req.method.as_str() {
+            "HEAD" => "GET",
+            other => other,
+        };
+        match (method, req.path.as_str()) {
+            ("GET", "/" | "/v1/help") => self.help_reply(),
+            ("GET", "/v1/commands") => self.list_reply().await,
+            // Without one the body is taken to be empty, and the program
+            // told its run names no command.
+            ("POST", "/v1/run") if req.header("content-length").is_none() => Reply::error(
+                411,
+                "Send the run as JSON in the request's body, with a Content-Length header. \
+                 GET /v1/help shows a run.",
+            ),
+            ("POST", "/v1/run") => self.run_reply(&req.body).await,
+            (_, "/" | "/v1/help" | "/v1/commands") => {
+                Reply::error(405, format!("Use GET for {}.", req.path))
+            }
+            (_, "/v1/run") => Reply::error(405, "Use POST for /v1/run."),
+            _ => Reply::error(
+                404,
+                format!("There is no {}. GET /v1/help says what there is.", req.path),
+            ),
+        }
+    }
+
+    fn help_reply(&self) -> Reply {
+        let s = self.ui.lock();
+        match &s.control {
+            ControlState::On { url, file } => Reply::text(
+                "text/markdown; charset=utf-8",
+                instructions(&Info {
+                    url,
+                    file,
+                    computer: &s.me.name,
+                }),
+            ),
+            _ => Reply::error(503, "The control API is being turned off."),
+        }
+    }
+
+    async fn list_reply(&self) -> Reply {
+        let silent = self.ask_around(false).await;
+        // What a silent computer said earlier may no longer hold.
+        let answered = |o: &&Offered| !silent.iter().any(|s| s.id == o.computer);
+        let known = self.known_offers();
+        let commands: Vec<Value> = known.iter().filter(answered).map(listed).collect();
+        let unreachable: Vec<Value> = silent
+            .iter()
+            .map(|s| json!({ "computer": s.name, "computer_id": s.id, "reason": s.reason }))
+            .collect();
+        Reply::json(
+            200,
+            &json!({ "commands": commands, "unreachable": unreachable }),
+        )
+    }
+
+    async fn run_reply(&self, body: &[u8]) -> Reply {
+        let ask = match RunBody::read(body) {
+            Ok(ask) => ask,
+            Err(reply) => return reply,
+        };
+        // The program's time is for all of it: it may give the call a
+        // time of its own, only a little longer.
+        let started = Instant::now();
+        let by = tokio::time::Instant::now() + ask.timeout;
+        let mut cmd = match tokio::time::timeout_at(by, self.find(&ask.want)).await {
+            Ok(Ok(cmd)) => cmd,
+            Ok(Err(reply)) => return reply,
+            Err(_) => {
+                self.ui.warn(format!(
+                    "A program on this computer asked for `{}`, and its {} ran out before \
+                     the paired computers had all said what they run.",
+                    ask.want.command.trim(),
+                    seconds(ask.timeout)
+                ));
+                return unfound_in_time(&ask.want, ask.timeout);
+            }
+        };
+        let mut out = Collected::with_room(OUTPUT_ROOM);
+        let run = self.run_found(&ask, &mut cmd, &mut out);
+        // Leaving the call hangs up, which stops the command there.
+        let ran = tokio::time::timeout_at(by, run).await;
+        let (label, name) = (&cmd.command.label, &cmd.computer_name);
+        let ended = match ran {
+            Ok(Ok(ended)) => ended,
+            Ok(Err(reply)) => return reply,
+            Err(_) if out.reached != Reached::Started => {
+                self.ui.warn(format!(
+                    "A program on this computer asked {name} for `{label}`, which hadn't \
+                     started when the program's {} ran out.",
+                    seconds(ask.timeout)
+                ));
+                return never_started(&cmd, out.reached, ask.timeout);
+            }
+            Err(_) => Ended::TimedOut,
+        };
+        let ran = format!("A program on this computer ran `{label}` on {name}");
+        match &ended {
+            Ended::Exited(Some(code)) => self.ui.info(format!("{ran}: exit code {code}.")),
+            Ended::Exited(None) => self.ui.info(format!("{ran}: it was stopped there.")),
+            Ended::TimedOut => self.ui.info(format!(
+                "{ran}: stopped after its {} ran out.",
+                seconds(ask.timeout)
+            )),
+            Ended::Lost(why) => self.ui.warn(format!("{ran}, and lost the run: {why}")),
+        }
+        Reply::json(200, &result(&cmd, &out, &ended, started.elapsed()))
+    }
+
+    /// The command a program means, among what paired computers say they
+    /// run for this one.
+    async fn find(&self, want: &Want) -> Result<Offered, Reply> {
+        // One computer answers for an id, or for a name on a computer the
+        // program names, and `run_found` asks it. Asking them all would
+        // make each such run wait for a computer that is switched off.
+        if want.of_one_computer() {
+            match pick(&self.known_offers(), want) {
+                Ok(cmd) => return Ok(cmd.clone()),
+                // Asking again can't say which of several the program means.
+                Err(reply) if reply.status != 404 => return Err(reply),
+                Err(_) => {}
+            }
+        }
+        // A bare name is every computer's to answer for: another may use
+        // it too, and choosing between them is not this computer's to do.
+        let silent = self.ask_around(true).await;
+        // Among all that is known, a silent computer's commands included:
+        // its run must not go to another computer that keeps a command of
+        // the same name.
+        match pick(&self.known_offers(), want) {
+            Ok(cmd) => Ok(cmd.clone()),
+            Err(reply) => Err(not_found(reply, &silent)),
+        }
+    }
+
+    /// Runs `cmd` on its computer for a program. That computer says what
+    /// it runs once more first, a moment before the command starts, and
+    /// `cmd` becomes the command as it is then: one renamed since the
+    /// program read the list is no longer the one it named.
+    async fn run_found(
+        &self,
+        ask: &RunBody,
+        cmd: &mut Offered,
+        out: &mut Collected,
+    ) -> Result<Ended, Reply> {
+        let failed = |cmd: &Offered, e: anyhow::Error| {
+            let (label, name) = (&cmd.command.label, &cmd.computer_name);
+            self.ui.warn(format!(
+                "A program on this computer asked {name} for `{label}`: {e:#}"
+            ));
+            Reply::error(502, format!("{e:#}"))
+        };
+        let reached = self.reach_for_run(cmd.computer).await;
+        let conn = reached.map_err(|e| failed(cmd, e))?;
+        let now = pick(&self.known_offers(), &ask.want)?.clone();
+        if now.computer != cmd.computer {
+            // Only when commands change between two looks at them.
+            return Err(Reply::error(
+                503,
+                format!(
+                    "What `{}` names changed as it was about to run. Ask again.",
+                    ask.want.command.trim()
+                ),
+            ));
+        }
+        *cmd = now;
+        let call = RemoteAsk {
+            peer: cmd.computer,
+            project: cmd.command.project,
+            command: cmd.command.id,
+            inputs: inputs_for(&cmd.command, &ask.inputs)?,
+        };
+        let ran = self.follow_remote(conn, &call, |event| out.told(event));
+        match ran.await {
+            Ok(code) => Ok(Ended::Exited(code)),
+            // It may have done part of its work. Its program gets what it
+            // printed, not word that its computer couldn't be reached,
+            // which reads as nothing having run.
+            Err(e) if out.reached == Reached::Started => Ok(Ended::Lost(format!("{e:#}"))),
+            Err(e) => Err(failed(cmd, e)),
+        }
+    }
+}
+
+/// A command that isn't found may be on a computer that didn't answer.
+fn not_found(reply: Reply, silent: &[Silent]) -> Reply {
+    if reply.status != 404 || silent.is_empty() {
+        return reply;
+    }
+    let names: Vec<&str> = silent.iter().map(|s| s.name.as_str()).collect();
+    let said: Value = serde_json::from_slice(&reply.body).unwrap_or_default();
+    Reply::error(
+        502,
+        format!(
+            "{} These paired computers didn't answer, and may run it: {}.",
+            said["error"].as_str().unwrap_or_default(),
+            names.join(", ")
+        ),
+    )
+}

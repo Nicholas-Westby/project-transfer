@@ -4,6 +4,7 @@ mod batch;
 mod commands;
 mod inputs;
 mod menus;
+mod remote;
 mod update;
 
 use super::{FakeBackend, SIZE, sample_preview, with_pair_prompt};
@@ -218,6 +219,7 @@ pub fn all(dir: &Path) {
     update::all(dir);
     batch::all(dir);
     menus::all(dir);
+    remote::all(dir);
     shot(
         dir,
         "17-confirm-send-everything",

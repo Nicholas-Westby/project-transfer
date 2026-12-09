@@ -1,6 +1,7 @@
 //! How a core starts: where it listens, and where it looks for others.
 
-use crate::address::DEFAULT_PORT;
+use super::ControlPort;
+use crate::address::{CONTROL_PORT, DEFAULT_PORT};
 use crate::update::Updates;
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::path::PathBuf;
@@ -24,6 +25,9 @@ pub struct StartOptions {
     /// Whether and where this copy looks for a newer version of itself.
     /// Tests serve one locally or turn it off.
     pub updates: Updates,
+    /// Where the control API answers other programs on this computer,
+    /// while the settings have it on.
+    pub control: ControlPort,
 }
 
 impl Default for StartOptions {
@@ -35,6 +39,7 @@ impl Default for StartOptions {
             home: crate::transfer::home::real_home(),
             hosts: HostSearch::Usual,
             updates: Updates::for_this_copy(),
+            control: ControlPort::At(CONTROL_PORT),
         }
     }
 }

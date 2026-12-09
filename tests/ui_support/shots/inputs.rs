@@ -26,6 +26,7 @@ fn with_release(trusted: bool) -> Arc<FakeBackend> {
         deleted: false,
         last_run_hash: None,
         linked_to: None,
+        remote: None,
     };
     if trusted {
         c.last_run_hash = Some(command_hash(&c));

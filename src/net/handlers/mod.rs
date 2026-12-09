@@ -8,7 +8,7 @@ use crate::manifest::compose_for;
 use crate::model::{FolderId, Os, Peer, ProjectId};
 use crate::protocol::{FolderScan, Request, Response, write_msg};
 use crate::transfer::baseline;
-use crate::transfer::commands::{exchange_commands, wire_commands};
+use crate::transfer::commands::{exchange_commands, taken_in};
 use crate::transfer::home::resolve;
 use crate::transfer::ignored;
 use crate::transfer::projects::default_path;
@@ -23,6 +23,7 @@ mod details;
 mod peek;
 mod pull;
 mod push;
+pub mod remote_run;
 mod scanned;
 
 pub struct Ctx<'a> {
@@ -100,7 +101,7 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             commands,
             shared,
         } => {
-            let theirs = wire_commands(&commands);
+            let theirs = taken_in(&commands);
             match exchange_commands(ctx.shared, project, &theirs, shared.as_deref()).await {
                 // An asker that sent none can't read them back.
                 Ok((commands, library)) if shared.is_some() => Response::CommandsWithShared {
@@ -132,6 +133,11 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             folder,
             path,
         } => details::set_path(ctx, project, folder, &path).await,
+        Request::RunRemote {
+            project,
+            command,
+            inputs,
+        } => return remote_run::run(ctx, stream, project, command, inputs).await,
         Request::PutFile {
             rel,
             size,

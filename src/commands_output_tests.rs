@@ -1,0 +1,67 @@
+//! How a command's output is handed on: in pieces of bounded length, and
+//! no faster than it is read.
+#![cfg(unix)]
+
+use super::tests::collect;
+use super::*;
+use std::sync::mpsc;
+use std::time::Duration;
+
+fn texts(got: &[CommandOutput]) -> Vec<&str> {
+    got.iter()
+        .filter_map(|o| match o {
+            CommandOutput::Line { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Output without line ends would otherwise be held whole, however long.
+#[test]
+fn a_line_that_never_ends_arrives_in_pieces() {
+    let dir = tempfile::tempdir().unwrap();
+    let (tx, rx) = mpsc::channel();
+    let line = format!(
+        "head -c {} /dev/zero | tr '\\0' x; echo; echo after",
+        MAX_LINE * 2 + 5
+    );
+    run(&line, dir.path(), &[], tx).unwrap();
+    let got = collect(&rx, 20);
+    let lens: Vec<usize> = texts(&got).iter().map(|t| t.len()).collect();
+    assert_eq!(lens, [MAX_LINE, MAX_LINE, 5, 5], "then `after`");
+    assert_eq!(texts(&got).last(), Some(&"after"));
+}
+
+#[test]
+fn a_line_as_long_as_a_piece_leaves_no_empty_line_behind() {
+    let dir = tempfile::tempdir().unwrap();
+    let (tx, rx) = mpsc::channel();
+    let line = format!("head -c {MAX_LINE} /dev/zero | tr '\\0' x; echo; echo; echo after");
+    run(&line, dir.path(), &[], tx).unwrap();
+    let got = collect(&rx, 20);
+    let lens: Vec<usize> = texts(&got).iter().map(|t| t.len()).collect();
+    assert_eq!(
+        lens,
+        [MAX_LINE, 0, 5],
+        "the empty line is the second echo's"
+    );
+}
+
+/// What a remote run rests on: output nobody reads yet stays in the
+/// command, not in this app's memory.
+#[test]
+fn a_command_waits_for_a_reader_that_falls_behind() {
+    let dir = tempfile::tempdir().unwrap();
+    let (tx, rx) = mpsc::sync_channel(4);
+    run("seq 1 200000; touch printed", dir.path(), &[], tx).unwrap();
+    std::thread::sleep(Duration::from_millis(700));
+    assert!(
+        !dir.path().join("printed").exists(),
+        "it printed over a megabyte with nobody reading"
+    );
+    let got = collect(&rx, 30);
+    assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))));
+    assert_eq!(texts(&got).len(), 200_000);
+    assert_eq!(texts(&got).last(), Some(&"200000"));
+    assert!(dir.path().join("printed").exists());
+}

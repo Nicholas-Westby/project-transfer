@@ -137,6 +137,9 @@ impl App {
             );
             let offer = super::pairing::offer_text(name, p.peer.granted);
             widgets::small_muted(ui, offer.trim_start_matches("In return, "));
+            if let Some(caution) = super::remote_box::pusher_caution(s, p) {
+                widgets::caution(ui, &caution);
+            }
         });
         if new != old {
             let revokes = (old.may_push_to_me && !new.may_push_to_me)

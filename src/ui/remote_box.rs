@@ -1,0 +1,190 @@
+//! Remote runs on the computer that keeps the command: the box in a
+//! command's sheet that says which paired computers may run it here, and
+//! the badge on its row that says who that is.
+
+use super::widgets;
+use crate::core::{PeerView, UiState, name_list};
+use crate::model::{Command, InstanceId};
+use crate::remote_commands::{offered, paused, runs_for_others};
+use egui::Ui;
+
+/// Why a sheet lets no computer be ticked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Blocked {
+    No,
+    /// The command follows a shared command.
+    Linked,
+    /// The sheet is about to share it.
+    Sharing,
+}
+
+const WHAT_IT_MEANS: &str = "A ticked computer can run this command on this computer whenever it \
+    or a program on it asks, even if it may not push or pull. It reads what the command prints \
+    and gives the values it asks for. It can't change the command, which stays on this computer \
+    from then on: transfers no longer send it, and they delete the copies other computers have.";
+
+/// Any computer can change a shared command, so one could change what
+/// runs here for another.
+const NOT_SHARED: &str =
+    "Not for a command shared with other projects: any computer can change a shared command.";
+
+/// One box per paired computer, ticked for the ones in `ticked`. `keep`
+/// comes with a command that stays on this computer as it is saved: with
+/// no computer ticked, it is whether the command goes on staying.
+pub(super) fn remote_box(
+    ui: &mut Ui,
+    s: &UiState,
+    ticked: &mut Vec<InstanceId>,
+    keep: Option<&mut bool>,
+    blocked: Blocked,
+) {
+    ui.add_space(10.0);
+    widgets::muted(ui, "Remote runs");
+    if blocked == Blocked::Linked {
+        widgets::small_muted(
+            ui,
+            "A command that follows a shared command can't run for other computers, because \
+             any computer can change a shared command. Unlink it first.",
+        );
+        return;
+    }
+    // One unpaired while the sheet was open is no longer there to tick.
+    ticked.retain(|id| s.peer(*id).is_some());
+    if s.peers.is_empty() {
+        widgets::small_muted(ui, "Pair a computer to let it run this command here.");
+    } else {
+        computer_boxes(ui, s, ticked, blocked);
+    }
+    match keep {
+        // Unticked again later, it stays unless its user says otherwise.
+        Some(keep) if !ticked.is_empty() => *keep = true,
+        Some(keep) => keep_box(ui, keep, blocked == Blocked::No),
+        None => {}
+    }
+}
+
+fn computer_boxes(ui: &mut Ui, s: &UiState, ticked: &mut Vec<InstanceId>, blocked: Blocked) {
+    ui.add_enabled_ui(blocked == Blocked::No, |ui| {
+        for p in &s.peers {
+            let id = p.peer.id;
+            let mut on = ticked.contains(&id);
+            if ui.checkbox(&mut on, &p.peer.name).changed() {
+                ticked.retain(|t| *t != id);
+                if on {
+                    ticked.push(id);
+                }
+            }
+        }
+    });
+    widgets::small_muted(
+        ui,
+        match blocked {
+            Blocked::Sharing => NOT_SHARED,
+            _ => WHAT_IT_MEANS,
+        },
+    );
+    if blocked == Blocked::No
+        && let Some(caution) = push_caution(s, ticked)
+    {
+        widgets::caution(ui, &caution);
+    }
+}
+
+/// For a command that stays here and that no computer runs: whether it
+/// goes on staying. Its text may be here to stay, so sending it out again
+/// is asked for by name, never done for unticking or unpairing a computer.
+fn keep_box(ui: &mut Ui, keep: &mut bool, enabled: bool) {
+    ui.add_space(6.0);
+    ui.add_enabled_ui(enabled, |ui| ui.checkbox(keep, "Keep it on this computer"));
+    match *keep {
+        true => widgets::small_muted(
+            ui,
+            "No computer runs it now. It still stays on this computer: transfers don't send it.",
+        ),
+        false => widgets::caution(
+            ui,
+            "Saved like this, it travels with its project again: the next transfer sends it to \
+             the other computers.",
+        ),
+    };
+}
+
+/// What the ticked computers that may push can do besides run the
+/// command: it is only as fixed as the files it uses, and those they can
+/// change. None when no ticked computer may push.
+fn push_caution(s: &UiState, ticked: &[InstanceId]) -> Option<String> {
+    let may_push = |p: &&PeerView| ticked.contains(&p.peer.id) && p.peer.allows.may_push_to_me;
+    let names: Vec<String> = s.peers.iter().filter(may_push).map(name_of).collect();
+    let (they, their) = match names.len() {
+        0 => return None,
+        1 => ("it", "its"),
+        _ => ("they", "their"),
+    };
+    Some(format!(
+        "{} may push to this computer, so {they} can change this project's files and, through \
+         them, what this command does. To rule that out, turn off {their} pushes under Manage \
+         paired computers.",
+        name_list(&names)
+    ))
+}
+
+fn name_of(p: &PeerView) -> String {
+    p.peer.name.clone()
+}
+
+/// Under a computer in the Computers sheet: that letting it push reaches
+/// the commands it runs here. None when it may not push or runs none.
+pub(super) fn pusher_caution(s: &UiState, p: &PeerView) -> Option<String> {
+    if !p.peer.allows.may_push_to_me {
+        return None;
+    }
+    let (count, those, they) = match offered(&s.projects, p.peer.id).len() {
+        0 => return None,
+        1 => ("1 command".to_string(), "that command uses", "it does"),
+        n => (format!("{n} commands"), "those commands use", "they do"),
+    };
+    Some(format!(
+        "It runs {count} on this computer. Because it may push, it can change the files {those} \
+         and, through them, what {they}."
+    ))
+}
+
+/// Whether the two list the same computers, in any order.
+pub(super) fn same(a: &[InstanceId], b: &[InstanceId]) -> bool {
+    a.len() == b.len() && a.iter().all(|id| b.contains(id))
+}
+
+/// On the row of a command kept here: who it runs for, or that it can't
+/// run for anyone as it stands.
+pub(super) fn kept_badge(ui: &mut Ui, s: &UiState, c: &Command) {
+    let Some(r) = &c.remote else { return };
+    if runs_for_others(c) && paused(c) {
+        widgets::badge(ui, "Remote runs paused").on_hover_text(
+            "Its text changed without being saved here, so other computers can't run it. Open \
+             Edit and save it to let them run it as it is now.",
+        );
+        return;
+    }
+    let names: Vec<String> = r
+        .computers
+        .iter()
+        .filter_map(|id| s.peer(*id))
+        .map(|v| v.peer.name.clone())
+        .collect();
+    let (text, ask) = match names.as_slice() {
+        [] => {
+            widgets::badge(ui, "Stays on this computer").on_hover_text(
+                "No other computer runs this command. It stays on this computer: transfers \
+                 don't send it. Open Edit to change that.",
+            );
+            return;
+        }
+        [one] => (format!("Runs for {one}"), "it asks"),
+        _ => (format!("Runs for {} computers", names.len()), "they ask"),
+    };
+    widgets::badge(ui, &text).on_hover_text(format!(
+        "{} can run this command here whenever {ask}, and read what it prints. It stays on this \
+         computer: transfers don't send it.",
+        name_list(&names)
+    ));
+}

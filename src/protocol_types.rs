@@ -3,7 +3,7 @@
 //! connection.
 
 use crate::manifest::Manifest;
-use crate::model::{Description, FolderId, InstanceId, Os, ProjectId};
+use crate::model::{CommandId, Description, FolderId, InstanceId, Os, ProjectId};
 use serde::{Deserialize, Serialize};
 
 /// A folder as the responder sees it.
@@ -62,6 +62,23 @@ pub struct RemoteFolder {
     /// `path` with `~` for the answering computer's home, for display.
     #[serde(default)]
     pub shown: Option<String>,
+}
+
+/// A command the answering computer runs for the asking one: what the
+/// asking one sees of it. It runs only where it is kept, and only that
+/// computer's user changes it.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct RemoteCommand {
+    pub project: ProjectId,
+    pub project_name: String,
+    pub id: CommandId,
+    pub label: String,
+    /// The text it runs, to read: a run names the command, never a text.
+    pub line: String,
+    #[serde(default)]
+    pub description: String,
+    /// What the answering computer runs, whose shell the text is for.
+    pub os: Os,
 }
 
 /// What travels over a parked connection once the host keeps it. Only the

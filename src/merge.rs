@@ -1,15 +1,19 @@
 //! Merging of a project's command list between two computers.
 
 use crate::model::{Command, CommandId};
+use crate::remote_commands::{from_peer, kept_here};
 use std::collections::HashMap;
 
 /// Union by id; the copy that `replaces` the other wins, and otherwise a tie
-/// keeps the local copy. The run hash is local state, so it always comes
-/// from the local side.
+/// keeps the local copy. What a computer keeps to itself, the run hash and
+/// who may run a command on it, always comes from the local side. A
+/// command kept here for other computers to run is never replaced: only
+/// this computer's user changes what it runs for them.
 pub fn merge_commands(local: &[Command], remote: &[Command]) -> Vec<Command> {
     let mut by_id: HashMap<CommandId, Command> = local.iter().map(|c| (c.id, c.clone())).collect();
     for r in remote {
         match by_id.get_mut(&r.id) {
+            Some(mine) if kept_here(mine) => {}
             Some(mine)
                 if replaces(
                     (r.updated_at_ms, &r.description),
@@ -19,18 +23,12 @@ pub fn merge_commands(local: &[Command], remote: &[Command]) -> Vec<Command> {
                 let hash = mine.last_run_hash.take();
                 *mine = Command {
                     last_run_hash: hash,
-                    ..r.clone()
+                    ..from_peer(r)
                 };
             }
             Some(_) => {}
             None => {
-                by_id.insert(
-                    r.id,
-                    Command {
-                        last_run_hash: None,
-                        ..r.clone()
-                    },
-                );
+                by_id.insert(r.id, from_peer(r));
             }
         }
     }
@@ -67,6 +65,7 @@ mod tests {
             deleted: false,
             last_run_hash: None,
             linked_to: None,
+            remote: None,
         }
     }
 
@@ -135,6 +134,41 @@ mod tests {
         for (mine, theirs) in [(&dropped, &kept), (&kept, &dropped)] {
             let m = merge_shared(std::slice::from_ref(mine), std::slice::from_ref(theirs));
             assert_eq!(m[0].description, "Tags a release");
+        }
+    }
+
+    /// Kept here for another computer to run, with the stamp of an edit
+    /// made at `at`.
+    fn kept(id: Uuid, label: &str, at: i64) -> Command {
+        let mut c = cmd(id, label, at);
+        crate::remote_commands::allow(&mut c, &[Uuid::from_u128(7)], at);
+        c
+    }
+
+    #[test]
+    fn a_command_kept_here_is_never_replaced_by_another_computers_copy() {
+        let id = Uuid::new_v4();
+        let mine = kept(id, "token", 5);
+        // However new the other computer says its copy or its deletion is.
+        let mut gone = cmd(id, "token", 9_000);
+        gone.deleted = true;
+        for theirs in [cmd(id, "run anything", 9_000), gone] {
+            let m = merge_commands(std::slice::from_ref(&mine), &[theirs]);
+            assert_eq!(m, std::slice::from_ref(&mine));
+        }
+    }
+
+    #[test]
+    fn another_computers_copy_never_says_who_may_run_it_here() {
+        let (known, new) = (Uuid::new_v4(), Uuid::new_v4());
+        let m = merge_commands(
+            &[cmd(known, "build", 1)],
+            &[kept(known, "anything", 2), kept(new, "more", 2)],
+        );
+        assert_eq!(m.len(), 2);
+        for c in m {
+            assert_eq!(c.remote, None, "{}", c.label);
+            assert!(!c.deleted, "{}", c.label);
         }
     }
 

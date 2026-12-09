@@ -6,6 +6,10 @@ use std::net::{IpAddr, SocketAddr};
 /// address" assumes when no port is given.
 pub const DEFAULT_PORT: u16 = 47820;
 
+/// The port the control API answers on, on the loopback address, unless
+/// it is taken.
+pub const CONTROL_PORT: u16 = 47821;
+
 pub const NOT_LOCAL: &str = "That address isn't on your local network. Project Transfer only \
                              connects to computers on the same network.";
 

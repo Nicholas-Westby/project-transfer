@@ -167,6 +167,23 @@ fn button_width(ui: &Ui, text: &str) -> f32 {
     galley.size().x + 2.0 * ui.spacing().button_padding.x
 }
 
+/// The room the top bar's update button takes at its fullest, with what
+/// it keeps clear, so that nothing else in the bar squeezes it.
+pub(super) fn wanted(ui: &Ui, s: &UiState) -> f32 {
+    let wide = match &s.update {
+        UpdateState::Available(v) | UpdateState::Failed { version: v, .. } => {
+            button_width(ui, &format!("Update to v{v}"))
+        }
+        UpdateState::Updating { version, .. } => {
+            let text = format!("Updating to v{version}…");
+            small_width(ui, &text) + ui.spacing().item_spacing.x + SPINNER
+        }
+        UpdateState::Installed(v) => small_width(ui, &format!("Reopen to use v{v}")),
+        _ => return CLEAR,
+    };
+    wide + SPACE + CLEAR + ui.spacing().item_spacing.x
+}
+
 /// How wide `widgets::small_muted` draws `text`.
 fn small_width(ui: &Ui, text: &str) -> f32 {
     let text = WidgetText::from(RichText::new(text).small());

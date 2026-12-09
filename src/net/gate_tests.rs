@@ -60,6 +60,14 @@ fn all_requests() -> Vec<(Request, Need)> {
         (R::Park, Need::Nothing),
         (R::Status, Need::Paired),
         (R::Relay { to: u() }, Need::Paired),
+        (
+            R::RunRemote {
+                project: u(),
+                command: u(),
+                inputs: vec![],
+            },
+            Need::Paired,
+        ),
         (R::ProjectInfo { project: u() }, Need::PullOrPush),
         (
             R::Manifest {

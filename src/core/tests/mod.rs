@@ -1,8 +1,10 @@
 use super::*;
+use crate::store::Store;
 use crate::update::Updates;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::Path;
 
+mod control;
 mod described;
 mod found;
 mod general;
@@ -10,9 +12,11 @@ mod ignore;
 mod inputs;
 mod last_started;
 mod listed;
+mod offers;
 mod paired;
 mod projects;
 mod reach;
+mod remote;
 mod shared;
 mod sync;
 mod update;
@@ -31,6 +35,7 @@ pub(super) fn opts(dir: &Path) -> StartOptions {
         home: Some(dir.join("user")),
         hosts: HostSearch::Off,
         updates: Updates::Off,
+        control: ControlPort::Never,
     }
 }
 

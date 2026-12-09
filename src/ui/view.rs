@@ -2,11 +2,12 @@
 //! that is open, drafts, the selection, and work under way such as a drag.
 
 use super::{
-    Confirm, add_command, command_editor, description, dock_menu, ignore_sheet, list_edge,
-    list_width, peer_folder, project_drag, project_order, run_sheet, selection, settings,
+    Confirm, add_command, command_editor, description, dock_menu, help, ignore_sheet, list_edge,
+    list_width, peer_folder, project_drag, project_order, remote_sheet, run_sheet, selection,
+    settings,
 };
 use crate::discovery::Discovered;
-use crate::model::{CommandId, Permissions, ProjectId, ThemeChoice};
+use crate::model::{CommandId, InstanceId, Permissions, ProjectId, ThemeChoice};
 use crate::transfer::TransferRequest;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -31,6 +32,10 @@ pub enum Sheet {
     EditCommand(command_editor::Draft),
     RunCommand(run_sheet::Draft),
     PeerFolder(peer_folder::PeerFolderDraft),
+    /// Everything the selected computer runs for this one.
+    RemoteCommands,
+    RunRemote(remote_sheet::Draft),
+    Help(help::Draft),
 }
 
 /// What only the window remembers: selection, open sheets, drafts.
@@ -47,6 +52,9 @@ pub struct View {
     pub activity_open: bool,
     pub address: String,
     pub hidden_output: HashSet<CommandId>,
+    /// The same for runs on another computer, which may keep a command
+    /// with the id of one here.
+    pub hidden_remote: HashSet<(InstanceId, CommandId)>,
     /// The request behind the current transfer, for the running sheet's
     /// wording after the preview is gone.
     pub last_request: Option<TransferRequest>,
@@ -81,4 +89,7 @@ pub struct View {
     /// The list's width last frame, where a list made resizable starts.
     pub(super) list_shown: f32,
     pub(super) applied_theme: Option<ThemeChoice>,
+    /// Where the top bar's right end began last frame: the version,
+    /// Settings and Help. What the bar adds on the left stops short of it.
+    pub(super) bar_end_from: f32,
 }

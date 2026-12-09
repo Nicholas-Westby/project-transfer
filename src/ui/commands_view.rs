@@ -1,12 +1,16 @@
 //! A project's commands: run, stop, read the output, add, edit, unlink,
-//! delete.
+//! delete. Under them come the ones the selected computer runs for this
+//! one (`remote_rows`).
 
-use super::theme::{CONTROL_RADIUS, Palette};
+use super::command_output::output_panel;
+use super::theme::Palette;
 use super::widgets::{self, mono};
-use super::{App, Confirm, Sheet, add_command, command_editor, links, run_sheet};
-use crate::core::{Action, CommandRun, RunStatus, UiState};
+use super::{
+    App, Confirm, Sheet, add_command, command_editor, links, remote_box, remote_rows, run_sheet,
+};
+use crate::core::{Action, RunStatus, UiState};
 use crate::model::{Command, CommandId, Os, Project, ProjectId};
-use egui::{Align, Frame, Label, Layout, Margin, RichText, ScrollArea, Sides, Ui};
+use egui::{Align, Label, Layout, RichText, Sides, Ui};
 
 impl App {
     pub(super) fn commands_section(&mut self, ui: &mut Ui, s: &UiState, p: &Project) {
@@ -19,7 +23,8 @@ impl App {
             });
         });
         let live: Vec<&Command> = p.commands.iter().filter(|c| !c.deleted).collect();
-        if live.is_empty() {
+        let remote = remote_rows::for_project(s, p.id);
+        if live.is_empty() && remote.is_none() {
             widgets::muted(
                 ui,
                 "Save a command you run often, such as installing packages. It runs in the \
@@ -31,6 +36,12 @@ impl App {
         for c in live {
             self.command_row(ui, s, p, c);
             ui.add_space(6.0);
+        }
+        if let Some((peer, list)) = remote {
+            for c in list {
+                self.remote_row(ui, s, peer, c, false);
+                ui.add_space(6.0);
+            }
         }
     }
 
@@ -54,6 +65,7 @@ impl App {
                          it.",
                     );
                     }
+                    remote_box::kept_badge(ui, s, c);
                     let note = (c.created_on != Os::current()).then(|| {
                         let text = format!("Made on {}", os_name(c.created_on));
                         RichText::new(text).small().color(pal.muted())
@@ -100,8 +112,9 @@ impl App {
         }
         if let Some(run) = run
             && !self.view.hidden_output.contains(&c.id)
+            && output_panel(ui, c.id, run, None)
         {
-            self.output_panel(ui, c.id, run);
+            self.view.hidden_output.insert(c.id);
         }
     }
 
@@ -127,60 +140,8 @@ impl App {
         self.view.hidden_output.remove(&id);
         self.act(Action::RunCommand(project, id, shown, values));
     }
-
-    fn output_panel(&mut self, ui: &mut Ui, id: CommandId, run: &CommandRun) {
-        let pal = Palette::of(ui.ctx());
-        Frame::new()
-            .fill(pal.ground)
-            .corner_radius(CONTROL_RADIUS)
-            .inner_margin(Margin::symmetric(12, 10))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ScrollArea::vertical()
-                    .id_salt(("output", id))
-                    .max_height(120.0)
-                    .stick_to_bottom(true)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        for line in &run.lines {
-                            let color = if line.stderr { pal.changed } else { pal.ink };
-                            ui.label(mono(&line.text).color(color));
-                        }
-                    });
-                ui.add_space(4.0);
-                let (text, color) = match &run.status {
-                    RunStatus::Running => ("Running…".to_string(), pal.muted()),
-                    RunStatus::Exited(Some(0)) => ("Finished with exit code 0".into(), pal.added),
-                    RunStatus::Exited(Some(n)) => {
-                        (format!("Finished with exit code {n}"), pal.removed)
-                    }
-                    RunStatus::Exited(None) => ("Stopped".into(), pal.muted()),
-                    RunStatus::Failed(e) => (e.clone(), pal.removed),
-                };
-                // A long failure wraps beside the button rather than past it.
-                let (_, hide) = Sides::new()
-                    .shrink_left()
-                    .wrap()
-                    .spacing(links::gap(ui))
-                    .show(
-                        ui,
-                        |ui| ui.label(RichText::new(text).small().color(color)),
-                        |ui| {
-                            run.status != RunStatus::Running
-                                && widgets::quiet(ui, "Hide output", None).clicked()
-                        },
-                    );
-                if hide {
-                    self.view.hidden_output.insert(id);
-                }
-            });
-    }
 }
 
 pub fn os_name(os: Os) -> &'static str {
-    match os {
-        Os::MacOs => "macOS",
-        Os::Windows => "Windows",
-        Os::Linux => "Linux",
-    }
+    os.name()
 }

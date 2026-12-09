@@ -79,6 +79,8 @@ fn output_keeps_only_the_newest_lines() {
     let mut run = CommandRun {
         lines: Vec::new(),
         status: RunStatus::Running,
+        asked_by: None,
+        waiting: false,
     };
     for i in 0..OUTPUT_CAP + 5 {
         run.push(OutputLine {

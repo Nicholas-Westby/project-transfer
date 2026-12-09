@@ -3,7 +3,7 @@
 
 pub mod batch;
 
-use project_transfer::core::{Action, AppCore, HostSearch, StartOptions, UiState};
+use project_transfer::core::{Action, AppCore, ControlPort, HostSearch, StartOptions, UiState};
 use project_transfer::model::Permissions;
 use project_transfer::store::Store;
 use project_transfer::update::Updates;
@@ -22,6 +22,15 @@ pub const NONE: Permissions = Permissions {
 };
 
 pub fn start(dir: &Path) -> AppCore {
+    start_with(dir, ControlPort::Never)
+}
+
+/// Like `start`, answering other programs on any free port.
+pub fn start_with_api(dir: &Path) -> AppCore {
+    start_with(dir, ControlPort::At(0))
+}
+
+fn start_with(dir: &Path, control: ControlPort) -> AppCore {
     let opts = StartOptions {
         discovery: false,
         bind_ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
@@ -31,6 +40,7 @@ pub fn start(dir: &Path) -> AppCore {
         home: Some(dir.join("user")),
         hosts: HostSearch::Off,
         updates: Updates::Off,
+        control,
     };
     let core = AppCore::start_with(Store::open_at(dir.join("home")).unwrap(), None, opts).unwrap();
     core.act(Action::SetProjectsFolder(dir.join("Dev")));
@@ -59,7 +69,11 @@ pub fn start_pairing(da: &Path, db: &Path) -> (AppCore, AppCore) {
 
 /// Like `start_pairing`, with A letting B do only what `offered` allows.
 pub fn start_pairing_offering(da: &Path, db: &Path, offered: Permissions) -> (AppCore, AppCore) {
-    let (a, b) = (start(da), start(db));
+    pairing_between(start(da), start(db), offered)
+}
+
+/// Like `start_pairing_offering`, between cores already started.
+pub fn pairing_between(a: AppCore, b: AppCore, offered: Permissions) -> (AppCore, AppCore) {
     let b_id = b.state().me.id;
     a.act(Action::AddByAddress(format!("127.0.0.1:{}", b.port())));
     wait(&a, "B to be found", |s| {

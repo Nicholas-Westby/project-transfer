@@ -12,7 +12,7 @@ pub type CommandId = uuid::Uuid;
 pub type SharedCommandId = uuid::Uuid;
 
 mod settings;
-pub use settings::{InstanceSettings, ListWidth, ProjectSort, ThemeChoice, Watch};
+pub use settings::{ControlApi, InstanceSettings, ListWidth, ProjectSort, ThemeChoice, Watch};
 
 /// What a transfer button does: push, pull, or sync, which does one of the
 /// two.
@@ -89,6 +89,15 @@ impl Os {
     pub fn ignores_case(self) -> bool {
         self != Os::Linux
     }
+
+    /// As people write it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Os::MacOs => "macOS",
+            Os::Windows => "Windows",
+            Os::Linux => "Linux",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -111,6 +120,22 @@ pub struct Command {
     /// unknown, such as on an older version.
     #[serde(default)]
     pub linked_to: Option<SharedCommandId>,
+    /// Local only: set while this computer runs the command for others
+    /// (`remote_commands`). It then stays on this computer, and nothing
+    /// another computer sends ever sets or changes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote: Option<RemoteRuns>,
+}
+
+/// Who may run a command on this computer without asking its user, and
+/// the text they may run.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RemoteRuns {
+    /// The paired computers this computer's user ticked.
+    pub computers: Vec<InstanceId>,
+    /// `commands::command_hash` of the text that user allowed. Text that
+    /// changed any other way than by their own edit is run for no one.
+    pub allowed_hash: String,
 }
 
 /// A command any project can add, linked so it follows every edit, or as a

@@ -127,6 +127,7 @@ fn wire_forms_drop_local_state() {
         deleted: false,
         last_run_hash: Some("h".into()),
         linked_to: None,
+        remote: None,
     }];
     let w = wire_project(&p);
     assert_eq!(w.folders[0].local_path, None);

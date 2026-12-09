@@ -1,0 +1,191 @@
+//! Remote commands: a command this computer runs for the paired computers
+//! its user ticked. Those computers see it, run it here and read what it
+//! prints, whatever they may push or pull; they never change it. To keep
+//! it so, the command stays on this computer: it goes to other computers
+//! as a deletion, and nothing they send replaces it or says who may run
+//! what. What may run is the text this computer's user allowed, by its hash.
+//!
+//! The text is all that is fixed. A computer that may push changes the
+//! files a command reads or runs, so the window says what ticking such a
+//! computer means (`ui/remote_box.rs`), and none can move the folder a
+//! command runs in (`net/handlers/details.rs`).
+
+use crate::commands::command_hash;
+use crate::model::{Command, CommandId, InstanceId, Os, Project, ProjectId, RemoteRuns};
+use crate::protocol::RemoteCommand;
+use crate::shared_commands::stamp_after;
+
+/// The longest value taken for one input. Values become environment
+/// variables, which every system limits in size.
+pub const MAX_INPUT_BYTES: usize = 16 * 1024;
+
+/// Whether `c` stays on this computer rather than travel with its project:
+/// it runs for other computers, or did and wasn't let travel since.
+pub fn kept_here(c: &Command) -> bool {
+    c.remote.is_some()
+}
+
+/// Whether `c` is some paired computer's to run here, paused or not.
+pub fn runs_for_others(c: &Command) -> bool {
+    !c.deleted && c.remote.as_ref().is_some_and(|r| !r.computers.is_empty())
+}
+
+/// Whether `computer` may run `c` here.
+pub fn allowed(c: &Command, computer: InstanceId) -> bool {
+    !paused(c) && ticked(c, computer)
+}
+
+/// Whether this computer's user lets `computer` run `c`, be it paused
+/// for now or not. A run under way goes on only while this holds.
+pub fn ticked(c: &Command, computer: InstanceId) -> bool {
+    !c.deleted
+        && c.remote
+            .as_ref()
+            .is_some_and(|r| r.computers.contains(&computer))
+}
+
+/// Whether `c` is set to run for others but can't: its text changed some
+/// other way than by this computer's user saving it, or it follows a
+/// shared command, whose text any computer can change.
+pub fn paused(c: &Command) -> bool {
+    c.remote
+        .as_ref()
+        .is_some_and(|r| r.allowed_hash != command_hash(c) || c.linked_to.is_some())
+}
+
+/// What `computer` may run here, in the order of the projects.
+pub fn offered(projects: &[Project], computer: InstanceId) -> Vec<RemoteCommand> {
+    let mut list = Vec::new();
+    for p in projects {
+        for c in p.commands.iter().filter(|c| allowed(c, computer)) {
+            list.push(RemoteCommand {
+                project: p.id,
+                project_name: p.name.clone(),
+                id: c.id,
+                label: c.label.clone(),
+                line: c.line.clone(),
+                description: c.description.clone(),
+                os: Os::current(),
+            });
+        }
+    }
+    list
+}
+
+/// The command `computer` asks for, if it is one it may run here. Whoever
+/// asks, a run goes through this, at the moment it starts.
+pub fn to_run(
+    projects: &[Project],
+    project: ProjectId,
+    command: CommandId,
+    computer: InstanceId,
+) -> Option<(&Project, &Command)> {
+    let p = projects.iter().find(|p| p.id == project)?;
+    let c = p.commands.iter().find(|c| c.id == command)?;
+    allowed(c, computer).then_some((p, c))
+}
+
+/// This computer's user changed `c`'s text: that text is what the
+/// computers they ticked run from now on.
+pub fn edited_here(c: &mut Command) {
+    let hash = command_hash(c);
+    if let Some(r) = &mut c.remote {
+        r.allowed_hash = hash;
+    }
+}
+
+/// Lets `computers`, and no others, run `c` here with the text it has now.
+/// From the first of them on it stays on this computer, and still does
+/// once none is left: its text may be there to stay, so only `let_travel`
+/// sends it out again. Starting to keep it is stamped as an edit: its
+/// deletion has to win over the copies other computers hold.
+pub fn allow(c: &mut Command, computers: &[InstanceId], now_ms: i64) {
+    let mut ticked: Vec<InstanceId> = Vec::new();
+    for id in computers {
+        if !ticked.contains(id) {
+            ticked.push(*id);
+        }
+    }
+    let was_kept = kept_here(c);
+    if ticked.is_empty() && !was_kept {
+        return;
+    }
+    c.remote = Some(RemoteRuns {
+        computers: ticked,
+        allowed_hash: command_hash(c),
+    });
+    if !was_kept {
+        c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms);
+    }
+}
+
+/// Lets `c` travel with its project again, for no computer to run here.
+/// Stamped as an edit, so that it wins over its deletion elsewhere.
+pub fn let_travel(c: &mut Command, now_ms: i64) {
+    if c.remote.take().is_some() {
+        c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms);
+    }
+}
+
+/// Takes `computer` off every command, as when it is unpaired, and says
+/// whether any had it. Paired again, it starts with nothing to run. The
+/// commands stay on this computer: unpairing one sends no text to another.
+pub fn forget(projects: &mut [Project], computer: InstanceId) -> bool {
+    let mut changed = false;
+    for c in projects.iter_mut().flat_map(|p| p.commands.iter_mut()) {
+        let Some(r) = &mut c.remote else { continue };
+        let before = r.computers.len();
+        r.computers.retain(|id| *id != computer);
+        changed |= r.computers.len() != before;
+    }
+    changed
+}
+
+/// This computer's user deleted `c`. A deletion goes to the other
+/// computers with the command's text, and one kept here has text they
+/// were never sent, so none of it is left to send.
+pub fn deleted_here(c: &mut Command) {
+    if kept_here(c) {
+        c.label.clear();
+        c.line.clear();
+        c.description.clear();
+    }
+    c.deleted = true;
+    c.remote = None;
+}
+
+/// `c` as other computers get it: without what only this computer keeps,
+/// and one kept here as a deletion with nothing of its text.
+pub fn as_sent(c: &Command) -> Command {
+    let plain = Command {
+        last_run_hash: None,
+        remote: None,
+        ..c.clone()
+    };
+    if !kept_here(c) {
+        return plain;
+    }
+    Command {
+        label: String::new(),
+        line: String::new(),
+        description: String::new(),
+        linked_to: None,
+        deleted: true,
+        ..plain
+    }
+}
+
+/// `c` as taken in from another computer: what a computer keeps to itself
+/// about its own copy means nothing here, and above all gives no one the
+/// right to run anything on this computer.
+pub fn from_peer(c: &Command) -> Command {
+    Command {
+        last_run_hash: None,
+        remote: None,
+        ..c.clone()
+    }
+}
+
+#[cfg(test)]
+#[path = "remote_commands_tests.rs"]
+mod tests;

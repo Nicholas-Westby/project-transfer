@@ -214,6 +214,7 @@ fn an_edit_wins_over_a_version_stamped_ahead_of_this_clock() {
         deleted: false,
         last_run_hash: None,
         linked_to: None,
+        remote: None,
     };
     let p = Project {
         id: uuid::Uuid::new_v4(),
@@ -252,6 +253,7 @@ fn garden_with_releases(dir: &Path, links: &[uuid::Uuid]) -> AppCore {
         deleted: false,
         last_run_hash: None,
         linked_to: Some(*link),
+        remote: None,
     };
     let p = Project {
         id: uuid::Uuid::new_v4(),

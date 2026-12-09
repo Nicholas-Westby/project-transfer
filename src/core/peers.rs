@@ -3,6 +3,8 @@
 use super::Core;
 use super::state::PeerView;
 use crate::model::{InstanceId, Peer, Permissions};
+use crate::remote_commands;
+use crate::transfer::commands::update_commands;
 use anyhow::{Context, anyhow};
 
 pub(super) fn offline_view(p: &Peer) -> PeerView {
@@ -80,20 +82,39 @@ impl Core {
     }
 
     pub(super) async fn unpair(&self, id: InstanceId) -> anyhow::Result<()> {
+        // Paired again, it starts with nothing to run here. Saved before
+        // the computer goes: were it gone and this not saved, the day it
+        // is paired again it would run what it ran before.
+        let forgot =
+            update_commands(&self.shared, |all, _| Ok(remote_commands::forget(all, id))).await?;
         let name = self
             .update_peers(|all| {
                 let at = all.iter().position(|p| p.id == id).ok_or(NOT_PAIRED)?;
                 Ok(all.remove(at).name)
             })
             .await?;
-        // What it listed could only be reached through it.
-        self.ui
-            .update(|s| s.discovered.retain(|d| d.via != Some(id)));
+        // What it listed could only be reached through it, and nothing
+        // is left to show what it ran for this computer.
+        self.ui.update(|s| {
+            s.discovered.retain(|d| d.via != Some(id));
+            s.remote_commands.remove(&id);
+            s.remote_runs.retain(|(peer, _), _| *peer != id);
+        });
+        self.remote_calls.unpaired.notify_waiters();
+        if forgot {
+            self.sync_projects().await;
+        }
+        self.stop_runs_taken_back().await;
         if self.shared.settings.read().await.last_peer == Some(id) {
             self.update_settings(|s| s.last_peer = None).await?;
         }
-        self.ui
-            .info(format!("Unpaired {name}. Pair again to transfer with it."));
+        let kept = match forgot {
+            true => " What it ran here stays on this computer.",
+            false => "",
+        };
+        self.ui.info(format!(
+            "Unpaired {name}. Pair again to transfer with it.{kept}"
+        ));
         Ok(())
     }
 

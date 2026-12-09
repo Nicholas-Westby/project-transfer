@@ -1,0 +1,142 @@
+//! Help, and the control API's part of Settings: the instructions for an
+//! assistant are there to copy, and the API can be turned off.
+
+mod ui_support;
+
+use egui::accesskit::{Role, Toggled};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use project_transfer::control::help::{Info, instructions};
+use project_transfer::core::{Action, ControlState};
+use project_transfer::model::ControlApi;
+use project_transfer::ui::{App, Backend};
+use std::sync::Arc;
+use ui_support::{FakeBackend, ui_harness};
+
+const BOX: &str = "Let programs on this computer use the control API";
+
+fn open_help(h: &mut Harness<'static, App>) {
+    h.get_by_role_and_label(Role::Button, "Help").click();
+    h.run();
+}
+
+/// The seed with the control API turned off in Settings.
+fn turned_off() -> Arc<FakeBackend> {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| {
+        s.me.control_api = ControlApi::Off;
+        s.control = ControlState::Off;
+    });
+    fake
+}
+
+/// What the app put on the clipboard in the frames after a click.
+fn copied(h: &mut Harness<'static, App>) -> Option<String> {
+    for _ in 0..6 {
+        h.step();
+        for c in &h.output().platform_output.commands {
+            if let egui::OutputCommand::CopyText(text) = c {
+                return Some(text.clone());
+            }
+        }
+    }
+    None
+}
+
+#[test]
+fn help_has_the_control_api_instructions_to_copy_for_an_assistant() {
+    let fake = FakeBackend::seeded();
+    let mut h = ui_harness(fake.clone());
+    open_help(&mut h);
+    h.get_by_label("Control API");
+    h.get_by_label_contains("The control API is on at");
+    let s = fake.snapshot();
+    let ControlState::On { url, file } = &s.control else {
+        panic!("the seed has the API on");
+    };
+    let text = instructions(&Info {
+        url,
+        file,
+        computer: &s.me.name,
+    });
+    // Shown to read, and the same text to copy.
+    h.get_by_label_contains("# Project Transfer control API");
+    assert!(h.query_by_label("Copied.").is_none());
+    h.get_by_role_and_label(Role::Button, "Copy instructions")
+        .click();
+    assert_eq!(copied(&mut h).as_deref(), Some(text.as_str()));
+    h.run();
+    h.get_by_label("Copied.");
+    h.get_by_role_and_label(Role::Button, "Close").click();
+    h.run();
+    assert!(h.query_by_label("Control API").is_none());
+    assert_eq!(fake.actions(), vec![]);
+}
+
+#[test]
+fn help_says_when_the_control_api_is_off_and_leads_to_the_setting() {
+    let mut h = ui_harness(turned_off());
+    open_help(&mut h);
+    h.get_by_label_contains("The control API is off");
+    assert!(
+        h.query_by_role_and_label(Role::Button, "Copy instructions")
+            .is_none()
+    );
+    h.get_by_role_and_label(Role::Button, "Open Settings")
+        .click();
+    h.run();
+    // Settings is long and this is its last part: it opens scrolled to it,
+    // far enough that the box can be clicked.
+    let on = h.get_by_role_and_label(Role::CheckBox, BOX);
+    assert_eq!(on.accesskit_node().toggled(), Some(Toggled::False));
+    on.click();
+    h.run();
+    let on = h.get_by_role_and_label(Role::CheckBox, BOX);
+    assert_eq!(on.accesskit_node().toggled(), Some(Toggled::True));
+}
+
+#[test]
+fn help_says_why_the_control_api_could_not_start() {
+    let fake = FakeBackend::seeded();
+    let why = "The control API could not start: no port was free. Turn it off and on again \
+               in Settings to try once more.";
+    fake.update(|s| s.control = ControlState::Failed(why.into()));
+    let mut h = ui_harness(fake);
+    open_help(&mut h);
+    h.get_by_label(why);
+}
+
+#[test]
+fn settings_turn_the_control_api_off_and_on() {
+    let fake = FakeBackend::seeded();
+    let mut h = ui_harness(fake.clone());
+    h.get_by_role_and_label(Role::Button, "Settings").click();
+    h.run();
+    let on = h.get_by_role_and_label(Role::CheckBox, BOX);
+    assert_eq!(on.accesskit_node().toggled(), Some(Toggled::True));
+    // Where it answers and the file with its token, for a person to find.
+    h.get_by_label_contains("http://127.0.0.1:47821");
+    h.get_by_label_contains("control-api.json");
+    // Settings' last part, out of sight until scrolled to: not a click by
+    // position.
+    on.click_accesskit();
+    h.run();
+    h.get_by_role_and_label(Role::Button, "Save settings")
+        .click();
+    h.run();
+    assert_eq!(fake.actions(), vec![Action::SetControlApi(false)]);
+}
+
+#[test]
+fn saving_settings_untouched_leaves_the_control_api_alone() {
+    let fake = turned_off();
+    let mut h = ui_harness(fake.clone());
+    h.get_by_role_and_label(Role::Button, "Settings").click();
+    h.run();
+    let off = h.get_by_role_and_label(Role::CheckBox, BOX);
+    assert_eq!(off.accesskit_node().toggled(), Some(Toggled::False));
+    h.get_by_role_and_label(Role::Button, "Save settings")
+        .click();
+    h.run();
+    assert_eq!(fake.actions(), vec![]);
+}

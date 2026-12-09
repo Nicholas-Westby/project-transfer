@@ -51,6 +51,19 @@ pub struct InstanceSettings {
     /// How wide the project list is on this computer.
     #[serde(default, deserialize_with = "forgiving")]
     pub list_width: ListWidth,
+    /// Whether other programs on this computer can use the control API.
+    #[serde(default, deserialize_with = "forgiving")]
+    pub control_api: ControlApi,
+}
+
+/// The control API lets a program on this computer run the commands
+/// paired computers keep for it (`control`). On unless turned off: it
+/// answers only this computer, and only a program holding the token.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum ControlApi {
+    #[default]
+    On,
+    Off,
 }
 
 /// How wide the project list is. Whatever is chosen, the window keeps room

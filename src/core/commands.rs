@@ -7,7 +7,10 @@ use super::Core;
 use super::library::{edit_shared, live_shared};
 use super::projects::{Edit, project, required};
 use crate::command_text::CommandText;
-use crate::model::{Command, CommandId, Os, Project, ProjectId, SharedCommand, SharedCommandId};
+use crate::model::{
+    Command, CommandId, InstanceId, Os, Project, ProjectId, SharedCommand, SharedCommandId,
+};
+use crate::remote_commands;
 use crate::shared_commands::stamp_after;
 use crate::transfer::commands::update_commands;
 use crate::transfer::projects::now_ms;
@@ -24,13 +27,26 @@ impl Core {
         Ok(())
     }
 
-    pub(super) async fn add_command(&self, id: ProjectId, text: CommandText) -> anyhow::Result<()> {
+    /// `computers` are the paired ones that may run it here from the start.
+    pub(super) async fn add_command(
+        &self,
+        id: ProjectId,
+        text: CommandText,
+        computers: Vec<InstanceId>,
+    ) -> anyhow::Result<()> {
+        let paired = self.paired_among(&computers).await;
         self.edit_commands(|all, _| {
             let text = command_text(&text)?;
             let p = project(all, id)?;
-            p.commands
-                .push(new_command(&text, Os::current(), now_ms(), None));
-            Ok(format!("Added command `{}` to `{}`.", text.label, p.name))
+            let mut c = new_command(&text, Os::current(), now_ms(), None);
+            let (ids, names): (Vec<InstanceId>, Vec<String>) = paired.into_iter().unzip();
+            remote_commands::allow(&mut c, &ids, now_ms());
+            p.commands.push(c);
+            let added = format!("Added command `{}` to `{}`.", text.label, p.name);
+            Ok(match names.is_empty() {
+                true => added,
+                false => format!("{added} It {}", super::remote_allow::runs_for(&names)),
+            })
         })
         .await
     }
@@ -75,6 +91,7 @@ impl Core {
                 let said = format!("Saved command `{}`.", text.label);
                 (c.label, c.line, c.description) = (text.label, text.line, text.description);
                 c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms());
+                remote_commands::edited_here(c);
                 return Ok(said);
             };
             edit_shared(all, library, shared, text)
@@ -85,14 +102,21 @@ impl Core {
     pub(super) async fn delete_command(&self, id: ProjectId, cmd: CommandId) -> anyhow::Result<()> {
         self.edit_commands(|all, _| {
             let c = live_command(project(all, id)?, cmd)?;
-            c.deleted = true;
+            let said = match remote_commands::kept_here(c) {
+                // The other computers never had it.
+                true => format!("Deleted command `{}`.", c.label),
+                false => format!(
+                    "Deleted command `{}`. Paired computers drop it after the next transfer.",
+                    c.label
+                ),
+            };
+            remote_commands::deleted_here(c);
             c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms());
-            Ok(format!(
-                "Deleted command `{}`. Paired computers drop it after the next transfer.",
-                c.label
-            ))
+            Ok(said)
         })
-        .await
+        .await?;
+        self.stop_runs_taken_back().await;
+        Ok(())
     }
 
     pub(super) async fn share_command(&self, id: ProjectId, cmd: CommandId) -> anyhow::Result<()> {
@@ -100,6 +124,21 @@ impl Core {
             let c = live_command(project(all, id)?, cmd)?;
             if c.linked_to.is_some() {
                 return Err(format!("`{}` is a shared command already.", c.label));
+            }
+            if remote_commands::runs_for_others(c) {
+                return Err(format!(
+                    "`{}` runs for other computers, so it can't be shared: any computer could \
+                     change what a shared command runs. Untick them under Remote runs first.",
+                    c.label
+                ));
+            }
+            if remote_commands::kept_here(c) {
+                return Err(format!(
+                    "`{}` stays on this computer, so it can't be shared: a shared command \
+                     goes to every computer. Open Edit and untick Keep it on this computer \
+                     first.",
+                    c.label
+                ));
             }
             let s = SharedCommand {
                 id: SharedCommandId::new_v4(),
@@ -208,6 +247,7 @@ fn new_command(
         deleted: false,
         last_run_hash: None,
         linked_to,
+        remote: None,
     }
 }
 

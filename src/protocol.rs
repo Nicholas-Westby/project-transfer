@@ -2,7 +2,7 @@
 
 use crate::ignore_rules::IgnoreSpec;
 use crate::model::{
-    Command, FolderId, InstanceId, Os, Permissions, Project, ProjectId, SharedCommand,
+    Command, CommandId, FolderId, InstanceId, Os, Permissions, Project, ProjectId, SharedCommand,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -10,11 +10,15 @@ use std::net::IpAddr;
 
 #[path = "protocol_framing.rs"]
 mod framing;
-pub use framing::{read_msg, read_msg_limited, write_msg};
+pub use framing::{TooLong, read_msg, read_msg_limited, write_msg};
 
+#[path = "protocol_kind.rs"]
+mod kind;
 #[path = "protocol_types.rs"]
 mod types;
-pub use types::{FolderScan, Parked, ProjectSummary, Reachable, RemoteFolder, RemoteProject};
+pub use types::{
+    FolderScan, Parked, ProjectSummary, Reachable, RemoteCommand, RemoteFolder, RemoteProject,
+};
 
 /// 5 added `Request::Park`. 4 added `Os::Linux`, which version 3 can't read
 /// in a scan or a command.
@@ -201,38 +205,18 @@ pub enum Request {
         folder: FolderId,
         path: String,
     },
-}
-
-impl Request {
-    /// Its name alone, for logs: a payload can be large or hold paths.
-    pub fn kind(&self) -> &'static str {
-        match self {
-            Request::Hello { .. } => "Hello",
-            Request::PairCommit { .. } => "PairCommit",
-            Request::PairReveal { .. } => "PairReveal",
-            Request::PairFinal { .. } => "PairFinal",
-            Request::Status => "Status",
-            Request::Relay { .. } => "Relay",
-            Request::Park => "Park",
-            Request::ProjectInfo { .. } => "ProjectInfo",
-            Request::Manifest { .. } => "Manifest",
-            Request::Hashes { .. } => "Hashes",
-            Request::CountFiles { .. } => "CountFiles",
-            Request::GetFile { .. } => "GetFile",
-            Request::ReadFile { .. } => "ReadFile",
-            Request::BeginPush { .. } => "BeginPush",
-            Request::PutFile { .. } => "PutFile",
-            Request::MakeDir { .. } => "MakeDir",
-            Request::SetMtime { .. } => "SetMtime",
-            Request::MakeSymlink { .. } => "MakeSymlink",
-            Request::Remove { .. } => "Remove",
-            Request::EndPush => "EndPush",
-            Request::EndPull { .. } => "EndPull",
-            Request::ExchangeCommands { .. } => "ExchangeCommands",
-            Request::SyncProject { .. } => "SyncProject",
-            Request::SetFolderPath { .. } => "SetFolderPath",
-        }
-    }
+    /// Runs a command the receiver keeps and lets the asker run (those in
+    /// its `Status`). It names the command and gives values for the inputs
+    /// the stored text names; no text to run ever travels. Answered with
+    /// `RemoteStarted` once the command runs, any number of `RemoteLine`,
+    /// then `RemoteExit`; or with `Refused` at any point. Hanging up stops
+    /// the run. Only for a receiver whose `Status` lists remote
+    /// commands: an older version can't read this.
+    RunRemote {
+        project: ProjectId,
+        command: CommandId,
+        inputs: Vec<(String, String)>,
+    },
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -258,6 +242,11 @@ pub enum Response {
         /// the network right now, and so can pass a connection along to.
         #[serde(default)]
         reachable: Vec<Reachable>,
+        /// The commands the answering computer runs for the asker. None
+        /// from a version that runs none for anyone, which must not be
+        /// sent `RunRemote`.
+        #[serde(default)]
+        remote_commands: Option<Vec<RemoteCommand>>,
     },
     ProjectInfo(Option<RemoteProject>),
     Manifest(FolderScan),
@@ -283,6 +272,20 @@ pub enum Response {
     CommandsWithShared {
         commands: Vec<Command>,
         shared: Vec<SharedCommand>,
+    },
+    /// The command `RunRemote` asked for started. Until then it may wait
+    /// for an earlier run of it to end.
+    RemoteStarted,
+    /// One line a command run by `RunRemote` printed, or a piece of one
+    /// too long to send whole. `open` when no line end followed the text.
+    RemoteLine {
+        stderr: bool,
+        text: String,
+        open: bool,
+    },
+    /// That command ended. None when something stopped it.
+    RemoteExit {
+        code: Option<i32>,
     },
     Ok,
     Refused {

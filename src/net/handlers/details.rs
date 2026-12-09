@@ -8,7 +8,8 @@ use crate::merge::merge_commands;
 use crate::model::{FolderId, Project, ProjectId};
 use crate::net::NetEvent;
 use crate::protocol::Response;
-use crate::transfer::commands::{update_commands, wire_commands};
+use crate::remote_commands::runs_for_others;
+use crate::transfer::commands::{taken_in, update_commands};
 use crate::transfer::home::{check_overlap, expand, resolve_all, too_broad};
 use crate::transfer::projects::{adopt, update_projects};
 use crate::transfer::validate_name;
@@ -28,7 +29,7 @@ pub async fn sync(ctx: &Ctx<'_>, project: Project, hints: HashMap<FolderId, Stri
     }
     let pf = ctx.shared.settings.read().await.projects_folder.clone();
     let hints = resolve_all(&hints, ctx.shared.home.as_deref());
-    let commands = wire_commands(&project.commands);
+    let commands = taken_in(&project.commands);
     // Through `update_commands`, so a link to a shared command this computer
     // hasn't heard of yet adds it.
     let added = update_commands(ctx.shared, |all, _| {
@@ -84,8 +85,18 @@ pub async fn set_path(
             .iter()
             .find(|p| p.id == project)
             .ok_or_else(|| not_here("project"))?;
-        if !p.folders.iter().any(|f| f.id == folder) {
+        let Some(f) = p.folders.iter().find(|f| f.id == folder) else {
             return Err(not_here("folder"));
+        };
+        // Commands other computers run here run in the primary folder.
+        // Moved by one of them, they would read, and run, the files of
+        // a folder it chose.
+        if p.primary == folder && p.commands.iter().any(runs_for_others) {
+            return Err(format!(
+                "{me} runs commands of `{}` for other computers in `{}`, so only its user can \
+                 move that folder. Change it on {me}.",
+                p.name, f.name
+            ));
         }
         check_overlap(all, &path, Some(folder))?;
         let p = all.iter_mut().find(|p| p.id == project).expect("found");

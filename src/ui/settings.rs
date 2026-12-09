@@ -1,13 +1,13 @@
 //! Settings: this computer's name, the Projects folder, the theme, updates,
-//! checks for changes, the ignore list and the log folder.
+//! checks for changes, the ignore list, the log folder and the control API.
 
 use super::patterns::{self, pattern_list};
 use super::theme::Palette;
 use super::widgets::{self, display_path};
-use super::{App, Sheet, dialogs, links};
+use super::{App, Sheet, control_api, dialogs, links};
 use crate::core::{Action, UiState};
 use crate::ignore_rules::DEFAULT_IGNORES;
-use crate::model::InstanceSettings;
+use crate::model::{ControlApi, InstanceSettings};
 use egui::{Grid, ScrollArea, TextEdit, Ui};
 use std::path::PathBuf;
 
@@ -24,6 +24,10 @@ pub struct Draft {
     /// minutes apart.
     pub watch_on: bool,
     pub every_min: u32,
+    /// Whether other programs on this computer can use the control API.
+    pub control_api: bool,
+    /// Scroll to the control API's part once: Help opened Settings for it.
+    pub reveal_control_api: bool,
 }
 
 impl From<&InstanceSettings> for Draft {
@@ -38,6 +42,8 @@ impl From<&InstanceSettings> for Draft {
             new_include: String::new(),
             watch_on: s.watch.on,
             every_min: s.watch.every_min,
+            control_api: s.control_api == ControlApi::On,
+            reveal_control_api: false,
         }
     }
 }
@@ -68,6 +74,9 @@ impl Draft {
                 on: self.watch_on,
                 every_min: self.every_min,
             });
+        }
+        if self.control_api != (me.control_api == ControlApi::On) {
+            out.push(Action::SetControlApi(self.control_api));
         }
         out
     }
@@ -208,6 +217,10 @@ impl App {
                 "Every connection, transfer and command run is logged there.",
             );
         });
+
+        // Last, under what more people change. Help scrolls here.
+        let reveal = std::mem::take(&mut d.reveal_control_api);
+        control_api::settings(ui, s, &mut d.control_api, reveal);
     }
 }
 
@@ -259,6 +272,7 @@ mod tests {
             project_order: Vec::new(),
             watch: Default::default(),
             list_width: Default::default(),
+            control_api: Default::default(),
         }
     }
 

@@ -59,7 +59,9 @@ pub fn need(req: &Request) -> Need {
         | R::PairFinal { .. }
         | R::Park => Need::Nothing,
         // The relay itself checks that it is paired with the target too.
-        R::Status | R::Relay { .. } => Need::Paired,
+        // Which commands a computer may run is said per command
+        // (`remote_commands`), not by what it may push or pull.
+        R::Status | R::Relay { .. } | R::RunRemote { .. } => Need::Paired,
         // A push preview reads the receiver's project and manifest, and
         // commands are exchanged on both push and pull.
         // Hashes too: a push preview hashes the receiver's copies, and

@@ -33,12 +33,13 @@ impl Core {
     async fn poll(&self, id: InstanceId) {
         let result = async {
             let mut conn = self.connect(id).await?;
-            let (allows, list, reachable) = match conn.request(&Request::Status).await? {
+            let (allows, list, reachable, offered) = match conn.request(&Request::Status).await? {
                 Response::Status {
                     allows,
                     projects,
                     reachable,
-                } => (allows, projects, reachable),
+                    remote_commands,
+                } => (allows, projects, reachable, remote_commands),
                 Response::Refused { reason } => bail!("{reason}"),
                 other => bail!(
                     "it answered the status request with {}. Update Project Transfer on both \
@@ -69,15 +70,16 @@ impl Core {
             conn.close().await;
             let local = self.shared.projects.read().await;
             let remote = as_seen_here(&local, &list, remote);
-            Ok((allows, remote, reachable))
+            Ok((allows, remote, reachable, offered))
         }
         .await;
         let was_online = self.ui.lock().peer(id).is_some_and(|v| v.online);
         let name = self.ui.lock().peer(id).map(|v| v.peer.name.clone());
         let Some(name) = name else { return };
         match result {
-            Ok((granted, remote, reachable)) => {
+            Ok((granted, remote, reachable, offered)) => {
                 self.reachable_through(id, reachable);
+                self.offers(id, offered);
                 let changed = self
                     .shared
                     .peers

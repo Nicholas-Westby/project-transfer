@@ -1,0 +1,73 @@
+//! A command's run as the window shows it: what it printed and how it
+//! stands, here or on another computer.
+
+use crate::net::{Printed, RunEvent};
+
+/// Output lines kept per command; the oldest go first.
+pub const OUTPUT_CAP: usize = 2000;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct CommandRun {
+    pub lines: Vec<OutputLine>,
+    pub status: RunStatus,
+    /// The paired computer this one runs the command for, when it does.
+    pub asked_by: Option<String>,
+    /// Asked of another computer that hasn't started it yet: an earlier
+    /// run of the command may be under way there.
+    pub waiting: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct OutputLine {
+    pub stderr: bool,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum RunStatus {
+    Running,
+    /// None when the process was stopped by a signal.
+    Exited(Option<i32>),
+    Failed(String),
+}
+
+impl CommandRun {
+    /// A run with nothing printed yet.
+    pub fn started(asked_by: Option<String>) -> CommandRun {
+        CommandRun {
+            lines: Vec::new(),
+            status: RunStatus::Running,
+            asked_by,
+            waiting: false,
+        }
+    }
+
+    /// A run asked of another computer, which starts it when it can.
+    pub fn asked() -> CommandRun {
+        CommandRun {
+            waiting: true,
+            ..CommandRun::started(None)
+        }
+    }
+
+    /// Takes in what a run on another computer says of itself.
+    pub fn told(&mut self, event: RunEvent) {
+        match event {
+            RunEvent::Asked => {}
+            RunEvent::Started => self.waiting = false,
+            RunEvent::Printed(Printed { stderr, text, .. }) => {
+                // Only a command that started prints.
+                self.waiting = false;
+                self.push(OutputLine { stderr, text });
+            }
+        }
+    }
+
+    pub fn push(&mut self, line: OutputLine) {
+        self.lines.push(line);
+        if self.lines.len() > OUTPUT_CAP {
+            let extra = self.lines.len() - OUTPUT_CAP;
+            self.lines.drain(..extra);
+        }
+    }
+}

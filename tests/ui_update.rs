@@ -75,7 +75,7 @@ fn the_smallest_window_has_room_for_the_whole_button() {
 
 #[test]
 fn a_crowded_top_bar_shortens_the_update_button() {
-    let mut h = crowded("Workshop Mac");
+    let mut h = crowded("Workshop");
     let status = h.get_by_label("Offline, last seen 3 hours ago").rect();
     assert!(h.query_by_label("Update to v0.1.95").is_none());
     // The version is left to the tooltip and the question.

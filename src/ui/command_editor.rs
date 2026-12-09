@@ -1,25 +1,17 @@
 //! The sheet that edits one of a project's commands, and what every command
-//! sheet shares: the label, description and command boxes, the share box,
-//! and the note on a shared command saying which projects an edit reaches.
+//! sheet shares: the share box, and the note on a shared command saying
+//! which projects an edit reaches. The label, description and command boxes
+//! are in `command_fields`, and the box for remote runs in `remote_box`.
 
-use super::preview_view::small_ticks;
+pub(super) use super::command_fields::{DESCRIPTION_HEIGHT, SCRIPT_HEIGHT, command_fields, named};
+use super::remote_box::{Blocked, remote_box, same};
 use super::theme::Palette;
 use super::widgets;
 use super::{App, Sheet, dialogs};
-use crate::command_inputs::{self, PREFIX};
-use crate::command_text::{CommandText, MAX_COMMAND_DESCRIPTION_CHARS};
+use crate::command_text::CommandText;
 use crate::core::{Action, UiState};
-use crate::model::{Command, CommandId, ProjectId, SharedCommandId};
-use egui::{Label, Response, RichText, ScrollArea, TextEdit, Ui, WidgetInfo};
-
-/// The most the command box grows to before it scrolls, so a long script
-/// leaves the sheet's buttons on the window.
-pub(super) const SCRIPT_HEIGHT: f32 = 150.0;
-
-/// About three lines. A longer description scrolls, for the same reason.
-pub(super) const DESCRIPTION_HEIGHT: f32 = 64.0;
-
-const DESCRIBE: &str = "Description (optional)";
+use crate::model::{Command, CommandId, InstanceId, ProjectId, SharedCommandId};
+use egui::{RichText, Ui};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
@@ -28,6 +20,11 @@ pub struct Draft {
     pub text: CommandText,
     /// Add it to the shared commands too; offered while it isn't linked.
     pub share: bool,
+    /// The paired computers ticked to run it here.
+    pub remote: Vec<InstanceId>,
+    /// Whether one that stays on this computer goes on staying once no
+    /// computer is ticked.
+    pub keep: bool,
 }
 
 impl Draft {
@@ -37,17 +34,25 @@ impl Draft {
             id: c.id,
             text: c.text(),
             share: false,
+            remote: kept_for(c).unwrap_or_default(),
+            keep: true,
         }
     }
+}
+
+/// The computers `c` runs for as it is saved; None unless it stays on
+/// this computer.
+fn kept_for(c: &Command) -> Option<Vec<InstanceId>> {
+    c.remote.as_ref().map(|r| r.computers.clone())
 }
 
 impl App {
     pub(super) fn edit_command_sheet(&mut self, ui: &mut Ui, s: &UiState, mut d: Draft) {
         // Deleted meanwhile, here or by a transfer: nothing is left to edit.
-        let Some(linked) = s
+        let Some((linked, kept)) = s
             .project(d.project)
             .and_then(|p| p.commands.iter().find(|c| c.id == d.id && !c.deleted))
-            .map(|c| c.linked_to)
+            .map(|c| (c.linked_to, kept_for(c)))
         else {
             self.view.sheet = Sheet::None;
             return;
@@ -58,10 +63,18 @@ impl App {
                 if let Some(id) = linked {
                     linked_note(ui, s, id);
                 }
-                command_fields(ui, &mut d.text);
+                command_fields(ui, &mut d.text, !d.remote.is_empty());
                 if linked.is_none() {
-                    share_box(ui, &mut d.share);
+                    let stays = kept.is_some() && d.keep;
+                    share_box(ui, &mut d.share, not_shared(&d.remote, stays));
                 }
+                let blocked = match (linked, d.share) {
+                    (Some(_), _) => Blocked::Linked,
+                    (None, true) => Blocked::Sharing,
+                    (None, false) => Blocked::No,
+                };
+                let keep = kept.as_ref().map(|_| &mut d.keep);
+                remote_box(ui, s, &mut d.remote, keep, blocked);
             });
             let confirm = match linked {
                 Some(_) => "Save shared command",
@@ -73,6 +86,14 @@ impl App {
             (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
             (_, Some(true)) => {
                 self.act(Action::EditCommand(d.project, d.id, d.text.tidied()));
+                // After the edit, so the computers run the text just saved.
+                let was = kept.as_deref().unwrap_or_default();
+                if linked.is_none() && !same(&d.remote, was) {
+                    self.act(Action::AllowRemoteRuns(d.project, d.id, d.remote.clone()));
+                }
+                if kept.is_some() && d.remote.is_empty() && !d.keep {
+                    self.act(Action::LetCommandTravel(d.project, d.id));
+                }
                 if d.share && linked.is_none() {
                     self.act(Action::ShareCommand(d.project, d.id));
                 }
@@ -83,107 +104,35 @@ impl App {
     }
 }
 
-/// The label, description and command boxes, and where and how the
-/// command runs.
-pub(super) fn command_fields(ui: &mut Ui, text: &mut CommandText) {
-    widgets::muted(ui, "Label");
-    let r = ui.add(
-        TextEdit::singleline(&mut text.label)
-            .hint_text(widgets::hint("Install and build"))
-            .desired_width(f32::INFINITY),
-    );
-    named(&r, "Label", &text.label);
-    ui.add_space(8.0);
-    // Not "Description", which names the project's own box behind the sheet.
-    widgets::muted(ui, DESCRIBE);
-    let r = ScrollArea::vertical()
-        .id_salt("description box")
-        .max_height(DESCRIPTION_HEIGHT)
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
-            ui.add(
-                TextEdit::multiline(&mut text.description)
-                    .hint_text(widgets::hint("Installs the packages, then builds the app"))
-                    .char_limit(MAX_COMMAND_DESCRIPTION_CHARS)
-                    .desired_rows(1)
-                    .desired_width(f32::INFINITY),
-            )
-        })
-        .inner;
-    named(&r, DESCRIBE, &text.description);
-    ui.add_space(8.0);
-    widgets::muted(ui, "Command");
-    let r = ScrollArea::vertical()
-        .id_salt("command box")
-        .max_height(SCRIPT_HEIGHT)
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
-            ui.add(
-                TextEdit::multiline(&mut text.line)
-                    .font(egui::TextStyle::Monospace)
-                    // Two lines, to show that the box takes a script.
-                    .hint_text(widgets::hint("npm install\nnpm run build").monospace())
-                    .desired_rows(3)
-                    .desired_width(f32::INFINITY),
-            )
-        })
-        .inner;
-    named(&r, "Command", &text.line);
-    let shell = if cfg!(windows) {
-        "PowerShell"
-    } else {
-        "your login shell"
-    };
-    widgets::small_muted(
-        ui,
-        format!(
-            "Runs with {shell} in the primary folder, only on the computer where you click it. \
-             Press Enter for another line: all the lines run as one script."
-        ),
-    );
-    inputs_help(ui, &text.line);
-}
-
-/// How to make the command ask for a value when it runs, and what it asks
-/// for as the text stands.
-fn inputs_help(ui: &mut Ui, line: &str) {
-    let muted = Palette::of(ui.ctx()).muted();
-    let help = format!(
-        "To ask for a value each time it runs, use a variable that starts with `{PREFIX}`, \
-         such as `\"${PREFIX}RELEASE_NOTES\"`."
-    );
-    ui.add(Label::new(small_ticks(&help, muted)).wrap());
-    let asked = command_inputs::inputs(line);
-    if asked.is_empty() {
-        return;
-    }
-    ui.add_space(4.0);
-    ui.horizontal_wrapped(|ui| {
-        widgets::small_muted(ui, "Asks when it runs");
-        for i in &asked {
-            widgets::badge(ui, &i.label);
-        }
-    });
-}
-
-/// Screen readers, and the tests, find a box by the caption over it.
-pub(super) fn named(r: &Response, name: &str, text: &str) {
-    r.widget_info(|| {
-        let mut info = WidgetInfo::text_edit(true, text, text, "");
-        info.label = Some(name.into());
-        info
-    });
-}
-
 /// The box that also adds the command to the shared commands, linked.
-pub(super) fn share_box(ui: &mut Ui, share: &mut bool) {
+/// Not `offered` to a command that runs for other computers: any computer
+/// can change a shared command, and so what would run here for another.
+/// Why a command with these computers ticked, or that `stays` on this
+/// computer, can't be shared; None when it can.
+pub(super) fn not_shared(ticked: &[InstanceId], stays: bool) -> Option<&'static str> {
+    match (ticked.is_empty(), stays) {
+        (false, _) => Some(
+            "Not for a command that runs for other computers: any computer can change a \
+             shared command.",
+        ),
+        (true, true) => Some(
+            "Not for a command that stays on this computer: a shared command goes to every \
+             computer.",
+        ),
+        (true, false) => None,
+    }
+}
+
+/// The share tick, or `why_not` in its place.
+pub(super) fn share_box(ui: &mut Ui, share: &mut bool, why_not: Option<&str>) {
     ui.add_space(8.0);
     grouped(ui, |ui| {
-        ui.checkbox(share, "Share with other projects");
-        choice_note(
-            ui,
-            "Other projects can then add it from Add command, linked or as a separate copy.",
-        );
+        ui.add_enabled_ui(why_not.is_none(), |ui| {
+            ui.checkbox(share, "Share with other projects")
+        });
+        let offered =
+            "Other projects can then add it from Add command, linked or as a separate copy.";
+        choice_note(ui, why_not.unwrap_or(offered));
     });
 }
 

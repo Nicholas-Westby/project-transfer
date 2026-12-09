@@ -1,0 +1,132 @@
+//! What a command printed and how its run stands, under the command's row:
+//! one run here, for this computer's user or for another computer, or one
+//! on another computer.
+
+use super::links;
+use super::theme::{CONTROL_RADIUS, Palette};
+use super::widgets::{self, mono};
+use crate::core::{CommandRun, RunStatus};
+use egui::{Frame, Margin, RichText, ScrollArea, Sides, Ui};
+use std::fmt::Debug;
+use std::hash::Hash;
+
+/// Draws `run`, which happens on the computer named `on` when it isn't
+/// this one. True when Hide output was clicked.
+pub(super) fn output_panel(
+    ui: &mut Ui,
+    salt: impl Hash + Debug,
+    run: &CommandRun,
+    on: Option<&str>,
+) -> bool {
+    let pal = Palette::of(ui.ctx());
+    Frame::new()
+        .fill(pal.ground)
+        .corner_radius(CONTROL_RADIUS)
+        .inner_margin(Margin::symmetric(12, 10))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ScrollArea::vertical()
+                .id_salt(("output", salt))
+                .max_height(120.0)
+                .stick_to_bottom(true)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    for line in &run.lines {
+                        let color = if line.stderr { pal.changed } else { pal.ink };
+                        ui.label(mono(&line.text).color(color));
+                    }
+                });
+            ui.add_space(4.0);
+            let color = match &run.status {
+                RunStatus::Exited(Some(0)) => pal.added,
+                RunStatus::Exited(Some(_)) | RunStatus::Failed(_) => pal.removed,
+                RunStatus::Running | RunStatus::Exited(None) => pal.muted(),
+            };
+            let text = status(run, on);
+            // A long failure wraps beside the button rather than past it.
+            let (_, hide) = Sides::new()
+                .shrink_left()
+                .wrap()
+                .spacing(links::gap(ui))
+                .show(
+                    ui,
+                    |ui| ui.label(RichText::new(text).small().color(color)),
+                    |ui| {
+                        run.status != RunStatus::Running
+                            && widgets::quiet(ui, "Hide output", None).clicked()
+                    },
+                );
+            hide
+        })
+        .inner
+}
+
+/// "Running…", "Running for Laptop…", "Waiting to start on Desktop…",
+/// "Finished with exit code 0 · asked by Laptop" and so on.
+pub(super) fn status(run: &CommandRun, on: Option<&str>) -> String {
+    let asked = run.asked_by.as_deref();
+    let ended = match &run.status {
+        RunStatus::Running => {
+            return match (on, asked) {
+                (Some(name), _) if run.waiting => format!("Waiting to start on {name}…"),
+                (Some(name), _) => format!("Running on {name}…"),
+                (None, Some(name)) => format!("Running for {name}…"),
+                (None, None) => "Running…".into(),
+            };
+        }
+        // The reason says it all, and can be long.
+        RunStatus::Failed(e) => return e.clone(),
+        RunStatus::Exited(Some(n)) => format!("Finished with exit code {n}"),
+        RunStatus::Exited(None) => "Stopped".to_string(),
+    };
+    match asked {
+        Some(name) => format!("{ended} · asked by {name}"),
+        None => ended,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(status: RunStatus, asked_by: Option<&str>) -> CommandRun {
+        CommandRun {
+            lines: Vec::new(),
+            status,
+            asked_by: asked_by.map(str::to_string),
+            waiting: false,
+        }
+    }
+
+    #[test]
+    fn a_runs_status_says_where_it_runs_and_who_asked() {
+        use RunStatus::{Exited, Failed, Running};
+        let laptop = Some("Laptop");
+        assert_eq!(status(&run(Running, None), None), "Running…");
+        assert_eq!(status(&run(Running, laptop), None), "Running for Laptop…");
+        assert_eq!(
+            status(&run(Running, None), Some("Desktop")),
+            "Running on Desktop…"
+        );
+        // Asked for, and not yet started there: an earlier run may be in
+        // its way.
+        let waiting = CommandRun {
+            waiting: true,
+            ..run(Running, None)
+        };
+        assert_eq!(
+            status(&waiting, Some("Desktop")),
+            "Waiting to start on Desktop…"
+        );
+        assert_eq!(
+            status(&run(Exited(Some(2)), None), None),
+            "Finished with exit code 2"
+        );
+        assert_eq!(
+            status(&run(Exited(None), laptop), None),
+            "Stopped · asked by Laptop"
+        );
+        let failed = run(Failed("It could not start.".into()), laptop);
+        assert_eq!(status(&failed, None), "It could not start.");
+    }
+}

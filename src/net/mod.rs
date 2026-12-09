@@ -22,6 +22,7 @@ mod park;
 mod parker;
 mod peek;
 mod relay;
+mod remote_call;
 mod routes;
 mod server;
 mod status;
@@ -40,12 +41,14 @@ mod through_tests;
 
 pub use client::{Connection, NotThePairedComputer};
 pub use fault::{Disconnected, OnPeer, Place, lost, on_peer};
-pub use gate::may_ask;
+pub use gate::{Refusal, may_ask};
+pub use handlers::remote_run::{RemoteRun, RemoteRunRequest};
 pub use pair_client::{PairStarted, pair_finish, pair_start};
 pub use pair_server::PairSlot;
 pub use park::Parking;
 pub use parker::Parker;
 pub use peek::{FilePart, PartError};
+pub use remote_call::{Printed, RunEvent};
 pub use server::serve;
 
 /// What the server needs, shared with the app core.
@@ -127,6 +130,8 @@ pub enum NetEvent {
     },
     /// It has kept none here for a while.
     Unparked(InstanceId),
+    /// A paired computer asks to run a command this one keeps.
+    RunRemote(RemoteRunRequest),
 }
 
 /// Adds or replaces the peer by id, saving before the in-memory list changes

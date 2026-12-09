@@ -1,21 +1,21 @@
 //! The snapshot the UI draws each frame, and the handle that changes it.
 
+pub use super::run_state::{CommandRun, OUTPUT_CAP, OutputLine, RunStatus};
 use crate::discovery::Discovered;
 use crate::model::{
     CommandId, InstanceId, InstanceSettings, Peer, Permissions, Project, ProjectId, SharedCommand,
 };
-use crate::protocol::RemoteProject;
+use crate::protocol::{RemoteCommand, RemoteProject};
 use crate::transfer::{Preview, Summary};
 use crate::viewer::FileView;
 use std::collections::HashMap;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 /// The activity strip shows recent lines; older ones live in the log file.
 pub const ACTIVITY_CAP: usize = 500;
-/// Output lines kept per command; the oldest go first.
-pub const OUTPUT_CAP: usize = 2000;
 
 #[derive(Clone, Debug)]
 pub struct UiState {
@@ -40,6 +40,13 @@ pub struct UiState {
     /// The selected peer's projects, as of its last status answer.
     pub remote_projects: HashMap<ProjectId, RemoteProject>,
     pub command_runs: HashMap<CommandId, CommandRun>,
+    /// The commands each paired computer runs for this one, as it last
+    /// said. The selected computer's are kept fresh; the others' are from
+    /// the last time something asked for them all.
+    pub remote_commands: HashMap<InstanceId, Vec<RemoteCommand>>,
+    /// Runs of those commands that this computer's user started, by the
+    /// computer running them.
+    pub remote_runs: HashMap<(InstanceId, CommandId), CommandRun>,
     /// The file the viewer over the preview shows, if any.
     pub file_view: Option<FileView>,
     /// Whether this computer listens on IPv6 too, so its IPv6 addresses
@@ -51,6 +58,24 @@ pub struct UiState {
     pub update: super::UpdateState,
     /// What the checks for changes found in the starred projects.
     pub changes: super::Changes,
+    /// Whether other programs on this computer can reach the control API.
+    pub control: ControlState,
+}
+
+/// The control API as it is right now.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum ControlState {
+    /// Turned off in Settings, or not started yet.
+    #[default]
+    Off,
+    On {
+        /// Where it answers, such as `http://127.0.0.1:47821`.
+        url: String,
+        /// The file other programs read the address and the token from.
+        file: PathBuf,
+    },
+    /// Why it could not start.
+    Failed(String),
 }
 
 impl UiState {
@@ -70,11 +95,14 @@ impl UiState {
             transfer: TransferState::Idle,
             remote_projects: HashMap::new(),
             command_runs: HashMap::new(),
+            remote_commands: HashMap::new(),
+            remote_runs: HashMap::new(),
             file_view: None,
             ipv6: false,
             in_container: false,
             update: super::UpdateState::Off,
             changes: Default::default(),
+            control: ControlState::Off,
         }
     }
 
@@ -187,36 +215,6 @@ pub enum PairState {
     Waiting,
     Done,
     Failed(String),
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct CommandRun {
-    pub lines: Vec<OutputLine>,
-    pub status: RunStatus,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct OutputLine {
-    pub stderr: bool,
-    pub text: String,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum RunStatus {
-    Running,
-    /// None when the process was stopped by a signal.
-    Exited(Option<i32>),
-    Failed(String),
-}
-
-impl CommandRun {
-    pub fn push(&mut self, line: OutputLine) {
-        self.lines.push(line);
-        if self.lines.len() > OUTPUT_CAP {
-            let extra = self.lines.len() - OUTPUT_CAP;
-            self.lines.drain(..extra);
-        }
-    }
 }
 
 /// Shared by the UI thread and the background tasks. Every change goes

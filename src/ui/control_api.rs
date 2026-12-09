@@ -1,0 +1,120 @@
+//! The control API as the window shows it: its topic in Help, with the
+//! instructions to copy for an AI assistant, and its part of Settings.
+
+use super::help::Asked;
+use super::preview_view::{small_ticks, ticks};
+use super::theme::{CONTROL_RADIUS, Palette};
+use super::widgets::{self, display_path, mono};
+use crate::control::help::{Info, instructions};
+use crate::core::{ControlState, UiState};
+use egui::{Frame, Label, Margin, RichText, Ui};
+
+pub(super) const SETTING: &str = "Let programs on this computer use the control API";
+
+/// What Help says about the control API. `copied` is set once the
+/// instructions were copied.
+pub(super) fn help(ui: &mut Ui, s: &UiState, copied: &mut bool) -> Option<Asked> {
+    let pal = Palette::of(ui.ctx());
+    widgets::section(ui, "Control API");
+    ui.add(
+        Label::new(
+            RichText::new(
+                "Programs on this computer, such as scripts and AI assistants, can run the \
+                 commands paired computers keep for this one, and read what they print. They \
+                 ask Project Transfer through its control API, which answers this computer \
+                 only and needs a token that only you can read.",
+            )
+            .color(pal.ink),
+        )
+        .wrap(),
+    );
+    ui.add_space(8.0);
+    let (url, file) = match &s.control {
+        ControlState::On { url, file } => (url, file),
+        ControlState::Off => {
+            ui.label(
+                RichText::new(
+                    "The control API is off, so no program can use it. Turn it on in Settings.",
+                )
+                .color(pal.changed),
+            );
+            ui.add_space(6.0);
+            return ui
+                .button("Open Settings")
+                .clicked()
+                .then_some(Asked::OpenSettings);
+        }
+        ControlState::Failed(why) => {
+            widgets::error_text(ui, why);
+            return None;
+        }
+    };
+    ui.label(ticks(
+        &format!("The control API is on at `{url}`."),
+        pal.ink,
+    ));
+    ui.add_space(12.0);
+    widgets::muted(ui, "Instructions for an assistant");
+    widgets::small_muted(
+        ui,
+        "Paste these into an AI assistant, or give them to whoever writes the program. They \
+         say where the token is kept, never the token itself.",
+    );
+    ui.add_space(6.0);
+    let text = instructions(&Info {
+        url,
+        file,
+        computer: &s.me.name,
+    });
+    ui.horizontal(|ui| {
+        if widgets::primary(ui, "Copy instructions").clicked() {
+            ui.ctx().copy_text(text.clone());
+            *copied = true;
+        }
+        if *copied {
+            widgets::small_muted(ui, "Copied.");
+        }
+    });
+    ui.add_space(8.0);
+    Frame::new()
+        .fill(pal.ground)
+        .corner_radius(CONTROL_RADIUS)
+        .inner_margin(Margin::same(12))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.add(Label::new(mono(&text).color(pal.ink)).wrap());
+        });
+    None
+}
+
+/// The part of Settings that turns the control API on and off, and says
+/// where it is. `reveal` scrolls to it, for a sheet opened to show it.
+pub(super) fn settings(ui: &mut Ui, s: &UiState, on: &mut bool, reveal: bool) {
+    let pal = Palette::of(ui.ctx());
+    ui.add_space(16.0);
+    let title = widgets::section(ui, "Control API");
+    if reveal {
+        title.scroll_to_me(Some(egui::Align::Min));
+    }
+    ui.checkbox(on, SETTING);
+    widgets::small_muted(
+        ui,
+        "Scripts and AI assistants on this computer can then run the commands paired \
+         computers keep for it. Help, the ? at the top of the window, has the instructions \
+         to give them.",
+    );
+    match &s.control {
+        ControlState::On { url, file } => {
+            let where_ = format!(
+                "It answers at `{url}`, for this computer only. Its token is in `{}`, and \
+                 is a new one each time Project Transfer starts.",
+                display_path(file)
+            );
+            ui.add(Label::new(small_ticks(&where_, pal.muted())).wrap());
+        }
+        ControlState::Failed(why) => {
+            widgets::error_text(ui, why);
+        }
+        ControlState::Off => {}
+    }
+}

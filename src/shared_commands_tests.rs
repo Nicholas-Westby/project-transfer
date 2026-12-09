@@ -26,6 +26,7 @@ fn linked(id: Uuid, to: Uuid, line: &str, at: i64) -> Command {
         deleted: false,
         last_run_hash: None,
         linked_to: Some(to),
+        remote: None,
     }
 }
 
@@ -198,6 +199,7 @@ fn nothing_changes_when_everything_agrees() {
     let mut lib = vec![shared(s, "make", 4)];
     let plain = Command {
         linked_to: None,
+        remote: None,
         ..linked(Uuid::new_v4(), s, "ls", 1)
     };
     let mut projects = vec![project(vec![linked(Uuid::new_v4(), s, "make", 4), plain])];
@@ -235,6 +237,7 @@ fn a_deletion_and_an_edit_on_two_computers_agree_on_the_newer_one() {
         };
         let unlinked = Command {
             linked_to: None,
+            remote: None,
             ..linked(c, s, "./release.sh", at)
         };
         (with(unlinked), vec![gone])
@@ -286,6 +289,7 @@ fn a_deletion_learned_through_another_project_still_agrees_later() {
     };
     let cut = Command {
         linked_to: None,
+        remote: None,
         ..linked(c, s, "./release.sh --notes", 20)
     };
     let there = with(cut);

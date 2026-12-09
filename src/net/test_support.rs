@@ -33,6 +33,7 @@ pub(super) fn shared(
         project_order: Vec::new(),
         watch: Default::default(),
         list_width: Default::default(),
+        control_api: Default::default(),
     };
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     let s = Shared {

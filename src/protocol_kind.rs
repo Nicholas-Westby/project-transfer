@@ -1,0 +1,36 @@
+//! What a request is called in the log.
+
+use super::Request;
+
+impl Request {
+    /// Its name alone, for logs: a payload can be large or hold paths.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Request::Hello { .. } => "Hello",
+            Request::PairCommit { .. } => "PairCommit",
+            Request::PairReveal { .. } => "PairReveal",
+            Request::PairFinal { .. } => "PairFinal",
+            Request::Status => "Status",
+            Request::Relay { .. } => "Relay",
+            Request::Park => "Park",
+            Request::ProjectInfo { .. } => "ProjectInfo",
+            Request::Manifest { .. } => "Manifest",
+            Request::Hashes { .. } => "Hashes",
+            Request::CountFiles { .. } => "CountFiles",
+            Request::GetFile { .. } => "GetFile",
+            Request::ReadFile { .. } => "ReadFile",
+            Request::BeginPush { .. } => "BeginPush",
+            Request::PutFile { .. } => "PutFile",
+            Request::MakeDir { .. } => "MakeDir",
+            Request::SetMtime { .. } => "SetMtime",
+            Request::MakeSymlink { .. } => "MakeSymlink",
+            Request::Remove { .. } => "Remove",
+            Request::EndPush => "EndPush",
+            Request::EndPull { .. } => "EndPull",
+            Request::ExchangeCommands { .. } => "ExchangeCommands",
+            Request::SyncProject { .. } => "SyncProject",
+            Request::SetFolderPath { .. } => "SetFolderPath",
+            Request::RunRemote { .. } => "RunRemote",
+        }
+    }
+}

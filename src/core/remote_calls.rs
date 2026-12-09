@@ -1,0 +1,182 @@
+//! Asking a paired computer to run a command it keeps for this one, and
+//! reading what the command prints. The other computer decides whether it
+//! runs; this side only names the command and gives values for its inputs.
+
+use super::state::{CommandRun, RunStatus};
+use super::{Core, lock};
+use crate::model::{CommandId, InstanceId, ProjectId};
+use crate::net::{Connection, RunEvent};
+use crate::protocol::{Request, Response};
+use anyhow::bail;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use tokio::sync::Notify;
+use tokio_util::sync::CancellationToken;
+
+/// A run by the computer that does it and the command.
+pub(super) type Key = (InstanceId, CommandId);
+
+/// The runs under way on other computers.
+#[derive(Clone, Default)]
+pub(super) struct Calls {
+    /// Those this computer's user started, each with what hangs up on it.
+    by_user: Arc<Mutex<HashMap<Key, CancellationToken>>>,
+    /// Told when a computer is unpaired. Its rows go with it, and with
+    /// them every way to stop what it runs for this computer.
+    pub(super) unpaired: Arc<Notify>,
+}
+
+/// A command on another computer, and the values for its inputs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RemoteAsk {
+    pub peer: InstanceId,
+    pub project: ProjectId,
+    pub command: CommandId,
+    pub inputs: Vec<(String, String)>,
+}
+
+impl Core {
+    /// Runs it there and tells `tell` how the run goes, what it prints
+    /// included. The exit code at the end is None when something stopped
+    /// the command. Dropping this hangs up, which stops the command on the
+    /// other computer.
+    pub(super) async fn call_remote(
+        &self,
+        ask: &RemoteAsk,
+        tell: impl FnMut(RunEvent),
+    ) -> anyhow::Result<Option<i32>> {
+        let conn = self.reach_for_run(ask.peer).await?;
+        self.follow_remote(conn, ask, tell).await
+    }
+
+    /// Connects to a computer that is to run a command, and hears what it
+    /// runs for this one now.
+    pub(super) async fn reach_for_run(&self, peer: InstanceId) -> anyhow::Result<Connection> {
+        let name = self.peer_name(peer);
+        let mut conn = self.connect(peer).await?;
+        // A version without remote commands can't read the request, and
+        // would hang up without a word.
+        let offered = match conn.request(&Request::Status).await? {
+            Response::Status {
+                remote_commands, ..
+            } => remote_commands,
+            Response::Refused { reason } => bail!("{reason}"),
+            _ => None,
+        };
+        let Some(offered) = offered else {
+            bail!(
+                "{name} runs a version of Project Transfer without remote commands. Update \
+                 it, then try again."
+            );
+        };
+        self.offers(peer, Some(offered));
+        Ok(conn)
+    }
+
+    /// The run itself, over a connection `reach_for_run` made.
+    pub(super) async fn follow_remote(
+        &self,
+        mut conn: Connection,
+        ask: &RemoteAsk,
+        tell: impl FnMut(RunEvent),
+    ) -> anyhow::Result<Option<i32>> {
+        let name = self.peer_name(ask.peer);
+        let run = conn.follow_run(ask.project, ask.command, &ask.inputs, tell);
+        tokio::select! {
+            ended = run => ended,
+            // Leaving the call hangs up, which stops the command there.
+            _ = self.unpaired(ask.peer) => bail!(
+                "{name} is no longer paired with this computer, which stopped the run. Pair \
+                 with it again to run its commands."
+            ),
+        }
+    }
+
+    /// Ends once `peer` is no longer paired.
+    async fn unpaired(&self, peer: InstanceId) {
+        loop {
+            // Listening before looking, so an unpairing in between isn't
+            // missed.
+            let told = self.remote_calls.unpaired.notified();
+            tokio::pin!(told);
+            told.as_mut().enable();
+            if !self.shared.peers.read().await.iter().any(|p| p.id == peer) {
+                return;
+            }
+            told.await;
+        }
+    }
+
+    /// What this computer's user calls the command, for sentences about it.
+    fn remote_label(&self, peer: InstanceId, cmd: CommandId) -> String {
+        let s = self.ui.lock();
+        let known = s.remote_commands.get(&peer);
+        let c = known.and_then(|all| all.iter().find(|c| c.id == cmd));
+        c.map_or_else(|| "a command".into(), |c| format!("`{}`", c.label))
+    }
+
+    /// Starts the run the user asked for and shows it as it goes.
+    pub(super) fn run_remote(&self, ask: RemoteAsk) -> anyhow::Result<()> {
+        let key = (ask.peer, ask.command);
+        let stop = CancellationToken::new();
+        {
+            let mut calls = lock(&self.remote_calls.by_user);
+            if calls.contains_key(&key) {
+                bail!("That command is already running. Stop it first to run it again.");
+            }
+            calls.insert(key, stop.clone());
+        }
+        let (name, label) = (
+            self.peer_name(ask.peer),
+            self.remote_label(ask.peer, ask.command),
+        );
+        self.ui.update(|s| {
+            s.remote_runs.insert(key, CommandRun::asked());
+        });
+        self.ui.info(format!("Running {label} on {name}."));
+        let core = self.clone();
+        tokio::spawn(async move {
+            let ui = core.ui.clone();
+            let shown = |event| {
+                ui.update(|s| {
+                    if let Some(r) = s.remote_runs.get_mut(&key) {
+                        r.told(event);
+                    }
+                })
+            };
+            let outcome = tokio::select! {
+                r = core.call_remote(&ask, shown) => r,
+                // Leaving the call hangs up, which stops the command there.
+                _ = stop.cancelled() => Ok(None),
+            };
+            lock(&core.remote_calls.by_user).remove(&key);
+            let status = match outcome {
+                Ok(code) => RunStatus::Exited(code),
+                Err(e) => RunStatus::Failed(format!("{e:#}")),
+            };
+            match &status {
+                RunStatus::Exited(Some(code)) => core
+                    .ui
+                    .info(format!("{label} on {name} finished with exit code {code}.")),
+                RunStatus::Exited(None) => core.ui.info(format!("{label} on {name} was stopped.")),
+                RunStatus::Failed(e) => core
+                    .ui
+                    .error(format!("{label} did not finish on {name}: {e}")),
+                RunStatus::Running => {}
+            }
+            core.ui.update(|s| {
+                if let Some(r) = s.remote_runs.get_mut(&key) {
+                    r.status = status;
+                    r.waiting = false;
+                }
+            });
+        });
+        Ok(())
+    }
+
+    pub(super) fn stop_remote(&self, peer: InstanceId, cmd: CommandId) {
+        if let Some(stop) = lock(&self.remote_calls.by_user).get(&(peer, cmd)) {
+            stop.cancel();
+        }
+    }
+}

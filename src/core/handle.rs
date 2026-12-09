@@ -1,0 +1,162 @@
+//! Where each request from the UI goes.
+
+use super::{Action, Core};
+
+impl Core {
+    pub(super) async fn handle(&self, a: Action) -> anyhow::Result<()> {
+        match a {
+            Action::Rename(name) => self.rename(name).await,
+            Action::SetProjectsFolder(p) => self.set_projects_folder(p).await,
+            Action::SetTheme(t) => self.set_theme(t).await,
+            Action::SetControlApi(on) => self.set_control_api(on).await,
+            Action::SetProjectSort(sort) => self.set_project_sort(sort).await,
+            Action::SetListWidth(width) => self.set_list_width(width).await,
+            Action::SetProjectOrder(order) => self.set_project_order(order).await,
+            Action::SetIgnores {
+                extra,
+                always_include,
+                removed_defaults,
+            } => {
+                self.set_ignores(extra, always_include, removed_defaults)
+                    .await
+            }
+            Action::AddIgnore(pattern) => self.add_ignore(pattern).await,
+            Action::OpenLogFolder => self.open_log_folder(),
+            Action::CheckForUpdate => {
+                self.check_for_update();
+                Ok(())
+            }
+            Action::InstallUpdate => {
+                self.install_update();
+                Ok(())
+            }
+            Action::SetWatch { on, every_min } => self.set_watch(on, every_min).await,
+            Action::Star(id, on) => self.star(id, on).await,
+            Action::CheckChanges(Some(id)) => {
+                self.check_soon(id);
+                Ok(())
+            }
+            Action::CheckChanges(None) => {
+                self.check_all();
+                Ok(())
+            }
+
+            Action::SelectPeer(id) => self.select_peer(id).await,
+            Action::Pair {
+                target,
+                requested,
+                offered,
+            } => {
+                self.start_pair(target, requested, offered);
+                Ok(())
+            }
+            Action::ConfirmPairCode(matches) => {
+                self.confirm_code(matches);
+                Ok(())
+            }
+            Action::DismissPairing => {
+                self.dismiss_pairing();
+                Ok(())
+            }
+            Action::AddByAddress(text) => {
+                tokio::spawn(self.clone().add_by_address(text));
+                Ok(())
+            }
+            Action::AnswerPair(answer) => {
+                self.answer_pair(answer);
+                Ok(())
+            }
+            Action::DismissPairPrompt => {
+                self.dismiss_prompt();
+                Ok(())
+            }
+            Action::Unpair(id) => self.unpair(id).await,
+            Action::SetAllows(id, p) => self.set_allows(id, p).await,
+
+            Action::CreateProject { name, folder } => self.create_project(name, folder).await,
+            Action::RenameProject(id, name) => self.rename_project(id, name).await,
+            Action::SetDescription(id, text) => self.set_description(id, text).await,
+            Action::DeleteProject(id) => self.delete_project(id).await,
+            Action::AddFolder(id, path) => self.add_folder(id, path).await,
+            Action::RemoveFolder(id, f) => self.remove_folder(id, f).await,
+            Action::SetFolderPath(id, f, path) => self.set_folder_path(id, f, path).await,
+            Action::SetPrimary(id, f) => self.set_primary(id, f).await,
+            Action::SyncDetails(id) => self.sync_details(id),
+            Action::SetPeerFolderPath(id, f, path) => self.set_peer_folder(id, f, path),
+
+            Action::Prepare(req) => self.prepare(req, false),
+            Action::PrepareSync(req) => self.prepare(req, true),
+            Action::PrepareBatch(req) => self.prepare_batch(req),
+            Action::Execute => self.execute(),
+            Action::CancelTransfer => {
+                self.cancel_transfer();
+                Ok(())
+            }
+            Action::DismissTransfer => {
+                self.dismiss_transfer();
+                Ok(())
+            }
+            Action::Tick {
+                project,
+                folder,
+                rel,
+                ticked,
+            } => {
+                let c = super::transfer_slot::Choice {
+                    project,
+                    folder,
+                    rel,
+                    ticked,
+                };
+                self.choose(c);
+                Ok(())
+            }
+            Action::OpenFile(ask) => {
+                self.open_file(ask);
+                Ok(())
+            }
+            Action::CloseFile => {
+                self.close_file();
+                Ok(())
+            }
+
+            Action::AddCommand(p, text) => self.add_command(p, text, Vec::new()).await,
+            Action::AddCommandFor(p, text, computers) => self.add_command(p, text, computers).await,
+            Action::AddSharedCommand(p, text) => self.add_shared_command(p, text).await,
+            Action::EditCommand(p, c, text) => self.edit_command(p, c, text).await,
+            Action::DeleteCommand(p, c) => self.delete_command(p, c).await,
+            Action::ShareCommand(p, c) => self.share_command(p, c).await,
+            Action::UnlinkCommand(p, c) => self.unlink_command(p, c).await,
+            Action::LinkSharedCommand(p, s) => self.link_shared_command(p, s).await,
+            Action::CopySharedCommand(p, s) => self.copy_shared_command(p, s).await,
+            Action::EditSharedCommand(s, text) => self.edit_shared_command(s, text).await,
+            Action::DeleteSharedCommand(s) => self.delete_shared_command(s).await,
+            Action::RunCommand(p, c, confirmed, values) => {
+                self.run_command(p, c, confirmed, values).await
+            }
+            Action::StopCommand(c) => {
+                self.stop_command(c);
+                Ok(())
+            }
+            Action::AllowRemoteRuns(p, c, computers) => {
+                self.allow_remote_runs(p, c, computers).await
+            }
+            Action::LetCommandTravel(p, c) => self.let_command_travel(p, c).await,
+            Action::RunRemote {
+                peer,
+                project,
+                command,
+                inputs,
+            } => self.run_remote(super::RemoteAsk {
+                peer,
+                project,
+                command,
+                inputs,
+            }),
+            Action::StopRemote(peer, c) => {
+                self.stop_remote(peer, c);
+                Ok(())
+            }
+        }
+    }
+}

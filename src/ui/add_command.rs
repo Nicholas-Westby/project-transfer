@@ -3,12 +3,13 @@
 //! Its list of shared commands (`shared_list`) is where they are edited and
 //! deleted too.
 
-use super::command_editor::{command_fields, linked_note, share_box};
+use super::command_editor::{command_fields, linked_note, not_shared, share_box};
+use super::remote_box::{Blocked, remote_box};
 use super::shared_list::{live_shared, pick_shared};
 use super::{App, Confirm, Sheet, dialogs};
 use crate::command_text::CommandText;
 use crate::core::{Action, UiState};
-use crate::model::{ProjectId, SharedCommandId};
+use crate::model::{InstanceId, ProjectId, SharedCommandId};
 use egui::Ui;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -16,6 +17,8 @@ pub struct Draft {
     pub project: ProjectId,
     pub text: CommandText,
     pub share: bool,
+    /// The paired computers ticked to run a new command here.
+    pub remote: Vec<InstanceId>,
     /// Showing the shared commands rather than a new command's boxes.
     pub from_shared: bool,
     pub picked: Option<SharedCommandId>,
@@ -37,6 +40,7 @@ impl Draft {
             project,
             text: CommandText::default(),
             share: false,
+            remote: Vec::new(),
             from_shared: false,
             picked: None,
             linked: true,
@@ -91,7 +95,7 @@ impl App {
             }
             match d.from_shared {
                 true => pick_shared(ui, s, p, &list, &mut d),
-                false => new_command(ui, &mut d),
+                false => new_command(ui, s, &mut d),
             }
         });
         let asked = if r.dismissed {
@@ -134,9 +138,11 @@ impl App {
 fn adding(d: &Draft) -> Option<Action> {
     if !d.from_shared {
         let text = d.text.tidied();
-        return Some(match d.share {
-            true => Action::AddSharedCommand(d.project, text),
-            false => Action::AddCommand(d.project, text),
+        // The sheet lets only one of the two be chosen.
+        return Some(match (d.share, d.remote.is_empty()) {
+            (true, _) => Action::AddSharedCommand(d.project, text),
+            (false, true) => Action::AddCommand(d.project, text),
+            (false, false) => Action::AddCommandFor(d.project, text, d.remote.clone()),
         });
     }
     let id = d.picked?;
@@ -146,10 +152,15 @@ fn adding(d: &Draft) -> Option<Action> {
     })
 }
 
-fn new_command(ui: &mut Ui, d: &mut Draft) -> Option<Asked> {
+fn new_command(ui: &mut Ui, s: &UiState, d: &mut Draft) -> Option<Asked> {
     dialogs::sheet_body(ui, |ui| {
-        command_fields(ui, &mut d.text);
-        share_box(ui, &mut d.share);
+        command_fields(ui, &mut d.text, !d.remote.is_empty());
+        share_box(ui, &mut d.share, not_shared(&d.remote, false));
+        let blocked = match d.share {
+            true => Blocked::Sharing,
+            false => Blocked::No,
+        };
+        remote_box(ui, s, &mut d.remote, None, blocked);
     });
     dialogs::button_row(ui, "Add command", false, d.text.filled()).map(added)
 }
@@ -158,7 +169,7 @@ fn edit_shared(ui: &mut Ui, s: &UiState, e: &mut SharedEdit) -> Option<Asked> {
     dialogs::sheet_title(ui, "Edit shared command");
     dialogs::sheet_body(ui, |ui| {
         linked_note(ui, s, e.id);
-        command_fields(ui, &mut e.text);
+        command_fields(ui, &mut e.text, false);
     });
     dialogs::button_row(ui, "Save shared command", false, e.text.filled()).map(|save| match save {
         true => Asked::SaveEdit,

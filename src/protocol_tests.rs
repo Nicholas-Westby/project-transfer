@@ -143,3 +143,55 @@ fn a_command_exchange_from_an_older_version_carries_no_shared_commands() {
     };
     assert_eq!(parsed, want);
 }
+
+#[test]
+fn a_status_from_an_older_version_offers_no_commands_to_run() {
+    let old = r#"{"Status":{"allows":{"may_push_to_me":false,"may_pull_from_me":true},
+        "projects":[]}}"#;
+    let Response::Status {
+        remote_commands, ..
+    } = serde_json::from_str(old).unwrap()
+    else {
+        panic!("not a status");
+    };
+    // None, not an empty list: the computer can't run any, whoever asks.
+    assert_eq!(remote_commands, None);
+}
+
+// An older version reads the status this one sends the same way: what it
+// doesn't know, it skips.
+#[test]
+fn a_status_with_more_than_this_version_knows_still_reads() {
+    let later = r#"{"Status":{"allows":{"may_push_to_me":false,"may_pull_from_me":false},
+        "projects":[],"reachable":[],"remote_commands":[],"something_later":[1,2]}}"#;
+    let Response::Status {
+        remote_commands, ..
+    } = serde_json::from_str(later).unwrap()
+    else {
+        panic!("not a status");
+    };
+    assert_eq!(remote_commands, Some(vec![]));
+}
+
+#[test]
+fn a_remote_command_from_a_version_without_descriptions_has_none() {
+    let bare = r#"{"project":"00000000-0000-0000-0000-00000000000a","project_name":"garden",
+        "id":"00000000-0000-0000-0000-00000000000b","label":"Token","line":"gh auth token",
+        "os":"MacOs"}"#;
+    let c: RemoteCommand = serde_json::from_str(bare).unwrap();
+    assert_eq!(c.description, "");
+    assert_eq!(c.id, uuid::Uuid::from_u128(11));
+}
+
+#[test]
+fn a_run_names_a_command_and_never_carries_text_to_run() {
+    let ask = Request::RunRemote {
+        project: uuid::Uuid::from_u128(10),
+        command: uuid::Uuid::from_u128(11),
+        inputs: vec![("INPUT_NAME".into(), "garden".into())],
+    };
+    assert_eq!(ask.kind(), "RunRemote");
+    let sent = serde_json::to_value(&ask).unwrap();
+    let fields: Vec<&String> = sent["RunRemote"].as_object().unwrap().keys().collect();
+    assert_eq!(fields, ["command", "inputs", "project"]);
+}

@@ -36,16 +36,30 @@ pub async fn read_msg_limited<R: AsyncRead + Unpin, T: DeserializeOwned>(
     r.read_exact(&mut len).await?;
     let len = u32::from_be_bytes(len);
     // Checked before allocating so a bad peer cannot make us reserve gigabytes.
-    if len > max.min(MAX_MSG) {
-        bail!(
-            "incoming message of {len} bytes is over the {} limit",
-            size(max.min(MAX_MSG))
-        );
+    let max = max.min(MAX_MSG);
+    if len > max {
+        bail!(TooLong { len, max });
     }
     let mut body = vec![0u8; len as usize];
     r.read_exact(&mut body).await?;
     serde_json::from_slice(&body).context("could not parse message")
 }
+
+/// A message longer than its reader takes, which it therefore didn't read.
+#[derive(Debug)]
+pub struct TooLong {
+    len: u32,
+    max: u32,
+}
+
+impl std::fmt::Display for TooLong {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (len, max) = (self.len, size(self.max));
+        write!(f, "incoming message of {len} bytes is over the {max} limit")
+    }
+}
+
+impl std::error::Error for TooLong {}
 
 fn size(bytes: u32) -> String {
     match bytes {

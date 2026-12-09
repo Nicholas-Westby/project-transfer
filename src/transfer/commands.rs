@@ -7,6 +7,7 @@ use crate::merge::merge_commands;
 use crate::model::{Command, Project, ProjectId, SharedCommand};
 use crate::net::{Connection, Shared};
 use crate::protocol::{Request, Response};
+use crate::remote_commands;
 use crate::shared_commands::{merge_shared, reconcile};
 use anyhow::anyhow;
 
@@ -32,15 +33,15 @@ pub async fn update_commands<T>(
     Ok(out)
 }
 
-/// The run hash is this computer's own record, so it never leaves it.
+/// The commands as other computers get them: without what this computer
+/// keeps to itself, and those it runs for others as deletions.
 pub fn wire_commands(commands: &[Command]) -> Vec<Command> {
-    commands
-        .iter()
-        .map(|c| Command {
-            last_run_hash: None,
-            ..c.clone()
-        })
-        .collect()
+    commands.iter().map(remote_commands::as_sent).collect()
+}
+
+/// Commands another computer sent, as taken in here.
+pub fn taken_in(commands: &[Command]) -> Vec<Command> {
+    commands.iter().map(remote_commands::from_peer).collect()
 }
 
 /// Takes in the other computer's commands for `project`, if this computer
@@ -66,7 +67,7 @@ pub async fn exchange_commands(
     // Read after the merge, so the reply carries what reconciling made.
     let commands = match local_project(shared, project).await {
         Some(p) => wire_commands(&p.commands),
-        None => wire_commands(remote),
+        None => taken_in(remote),
     };
     let library = shared.shared_commands.read().await.clone();
     Ok((commands, library))

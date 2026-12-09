@@ -43,6 +43,21 @@ real thing, run a copy in a container with no published port and one on the
 computer it runs on, both with `RUST_LOG=debug`: the guest logs each address
 it tries, and the host each connection the guest parks.
 
+`tests/remote_commands.rs` runs remote commands between two cores,
+`tests/remote_revoke.rs` takes them back mid-run, `tests/remote_keep.rs`
+checks that a kept command's text stays put, and `tests/remote_stall.rs` puts
+a wire that can go silent between the two. The `tests/control_api*.rs` files
+call the control API of one of them over real HTTP. Other tests start without
+the API (`ControlPort::Never`), so no test listens on port 47821. To try it by hand, pair two copies as above, tick
+one of them under Remote runs in a command of the other, and read the address
+and token from `control-api.json` in the first one's home: with both copies
+on one computer, the second to start takes another port. `RUST_LOG=info`
+logs each request with its path, status and time, never its body or the
+token; requests turned away for want of the token show with
+`RUST_LOG=debug`. The instructions an assistant gets are
+`src/control/help.md`; tests check that their examples have the fields the
+API answers with and that their shell lines read the real file.
+
 Only copies built by `cargo xtask install` look for updates: `build_release`
 sets `PROJECT_TRANSFER_INSTALLED`, which the app reads when it is built, so
 `cargo run` and the tests never look. Installed copies read `main`'s

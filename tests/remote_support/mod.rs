@@ -1,0 +1,153 @@
+//! A host that keeps commands and a sandbox that runs them, on 127.0.0.1.
+//! Neither may push to or pull from the other: running a command is
+//! allowed per command, whatever else is.
+#![allow(dead_code)]
+
+use crate::core_support::{NONE, pairing_between, start, start_with_api, wait};
+use project_transfer::command_text::CommandText;
+use project_transfer::core::{Action, AppCore, CommandRun, RunStatus};
+use project_transfer::model::{CommandId, InstanceId, ProjectId};
+use std::path::Path;
+
+pub struct Pair {
+    pub host: AppCore,
+    pub sandbox: AppCore,
+    pub host_id: InstanceId,
+    pub sandbox_id: InstanceId,
+}
+
+/// Paired, sharing nothing, with the host selected on the sandbox.
+pub fn paired(dh: &Path, ds: &Path) -> Pair {
+    paired_cores(start(dh), start(ds))
+}
+
+/// The same, with a sandbox that answers other programs on it.
+pub fn paired_with_api(dh: &Path, ds: &Path) -> Pair {
+    paired_cores(start(dh), start_with_api(ds))
+}
+
+fn paired_cores(host: AppCore, sandbox: AppCore) -> Pair {
+    let (sandbox, host) = pairing_between(sandbox, host, NONE);
+    host.act(Action::AnswerPair(Some(NONE)));
+    sandbox.act(Action::ConfirmPairCode(true));
+    let (host_id, sandbox_id) = (host.state().me.id, sandbox.state().me.id);
+    wait(&sandbox, "the host to be online", |s| {
+        s.peer(host_id).is_some_and(|v| v.online)
+    });
+    wait(&host, "the host to list the sandbox", |s| {
+        s.peer(sandbox_id).is_some()
+    });
+    Pair {
+        host,
+        sandbox,
+        host_id,
+        sandbox_id,
+    }
+}
+
+/// One more computer, started in `dir` and paired with `sandbox`, which
+/// shares nothing with it either.
+pub fn another(sandbox: &AppCore, dir: &Path) -> AppCore {
+    let other = start(dir);
+    let other_id = other.state().me.id;
+    sandbox.act(Action::DismissPairing);
+    sandbox.act(Action::AddByAddress(format!("127.0.0.1:{}", other.port())));
+    wait(sandbox, "the other computer to be found", |s| {
+        s.discovered.iter().any(|d| d.id == other_id)
+    });
+    let found = sandbox.state().discovered.clone();
+    let target = found.into_iter().find(|d| d.id == other_id).unwrap();
+    sandbox.act(Action::Pair {
+        target,
+        requested: NONE,
+        offered: NONE,
+    });
+    wait(&other, "the pairing prompt", |s| s.pair_prompt.is_some());
+    other.act(Action::AnswerPair(Some(NONE)));
+    wait(sandbox, "the other computer's answer", |s| {
+        s.pairing.as_ref().is_some_and(|p| p.other_accepted)
+    });
+    sandbox.act(Action::ConfirmPairCode(true));
+    // The host stays the selected one, so only being paired shows.
+    wait(sandbox, "the other computer to be paired", |s| {
+        s.peer(other_id).is_some()
+    });
+    let sandbox_id = sandbox.state().me.id;
+    wait(&other, "the other computer to list the sandbox", |s| {
+        s.peer(sandbox_id).is_some()
+    });
+    other
+}
+
+/// A project on `core` whose primary folder exists.
+pub fn project(core: &AppCore, dir: &Path, name: &str) -> ProjectId {
+    let folder = dir.join("src").join(name);
+    std::fs::create_dir_all(&folder).unwrap();
+    core.act(Action::CreateProject {
+        name: name.into(),
+        folder,
+    });
+    core.settle();
+    let s = core.state();
+    s.projects.iter().find(|p| p.name == name).unwrap().id
+}
+
+pub fn command(core: &AppCore, project: ProjectId, label: &str, line: &str) -> CommandId {
+    let text = CommandText::new(label, line).described(format!("What {label} is for"));
+    core.act(Action::AddCommand(project, text));
+    core.settle();
+    let s = core.state();
+    let p = s.project(project).unwrap();
+    p.commands.iter().find(|c| c.label == label).unwrap().id
+}
+
+impl Pair {
+    /// A command on the host that the sandbox may run.
+    pub fn offered(&self, project: ProjectId, label: &str, line: &str) -> CommandId {
+        let id = command(&self.host, project, label, line);
+        self.host
+            .act(Action::AllowRemoteRuns(project, id, vec![self.sandbox_id]));
+        self.host.settle();
+        self.sandbox.act(Action::SelectPeer(self.host_id));
+        let host = self.host_id;
+        wait(&self.sandbox, "the sandbox to hear of the command", |s| {
+            let known = s.remote_commands.get(&host);
+            known.is_some_and(|all| all.iter().any(|c| c.id == id))
+        });
+        id
+    }
+
+    pub fn run(&self, project: ProjectId, command: CommandId, inputs: &[(&str, &str)]) {
+        self.sandbox.act(Action::RunRemote {
+            peer: self.host_id,
+            project,
+            command,
+            inputs: inputs
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
+        });
+    }
+
+    /// The sandbox's view of its run of `command`, once it is over.
+    pub fn finished(&self, command: CommandId) -> CommandRun {
+        let key = (self.host_id, command);
+        wait(&self.sandbox, "the run to end", |s| {
+            s.remote_runs
+                .get(&key)
+                .is_some_and(|r| r.status != RunStatus::Running)
+        });
+        self.sandbox.state().remote_runs[&key].clone()
+    }
+}
+
+pub fn printed(run: &CommandRun) -> Vec<(bool, &str)> {
+    run.lines
+        .iter()
+        .map(|l| (l.stderr, l.text.as_str()))
+        .collect()
+}
+
+pub fn said(core: &AppCore, part: &str) -> bool {
+    core.state().activity.iter().any(|l| l.text.contains(part))
+}

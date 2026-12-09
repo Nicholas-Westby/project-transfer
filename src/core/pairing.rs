@@ -279,6 +279,7 @@ impl Core {
             }
             NetEvent::Parked { id, name } => self.parked(id, Some(name)),
             NetEvent::Unparked(id) => self.parked(id, None),
+            NetEvent::RunRemote(ask) => self.run_for_peer(ask),
         }
     }
 }

@@ -1,0 +1,115 @@
+//! The boxes every command sheet has: the label, the description and the
+//! command itself, with how the command runs and what it asks for.
+
+use super::preview_view::small_ticks;
+use super::theme::Palette;
+use super::widgets;
+use crate::command_inputs::{self, PREFIX};
+use crate::command_text::{CommandText, MAX_COMMAND_DESCRIPTION_CHARS};
+use egui::{Label, Response, ScrollArea, TextEdit, Ui, WidgetInfo};
+
+/// The most the command box grows to before it scrolls, so a long script
+/// leaves the sheet's buttons on the window.
+pub(super) const SCRIPT_HEIGHT: f32 = 150.0;
+
+/// About three lines. A longer description scrolls, for the same reason.
+pub(super) const DESCRIPTION_HEIGHT: f32 = 64.0;
+
+const DESCRIBE: &str = "Description (optional)";
+
+/// The label, description and command boxes, and where and how the
+/// command runs. `for_others` when another computer can run it here: a
+/// click there runs it on this computer, not on that one.
+pub(super) fn command_fields(ui: &mut Ui, text: &mut CommandText, for_others: bool) {
+    widgets::muted(ui, "Label");
+    let r = ui.add(
+        TextEdit::singleline(&mut text.label)
+            .hint_text(widgets::hint("Install and build"))
+            .desired_width(f32::INFINITY),
+    );
+    named(&r, "Label", &text.label);
+    ui.add_space(8.0);
+    // Not "Description", which names the project's own box behind the sheet.
+    widgets::muted(ui, DESCRIBE);
+    let r = ScrollArea::vertical()
+        .id_salt("description box")
+        .max_height(DESCRIPTION_HEIGHT)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            ui.add(
+                TextEdit::multiline(&mut text.description)
+                    .hint_text(widgets::hint("Installs the packages, then builds the app"))
+                    .char_limit(MAX_COMMAND_DESCRIPTION_CHARS)
+                    .desired_rows(1)
+                    .desired_width(f32::INFINITY),
+            )
+        })
+        .inner;
+    named(&r, DESCRIBE, &text.description);
+    ui.add_space(8.0);
+    widgets::muted(ui, "Command");
+    let r = ScrollArea::vertical()
+        .id_salt("command box")
+        .max_height(SCRIPT_HEIGHT)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            ui.add(
+                TextEdit::multiline(&mut text.line)
+                    .font(egui::TextStyle::Monospace)
+                    // Two lines, to show that the box takes a script.
+                    .hint_text(widgets::hint("npm install\nnpm run build").monospace())
+                    .desired_rows(3)
+                    .desired_width(f32::INFINITY),
+            )
+        })
+        .inner;
+    named(&r, "Command", &text.line);
+    let shell = if cfg!(windows) {
+        "PowerShell"
+    } else {
+        "your login shell"
+    };
+    let place = match for_others {
+        true => " on this computer, also when a computer ticked below asks for it",
+        false => ", only on the computer where you click it",
+    };
+    widgets::small_muted(
+        ui,
+        format!(
+            "Runs with {shell} in the primary folder{place}. Press Enter for another line: all \
+             the lines run as one script."
+        ),
+    );
+    inputs_help(ui, &text.line);
+}
+
+/// How to make the command ask for a value when it runs, and what it asks
+/// for as the text stands.
+fn inputs_help(ui: &mut Ui, line: &str) {
+    let muted = Palette::of(ui.ctx()).muted();
+    let help = format!(
+        "To ask for a value each time it runs, use a variable that starts with `{PREFIX}`, \
+         such as `\"${PREFIX}RELEASE_NOTES\"`."
+    );
+    ui.add(Label::new(small_ticks(&help, muted)).wrap());
+    let asked = command_inputs::inputs(line);
+    if asked.is_empty() {
+        return;
+    }
+    ui.add_space(4.0);
+    ui.horizontal_wrapped(|ui| {
+        widgets::small_muted(ui, "Asks when it runs");
+        for i in &asked {
+            widgets::badge(ui, &i.label);
+        }
+    });
+}
+
+/// Screen readers, and the tests, find a box by the caption over it.
+pub(super) fn named(r: &Response, name: &str, text: &str) {
+    r.widget_info(|| {
+        let mut info = WidgetInfo::text_edit(true, text, text, "");
+        info.label = Some(name.into());
+        info
+    });
+}

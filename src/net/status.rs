@@ -5,6 +5,7 @@
 use super::Shared;
 use crate::model::{InstanceId, Permissions, ProjectId};
 use crate::protocol::{ProjectSummary, Reachable, RemoteFolder, RemoteProject, Response};
+use crate::remote_commands;
 use crate::transfer::home::{home_hint, shown};
 
 /// `reachable` leaves out the caller: it asked to reach the others.
@@ -32,10 +33,12 @@ pub(super) async fn status(shared: &Shared, allows: Permissions, caller: Instanc
             name: p.name.clone(),
         })
         .collect();
+    let offered = remote_commands::offered(&shared.projects.read().await, caller);
     Response::Status {
         allows,
         projects,
         reachable,
+        remote_commands: Some(offered),
     }
 }
 

@@ -40,6 +40,9 @@ fn readme_screenshot() {
         s.changes.checked.insert(tides, checked(Found::Same));
         // Checked 3 minutes ago, every 15.
         s.changes.next_ms = Some(now_ms() + 12 * 60_000);
+        // The other computer runs two commands for this one, which the
+        // top bar says.
+        ui_support::remote::offered(s, "./scripts/token.sh");
     });
     let mut h = build(fake, Box::new(NoPicker), SIZE, 1.0, true);
     h.run_ok();
