@@ -71,6 +71,7 @@
 0x79
 0x80
 0x89
+0x9e37
 0x9f37
 0xa8
 0xb2
@@ -264,9 +265,12 @@
 6f1c2a9e-5b7d-4c3a-9e21-0d4f8a7b6c55
 6f63
 797e8a9bc
+79b9
+7c15
 7d8b6c1e-2f4a-4b5c-9d6e-0f1a2b3c4d5e
 7d8b6c1e-2f4a-4b5c-9d6e-0f1a2b3c4d5f
 7d8b6c1e-2f4a-4b5c-9d6e-0f1a2b3c4d60
+7f4a
 7u8
 850-entry
 88d9e12ae
@@ -2109,6 +2113,7 @@ iconutil
 id
 id's
 idea
+ideal
 idempotent
 identical
 identifier
@@ -3078,6 +3083,7 @@ paused
 pax
 payload
 pc
+pct
 pear
 peek
 peeps
@@ -3578,6 +3584,7 @@ resolves
 resource
 resources
 resp
+respelled
 respond
 responder
 responder's
@@ -3642,6 +3649,7 @@ rights
 ring
 risky
 rm
+rmatch
 rmd
 rmf
 rng
@@ -4023,6 +4031,7 @@ specified
 speech
 speed
 speeds
+spell
 spelled
 spelling
 spellings

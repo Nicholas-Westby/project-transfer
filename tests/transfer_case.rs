@@ -5,8 +5,9 @@
 
 mod support;
 
-use project_transfer::model::ProjectId;
+use project_transfer::model::{Direction, ProjectId};
 use std::path::Path;
+use support::ticks::transfer_with;
 use support::*;
 
 /// The names in `dir`, spelled as the disk holds them.
@@ -45,9 +46,7 @@ fn check(root: &Path) {
 
 async fn matched(a: &Instance, b: &Instance, project: ProjectId) -> bool {
     let mut conn = a.open(b).await;
-    let req = a
-        .request(b, project, project_transfer::model::Direction::Push)
-        .await;
+    let req = a.request(b, project, Direction::Push).await;
     let preview = project_transfer::transfer::prepare(&mut conn, &a.shared, req)
         .await
         .unwrap();
@@ -118,4 +117,68 @@ async fn a_disk_that_tells_case_apart_gets_both_names() {
     std::fs::rename(src.join("README.md"), src.join("Readme.md")).unwrap();
     push(&a, &b, p.id, false).await;
     assert_eq!(listed(&dest), ["Readme.md"]);
+}
+
+/// The ignore list names what it leaves out as the other computer spells
+/// the folder around it. A copy still spelled the old way lists those
+/// paths until the transfer renames the folder, and they must not go then.
+#[tokio::test]
+async fn what_the_ignore_list_names_by_a_folders_new_spelling_stays() {
+    let (a, b) = pair_full().await;
+    let theirs = b.project_dir("app");
+    if !ignores_case(&theirs) {
+        return;
+    }
+    let ignore = |folder: &str| vec![format!("{folder}/raw/"), format!("{folder}/local.env")];
+    a.shared.settings.write().await.extra_ignores = ignore("data");
+    write(&theirs, "data/kept.csv", "k");
+    let p = b.add_project("Garden", &[("app", &theirs)]).await;
+    pull(&a, &b, p.id).await;
+    let mine = a.dev().join("app");
+    write(&mine, "data/raw/mine.bin", "made here");
+    write(&mine, "data/local.env", "made here");
+    write(&mine, "data/scratch.csv", "made here");
+
+    std::fs::rename(theirs.join("data"), theirs.join("Data")).unwrap();
+    a.shared.settings.write().await.extra_ignores = ignore("Data");
+    // Every line, as a pull a program asks for takes them.
+    let (_, summary) = transfer_with(&a, &b, p.id, Direction::Pull, ticks::tick_all).await;
+    assert!(summary.failures.is_empty(), "{:?}", summary.failures);
+    assert_eq!(listed(&mine), ["Data"]);
+    // What no list names goes, as the other computer doesn't have it.
+    assert_eq!(listed(&mine.join("Data")), ["kept.csv", "local.env", "raw"]);
+    assert_eq!(read(&mine, "Data/raw/mine.bin"), "made here");
+    assert_eq!(read(&mine, "Data/local.env"), "made here");
+}
+
+/// In a folder renamed only in case, a folder the other computer made a
+/// link of: writing the link takes the folder away, so nothing in it has a
+/// removal of its own, which could only fail.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_folder_that_became_a_link_in_a_renamed_folder_is_replaced() {
+    let (a, b) = pair_full().await;
+    let theirs = b.project_dir("app");
+    if !ignores_case(&theirs) {
+        return;
+    }
+    write(&theirs, "data/current/a.txt", "a");
+    write(&theirs, "data/v2/a.txt", "a2");
+    let p = b.add_project("Garden", &[("app", &theirs)]).await;
+    pull(&a, &b, p.id).await;
+    std::fs::remove_dir_all(theirs.join("data/current")).unwrap();
+    std::os::unix::fs::symlink("v2", theirs.join("data/current")).unwrap();
+    std::fs::rename(theirs.join("data"), theirs.join("Data")).unwrap();
+
+    let (preview, summary) = transfer_with(&a, &b, p.id, Direction::Pull, ticks::tick_all).await;
+    assert!(summary.failures.is_empty(), "{:?}", summary.failures);
+    // Told as replaced, as the same clash is where no folder was renamed.
+    let replaced = &preview.folders[0].replaced;
+    let told: Vec<&str> = replaced.iter().map(|r| r.rel.as_str()).collect();
+    assert_eq!(told, ["data/current"]);
+    let mine = a.dev().join("app");
+    let link = std::fs::read_link(mine.join("Data/current")).unwrap();
+    assert_eq!(link, Path::new("v2"));
+    let (again, _) = pull(&a, &b, p.id).await;
+    assert!(again.files_match(), "the next pull has nothing to do");
 }

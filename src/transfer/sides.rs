@@ -8,6 +8,7 @@ use super::preview::{FolderPreview, Ignored, Replaced};
 use super::replaced::replaced_folders;
 use super::scans::Ctx;
 use super::unholdable::drop_unholdable;
+use crate::ignore_rules::Matcher;
 use crate::manifest::{Manifest, compare, resolve_hashes};
 use crate::model::{FolderId, Os};
 use std::path::PathBuf;
@@ -61,7 +62,8 @@ impl Ctx<'_> {
             dst.entries.len(),
             plan.changes.len()
         );
-        let held = drop_unholdable(plan, src, dst, s.src_os, s.dest_os);
+        let ignore = Matcher::new(&self.spec)?;
+        let held = drop_unholdable(plan, src, dst, s.src_os, s.dest_os, &ignore);
         let mut replaced = replaced_folders(&held.plan, dst);
         replaced.extend(held.replaced);
         self.warnings.extend(replaced.iter().map(Replaced::warning));

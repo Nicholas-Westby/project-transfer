@@ -1,7 +1,8 @@
 use super::*;
+use crate::ignore_rules::IgnoreSpec;
 use crate::manifest::compare;
 
-fn f(rel: &str) -> Entry {
+pub(super) fn f(rel: &str) -> Entry {
     Entry {
         rel: rel.into(),
         kind: Kind::File {
@@ -12,7 +13,7 @@ fn f(rel: &str) -> Entry {
     }
 }
 
-fn d(rel: &str) -> Entry {
+pub(super) fn d(rel: &str) -> Entry {
     Entry {
         rel: rel.into(),
         kind: Kind::Dir,
@@ -26,7 +27,7 @@ fn link(rel: &str) -> Entry {
     }
 }
 
-fn man(mut entries: Vec<Entry>, ignored: &[(&str, u64)]) -> Manifest {
+pub(super) fn man(mut entries: Vec<Entry>, ignored: &[(&str, u64)]) -> Manifest {
     entries.sort_by(|a, b| a.rel.cmp(&b.rel));
     Manifest {
         entries,
@@ -35,7 +36,7 @@ fn man(mut entries: Vec<Entry>, ignored: &[(&str, u64)]) -> Manifest {
     }
 }
 
-fn rels(p: &Plan) -> Vec<String> {
+pub(super) fn rels(p: &Plan) -> Vec<String> {
     p.changes
         .iter()
         .map(|c| match c {
@@ -47,11 +48,26 @@ fn rels(p: &Plan) -> Vec<String> {
 }
 
 /// What a transfer from `src`, on `from`, to `dst`, on `to`, makes of the plan.
-fn holdable(src: &Manifest, dst: &Manifest, from: Os, to: Os) -> Holdable {
-    drop_unholdable(compare(src, dst), src, dst, from, to)
+pub(super) fn holdable(src: &Manifest, dst: &Manifest, from: Os, to: Os) -> Holdable {
+    holdable_with(src, dst, (from, to), &[])
 }
 
-fn names(list: &[(String, String)]) -> Vec<&str> {
+/// `holdable` for a transfer whose ignore list is `patterns`.
+pub(super) fn holdable_with(
+    src: &Manifest,
+    dst: &Manifest,
+    (from, to): (Os, Os),
+    patterns: &[&str],
+) -> Holdable {
+    let spec = IgnoreSpec {
+        patterns: patterns.iter().map(|p| p.to_string()).collect(),
+        ..Default::default()
+    };
+    let ignore = Matcher::new(&spec).unwrap();
+    drop_unholdable(compare(src, dst), src, dst, from, to, &ignore)
+}
+
+pub(super) fn names(list: &[(String, String)]) -> Vec<&str> {
     list.iter().map(|(r, _)| r.as_str()).collect()
 }
 

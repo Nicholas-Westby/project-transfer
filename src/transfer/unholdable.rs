@@ -1,10 +1,11 @@
 //! Names one computer's disk can't hold, and what a plan does about them.
 
 use super::preview::Replaced;
-use super::replaced::{by, folder_replaced};
+use super::replaced::{by, folder_replaced, gone_within};
+use crate::ignore_rules::Matcher;
 use crate::manifest::{Change, Entry, Kind, Manifest, Plan};
 use crate::model::Os;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 /// The path a change creates or rewrites; None for removals.
 fn written(c: &Change) -> Option<&Entry> {
@@ -45,7 +46,7 @@ pub(super) fn windows_holds(rel: &str) -> bool {
 }
 
 /// Whether `rel` is `top` or lies inside it.
-fn within(rel: &str, top: &str) -> bool {
+pub(super) fn within(rel: &str, top: &str) -> bool {
     rel == top || (rel.starts_with(top) && rel.as_bytes().get(top.len()) == Some(&b'/'))
 }
 
@@ -72,7 +73,9 @@ pub struct Holdable {
 /// Some removals are left in place: names with a backslash, which can't be
 /// addressed safely, and names a copy on Windows can't hold, which it never
 /// has. A removal differing only by case from a source path is kept back,
-/// as on a case-insensitive disk it would delete what was just written.
+/// as on a case-insensitive disk it would delete what was just written; for
+/// a folder, what the source no longer has in it is removed instead, but
+/// for what `ignore` leaves out under the folder's new spelling.
 /// When the two differ in kind (file against folder), writing the source
 /// still removes the destination entry on such a disk, so it is returned
 /// as `Replaced` for the preview to show. A Linux disk keeps such names
@@ -84,6 +87,7 @@ pub fn drop_unholdable(
     dst: &Manifest,
     src_os: Os,
     dest_os: Os,
+    ignore: &Matcher,
 ) -> Holdable {
     let one_name_per_case = dest_os.ignores_case();
     let collisions: HashMap<String, String> = match one_name_per_case {
@@ -118,7 +122,8 @@ pub fn drop_unholdable(
     // Changes come parent first, so a skipped folder is seen before its contents.
     let mut skipped_tops: Vec<String> = Vec::new();
     let mut kept = Vec::with_capacity(plan.changes.len());
-    for change in plan.changes {
+    let mut changes: VecDeque<Change> = plan.changes.into();
+    while let Some(change) = changes.pop_front() {
         let Some(entry) = written(&change) else {
             let (rel, is_dir) = match &change {
                 Change::RemoveFile(r) => (r, false),
@@ -176,6 +181,13 @@ pub fn drop_unholdable(
                     if r.files > 0 {
                         replaced.push(r);
                     }
+                }
+                // The folder stays, under its new spelling. What the source
+                // no longer has in it would have gone with the folder, so it
+                // goes by lines of its own, each held to the rules above.
+                Some(_) if is_dir => {
+                    let gone = gone_within(rel, dst, &src_lower, ignore);
+                    gone.into_iter().rev().for_each(|c| changes.push_front(c));
                 }
                 Some(_) => {}
             }
@@ -271,6 +283,12 @@ fn case_reason(name: &str, src_os: Os) -> String {
     )
 }
 
+#[cfg(test)]
+#[path = "unholdable_case_tests.rs"]
+mod case_tests;
+#[cfg(test)]
+#[path = "unholdable_random_tests.rs"]
+mod random_tests;
 #[cfg(test)]
 #[path = "unholdable_tests.rs"]
 mod tests;

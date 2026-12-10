@@ -246,3 +246,33 @@ fn what_the_ignore_list_leaves_out_stays_there_and_is_named() {
     let gone = "  garden/drafts/ (2 files, 1 of them ignored)\n";
     says(&answer, &[gone.into()]);
 }
+
+/// On such a disk a folder the host renamed only in case stays one
+/// folder. What only this computer had in it goes all the same, in the
+/// one pull.
+#[test]
+fn a_folder_the_host_renamed_in_case_is_the_hosts_after_one_pull() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired_with_api(dh.path(), ds.path());
+    let (_, theirs) = garden(&pair, dh.path());
+    let api = api(&pair.sandbox);
+    let (_, answer) = api.run(json!({ "command": "Pull files" }));
+    let mine = pulled_to(&answer);
+    if !mine.join("DATA").exists() {
+        // This disk tells the two names apart.
+        return;
+    }
+    write(mine.join("data/scratch.csv"), "made here");
+    std::fs::rename(theirs.join("data"), theirs.join("tmp")).unwrap();
+    std::fs::rename(theirs.join("tmp"), theirs.join("Data")).unwrap();
+    let (status, answer) = api.run(json!({ "command": "Pull files" }));
+    assert_eq!((status, &answer["exit_code"]), (200, &json!(0)), "{answer}");
+    assert_eq!(tree(&mine), tree(&theirs), "{answer}");
+    assert!(tree(&mine).contains_key("Data/fetched.csv"), "{answer}");
+    let host = pair.host.state().me.name.clone();
+    let lines = [
+        "  garden/data/scratch.csv\n".into(),
+        only_here(&host) + "  garden/data/scratch.csv: removed\n",
+    ];
+    says(&answer, &lines);
+}
