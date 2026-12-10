@@ -1,0 +1,105 @@
+//! Keyboard focus can be seen: a control that takes it draws a mark that
+//! stands out from what was there, in every theme.
+
+mod ui_support;
+
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use project_transfer::core::UiState;
+use project_transfer::ui::App;
+use ui_support::a11y::takes_focus;
+use ui_support::pixels::{THEMES, grab, marked};
+use ui_support::{FakeBackend, SIZE, build, with_drawings};
+
+type H = Harness<'static, App>;
+
+const PPP: f32 = 2.0;
+/// A ring 1.5 points wide round the smallest control is far more than this;
+/// a blinking text cursor or a stray edge is less.
+const ENOUGH: usize = 120;
+
+fn app(theme: project_transfer::model::ThemeChoice, set: impl FnOnce(&mut UiState)) -> H {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| {
+        s.me.theme = theme;
+        set(s);
+    });
+    let mut h = build(fake, Box::new(ui_support::NoPicker), SIZE, PPP, true);
+    h.run_ok();
+    h
+}
+
+fn click(h: &mut H, label: &str) {
+    h.get_by_label(label).click_accesskit();
+    h.run_ok();
+}
+
+/// Fails unless focus on each of `labels` draws a mark on this screen.
+fn shows_focus(tag: &str, h: &mut H, labels: &[&str]) {
+    for label in labels {
+        let stop = |h: &H| {
+            let found = h.query_all_by_label_contains(label).find(takes_focus);
+            let node = found.unwrap_or_else(|| panic!("{tag}: nothing to focus named {label}"));
+            (node.rect(), node.accesskit_node().id())
+        };
+        // Settings is longer than the window.
+        h.get_by(|n| n.id() == stop(h).1).scroll_to_me();
+        h.run_ok();
+        let before = grab(h);
+        let (rect, id) = stop(h);
+        h.get_by(|n| n.id() == id).focus();
+        h.run_ok();
+        let after = grab(h);
+        let n = marked(&before, &after, rect, PPP);
+        assert!(
+            n >= ENOUGH,
+            "{tag}: focus on {label} changed {n} pixels by 3:1 or more, at {rect:?}"
+        );
+    }
+}
+
+#[test]
+fn links_and_icon_buttons_show_focus() {
+    for (tag, theme) in THEMES {
+        let mut h = app(theme, |_| {});
+        let stops = [
+            "Settings",
+            "Help",
+            "Sort",
+            "Select",
+            "Delete project",
+            "Star",
+        ];
+        shows_focus(tag, &mut h, &stops);
+        shows_focus(tag, &mut h, &["Choose a computer", "Activity"]);
+    }
+}
+
+#[test]
+fn the_more_button_shows_focus() {
+    for (tag, theme) in THEMES {
+        let mut h = app(theme, |_| {});
+        shows_focus(tag, &mut h, &["More for app"]);
+    }
+}
+
+#[test]
+fn menu_items_show_focus_chosen_or_not() {
+    for (tag, theme) in THEMES {
+        let mut h = app(theme, |_| {});
+        click(&mut h, "Choose a computer");
+        let items = ["Desktop Swift Heron", "Laptop Quiet Finch", "Manage paired"];
+        shows_focus(tag, &mut h, &items);
+    }
+}
+
+#[test]
+fn list_headers_show_focus() {
+    for (tag, theme) in THEMES {
+        let mut h = app(theme, with_drawings);
+        shows_focus(tag, &mut h, &["Removed (", "Changed ("]);
+        let mut h = app(theme, |_| {});
+        click(&mut h, "Settings");
+        shows_focus(tag, &mut h, &["The app's own types"]);
+    }
+}

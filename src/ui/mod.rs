@@ -23,6 +23,7 @@ mod dock_menu;
 mod file_notes;
 mod file_panes;
 mod file_view;
+mod focus;
 mod folders;
 pub mod help;
 mod ignore_effect;

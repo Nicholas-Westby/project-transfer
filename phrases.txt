@@ -38,6 +38,7 @@
 aB3xQ9zK
 AbortHandle
 aBxQzK
+AccessKit
 AccessKitActionRequest
 ActionData
 ActionFn
@@ -127,6 +128,7 @@ ClientHello
 CloseFile
 CloseHandle
 CollapsingHeader
+CollapsingResponse
 Color32Image
 ComboBox
 CommandExt

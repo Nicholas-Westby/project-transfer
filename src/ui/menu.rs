@@ -9,14 +9,18 @@ use egui::containers::menu::menu_style;
 use egui::{Frame, Margin, Popup, Response, Style, Ui};
 
 /// A menu under `button`, its items padded as buttons are everywhere else,
-/// with egui's menu look: items without an outline, and no fill until
-/// pointed at or chosen.
+/// with egui's menu look: items without an outline but for the one the
+/// keyboard is on, and no fill until pointed at or chosen.
 #[allow(clippy::disallowed_methods)] // Where every menu is made.
 pub fn under<'a>(button: &Response) -> Popup<'a> {
     Popup::menu(button).style(|style: &mut Style| {
         let padding = style.spacing.button_padding;
+        let ring = style.visuals.widgets.active.bg_stroke;
         menu_style(style);
         style.spacing.button_padding = padding;
+        // egui's menus take the outline off every state, focus included,
+        // which leaves a chosen item looking the same with the keyboard on it.
+        style.visuals.widgets.active.bg_stroke = ring;
     })
 }
 

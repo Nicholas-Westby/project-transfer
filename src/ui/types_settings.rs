@@ -5,7 +5,7 @@
 use super::preview_view::small_ticks;
 use super::theme::Palette;
 use super::type_editor::{self, Done, TypeDraft};
-use super::{links, widgets};
+use super::{focus, links, widgets};
 use crate::input_types::{BUILTINS, CustomType, InputType, MAX_CUSTOM_TYPES, TEXT};
 use egui::{CollapsingHeader, Label, RichText, Role, Ui, WidgetInfo};
 
@@ -130,14 +130,14 @@ pub(super) fn section(ui: &mut Ui, types: &mut Types, saved: &[CustomType]) {
 /// values that don't, for looking up without opening a command.
 fn own_types(ui: &mut Ui) {
     let pal = Palette::of(ui.ctx());
-    CollapsingHeader::new(RichText::new("The app's own types").color(pal.ink))
-        .id_salt("own input types")
-        .show(ui, |ui| {
-            for b in BUILTINS.iter().filter(|b| b.id != TEXT) {
-                ui.label(RichText::new(b.name).color(pal.ink));
-                let about = InputType::builtin(b.id).described();
-                ui.add(Label::new(small_ticks(&about, pal.muted())).wrap());
-                ui.add_space(4.0);
-            }
-        });
+    let header = CollapsingHeader::new(RichText::new("The app's own types").color(pal.ink))
+        .id_salt("own input types");
+    focus::collapsing(ui, header, |ui| {
+        for b in BUILTINS.iter().filter(|b| b.id != TEXT) {
+            ui.label(RichText::new(b.name).color(pal.ink));
+            let about = InputType::builtin(b.id).described();
+            ui.add(Label::new(small_ticks(&about, pal.muted())).wrap());
+            ui.add_space(4.0);
+        }
+    });
 }

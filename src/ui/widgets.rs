@@ -77,6 +77,7 @@ pub fn more_button(ui: &mut Ui, label: &str) -> Response {
         ui.painter()
             .rect_filled(rect, CornerRadius::same(CONTROL_RADIUS), pal.border());
     }
+    super::focus::ring(ui, &r, rect);
     let color = if r.hovered() { pal.ink } else { pal.muted() };
     for dx in [-6.0, 0.0, 6.0] {
         ui.painter()

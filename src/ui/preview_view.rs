@@ -1,5 +1,6 @@
 //! Drawing the preview body: folders, warnings, counts and the lists.
 
+use super::focus;
 use super::ignore_sheet::Draft;
 use super::preview::{Groups, group, skipped, warnings};
 use super::preview_line::{lines, path_line};
@@ -201,10 +202,10 @@ pub(super) fn count(ui: &mut Ui, n: u64, what: &str, color: Color32) {
 /// counts files, as the counts row does.
 fn list(ui: &mut Ui, title: &str, header: String, open: bool, add: impl FnOnce(&mut Ui)) {
     let pal = Palette::of(ui.ctx());
-    CollapsingHeader::new(RichText::new(header).color(pal.ink))
+    let header = CollapsingHeader::new(RichText::new(header).color(pal.ink))
         .id_salt(title)
-        .default_open(open)
-        .show(ui, add);
+        .default_open(open);
+    focus::collapsing(ui, header, add);
 }
 
 /// Body text with `backticked` names set in mono, as the core writes them.

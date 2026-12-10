@@ -325,7 +325,6 @@ acceptor
 accepts
 access
 access-control
-accesskit
 acknowledge
 acquire
 across
@@ -675,6 +674,7 @@ blamed
 blank
 blanks
 blink
+blinking
 blob
 block
 blocked
@@ -993,6 +993,7 @@ color32
 colored
 colors
 colour
+colours
 cols
 column
 column's
@@ -1021,6 +1022,7 @@ commitment
 commits
 committed
 common
+commonest
 communities
 community-allotment
 compact
@@ -1100,6 +1102,7 @@ continues
 continuous
 contract
 contractions
+contrast
 contributed
 contribution
 control
@@ -1944,6 +1947,7 @@ grouped
 groups
 grow
 growing
+grown
 grows
 gtk
 gtk's
@@ -2312,6 +2316,7 @@ keyboard
 keyboard-focused
 keyed
 keys
+kids
 kill
 kill-on-close
 killed
@@ -2335,6 +2340,7 @@ knows
 koala
 kx
 l
+la
 label
 labeled
 labelled
@@ -2375,6 +2381,7 @@ layer
 layout
 lays
 lazy
+lb
 lc
 le
 lead
@@ -2469,6 +2476,7 @@ listening
 listens
 listing
 lists
+lit
 literal
 literals
 little
@@ -2534,6 +2542,7 @@ ls-files
 lsregister
 lts
 lucky
+luminance
 ly
 lynx
 lz4
@@ -2607,6 +2616,7 @@ media
 medium
 meet
 meeting
+meets
 meg
 megabyte
 megabytes
@@ -2820,6 +2830,7 @@ nobody's
 node
 node's
 nodelay
+nodes
 noextattr
 noise
 non
@@ -3152,6 +3163,7 @@ pipe
 piped
 pipes
 pitch
+pix
 pixel
 pixels
 pk
@@ -3230,6 +3242,7 @@ post
 post-quantum
 posts
 power
+powf
 ppp
 pre
 pre-commit
@@ -3413,6 +3426,7 @@ rare
 rarely
 rate
 rather
+ratio
 raven
 raw
 rc
@@ -3539,6 +3553,7 @@ renamed
 renames
 renaming
 render
+rendered
 renders
 reopen
 reopened
@@ -3936,6 +3951,7 @@ shrink
 shrink2
 shrinks
 shutdown
+shuts
 si
 sibling
 siblings
@@ -4083,6 +4099,7 @@ ss
 ssh
 ssh-2
 stable
+stack
 stage
 staged
 stages
@@ -4769,6 +4786,7 @@ wayland
 wayland's
 wayland-0
 ways
+wcag
 we
 weak
 weasel
@@ -4915,6 +4933,7 @@ xy-0000
 xé
 y
 y0
+y1
 yak
 year
 yes

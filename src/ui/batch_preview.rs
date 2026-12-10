@@ -2,6 +2,7 @@
 //! anything is written, and one confirmation for them all.
 
 use super::dialogs;
+use super::focus;
 use super::ignore_sheet::Draft;
 use super::preview::{self, file_count, group};
 use super::preview_view::{self, Lists, Picked, count, small_ticks};
@@ -216,14 +217,14 @@ fn project(ui: &mut Ui, item: &BatchItem, kind: TransferKind, peer: &str) -> Opt
                     // Open where work can be lost, as a single preview's
                     // removals and rewrites are; closed, a batch stays short.
                     let c = p.counts();
-                    CollapsingHeader::new(RichText::new("Changes").color(pal.ink))
-                        .default_open(c.removed_files > 0 || c.dest_newer > 0 || c.unticked > 0)
-                        .show(ui, |ui| {
-                            preview_view::folder_lines(ui, p);
-                            ui.add_space(4.0);
-                            let lists = preview_view::lists(ui, p, &group(p, peer), Lists::Batch);
-                            picked = lists.map(|l| Pick::of(l, p));
-                        });
+                    let header = CollapsingHeader::new(RichText::new("Changes").color(pal.ink))
+                        .default_open(c.removed_files > 0 || c.dest_newer > 0 || c.unticked > 0);
+                    focus::collapsing(ui, header, |ui| {
+                        preview_view::folder_lines(ui, p);
+                        ui.add_space(4.0);
+                        let lists = preview_view::lists(ui, p, &group(p, peer), Lists::Batch);
+                        picked = lists.map(|l| Pick::of(l, p));
+                    });
                 }
             }
             _ => {}

@@ -1,0 +1,45 @@
+//! What a screen reader is told: the AccessKit tree of the last frame.
+
+use egui::accesskit::Action;
+use egui_kittest::kittest::NodeT;
+use egui_kittest::{Harness, Node};
+use project_transfer::ui::App;
+
+/// Whether Tab stops at `n`.
+pub fn takes_focus(n: &Node<'_>) -> bool {
+    n.accesskit_node().data().supports_action(Action::Focus)
+}
+
+/// Every node of the tree, in the order a screen reader meets them.
+pub fn nodes<'a>(h: &'a Harness<'static, App>) -> Vec<Node<'a>> {
+    let mut out = Vec::new();
+    let mut stack = vec![h.root()];
+    while let Some(n) = stack.pop() {
+        let kids: Vec<_> = n.children().collect();
+        // The root is the window, not something drawn.
+        if n.accesskit_node().parent().is_some() {
+            out.push(n);
+        }
+        stack.extend(kids.into_iter().rev());
+    }
+    out
+}
+
+/// The node that has keyboard focus.
+pub fn focused<'a>(h: &'a Harness<'static, App>) -> Option<Node<'a>> {
+    nodes(h).into_iter().find(|n| n.is_focused())
+}
+
+/// The focused node's name, or the text it shows; empty with no focus.
+pub fn focused_name(h: &Harness<'static, App>) -> String {
+    focused(h).map(|n| name(&n)).unwrap_or_default()
+}
+
+/// What a node is called: its label, or failing that its value.
+pub fn name(n: &Node<'_>) -> String {
+    let n = n.accesskit_node();
+    n.label()
+        .filter(|l| !l.is_empty())
+        .or_else(|| n.value())
+        .unwrap_or_default()
+}

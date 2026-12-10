@@ -2,9 +2,11 @@
 
 #![allow(dead_code)]
 
+pub mod a11y;
 pub mod batch;
 pub mod drawn;
 pub mod list;
+pub mod pixels;
 pub mod remote;
 pub mod seed;
 pub mod shots;

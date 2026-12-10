@@ -5,6 +5,7 @@
 //! framed button with the same text has, so highlights look alike across
 //! the app; what sits beside a link keeps `gap` from it to stay clear.
 
+use super::focus;
 use super::theme::{CONTROL_RADIUS, Palette};
 use egui::{
     Button, Color32, CornerRadius, Rect, Response, RichText, Role, TextStyle, Ui, Vec2, WidgetInfo,
@@ -59,17 +60,20 @@ fn backdropped(
 ) -> Response {
     let backdrop = ui.painter().add(egui::Shape::Noop);
     let r = ui.add_enabled(enabled, button.frame(false));
-    // Focus too, so moving through with Tab shows where it is.
-    if r.enabled() && (r.hovered() || r.has_focus() || r.is_pointer_button_down_on()) {
+    let lit = r.hovered() || r.has_focus() || r.is_pointer_button_down_on();
+    if r.enabled() && lit {
         let w = &ui.visuals().widgets;
         let fill = match r.is_pointer_button_down_on() {
             true => w.active.weak_bg_fill,
             false => w.hovered.weak_bg_fill,
         };
+        let at = area(r.rect);
         ui.painter().set(
             backdrop,
-            egui::epaint::RectShape::filled(area(r.rect), CornerRadius::same(CONTROL_RADIUS), fill),
+            egui::epaint::RectShape::filled(at, CornerRadius::same(CONTROL_RADIUS), fill),
         );
+        // The fill alone is too faint to say where the keyboard is.
+        focus::ring(ui, &r, at);
     }
     r
 }
