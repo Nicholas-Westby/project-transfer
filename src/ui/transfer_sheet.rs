@@ -145,7 +145,7 @@ impl App {
             TransferState::Finished(sum) => {
                 let r = dialogs::sheet(ui, "transfer_finished", width, true, |ui| {
                     dialogs::sheet_title(ui, "Transfer finished");
-                    finished(ui, sum, dir, &peer);
+                    dialogs::sheet_body(ui, |ui| finished(ui, sum, dir, &peer));
                     done_row(ui)
                 });
                 (r.inner || r.dismissed).then_some(Action::DismissTransfer)
@@ -208,21 +208,25 @@ fn ready(ui: &mut Ui, p: &Preview, peer: &str) -> (Option<bool>, Option<Picked>)
             None,
         );
     }
-    if p.description {
-        widgets::muted(ui, description);
-    }
-    let picked = preview_view::show(ui, p, peer);
-    // With every line unticked, only the description can still go.
-    if p.all_unticked() && !p.description {
-        let what = match p.request.direction {
-            Direction::Push => "push",
-            Direction::Pull => "pull",
-        };
-        let note = format!(
-            "Every line is unticked, so there is nothing to {what}. Tick one to {what} it."
-        );
-        ui.label(RichText::new(note).color(pal.changed));
-    }
+    // However long, the buttons stay in the window and the rest scrolls.
+    let picked = dialogs::sheet_text(ui, "Preview", |ui| {
+        if p.description {
+            widgets::muted(ui, description);
+        }
+        let picked = preview_view::show(ui, p, peer);
+        // With every line unticked, only the description can still go.
+        if p.all_unticked() && !p.description {
+            let what = match p.request.direction {
+                Direction::Push => "push",
+                Direction::Pull => "pull",
+            };
+            let note = format!(
+                "Every line is unticked, so there is nothing to {what}. Tick one to {what} it."
+            );
+            ui.label(RichText::new(note).color(pal.changed));
+        }
+        picked
+    });
     let label = if p.all_unticked() && p.description {
         description_only
     } else {

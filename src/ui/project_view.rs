@@ -11,6 +11,9 @@ use crate::model::{Direction, Project};
 use crate::transfer::projects::now_ms;
 use egui::{CentralPanel, Frame, Key, Margin, RichText, ScrollArea, Sense, TextEdit, Ui};
 
+/// The least of a project's name its title row shows beside the buttons.
+const LEAST_TITLE: f32 = 120.0;
+
 pub const NO_PROJECTS: &str = "Add a project to start. Pick its folder on this computer first.";
 
 impl App {
@@ -88,7 +91,9 @@ impl App {
         // A long name gives way to the buttons.
         let sides = rows::Ends::new(ui, "project title")
             .height(ui.text_style_height(&title_style()))
-            .truncate();
+            .truncate()
+            // Zoomed in, the name keeps room to be read and clicked.
+            .least(LEAST_TITLE);
         let buttons = |ui: &mut Ui| {
             let star = changes::star(ui, s, p);
             // Apart, so a star isn't clicked for Delete or the other way.

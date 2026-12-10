@@ -247,6 +247,7 @@
 44d-offer-row-newer
 44e-offer-list
 45-by-program-comparing
+450x300
 45b-by-program-running
 46-several-with-it
 46b-several-one-without
@@ -255,17 +256,25 @@
 4xx
 512x512
 51h8
+550x360
 585a
 5a
 5e3
 5xx
 6-digit
+60-main
 600u64
+61-preview
+62-settings
+63-preview-five-folders
+64-help-550x360
 64u32
+65-add-command-550x360
 65e5
 672c
 6f1c2a9e-5b7d-4c3a-9e21-0d4f8a7b6c55
 6f63
+733x480
 797e8a9bc
 79b9
 7c15
@@ -277,6 +286,7 @@
 850-entry
 88d9e12ae
 8a9e
+900x600
 9a4e3f60
 9lives
 a
@@ -573,7 +583,9 @@ aware
 away
 aws-lc
 aws-lc-rs
+ax
 axis
+ay
 b
 b's
 b-c
@@ -1701,6 +1713,7 @@ faster
 fatal
 fate
 fault
+faults
 fbfd86e
 fc
 fd00
@@ -2111,6 +2124,7 @@ hovered
 hovering
 how
 however
+hscroll
 ht
 html
 http
@@ -3155,6 +3169,7 @@ people
 per
 per-connection
 per-user
+percent
 perhaps
 permission
 permissions
@@ -3183,6 +3198,7 @@ picker
 pickers
 picking
 picks
+picture
 pid
 piece
 pieces
@@ -3439,6 +3455,7 @@ quote
 quoted
 quotes
 r
+ra
 radio
 radios
 radish
@@ -3464,6 +3481,7 @@ rather
 ratio
 raven
 raw
+rb
 rc
 rcgen
 rd
@@ -3716,6 +3734,7 @@ right-to-left
 rightly
 rights
 ring
+ringed
 risky
 rm
 rmatch
@@ -4877,6 +4896,7 @@ why
 wide
 widen
 widened
+widening
 widens
 wider
 widest
@@ -5006,6 +5026,8 @@ zesty
 zines
 zip
 zombie
+zoom
+zoomed
 zsh
 zucchini
 zypper

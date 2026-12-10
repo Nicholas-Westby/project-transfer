@@ -13,7 +13,7 @@ use crate::core::{Action, UiState};
 use crate::ignore_rules::{IgnoreSpec, Matcher, check, trim};
 use crate::model::InstanceSettings;
 use crate::transfer::Preview;
-use egui::{Label, RichText, ScrollArea, TextEdit, Ui, WidgetInfo};
+use egui::{Label, RichText, TextEdit, Ui, WidgetInfo};
 
 const WIDTH: f32 = 560.0;
 const HINT: &str = "/exports/";
@@ -114,19 +114,12 @@ impl App {
             dialogs::sheet_title(ui, "Ignore files");
             // However many choices and matches there are, the buttons stay in
             // the window and the rest scrolls.
-            let room = (ui.ctx().content_rect().height() - 240.0).max(160.0);
-            let (ok, enter) = super::scroll::text(
-                ui,
-                "ignore",
-                "Pattern and what it leaves out",
-                ScrollArea::vertical()
-                    .max_height(room)
-                    .auto_shrink([false, true]),
-                |ui| body(ui, s, over, peer, &mut d),
-            )
-            .inner;
-            ui.add_space(6.0);
-            widgets::small_muted(ui, "The ignore list in Settings applies to every project.");
+            let (ok, enter) = dialogs::sheet_text(ui, "Pattern and what it leaves out", |ui| {
+                let answer = body(ui, s, over, peer, &mut d);
+                ui.add_space(6.0);
+                widgets::small_muted(ui, "The ignore list in Settings applies to every project.");
+                answer
+            });
             let answer = dialogs::button_row(ui, "Add to ignore list", false, ok);
             if enter && ok { Some(true) } else { answer }
         });

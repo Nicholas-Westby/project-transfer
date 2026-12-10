@@ -9,7 +9,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::UiState;
 use project_transfer::ui::App;
 use ui_support::a11y::takes_focus;
-use ui_support::pixels::{THEMES, grab, marked};
+use ui_support::pixels::{THEMES, grab, marked, marked_at};
 use ui_support::{FakeBackend, SIZE, build, with_drawings};
 
 type H = Harness<'static, App>;
@@ -113,6 +113,12 @@ fn the_line_of_a_list_the_keyboard_is_on_shows_a_ring_and_its_ignore() {
         let mut h = app(theme, |s| {
             s.transfer = project_transfer::core::TransferState::Ready(ui_support::sample_preview(s))
         });
+        // The preview opens with the keyboard on it, ringed; the lines are
+        // measured against a picture without that ring.
+        if let Some(id) = h.ctx.memory(|m| m.focused()) {
+            h.ctx.memory_mut(|m| m.surrender_focus(id));
+        }
+        h.run_ok();
         let before = grab(&mut h);
         let button = |h: &H, name: &str| h.get_by_role_and_label(Role::Button, name).rect();
         let text = ui_support::a11y::line(&h, "README.md").rect();
@@ -127,18 +133,22 @@ fn the_line_of_a_list_the_keyboard_is_on_shows_a_ring_and_its_ignore() {
         h.get_by_role_and_label(Role::List, "Changed").focus();
         h.run_ok();
         let after = grab(&mut h);
-        let ring = marked(&before, &after, text, PPP);
+        // The preview may have scrolled to show what is under the list:
+        // what changed is measured where each thing is now.
+        let moved = ui_support::a11y::line(&h, "README.md").rect().top() - text.top();
+        let now = |r: egui::Rect| r.translate(egui::vec2(0.0, moved));
+        let ring = marked_at(&before, &after, text, now(text), PPP);
         assert!(
             ring >= ENOUGH,
             "{tag}: {ring} pixels round the line changed"
         );
-        let word = marked(&before, &after, ignore, PPP);
+        let word = marked_at(&before, &after, ignore, now(ignore), PPP);
         assert!(
             word >= ENOUGH,
             "{tag}: {word} pixels of its Ignore… changed"
         );
         // Only that line's: the others show theirs under the pointer.
-        let none = marked(&before, &after, other, PPP);
+        let none = marked_at(&before, &after, other, now(other), PPP);
         assert_eq!(none, 0, "{tag}: another line's Ignore… shows");
     }
 }

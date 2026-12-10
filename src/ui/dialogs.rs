@@ -13,6 +13,10 @@ const MARGIN: i8 = 24;
 const ROW_GAP: f32 = 12.0;
 /// What a sheet leaves free under it.
 const GAP_UNDER: f32 = 16.0;
+/// What a sheet leaves free on either side, in a narrow window.
+const GAP_BESIDE: f32 = 8.0;
+/// The least a sheet's body keeps, in a window too short for more.
+const LEAST_BODY: f32 = 48.0;
 
 pub fn sheet_frame(ui: &Ui) -> Frame {
     let pal = Palette::of(ui.ctx());
@@ -31,8 +35,9 @@ pub struct SheetResponse<T> {
     pub dismissed: bool,
 }
 
-/// A modal sheet `width` wide. `dismissable` lets Escape and the backdrop
-/// close it; a sheet in the middle of work turns that off.
+/// A modal sheet `width` wide, or as wide as the window allows.
+/// `dismissable` lets Escape and the backdrop close it; a sheet in the
+/// middle of work turns that off.
 pub fn sheet<T>(
     ui: &Ui,
     id: impl Hash + std::fmt::Debug,
@@ -43,6 +48,10 @@ pub fn sheet<T>(
     let pal = Palette::of(ui.ctx());
     let backdrop = egui::Color32::from_black_alpha(if pal.dark { 150 } else { 90 });
     let id = Id::unique(id);
+    // Zoomed in, or in a narrow window, its content wraps rather than
+    // running off the window's sides.
+    let room = ui.ctx().content_rect().width() - 2.0 * (f32::from(MARGIN) + GAP_BESIDE);
+    let width = width.min(room).max(0.0);
     // Pinned near the top rather than centred, so a sheet whose content
     // grows or shrinks never moves under the pointer.
     let top = (ui.ctx().content_rect().height() * 0.08).clamp(24.0, 72.0);
@@ -110,8 +119,9 @@ fn body_area(ui: &Ui) -> ScrollArea {
     let spacing = ui.spacing();
     let row = right_row_height(ui);
     let under = 2.0 * spacing.item_spacing.y + ROW_GAP + row + f32::from(MARGIN) + GAP_UNDER;
-    // Short of that, the window is too small for any sheet.
-    let room = (ui.ctx().content_rect().bottom() - ui.cursor().top() - under).max(120.0);
+    // A window too short even for that still shows a little of it, and
+    // the rest by scrolling.
+    let room = (ui.ctx().content_rect().bottom() - ui.cursor().top() - under).max(LEAST_BODY);
     ScrollArea::vertical()
         .id_salt("sheet body")
         .max_height(room)

@@ -18,7 +18,7 @@ pub(super) fn body(ui: &mut Ui, s: &Stopped, peer: &str) -> bool {
         false => "Could not compare the folders",
     };
     dialogs::sheet_title(ui, title);
-    match s.place {
+    dialogs::sheet_body(ui, |ui| match s.place {
         // A cancel's own words say all there is.
         None => {
             ui.add(Label::new(RichText::new(&s.why).color(pal.ink)).wrap());
@@ -29,7 +29,7 @@ pub(super) fn body(ui: &mut Ui, s: &Stopped, peer: &str) -> bool {
             ui.label(RichText::new(happened(place, peer)).color(pal.ink));
             widgets::small_muted(ui, advice(s, place, peer));
         }
-    }
+    });
     done_row(ui)
 }
 

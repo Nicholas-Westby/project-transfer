@@ -30,6 +30,24 @@ fn prompt(area: ScrollArea) -> ScrollArea {
     area.animated(false)
 }
 
+/// `area`, scrolling sideways too while what is in it came out wider
+/// than it the frame before, as zoomed in or in a narrow window, where
+/// what can't wrap would otherwise be out of reach. Not otherwise: a
+/// sideways bar under content that fits but for a point says nothing.
+fn sideways(ui: &Ui, key: Id, area: ScrollArea) -> ScrollArea {
+    let wide: bool = ui.data(|d| d.get_temp(key)).unwrap_or(false);
+    area.hscroll(wide)
+}
+
+/// Notes whether the content of the area `key` was wider than the area.
+fn note_width<R>(ui: &Ui, key: Id, out: &ScrollAreaOutput<R>) {
+    let wide = out.content_size.x > out.inner_rect.width() + 1.0;
+    if ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(false) != wide {
+        ui.data_mut(|d| d.insert_temp(key, wide));
+        ui.ctx().request_repaint();
+    }
+}
+
 /// Shows `area`, whose content is controls to stop at.
 #[allow(clippy::disallowed_methods)] // Where every scrolling area is made.
 pub fn show<R>(
@@ -38,11 +56,13 @@ pub fn show<R>(
     add: impl FnOnce(&mut Ui) -> R,
 ) -> ScrollAreaOutput<R> {
     let mut within = None;
-    let out = prompt(area).show(ui, |ui| {
+    let key = ui.next_auto_id().with("wider than its area");
+    let out = sideways(ui, key, prompt(area)).show(ui, |ui| {
         let r = add(ui);
         within = reveal(ui, None);
         r
     });
+    note_width(ui, key, &out);
     through(ui, within, out.inner_rect);
     out
 }
@@ -60,11 +80,15 @@ pub fn text<R>(
 ) -> ScrollAreaOutput<R> {
     let stop = stop_id(ui, &salt);
     let mut within = None;
-    let out = prompt(area).id_salt(salt).show(ui, |ui| {
-        let r = stop_at(ui, stop, name, LINE, add);
-        within = reveal(ui, Some(stop));
-        r
-    });
+    let key = stop.with("wider than its area");
+    let out = sideways(ui, key, prompt(area))
+        .id_salt(salt)
+        .show(ui, |ui| {
+            let r = stop_at(ui, stop, name, LINE, add);
+            within = reveal(ui, Some(stop));
+            r
+        });
+    note_width(ui, key, &out);
     after(ui, stop, &out);
     through(ui, within, out.inner_rect);
     out

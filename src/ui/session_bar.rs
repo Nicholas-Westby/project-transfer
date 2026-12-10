@@ -9,8 +9,8 @@ use super::{App, Sheet, help, links, menu, remote_rows, rows, settings, update};
 use crate::core::{Action, PeerView, UiState};
 use crate::transfer::projects::now_ms;
 use egui::{
-    Atom, Button, FontId, Frame, IdSalt, Key, Margin, NumExt as _, Panel, RichText, Role, Sense,
-    TextEdit, Ui, Vec2, WidgetInfo,
+    Atom, Button, FontId, Frame, Id, IdSalt, Key, Margin, NumExt as _, Panel, RichText, Role,
+    Sense, TextEdit, Ui, Vec2, WidgetInfo,
 };
 
 /// "Online", "Offline, last seen 3 min ago" and so on.
@@ -32,6 +32,8 @@ const CHEVRON: f32 = 7.0;
 const CHEVRON_GAP: f32 = 7.0;
 /// What the version, Settings and Help at the bar's right end go by.
 const TAIL: &str = "bar tail";
+/// What the widths of the bar's two parts go by.
+const PARTS: &str = "bar parts";
 
 impl App {
     pub(super) fn session_bar(&mut self, ui: &mut Ui, s: &UiState) {
@@ -44,17 +46,56 @@ impl App {
             .resizable(false)
             .show_separator_line(false)
             .show(ui, |ui| {
+                // Zoomed in, or in a narrow window, the other computer goes
+                // on a second row, so nothing runs off the window's edge.
+                let two = self.two_rows(ui);
+                let mut wide = [0.0; 2];
                 ui.horizontal(|ui| {
                     ui.set_min_height(30.0);
-                    self.my_name(ui, s);
-                    ui.add_space(14.0);
-                    widgets::swap_glyph(ui, pal.route);
-                    ui.add_space(14.0);
-                    self.peer_picker(ui, s);
-                    self.remote_link(ui, s);
+                    wide[0] = ui.scope(|ui| self.my_name(ui, s)).response.rect.width();
+                    if !two {
+                        ui.add_space(14.0);
+                        wide[1] = self.peer_part(ui, s);
+                    }
                     self.bar_end(ui, s);
                 });
+                if two {
+                    ui.horizontal(|ui| {
+                        ui.set_min_height(30.0);
+                        wide[1] = self.peer_part(ui, s);
+                    });
+                }
+                ui.data_mut(|d| d.insert_temp(Id::unique(PARTS), wide));
             });
+    }
+
+    /// The other computer, and what it runs for this one. Returns how wide
+    /// it came out.
+    fn peer_part(&mut self, ui: &mut Ui, s: &UiState) -> f32 {
+        let pal = Palette::of(ui.ctx());
+        let part = ui.scope(|ui| {
+            ui.horizontal(|ui| {
+                widgets::swap_glyph(ui, pal.route);
+                ui.add_space(14.0);
+                self.peer_picker(ui, s);
+                self.remote_link(ui, s);
+            });
+        });
+        part.response.rect.width()
+    }
+
+    /// Whether the bar takes two rows: whether its parts, as wide as they
+    /// came out the pass before, leave too little room for one.
+    fn two_rows(&mut self, ui: &Ui) -> bool {
+        let wide: Option<[f32; 2]> = ui.data(|d| d.get_temp(Id::unique(PARTS)));
+        let tail = rows::width(ui, TAIL).unwrap_or(0.0);
+        let room = ui.available_width() - tail - update::SPACE;
+        let two = wide.is_some_and(|[me, peer]| me + 14.0 + peer > room);
+        if two != self.view.bar_two_rows {
+            self.view.bar_two_rows = two;
+            rows::again(ui.ctx(), "the bar changed its rows");
+        }
+        two
     }
 
     /// The bar's right end, made in the order it reads: what an update

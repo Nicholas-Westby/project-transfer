@@ -11,7 +11,7 @@ use super::{App, Sheet, control_api, dialogs, links};
 use crate::core::{Action, UiState};
 use crate::ignore_rules::DEFAULT_IGNORES;
 use crate::model::{ControlApi, InstanceSettings};
-use egui::{Grid, ScrollArea, TextEdit, Ui};
+use egui::{Grid, TextEdit, Ui};
 use std::path::PathBuf;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -103,13 +103,7 @@ impl App {
         let types_as_saved = d.types.list == s.me.input_types;
         let r = dialogs::sheet(ui, "settings", 640.0, types_as_saved, |ui| {
             dialogs::sheet_title(ui, "Settings");
-            super::scroll::show(
-                ui,
-                ScrollArea::vertical()
-                    .max_height((ui.ctx().content_rect().height() - 230.0).max(240.0))
-                    .auto_shrink([false, true]),
-                |ui| self.settings_body(ui, s, &mut d),
-            );
+            dialogs::sheet_body(ui, |ui| self.settings_body(ui, s, &mut d));
             dialogs::button_row(ui, "Save settings", false, !d.name.trim().is_empty())
         });
         match (r.dismissed, r.inner) {

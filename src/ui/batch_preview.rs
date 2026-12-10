@@ -49,47 +49,44 @@ impl Pick {
 pub(super) fn show(ui: &mut Ui, b: &Batch, peer: &str) -> (Option<bool>, Option<Pick>) {
     dialogs::sheet_title(ui, &title(b, peer));
     let runs: Vec<&Preview> = b.to_run().map(|(_, p)| p).collect();
-    let mut picked = None;
-    if runs.is_empty() {
-        widgets::muted(ui, nothing(b, peer));
-    } else {
-        picked = totals(ui, &runs);
-    }
-    ui.add_space(10.0);
-    super::scroll::text(
-        ui,
-        "changes",
-        "Previews",
-        egui::ScrollArea::vertical()
-            .max_height(ui.ctx().content_rect().height() * 0.5)
-            .auto_shrink([false, true]),
-        |ui| {
-            for item in &b.items {
-                if let Some(p) = project(ui, item, b.kind, peer) {
-                    picked = Some(p);
-                }
+    // However long, the buttons stay in the window and the rest scrolls.
+    let picked = dialogs::sheet_text(ui, "Previews", |ui| {
+        let mut picked = None;
+        if runs.is_empty() {
+            widgets::muted(ui, nothing(b, peer));
+        } else {
+            picked = totals(ui, &runs);
+        }
+        ui.add_space(10.0);
+        for item in &b.items {
+            if let Some(p) = project(ui, item, b.kind, peer) {
+                picked = Some(p);
             }
-        },
-    );
+        }
+        if !runs.is_empty() {
+            ui.add_space(4.0);
+            let clicks =
+                "Untick a line to leave it as it is this time. Click a file to see both copies.";
+            preview_view::hint(ui, clicks);
+            // A project with every line unticked is left out when the batch runs.
+            if !runs.iter().any(|p| p.does_something()) {
+                let what = match b.kind {
+                    TransferKind::Push => "push",
+                    TransferKind::Pull => "pull",
+                    TransferKind::Sync => "sync",
+                };
+                let note = format!("Every line is unticked, so there is nothing to {what}.");
+                ui.label(RichText::new(note).color(Palette::of(ui.ctx()).changed));
+            }
+        }
+        picked
+    });
     if runs.is_empty() {
         return (done_row(ui).then_some(true), picked);
     }
-    ui.add_space(4.0);
-    let clicks = "Untick a line to leave it as it is this time. Click a file to see both copies.";
-    preview_view::hint(ui, clicks);
     let removes = runs.iter().any(|p| p.counts().removed_files > 0);
     let changes: u64 = runs.iter().map(|p| file_count(p)).sum();
-    // A project with every line unticked is left out when the batch runs.
     let any = runs.iter().any(|p| p.does_something());
-    if !any {
-        let what = match b.kind {
-            TransferKind::Push => "push",
-            TransferKind::Pull => "pull",
-            TransferKind::Sync => "sync",
-        };
-        let note = format!("Every line is unticked, so there is nothing to {what}.");
-        ui.label(RichText::new(note).color(Palette::of(ui.ctx()).changed));
-    }
     let descriptions = runs.iter().any(|p| p.description);
     let label = confirm_label(b.kind, changes, descriptions, peer);
     (dialogs::button_row(ui, &label, removes, any), picked)
@@ -157,7 +154,7 @@ fn totals(ui: &mut Ui, runs: &[&Preview]) -> Option<Pick> {
         c.removed_files += x.removed_files;
         c.unticked += x.unticked;
     }
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 20.0;
         count(ui, c.added, "added", pal.added);
         count(ui, c.changed, "changed", pal.changed);

@@ -147,7 +147,9 @@ pub(super) fn row(ui: &mut Ui, mut r: Row<'_>, id: Id, at: At) -> Option<Click> 
     }
     if at.reveal {
         // At once: a held arrow key would outrun a glide.
-        ui.scroll_to_rect_animation(around, None, ScrollAnimation::none());
+        // Up and down only: a line is as wide as its list.
+        let down = Rect::from_x_y_ranges(ui.clip_rect().x_range(), around.y_range());
+        ui.scroll_to_rect_animation(down, None, ScrollAnimation::none());
     }
     let ignored = r.ignorable && ignore(ui, &r, id, rect, at, pointed);
     let keyed = match at.press {

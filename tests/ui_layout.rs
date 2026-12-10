@@ -27,8 +27,17 @@ fn pull_comes_before_push() {
         1.0,
         false,
     );
-    let left = |label: &str| h.get_by_label(label).rect().left();
-    assert!(left("Pull from Desktop Swift Heron") < left("Push to Desktop Swift Heron"));
+    // Side by side, or, where the names wouldn't show whole, one under the
+    // other: either way Pull is met first.
+    let at = |label: &str| h.get_by_label(label).rect();
+    let (pull, push) = (
+        at("Pull from Desktop Swift Heron"),
+        at("Push to Desktop Swift Heron"),
+    );
+    assert!(
+        pull.left() < push.left() || pull.bottom() <= push.top(),
+        "{pull:?} {push:?}"
+    );
 }
 
 #[test]

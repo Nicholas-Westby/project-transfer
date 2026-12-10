@@ -100,6 +100,18 @@ pub(super) fn peer_stops(
     }
 }
 
+/// The least room a note beside the Sync details button reads well in.
+const NOTE_BESIDE: f32 = 240.0;
+
+/// How wide `text` is on a button, on one line.
+fn text_width(ui: &Ui, text: &str) -> f32 {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let color = ui.visuals().text_color();
+    ui.fonts_mut(|f| f.layout_no_wrap(text.to_owned(), font, color))
+        .size()
+        .x
+}
+
 /// The order of the three transfer buttons, left to right.
 pub(super) const KINDS: [TransferKind; 3] =
     [TransferKind::Pull, TransferKind::Sync, TransferKind::Push];
@@ -115,43 +127,58 @@ pub(super) fn transfer_buttons(
     let pal = Palette::of(ui.ctx());
     let reasons = words.each_ref().map(|(why, _)| why);
     let shared = reasons[0].is_some() && reasons.iter().all(|r| *r == reasons[0]);
-    let mut start = None;
-    ui.columns(3, |cols| {
-        for ((ui, kind), (reason, note)) in cols.iter_mut().zip(KINDS).zip(words) {
-            let label = match kind {
-                TransferKind::Pull => format!("Pull from {peer}"),
-                TransferKind::Sync => format!("Sync with {peer}"),
-                TransferKind::Push => format!("Push to {peer}"),
-            };
-            ui.vertical(|ui| {
-                let r = ui
-                    .add_enabled_ui(reason.is_none(), |ui| {
-                        widgets::with_fill(ui, pal.route, |ui| {
-                            let text = RichText::new(&label).color(pal.on_fill()).strong();
-                            // Three to a row: a long name gives way.
-                            let button = egui::Button::new(text).wrap_mode(TextWrapMode::Truncate);
-                            ui.add_sized([ui.available_width(), 36.0], button)
-                        })
-                    })
-                    .inner;
-                let r = match kind {
-                    TransferKind::Sync => r.on_hover_text(SYNC_TRANSFER_HELP),
-                    _ => r,
-                };
-                if r.clicked() {
-                    start = Some(kind);
-                }
-                let under = match reason {
-                    Some(_) if shared => None,
-                    Some(why) => Some(why),
-                    None => note.as_ref(),
-                };
-                if let Some(text) = under {
-                    ui.add(egui::Label::new(RichText::new(text).small().color(pal.muted())).wrap());
-                }
-            });
-        }
+    let labels = KINDS.map(|kind| match kind {
+        TransferKind::Pull => format!("Pull from {peer}"),
+        TransferKind::Sync => format!("Sync with {peer}"),
+        TransferKind::Push => format!("Push to {peer}"),
     });
+    // Side by side, a name that doesn't fit going on to a second line; zoomed
+    // in, or in a narrow window, one under the other, as wide as the project.
+    let pad = 2.0 * ui.spacing().button_padding.x;
+    let each = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0 - pad;
+    let widest = labels.iter().map(|l| text_width(ui, l)).fold(0.0, f32::max);
+    let side_by_side = widest <= 2.0 * each;
+    let line = ui.text_style_height(&egui::TextStyle::Button);
+    let height = if side_by_side && widest > each {
+        36.0 + line
+    } else {
+        36.0
+    };
+    let mut start = None;
+    let mut one = |ui: &mut Ui, i: usize| {
+        let (kind, (reason, note)) = (KINDS[i], &words[i]);
+        ui.vertical(|ui| {
+            let r = ui
+                .add_enabled_ui(reason.is_none(), |ui| {
+                    widgets::with_fill(ui, pal.route, |ui| {
+                        let text = RichText::new(&labels[i]).color(pal.on_fill()).strong();
+                        let button = egui::Button::new(text).wrap_mode(TextWrapMode::Wrap);
+                        ui.add_sized([ui.available_width(), height], button)
+                    })
+                })
+                .inner;
+            let r = match kind {
+                TransferKind::Sync => r.on_hover_text(SYNC_TRANSFER_HELP),
+                _ => r,
+            };
+            if r.clicked() {
+                start = Some(kind);
+            }
+            let under = match reason {
+                Some(_) if shared => None,
+                Some(why) => Some(why),
+                None => note.as_ref(),
+            };
+            if let Some(text) = under {
+                ui.add(egui::Label::new(RichText::new(text).small().color(pal.muted())).wrap());
+            }
+        });
+    };
+    if side_by_side {
+        ui.columns(3, |cols| (0..3).for_each(|i| one(&mut cols[i], i)));
+    } else {
+        (0..3).for_each(|i| one(ui, i));
+    }
     if shared && let Some(why) = reasons[0] {
         ui.label(RichText::new(why).small().color(pal.muted()));
     }
@@ -191,10 +218,10 @@ impl App {
                     self.view.send_everything = false;
                 }
             }
-            widgets::small_muted(
-                ui,
-                "Includes ignored folders such as node_modules, next transfer only.",
-            );
+            // Wraps in a narrow window rather than widening the project.
+            let note = "Includes ignored folders such as node_modules, next transfer only.";
+            let muted = Palette::of(ui.ctx()).muted();
+            ui.add(egui::Label::new(RichText::new(note).small().color(muted)).wrap());
         });
     }
 
@@ -229,20 +256,29 @@ impl App {
     fn sync_row(&mut self, ui: &mut Ui, s: &UiState, p: &Project, peer: &str) {
         let pal = Palette::of(ui.ctx());
         let reason = sync_blocked(s);
-        ui.horizontal(|ui| {
-            let label = format!("Sync details with {peer}");
+        let label = format!("Sync details with {peer}");
+        // A reason Pull and Push already give reads once, above.
+        let note = reason
+            .as_deref()
+            .filter(|r| blocked(s, p, Direction::Push).as_deref() != Some(*r))
+            .unwrap_or(SYNC_HELP);
+        let row = |ui: &mut Ui| {
+            let button = egui::Button::new(label.as_str()).wrap_mode(TextWrapMode::Wrap);
             let r = ui
-                .add_enabled(reason.is_none(), egui::Button::new(label))
+                .add_enabled(reason.is_none(), button)
                 .on_hover_text(SYNC_HELP);
             if r.clicked() {
                 self.act(Action::SyncDetails(p.id));
             }
-            // A reason Pull and Push already give reads once, above.
-            let note = reason
-                .as_deref()
-                .filter(|r| blocked(s, p, Direction::Push).as_deref() != Some(*r))
-                .unwrap_or(SYNC_HELP);
             ui.add(egui::Label::new(RichText::new(note).small().color(pal.muted())).wrap());
-        });
+        };
+        // The note beside the button while it has room there to read
+        // well; in a narrow window, under it, and the button's words wrap.
+        let button = text_width(ui, &label) + 2.0 * ui.spacing().button_padding.x;
+        if ui.available_width() - button >= NOTE_BESIDE {
+            ui.horizontal(row);
+        } else {
+            ui.vertical(row);
+        }
     }
 }

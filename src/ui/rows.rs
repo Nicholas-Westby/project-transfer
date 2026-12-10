@@ -121,6 +121,7 @@ pub struct Ends {
     height: Option<f32>,
     spacing: Option<f32>,
     wrap_mode: Option<TextWrapMode>,
+    least: Option<f32>,
 }
 
 impl Ends {
@@ -130,6 +131,7 @@ impl Ends {
             height: None,
             spacing: None,
             wrap_mode: None,
+            least: None,
         }
     }
 
@@ -156,6 +158,13 @@ impl Ends {
         self
     }
 
+    /// The least room the left side takes: with less beside the right
+    /// side, as in a narrow window, the right side goes under it.
+    pub fn least(mut self, width: f32) -> Ends {
+        self.least = Some(width);
+        self
+    }
+
     pub fn show<L, R>(
         self,
         ui: &mut Ui,
@@ -171,6 +180,8 @@ impl Ends {
         let known = known(ui, self.id);
         let right_size = known.unwrap_or(Vec2::ZERO);
         let room = (top.width() - right_size.x - spacing).at_least(0.0);
+        let under = known.is_some() && self.least.is_some_and(|w| room < w);
+        let room = if under { top.width() } else { room };
         let mut left_max = top.with_max_x(top.min.x + room);
         // A row is as tall as what is on its right, and what is on its
         // left is centred beside that.
@@ -184,12 +195,19 @@ impl Ends {
             clip.max.x = clip.max.x.min(left_max.max.x);
             left.set_clip_rect(clip);
         }
-        let mut right = child(ui, top.with_min_x(top.max.x - right_size.x));
         if known.is_none() {
             left.set_invisible();
-            right.set_invisible();
         }
         let l = add_left(&mut left);
+        let mut right_at = top.with_min_x(top.max.x - right_size.x);
+        if under {
+            let y = left.min_rect().bottom() + ui.spacing().item_spacing.y;
+            right_at = right_at.translate(egui::vec2(0.0, y - right_at.min.y));
+        }
+        let mut right = child(ui, right_at);
+        if known.is_none() {
+            right.set_invisible();
+        }
         let r = add_right(&mut right);
         let right_rect = right.min_rect();
         learn(ui, self.id, known, right_rect.size());

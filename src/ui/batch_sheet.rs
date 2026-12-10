@@ -184,45 +184,38 @@ fn finished(ui: &mut Ui, b: &Batch, took_all: Duration, peer: &str) -> bool {
         (false, false) => "Transfers finished",
     };
     dialogs::sheet_title(ui, title);
-    super::scroll::text(
-        ui,
-        "results",
-        "Results",
-        egui::ScrollArea::vertical()
-            .max_height(ui.ctx().content_rect().height() * 0.5)
-            .auto_shrink([false, true]),
-        |ui| {
-            for item in &b.items {
-                result(ui, item, peer);
-            }
-        },
-    );
-    let bytes: u64 = b
-        .items
-        .iter()
-        .filter_map(|i| match &i.state {
-            ItemState::Done(sum) => Some(sum.bytes),
-            _ => None,
-        })
-        .sum();
-    ui.add_space(4.0);
-    let sent = match speed(bytes, took_all) {
-        Some(rate) => format!("{} sent at {rate} in {}.", size(bytes), took(took_all)),
-        None => format!("{} sent in {}.", size(bytes), took(took_all)),
-    };
-    widgets::small_muted(ui, sent);
-    if stopped {
-        ui.add(
-            Label::new(
-                RichText::new(
-                    "Files already copied stay in place. Transfer the rest again to finish.",
+    // However many projects, the button stays in the window.
+    dialogs::sheet_text(ui, "Results", |ui| {
+        for item in &b.items {
+            result(ui, item, peer);
+        }
+        let bytes: u64 = b
+            .items
+            .iter()
+            .filter_map(|i| match &i.state {
+                ItemState::Done(sum) => Some(sum.bytes),
+                _ => None,
+            })
+            .sum();
+        ui.add_space(4.0);
+        let sent = match speed(bytes, took_all) {
+            Some(rate) => format!("{} sent at {rate} in {}.", size(bytes), took(took_all)),
+            None => format!("{} sent in {}.", size(bytes), took(took_all)),
+        };
+        widgets::small_muted(ui, sent);
+        if stopped {
+            ui.add(
+                Label::new(
+                    RichText::new(
+                        "Files already copied stay in place. Transfer the rest again to finish.",
+                    )
+                    .small()
+                    .color(pal.muted()),
                 )
-                .small()
-                .color(pal.muted()),
-            )
-            .wrap(),
-        );
-    }
+                .wrap(),
+            );
+        }
+    });
     done_row(ui)
 }
 

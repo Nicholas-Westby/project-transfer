@@ -8,7 +8,7 @@ use super::{App, Confirm, Sheet, dialogs, rows};
 use crate::core::{Action, PeerView, UiState};
 use crate::model::{InstanceId, Permissions};
 use crate::transfer::projects::now_ms;
-use egui::{Key, RichText, ScrollArea, TextEdit, Ui};
+use egui::{Key, RichText, TextEdit, Ui};
 
 pub const NO_PEERS: &str =
     "Open Project Transfer on another computer on this network. It will show up here.";
@@ -23,27 +23,21 @@ impl App {
     pub(super) fn computers_sheet(&mut self, ui: &mut Ui, s: &UiState) {
         let r = dialogs::sheet(ui, "computers", 560.0, true, |ui| {
             dialogs::sheet_title(ui, "Computers");
-            super::scroll::show(
-                ui,
-                ScrollArea::vertical()
-                    .max_height((ui.ctx().content_rect().height() - 230.0).max(240.0))
-                    .auto_shrink([false, true]),
-                |ui| {
-                    // Room for the scroll bar, so right-aligned buttons stay clear of it.
-                    egui::Frame::new()
-                        .inner_margin(egui::Margin {
-                            right: 16,
-                            ..Default::default()
-                        })
-                        .show(ui, |ui| {
-                            self.discovered_list(ui, s);
-                            ui.add_space(14.0);
-                            self.add_by_address(ui, s);
-                            ui.add_space(18.0);
-                            self.paired_list(ui, s);
-                        });
-                },
-            );
+            dialogs::sheet_body(ui, |ui| {
+                // Room for the scroll bar, so right-aligned buttons stay clear of it.
+                egui::Frame::new()
+                    .inner_margin(egui::Margin {
+                        right: 16,
+                        ..Default::default()
+                    })
+                    .show(ui, |ui| {
+                        self.discovered_list(ui, s);
+                        ui.add_space(14.0);
+                        self.add_by_address(ui, s);
+                        ui.add_space(18.0);
+                        self.paired_list(ui, s);
+                    });
+            });
             ui.add_space(12.0);
             dialogs::right_row(ui, |ui| ui.button("Close").clicked()).inner
         });

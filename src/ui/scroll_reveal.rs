@@ -84,8 +84,9 @@ pub(super) fn reveal(ui: &Ui, own: Option<Id>) -> Option<Id> {
 }
 
 /// What to bring into view for `control` in the area that `ui` is the
-/// content of. Nothing for one taller than the area: it can't show whole,
-/// and sees to the part of it the keyboard is on.
+/// content of. One taller than the area can't show whole, and sees to the
+/// part of it the keyboard is on: only when next to none of it shows, its
+/// top, where that part starts.
 fn place(ui: &Ui, control: Id) -> Option<Rect> {
     let r = ui.ctx().read_response(control)?;
     let now = ui.ctx().cumulative_pass_nr();
@@ -101,7 +102,15 @@ fn place(ui: &Ui, control: Id) -> Option<Rect> {
     };
     let view = ui.clip_rect().height();
     if rect.height() > view {
-        return None;
+        let shows = r.interact_rect.height();
+        if shows >= 2.0 * super::scroll::LINE {
+            return None;
+        }
+        let top = rect.top() - ROOM;
+        return Some(Rect::from_x_y_ranges(
+            across(ui, rect),
+            Rangef::new(top, top + view),
+        ));
     }
     let y = match neighbours(ui, control) {
         Some((before, after)) => {
@@ -113,7 +122,22 @@ fn place(ui: &Ui, control: Id) -> Option<Rect> {
         }
         None => rect.y_range().expand(ROOM),
     };
-    Some(Rect::from_x_y_ranges(rect.x_range(), y))
+    // Never past the content's ends: the area can't scroll there, and
+    // egui would go on asking for frames to try.
+    let all = ui.min_rect().y_range();
+    let y = Rangef::new(y.min.max(all.min), y.max.min(all.max));
+    Some(Rect::from_x_y_ranges(across(ui, rect), y))
+}
+
+/// Where to scroll to sideways for a control at `rect`: nowhere while it
+/// shows across, so the content doesn't shift under the keyboard; else as
+/// much of it as fits, from its left.
+fn across(ui: &Ui, rect: Rect) -> Rangef {
+    let view = ui.clip_rect().x_range();
+    if rect.left() >= view.min - 0.5 && rect.right() <= view.max + 0.5 {
+        return view;
+    }
+    Rangef::new(rect.left(), rect.right().min(rect.left() + view.span()))
 }
 
 /// What to bring into view with a control at `at`, in an area `view` high

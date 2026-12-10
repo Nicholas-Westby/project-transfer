@@ -7,6 +7,7 @@ mod menus;
 mod preview;
 mod pull;
 mod remote;
+mod small;
 mod types;
 mod update;
 
@@ -36,11 +37,22 @@ fn shot(
     fake: Arc<FakeBackend>,
     setup: impl FnOnce(&mut Harness<'static, App>),
 ) {
+    shot_at(dir, name, fake, SIZE, setup);
+}
+
+/// `shot` in a window `size` points large.
+fn shot_at(
+    dir: &Path,
+    name: &str,
+    fake: Arc<FakeBackend>,
+    size: [f32; 2],
+    setup: impl FnOnce(&mut Harness<'static, App>),
+) {
     // `UI_SHOTS_ONLY=17` renders only the shots whose names start so.
     if std::env::var("UI_SHOTS_ONLY").is_ok_and(|only| !name.starts_with(&only)) {
         return;
     }
-    let mut h = super::build(fake, Box::new(FixedPicker), SIZE, 2.0, true);
+    let mut h = super::build(fake, Box::new(FixedPicker), size, 2.0, true);
     h.run_ok();
     setup(&mut h);
     h.run_ok();
@@ -187,6 +199,7 @@ pub fn all(dir: &Path) {
     menus::all(dir);
     remote::all(dir);
     pull::all(dir);
+    small::all(dir);
     shot(
         dir,
         "17-confirm-send-everything",

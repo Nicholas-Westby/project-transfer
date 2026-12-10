@@ -81,7 +81,8 @@ pub fn show(ui: &mut Ui, p: &Preview, peer: &str) -> Option<Picked> {
     let c = p.counts();
     let mut picked = None;
     ui.add_space(12.0);
-    ui.horizontal(|ui| {
+    // Zoomed in, or in a narrow window, the counts take two lines.
+    ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 20.0;
         count(ui, c.added, "added", pal.added);
         count(ui, c.changed, "changed", pal.changed);
@@ -94,19 +95,9 @@ pub fn show(ui: &mut Ui, p: &Preview, peer: &str) -> Option<Picked> {
     });
     ui.add_space(8.0);
 
-    super::scroll::text(
-        ui,
-        "changes",
-        "Preview",
-        egui::ScrollArea::vertical()
-            .max_height(ui.ctx().content_rect().height() * 0.42)
-            .auto_shrink([false, true]),
-        |ui| {
-            if let Some(d) = lists(ui, p, &group(p, peer), Lists::Preview) {
-                picked = Some(d);
-            }
-        },
-    );
+    if let Some(d) = lists(ui, p, &group(p, peer), Lists::Preview) {
+        picked = Some(d);
+    }
     ui.add_space(4.0);
     let there = match p.request.direction {
         Direction::Push => format!("on {peer}"),
@@ -198,6 +189,11 @@ pub(super) fn ignore_files(ui: &mut Ui, send_everything: bool) -> Option<Picked>
         return None;
     }
     let route = Palette::of(ui.ctx()).route;
+    // On a line of its own when the counts leave no room for it.
+    let rest = ui.available_rect_before_wrap().width();
+    if rows::width(ui, "ignore files").is_some_and(|w| w > rest) {
+        ui.end_row();
+    }
     let r = rows::at_end(ui, "ignore files", 0.0, |ui| {
         widgets::quiet(ui, "Ignore files…", Some(route))
     });

@@ -92,11 +92,28 @@ pub fn ratio(a: [u8; 3], b: [u8; 3]) -> f64 {
 /// How many pixels in and just around `rect` turned, from `before` to
 /// `after`, into a colour that stands out by `MARK` from the one they had.
 pub fn marked(before: &Pix, after: &Pix, rect: Rect, ppp: f32) -> usize {
-    let (x0, y0, x1, y1) = before.span(rect, 8.0, ppp);
+    marked_at(before, after, rect, rect, ppp)
+}
+
+/// `marked` for something at `was` before and at `now`, as large, after:
+/// what had moved, as a scroll moves it.
+#[allow(dead_code)] // Not every test binary uses it.
+pub fn marked_at(before: &Pix, after: &Pix, was: Rect, now: Rect, ppp: f32) -> usize {
+    let (x0, y0, x1, y1) = before.span(was, 8.0, ppp);
+    let (dx, dy) = (
+        (now.left() - was.left()) * ppp,
+        (now.top() - was.top()) * ppp,
+    );
+    let (dx, dy) = (dx.round() as i64, dy.round() as i64);
     let mut n = 0;
     for y in y0..y1 {
         for x in x0..x1 {
-            n += usize::from(ratio(before.at(x, y), after.at(x, y)) >= MARK);
+            let (ax, ay) = (i64::from(x) + dx, i64::from(y) + dy);
+            if ax < 0 || ay < 0 || ax >= i64::from(after.w) || ay >= i64::from(after.h) {
+                continue;
+            }
+            let later = after.at(ax as u32, ay as u32);
+            n += usize::from(ratio(before.at(x, y), later) >= MARK);
         }
     }
     n

@@ -2,29 +2,24 @@
 //! it.
 
 use super::dialogs;
+use super::file_header::{Side, header};
 use super::file_notes::{alike_note, endings_note, note, text_of};
-use super::file_panes::{side_by_side, single};
+use super::file_panes::{ROW, side_by_side, single};
 use super::preview::Tick;
 use super::theme::Palette;
-use super::widgets::{self, ago};
+use super::widgets;
 use crate::core::Action;
 use crate::model::Direction;
-use crate::transfer::projects::now_ms;
 use crate::units::size;
 use crate::viewer::text::Body;
 use crate::viewer::{Copies, FileView, Pane, Shown};
-use egui::{Color32, Id, RichText, Ui, Vec2};
+use egui::{Id, RichText, Ui, Vec2};
 
 /// Room the sheet keeps around the panes for its title, notes, headers and
 /// button, so the button stays in the window.
 const AROUND_PANES: f32 = 330.0;
-
-/// Which computer's copy a pane shows.
-#[derive(Clone, Copy, PartialEq)]
-enum Side {
-    Here,
-    There,
-}
+/// The lines a pane keeps in a window too short for more.
+const LEAST_ROWS: f32 = 4.0;
 
 /// Draws the viewer for `view` over a preview going `direction`; `folder`
 /// names the file's folder when the project has several, and `tick` is
@@ -47,13 +42,17 @@ pub fn sheet(
     let mut ticked = None;
     let r = dialogs::sheet(ui, "file_view", wide, true, |ui| {
         dialogs::sheet_title(ui, &title);
-        match &view.shown {
-            None => loading(ui, view.ask.copies, peer),
-            Some(shown) => body(ui, view, shown, direction, peer, unticked),
-        }
-        if let Some(t) = tick {
-            ticked = include_box(ui, t, direction);
-        }
+        // In a short window the panes keep a few lines, and the rest of
+        // the sheet scrolls past them, so Close stays in the window.
+        dialogs::sheet_body(ui, |ui| {
+            match &view.shown {
+                None => loading(ui, view.ask.copies, peer),
+                Some(shown) => body(ui, view, shown, direction, peer, unticked),
+            }
+            if let Some(t) = tick {
+                ticked = include_box(ui, t, direction);
+            }
+        });
         ui.add_space(12.0);
         dialogs::right_row(ui, |ui| widgets::primary(ui, "Close").clicked()).inner
     });
@@ -114,7 +113,7 @@ fn body(
         ui.add(egui::Label::new(RichText::new(line).color(Palette::of(ui.ctx()).muted())).wrap());
     }
     ui.add_space(6.0);
-    let height = (ui.ctx().content_rect().height() - AROUND_PANES).max(160.0);
+    let height = (ui.ctx().content_rect().height() - AROUND_PANES).max(LEAST_ROWS * ROW);
     // Each opening starts at the top, even of a file opened before.
     let id = Id::unique(("file_view_scroll", view.opened));
     let offset = ui
@@ -199,64 +198,6 @@ fn body(
         ui.ctx().data_mut(|d| d.insert_temp(id, next));
         // The other pane catches up on the next frame.
         ui.ctx().request_repaint();
-    }
-}
-
-/// One copy's name, size, age and what the transfer does to it.
-fn header(
-    ui: &mut Ui,
-    side: Side,
-    pane: &Result<Pane, String>,
-    view: &FileView,
-    direction: Direction,
-    peer: &str,
-    unticked: bool,
-) {
-    let pal = Palette::of(ui.ctx());
-    let name = match side {
-        Side::Here => "Here".to_string(),
-        Side::There => format!("On {peer}"),
-    };
-    let (role, color) = role(view.ask.copies, side, direction, unticked, &pal);
-    ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(name).strong().color(pal.ink));
-        if let Ok(p) = pane {
-            let when = ago(now_ms(), p.mtime_ms);
-            widgets::small_muted(ui, format!("{}, modified {when}", size(p.size)));
-        }
-        ui.label(RichText::new(role).small().strong().color(color));
-    });
-    if let Ok(p) = pane
-        && p.cut
-    {
-        let first = size(p.shown);
-        widgets::small_muted(
-            ui,
-            format!("Showing the first {first} of {}.", size(p.size)),
-        );
-    }
-}
-
-/// What the transfer does to the copy on `side`; nothing when the file is
-/// `unticked`.
-fn role(
-    copies: Copies,
-    side: Side,
-    direction: Direction,
-    unticked: bool,
-    pal: &Palette,
-) -> (&'static str, Color32) {
-    let source = matches!(
-        (side, direction),
-        (Side::Here, Direction::Push) | (Side::There, Direction::Pull)
-    );
-    match copies {
-        Copies::SameContent => ("Same content", pal.muted()),
-        _ if unticked && source => ("Not sent", pal.muted()),
-        _ if unticked => ("Stays as it is", pal.muted()),
-        _ if source => ("Sent", pal.route),
-        Copies::Both => ("Replaced", pal.changed),
-        Copies::Here | Copies::There => ("Removed", pal.removed),
     }
 }
 

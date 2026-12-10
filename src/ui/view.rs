@@ -94,4 +94,6 @@ pub struct View {
     /// Where the top bar's right end began last frame: the version,
     /// Settings and Help. What the bar adds on the left stops short of it.
     pub(super) bar_end_from: f32,
+    /// Whether the top bar took two rows last frame: too narrow for one.
+    pub(super) bar_two_rows: bool,
 }
