@@ -6,12 +6,13 @@ mod ui_support;
 use egui::accesskit::Role;
 use egui::{Key, Pos2, Rect, vec2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::Action;
 use project_transfer::model::{ProjectSort, TransferRecord};
 use project_transfer::ui::App;
 use std::path::PathBuf;
 use std::sync::Arc;
+use ui_support::a11y::{focused_name, name};
 use ui_support::seed::now_ms;
 use ui_support::{FakeBackend, ui_harness};
 use uuid::Uuid;
@@ -178,4 +179,80 @@ fn sort_and_select_leave_room_for_each_others_highlight() {
     // A link's highlight reaches the button padding past its text.
     let padding = h.ctx.global_style().spacing.button_padding.x;
     assert!(select.left() - sort.right() >= padding);
+}
+
+/// Gives `name`'s row the keyboard.
+fn focus_row(h: &mut Harness<'static, App>, name: &str) {
+    h.get_all_by_role_and_label(Role::Button, name)
+        .find(|n| n.rect().right() <= LIST_WIDTH)
+        .unwrap_or_else(|| panic!("no row for {name}"))
+        .focus();
+    h.run();
+}
+
+fn alt(h: &mut Harness<'static, App>, key: Key) {
+    h.key_press_modifiers(egui::Modifiers::ALT, key);
+    h.run();
+}
+
+#[test]
+fn alt_and_an_arrow_move_the_project_whose_row_has_the_keyboard() {
+    let fake = three();
+    let mut h = ui_harness(fake.clone());
+    focus_row(&mut h, "tide-tables");
+    alt(&mut h, Key::ArrowUp);
+    assert_eq!(order(&h), ["tide-tables", "garden-planner", "atlas"]);
+    let up = vec![id(11), id(10), id(13)];
+    assert_eq!(fake.actions(), [Action::SetProjectOrder(up)]);
+    // The keyboard went with it.
+    assert_eq!(focused_name(&h), "tide-tables");
+    alt(&mut h, Key::ArrowDown);
+    alt(&mut h, Key::ArrowDown);
+    assert_eq!(order(&h), ["garden-planner", "atlas", "tide-tables"]);
+    assert_eq!(focused_name(&h), "tide-tables");
+    // Last already: nothing to ask for, and the keyboard stays.
+    let asked = fake.actions().len();
+    alt(&mut h, Key::ArrowDown);
+    assert_eq!(fake.actions().len(), asked);
+    assert_eq!(focused_name(&h), "tide-tables");
+}
+
+#[test]
+fn an_arrow_without_alt_moves_no_project() {
+    let fake = three();
+    let mut h = ui_harness(fake.clone());
+    focus_row(&mut h, "tide-tables");
+    h.key_press(Key::ArrowUp);
+    h.run();
+    assert!(fake.actions().is_empty(), "{:?}", fake.actions());
+}
+
+fn open_sort(h: &mut Harness<'static, App>) {
+    h.get_by(|n| n.role() != Role::Menu && n.label().as_deref() == Some("Sort"))
+        .click();
+    h.run();
+}
+
+#[test]
+fn the_sort_menu_moves_the_project_shown_up_or_down() {
+    let fake = three();
+    let mut h = ui_harness(fake.clone());
+    open_sort(&mut h);
+    // The first one shows: it can go down, not up.
+    let up = "Move up, garden-planner";
+    assert!(h.get_by_label(up).accesskit_node().is_disabled());
+    h.get_by_label("Move down, garden-planner").click();
+    h.run();
+    assert_eq!(order(&h), ["tide-tables", "garden-planner", "atlas"]);
+    let want = vec![id(11), id(10), id(13)];
+    assert_eq!(fake.actions(), [Action::SetProjectOrder(want)]);
+}
+
+#[test]
+fn the_sort_menu_says_how_to_move_a_project_by_keyboard() {
+    let mut h = ui_harness(three());
+    open_sort(&mut h);
+    let note = h.get_by_label_contains("Drag a project to move it");
+    let text = name(&note);
+    assert!(text.contains("Up or Down on its row"), "{text}");
 }

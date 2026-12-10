@@ -12,8 +12,8 @@ use super::{links, tick_mark};
 use crate::core::UiState;
 use crate::model::{ListWidth, Os, ProjectId};
 use egui::{
-    Atoms, Button, CornerRadius, FontId, Frame, Margin, Panel, RichText, Role, ScrollArea, Sense,
-    Ui, Vec2, WidgetInfo,
+    Atoms, Button, CornerRadius, FontId, Frame, Id, Margin, Panel, RichText, Role, ScrollArea,
+    Sense, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 
 impl App {
@@ -56,15 +56,18 @@ impl App {
                             }
                             self.gap(ui, place);
                             let selected = self.view.selected == Some(p.id);
-                            // Known by its project, so a drag holds on to it
-                            // even if the list changes under it.
-                            let r = ui.push_id(p.id, |ui| {
+                            // Known by its project alone, not its place, so a
+                            // drag and the keyboard hold on to it as it moves.
+                            let known =
+                                UiBuilder::new().scope_id(Id::unique(("project row", p.id)));
+                            let r = ui.scope_builder(known, |ui| {
                                 project_row(ui, &p.name, selected, mark.as_ref())
                             });
                             if r.inner.clicked() {
                                 self.clicked(ui, p.id, &listed);
                             }
                             self.drag_row(ui, p.id, &r.inner, place);
+                            self.move_keys(ui, s, p.id, &r.inner);
                             place += 1;
                         }
                         self.gap(ui, place);

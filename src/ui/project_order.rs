@@ -3,11 +3,12 @@
 //! choice and the dragged order; only the list reads them.
 
 use super::App;
+use super::project_drag::landed;
 use super::theme::Palette;
 use super::{menu, widgets};
 use crate::core::{Action, UiState};
-use crate::model::{Project, ProjectId, ProjectSort};
-use egui::{Button, Ui};
+use crate::model::{Os, Project, ProjectId, ProjectSort};
+use egui::{Button, Key, Modifiers, Response, Role, Ui, WidgetInfo};
 use std::cmp::Reverse;
 use std::time::{Duration, Instant};
 
@@ -88,6 +89,42 @@ impl App {
         });
     }
 
+    /// Alt with Up or Down on the row `r` of the project `id` moves it a
+    /// place, as dragging it there would. egui moves the keyboard with an
+    /// arrow only when nothing is held, so it stays on the row.
+    pub(super) fn move_keys(&mut self, ui: &Ui, s: &UiState, id: ProjectId, r: &Response) {
+        if !r.has_focus() {
+            return;
+        }
+        let step = ui.input_mut(|i| {
+            if i.consume_key(Modifiers::ALT, Key::ArrowUp) {
+                Some(-1)
+            } else if i.consume_key(Modifiers::ALT, Key::ArrowDown) {
+                Some(1)
+            } else {
+                None
+            }
+        });
+        if let Some(step) = step {
+            self.move_project(s, id, step);
+        }
+    }
+
+    /// `id`'s new order a place up (-1) or down (1) the list, or None when
+    /// it is at that end already.
+    fn moved(&self, s: &UiState, id: ProjectId, step: isize) -> Option<Vec<ProjectId>> {
+        let order: Vec<ProjectId> = self.shown(s).iter().map(|p| p.id).collect();
+        let at = order.iter().position(|p| *p == id)?;
+        let to = at.checked_add_signed(step).filter(|to| *to < order.len())?;
+        landed(&order, id, to)
+    }
+
+    fn move_project(&mut self, s: &UiState, id: ProjectId, step: isize) {
+        if let Some(order) = self.moved(s, id, step) {
+            self.ask_order(order);
+        }
+    }
+
     fn ask_sort(&mut self, s: &UiState, sort: ProjectSort) {
         let manual = match &self.view.order {
             Some(a) => a.manual.clone(),
@@ -112,6 +149,8 @@ impl App {
         let button = widgets::quiet(ui, "Sort", Some(pal.route))
             .on_hover_text("Choose the order of the projects in this list.");
         let mut picked = None;
+        let shown = self.view.selected.and_then(|id| s.project(id));
+        let mut step = None;
         menu::under(&button, "Sort").width(220.0).show(|ui| {
             for (sort, name) in SORTS {
                 if ui.add(Button::selectable(sort == current, name)).clicked() {
@@ -119,15 +158,40 @@ impl App {
                 }
             }
             ui.separator();
-            menu::note(
-                ui,
-                "Drag a project to move it. The list then keeps your order.",
-            );
+            if let Some(p) = shown {
+                for (by, label) in [(-1, "Move up"), (1, "Move down")] {
+                    let can = self.moved(s, p.id, by).is_some();
+                    let r = ui.add_enabled(can, Button::new(label));
+                    // Which project moves, for a screen reader.
+                    let said = format!("{label}, {}", p.name);
+                    r.widget_info(|| WidgetInfo::labeled(Role::Button, can, &said));
+                    if r.clicked() {
+                        step = Some((p.id, by));
+                    }
+                }
+                ui.separator();
+            }
+            menu::note(ui, &note());
         });
         if let Some(sort) = picked.filter(|p| *p != current) {
             self.ask_sort(s, sort);
         }
+        if let Some((id, by)) = step {
+            self.move_project(s, id, by);
+        }
     }
+}
+
+/// How to move a project, under the sorts.
+fn note() -> String {
+    let alt = match Os::current() {
+        Os::MacOs => "Option",
+        Os::Windows | Os::Linux => "Alt",
+    };
+    format!(
+        "Drag a project to move it, or press {alt} and Up or Down on its row. The list then \
+         keeps your order."
+    )
 }
 
 #[cfg(test)]
