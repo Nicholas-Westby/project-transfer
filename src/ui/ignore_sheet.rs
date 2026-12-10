@@ -115,11 +115,16 @@ impl App {
             // However many choices and matches there are, the buttons stay in
             // the window and the rest scrolls.
             let room = (ui.ctx().content_rect().height() - 240.0).max(160.0);
-            let (ok, enter) = ScrollArea::vertical()
-                .max_height(room)
-                .auto_shrink([false, true])
-                .show(ui, |ui| body(ui, s, over, peer, &mut d))
-                .inner;
+            let (ok, enter) = super::scroll::text(
+                ui,
+                "ignore",
+                "Pattern and what it leaves out",
+                ScrollArea::vertical()
+                    .max_height(room)
+                    .auto_shrink([false, true]),
+                |ui| body(ui, s, over, peer, &mut d),
+            )
+            .inner;
             ui.add_space(6.0);
             widgets::small_muted(ui, "The ignore list in Settings applies to every project.");
             let answer = dialogs::button_row(ui, "Add to ignore list", false, ok);

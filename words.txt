@@ -32,6 +32,7 @@
 0b
 0b2d7c1e
 0c
+0e7
 0f32
 0o000
 0o111
@@ -411,6 +412,7 @@ alphabetically
 alphanumeric
 already
 also
+alt
 alternation
 alternative
 alters
@@ -433,6 +435,7 @@ angstrom
 animal
 animals
 animate
+animated
 animation
 announce
 announced
@@ -944,6 +947,7 @@ clip
 clipboard
 clipped
 clippy
+clips
 clock
 clock's
 clocks
@@ -1097,6 +1101,7 @@ containerenv
 containers
 contains
 content
+content's
 content-length
 content-type
 contents
@@ -2115,6 +2120,7 @@ hub's
 huge
 human-readable
 humble
+hundred
 hung
 hunter2
 hurries
@@ -2255,6 +2261,7 @@ internal
 internet
 interpreter
 interrupted
+intersect
 intersects
 interval
 intervals
@@ -3056,6 +3063,7 @@ padding
 pads
 page
 page's
+paged
 pages
 paint
 painted
@@ -3155,6 +3163,7 @@ permits
 perms
 persist
 persisted
+persistent
 person
 person's
 persons
@@ -3444,6 +3453,7 @@ random
 random-looking
 randomness
 range
+rangef
 ranges
 rank
 rapid
@@ -4086,6 +4096,7 @@ spaces
 spacing
 span
 spanning
+spans
 spare
 sparrow
 spawn
@@ -4205,6 +4216,7 @@ strayed
 stream
 streaming
 streams
+stretch
 strict
 stricter
 string
@@ -4356,6 +4368,7 @@ tester
 testing
 tests
 text
+text's
 texts
 textures
 th
@@ -4382,6 +4395,7 @@ thing
 things
 thinks
 third
+thirty
 this
 thiserror
 those
@@ -4763,6 +4777,7 @@ view's
 viewed
 viewer
 viewer's
+viewers
 viewing
 viewport
 virtual

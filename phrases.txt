@@ -346,6 +346,7 @@ NetEvent
 NetworkManagement
 NewProject
 nFolder
+NodeId
 NodeT
 NoKnownAddress
 NoNap
@@ -505,8 +506,12 @@ SaysOfProjects
 SCDynamicStoreCopyComputerName
 ScrollAnimation
 ScrollArea
+ScrollAreaOutput
 ScrollBar
+ScrollDown
 ScrollStyle
+ScrollUp
+ScrollView
 SecurityProtocol
 SecurityProtocolType
 SeedableRng
@@ -631,6 +636,7 @@ WebPEncoder
 WebPkiSupportedAlgorithms
 WhyStopped
 WidgetInfo
+WidgetRect
 WidgetText
 WindowsResource
 WinSock

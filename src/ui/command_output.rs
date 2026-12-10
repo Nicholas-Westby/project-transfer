@@ -10,11 +10,12 @@ use egui::{Frame, Margin, RichText, ScrollArea, Ui};
 use std::fmt::Debug;
 use std::hash::Hash;
 
-/// Draws `run`, which happens on the computer named `on` when it isn't
-/// this one. True when Hide output was clicked.
+/// Draws `run` of the command `label`, which happens on the computer
+/// named `on` when it isn't this one. True when Hide output was clicked.
 pub(super) fn output_panel(
     ui: &mut Ui,
     salt: impl Hash + Debug,
+    label: &str,
     run: &CommandRun,
     on: Option<&str>,
 ) -> bool {
@@ -26,17 +27,21 @@ pub(super) fn output_panel(
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             let ends = rows::Ends::new(ui, ("output", &salt));
-            ScrollArea::vertical()
-                .id_salt(("output", salt))
-                .max_height(120.0)
-                .stick_to_bottom(true)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
+            super::scroll::text(
+                ui,
+                ("output", salt),
+                &format!("Output of {label}"),
+                ScrollArea::vertical()
+                    .max_height(120.0)
+                    .stick_to_bottom(true)
+                    .auto_shrink([false, true]),
+                |ui| {
                     for line in &run.lines {
                         let color = if line.stderr { pal.changed } else { pal.ink };
                         ui.label(mono(&line.text).color(color));
                     }
-                });
+                },
+            );
             ui.add_space(4.0);
             let color = match &run.status {
                 RunStatus::Exited(Some(0)) => pal.added,

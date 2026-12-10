@@ -115,7 +115,7 @@ impl App {
         }
         if let Some(run) = run
             && !self.view.hidden_output.contains(&c.id)
-            && output_panel(ui, c.id, run, None)
+            && output_panel(ui, c.id, &c.label, run, None)
         {
             self.view.hidden_output.insert(c.id);
         }

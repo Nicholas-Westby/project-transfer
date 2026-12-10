@@ -23,10 +23,12 @@ impl App {
     pub(super) fn computers_sheet(&mut self, ui: &mut Ui, s: &UiState) {
         let r = dialogs::sheet(ui, "computers", 560.0, true, |ui| {
             dialogs::sheet_title(ui, "Computers");
-            ScrollArea::vertical()
-                .max_height((ui.ctx().content_rect().height() - 230.0).max(240.0))
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
+            super::scroll::show(
+                ui,
+                ScrollArea::vertical()
+                    .max_height((ui.ctx().content_rect().height() - 230.0).max(240.0))
+                    .auto_shrink([false, true]),
+                |ui| {
                     // Room for the scroll bar, so right-aligned buttons stay clear of it.
                     egui::Frame::new()
                         .inner_margin(egui::Margin {
@@ -40,7 +42,8 @@ impl App {
                             ui.add_space(18.0);
                             self.paired_list(ui, s);
                         });
-                });
+                },
+            );
             ui.add_space(12.0);
             dialogs::right_row(ui, |ui| ui.button("Close").clicked()).inner
         });

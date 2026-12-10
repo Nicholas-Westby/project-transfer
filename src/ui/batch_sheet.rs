@@ -184,14 +184,19 @@ fn finished(ui: &mut Ui, b: &Batch, took_all: Duration, peer: &str) -> bool {
         (false, false) => "Transfers finished",
     };
     dialogs::sheet_title(ui, title);
-    egui::ScrollArea::vertical()
-        .max_height(ui.ctx().content_rect().height() * 0.5)
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
+    super::scroll::text(
+        ui,
+        "results",
+        "Results",
+        egui::ScrollArea::vertical()
+            .max_height(ui.ctx().content_rect().height() * 0.5)
+            .auto_shrink([false, true]),
+        |ui| {
             for item in &b.items {
                 result(ui, item, peer);
             }
-        });
+        },
+    );
     let bytes: u64 = b
         .items
         .iter()

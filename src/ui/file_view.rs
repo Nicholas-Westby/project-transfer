@@ -121,6 +121,9 @@ fn body(
         .ctx()
         .data(|d| d.get_temp::<Vec2>(id))
         .unwrap_or_default();
+    let rel = &view.ask.rel;
+    let names = [format!("{rel} here"), format!("{rel} on {peer}")];
+    let names = [names[0].as_str(), names[1].as_str()];
     let next = match (&shown.here, &shown.there) {
         (Some(here), Some(there)) => {
             ui.columns(2, |cols| {
@@ -144,12 +147,12 @@ fn body(
                 );
             });
             match (text_of(here), text_of(there)) {
-                (Some(a), Some(b)) => side_by_side(ui, a, b, &shown.rows, offset, height),
+                (Some(a), Some(b)) => side_by_side(ui, a, b, &shown.rows, names, offset, height),
                 _ => {
                     let mut next = offset;
                     ui.columns(2, |cols| {
-                        for (ui, pane) in cols.iter_mut().zip([here, there]) {
-                            next = content(ui, pane, offset, height).unwrap_or(next);
+                        for ((ui, pane), name) in cols.iter_mut().zip([here, there]).zip(names) {
+                            next = content(ui, pane, name, offset, height).unwrap_or(next);
                         }
                     });
                     next
@@ -168,7 +171,7 @@ fn body(
                     peer,
                     unticked,
                 );
-                next = content(&mut cols[0], here, offset, height).unwrap_or(offset);
+                next = content(&mut cols[0], here, names[0], offset, height).unwrap_or(offset);
                 cols[1].horizontal(|ui| {
                     ui.spinner();
                     widgets::muted(ui, format!("Reading the copy on {peer}…"));
@@ -183,7 +186,12 @@ fn body(
                 Side::There
             };
             header(ui, side, only, view, direction, peer, unticked);
-            content(ui, only, offset, height).unwrap_or(offset)
+            let name = if side == Side::Here {
+                names[0]
+            } else {
+                names[1]
+            };
+            content(ui, only, name, offset, height).unwrap_or(offset)
         }
         (None, None) => offset,
     };
@@ -252,9 +260,15 @@ fn role(
     }
 }
 
-/// A pane's lines, or what stands in for them. Returns the scroll offset a
-/// pane of lines moved to.
-fn content(ui: &mut Ui, pane: &Result<Pane, String>, offset: Vec2, height: f32) -> Option<Vec2> {
+/// A pane's lines, called `name`, or what stands in for them. Returns the
+/// scroll offset a pane of lines moved to.
+fn content(
+    ui: &mut Ui,
+    pane: &Result<Pane, String>,
+    name: &str,
+    offset: Vec2,
+    height: f32,
+) -> Option<Vec2> {
     let pal = Palette::of(ui.ctx());
     match pane {
         Err(why) => {
@@ -283,7 +297,7 @@ fn content(ui: &mut Ui, pane: &Result<Pane, String>, offset: Vec2, height: f32) 
         Ok(Pane {
             body: Body::Text(t),
             ..
-        }) => Some(single(ui, t, offset, height)),
+        }) => Some(single(ui, t, name, offset, height)),
     }
 }
 

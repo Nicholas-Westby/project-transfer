@@ -13,10 +13,15 @@ pub fn stroke(ui: &Ui) -> Stroke {
 /// Draws the ring round `rect` while `r` has the keyboard.
 pub fn ring(ui: &Ui, r: &Response, rect: Rect) {
     if r.has_focus() {
-        let radius = CornerRadius::same(CONTROL_RADIUS);
-        ui.painter()
-            .rect_stroke(rect, radius, stroke(ui), egui::StrokeKind::Inside);
+        around(ui, rect);
     }
+}
+
+/// Draws the ring round `rect`.
+pub fn around(ui: &Ui, rect: Rect) {
+    let radius = CornerRadius::same(CONTROL_RADIUS);
+    ui.painter()
+        .rect_stroke(rect, radius, stroke(ui), egui::StrokeKind::Inside);
 }
 
 /// Shows a list under a header that opens and shuts it. egui draws such a

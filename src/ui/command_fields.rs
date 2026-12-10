@@ -40,11 +40,13 @@ pub(super) fn command_fields(
     ui.add_space(8.0);
     // Not "Description", which names the project's own box behind the sheet.
     widgets::muted(ui, DESCRIBE);
-    let r = ScrollArea::vertical()
-        .id_salt("description box")
-        .max_height(DESCRIPTION_HEIGHT)
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
+    let r = super::scroll::show(
+        ui,
+        ScrollArea::vertical()
+            .id_salt("description box")
+            .max_height(DESCRIPTION_HEIGHT)
+            .auto_shrink([false, true]),
+        |ui| {
             widgets::field(
                 ui,
                 TextEdit::multiline(&mut text.description)
@@ -53,16 +55,19 @@ pub(super) fn command_fields(
                     .desired_rows(1)
                     .desired_width(f32::INFINITY),
             )
-        })
-        .inner;
+        },
+    )
+    .inner;
     named(&r, DESCRIBE, &text.description);
     ui.add_space(8.0);
     widgets::muted(ui, "Command");
-    let r = ScrollArea::vertical()
-        .id_salt("command box")
-        .max_height(SCRIPT_HEIGHT)
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
+    let r = super::scroll::show(
+        ui,
+        ScrollArea::vertical()
+            .id_salt("command box")
+            .max_height(SCRIPT_HEIGHT)
+            .auto_shrink([false, true]),
+        |ui| {
             widgets::field(
                 ui,
                 TextEdit::multiline(&mut text.line)
@@ -72,8 +77,9 @@ pub(super) fn command_fields(
                     .desired_rows(3)
                     .desired_width(f32::INFINITY),
             )
-        })
-        .inner;
+        },
+    )
+    .inner;
     named(&r, "Command", &text.line);
     let shell = if cfg!(windows) {
         "PowerShell"

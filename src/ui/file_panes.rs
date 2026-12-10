@@ -8,8 +8,6 @@ use egui::{
     Align, Color32, FontId, Label, Layout, RichText, ScrollArea, Sense, Ui, UiBuilder, Vec2, vec2,
 };
 use std::borrow::Cow;
-use std::fmt::Debug;
-use std::hash::Hash;
 
 /// The height of one line.
 pub const ROW: f32 = 18.0;
@@ -19,14 +17,15 @@ const FONT: f32 = 13.0;
 /// Room left of each line.
 const PAD: f32 = 6.0;
 
-/// Draws two copies side by side, `height` tall, lined up by `rows` and
-/// scrolled to `offset`. Returns the offset for the next frame: wherever
+/// Draws two copies side by side, called `names`, `height` tall, lined up
+/// by `rows` and scrolled to `offset`. Returns the offset for the next frame: wherever
 /// the user moved either pane, so both follow.
 pub fn side_by_side(
     ui: &mut Ui,
     left: &Text,
     right: &Text,
     rows: &[Row],
+    names: [&str; 2],
     offset: Vec2,
     height: f32,
 ) -> Vec2 {
@@ -37,46 +36,31 @@ pub fn side_by_side(
     ui.columns(2, |cols| {
         for (i, ui) in cols.iter_mut().enumerate() {
             let text = if i == 0 { left } else { right };
-            seen[i] = pane(
-                ui,
-                ("file_pane", i),
-                offset,
-                height,
-                rows.len(),
-                width,
-                |ui, r| {
-                    let row = rows[r];
-                    let line = if i == 0 { row.left } else { row.right };
-                    let fill = tint(&pal, row.differs, line.is_some());
-                    draw_line(ui, line.map(|n| text.line(n)), width, fill);
-                },
-            );
+            seen[i] = pane(ui, names[i], offset, height, rows.len(), width, |ui, r| {
+                let row = rows[r];
+                let line = if i == 0 { row.left } else { row.right };
+                let fill = tint(&pal, row.differs, line.is_some());
+                draw_line(ui, line.map(|n| text.line(n)), width, fill);
+            });
         }
     });
     if seen[0] != offset { seen[0] } else { seen[1] }
 }
 
-/// Draws one copy's lines, `height` tall, scrolled to `offset`; returns the
-/// offset for the next frame.
-pub fn single(ui: &mut Ui, text: &Text, offset: Vec2, height: f32) -> Vec2 {
+/// Draws one copy's lines, called `name`, `height` tall, scrolled to
+/// `offset`; returns the offset for the next frame.
+pub fn single(ui: &mut Ui, text: &Text, name: &str, offset: Vec2, height: f32) -> Vec2 {
     let width = content_width(ui, text.widest);
-    pane(
-        ui,
-        "file_pane_single",
-        offset,
-        height,
-        text.len(),
-        width,
-        |ui, r| {
-            draw_line(ui, Some(text.line(r)), width, None);
-        },
-    )
+    pane(ui, name, offset, height, text.len(), width, |ui, r| {
+        draw_line(ui, Some(text.line(r)), width, None);
+    })
 }
 
-/// One scrolling pane that lays out only the rows in sight.
+/// One scrolling pane, called `name`, which also tells it from the other,
+/// that lays out only the rows in sight. The keys scroll it once it has the keyboard.
 fn pane(
     ui: &mut Ui,
-    id: impl Hash + Debug,
+    name: &str,
     offset: Vec2,
     height: f32,
     rows: usize,
@@ -86,19 +70,25 @@ fn pane(
     ui.scope(|ui| {
         // Rows touch, so a run of tinted lines reads as one block.
         ui.spacing_mut().item_spacing.y = 0.0;
-        ScrollArea::both()
-            .id_salt(id)
+        let area = ScrollArea::both()
             .auto_shrink([false, false])
             .max_height(height)
-            .scroll_offset(offset)
-            .show_rows(ui, ROW, rows, |ui, range| {
+            .scroll_offset(offset);
+        super::scroll::text_rows(
+            ui,
+            ("file pane", name),
+            name,
+            area,
+            (ROW, rows),
+            |ui, range| {
                 ui.set_min_width(width);
                 for r in range {
                     line(ui, r);
                 }
-            })
-            .state
-            .clamped_offset()
+            },
+        )
+        .state
+        .clamped_offset()
     })
     .inner
 }

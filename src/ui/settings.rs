@@ -103,10 +103,13 @@ impl App {
         let types_as_saved = d.types.list == s.me.input_types;
         let r = dialogs::sheet(ui, "settings", 640.0, types_as_saved, |ui| {
             dialogs::sheet_title(ui, "Settings");
-            ScrollArea::vertical()
-                .max_height((ui.ctx().content_rect().height() - 230.0).max(240.0))
-                .auto_shrink([false, true])
-                .show(ui, |ui| self.settings_body(ui, s, &mut d));
+            super::scroll::show(
+                ui,
+                ScrollArea::vertical()
+                    .max_height((ui.ctx().content_rect().height() - 230.0).max(240.0))
+                    .auto_shrink([false, true]),
+                |ui| self.settings_body(ui, s, &mut d),
+            );
             dialogs::button_row(ui, "Save settings", false, !d.name.trim().is_empty())
         });
         match (r.dismissed, r.inner) {

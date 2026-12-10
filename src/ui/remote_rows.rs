@@ -105,7 +105,7 @@ impl App {
         }
         if let Some(run) = run
             && !self.view.hidden_remote.contains(&key)
-            && output_panel(ui, key, run, Some(name))
+            && output_panel(ui, key, &format!("{} on {name}", c.label), run, Some(name))
         {
             self.view.hidden_remote.insert(key);
         }

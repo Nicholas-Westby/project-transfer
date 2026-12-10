@@ -56,16 +56,21 @@ pub(super) fn show(ui: &mut Ui, b: &Batch, peer: &str) -> (Option<bool>, Option<
         picked = totals(ui, &runs);
     }
     ui.add_space(10.0);
-    egui::ScrollArea::vertical()
-        .max_height(ui.ctx().content_rect().height() * 0.5)
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
+    super::scroll::text(
+        ui,
+        "changes",
+        "Previews",
+        egui::ScrollArea::vertical()
+            .max_height(ui.ctx().content_rect().height() * 0.5)
+            .auto_shrink([false, true]),
+        |ui| {
             for item in &b.items {
                 if let Some(p) = project(ui, item, b.kind, peer) {
                     picked = Some(p);
                 }
             }
-        });
+        },
+    );
     if runs.is_empty() {
         return (done_row(ui).then_some(true), picked);
     }

@@ -59,6 +59,8 @@ mod remote_rows;
 pub mod remote_sheet;
 mod rows;
 pub mod run_sheet;
+mod scroll;
+mod scroll_reveal;
 pub mod selection;
 mod session_bar;
 mod settings;

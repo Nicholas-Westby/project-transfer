@@ -95,6 +95,18 @@ pub fn sheet_title_unasked(ui: &mut Ui, title: &str) {
 /// A sheet's content between its title and its buttons. It scrolls once
 /// the window is too short for all of it, so the buttons stay on the window.
 pub fn sheet_body<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let area = body_area(ui);
+    super::scroll::show(ui, area, add).inner
+}
+
+/// `sheet_body` for text to read, called `name`, such as Help's: while it
+/// is taller than its room it is a stop, which the keys scroll.
+pub fn sheet_text<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let area = body_area(ui);
+    super::scroll::text(ui, "sheet text", name, area, add).inner
+}
+
+fn body_area(ui: &Ui) -> ScrollArea {
     let spacing = ui.spacing();
     let row = right_row_height(ui);
     let under = 2.0 * spacing.item_spacing.y + ROW_GAP + row + f32::from(MARGIN) + GAP_UNDER;
@@ -107,8 +119,6 @@ pub fn sheet_body<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
         // this lets a sheet whose content grew reach its room at once.
         .min_scrolled_height(room)
         .auto_shrink([false, true])
-        .show(ui, add)
-        .inner
 }
 
 fn right_row_height(ui: &Ui) -> f32 {

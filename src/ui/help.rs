@@ -53,7 +53,7 @@ impl App {
                 });
                 ui.add_space(10.0);
             }
-            let asked = dialogs::sheet_body(ui, |ui| match d.topic {
+            let asked = dialogs::sheet_text(ui, "Help text", |ui| match d.topic {
                 Topic::ControlApi => control_api::help(ui, s, &mut d.copied),
             });
             ui.add_space(12.0);

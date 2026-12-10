@@ -1,0 +1,220 @@
+//! Every scrolling area goes through here, so that the keyboard can use
+//! what is in one. A control that takes the keyboard out of sight is
+//! brought into view (`scroll_reveal`). Text with more of it than shows
+//! is a stop itself, and then the arrows, Page Up, Page Down, Space, Home
+//! and End scroll it. egui's `ScrollArea` does neither.
+
+use super::focus;
+use super::scroll_reveal::{reveal, through};
+use egui::accesskit::Action;
+use egui::scroll_area::ScrollAreaOutput;
+use egui::style::ScrollAnimation;
+use egui::{
+    Event, EventFilter, Id, Key, Rect, Response, Role, ScrollArea, Sense, Ui, UiBuilder, Vec2,
+    WidgetInfo, vec2,
+};
+use std::fmt::Debug;
+use std::hash::Hash;
+use std::ops::Range;
+
+/// How far an arrow key scrolls text: about a line.
+pub const LINE: f32 = 20.0;
+
+/// Further than any text is long: Home and End.
+const ALL: f32 = 1.0e7;
+
+/// A scroll that is asked for happens at once. egui's animation, even one
+/// of no length, ends a frame after the content was last placed, and
+/// asks for no frame to place it again.
+fn prompt(area: ScrollArea) -> ScrollArea {
+    area.animated(false)
+}
+
+/// Shows `area`, whose content is controls to stop at.
+#[allow(clippy::disallowed_methods)] // Where every scrolling area is made.
+pub fn show<R>(
+    ui: &mut Ui,
+    area: ScrollArea,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> ScrollAreaOutput<R> {
+    let mut within = None;
+    let out = prompt(area).show(ui, |ui| {
+        let r = add(ui);
+        within = reveal(ui, None);
+        r
+    });
+    through(ui, within, out.inner_rect);
+    out
+}
+
+/// Shows `area`, whose content is text to read, called `name`: while
+/// there is more of it than shows, it is a stop for the keyboard. `salt`
+/// tells it from the other areas of the `Ui` it is in.
+#[allow(clippy::disallowed_methods)] // Where every scrolling area is made.
+pub fn text<R>(
+    ui: &mut Ui,
+    salt: impl Hash + Debug,
+    name: &str,
+    area: ScrollArea,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> ScrollAreaOutput<R> {
+    let stop = stop_id(ui, &salt);
+    let mut within = None;
+    let out = prompt(area).id_salt(salt).show(ui, |ui| {
+        let r = stop_at(ui, stop, name, LINE, add);
+        within = reveal(ui, Some(stop));
+        r
+    });
+    after(ui, stop, &out);
+    through(ui, within, out.inner_rect);
+    out
+}
+
+/// `text` for `rows` rows, each `row` high, of which `add` draws the ones
+/// in sight. An arrow scrolls by a row.
+#[allow(clippy::disallowed_methods)] // Where every scrolling area is made.
+pub fn text_rows<R>(
+    ui: &mut Ui,
+    salt: impl Hash + Debug,
+    name: &str,
+    area: ScrollArea,
+    (row, rows): (f32, usize),
+    add: impl FnOnce(&mut Ui, Range<usize>) -> R,
+) -> ScrollAreaOutput<R> {
+    let stop = stop_id(ui, &salt);
+    let area = prompt(area).id_salt(salt);
+    let out = area.show_rows(ui, row, rows, |ui, range| {
+        stop_at(ui, stop, name, row, |ui| {
+            // As egui does for the rows' own `Ui`: a row keeps its ids
+            // wherever the text is scrolled to.
+            ui.skip_ahead_auto_ids(range.start);
+            add(ui, range)
+        })
+    });
+    after(ui, stop, &out);
+    let within = ui.memory(|m| m.has_focus(stop)).then_some(stop);
+    through(ui, within, out.inner_rect);
+    out
+}
+
+fn stop_id(ui: &Ui, salt: impl Hash + Debug) -> Id {
+    ui.make_persistent_id(("text that scrolls", salt))
+}
+
+/// Draws text as one thing. While there is more of it than shows, that
+/// is a stop called `name`, which the keys scroll, an arrow by `line`.
+fn stop_at<R>(ui: &mut Ui, stop: Id, name: &str, line: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let [across, down]: [bool; 2] = ui.data(|d| d.get_temp(stop)).unwrap_or_default();
+    let more = across || down;
+    let sense = match more {
+        true => Sense::focusable_noninteractive(),
+        false => Sense::hover(),
+    };
+    // egui clips an area only the ways it scrolls: across, a vertical one
+    // shows as wide as it is.
+    let clip = ui.clip_rect();
+    let view = clip.intersect(Rect::from_x_y_ranges(
+        ui.max_rect().x_range(),
+        clip.y_range(),
+    ));
+    // Its id stays the same from frame to frame, or the keyboard would
+    // drop out of it.
+    let scope = UiBuilder::new().scope_id(stop).sense(sense);
+    let drawn = ui.scope_builder(scope, |ui| {
+        let r = ui.response();
+        if more && r.has_focus() {
+            keys(ui, &r, across, line, view.size());
+        }
+        add(ui)
+    });
+    if more {
+        // egui makes a `Ui` a container with no name, as large as its
+        // content: this is what shows of it.
+        let named = || WidgetInfo::labeled(Role::ScrollView, true, name);
+        drawn.response.with_new_rect(view).widget_info(named);
+        // egui scrolls for a screen reader that asks it of a widget.
+        ui.ctx().accesskit_node_builder(stop, |node| {
+            node.add_action(Action::ScrollDown);
+            node.add_action(Action::ScrollUp);
+        });
+    }
+    drawn.inner
+}
+
+/// Once the text is laid out: notes whether there is more of it than
+/// shows, across and down, and marks it while it has the keyboard.
+fn after<R>(ui: &Ui, stop: Id, out: &ScrollAreaOutput<R>) {
+    let more = out.content_size - out.inner_rect.size();
+    // A stop from the next pass on.
+    ui.data_mut(|d| d.insert_temp(stop, [more.x > 0.5, more.y > 0.5]));
+    if ui.memory(|m| m.has_focus(stop)) {
+        // Outside the text, which runs to the area's edges.
+        let ring = ui.spacing().item_spacing.x.min(4.0);
+        focus::around(ui, out.inner_rect.expand(ring));
+    }
+}
+
+/// Scrolls the text `r`, which has the keyboard and shows `view` of
+/// itself, by this frame's keys.
+fn keys(ui: &Ui, r: &Response, across: bool, line: f32, view: Vec2) {
+    hold_arrows(ui, r, across);
+    let page = (view - Vec2::splat(line)).max(Vec2::splat(line));
+    let keys = pressed(ui).into_iter();
+    let by = keys.fold(Vec2::ZERO, |by, key| by + moved(key, line, page));
+    let by = vec2(if across { by.x } else { 0.0 }, by.y);
+    if by != Vec2::ZERO {
+        ui.scroll_with_delta_animation(by, ScrollAnimation::none());
+    }
+}
+
+/// How far a key, with or without Shift, moves text with lines `line`
+/// high and a page of `page`: up for a key that shows what is further
+/// down.
+fn moved((key, shift): (Key, bool), line: f32, page: Vec2) -> Vec2 {
+    match (key, shift) {
+        (Key::ArrowDown, false) => vec2(0.0, -line),
+        (Key::ArrowUp, false) => vec2(0.0, line),
+        (Key::ArrowRight, false) => vec2(-line, 0.0),
+        (Key::ArrowLeft, false) => vec2(line, 0.0),
+        (Key::PageDown, false) | (Key::Space, false) => vec2(0.0, -page.y),
+        (Key::PageUp, false) | (Key::Space, true) => vec2(0.0, page.y),
+        (Key::End, false) => vec2(0.0, -ALL),
+        (Key::Home, false) => vec2(0.0, ALL),
+        _ => Vec2::ZERO,
+    }
+}
+
+/// The arrows scroll what has the keyboard, and don't move the keyboard
+/// to another control: up and down, and sideways too where `across`.
+fn hold_arrows(ui: &Ui, r: &Response, across: bool) {
+    let arrows = EventFilter {
+        vertical_arrows: true,
+        horizontal_arrows: across,
+        ..Default::default()
+    };
+    ui.memory_mut(|m| m.set_focus_lock_filter(r.id, arrows));
+    if r.gained_focus() {
+        // egui holds them from the frame after the keyboard came: have
+        // that frame now, before the next key.
+        ui.ctx().request_repaint();
+    }
+}
+
+/// The keys pressed this frame, in order, each with whether Shift was
+/// held; none with another key held.
+fn pressed(ui: &Ui) -> Vec<(Key, bool)> {
+    let plain = |e: &Event| match e {
+        Event::Key {
+            key,
+            pressed: true,
+            modifiers,
+            ..
+        } if modifiers.is_none() || modifiers.shift_only() => Some((*key, modifiers.shift)),
+        _ => None,
+    };
+    ui.input(|i| i.events.iter().filter_map(plain).collect())
+}
+
+#[cfg(test)]
+#[path = "scroll_tests.rs"]
+pub(super) mod tests;

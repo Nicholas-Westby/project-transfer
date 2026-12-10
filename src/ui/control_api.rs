@@ -89,7 +89,9 @@ pub(super) fn help(ui: &mut Ui, s: &UiState, copied: &mut bool) -> Option<Asked>
 }
 
 /// The part of Settings that turns the control API on and off, and says
-/// where it is. `reveal` scrolls to it, for a sheet opened to show it.
+/// where it is. `reveal` scrolls to it and puts the keyboard on its box,
+/// for a sheet opened to show it: the sheet would otherwise give the
+/// keyboard to its first control, at the top, and scroll back up to it.
 pub(super) fn settings(ui: &mut Ui, s: &UiState, on: &mut bool, reveal: bool) {
     let pal = Palette::of(ui.ctx());
     ui.add_space(16.0);
@@ -97,7 +99,10 @@ pub(super) fn settings(ui: &mut Ui, s: &UiState, on: &mut bool, reveal: bool) {
     if reveal {
         title.scroll_to_me(Some(egui::Align::Min));
     }
-    ui.checkbox(on, SETTING);
+    let r = ui.checkbox(on, SETTING);
+    if reveal {
+        r.request_focus();
+    }
     widgets::small_muted(
         ui,
         "Scripts and AI assistants on this computer can then run the commands paired \

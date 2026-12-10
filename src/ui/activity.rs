@@ -70,11 +70,15 @@ impl App {
                 if !self.view.activity_open {
                     return;
                 }
-                ScrollArea::vertical()
-                    .max_height(170.0)
-                    .stick_to_bottom(true)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
+                super::scroll::text(
+                    ui,
+                    "activity",
+                    "Activity list",
+                    ScrollArea::vertical()
+                        .max_height(170.0)
+                        .stick_to_bottom(true)
+                        .auto_shrink([false, true]),
+                    |ui| {
                         if s.activity.is_empty() {
                             widgets::small_muted(ui, "Nothing has happened yet this session.");
                         }
@@ -100,7 +104,8 @@ impl App {
                                 );
                             });
                         }
-                    });
+                    },
+                );
             });
         if height(ui) != was {
             // What is above the strip was laid out by the height it had.

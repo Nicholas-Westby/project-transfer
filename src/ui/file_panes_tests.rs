@@ -46,7 +46,15 @@ fn turning_the_wheel_over_either_pane_scrolls_both() {
     let mut offset = Vec2::ZERO;
     let draw = |events: Vec<Event>, offset: &mut Vec2| {
         frame(&ctx, events, |ui| {
-            *offset = side_by_side(ui, &left, &right, &rows, *offset, 500.0);
+            *offset = side_by_side(
+                ui,
+                &left,
+                &right,
+                &rows,
+                ["a here", "a there"],
+                *offset,
+                500.0,
+            );
         });
     };
     draw(vec![], &mut offset);
@@ -64,7 +72,7 @@ fn one_copy_scrolls_on_its_own() {
     let mut offset = Vec2::ZERO;
     for events in [vec![], wheel(300.0)] {
         frame(&ctx, events, |ui| {
-            offset = single(ui, &only, offset, 500.0);
+            offset = single(ui, &only, "a here", offset, 500.0);
         });
     }
     assert!(offset.y > 0.0, "{offset:?}");

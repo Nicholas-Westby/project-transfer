@@ -12,6 +12,11 @@ disallowed-methods = [
     # Tab and screen readers go through controls in the order they are made,
     # and a row laid out from the right makes its last control first.
     { path = "egui::layout::Layout::right_to_left", reason = "use ui::rows, which puts things at the right and makes them in reading order" },
+    # egui's scrolling areas answer no key and leave the control the
+    # keyboard comes to out of sight.
+    { path = "egui::containers::scroll_area::ScrollArea::show", reason = "use ui::scroll, which lets the keyboard scroll and brings the focused control into view" },
+    { path = "egui::containers::scroll_area::ScrollArea::show_rows", reason = "use ui::scroll, which lets the keyboard scroll and brings the focused control into view" },
+    { path = "egui::containers::scroll_area::ScrollArea::show_viewport", reason = "use ui::scroll, which lets the keyboard scroll and brings the focused control into view" },
 ]
 # Menu bars and menu buttons start from the same style. Submenus take the
 # style of the menu they open from, so they are fine inside ui::menu::under.

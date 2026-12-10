@@ -274,15 +274,18 @@ fn finished(ui: &mut Ui, sum: &Summary, dir: Direction, peer: &str) {
     for (head, failed) in transfer_failed::by_computer(&sum.failures, peer) {
         ui.add_space(8.0);
         ui.label(RichText::new(&head).color(pal.removed));
-        egui::ScrollArea::vertical()
-            .id_salt(&head)
-            .max_height(160.0)
-            .show(ui, |ui| {
+        super::scroll::text(
+            ui,
+            &head,
+            head.trim_end_matches(':'),
+            egui::ScrollArea::vertical().max_height(160.0),
+            |ui| {
                 for f in failed {
                     ui.label(widgets::mono(&f.rel).color(pal.ink));
                     widgets::small_muted(ui, &f.why);
                 }
-            });
+            },
+        );
     }
 }
 

@@ -94,14 +94,19 @@ pub fn show(ui: &mut Ui, p: &Preview, peer: &str) -> Option<Picked> {
     });
     ui.add_space(8.0);
 
-    egui::ScrollArea::vertical()
-        .max_height(ui.ctx().content_rect().height() * 0.42)
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
+    super::scroll::text(
+        ui,
+        "changes",
+        "Preview",
+        egui::ScrollArea::vertical()
+            .max_height(ui.ctx().content_rect().height() * 0.42)
+            .auto_shrink([false, true]),
+        |ui| {
             if let Some(d) = lists(ui, p, &group(p, peer), Lists::Preview) {
                 picked = Some(d);
             }
-        });
+        },
+    );
     ui.add_space(4.0);
     let there = match p.request.direction {
         Direction::Push => format!("on {peer}"),

@@ -19,17 +19,20 @@ pub(super) fn pick_shared(
     d: &mut Draft,
 ) -> Option<Asked> {
     let mut asked = None;
-    ScrollArea::vertical()
-        .max_height(260.0)
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
+    super::scroll::show(
+        ui,
+        ScrollArea::vertical()
+            .max_height(260.0)
+            .auto_shrink([false, true]),
+        |ui| {
             for c in list {
                 if let Some(a) = shared_row(ui, s, p, c, d) {
                     asked = Some(a);
                 }
                 ui.add_space(8.0);
             }
-        });
+        },
+    );
     let here = d.picked.is_some_and(|id| linked_in(p, id));
     ui.add_space(8.0);
     widgets::muted(ui, "Add it as");

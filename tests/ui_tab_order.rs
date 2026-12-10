@@ -4,6 +4,7 @@
 
 mod ui_support;
 
+use egui::accesskit::Role;
 use egui::{Key, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -196,23 +197,29 @@ fn another_computers_request_puts_decline_before_pair() {
 /// its button.
 fn under_the_list(h: &H) -> f32 {
     let list = h.get_by_label("Project list width").rect().bottom();
-    let strip = h.get_by_label_contains("Activity").rect().top() - 8.0;
-    strip - list
+    let top = strip(h).top() - 8.0;
+    top - list
+}
+
+/// The strip's own button, not its list.
+fn strip(h: &H) -> Rect {
+    h.get_by(|n| n.role() == Role::Button && n.label().is_some_and(|l| l.contains("Activity")))
+        .rect()
 }
 
 #[test]
 fn the_strip_made_last_still_starts_where_the_list_ends() {
     let mut h = app(|s| s.me.list_width = ListWidth::Resizable(240.0));
     assert_eq!(under_the_list(&h), 0.0);
-    let closed = h.get_by_label_contains("Activity").rect().top();
+    let closed = strip(&h).top();
     h.get_by_label_contains("Activity").click();
     // In the frame that opens it: no frame shows the strip cut off, or
     // the list running under it.
     h.step();
-    let at_once = h.get_by_label_contains("Activity").rect().top();
+    let at_once = strip(&h).top();
     assert!(at_once < closed, "{at_once} {closed}");
     assert_eq!(under_the_list(&h), 0.0);
     h.run_ok();
-    assert_eq!(h.get_by_label_contains("Activity").rect().top(), at_once);
+    assert_eq!(strip(&h).top(), at_once);
     assert_eq!(under_the_list(&h), 0.0);
 }

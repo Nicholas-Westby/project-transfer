@@ -36,10 +36,12 @@ impl App {
                 let listed = selection::listed(s, &shown);
                 self.list_header(ui, s, listed.len());
                 ui.add_space(6.0);
-                ScrollArea::vertical()
-                    .auto_shrink([false, true])
-                    .max_height(ui.available_height() - 48.0)
-                    .show(ui, |ui| {
+                super::scroll::show(
+                    ui,
+                    ScrollArea::vertical()
+                        .auto_shrink([false, true])
+                        .max_height(ui.available_height() - 48.0),
+                    |ui| {
                         self.find_place(ui, shown.len().saturating_sub(1));
                         // How many rows are drawn, the dragged one left out.
                         let mut place = 0;
@@ -68,7 +70,8 @@ impl App {
                         self.gap(ui, place);
                         self.remote_projects(ui, s, &listed);
                         self.drag_over(ui, s);
-                    });
+                    },
+                );
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     ui.add_space(4.0);

@@ -89,6 +89,8 @@ fn help_says_when_the_control_api_is_off_and_leads_to_the_setting() {
     // far enough that the box can be clicked.
     let on = h.get_by_role_and_label(Role::CheckBox, BOX);
     assert_eq!(on.accesskit_node().toggled(), Some(Toggled::False));
+    // The keyboard is on it too, so Space turns it on.
+    assert!(on.is_focused());
     on.click();
     h.run();
     let on = h.get_by_role_and_label(Role::CheckBox, BOX);

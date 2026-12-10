@@ -32,16 +32,20 @@ impl App {
                         ui.set_min_size(ui.available_size());
                         let project = self.view.selected.and_then(|id| s.project(id)).cloned();
                         if self.view.selection.is_some() {
-                            ScrollArea::vertical()
-                                .auto_shrink([false, false])
-                                .show(ui, |ui| self.batch_panel(ui, s));
+                            super::scroll::show(
+                                ui,
+                                ScrollArea::vertical().auto_shrink([false, false]),
+                                |ui| self.batch_panel(ui, s),
+                            );
                             return;
                         }
                         match project {
                             Some(p) => {
-                                ScrollArea::vertical()
-                                    .auto_shrink([false, false])
-                                    .show(ui, |ui| self.project_body(ui, s, &p));
+                                super::scroll::show(
+                                    ui,
+                                    ScrollArea::vertical().auto_shrink([false, false]),
+                                    |ui| self.project_body(ui, s, &p),
+                                );
                             }
                             None => self.no_projects(ui),
                         }

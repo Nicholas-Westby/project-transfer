@@ -112,13 +112,15 @@ impl App {
 /// What the command is for, scrolling past a few lines.
 pub(super) fn description(ui: &mut Ui, text: &str) {
     let muted = Palette::of(ui.ctx()).muted();
-    ScrollArea::vertical()
-        .id_salt("description")
-        .max_height(DESCRIPTION_HEIGHT)
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
-            ui.add(Label::new(RichText::new(text).color(muted)).wrap())
-        });
+    super::scroll::text(
+        ui,
+        "description",
+        "Description",
+        ScrollArea::vertical()
+            .max_height(DESCRIPTION_HEIGHT)
+            .auto_shrink([false, true]),
+        |ui| ui.add(Label::new(RichText::new(text).color(muted)).wrap()),
+    );
     ui.add_space(6.0);
 }
 
@@ -158,9 +160,13 @@ fn text_to_check(ui: &mut Ui, c: &Command) {
 /// The command's text in full, scrolling once it is taller than the box
 /// it was written in, so the Run button stays on the window.
 pub(super) fn script(ui: &mut Ui, line: &str, color: Color32) {
-    ScrollArea::vertical()
-        .id_salt("script")
-        .max_height(SCRIPT_HEIGHT)
-        .auto_shrink([false, true])
-        .show(ui, |ui| ui.add(Label::new(mono(line).color(color)).wrap()));
+    super::scroll::text(
+        ui,
+        "script",
+        "Command text",
+        ScrollArea::vertical()
+            .max_height(SCRIPT_HEIGHT)
+            .auto_shrink([false, true]),
+        |ui| ui.add(Label::new(mono(line).color(color)).wrap()),
+    );
 }
