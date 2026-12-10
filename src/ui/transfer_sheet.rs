@@ -65,7 +65,7 @@ impl App {
             TransferState::Batch(b) => self.batch_sheet(ui, s, b, wide),
             TransferState::Preparing => {
                 let r = dialogs::sheet(ui, "transfer_preparing", width, true, |ui| {
-                    dialogs::sheet_title(ui, "Comparing folders");
+                    title(ui, s, "Comparing folders");
                     ui.horizontal(|ui| {
                         ui.spinner();
                         widgets::muted(
@@ -136,7 +136,7 @@ impl App {
                     Direction::Pull => format!("Pulling {project} from {peer}"),
                 };
                 let r = dialogs::sheet(ui, "transfer_running", width, false, |ui| {
-                    dialogs::sheet_title(ui, &title);
+                    self::title(ui, s, &title);
                     pull_offer::by_program(ui, s, 0.0, 8.0);
                     transfer_running::body(ui, *done, *total, *files, current, *started, *left)
                 });
@@ -160,6 +160,15 @@ impl App {
         if let Some(a) = action {
             self.act(a);
         }
+    }
+}
+
+/// The title of a step this computer's user may not have asked for: a
+/// program can start a pull.
+fn title(ui: &mut Ui, s: &UiState, title: &str) {
+    match s.by_program {
+        Some(_) => dialogs::sheet_title_unasked(ui, title),
+        None => dialogs::sheet_title(ui, title),
     }
 }
 

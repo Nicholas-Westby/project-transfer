@@ -2,6 +2,7 @@
 
 use super::theme::{Palette, SHEET_RADIUS};
 use super::widgets;
+use super::{rows, sheets};
 use egui::{Align, Frame, Id, Layout, Margin, Modal, RichText, ScrollArea, Ui};
 use std::hash::Hash;
 
@@ -51,14 +52,18 @@ pub fn sheet<T>(
     let area = Modal::default_area(id)
         .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, top))
         .default_size(egui::vec2(width + 48.0, tall));
+    let layer = area.layer();
+    sheets::enter(ui.ctx(), id, layer);
     let r = Modal::new(id)
         .area(area)
         .frame(sheet_frame(ui))
         .backdrop_color(backdrop)
         .show(ui.ctx(), |ui| {
+            sheets::node(ui);
             ui.set_width(width);
             content(ui)
         });
+    sheets::leave(ui.ctx(), id, layer);
     let dismissed = dismissable && r.should_close();
     SheetResponse {
         inner: r.inner,
@@ -66,9 +71,24 @@ pub fn sheet<T>(
     }
 }
 
-/// A title line for a sheet, with space under it.
+/// A title line for a sheet, with space under it. Screen readers hear the
+/// sheet as a dialog of that name.
 pub fn sheet_title(ui: &mut Ui, title: &str) {
-    widgets::heading(ui, title);
+    let r = widgets::heading(ui, title);
+    sheets::named_by(ui.ctx(), r.id);
+    ui.add_space(8.0);
+}
+
+/// `sheet_title` for a sheet nobody at this computer asked for, such as
+/// another computer's request to pair. The keyboard goes to the first stop
+/// of a sheet that opens, and here that is the title, which does nothing:
+/// a key meant for what was being typed must not press a button.
+pub fn sheet_title_unasked(ui: &mut Ui, title: &str) {
+    let text = RichText::new(title).heading();
+    let label = egui::Label::new(text).sense(egui::Sense::focusable_noninteractive());
+    let r = ui.add(label);
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Heading, true, title));
+    sheets::named_by(ui.ctx(), r.id);
     ui.add_space(8.0);
 }
 
@@ -103,7 +123,9 @@ pub fn right_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerR
 }
 
 /// Cancel on the left of the confirm button, both on the right edge.
-/// Returns Some(true) for confirm, Some(false) for cancel.
+/// Cancel is made first, so it is where the keyboard starts in a sheet
+/// that asks before something risky. Returns Some(true) for confirm,
+/// Some(false) for cancel.
 pub fn button_row(
     ui: &mut Ui,
     confirm_label: &str,
@@ -113,12 +135,12 @@ pub fn button_row(
     let pal = Palette::of(ui.ctx());
     let fill = if destructive { pal.removed } else { pal.route };
     ui.add_space(ROW_GAP);
-    right_row(ui, |ui| {
-        if widgets::filled(ui, enabled, confirm_label, fill, false).clicked() {
-            return Some(true);
-        }
+    rows::at_right(ui, "buttons", right_row_height(ui), |ui| {
         if ui.button("Cancel").clicked() {
             return Some(false);
+        }
+        if widgets::filled(ui, enabled, confirm_label, fill, false).clicked() {
+            return Some(true);
         }
         None
     })

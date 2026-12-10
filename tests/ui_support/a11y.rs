@@ -43,3 +43,26 @@ pub fn name(n: &Node<'_>) -> String {
         .or_else(|| n.value())
         .unwrap_or_default()
 }
+
+/// The dialogs in the tree, lowest first.
+pub fn dialogs<'a>(h: &'a Harness<'static, App>) -> Vec<Node<'a>> {
+    let dialog = |n: &Node<'_>| n.accesskit_node().is_dialog();
+    nodes(h).into_iter().filter(dialog).collect()
+}
+
+/// Whether `n` is part of a dialog named `title`.
+pub fn in_dialog(n: &Node<'_>, title: &str) -> bool {
+    let mut at = Some(n.accesskit_node());
+    while let Some(a) = at {
+        if a.is_dialog() && a.label().as_deref() == Some(title) {
+            return true;
+        }
+        at = a.parent();
+    }
+    false
+}
+
+/// Whether the keyboard is in the dialog named `title`.
+pub fn focus_in_dialog(h: &Harness<'static, App>, title: &str) -> bool {
+    focused(h).is_some_and(|n| in_dialog(&n, title))
+}

@@ -192,7 +192,7 @@ impl App {
         };
         let name = &p.from_name;
         let r = dialogs::sheet(ui, "pair_prompt", 560.0, false, |ui| {
-            dialogs::sheet_title(ui, &format!("{name} wants to pair"));
+            dialogs::sheet_title_unasked(ui, &format!("{name} wants to pair"));
             code(ui, &p.code);
             widgets::section(ui, &format!("What this computer allows {name}"));
             widgets::muted(ui, request_text(name, p.requested));

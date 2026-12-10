@@ -646,6 +646,7 @@ bells
 belong
 belongs
 below
+beneath
 beside
 besides
 best
@@ -1775,6 +1776,7 @@ fmt
 fn
 fname
 focus
+focusable
 focused
 fold
 folded
@@ -2249,6 +2251,7 @@ intervals
 into
 intrinsic
 invalid
+invisible
 invites
 invoke
 involved
@@ -2377,7 +2380,9 @@ launchd's
 launcher
 launcher's
 launchers
+lay
 layer
+layers
 layout
 lays
 lazy
@@ -3264,6 +3269,7 @@ presents
 preserved
 press
 pressed
+presses
 pressing
 pretend
 pretty
@@ -4172,6 +4178,7 @@ stranger
 stranger's
 strangers
 stray
+strayed
 stream
 streaming
 streams
@@ -4226,6 +4233,7 @@ supports
 sure
 surface
 surprise
+surrender
 survive
 survived
 survives

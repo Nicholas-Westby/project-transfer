@@ -55,11 +55,13 @@ mod remote_box;
 pub mod remote_projects;
 mod remote_rows;
 pub mod remote_sheet;
+mod rows;
 pub mod run_sheet;
 pub mod selection;
 mod session_bar;
 mod settings;
 mod shared_list;
+mod sheets;
 pub mod theme;
 mod tick_mark;
 mod transfer_bar;
@@ -178,6 +180,7 @@ impl App {
         self.keep_selection(&s);
         self.dock_menu(ui, &s);
 
+        sheets::begin(ui.ctx());
         self.session_bar(ui, &s);
         self.activity(ui, &s);
         let edge = self.projects_list(ui, &s);
@@ -190,6 +193,7 @@ impl App {
         self.transfer_sheet(ui, &s);
         self.confirmations(ui, &s);
         self.pairing(ui, &s);
+        sheets::end(ui.ctx());
     }
 
     fn sheets(&mut self, ui: &mut egui::Ui, s: &UiState) {

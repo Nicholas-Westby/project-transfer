@@ -65,8 +65,10 @@ AppIcon
 AppKit
 AppKit's
 applicationDockMenu
+ArrowDown
 ArrowLeft
 ArrowRight
+ArrowUp
 AsRawHandle
 AsRef
 AssertUnwindSafe
@@ -224,6 +226,7 @@ FitContent
 FixedPicker
 FnMut
 FnOnce
+FocusDirection
 FolderId
 FolderPicker
 FolderPreview
@@ -597,6 +600,8 @@ TypedInput
 TypeDraft
 TypeRef
 UiBuilder
+UiKind
+UiStack
 UiState
 UnboundedReceiver
 UnboundedSender
