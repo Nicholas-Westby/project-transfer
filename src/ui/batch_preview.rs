@@ -70,10 +70,8 @@ pub(super) fn show(ui: &mut Ui, b: &Batch, peer: &str) -> (Option<bool>, Option<
         return (done_row(ui).then_some(true), picked);
     }
     ui.add_space(4.0);
-    widgets::small_muted(
-        ui,
-        "Untick a line to leave it as it is this time. Click a file to see both copies.",
-    );
+    let clicks = "Untick a line to leave it as it is this time. Click a file to see both copies.";
+    preview_view::hint(ui, clicks);
     let removes = runs.iter().any(|p| p.counts().removed_files > 0);
     let changes: u64 = runs.iter().map(|p| file_count(p)).sum();
     // A project with every line unticked is left out when the batch runs.
@@ -222,7 +220,8 @@ fn project(ui: &mut Ui, item: &BatchItem, kind: TransferKind, peer: &str) -> Opt
                     focus::collapsing(ui, header, |ui| {
                         preview_view::folder_lines(ui, p);
                         ui.add_space(4.0);
-                        let lists = preview_view::lists(ui, p, &group(p, peer), Lists::Batch);
+                        let what = Lists::Batch(&item.name);
+                        let lists = preview_view::lists(ui, p, &group(p, peer), what);
                         picked = lists.map(|l| Pick::of(l, p));
                     });
                 }

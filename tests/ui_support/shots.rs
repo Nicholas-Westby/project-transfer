@@ -4,6 +4,7 @@ mod batch;
 mod commands;
 mod inputs;
 mod menus;
+mod preview;
 mod pull;
 mod remote;
 mod types;
@@ -56,51 +57,7 @@ pub fn all(dir: &Path) {
     shot(dir, "02-main-light", light, none);
     shot(dir, "03-empty", FakeBackend::empty(), none);
 
-    let f = FakeBackend::seeded();
-    f.update(|s| s.transfer = TransferState::Ready(sample_preview(s)));
-    shot(dir, "04-preview", f, none);
-    let f = FakeBackend::seeded();
-    f.update(|s| s.transfer = TransferState::Ready(sample_preview(s)));
-    let lf = f.clone();
-    lf.update(|s| s.me.theme = ThemeChoice::Light);
-    shot(dir, "04b-preview-light", lf, none);
-
-    let f = FakeBackend::seeded();
-    f.update(|s| {
-        let mut p = sample_preview(s);
-        p.folders.iter_mut().for_each(|f| f.plan.changes.clear());
-        p.description = true;
-        s.transfer = TransferState::Ready(p);
-    });
-    shot(dir, "04c-preview-description-only", f, none);
-    shot(
-        dir,
-        "04d-preview-ignore-hover",
-        with_drawings(ThemeChoice::Dark),
-        |h| {
-            h.get_by_label_contains("exports/2026/plot-01.svg").hover();
-        },
-    );
-    for (name, theme) in [
-        ("04e-ignore-dialog", ThemeChoice::Dark),
-        ("04f-ignore-dialog-light", ThemeChoice::Light),
-    ] {
-        shot(dir, name, with_drawings(theme), |h| {
-            h.get_by_label_contains("exports/2026/plot-01.svg").hover();
-            h.run_ok();
-            h.get_by_label("Ignore…").click();
-            h.run_ok();
-            h.get_by_label("Everything in exports").click();
-        });
-    }
-    shot(
-        dir,
-        "04g-ignore-dialog-blank",
-        with_drawings(ThemeChoice::Dark),
-        |h| {
-            h.get_by_label("Ignore files…").click();
-        },
-    );
+    preview::all(dir);
     let f = FakeBackend::seeded();
     f.update(|s| {
         let p = sample_preview(s);
@@ -295,14 +252,4 @@ pub fn all(dir: &Path) {
 fn fixed_address(h: &mut Harness<'static, App>) {
     h.run_ok();
     h.state_mut().view.my_addresses = Some(vec!["192.168.1.20:47820".into()]);
-}
-
-/// The sample preview with drawings to ignore, in `theme`.
-fn with_drawings(theme: ThemeChoice) -> Arc<FakeBackend> {
-    let f = FakeBackend::seeded();
-    f.update(|s| {
-        s.me.theme = theme;
-        super::with_drawings(s);
-    });
-    f
 }

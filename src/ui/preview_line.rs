@@ -1,98 +1,175 @@
 //! The lines of a preview's lists. Each has a box to tick or untick it, or
 //! a marker, and a path, which opens its file with a click and offers
-//! "Ignore…" while the pointer is on it.
+//! "Ignore…" while the pointer or the keyboard is on it. A list is one
+//! stop for the keyboard (`preview_keys`).
 
 use super::ignore_sheet::Draft;
 use super::preview::{Line, Tick};
+use super::preview_keys::{At, KEYS, Keys};
+use super::preview_row::{Click, Row, TEXT, row};
 use super::preview_view::{Lists, Picked};
-use super::theme::{CONTROL_RADIUS, Palette};
-use super::{tick_mark, widgets};
+use super::theme::Palette;
+use super::widgets;
 use crate::transfer::Preview;
+use crate::viewer::Copies;
 use egui::text::LayoutJob;
-use egui::{
-    Align2, Color32, CursorIcon, FontId, Id, Label, Rect, RichText, Role, Sense, TextFormat, Ui,
-    WidgetInfo, pos2, vec2,
-};
+use egui::{Color32, FontId, Id, RichText, Role, Sense, TextFormat, Ui, UiBuilder, WidgetInfo};
 
-/// Room kept at the end of every row that can be ignored, so its text
-/// never reflows when the button shows.
-const IGNORE_ROOM: f32 = 64.0;
-
-/// Room a line's box takes at its start, and the box's side.
-const BOX_ROOM: f32 = 20.0;
-const BOX: f32 = 12.0;
-
-/// The size of a line's text, which `path_line` and `path_text` set.
-const TEXT: f32 = 13.0;
-
-/// Which part of a line was clicked.
-enum Click {
-    Open,
-    Ignore,
-    /// Its box: true to tick it, false to untick it.
-    Tick(bool),
+/// A list's lines, and what they are drawn as.
+pub(super) struct List<'a> {
+    /// What its header calls it.
+    pub title: &'a str,
+    pub items: &'a [Line],
+    /// How many of them are drawn at most.
+    pub shown: usize,
+    pub color: Color32,
+    pub what: Lists<'a>,
 }
 
-/// What a line shows besides its text.
-struct Row {
-    job: LayoutJob,
-    /// Its box and its list's color; None for a line whose text starts
-    /// with a marker instead.
-    tick: Option<(Tick, Color32)>,
+/// What a line can do in its list.
+struct Does<'a> {
+    /// The path its box ticks or unticks.
+    tick: Option<&'a String>,
     ignorable: bool,
-    openable: bool,
+    /// The copies of its file a click on it shows.
+    copies: Option<Copies>,
 }
 
-/// A list's first `shown` lines, under their folder's name when the
-/// project has more than one: the paths start inside the folder, as
-/// patterns do. Returns what was picked on a line.
-pub(super) fn lines(
-    ui: &mut Ui,
-    p: &Preview,
-    items: &[Line],
-    shown: usize,
-    color: Color32,
-    what: Lists,
-) -> Option<Picked> {
-    let pal = Palette::of(ui.ctx());
-    let matches = what == Lists::Matches;
-    let multi = p.folders.len() > 1;
-    let mut folder = None;
-    let mut picked = None;
-    for line in items.iter().take(shown) {
-        if multi && folder != Some(line.folder) {
-            folder = Some(line.folder);
-            let name = &p.folders[line.folder].name;
-            ui.label(RichText::new(name).small().strong().color(pal.muted()));
+impl Does<'_> {
+    fn any(&self) -> bool {
+        self.tick.is_some() || self.ignorable || self.copies.is_some()
+    }
+}
+
+impl List<'_> {
+    /// The lines it draws.
+    fn drawn(&self) -> &[Line] {
+        &self.items[..self.items.len().min(self.shown)]
+    }
+
+    fn does<'a>(&self, p: &Preview, line: &'a Line) -> Does<'a> {
+        // Nothing is picked among what a pattern would leave out.
+        let matches = self.what == Lists::Matches;
+        Does {
+            tick: line.tick_rel.as_ref().filter(|_| !matches),
+            ignorable: !matches && !p.request.send_everything && line.ignorable,
+            copies: line.copies.filter(|_| !matches),
         }
-        let id = ui.scope_id().with((line.folder, &line.rel));
-        let copies = line.copies.filter(|_| !matches);
-        let tick = line.tick_rel.as_ref().filter(|_| !matches);
-        let job = match tick {
+    }
+
+    /// What screen readers call it: in a batch every project has one.
+    fn name(&self) -> String {
+        match self.what {
+            Lists::Batch(project) => format!("{} in {project}", self.title),
+            _ => self.title.to_string(),
+        }
+    }
+
+    /// Where the lines of `folder` are, for names that tell a path from
+    /// the same one elsewhere on the sheet: the folder when the project
+    /// has several, and in a batch the project.
+    fn place(&self, p: &Preview, folder: usize) -> String {
+        let folder = (p.folders.len() > 1).then(|| p.folders[folder].name.as_str());
+        match (folder, self.what) {
+            (Some(f), Lists::Batch(project)) => format!("{f} of {project}"),
+            (None, Lists::Batch(project)) => project.to_string(),
+            (Some(f), _) => f.to_string(),
+            (None, _) => String::new(),
+        }
+    }
+}
+
+fn line_id(ui: &Ui, line: &Line) -> Id {
+    ui.scope_id().with((line.folder, &line.rel))
+}
+
+/// A list's lines, under their folder's name when the project has more
+/// than one: the paths start inside the folder, as patterns do. Returns
+/// what was picked on a line. A list with something to pick is one stop
+/// for the keyboard, and a list to screen readers.
+pub(super) fn lines(ui: &mut Ui, p: &Preview, list: List<'_>) -> Option<Picked> {
+    let acting = |l: &&Line| list.does(p, l).any();
+    let count = list.drawn().iter().filter(acting).count();
+    if count == 0 {
+        return draw(ui, p, &list, None);
+    }
+    let right = ui.max_rect().right();
+    // Its id stays the same from frame to frame, or the keyboard would
+    // drop out of it.
+    let scope = UiBuilder::new()
+        .scope_id(ui.scope_id().with("lines"))
+        .sense(Sense::focusable_noninteractive());
+    let drawn = ui.scope_builder(scope, |ui| {
+        let keys = Keys::read(ui, count);
+        draw(ui, p, &list, Some(keys))
+    });
+    // egui makes a `Ui` a container with no name and no place on screen.
+    // Its lines' buttons reach the right edge, past where their text ends.
+    let whole = drawn.response.rect.with_max_x(right);
+    let named = || WidgetInfo::labeled(Role::List, true, list.name());
+    drawn.response.with_new_rect(whole).widget_info(named);
+    drawn.inner
+}
+
+fn draw(ui: &mut Ui, p: &Preview, list: &List<'_>, keys: Option<Keys>) -> Option<Picked> {
+    let pal = Palette::of(ui.ctx());
+    let multi = p.folders.len() > 1;
+    let (mut folder, mut place) = (None, String::new());
+    let (mut picked, mut acting) = (None, 0);
+    for line in list.drawn() {
+        if folder != Some(line.folder) {
+            folder = Some(line.folder);
+            place = list.place(p, line.folder);
+            if multi {
+                let name = &p.folders[line.folder].name;
+                ui.label(RichText::new(name).small().strong().color(pal.muted()));
+            }
+        }
+        let id = line_id(ui, line);
+        let does = list.does(p, line);
+        let job = match does.tick {
             Some(_) if line.tick != Tick::On => path_text(&line.text, pal.muted()),
             Some(_) => path_text(&line.text, pal.ink),
-            None => path_line(&line.text, color, pal.ink),
+            None => path_line(&line.text, list.color, pal.ink),
         };
         let r = Row {
             job,
-            tick: tick.map(|_| (line.tick, color)),
-            ignorable: !matches && !p.request.send_everything && line.ignorable,
-            openable: copies.is_some(),
+            text: &line.text,
+            rel: &line.rel,
+            place: &place,
+            tick: does.tick.map(|_| (line.tick, list.color)),
+            ignorable: does.ignorable,
+            openable: does.copies.is_some(),
         };
-        match row(ui, r, id) {
+        let at = match keys {
+            Some(keys) if does.any() => {
+                acting += 1;
+                keys.at(acting - 1)
+            }
+            _ => At::default(),
+        };
+        if at.current {
+            // The keyboard is on the list; this says which line it is at.
+            let on = r.main(id).accesskit_id();
+            ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
+                node.set_description(KEYS);
+                node.set_active_descendant(on);
+            });
+        }
+        match row(ui, r, id, at) {
             Some(Click::Ignore) => {
                 let d = Draft::for_path(&line.rel, line.is_dir);
                 picked = Some(Picked::Ignore(Box::new(d)));
             }
             Some(Click::Open) => {
-                picked = copies.map(|copies| Picked::Open {
+                picked = does.copies.map(|copies| Picked::Open {
                     folder: line.folder,
                     rel: line.rel.clone(),
                     copies,
                 })
             }
             Some(Click::Tick(on)) => {
-                picked = tick.map(|rel| Picked::Tick {
+                picked = does.tick.map(|rel| Picked::Tick {
                     folder: line.folder,
                     rel: rel.clone(),
                     ticked: on,
@@ -101,113 +178,11 @@ pub(super) fn lines(
             None => {}
         }
     }
-    if items.len() > shown {
-        widgets::small_muted(ui, format!("And {} more", items.len() - shown));
+    if list.items.len() > list.shown {
+        let more = list.items.len() - list.shown;
+        widgets::small_muted(ui, format!("And {more} more"));
     }
     picked
-}
-
-/// One line. A box at its start ticks or unticks it. An openable one opens
-/// with a click anywhere else on it. An ignorable one shows an "Ignore…"
-/// button at its end while the pointer is on the row, drawn by hand in
-/// room kept for it, so showing it never moves the text or the rows below.
-fn row(ui: &mut Ui, r: Row, id: Id) -> Option<Click> {
-    if r.tick.is_none() && !r.ignorable && !r.openable {
-        ui.label(r.job);
-        return None;
-    }
-    let width = ui.available_width();
-    let left = ui.cursor().min.x;
-    let backdrop = ui.painter().add(egui::Shape::Noop);
-    let room = if r.tick.is_some() { BOX_ROOM } else { 0.0 };
-    let text = ui
-        .allocate_ui(vec2((width - IGNORE_ROOM).max(0.0), 0.0), |ui| {
-            if room == 0.0 {
-                return ui.label(r.job);
-            }
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = 0.0;
-                ui.add_space(room);
-                ui.add(Label::new(r.job).wrap())
-            })
-            .inner
-        })
-        .inner
-        .rect;
-    let rect = Rect::from_min_max(pos2(left, text.top()), pos2(left + width, text.bottom()));
-    // Added before the Ignore button, which then wins where they overlap.
-    // Mouse only, like the Ignore… button: as Tab stops the lines would be
-    // unseen stops, one per file, before the sheet's buttons.
-    let open = r.openable.then(|| {
-        let past_box = Rect::from_min_max(pos2(left + room, rect.top()), rect.max);
-        ui.interact(past_box, id.with("open"), Sense::CLICK)
-            .on_hover_cursor(CursorIcon::PointingHand)
-    });
-    if let Some((tick, color)) = r.tick
-        && let Some(on) = tick_box(ui, pos2(left, text.top()), id.with("tick"), tick, color)
-    {
-        return Some(Click::Tick(on));
-    }
-    if !ui.rect_contains_pointer(rect) {
-        return None;
-    }
-    let pal = Palette::of(ui.ctx());
-    let fill = ui.visuals().widgets.inactive.weak_bg_fill;
-    let shape = egui::epaint::RectShape::filled(rect.expand2(vec2(4.0, 1.0)), CONTROL_RADIUS, fill);
-    ui.painter().set(backdrop, shape);
-    if r.ignorable {
-        let room = Rect::from_min_max(pos2(rect.right() - IGNORE_ROOM, rect.top()), rect.max);
-        let button = ui
-            .interact(room, id, Sense::click())
-            .on_hover_cursor(CursorIcon::PointingHand);
-        let color = if button.hovered() { pal.ink } else { pal.route };
-        let font = FontId::proportional(13.0);
-        ui.painter().text(
-            room.right_center(),
-            Align2::RIGHT_CENTER,
-            "Ignore…",
-            font,
-            color,
-        );
-        button.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Ignore…"));
-        if button.clicked() {
-            return Some(Click::Ignore);
-        }
-    }
-    open.filter(|r| r.clicked()).map(|_| Click::Open)
-}
-
-/// Draws a line's box at the start of its first row, at `at`. Returns
-/// true to tick it or false to untick it once clicked. A box under an
-/// unticked folder takes no clicks.
-fn tick_box(ui: &mut Ui, at: egui::Pos2, id: Id, tick: Tick, color: Color32) -> Option<bool> {
-    let pal = Palette::of(ui.ctx());
-    let row = ui
-        .ctx()
-        .fonts_mut(|f| f.row_height(&FontId::monospace(TEXT)));
-    let hit = Rect::from_min_size(at, vec2(BOX_ROOM, row.max(BOX)));
-    let mark = Rect::from_center_size(pos2(at.x + BOX / 2.0 + 1.0, hit.center().y), vec2(BOX, BOX));
-    let enabled = tick != Tick::Under;
-    // Mouse only, like the rest of the line.
-    let r = if enabled {
-        ui.interact(hit, id, Sense::CLICK)
-            .on_hover_cursor(CursorIcon::PointingHand)
-    } else {
-        ui.interact(hit, id, Sense::hover())
-    };
-    r.widget_info(|| WidgetInfo::selected(Role::CheckBox, enabled, tick == Tick::On, "Include"));
-    let r = r.on_hover_text(match tick {
-        Tick::On => "Untick to leave it as it is this time.",
-        Tick::Off => "Tick to include it.",
-        Tick::Under => "The folder it is in is unticked.",
-    });
-    let edge = match (enabled, r.hovered()) {
-        (true, true) => color,
-        (true, false) => pal.muted(),
-        (false, _) => pal.muted().gamma_multiply(0.5),
-    };
-    tick_mark::draw(ui, mark, BOX, tick == Tick::On, color, edge);
-    r.clicked().then_some(tick != Tick::On)
 }
 
 /// A list line's text in mono, for a line with a box.

@@ -1,6 +1,7 @@
 //! Batches: ticking projects in the list, and the sheet from comparing
 //! them to each one's result.
 
+use super::super::a11y::line;
 use super::super::batch::{finished_batch, push_batch, sync_batch};
 use super::{FakeBackend, shot};
 use egui::accesskit::Role;
@@ -64,11 +65,12 @@ pub fn all(dir: &Path) {
     let f = FakeBackend::seeded();
     f.update(|s| s.transfer = TransferState::Batch(sync_batch(s)));
     shot(dir, "32e-ignore-dialog", f, |h| {
-        h.get_by_label_contains("todo.txt").scroll_to_me();
+        line(h, "todo.txt").scroll_to_me();
         h.run_ok();
-        h.get_by_label_contains("todo.txt").hover();
+        line(h, "todo.txt").hover();
         h.run_ok();
-        h.get_by_label("Ignore…").click();
+        h.get_by_label("Ignore todo.txt in app of garden-planner…")
+            .click();
     });
     let f = FakeBackend::seeded();
     f.update(|s| s.transfer = TransferState::Batch(sync_batch(s)));

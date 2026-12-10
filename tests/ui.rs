@@ -8,6 +8,7 @@ use project_transfer::core::{Action, TransferState};
 use project_transfer::model::{Direction, Os};
 use project_transfer::ui::Confirm;
 use project_transfer::ui::widgets::display_path;
+use ui_support::a11y::line;
 use ui_support::seed::elsewhere;
 use ui_support::{FakeBackend, live, sample_preview, ui_harness};
 
@@ -111,7 +112,10 @@ fn the_preview_shows_counts_and_names_the_push() {
     h.get_by_label("1 timestamp only");
     h.get_by_label("313 removed");
     h.get_by_label("1 unticked");
-    h.get_by_label_contains("Remove folder old-sketches (312 files, 280 of them ignored)");
+    line(
+        &h,
+        "Remove folder old-sketches (312 files, 280 of them ignored)",
+    );
     h.get_by_label("Push 319 file changes to Desktop Swift Heron")
         .click();
     h.run();

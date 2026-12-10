@@ -397,6 +397,8 @@ OutputCommand
 OutputLine
 OwnedReadHalf
 OwnedWriteHalf
+PageDown
+PageUp
 PairCommit
 PairEnded
 PairFinal

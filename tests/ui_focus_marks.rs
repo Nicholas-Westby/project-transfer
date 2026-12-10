@@ -3,6 +3,7 @@
 
 mod ui_support;
 
+use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::UiState;
@@ -103,5 +104,41 @@ fn list_headers_show_focus() {
         let mut h = app(theme, |_| {});
         click(&mut h, "Settings");
         shows_focus(tag, &mut h, &["The app's own types"]);
+    }
+}
+
+#[test]
+fn the_line_of_a_list_the_keyboard_is_on_shows_a_ring_and_its_ignore() {
+    for (tag, theme) in THEMES {
+        let mut h = app(theme, |s| {
+            s.transfer = project_transfer::core::TransferState::Ready(ui_support::sample_preview(s))
+        });
+        let before = grab(&mut h);
+        let button = |h: &H, name: &str| h.get_by_role_and_label(Role::Button, name).rect();
+        let text = ui_support::a11y::line(&h, "README.md").rect();
+        let ignore = button(&h, "Ignore README.md in app…");
+        let other = button(&h, "Ignore todo.txt in app…");
+        // With neither the pointer nor the keyboard on a line, none shows.
+        let shown = before.standing_out(ignore, PPP, before.commonest(ignore, PPP));
+        assert!(
+            shown < ENOUGH / 4,
+            "{tag}: {shown} pixels where Ignore… goes"
+        );
+        h.get_by_role_and_label(Role::List, "Changed").focus();
+        h.run_ok();
+        let after = grab(&mut h);
+        let ring = marked(&before, &after, text, PPP);
+        assert!(
+            ring >= ENOUGH,
+            "{tag}: {ring} pixels round the line changed"
+        );
+        let word = marked(&before, &after, ignore, PPP);
+        assert!(
+            word >= ENOUGH,
+            "{tag}: {word} pixels of its Ignore… changed"
+        );
+        // Only that line's: the others show theirs under the pointer.
+        let none = marked(&before, &after, other, PPP);
+        assert_eq!(none, 0, "{tag}: another line's Ignore… shows");
     }
 }

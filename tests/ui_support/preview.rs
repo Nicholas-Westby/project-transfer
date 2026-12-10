@@ -1,0 +1,72 @@
+//! A transfer's preview, open, for the tests of its lists: the keyboard
+//! in a list, and what a screen reader is told of its lines.
+
+use super::{FakeBackend, sample_preview, ui_harness};
+use egui::Key;
+use egui::accesskit::Role;
+use egui_kittest::kittest::Queryable;
+use egui_kittest::{Harness, Node};
+use project_transfer::core::{Action, TransferState};
+use project_transfer::transfer::Preview;
+use project_transfer::ui::App;
+use project_transfer::viewer::{Copies, FileAsk};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+pub type H = Harness<'static, App>;
+
+/// What the sheet and the list's description say of the keys.
+pub const KEYS: &str =
+    "Up and Down move through the lines. Space ticks or unticks one. Enter opens its file.";
+
+pub fn id(n: u128) -> uuid::Uuid {
+    uuid::Uuid::from_u128(n)
+}
+
+/// The sample push preview, open, after `change`.
+pub fn preview(change: impl FnOnce(&mut Preview)) -> (Arc<FakeBackend>, H) {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| {
+        let mut p = sample_preview(s);
+        change(&mut p);
+        s.transfer = TransferState::Ready(p);
+    });
+    let h = ui_harness(fake.clone());
+    (fake, h)
+}
+
+pub fn press(h: &mut H, key: Key) {
+    h.key_press(key);
+    h.run();
+}
+
+/// Puts the keyboard on the list called `list`, as Tab does.
+pub fn enter(h: &mut H, list: &str) {
+    h.get_by_role_and_label(Role::List, list).focus();
+    h.run();
+}
+
+pub fn tick(rel: &str, ticked: bool) -> Action {
+    Action::Tick {
+        project: id(10),
+        folder: id(20),
+        rel: rel.into(),
+        ticked,
+    }
+}
+
+/// What opening `rel` in the sample preview's first folder asks for.
+pub fn open(rel: &str, copies: Copies) -> Action {
+    Action::OpenFile(FileAsk {
+        peer: id(2),
+        project: id(10),
+        folder: id(20),
+        local_root: PathBuf::from("/Users/jdoe/Dev/garden-planner/app"),
+        rel: rel.into(),
+        copies,
+    })
+}
+
+pub fn button<'a>(h: &'a H, name: &'a str) -> Node<'a> {
+    h.get_by_role_and_label(Role::Button, name)
+}

@@ -10,6 +10,7 @@ use project_transfer::manifest::Change;
 use project_transfer::transfer::Replaced;
 use project_transfer::ui::App;
 use std::sync::Arc;
+use ui_support::a11y::{ignores, line};
 use ui_support::{
     FakeBackend, NoPicker, build, changed, sample_preview, ui_harness, with_drawings,
 };
@@ -24,24 +25,23 @@ fn preview_harness() -> (Arc<FakeBackend>, Harness<'static, App>) {
 #[test]
 fn folders_head_their_lines_instead_of_prefixing_them() {
     let (_, mut h) = preview_harness();
-    h.get_by_label_contains("Remove folder old-sketches (");
+    line(&h, "Remove folder old-sketches (");
     assert!(h.query_by_label_contains("app/old-sketches").is_none());
     // The second folder's only change is under Added, which starts closed.
     let before = h.get_all_by_label("plant-data").count();
     h.get_by_label("Added (4 files)").click();
     h.run();
     assert_eq!(h.get_all_by_label("plant-data").count(), before + 1);
-    h.get_by_label_contains("tomato.csv");
+    line(&h, "tomato.csv");
     assert!(h.query_by_label_contains("plant-data/tomato.csv").is_none());
 }
 
 #[test]
 fn pointing_at_a_line_offers_to_ignore_it() {
     let (fake, mut h) = preview_harness();
-    assert!(h.query_by_label("Ignore…").is_none());
-    h.get_by_label_contains("README.md").hover();
+    line(&h, "README.md").hover();
     h.run();
-    h.get_by_label("Ignore…").click();
+    h.get_by_label("Ignore README.md in app…").click();
     h.run();
     let d = h.state().view.ignore.clone().expect("the dialog opens");
     assert_eq!(d.pattern, "/README.md");
@@ -69,9 +69,9 @@ fn sending_everything_offers_no_ignore() {
     });
     let mut h = ui_harness(fake);
     assert!(h.query_by_label("Ignore files…").is_none());
-    h.get_by_label_contains("README.md").hover();
+    line(&h, "README.md").hover();
     h.run();
-    assert!(h.query_by_label("Ignore…").is_none());
+    assert!(ignores(&h).is_empty());
 }
 
 /// The dialog opened from the first of the sample drawings.
@@ -79,9 +79,10 @@ fn dialog_for_a_drawing() -> (Arc<FakeBackend>, Harness<'static, App>) {
     let fake = FakeBackend::seeded();
     fake.update(with_drawings);
     let mut h = ui_harness(fake.clone());
-    h.get_by_label_contains("exports/2026/plot-01.svg").hover();
+    line(&h, "exports/2026/plot-01.svg").hover();
     h.run();
-    h.get_by_label("Ignore…").click();
+    h.get_by_label("Ignore exports/2026/plot-01.svg in app…")
+        .click();
     h.run();
     (fake, h)
 }
@@ -148,9 +149,9 @@ fn the_dialog_keeps_its_buttons_in_the_smallest_window() {
         s.transfer = TransferState::Ready(p);
     });
     let mut h = build(fake, Box::new(NoPicker), [900.0, 600.0], 1.0, false);
-    h.get_by_label_contains("a/b/c/d/e/f.svg").hover();
+    line(&h, "a/b/c/d/e/f.svg").hover();
     h.run();
-    h.get_by_label("Ignore…").click();
+    h.get_by_label("Ignore a/b/c/d/e/f.svg…").click();
     h.run();
     h.get_by_label("Every .svg file").click();
     h.run_steps(6);
@@ -185,15 +186,15 @@ fn file_over_folder() -> Arc<FakeBackend> {
 #[test]
 fn a_folder_a_file_replaces_is_ignored_through_the_file() {
     let mut h = ui_harness(file_over_folder());
-    // Leaving out only the folder would let the file replace it unseen.
-    h.get_by_label_contains("Replace folder build with a file")
-        .hover();
+    // Leaving out only the folder would let the file replace it unseen:
+    // the one "Ignore…" for `build` is on the file's line.
+    let file = "build (replaces a different kind of entry)";
+    let on_file = line(&h, file).rect().y_range();
+    let ignore = h.get_by_label("Ignore build in app…").rect();
+    assert!(on_file.contains(ignore.center().y), "{ignore:?}");
+    line(&h, file).hover();
     h.run();
-    assert!(h.query_by_label("Ignore…").is_none());
-    h.get_by_label_contains("build (replaces a different kind of entry)")
-        .hover();
-    h.run();
-    h.get_by_label("Ignore…").click();
+    h.get_by_label("Ignore build in app…").click();
     h.run();
     // The file and the folder of three files are both left alone.
     h.get_by_label("Leaves out 4 files of this transfer:");
@@ -221,9 +222,9 @@ fn a_long_match_list_shows_its_first_lines_and_counts_the_rest() {
         s.transfer = TransferState::Ready(p);
     });
     let mut h = ui_harness(fake);
-    h.get_by_label_contains("renders/frame-000.png").hover();
+    line(&h, "renders/frame-000.png").hover();
     h.run();
-    h.get_by_label("Ignore…").click();
+    h.get_by_label("Ignore renders/frame-000.png…").click();
     h.run();
     h.get_by_label("Everything in renders").click();
     h.run();

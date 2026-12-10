@@ -2,7 +2,8 @@
 
 use super::ignore_sheet::Draft;
 use super::preview::{Groups, group, skipped, warnings};
-use super::preview_line::{lines, path_line};
+use super::preview_keys::{self, KEYS};
+use super::preview_line::{List, lines, path_line};
 use super::theme::Palette;
 use super::widgets::{self, plural};
 use super::{focus, rows};
@@ -53,15 +54,15 @@ impl Picked {
 
 /// What `lists` shows them for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Lists {
+pub enum Lists<'a> {
     /// One transfer's preview: a line opens its file or ignores it, and
     /// its box ticks or unticks it.
     Preview,
     /// What a new pattern would leave out: every list open, nothing to pick.
     Matches,
-    /// A project in a batch's preview: as `Preview`, with each list cut
-    /// short, as many show at once.
-    Batch,
+    /// A project in a batch's preview, by name: as `Preview`, with each
+    /// list cut short, as many show at once.
+    Batch(&'a str),
 }
 
 /// Draws the body of a ready preview: folders, warnings, counts, lists.
@@ -106,20 +107,24 @@ pub fn show(ui: &mut Ui, p: &Preview, peer: &str) -> Option<Picked> {
         Direction::Push => format!("on {peer}"),
         Direction::Pull => "here".to_string(),
     };
-    widgets::small_muted(
-        ui,
-        format!(
-            "Untick a line to leave it as it is {there} this time. Click a file to see both \
-             copies."
-        ),
+    let clicks = format!(
+        "Untick a line to leave it as it is {there} this time. Click a file to see both copies."
     );
+    hint(ui, &clicks);
     picked
+}
+
+/// Under the lists: what a click does, or, while a list has the keyboard,
+/// what its keys do.
+pub(super) fn hint(ui: &mut Ui, clicks: &str) {
+    let keys = preview_keys::in_use(ui.ctx());
+    widgets::small_muted(ui, if keys { KEYS } else { clicks });
 }
 
 /// The preview's lists. Deletions and rewrites open by default: they are
 /// what can lose work. For `Lists::Matches` they list what a new pattern
 /// would leave out instead: all open, and nothing to open, ignore or skip.
-pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists) -> Option<Picked> {
+pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Picked> {
     let pal = Palette::of(ui.ctx());
     let (c, all) = (p.counts(), p.counts_all_ticked());
     let (preview, matches) = (what == Lists::Preview, what == Lists::Matches);
@@ -154,7 +159,14 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists) -> Option<Picked
             n => format!("{title} ({}, {n} unticked)", plural(files, "file", "files")),
         };
         list(ui, title, header, open, |ui| {
-            if let Some(pick) = lines(ui, p, items, shown, color, what) {
+            let list = List {
+                title,
+                items,
+                shown,
+                color,
+                what,
+            };
+            if let Some(pick) = lines(ui, p, list) {
                 picked = Some(pick);
             }
         });

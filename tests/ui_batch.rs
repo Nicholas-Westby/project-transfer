@@ -12,6 +12,7 @@ use project_transfer::model::TransferKind;
 use project_transfer::transfer::BatchRequest;
 use project_transfer::ui::App;
 use std::sync::Arc;
+use ui_support::a11y::line;
 use ui_support::batch::{finished_batch, id, push_batch, sync_batch};
 use ui_support::{FakeBackend, ui_harness};
 
@@ -203,7 +204,7 @@ fn a_project_that_removes_files_shows_them_and_a_file_opens_in_the_viewer() {
     fake.update(|s| s.transfer = TransferState::Batch(push_batch(s)));
     let mut h = ui_harness(fake.clone());
     // garden-planner removes files, so its lists are open from the start.
-    h.get_by_label_contains("todo.txt").click();
+    line(&h, "todo.txt").click();
     h.run();
     match &fake.actions()[..] {
         [Action::OpenFile(ask)] => {

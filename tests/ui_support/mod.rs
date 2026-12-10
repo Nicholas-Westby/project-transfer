@@ -7,6 +7,7 @@ pub mod batch;
 pub mod drawn;
 pub mod list;
 pub mod pixels;
+pub mod preview;
 pub mod remote;
 pub mod seed;
 pub mod shots;

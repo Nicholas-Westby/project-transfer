@@ -11,6 +11,7 @@ use project_transfer::ui::App;
 use project_transfer::viewer::{Copies, FileAsk, FileView, Shown};
 use std::path::PathBuf;
 use std::sync::Arc;
+use ui_support::a11y::line;
 use ui_support::{FakeBackend, sample_preview, ui_harness};
 
 fn id(n: u128) -> uuid::Uuid {
@@ -40,7 +41,7 @@ fn ask(rel: &str, copies: Copies) -> FileAsk {
 #[test]
 fn a_click_on_a_changed_file_opens_both_copies() {
     let (fake, mut h) = preview();
-    h.get_by_label_contains("README.md").click();
+    line(&h, "README.md").click();
     h.run();
     let want = ask("README.md", Copies::Both);
     assert_eq!(fake.actions(), vec![Action::OpenFile(want)]);
@@ -51,9 +52,9 @@ fn an_added_file_opens_the_copy_here_and_a_removed_one_the_copy_there() {
     let (fake, mut h) = preview();
     h.get_by_label("Added (4 files)").click();
     h.run();
-    h.get_by_label_contains("src/new.rs").click();
+    line(&h, "src/new.rs").click();
     h.run();
-    h.get_by_label_contains("todo.txt").click();
+    line(&h, "todo.txt").click();
     h.run();
     let want = vec![
         Action::OpenFile(ask("src/new.rs", Copies::Here)),
@@ -65,36 +66,13 @@ fn an_added_file_opens_the_copy_here_and_a_removed_one_the_copy_there() {
 #[test]
 fn a_folder_line_opens_nothing() {
     let (fake, mut h) = preview();
-    h.get_by_label_contains("Remove folder old-sketches")
-        .click();
+    line(&h, "Remove folder old-sketches").click();
     h.run();
     h.get_by_label("Added (4 files)").click();
     h.run();
-    h.get_by_label_contains(".git contents").click();
+    line(&h, ".git contents").click();
     h.run();
     assert!(fake.actions().is_empty(), "{:?}", fake.actions());
-}
-
-/// How many widgets Tab visits.
-fn focus_stops(h: &mut Harness<'static, App>) -> usize {
-    let mut seen = std::collections::HashSet::new();
-    for _ in 0..80 {
-        h.key_press(egui::Key::Tab);
-        h.run();
-        if let Some(f) = h.ctx.memory(|m| m.focused()) {
-            seen.insert(f);
-        }
-    }
-    seen.len()
-}
-
-#[test]
-fn more_lines_add_no_keyboard_stops() {
-    let (_, mut a) = preview();
-    let fake = FakeBackend::seeded();
-    fake.update(ui_support::with_drawings);
-    let mut b = ui_harness(fake);
-    assert_eq!(focus_stops(&mut a), focus_stops(&mut b));
 }
 
 /// The sample preview with README.md open in the viewer, its line ticked

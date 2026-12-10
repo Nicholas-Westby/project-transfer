@@ -1,7 +1,7 @@
 //! What a screen reader is told: the AccessKit tree of the last frame.
 
 use egui::accesskit::{Action, Role};
-use egui_kittest::kittest::NodeT;
+use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::{Harness, Node};
 use project_transfer::ui::App;
 
@@ -77,4 +77,21 @@ pub fn inside(n: &Node<'_>, role: Role) -> bool {
 /// Whether the keyboard is in the dialog named `title`.
 pub fn focus_in_dialog(h: &Harness<'static, App>, title: &str) -> bool {
     focused(h).is_some_and(|n| in_dialog(&n, title))
+}
+
+/// The text of the line of a preview's list that reads `text` in part.
+/// Its box and its buttons are named after it, so the text alone would
+/// find them all.
+pub fn line<'a>(h: &'a Harness<'static, App>, text: &'a str) -> Node<'a> {
+    h.get(By::new().role(Role::Label).label_contains(text))
+}
+
+/// The "Ignore…" buttons of a preview's lines, each named after its
+/// file: "Ignore files…" is not one of them.
+pub fn ignores<'a>(h: &'a Harness<'static, App>) -> Vec<Node<'a>> {
+    let of_a_line = |n: &Node<'_>| {
+        let name = name(n);
+        name.starts_with("Ignore ") && name != "Ignore files…"
+    };
+    h.get_all_by_role(Role::Button).filter(of_a_line).collect()
 }

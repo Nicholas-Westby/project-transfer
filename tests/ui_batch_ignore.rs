@@ -11,6 +11,7 @@ use project_transfer::manifest::Change;
 use project_transfer::transfer::Replaced;
 use project_transfer::ui::App;
 use std::sync::Arc;
+use ui_support::a11y::{ignores, line};
 use ui_support::batch::sync_batch;
 use ui_support::{FakeBackend, changed, ui_harness};
 
@@ -34,9 +35,10 @@ fn type_pattern(h: &mut Harness<'static, App>, text: &str) {
 fn a_file_in_a_batch_is_ignored_in_every_project_it_matches() {
     let (fake, mut h) = batch_harness();
     // garden-planner removes files, so its lists are open from the start.
-    h.get_by_label_contains("README.md").hover();
+    line(&h, "README.md").hover();
     h.run();
-    h.get_by_label("Ignore…").click();
+    h.get_by_label("Ignore README.md in app of garden-planner…")
+        .click();
     h.run();
     let d = h.state().view.ignore.clone().expect("the dialog opens");
     assert_eq!(d.pattern, "/README.md");
@@ -77,9 +79,9 @@ fn a_batch_sending_everything_offers_no_ignore() {
     });
     let mut h = ui_harness(fake);
     assert!(h.query_by_label("Ignore files…").is_none());
-    h.get_by_label_contains("README.md").hover();
+    line(&h, "README.md").hover();
     h.run();
-    assert!(h.query_by_label("Ignore…").is_none());
+    assert!(ignores(&h).is_empty());
 }
 
 #[test]
