@@ -55,10 +55,7 @@ fn the_editor_gives_an_input_a_type_and_says_what_fits_it() {
 fn choosing_any_text_again_takes_the_type_away() {
     let (fake, c) = with_release(RELEASE, vec![typed("INPUT_COUNT", "integer")]);
     let mut h = ui_harness(fake.clone());
-    h.get_all_by_role_and_label(Role::Button, "Edit")
-        .last()
-        .unwrap()
-        .click();
+    ui_support::buttons(&h, "Edit").last().unwrap().click();
     h.run();
     h.get_by_label("Type of Count: Whole number").click();
     h.run();
@@ -80,10 +77,7 @@ fn a_type_the_command_brought_along_stays_on_offer() {
     }];
     let (fake, _) = with_release(RELEASE, own);
     let mut h = ui_harness(fake);
-    h.get_all_by_role_and_label(Role::Button, "Edit")
-        .last()
-        .unwrap()
-        .click();
+    ui_support::buttons(&h, "Edit").last().unwrap().click();
     h.run();
     h.get_by_label("Type of Count: Ticket number").click();
     h.run();

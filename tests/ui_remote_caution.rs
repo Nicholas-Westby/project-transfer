@@ -21,9 +21,7 @@ const BOTH: &str = "Desktop Swift Heron and Laptop Quiet Finch may push to this 
 
 /// Opens the editor of Fetch dependencies, the second command.
 fn open_editor(h: &mut Harness<'static, App>) {
-    h.get_all_by_role_and_label(Role::Button, "Edit")
-        .nth(1)
-        .unwrap()
+    h.get_by_role_and_label(Role::Button, "Edit Fetch dependencies")
         .click();
     h.run();
     h.get_by_label("Edit command");

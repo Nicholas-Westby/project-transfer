@@ -4,12 +4,13 @@
 use super::add_command::{Asked, Draft, added};
 use super::command_editor::{and_list, choice_note, grouped, projects_using};
 use super::commands_view::os_name;
+use super::said;
 use super::theme::Palette;
 use super::widgets::{self, mono};
 use super::{dialogs, links, rows};
 use crate::core::UiState;
 use crate::model::{Os, Project, SharedCommand, SharedCommandId};
-use egui::{Response, Role, ScrollArea, Ui, WidgetInfo};
+use egui::{ScrollArea, Ui};
 
 pub(super) fn pick_shared(
     ui: &mut Ui,
@@ -84,8 +85,9 @@ fn shared_row(
                     let edit = widgets::quiet(ui, "Edit", None);
                     let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
                     (
-                        named(edit, &format!("Edit shared command {}", c.label)).clicked(),
-                        named(delete, &format!("Delete shared command {}", c.label)).clicked(),
+                        said::named(edit, &format!("Edit shared command {}", c.label)).clicked(),
+                        said::named(delete, &format!("Delete shared command {}", c.label))
+                            .clicked(),
                     )
                 },
             );
@@ -107,12 +109,6 @@ fn shared_row(
         (_, true) => Some(Asked::Edit(c.id)),
         _ => None,
     }
-}
-
-/// The shown text says Edit or Delete; a screen reader hears which one.
-fn named(r: Response, label: &str) -> Response {
-    r.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
-    r
 }
 
 /// "Used in garden-planner · Made on Windows".

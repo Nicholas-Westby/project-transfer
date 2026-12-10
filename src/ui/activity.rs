@@ -3,10 +3,12 @@
 use super::theme::Palette;
 use super::widgets::{self, ago};
 use super::{App, links, rows};
-use crate::core::{ActivityKind, UiState};
+use crate::core::{ActivityKind, ActivityLine, UiState};
 use crate::transfer::projects::now_ms;
 use egui::emath::GuiRounding as _;
-use egui::{Button, Frame, Margin, Panel, PanelState, Rect, RichText, ScrollArea, Ui};
+use egui::{
+    Button, Frame, Margin, Panel, PanelState, Rect, RichText, Role, ScrollArea, Ui, WidgetInfo,
+};
 
 /// The strip shows the most recent lines; the log file keeps the rest.
 const SHOWN: usize = 200;
@@ -54,6 +56,10 @@ impl App {
                     );
                     let at = egui::pos2(r.rect.left() + 9.0, r.rect.center().y);
                     widgets::chevron(ui, at, self.view.activity_open, pal.muted());
+                    // The spaces make room for the chevron, which says
+                    // nothing to a screen reader: the node says it instead.
+                    let r = super::said::named(r, "Activity");
+                    super::said::expanded(ui, &r, self.view.activity_open);
                     if r.clicked() {
                         self.view.activity_open = !self.view.activity_open;
                     }
@@ -61,10 +67,9 @@ impl App {
                         && let Some(last) = s.activity.last()
                     {
                         links::room(ui);
-                        ui.add(
-                            egui::Label::new(RichText::new(&last.text).color(color(last.kind)))
-                                .truncate(),
-                        );
+                        let text = RichText::new(worded(last)).color(color(last.kind));
+                        let r = ui.add(egui::Label::new(text).truncate());
+                        super::said::polite(ui, &r);
                     }
                 });
                 if !self.view.activity_open {
@@ -96,12 +101,11 @@ impl App {
                                     egui::FontId::proportional(12.0),
                                     pal.muted(),
                                 );
-                                ui.add(
-                                    egui::Label::new(
-                                        RichText::new(&line.text).color(color(line.kind)),
-                                    )
-                                    .wrap(),
-                                );
+                                let text = RichText::new(worded(line)).color(color(line.kind));
+                                let r = ui.add(egui::Label::new(text).wrap());
+                                // The time is painted: the line's name says it.
+                                let said = format!("{}: {}", ago(now, line.at_ms), worded(line));
+                                r.widget_info(|| WidgetInfo::labeled(Role::Label, true, &said));
                             });
                         }
                     },
@@ -111,5 +115,15 @@ impl App {
             // What is above the strip was laid out by the height it had.
             rows::again(ui.ctx(), "the activity strip changed height");
         }
+    }
+}
+
+/// A line's text, after "Warning: " or "Error: " when it is one, so that
+/// its colour is not the only thing that says so.
+fn worded(line: &ActivityLine) -> String {
+    match line.kind {
+        ActivityKind::Info => line.text.clone(),
+        ActivityKind::Warn => format!("Warning: {}", line.text),
+        ActivityKind::Error => format!("Error: {}", line.text),
     }
 }

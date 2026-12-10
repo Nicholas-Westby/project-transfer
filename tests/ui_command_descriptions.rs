@@ -103,7 +103,7 @@ fn editing_a_command_starts_from_its_description() {
     let fake = FakeBackend::seeded();
     let mut h = ui_harness(fake.clone());
     // Fetch dependencies is the seed's second command.
-    h.get_all_by_label("Edit").nth(1).unwrap().click();
+    h.get_by_label("Edit Fetch dependencies").click();
     h.run();
     let shown = h.get_by_role_and_label(Role::TextInput, DESCRIBE).value();
     assert_eq!(shown.as_deref(), Some(FETCH));
@@ -122,7 +122,7 @@ fn editing_a_command_starts_from_its_description() {
 #[test]
 fn a_commands_description_shows_under_it() {
     let h = ui_harness(FakeBackend::seeded());
-    let run = h.get_by_label("▶ Fetch dependencies").rect();
+    let run = h.get_by_label("Run Fetch dependencies").rect();
     let said = h.get_by_label(FETCH).rect();
     assert!(said.top() >= run.bottom(), "{said:?} under {run:?}");
     assert!(
@@ -134,7 +134,7 @@ fn a_commands_description_shows_under_it() {
 #[test]
 fn the_run_sheet_says_what_the_command_is_for() {
     let mut h = ui_harness(FakeBackend::seeded());
-    h.get_by_label("▶ Fetch dependencies").click();
+    h.get_by_label("Run Fetch dependencies").click();
     h.run();
     h.get_by_label("Run Fetch dependencies?");
     // The sheet's own, past the one under the command behind it.

@@ -5,8 +5,10 @@
 
 use super::pull_files::NEWER;
 use super::remote_rows::{for_project, offered};
+use super::said;
 use super::selection::name_of;
 use super::theme::Palette;
+use super::tips::Tips as _;
 use super::transfer_bar::peer_stops;
 use super::widgets;
 use super::{App, Sheet, links, rows};
@@ -120,17 +122,30 @@ impl App {
                 |ui| {
                     let button = Button::new(format!("▶ {}", c.label));
                     let r = ui.add_enabled(why_not.is_none(), button);
+                    // A list of a computer's commands has one of each project's.
+                    let run = match in_list {
+                        true => format!("Run {} in {}", c.label, c.project_name),
+                        false => format!("Run {}", c.label),
+                    };
+                    let r = said::named(r, &run);
                     let r = match &why_not {
-                        Some(why) => r.on_disabled_hover_text(why),
+                        Some(why) => r.off(why),
                         None => r,
                     };
-                    widgets::badge(ui, "Built in").on_hover_text(match pulls(c) {
-                        true => format!(
-                            "{name} lets this computer copy this project's files from it, \
+                    let badge = super::tips::badge(
+                        ui,
+                        "Built in",
+                        match pulls(c) {
+                            true => format!(
+                                "{name} lets this computer copy this project's files from it, \
                              whatever else is allowed there. It runs nothing on {name}."
-                        ),
-                        false => NEWER.to_string(),
-                    });
+                            ),
+                            false => NEWER.to_string(),
+                        },
+                    );
+                    if in_list {
+                        said::named(badge, &format!("Built in, {}", c.project_name));
+                    }
                     let what = match pulls(c) {
                         // The sheet's title names the computer already.
                         true if in_list => "Copies this project's files to this computer".into(),

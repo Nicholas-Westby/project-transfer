@@ -62,8 +62,8 @@ fn tab_goes_through_the_main_window_in_reading_order() {
     let mut h = app(|_| {});
     let stops = stops(&mut h);
     let bar = [
-        "Studio Amber Otter",
-        "Choose a computer",
+        "Studio Amber Otter, rename this computer",
+        "Desktop Swift Heron, choose a computer",
         "Settings",
         "Help",
     ];
@@ -72,12 +72,11 @@ fn tab_goes_through_the_main_window_in_reading_order() {
         "Select",
         "garden-planner",
         "tide-tables",
-        "seed-catalog",
-        "Pull",
+        "Pull seed-catalog",
     ];
     let top = [
         "New project",
-        "garden-planner",
+        "garden-planner, rename project",
         "Star",
         "Delete project",
         "Description",
@@ -90,11 +89,11 @@ fn tab_goes_through_the_main_window_in_reading_order() {
     ];
     let commands = [
         "Add command",
-        "Stop",
-        "Edit",
-        "Delete",
-        "▶ Fetch dependencies",
-        "Edit",
+        "Stop Install git hooks",
+        "Edit Install git hooks",
+        "Delete Install git hooks",
+        "Run Fetch dependencies",
+        "Edit Fetch dependencies",
     ];
     let all = [
         &bar[..],
@@ -102,7 +101,7 @@ fn tab_goes_through_the_main_window_in_reading_order() {
         &top,
         &folders,
         &commands,
-        &["Delete", "Activity"],
+        &["Delete Fetch dependencies", "Activity"],
     ]
     .concat();
     in_order(&stops, &all);
@@ -129,7 +128,12 @@ fn an_update_on_offer_comes_before_the_version_and_settings() {
     let stops = stops(&mut h);
     in_order(
         &stops,
-        &["Choose a computer", "Update to v9.9.9", "Settings", "Help"],
+        &[
+            "Desktop Swift Heron, choose a computer",
+            "Update to v9.9.9",
+            "Settings",
+            "Help",
+        ],
     );
 }
 
@@ -138,10 +142,12 @@ fn screen_readers_meet_a_name_before_the_buttons_beside_it() {
     let h = app(|_| {});
     let all: Vec<String> = nodes(&h).iter().map(name).collect();
     let first = |label: &str| all.iter().position(|n| n == label);
-    let (project, pull) = (first("seed-catalog"), first("Pull"));
+    let (project, pull) = (first("seed-catalog"), first("Pull seed-catalog"));
     assert!(project.is_some() && project < pull, "{project:?} {pull:?}");
-    // The list has the project too; its title is the later of the two.
-    let title = all.iter().rposition(|n| n == "garden-planner");
+    // Its title, a button that renames it, before the buttons beside it.
+    let title = all
+        .iter()
+        .rposition(|n| n == "garden-planner, rename project");
     let delete = first("Delete project");
     assert!(title.is_some() && title < delete, "{title:?} {delete:?}");
 }
@@ -152,7 +158,7 @@ const ASKS: [&[&str]; 4] = [
     &["Delete project"],
     &["More for app", "Remove from project"],
     &["Send everything"],
-    &["Delete"],
+    &["Delete Install git hooks"],
 ];
 
 #[test]

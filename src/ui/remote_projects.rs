@@ -1,7 +1,9 @@
 //! Projects the selected computer has and this one doesn't, under the local
 //! ones in the project list, each pullable into a new local project.
 
+use super::said;
 use super::theme::{Palette, semibold};
+use super::tips::Tips as _;
 use super::{App, list_width, rows};
 use crate::core::{Action, TransferState, UiState};
 use crate::model::{Direction, ProjectId};
@@ -96,7 +98,9 @@ impl App {
                 ui.add_space(list_width::REMOTE_INDENT);
                 let name_first = |ui: &mut Ui| {
                     let text = RichText::new(name).color(pal.muted());
-                    let label = egui::Label::new(text).truncate().sense(Sense::click());
+                    // Not a stop for the keyboard: only a modified click
+                    // does anything, and Pull is beside it.
+                    let label = egui::Label::new(text).truncate().sense(Sense::CLICK);
                     // Only on the other computer, there is no project to
                     // show; a click can only start ticking, as on one here.
                     let m = ui.input(|i| i.modifiers);
@@ -104,8 +108,9 @@ impl App {
                 };
                 let then_pull = |ui: &mut Ui| {
                     let button = ui.add_enabled(reason.is_none(), egui::Button::new("Pull"));
+                    let button = said::named(button, &format!("Pull {name}"));
                     let button = match reason {
-                        Some(why) if !all => button.on_disabled_hover_text(why),
+                        Some(why) if !all => button.off(why),
                         _ => button,
                     };
                     button.clicked()

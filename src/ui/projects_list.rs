@@ -6,6 +6,7 @@ use super::changes_words::{self, Mark};
 use super::list_width::{MARGIN, TICK};
 use super::selection::{self, Selection};
 use super::theme::{CONTROL_RADIUS, Palette, semibold};
+use super::tips::Tips as _;
 use super::widgets;
 use super::{App, list_edge, rows};
 use super::{links, tick_mark};
@@ -103,7 +104,7 @@ impl App {
                 ui.spacing_mut().item_spacing.x = links::gap(ui);
                 if self.view.selection.is_some() {
                     let stop = widgets::quiet(ui, "Stop selecting", Some(pal.route))
-                        .on_hover_text("Clear the ticks and show one project again.");
+                        .tip("Clear the ticks and show one project again.");
                     if stop.clicked() {
                         self.view.selection = None;
                     }
@@ -117,11 +118,10 @@ impl App {
                         Os::MacOs => "Cmd",
                         Os::Windows | Os::Linux => "Ctrl",
                     };
-                    let select =
-                        widgets::quiet(ui, "Select", Some(pal.route)).on_hover_text(format!(
-                            "Tick several projects to push, pull or sync them together. \
+                    let select = widgets::quiet(ui, "Select", Some(pal.route)).tip(format!(
+                        "Tick several projects to push, pull or sync them together. \
                              {key}-click or Shift-click a project to start ticking too."
-                        ));
+                    ));
                     if select.clicked() {
                         self.view.selection = Some(Selection::default());
                     }
@@ -244,8 +244,8 @@ fn hover_text(r: egui::Response, name: &str, mark: Option<&Mark>) -> egui::Respo
         .is_some_and(|s| s.x > r.rect.width() + 0.5);
     match (cut, mark) {
         (false, None) => r,
-        (false, Some(m)) => r.on_hover_text(&m.said),
-        (true, None) => r.on_hover_text(name),
+        (false, Some(m)) => r.tip(&m.said),
+        (true, None) => r.tip(name),
         (true, Some(m)) => r.on_hover_ui(|ui| {
             ui.label(name);
             ui.label(&m.said);
@@ -286,9 +286,10 @@ fn project_row(ui: &mut Ui, name: &str, selected: bool, mark: Option<&Mark>) -> 
                 .sense(Sense::click_and_drag()),
         )
     });
-    if mark.is_some() {
-        let label = said(name, mark);
-        r.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
+    let label = said(name, mark);
+    r.widget_info(|| WidgetInfo::selected(Role::Button, true, selected, &label));
+    if selected {
+        super::marks::bar(ui, r.rect);
     }
     hover_text(r, name, mark)
 }

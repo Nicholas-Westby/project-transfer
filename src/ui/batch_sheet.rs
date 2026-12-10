@@ -2,6 +2,7 @@
 //! preview of them all (`batch_preview`), progress, and each one's result.
 
 use super::batch_preview::{self, Pick};
+use super::said;
 use super::theme::Palette;
 use super::transfer_sheet::{cancel_row, done_row, folder_of, viewed_tick};
 use super::widgets::{self, plural};
@@ -133,12 +134,13 @@ fn comparing(ui: &mut Ui, b: &Batch, peer: &str) -> bool {
         None => format!("Reaching {peer}. Nothing is written yet."),
     };
     ui.horizontal(|ui| {
-        ui.spinner();
+        said::busy(ui);
         ui.add(Label::new(RichText::new(text).color(pal.muted())).wrap());
     });
     ui.add_space(6.0);
     let done = compared as f32 / total.max(1) as f32;
-    ui.add(ProgressBar::new(done).desired_height(8.0));
+    let bar = ui.add(ProgressBar::new(done).desired_height(8.0));
+    said::progress(ui, &bar, "Projects compared");
     cancel_row(ui, "Cancel")
 }
 
@@ -162,7 +164,6 @@ fn now_line(ui: &mut Ui, b: &Batch) {
         .position(|(i, _)| matches!(i.state, ItemState::Running | ItemState::Ready))
         .unwrap_or(runs.len().saturating_sub(1));
     let Some((item, p)) = runs.get(at) else {
-        ui.label("");
         return;
     };
     let verb = match p.request.direction {

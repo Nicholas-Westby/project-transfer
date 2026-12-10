@@ -100,7 +100,7 @@ fn its_row_says_who_may_pull_and_runs_nothing() {
     h.get_by_label("Desktop Swift Heron may pull");
     assert!(says(&h, "Lets it copy this project's files"));
     assert!(
-        h.query_by_role_and_label(Role::Button, "▶ Pull files")
+        h.query_by_role_and_label(Role::Button, "Run Pull files")
             .is_none()
     );
     let two = ui_harness(kept_for(&[DESKTOP, LAPTOP]));
@@ -108,7 +108,9 @@ fn its_row_says_who_may_pull_and_runs_nothing() {
     assert!(says(&two, "Lets them copy this project's files"));
 
     // Its Edit says who may pull, and nothing else.
-    let edits: Vec<_> = h.get_all_by_role_and_label(Role::Button, "Edit").collect();
+    let edits: Vec<_> = h
+        .get_all_by_role_and_label(Role::Button, "Edit Pull files")
+        .collect();
     edits.last().unwrap().click();
     h.run();
     assert!(ticked(&h, "Desktop Swift Heron"));
@@ -136,7 +138,7 @@ fn with_nobody_ticked_its_row_says_so_and_deleting_it_says_what_ends() {
     assert!(says(&h, "Tick a computer in Edit"));
     assert!(!says(&h, "Lets them copy"));
     let deletes: Vec<_> = h
-        .get_all_by_role_and_label(Role::Button, "Delete")
+        .get_all_by_role_and_label(Role::Button, "Delete Pull files")
         .collect();
     deletes.last().unwrap().click();
     h.run();

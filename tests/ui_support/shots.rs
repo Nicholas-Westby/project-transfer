@@ -20,6 +20,7 @@ use project_transfer::model::ThemeChoice;
 use project_transfer::net::Place;
 use project_transfer::transfer::{Failure, Summary};
 use project_transfer::ui::{App, FolderPicker};
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -49,20 +50,59 @@ fn shot_at(
     size: [f32; 2],
     setup: impl FnOnce(&mut Harness<'static, App>),
 ) {
-    // `UI_SHOTS_ONLY=17` renders only the shots whose names start so.
-    if std::env::var("UI_SHOTS_ONLY").is_ok_and(|only| !name.starts_with(&only)) {
+    if skipped(name) {
         return;
     }
-    let mut h = super::build(fake, Box::new(FixedPicker), size, 2.0, true);
+    let mut h = window(fake, size);
     h.run_ok();
     setup(&mut h);
     h.run_ok();
+    finish(dir, name, &mut h);
+}
+
+thread_local! {
+    /// While the lint runs, what it found so far; None while drawing.
+    static LINT: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
+}
+
+fn linting() -> bool {
+    LINT.with(|l| l.borrow().is_some())
+}
+
+/// `UI_SHOTS_ONLY=17` renders only the shots whose names start so. The
+/// lint looks at every one.
+fn skipped(name: &str) -> bool {
+    !linting() && std::env::var("UI_SHOTS_ONLY").is_ok_and(|only| !name.starts_with(&only))
+}
+
+/// Lays every screen out, undrawn, and returns what `lint::faults` finds
+/// in each one's tree.
+pub fn lint_all() -> Vec<String> {
+    LINT.with(|l| *l.borrow_mut() = Some(Vec::new()));
+    all(Path::new("unused"));
+    LINT.with(|l| l.borrow_mut().take()).unwrap_or_default()
+}
+
+/// A window for a screen, drawn only when pictures are wanted.
+fn window(fake: Arc<FakeBackend>, size: [f32; 2]) -> Harness<'static, App> {
+    super::build(fake, Box::new(FixedPicker), size, 2.0, !linting())
+}
+
+/// Saves the picture of the screen `name`, or checks its tree.
+fn finish(dir: &Path, name: &str, h: &mut Harness<'static, App>) {
+    if linting() {
+        let found = super::lint::faults(h, name);
+        LINT.with(|l| l.borrow_mut().as_mut().map(|all| all.extend(found)));
+        return;
+    }
     let img = h.render().expect("render");
     img.save(dir.join(format!("{name}.png"))).expect("save png");
 }
 
 pub fn all(dir: &Path) {
-    std::fs::create_dir_all(dir).unwrap();
+    if !linting() {
+        std::fs::create_dir_all(dir).unwrap();
+    }
     let none = |_: &mut Harness<'static, App>| {};
     shot(dir, "01-main-dark", FakeBackend::seeded(), none);
     let light = FakeBackend::seeded();
@@ -119,7 +159,7 @@ pub fn all(dir: &Path) {
         h.get_by_label("Delete project").click_accesskit();
     });
     shot(dir, "08-confirm-run", FakeBackend::seeded(), |h| {
-        h.get_by_label("▶ Fetch dependencies").click_accesskit();
+        h.get_by_label("Run Fetch dependencies").click_accesskit();
     });
     shot(dir, "09-computers", FakeBackend::seeded(), |h| {
         super::open_computers(h);
@@ -133,7 +173,7 @@ pub fn all(dir: &Path) {
     });
     shot(dir, "10-pair-setup", FakeBackend::seeded(), |h| {
         super::open_computers(h);
-        h.get_by_label("Pair").click_accesskit();
+        h.get_by_label("Pair Mini Brisk Lynx").click_accesskit();
     });
     let f = FakeBackend::seeded();
     f.update(|s| {
@@ -242,24 +282,14 @@ pub fn all(dir: &Path) {
             .text
             .push_str(&"-and-more".repeat(20))
     });
-    let mut h = super::build(f, Box::new(FixedPicker), [900.0, 720.0], 2.0, true);
+    let mut h = window(f, [900.0, 720.0]);
     h.run_ok();
-    let img = h.render().expect("render");
-    img.save(dir.join("22b-description-narrow.png"))
-        .expect("save png");
+    finish(dir, "22b-description-narrow", &mut h);
     // The smallest window, with the activity strip open: everything shrinks.
-    let mut h = super::build(
-        FakeBackend::seeded(),
-        Box::new(FixedPicker),
-        [900.0, 600.0],
-        2.0,
-        true,
-    );
+    let mut h = window(FakeBackend::seeded(), [900.0, 600.0]);
     h.state_mut().view.activity_open = true;
     h.run_ok();
-    let img = h.render().expect("render");
-    img.save(dir.join("01b-main-smallest.png"))
-        .expect("save png");
+    finish(dir, "01b-main-smallest", &mut h);
     let _ = Action::Execute;
 }
 

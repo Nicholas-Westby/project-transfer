@@ -79,14 +79,16 @@ fn type_into(h: &mut Harness<'static, App>, field: &str, text: &str) {
     h.run_ok();
 }
 
+/// Clicks the button `label`; a dialog's, when it shows over a row's of
+/// the same name.
 fn click(h: &mut Harness<'static, App>, label: &str) {
-    h.get_by_role_and_label(Role::Button, label)
-        .click_accesskit();
+    let all = h.get_all_by_role_and_label(Role::Button, label);
+    all.last().unwrap().click_accesskit();
     h.run_ok();
 }
 
 fn edit_deploy(h: &mut Harness<'static, App>) {
-    h.get_all_by_role_and_label(Role::Button, "Edit")
+    super::super::buttons(h, "Edit")
         .last()
         .unwrap()
         .click_accesskit();
@@ -94,7 +96,7 @@ fn edit_deploy(h: &mut Harness<'static, App>) {
 }
 
 fn run_deploy(h: &mut Harness<'static, App>) {
-    h.get_by_label("▶ Deploy").click_accesskit();
+    h.get_by_label("Run Deploy").click_accesskit();
     h.run_ok();
 }
 
@@ -143,7 +145,7 @@ pub fn all(dir: &Path) {
         ];
     });
     shot(dir, "17g-run-remote-typed", f, |h| {
-        h.get_by_label("▶ API token").click_accesskit();
+        h.get_by_label("Run API token").click_accesskit();
         h.run_ok();
         type_into(h, "Days", "7 days");
         type_into(h, "Email", "ada@example.com");

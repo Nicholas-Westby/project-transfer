@@ -77,12 +77,10 @@ fn picker(
     menu::under(&button, &menu).width(280.0).show(|ui| {
         let mut item = |ui: &mut Ui, kind: InputType, shown: String| {
             let about = kind.described();
-            let r = ui
-                .add(Button::selectable(kind == *current, shown))
-                .on_hover_ui(|ui| {
-                    ui.set_max_width(360.0);
-                    ui.add(Label::new(small_ticks(&about, pal.ink)).wrap());
-                });
+            let r = super::marks::choice(ui, kind == *current, shown).on_hover_ui(|ui| {
+                ui.set_max_width(360.0);
+                ui.add(Label::new(small_ticks(&about, pal.ink)).wrap());
+            });
             if r.clicked() {
                 picked = Some(kind);
             }

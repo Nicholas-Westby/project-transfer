@@ -6,7 +6,8 @@ use std::path::Path;
 
 pub fn all(dir: &Path) {
     shot(dir, "19-peer-menu", FakeBackend::seeded(), |h| {
-        h.get_by_label("Choose a computer").click_accesskit();
+        h.get_by_label("Desktop Swift Heron, choose a computer")
+            .click_accesskit();
     });
     // Clicked with the pointer, which then rests on Sort as it would.
     shot(dir, "19b-sort-menu", FakeBackend::seeded(), |h| {

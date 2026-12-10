@@ -1,6 +1,7 @@
 //! Computers on this network and paired ones: pair, unpair, permissions,
 //! and adding one by address when discovery can't see it.
 
+use super::said;
 use super::session_bar::peer_status;
 use super::theme::Palette;
 use super::widgets::{self, dot};
@@ -55,7 +56,7 @@ impl App {
             .collect();
         if new.is_empty() {
             ui.horizontal(|ui| {
-                ui.spinner();
+                said::busy(ui);
                 widgets::muted(ui, NO_PEERS);
             });
             return;
@@ -76,7 +77,8 @@ impl App {
                     widgets::small_muted(ui, "connected from behind NAT");
                 }
                 rows::at_end(ui, ("pair", d.id), 0.0, |ui| {
-                    if widgets::primary(ui, "Pair").clicked() {
+                    let pair = widgets::primary(ui, "Pair");
+                    if said::named(pair, &format!("Pair {}", d.name)).clicked() {
                         self.view.sheet = Sheet::PairSetup {
                             target: d.clone(),
                             requested: PULL_ONLY,
@@ -112,7 +114,8 @@ impl App {
             ui.label(RichText::new(name).strong().color(pal.ink));
             widgets::small_muted(ui, peer_status(p, now_ms()));
             rows::at_end(ui, ("unpair", p.peer.id), 0.0, |ui| {
-                if widgets::quiet(ui, "Unpair", Some(pal.removed)).clicked() {
+                let unpair = widgets::quiet(ui, "Unpair", Some(pal.removed));
+                if said::named(unpair, &format!("Unpair {name}")).clicked() {
                     self.view.confirm = Some(Confirm::Unpair(p.peer.id));
                 }
             });
@@ -124,14 +127,19 @@ impl App {
                 let line = format!("Reached through {}.", relay_name(s, relay));
                 widgets::small_muted(ui, line);
             }
-            ui.checkbox(
-                &mut new.may_push_to_me,
-                "Can push to this computer (overwrites files here)",
-            );
-            ui.checkbox(
-                &mut new.may_pull_from_me,
-                "Can pull from this computer (reads files here)",
-            );
+            for (allowed, words) in [
+                (
+                    &mut new.may_push_to_me,
+                    "Can push to this computer (overwrites files here)",
+                ),
+                (
+                    &mut new.may_pull_from_me,
+                    "Can pull from this computer (reads files here)",
+                ),
+            ] {
+                let r = ui.checkbox(allowed, words);
+                said::checkbox(&r, *allowed, &format!("{words}, {name}"));
+            }
             let offer = super::pairing::offer_text(name, p.peer.granted);
             widgets::small_muted(ui, offer.trim_start_matches("In return, "));
             if let Some(caution) = super::remote_box::pusher_caution(s, p) {
@@ -156,6 +164,7 @@ impl App {
         let text = format!("Type the address the other computer shows in its Settings. {here}");
         ui.add(egui::Label::new(super::preview_view::ticks(&text, pal.muted())).wrap());
         let mut send = false;
+        let mut field = None;
         ui.horizontal(|ui| {
             let r = widgets::field(
                 ui,
@@ -164,6 +173,8 @@ impl App {
                     .font(egui::TextStyle::Monospace)
                     .desired_width(260.0),
             );
+            said::field(ui, &r, "Address of the other computer");
+            field = Some(r.clone());
             send |= r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
             let ok = !self.view.address.trim().is_empty();
             send |= ui
@@ -174,7 +185,10 @@ impl App {
             self.act(Action::AddByAddress(self.view.address.trim().to_string()));
         }
         if let Some(e) = &s.address_error {
-            ui.add(egui::Label::new(RichText::new(e).color(pal.removed)).wrap());
+            let error = widgets::error_text(ui, e);
+            if let Some(field) = &field {
+                said::error_of(ui, field, &error);
+            }
         }
     }
 }

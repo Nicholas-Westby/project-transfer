@@ -52,7 +52,7 @@ pub fn all(dir: &Path) {
         type_into(h, "Command", RELEASE);
     });
     let run = |h: &mut Harness<'static, App>| {
-        h.get_by_label("▶ Release").click_accesskit();
+        h.get_by_label("Run Release").click_accesskit();
         h.run_ok();
         type_into(h, "Version", "2.4.0");
         type_into(

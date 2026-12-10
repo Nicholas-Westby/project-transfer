@@ -6,7 +6,9 @@
 use super::App;
 use super::changes_words::{advice, next_check, summary};
 use super::links;
+use super::said;
 use super::theme::Palette;
+use super::tips::Tips as _;
 use super::widgets::{self, ago};
 use crate::core::{Action, Checked, UiState, how_often};
 use crate::model::Project;
@@ -42,7 +44,7 @@ pub(super) fn star(ui: &mut Ui, s: &UiState, p: &Project) -> bool {
         )
     };
     let text = RichText::new(icon).size(17.0).color(color);
-    let r = links::frameless_icon_if(ui, true, Button::new(text)).on_hover_text(tip);
+    let r = links::frameless_icon_if(ui, true, Button::new(text)).tip(tip);
     // A toggle, so screen readers say whether it is on.
     r.widget_info(|| WidgetInfo::selected(Role::Button, true, starred, "Star"));
     r.clicked()
@@ -65,11 +67,10 @@ impl App {
                 return false;
             }
             let ask = format!("Star to check this project for changes with {name}");
-            let r =
-                widgets::quiet(ui, &format!("☆ {ask}"), Some(pal.route)).on_hover_text(format!(
-                    "Starred projects are checked {}, and the list marks those with changes.",
-                    how_often(w.every_min)
-                ));
+            let r = widgets::quiet(ui, &format!("☆ {ask}"), Some(pal.route)).tip(format!(
+                "Starred projects are checked {}, and the list marks those with changes.",
+                how_often(w.every_min)
+            ));
             r.widget_info(|| WidgetInfo::labeled(Role::Button, true, &ask));
             if r.clicked() {
                 self.act(Action::Star(p.id, true));
@@ -106,7 +107,7 @@ impl App {
                 when(ui, c, next_ms, w.every_min);
             }
             if checking {
-                ui.add(Spinner::new().size(SPINNER));
+                said::spinner(ui, SPINNER, "Working");
                 ui.add(Label::new(small_muted(CHECKING, &pal)).extend());
             } else if check_now(ui, online, name).clicked() {
                 self.act(Action::CheckChanges(Some(p.id)));
@@ -133,7 +134,7 @@ impl App {
             let what = s.project(id).map_or("a project", |p| p.name.as_str());
             let r = ui
                 .add(Spinner::new().size(13.0))
-                .on_hover_text(format!("Checking {what} for changes with {name}…"));
+                .tip(format!("Checking {what} for changes with {name}…"));
             r.widget_info(|| {
                 WidgetInfo::labeled(Role::ProgressIndicator, true, "Checking for changes")
             });
@@ -141,10 +142,10 @@ impl App {
         }
         let icon = RichText::new("↻").size(15.0).color(pal.muted());
         let r = links::frameless_icon_if(ui, peer.online, Button::new(icon))
-            .on_hover_text(format!(
+            .tip(format!(
                 "Check the starred projects for changes with {name} now."
             ))
-            .on_disabled_hover_text(offline(name));
+            .off(offline(name));
         let online = peer.online;
         r.widget_info(|| WidgetInfo::labeled(Role::Button, online, "Check starred projects now"));
         if r.clicked() {
@@ -176,7 +177,7 @@ fn when(ui: &mut Ui, c: &Checked, next_ms: Option<i64>, every_min: u32) {
     }
     make_room(ui, &pal);
     ui.add(Label::new(small_muted(&text, &pal)).extend())
-        .on_hover_text(format!(
+        .tip(format!(
             "Starred projects are checked {}, when this window comes forward and after each \
              transfer. Settings changes how often.",
             how_often(every_min)
@@ -207,7 +208,7 @@ fn check_now(ui: &mut Ui, online: bool, peer: &str) -> Response {
     let pal = Palette::of(ui.ctx());
     let text = RichText::new(CHECK_NOW).color(pal.route);
     let button = Button::new(text).wrap_mode(TextWrapMode::Extend);
-    widgets::frameless_if(ui, online, button).on_disabled_hover_text(offline(peer))
+    widgets::frameless_if(ui, online, button).off(offline(peer))
 }
 
 fn offline(peer: &str) -> String {

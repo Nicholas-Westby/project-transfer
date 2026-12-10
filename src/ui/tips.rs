@@ -1,0 +1,96 @@
+//! Explanations that a pointer, the keyboard and a screen reader all reach.
+//! egui shows a tooltip only under a still pointer; these show it also
+//! while the control has the keyboard, say why a control is off, and let a
+//! badge open what it means. clippy.toml holds the rest of the app to them.
+
+use super::theme::{CONTROL_RADIUS, Palette};
+use super::widgets::BADGE_PAD;
+use egui::{Button, CornerRadius, Popup, PopupKind, Response, RichText, Ui, WidgetText, vec2};
+
+/// `r` explained by `text`: under the pointer, beside `r` while it has the
+/// keyboard, and to a screen reader as its description (egui sets that).
+#[allow(clippy::disallowed_methods)]
+pub fn tip(r: Response, text: impl Into<WidgetText>) -> Response {
+    let text = text.into();
+    // Not over a menu the control opens, which shows where a tooltip would
+    // and goes by the same id: not once it is open, nor as it opens.
+    let menu = r.clicked() || egui::Popup::is_any_open(&r.ctx);
+    if r.has_focus() && !r.hovered() && !menu {
+        // An id of its own: a menu the control opens goes by the one egui
+        // gives its tooltip, and the two would clash as the menu closes.
+        let shown = text.clone();
+        Popup::from_response(&r)
+            .kind(PopupKind::Tooltip)
+            .id(r.id.with("keyboard tip"))
+            .width(r.ctx.global_style().spacing.tooltip_width)
+            .show(|ui| ui.label(shown));
+    }
+    r.on_hover_text(text)
+}
+
+/// `r`, off for the reason `why`, which shows under the pointer and is its
+/// description. An off control takes no focus, so a keyboard never brings
+/// the tooltip: where the reason is said nowhere else, put it in words
+/// beside the control too (`reason`).
+#[allow(clippy::disallowed_methods)]
+pub fn off(r: Response, why: impl Into<WidgetText>) -> Response {
+    let why = why.into();
+    if !r.enabled() {
+        let said = why.text().to_owned();
+        r.ctx
+            .accesskit_node_builder(r.id, |n| n.set_description(said));
+    }
+    r.on_disabled_hover_text(why)
+}
+
+/// Why a control is off, in small words where it can be read.
+pub fn reason(ui: &mut Ui, why: &str) -> Response {
+    super::widgets::small_muted(ui, why)
+}
+
+/// A badge such as "Primary" whose meaning `about` is said nowhere else: a
+/// small button that opens it in a box (Escape or a click elsewhere closes
+/// it), shows it under the pointer and says it to a screen reader.
+pub fn badge(ui: &mut Ui, text: &str, about: impl Into<String>) -> Response {
+    let about = about.into();
+    let pal = Palette::of(ui.ctx());
+    let button = Button::new(RichText::new(text).small().color(pal.route))
+        .fill(pal.route_tint())
+        .corner_radius(CornerRadius::same(CONTROL_RADIUS));
+    let r = ui
+        .scope(|ui| {
+            ui.spacing_mut().button_padding = vec2(f32::from(BADGE_PAD), 1.0);
+            ui.add(button)
+        })
+        .inner;
+    let open = Popup::from_toggle_button_response(&r)
+        .show(|ui| {
+            ui.set_max_width(320.0);
+            ui.label(&about);
+        })
+        .is_some();
+    super::said::expanded(ui, &r, open);
+    if !open {
+        return tip(r, about);
+    }
+    let said = about;
+    r.ctx
+        .accesskit_node_builder(r.id, |n| n.set_description(said));
+    r
+}
+
+/// `tip` and `off` as methods, to read in a chain as egui's own did.
+pub trait Tips {
+    fn tip(self, text: impl Into<WidgetText>) -> Response;
+    fn off(self, why: impl Into<WidgetText>) -> Response;
+}
+
+impl Tips for Response {
+    fn tip(self, text: impl Into<WidgetText>) -> Response {
+        tip(self, text)
+    }
+
+    fn off(self, why: impl Into<WidgetText>) -> Response {
+        off(self, why)
+    }
+}

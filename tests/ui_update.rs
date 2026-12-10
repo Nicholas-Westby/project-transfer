@@ -20,7 +20,11 @@ fn with(update: UpdateState) -> std::sync::Arc<FakeBackend> {
 }
 
 fn open_settings(h: &mut egui_kittest::Harness<'static, project_transfer::ui::App>) {
-    h.get_by_label("Settings").click();
+    // Its name says when an update waits behind it.
+    use egui::accesskit::Role;
+    let cog = h.query_by_role_and_label(Role::Button, "Settings");
+    cog.unwrap_or_else(|| h.get_by_role_and_label(Role::Button, "Settings, update available"))
+        .click();
     // A fixed number of frames: a spinner never stops asking for more.
     h.run_steps(4);
 }

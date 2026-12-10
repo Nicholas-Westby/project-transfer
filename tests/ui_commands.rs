@@ -215,7 +215,7 @@ fn a_linked_command_says_shared_and_unlinks_in_one_click() {
     let c = link_release(&fake, 0, 41);
     let mut h = ui_harness(fake.clone());
     h.get_by_label("Shared");
-    h.get_by_label("Unlink").click();
+    ui_support::buttons(&h, "Unlink").next().unwrap().click();
     h.run();
     assert_eq!(
         fake.actions(),
@@ -230,7 +230,7 @@ fn editing_a_linked_command_names_the_projects_it_changes() {
     link_release(&fake, 1, 42);
     let mut h = ui_harness(fake.clone());
     // Install git hooks and Fetch dependencies come first.
-    h.get_all_by_label("Edit").nth(2).unwrap().click();
+    h.get_by_label("Edit Release").click();
     h.run();
     h.get_by_label_contains("Saving changes it in garden-planner and tide-tables.");
     assert!(h.query_by_label("Share with other projects").is_none());
@@ -251,7 +251,7 @@ fn a_plain_command_is_shared_from_its_edit_sheet() {
     let fake = FakeBackend::seeded();
     let mut h = ui_harness(fake.clone());
     let hooks = fake.snapshot().projects[0].commands[0].clone();
-    h.get_all_by_label("Edit").next().unwrap().click();
+    h.get_by_label("Edit Install git hooks").click();
     h.run();
     h.get_by_label("Share with other projects").click();
     h.run();
@@ -271,7 +271,7 @@ fn deleting_a_linked_command_says_the_shared_one_stays() {
     let fake = with_release();
     link_release(&fake, 0, 41);
     let mut h = ui_harness(fake.clone());
-    h.get_all_by_label("Delete").nth(2).unwrap().click();
+    h.get_by_label("Delete Release").click();
     h.run();
     h.get_by_label("Delete Release?");
     h.get_by_label_contains("The shared command stays");
@@ -280,8 +280,8 @@ fn deleting_a_linked_command_says_the_shared_one_stays() {
 #[test]
 fn a_commands_actions_leave_room_for_each_others_highlight() {
     let h = ui_harness(FakeBackend::seeded());
-    let edit = h.get_all_by_label("Edit").next().unwrap().rect();
-    let delete = h.get_all_by_label("Delete").next().unwrap().rect();
+    let edit = h.get_by_label("Edit Fetch dependencies").rect();
+    let delete = h.get_by_label("Delete Fetch dependencies").rect();
     assert!((edit.center().y - delete.center().y).abs() < 1.0, "one row");
     // A link's highlight reaches the button padding past its text.
     let padding = h.ctx.global_style().spacing.button_padding.x;

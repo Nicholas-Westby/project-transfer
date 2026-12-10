@@ -88,17 +88,15 @@ impl App {
             dialogs::sheet_title(ui, "Add command");
             ui.horizontal(|ui| {
                 let new = !d.from_shared && !d.built_in;
-                if ui.selectable_label(new, "New command").clicked() {
+                if super::marks::choice(ui, new, "New command").clicked() {
                     (d.from_shared, d.built_in) = (false, false);
                 }
                 let shared = d.from_shared && !d.built_in;
-                if !list.is_empty() && ui.selectable_label(shared, "Shared commands").clicked() {
+                if !list.is_empty() && super::marks::choice(ui, shared, "Shared commands").clicked()
+                {
                     (d.from_shared, d.built_in) = (true, false);
                 }
-                if ui
-                    .selectable_label(d.built_in, "Built-in commands")
-                    .clicked()
-                {
+                if super::marks::choice(ui, d.built_in, "Built-in commands").clicked() {
                     d.built_in = true;
                 }
             });

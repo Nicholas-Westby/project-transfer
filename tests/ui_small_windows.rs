@@ -104,7 +104,10 @@ const SCREENS: &[Screen] = &[
     Screen {
         name: "Computers",
         set: none,
-        open: &["Choose a computer", "Manage paired computers…"],
+        open: &[
+            "Desktop Swift Heron, choose a computer",
+            "Manage paired computers…",
+        ],
     },
     Screen {
         name: "preview",

@@ -36,7 +36,11 @@ fn press(h: &mut H, key: Key) {
 
 /// Opens what `label` opens the way the keyboard does.
 fn open(h: &mut H, label: &str) {
-    h.get_by_label(label).focus();
+    // A button: the tooltip it shows with the keyboard on it bears its name.
+    use egui::accesskit::Role;
+    let opener = h.query_by_role_and_label(Role::Button, label);
+    let opener = opener.or_else(|| h.query_by_role_and_label(Role::ComboBox, label));
+    opener.unwrap_or_else(|| h.get_by_label(label)).focus();
     h.run_ok();
     press(h, Key::Enter);
 }
@@ -48,7 +52,7 @@ const SHEETS: [(&str, &str); 6] = [
     ("New project", "New project"),
     ("Delete project", "Delete garden-planner?"),
     ("Add command", "Add command"),
-    ("▶ Fetch dependencies", "Run Fetch dependencies?"),
+    ("Run Fetch dependencies", "Run Fetch dependencies?"),
 ];
 
 #[test]
@@ -98,16 +102,16 @@ fn escape_and_cancel_give_the_keyboard_back_to_what_opened_the_sheet() {
 #[test]
 fn a_sheet_over_a_sheet_gives_the_keyboard_back_to_the_one_under_it() {
     let mut h = app(FakeBackend::seeded());
-    open(&mut h, "Choose a computer");
+    open(&mut h, "Desktop Swift Heron, choose a computer");
     open(&mut h, "Manage paired computers…");
-    let unpair = h.get_all_by_label("Unpair").next().unwrap();
+    let unpair = ui_support::buttons(&h, "Unpair").next().unwrap();
     unpair.focus();
     h.run_ok();
     press(&mut h, Key::Enter);
     let title = "Unpair Desktop Swift Heron?";
     assert!(focus_in_dialog(&h, title), "{}", focused_name(&h));
     press(&mut h, Key::Escape);
-    assert_eq!(focused_name(&h), "Unpair");
+    assert_eq!(focused_name(&h), "Unpair Desktop Swift Heron");
     assert_eq!(dialogs(&h).len(), 1);
 }
 

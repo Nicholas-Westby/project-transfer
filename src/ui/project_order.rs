@@ -5,6 +5,7 @@
 use super::App;
 use super::project_drag::landed;
 use super::theme::Palette;
+use super::tips::Tips as _;
 use super::{menu, widgets};
 use crate::core::{Action, UiState};
 use crate::model::{Os, Project, ProjectId, ProjectSort};
@@ -147,13 +148,13 @@ impl App {
             .as_ref()
             .map_or(s.me.project_sort, |a| a.sort);
         let button = widgets::quiet(ui, "Sort", Some(pal.route))
-            .on_hover_text("Choose the order of the projects in this list.");
+            .tip("Choose the order of the projects in this list.");
         let mut picked = None;
         let shown = self.view.selected.and_then(|id| s.project(id));
         let mut step = None;
         menu::under(&button, "Sort").width(220.0).show(|ui| {
             for (sort, name) in SORTS {
-                if ui.add(Button::selectable(sort == current, name)).clicked() {
+                if super::marks::choice(ui, sort == current, name).clicked() {
                     picked = Some(sort);
                 }
             }

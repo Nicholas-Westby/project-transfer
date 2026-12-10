@@ -1,6 +1,7 @@
 //! Pairing: choosing what to grant, waiting with the code, and answering
 //! another computer's request.
 
+use super::said;
 use super::theme::{Palette, semibold};
 use super::widgets;
 use super::{App, Sheet, dialogs};
@@ -115,7 +116,7 @@ impl App {
                 PairState::Connecting => {
                     dialogs::sheet_title(ui, &format!("Pairing with {name}"));
                     ui.horizontal(|ui| {
-                        ui.spinner();
+                        said::busy(ui);
                         widgets::muted(ui, "Connecting…");
                     });
                 }
@@ -143,7 +144,7 @@ impl App {
                         code(ui, c);
                     }
                     ui.horizontal(|ui| {
-                        ui.spinner();
+                        said::busy(ui);
                         widgets::muted(ui, format!("Waiting for someone to accept on {name}."));
                     });
                 }
@@ -238,7 +239,7 @@ impl App {
                     dialogs::sheet_title(ui, &format!("Pairing with {name}"));
                     code(ui, &p.code);
                     ui.horizontal(|ui| {
-                        ui.spinner();
+                        said::busy(ui);
                         widgets::muted(ui, format!("Waiting for {name} to confirm the code."));
                     });
                 }

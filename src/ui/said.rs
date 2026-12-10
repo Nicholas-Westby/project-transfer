@@ -1,0 +1,93 @@
+//! What a screen reader is told beyond what egui says by itself: a button
+//! named after the thing it acts on, headings and their level, a spinner
+//! by the words beside it, texts that change by themselves, and an error
+//! tied to its field.
+
+use egui::accesskit::{Invalid, Live};
+use egui::{Response, Role, Spinner, Ui, WidgetInfo};
+
+/// `r`, a button whose words ("Delete") repeat on every row, named after
+/// what it acts on ("Delete Fetch dependencies"). The name starts with the
+/// words shown, so a person using voice control can say them.
+pub fn named(r: Response, name: &str) -> Response {
+    let enabled = r.enabled();
+    r.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
+    r
+}
+
+/// `r`, a heading of `level` (1 for a sheet's title, 2 for a part of it),
+/// so a screen reader can list the headings and jump between them.
+pub fn heading(ui: &Ui, r: &Response, text: &str, level: usize) {
+    r.widget_info(|| WidgetInfo::labeled(Role::Heading, true, text));
+    ui.ctx()
+        .accesskit_node_builder(r.id, |n| n.set_level(level));
+}
+
+/// Whether `r` shows what it opens, for a button that opens or shuts it.
+pub fn expanded(ui: &Ui, r: &Response, open: bool) {
+    ui.ctx()
+        .accesskit_node_builder(r.id, |n| n.set_expanded(open));
+}
+
+/// A spinner beside the words that say what it waits for: its name is
+/// short, so a screen reader does not say those words twice.
+pub fn busy(ui: &mut Ui) -> Response {
+    let size = ui.spacing().interact_size.y;
+    spinner(ui, size, "Working")
+}
+
+/// A spinner of `size`, named by what it waits for.
+pub fn spinner(ui: &mut Ui, size: f32, name: &str) -> Response {
+    let r = ui.add(Spinner::new().size(size));
+    r.widget_info(|| WidgetInfo::labeled(Role::ProgressIndicator, true, name));
+    r
+}
+
+/// `r`, a progress bar, named `name`; it keeps the value egui gives it.
+pub fn progress(ui: &Ui, r: &Response, name: &str) {
+    let name = name.to_owned();
+    ui.ctx().accesskit_node_builder(r.id, |n| n.set_label(name));
+}
+
+/// `r` is a text that changes by itself: said when it changes, once the
+/// reader is quiet.
+pub fn polite(ui: &Ui, r: &Response) {
+    ui.ctx()
+        .accesskit_node_builder(r.id, |n| n.set_live(Live::Polite));
+}
+
+/// `r` is an error: said at once.
+pub fn error(ui: &Ui, r: &Response) {
+    ui.ctx()
+        .accesskit_node_builder(r.id, |n| n.set_live(Live::Assertive));
+}
+
+/// The error `error` is about `field`: the field is marked as wrong and
+/// described by the error, which is said at once.
+pub fn error_of(ui: &Ui, field: &Response, error: &Response) {
+    self::error(ui, error);
+    let by = error.id.accesskit_id();
+    ui.ctx().accesskit_node_builder(field.id, |n| {
+        n.set_invalid(Invalid::True);
+        n.push_described_by(by);
+    });
+}
+
+/// `r`, a text field, named `name` for a screen reader where no label
+/// beside it says what it is for.
+pub fn field(ui: &Ui, r: &Response, name: &str) {
+    let name = name.to_owned();
+    ui.ctx().accesskit_node_builder(r.id, |n| n.set_label(name));
+}
+
+/// `r`, a label that shows `text` with something drawn in it (a dot, an
+/// arrow), named by `text` alone.
+pub fn label(r: &Response, text: &str) {
+    r.widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
+}
+
+/// `r`, a checkbox whose words repeat on every row, named `name`.
+pub fn checkbox(r: &Response, checked: bool, name: &str) {
+    let enabled = r.enabled();
+    r.widget_info(|| WidgetInfo::selected(Role::CheckBox, enabled, checked, name));
+}

@@ -10,6 +10,9 @@ use egui::{Frame, Margin, RichText, ScrollArea, Ui};
 use std::fmt::Debug;
 use std::hash::Hash;
 
+/// Room left of each output line for the mark of error output.
+const GUTTER: i8 = 10;
+
 /// Draws `run` of the command `label`, which happens on the computer
 /// named `on` when it isn't this one. True when Hide output was clicked.
 pub(super) fn output_panel(
@@ -38,7 +41,21 @@ pub(super) fn output_panel(
                 |ui| {
                     for line in &run.lines {
                         let color = if line.stderr { pal.changed } else { pal.ink };
-                        ui.label(mono(&line.text).color(color));
+                        // A gutter on every line, where a bar marks what the
+                        // command wrote as an error: its colour alone was
+                        // all that told it.
+                        let gutter = Margin {
+                            left: GUTTER,
+                            ..Margin::ZERO
+                        };
+                        Frame::new().inner_margin(gutter).show(ui, |ui| {
+                            let r = ui.label(mono(&line.text).color(color));
+                            if line.stderr {
+                                super::marks::error_line(ui, r.rect);
+                                let said = format!("Error output: {}", line.text);
+                                super::said::label(&r, &said);
+                            }
+                        });
                     }
                 },
             );

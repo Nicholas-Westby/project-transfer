@@ -91,8 +91,9 @@ fn dialog_for_a_drawing() -> (Arc<FakeBackend>, Harness<'static, App>) {
 fn each_choice_says_what_it_leaves_out_before_it_is_added() {
     let (fake, mut h) = dialog_for_a_drawing();
     h.get_by_label("Ignore files");
-    // The path the choices are about, as patterns see it, besides its line.
-    assert_eq!(h.get_all_by_label("exports/2026/plot-01.svg").count(), 2);
+    // The path the choices are about, as patterns see it, besides its line
+    // and the line of what the choice leaves out.
+    assert_eq!(h.get_all_by_label("exports/2026/plot-01.svg").count(), 3);
     h.get_by_label("Leaves out 1 file of this transfer:");
     h.get_by_label("Everything in exports").click();
     h.run();

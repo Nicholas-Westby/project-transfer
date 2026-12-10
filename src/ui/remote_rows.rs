@@ -4,7 +4,9 @@
 //! all, with the ones whose project isn't on this computer.
 
 use super::command_output::output_panel;
+use super::said;
 use super::theme::Palette;
+use super::tips::Tips as _;
 use super::widgets::{self, mono, plural};
 use super::{App, Sheet, links, remote_sheet, rows, update};
 use crate::command_inputs;
@@ -72,26 +74,43 @@ impl App {
                 ui,
                 |ui| {
                     let button = Button::new(format!("▶ {}", c.label));
-                    let r = ui
-                        .add_enabled(peer.online && !running, button)
-                        .on_disabled_hover_text(match (peer.online, waiting) {
-                            (false, _) => format!("{name} is offline."),
-                            (true, true) => format!("It is waiting to start on {name}."),
-                            (true, false) => format!("It is running on {name}."),
-                        });
+                    let r = ui.add_enabled(peer.online && !running, button);
+                    // A list of a computer's commands has one of each project's.
+                    let run = match in_list {
+                        true => format!("Run {} in {}", c.label, c.project_name),
+                        false => format!("Run {}", c.label),
+                    };
+                    let r = said::named(r, &run).off(match (peer.online, waiting) {
+                        (false, _) => format!("{name} is offline."),
+                        (true, true) => format!("It is waiting to start on {name}."),
+                        (true, false) => format!("It is running on {name}."),
+                    });
+                    // An off button takes no focus: its reason in words.
+                    if !peer.online {
+                        super::tips::reason(ui, &format!("{name} is offline."));
+                    }
                     // The list is of one computer's commands, and says so.
                     if !in_list {
-                        widgets::badge(ui, &format!("Runs on {name}")).on_hover_text(format!(
-                            "{name} keeps this command and runs it there. It can only be \
+                        super::tips::badge(
+                            ui,
+                            &format!("Runs on {name}"),
+                            format!(
+                                "{name} keeps this command and runs it there. It can only be \
                              changed on {name}."
-                        ));
+                            ),
+                        );
                     }
                     // In full on hover: there is no editor to read it in.
                     ui.label(mono(&c.line).color(pal.muted()))
-                        .on_hover_text(mono(&c.line));
+                        .tip(mono(&c.line));
                     r.clicked()
                 },
-                |ui| running && widgets::quiet(ui, "Stop", Some(pal.removed)).clicked(),
+                |ui| {
+                    let stop = format!("Stop {}", c.label);
+                    running
+                        && said::named(widgets::quiet(ui, "Stop", Some(pal.removed)), &stop)
+                            .clicked()
+                },
             );
         if !c.description.is_empty() {
             let text = RichText::new(&c.description).small().color(pal.muted());
@@ -154,7 +173,7 @@ impl App {
             return;
         }
         links::room(ui);
-        let link = widgets::quiet(ui, &text, Some(pal.route)).on_hover_text(format!(
+        let link = widgets::quiet(ui, &text, Some(pal.route)).tip(format!(
             "Commands {} runs for this computer.",
             peer.peer.name
         ));

@@ -26,8 +26,9 @@ fn offered(id: &str) -> Arc<FakeBackend> {
 }
 
 fn run_token(h: &mut Harness<'static, App>) {
-    h.get_by_role_and_label(Role::Button, "Run API token")
-        .click();
+    // The dialog's, when one shows over the row of the same name.
+    let run = h.get_all_by_role_and_label(Role::Button, "Run API token");
+    run.last().unwrap().click();
     h.run();
 }
 
@@ -44,7 +45,7 @@ fn sent(fake: &FakeBackend, days: &str) -> Vec<Action> {
 fn a_remote_commands_values_are_held_to_its_types_before_they_are_sent() {
     let fake = offered("integer");
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("▶ API token").click();
+    h.get_by_label("Run API token").click();
     h.run();
     h.get_by_label("A whole number, such as 42.");
     type_into(&mut h, "Days", "seven");
@@ -66,7 +67,7 @@ fn a_type_this_version_does_not_know_is_left_to_the_computer_that_runs_it() {
     // Desktop Swift Heron runs a newer version, with a type this one lacks.
     let fake = offered("phase_of_the_moon");
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("▶ API token").click();
+    h.get_by_label("Run API token").click();
     h.run();
     h.get_by_label("A type only a newer version of Project Transfer knows.");
     type_into(&mut h, "Days", "waxing");

@@ -74,7 +74,11 @@ fn links_and_icon_buttons_show_focus() {
             "Star",
         ];
         shows_focus(tag, &mut h, &stops);
-        shows_focus(tag, &mut h, &["Choose a computer", "Activity"]);
+        shows_focus(
+            tag,
+            &mut h,
+            &["Desktop Swift Heron, choose a computer", "Activity"],
+        );
     }
 }
 
@@ -90,7 +94,7 @@ fn the_more_button_shows_focus() {
 fn menu_items_show_focus_chosen_or_not() {
     for (tag, theme) in THEMES {
         let mut h = app(theme, |_| {});
-        click(&mut h, "Choose a computer");
+        click(&mut h, "Desktop Swift Heron, choose a computer");
         let items = ["Desktop Swift Heron", "Laptop Quiet Finch", "Manage paired"];
         shows_focus(tag, &mut h, &items);
     }

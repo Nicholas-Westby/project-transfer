@@ -46,7 +46,7 @@ impl App {
             if Topic::ALL.len() > 1 {
                 ui.horizontal(|ui| {
                     for t in Topic::ALL {
-                        if ui.selectable_label(d.topic == *t, t.title()).clicked() {
+                        if super::marks::choice(ui, d.topic == *t, t.title()).clicked() {
                             d = Draft {
                                 topic: *t,
                                 copied: false,

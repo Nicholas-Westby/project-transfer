@@ -63,7 +63,7 @@ fn the_computer_ticked_for_it_pulls_with_a_click() {
     ));
     // What the other computer sent for a version that doesn't know it.
     assert!(!says(&h, "For a version that doesn't know the command."));
-    h.get_by_role_and_label(Role::Button, "▶ Pull files")
+    h.get_by_role_and_label(Role::Button, "Run Pull files")
         .click();
     h.run();
     assert_eq!(fake.actions(), vec![pull_of(garden(&fake))]);
@@ -120,13 +120,13 @@ fn it_waits_while_another_transfer_is_open_or_its_computer_is_away() {
     let fake = offered();
     fake.update(|s| s.peers[0].online = false);
     let h = ui_harness(fake.clone());
-    assert!(!enabled(&h, "▶ Pull files"));
+    assert!(!enabled(&h, "Run Pull files"));
     fake.update(|s| {
         s.peers[0].online = true;
         s.transfer = TransferState::Preparing;
     });
     let h = ui_harness(fake.clone());
-    assert!(!enabled(&h, "▶ Pull files"));
+    assert!(!enabled(&h, "Run Pull files"));
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn files_of_a_project_that_is_not_here_yet_are_pulled_from_the_list() {
     });
     let mut h = ui_harness(fake.clone());
     assert!(
-        h.query_by_role_and_label(Role::Button, "▶ Pull files")
+        h.query_by_role_and_label(Role::Button, "Run Pull files")
             .is_none()
     );
     h.get_by_label("1 remote command").click();
@@ -146,13 +146,14 @@ fn files_of_a_project_that_is_not_here_yet_are_pulled_from_the_list() {
     // The list says of its other commands that they run there.
     assert!(says(&h, "Pull files is built in"));
     assert!(says(&h, "runs nothing there"));
-    h.get_by_role_and_label(Role::Button, "▶ Pull files")
+    // In the list, a row's name says its project.
+    h.get_by_role_and_label(Role::Button, "Run Pull files in ops")
         .click();
     h.run();
     assert_eq!(fake.actions(), vec![pull_of(OPS)]);
     // The list gives way to the pull's own sheet.
     assert!(
-        h.query_by_role_and_label(Role::Button, "▶ Pull files")
+        h.query_by_role_and_label(Role::Button, "Run Pull files in ops")
             .is_none()
     );
 }
@@ -166,7 +167,7 @@ fn a_built_in_command_this_version_does_not_know_waits_for_an_update() {
         s.remote_commands.insert(DESKTOP, vec![c]);
     });
     let h = ui_harness(fake.clone());
-    assert!(!enabled(&h, "▶ Pull files"));
+    assert!(!enabled(&h, "Run Pull files"));
     assert!(says(
         &h,
         "Update Project Transfer on this computer to use it."

@@ -11,7 +11,7 @@ fn unpairing_asks_first() {
     let fake = FakeBackend::seeded();
     let mut h = ui_harness(fake.clone());
     ui_support::open_computers(&mut h);
-    h.get_all_by_label("Unpair").next().unwrap().click();
+    ui_support::buttons(&h, "Unpair").next().unwrap().click();
     h.run();
     h.get_by_label("Unpair Desktop Swift Heron?");
     assert!(fake.actions().is_empty());
@@ -107,7 +107,7 @@ fn pairing_asks_before_letting_the_other_computer_overwrite_files() {
     let fake = FakeBackend::seeded();
     let mut h = ui_harness(fake.clone());
     ui_support::open_computers(&mut h);
-    h.get_by_label("Pair").click();
+    h.get_by_label("Pair Mini Brisk Lynx").click();
     h.run();
     h.get_by_label("Pair").click();
     h.run();

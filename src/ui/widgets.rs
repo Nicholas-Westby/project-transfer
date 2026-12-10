@@ -3,6 +3,7 @@
 
 pub use super::links::{frameless, frameless_if, icon_button, quiet};
 use super::theme::{CONTROL_RADIUS, FOCUS_RING, Palette, mix, semibold};
+use super::tips::Tips as _;
 use egui::{
     Button, Color32, CornerRadius, FontId, Margin, Response, RichText, Role, Sense, Stroke,
     TextEdit, TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText,
@@ -85,7 +86,7 @@ pub fn more_button(ui: &mut Ui, label: &str) -> Response {
     }
     let label = label.to_string();
     r.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
-    r.on_hover_text("More")
+    r.tip("More")
         .on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
@@ -112,10 +113,13 @@ pub fn colored(ui: &mut Ui, text: impl Into<String>, color: Color32) -> Response
     ui.label(RichText::new(text.into()).color(color))
 }
 
-/// An inline error under the field it is about, wrapped to the column.
+/// An inline error under the field it is about, wrapped to the column and
+/// said at once (`said::error_of` ties it to its field).
 pub fn error_text(ui: &mut Ui, text: &str) -> Response {
     let c = Palette::of(ui.ctx()).removed;
-    ui.add(egui::Label::new(RichText::new(text).color(c)).wrap())
+    let r = ui.add(egui::Label::new(RichText::new(text).color(c)).wrap());
+    super::said::error(ui, &r);
+    r
 }
 
 /// A small note on something its reader may not expect, wrapped to the
@@ -158,13 +162,21 @@ pub fn text_width(ui: &Ui, text: impl Into<WidgetText>) -> f32 {
         .x
 }
 
-/// A section heading inside a view: body size, semibold.
+/// A section heading inside a view: body size, semibold, a heading of the
+/// second level to a screen reader.
 pub fn section(ui: &mut Ui, text: &str) -> Response {
-    ui.label(RichText::new(text).font(FontId::new(15.0, semibold())))
+    let r = ui.label(RichText::new(text).font(FontId::new(15.0, semibold())));
+    super::said::heading(ui, &r, text, 2);
+    r
 }
 
+/// A sheet's or a project's title: a heading of the first level.
 pub fn heading(ui: &mut Ui, text: impl Into<RichText>) -> Response {
-    ui.heading(text)
+    let text = text.into();
+    let said = text.text().to_owned();
+    let r = ui.heading(text);
+    super::said::heading(ui, &r, &said, 1);
+    r
 }
 
 /// The online dot, drawn rather than typed so it looks the same in every font.
@@ -219,7 +231,8 @@ pub fn chevron(ui: &Ui, at: egui::Pos2, open: bool, color: Color32) {
 /// Room on each side of a badge's text.
 pub const BADGE_PAD: i8 = 6;
 
-/// A small rounded tag such as "Primary".
+/// A small rounded tag whose words say all there is, such as "Shared" in
+/// the editor of a shared command. One with more to say is `tips::badge`.
 pub fn badge(ui: &mut Ui, text: &str) -> Response {
     let pal = Palette::of(ui.ctx());
     egui::Frame::new()

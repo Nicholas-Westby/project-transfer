@@ -80,6 +80,6 @@ pub fn rub_out(h: &mut Harness<'static, App>, letters: usize) {
 }
 
 pub fn open_run(h: &mut Harness<'static, App>) {
-    h.get_by_label("▶ Release").click();
+    h.get_by_label("Run Release").click();
     h.run();
 }

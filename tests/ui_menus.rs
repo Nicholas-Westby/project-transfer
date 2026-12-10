@@ -46,7 +46,7 @@ fn shows(h: &H, label: &str) -> bool {
 /// What opens each menu, its first item and its last.
 const MENUS: [(&str, &str, &str); 3] = [
     (
-        "Choose a computer",
+        "Desktop Swift Heron, choose a computer",
         "Desktop Swift Heron",
         "Manage paired computers…",
     ),
@@ -83,7 +83,7 @@ fn escape_closes_a_menu_and_gives_the_keyboard_back() {
 fn enter_on_an_item_acts_closes_the_menu_and_gives_the_keyboard_back() {
     let fake = FakeBackend::seeded();
     let mut h = app(fake.clone());
-    open(&mut h, "Choose a computer");
+    open(&mut h, "Desktop Swift Heron, choose a computer");
     press(&mut h, Key::ArrowDown);
     assert_eq!(focused_name(&h), "Laptop Quiet Finch");
     press(&mut h, Key::Enter);
@@ -94,7 +94,7 @@ fn enter_on_an_item_acts_closes_the_menu_and_gives_the_keyboard_back() {
     );
     assert!(!shows(&h, "Manage paired computers…"));
     assert!(
-        opener(&h, "Choose a computer").is_focused(),
+        opener(&h, "Desktop Swift Heron, choose a computer").is_focused(),
         "{}",
         focused_name(&h)
     );
@@ -150,10 +150,7 @@ fn a_menu_opened_while_the_keyboard_is_elsewhere_stays_open() {
         vec![typed("INPUT_COUNT", "integer")],
     );
     let mut h = app(fake);
-    let edit = h
-        .get_all_by_role_and_label(Role::Button, "Edit")
-        .last()
-        .unwrap();
+    let edit = ui_support::buttons(&h, "Edit").last().unwrap();
     edit.click_accesskit();
     h.run_ok();
     assert_eq!(focused_name(&h), "Label");
@@ -170,10 +167,7 @@ fn escape_in_a_sheets_menu_closes_the_menu_and_leaves_the_sheet() {
         vec![typed("INPUT_COUNT", "integer")],
     );
     let mut h = app(fake);
-    let edit = h
-        .get_all_by_role_and_label(Role::Button, "Edit")
-        .last()
-        .unwrap();
+    let edit = ui_support::buttons(&h, "Edit").last().unwrap();
     edit.focus();
     h.run_ok();
     press(&mut h, Key::Enter);

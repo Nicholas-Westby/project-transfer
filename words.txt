@@ -178,6 +178,7 @@
 22b-description-narrow
 23-folder-menu
 23b-change-folder-on-peer
+24-point
 24-update-available
 24a-update-available-light
 24b-update-confirm
@@ -543,6 +544,7 @@ asleep
 assert
 assertion
 assertions
+assertive
 assets
 assign
 assistant
@@ -618,6 +620,7 @@ badge
 badge's
 badger
 badges
+badly
 bail
 bait
 banana
@@ -645,6 +648,7 @@ bbbbbb
 bc
 be
 bearer
+bears
 beat
 beats
 beaver
@@ -882,6 +886,7 @@ center
 centered
 centos
 central
+centre
 centred
 cert
 certain
@@ -935,6 +940,7 @@ chunked
 chunks
 cid
 circle
+circles
 cjk
 cksum
 claim
@@ -1135,6 +1141,7 @@ contrast
 contributed
 contribution
 control
+control's
 control-api
 controls
 convenience
@@ -1193,6 +1200,7 @@ cross
 crosses
 crowd
 crowded
+crowding
 crowds
 crs
 crypto
@@ -1392,6 +1400,7 @@ disallowed-types
 discard
 discards
 disclaimer
+disclosure
 disconnected
 discovered
 discovery
@@ -1674,6 +1683,7 @@ expired
 explain
 explained
 explains
+explanations
 explicit
 explorer
 explorer's
@@ -1776,6 +1786,7 @@ finder's
 finding
 finds
 fine
+finger
 fingerprint
 fingerprints
 finish
@@ -2523,6 +2534,7 @@ linker
 linking
 links
 lint
+linting
 lints
 linux
 linuxmint
@@ -2559,6 +2571,7 @@ locate
 location
 lock
 locked
+lockfile
 log
 logged
 logging
@@ -3052,6 +3065,7 @@ outermost
 outgoing
 outgrow
 outline
+outlines
 outlive
 outlived
 outlives
@@ -3114,6 +3128,7 @@ pairings
 pairs
 pal
 palette
+palette's
 palettes
 panda
 pane
@@ -3223,6 +3238,7 @@ pickers
 picking
 picks
 picture
+pictures
 pid
 piece
 pieces
@@ -3293,6 +3309,7 @@ pointing
 points
 poisoned
 policy
+polite
 poll
 polls
 polygon
@@ -3322,6 +3339,7 @@ pre-commit
 preamble
 precedes
 precious
+predicate
 preference
 preferred
 prefers
@@ -3692,6 +3710,7 @@ resolve
 resolved
 resolver
 resolves
+resolving
 resource
 resources
 resp
@@ -3876,6 +3895,7 @@ scoped
 scraps
 scratch
 screen
+screen's
 screens
 screenshot
 screenshots
@@ -3994,6 +4014,7 @@ sha256
 shade
 shadow
 shaft
+shaky
 shall
 shape
 shaped
@@ -4363,6 +4384,7 @@ t1
 ta
 tab
 table
+table's
 tables
 tabs
 tag
@@ -4493,6 +4515,7 @@ tint
 tinted
 tiny
 tip
+tips
 title
 titled
 titles
@@ -4574,6 +4597,7 @@ travels
 treating
 treats
 tree
+tree's
 trial
 triangle
 trickle
@@ -4662,6 +4686,7 @@ undescribed
 undo
 undoes
 undone
+undrawn
 unequally
 unescaped
 unexpected
@@ -4841,6 +4866,7 @@ visual
 visuals
 vivid
 vnd
+voice
 void
 volume
 volumes

@@ -5,6 +5,7 @@
 pub mod a11y;
 pub mod batch;
 pub mod drawn;
+pub mod lint;
 pub mod list;
 pub mod pixels;
 pub mod preview;
@@ -150,7 +151,7 @@ pub fn with_relay(s: &mut UiState) {
 }
 
 pub fn open_computers(h: &mut Harness<'static, App>) {
-    h.get_by_label("Choose a computer").click();
+    h.get_by_role(egui::accesskit::Role::ComboBox).click();
     h.run();
     h.get_by_label("Manage paired computers…").click();
     h.run();
@@ -201,4 +202,20 @@ impl FakeBackend {
     pub fn actions(&self) -> Vec<Action> {
         self.acts.lock().unwrap().clone()
     }
+}
+
+/// The buttons whose names start with `verb` and a space, such as every
+/// row's "Edit <command>", in the order they are made.
+#[allow(dead_code)] // Not every test binary uses it.
+pub fn buttons<'h>(
+    h: &'h Harness<'static, App>,
+    verb: &'h str,
+) -> impl Iterator<Item = egui_kittest::Node<'h>> + 'h {
+    use egui_kittest::kittest::by;
+    let said = move |n: &egui_kittest::kittest::AccessKitNode<'_>| {
+        n.role() == egui::accesskit::Role::Button
+            && n.label()
+                .is_some_and(|l| l.starts_with(&format!("{verb} ")))
+    };
+    h.query_all(by().predicate(said))
 }

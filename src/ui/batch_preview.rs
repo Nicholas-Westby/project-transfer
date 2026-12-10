@@ -219,13 +219,17 @@ fn project(ui: &mut Ui, item: &BatchItem, kind: TransferKind, peer: &str) -> Opt
                     let c = p.counts();
                     let header = CollapsingHeader::new(RichText::new("Changes").color(pal.ink))
                         .default_open(c.removed_files > 0 || c.dest_newer > 0 || c.unticked > 0);
-                    focus::collapsing(ui, header, |ui| {
+                    let called = format!("Changes in {}", item.name);
+                    let r = focus::collapsing(ui, header, |ui| {
                         preview_view::folder_lines(ui, p);
                         ui.add_space(4.0);
                         let what = Lists::Batch(&item.name);
                         let lists = preview_view::lists(ui, p, &group(p, peer), what);
                         picked = lists.map(|l| Pick::of(l, p));
                     });
+                    // Every project in the batch has one.
+                    ui.ctx()
+                        .accesskit_node_builder(r.header_response.id, |n| n.set_label(called));
                 }
             }
             _ => {}

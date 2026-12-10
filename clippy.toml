@@ -17,6 +17,14 @@ disallowed-methods = [
     { path = "egui::containers::scroll_area::ScrollArea::show", reason = "use ui::scroll, which lets the keyboard scroll and brings the focused control into view" },
     { path = "egui::containers::scroll_area::ScrollArea::show_rows", reason = "use ui::scroll, which lets the keyboard scroll and brings the focused control into view" },
     { path = "egui::containers::scroll_area::ScrollArea::show_viewport", reason = "use ui::scroll, which lets the keyboard scroll and brings the focused control into view" },
+    # A chosen choice is told by its fill alone, which too few can see.
+    { path = "egui::ui::Ui::selectable_label", reason = "use ui::marks::choice, which outlines the chosen one" },
+    { path = "egui::ui::Ui::selectable_value", reason = "use ui::marks::choice, which outlines the chosen one" },
+    { path = "egui::widgets::button::Button::selectable", reason = "use ui::marks::choice, which outlines the chosen one" },
+    # A tooltip shows only under a still pointer; an off control's reason
+    # reaches no screen reader.
+    { path = "egui::response::Response::on_hover_text", reason = "use ui::tips::tip, which shows it with the keyboard too" },
+    { path = "egui::response::Response::on_disabled_hover_text", reason = "use ui::tips::off, which says it to a screen reader too" },
 ]
 # Menu bars and menu buttons start from the same style. Submenus take the
 # style of the menu they open from, so they are fine inside ui::menu::under.

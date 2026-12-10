@@ -113,12 +113,11 @@ fn a_long_folder_path_keeps_its_start_and_last_folder() {
         "/Volumes/Projects/clients/community-allotment/garden-planner/archive/2026/plant-data";
     fake.update(|s| s.projects[0].folders[1].local_path = Some(long.into()));
     let h = build(fake, Box::new(NoPicker), SMALLEST, 1.0, false);
-    // A label keeps its text in the node's value, not its label.
-    let shown = h
-        .get_all_by_label_contains("/Volumes/")
-        .find_map(|n| n.accesskit_node().value())
-        .unwrap_or_default();
-    assert!(shown.ends_with("…/plant-data"), "{shown}");
+    // Cut on screen, whole to a screen reader: one line, in the window.
+    let path = h.get_by_label(long);
+    let r = path.rect();
+    assert!(r.height() < 30.0, "wrapped to {} points", r.height());
+    assert!(r.right() <= SMALLEST[0], "{r:?} runs past the window");
 }
 
 /// The sheet is pinned at the top, so a taller path would move the button.
@@ -171,7 +170,9 @@ fn the_estimate_arriving_keeps_the_transfer_sheet_the_same_height() {
 #[test]
 fn the_status_leaves_room_for_the_computer_choosers_highlight() {
     let h = build(FakeBackend::seeded(), Box::new(NoPicker), SIZE, 1.0, false);
-    let chooser = h.get_by_label("Choose a computer").rect();
+    let chooser = h
+        .get_by_label("Desktop Swift Heron, choose a computer")
+        .rect();
     let status = h.get_by_label("Online").rect();
     // A link's highlight reaches the button padding past its edges.
     let padding = h.ctx.global_style().spacing.button_padding.x;

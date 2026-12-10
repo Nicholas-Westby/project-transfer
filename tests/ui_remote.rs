@@ -58,8 +58,8 @@ fn a_remote_command_shows_under_its_project_and_runs_on_the_other_computer() {
     h.get_by_label("./token.sh");
     h.get_by_label("Prints a token for the staging API.");
     // The one from a project that isn't here stays out of this project.
-    assert!(h.query_by_label("▶ Tail logs").is_none());
-    h.get_by_label("▶ API token").click();
+    assert!(h.query_by_label("Run Tail logs").is_none());
+    h.get_by_label("Run API token").click();
     h.run();
     assert_eq!(fake.actions(), vec![run_token(&fake, &[])]);
 }
@@ -77,7 +77,7 @@ fn a_remote_command_shows_under_the_project_of_the_same_name_made_here() {
         (all[0].project, all[0].project_name) = (theirs, name);
     });
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("▶ API token").click();
+    h.get_by_label("Run API token").click();
     h.run();
     // By the id the other computer knows its project by.
     let ran = fake.actions();
@@ -93,7 +93,7 @@ fn a_remote_command_shows_under_the_project_of_the_same_name_made_here() {
         s.projects.push(twin);
     });
     h.run();
-    assert!(h.query_by_label("▶ API token").is_none());
+    assert!(h.query_by_label("Run API token").is_none());
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn a_remote_command_cannot_be_edited_or_deleted_here() {
     let h = ui_harness(plain);
     let (edit, delete) = (count(&h, "Edit"), count(&h, "Delete"));
     let h = ui_harness(offered("./token.sh"));
-    h.get_by_label("▶ API token");
+    h.get_by_label("Run API token");
     assert_eq!((count(&h, "Edit"), count(&h, "Delete")), (edit, delete));
 }
 
@@ -110,13 +110,14 @@ fn a_remote_command_cannot_be_edited_or_deleted_here() {
 fn a_remote_command_asks_for_its_inputs_before_it_runs() {
     let fake = offered("./token.sh \"$INPUT_ENVIRONMENT\"");
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("▶ API token").click();
+    h.get_by_label("Run API token").click();
     h.run();
     assert_eq!(fake.actions(), vec![], "nothing runs before the values");
     h.get_by_label("Run API token on Desktop Swift Heron");
     type_into(&mut h, "Environment", "staging");
-    h.get_by_role_and_label(Role::Button, "Run API token")
-        .click();
+    // The dialog's, made after the row's of the same name behind it.
+    let run = h.get_all_by_role_and_label(Role::Button, "Run API token");
+    run.last().unwrap().click();
     h.run();
     assert_eq!(
         fake.actions(),
@@ -135,12 +136,10 @@ fn a_running_remote_command_shows_what_it_prints_and_can_be_stopped() {
     let mut h = ui_harness(fake.clone());
     h.get_by_label("fetching a token");
     h.get_by_label("Running on Desktop Swift Heron…");
-    let start = h.get_by_label("▶ API token");
+    let start = h.get_by_label("Run API token");
     assert!(start.accesskit_node().is_disabled(), "one run at a time");
     // The seeded local command is running too, so this is the last Stop.
-    h.get_all_by_role_and_label(Role::Button, "Stop")
-        .last()
-        .unwrap()
+    h.get_by_role_and_label(Role::Button, "Stop API token")
         .click();
     h.run();
     assert_eq!(fake.actions(), vec![Action::StopRemote(DESKTOP, TOKEN)]);
@@ -151,7 +150,7 @@ fn a_computer_that_is_offline_runs_nothing() {
     let fake = offered("./token.sh");
     fake.update(|s| s.peers[0].online = false);
     let mut h = ui_harness(fake.clone());
-    let start = h.get_by_label("▶ API token");
+    let start = h.get_by_label("Run API token");
     assert!(start.accesskit_node().is_disabled());
     start.click();
     h.run();
@@ -167,7 +166,8 @@ fn the_selected_computers_remote_commands_open_from_the_top_of_the_window() {
     h.get_by_label("Commands on Desktop Swift Heron");
     // By project, with the one whose project isn't on this computer.
     h.get_by_label("ops");
-    h.get_by_label("▶ Tail logs").click();
+    // In the list, a row's name says its project.
+    h.get_by_label("Run Tail logs in ops").click();
     h.run();
     assert_eq!(
         fake.actions(),
@@ -194,15 +194,14 @@ fn a_run_from_the_list_returns_to_it_after_asking_for_values() {
     let mut h = ui_harness(fake.clone());
     h.get_by_label("2 remote commands").click();
     h.run();
-    h.get_all_by_role_and_label(Role::Button, "▶ API token")
-        .last()
-        .unwrap()
+    h.get_by_role_and_label(Role::Button, "Run API token in garden-planner")
         .click();
     h.run();
     h.get_by_label("Run API token on Desktop Swift Heron");
     type_into(&mut h, "Environment", "staging");
-    h.get_by_role_and_label(Role::Button, "Run API token")
-        .click();
+    // The dialog's, made after the row's of the same name behind it.
+    let run = h.get_all_by_role_and_label(Role::Button, "Run API token");
+    run.last().unwrap().click();
     h.run();
     assert_eq!(
         fake.actions(),
@@ -246,7 +245,8 @@ fn a_crowded_top_bar_keeps_the_list_in_the_computers_menu() {
     let mut h = smallest(fake);
     h.get_by_label("Offline, last seen 3 hours ago");
     assert!(h.query_by_label("2 remote commands").is_none());
-    h.get_by_label("Choose a computer").click();
+    h.get_by_label("Desktop Swift Heron, choose a computer")
+        .click();
     h.run();
     h.get_by_label("Remote commands on Desktop Swift Heron…")
         .click();

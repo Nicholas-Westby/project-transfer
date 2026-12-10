@@ -32,7 +32,8 @@ pub(super) fn body(
     } else {
         done as f32 / total as f32
     };
-    ui.add(ProgressBar::new(frac).desired_height(8.0));
+    let bar = ui.add(ProgressBar::new(frac).desired_height(8.0));
+    super::said::progress(ui, &bar, "Transfer progress");
     ui.add_space(4.0);
     widgets::small_muted(
         ui,

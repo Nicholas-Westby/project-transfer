@@ -49,7 +49,7 @@ impl List<'_> {
 
     fn does<'a>(&self, p: &Preview, line: &'a Line) -> Does<'a> {
         // Nothing is picked among what a pattern would leave out.
-        let matches = self.what == Lists::Matches;
+        let matches = matches!(self.what, Lists::Matches(_));
         Does {
             tick: line.tick_rel.as_ref().filter(|_| !matches),
             ignorable: !matches && !p.request.send_everything && line.ignorable,
@@ -100,6 +100,12 @@ pub(super) fn lines(ui: &mut Ui, p: &Preview, list: List<'_>) -> Option<Picked> 
         .scope_id(ui.scope_id().with("lines"))
         .sense(Sense::focusable_noninteractive());
     let drawn = ui.scope_builder(scope, |ui| {
+        // A line's box and its Ignore… are small targets: 24 points from
+        // one line to the next keeps them from crowding each other.
+        let row = ui.fonts_mut(|f| f.row_height(&FontId::monospace(TEXT)));
+        let gap = &mut ui.spacing_mut().item_spacing.y;
+        // Half a point more, so rounding never brings it under.
+        *gap = gap.max(24.5 - row);
         let keys = Keys::read(ui, count);
         draw(ui, p, &list, Some(keys))
     });

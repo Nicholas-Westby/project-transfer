@@ -241,8 +241,17 @@ fn the_activity_list_takes_the_keyboard_once_it_has_more_than_shows() {
             .collect();
     });
     open_activity(&mut h);
-    let first = |h: &H| h.get_by_label("Thing number 0 happened.").rect().top();
-    let last = |h: &H| h.get_by_label("Thing number 39 happened.").rect().bottom();
+    // A line's name starts with its time.
+    let first = |h: &H| {
+        h.get_by_label_contains("Thing number 0 happened.")
+            .rect()
+            .top()
+    };
+    let last = |h: &H| {
+        h.get_by_label_contains("Thing number 39 happened.")
+            .rect()
+            .bottom()
+    };
     // The newest line is at the bottom, in sight; the oldest is not.
     assert!(last(&h) <= SIZE[1] && first(&h) < last(&h) - 170.0);
     enter(&mut h, "Activity list");

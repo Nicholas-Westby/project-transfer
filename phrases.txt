@@ -40,6 +40,7 @@ AbortHandle
 aBxQzK
 AccessKit
 AccessKitActionRequest
+AccessKitNode
 ActionData
 ActionFn
 ActionRequest
@@ -172,6 +173,7 @@ DigitallySignedStruct
 DirBuilder
 DirBuilderExt
 DirEntry
+DisclosureTriangle
 DiscoveryEvent
 DismissPairing
 DismissPairPrompt
@@ -275,6 +277,7 @@ InstallUpdate
 InstanceId
 InstanceSettings
 Inter-SemiBold
+IntoAtoms
 IntoIterator
 InvalidInput
 Invoke-WebRequest
@@ -433,6 +436,7 @@ PNGs
 PointerButton
 PointerMoved
 PointingHand
+PopupKind
 PowerShell
 PowerShell's
 PreCommit
@@ -466,6 +470,7 @@ RawInput
 ReadFile
 ReadSomethingNew
 RectShape
+RefCell
 RefCnt
 RemoteAsk
 RemoteCommand
@@ -589,6 +594,7 @@ TestServer
 TextEdit
 TextFormat
 TextInput
+TextRun
 TextSize
 TextStyle
 TextWrapMode

@@ -295,7 +295,7 @@ fn choosing_another_computer_forgets_a_waiting_pick() {
     h.run_steps(3);
     fake.update(|s| s.selected_peer = Some(id(3)));
     h.run_steps(3);
-    h.get_by_label("Choose a computer").click();
+    h.get_by_role(egui::accesskit::Role::ComboBox).click();
     h.run_steps(3);
     h.get_by_label("Desktop Swift Heron").click();
     h.run_steps(3);

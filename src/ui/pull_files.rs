@@ -5,6 +5,7 @@
 //! `pull_offer`.
 
 use super::remote_box::same;
+use super::said;
 use super::theme::Palette;
 use super::widgets;
 use super::{App, Confirm, Sheet, dialogs, links, rows};
@@ -150,10 +151,14 @@ impl App {
                 ui,
                 |ui| {
                     ui.label(RichText::new(&c.label).strong());
-                    widgets::badge(ui, "Built in").on_hover_text(match known {
-                        true => WHAT_IT_DOES,
-                        false => NEWER,
-                    });
+                    super::tips::badge(
+                        ui,
+                        "Built in",
+                        match known {
+                            true => WHAT_IT_DOES,
+                            false => NEWER,
+                        },
+                    );
                     let what = match known {
                         true => who_badge(ui, s, c),
                         false => "Update Project Transfer on this computer to use it.",
@@ -162,8 +167,11 @@ impl App {
                 },
                 |ui| {
                     ui.spacing_mut().item_spacing.x = links::gap(ui);
-                    let edit = known && widgets::quiet(ui, "Edit", None).clicked();
-                    let delete = widgets::quiet(ui, "Delete", Some(pal.removed)).clicked();
+                    let of = |verb: &str| format!("{verb} {}", c.label);
+                    let edit = known
+                        && said::named(widgets::quiet(ui, "Edit", None), &of("Edit")).clicked();
+                    let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
+                    let delete = said::named(delete, &of("Delete")).clicked();
                     (edit, delete)
                 },
             );
@@ -185,7 +193,9 @@ fn who_badge(ui: &mut Ui, s: &UiState, c: &Command) -> &'static str {
         .collect();
     let (text, ask, what) = match names.as_slice() {
         [] => {
-            widgets::badge(ui, "No computer may pull").on_hover_text(
+            super::tips::badge(
+                ui,
+                "No computer may pull",
                 "No computer copies this project's files through it now. Open Edit to tick one.",
             );
             return "Tick a computer in Edit to let it copy this project's files.";
@@ -201,10 +211,14 @@ fn who_badge(ui: &mut Ui, s: &UiState, c: &Command) -> &'static str {
             "Lets them copy this project's files from this computer.",
         ),
     };
-    widgets::badge(ui, &text).on_hover_text(format!(
-        "{} can copy this project's files from this computer whenever {ask}, whatever else \
+    super::tips::badge(
+        ui,
+        &text,
+        format!(
+            "{} can copy this project's files from this computer whenever {ask}, whatever else \
          may be allowed here.",
-        name_list(&names)
-    ));
+            name_list(&names)
+        ),
+    );
     what
 }

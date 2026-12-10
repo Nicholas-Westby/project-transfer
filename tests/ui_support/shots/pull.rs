@@ -1,7 +1,7 @@
 //! Pull files, the built-in command: on the computer that keeps a
 //! project's files, and on the one ticked to pull them.
 
-use super::{FakeBackend, FixedPicker};
+use super::FakeBackend;
 use crate::ui_support::remote::{DESKTOP, LAPTOP, OPS, lets_pull, pull_offer, pull_offered};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -17,16 +17,14 @@ type Window = Harness<'static, App>;
 
 /// A window tall enough to show a project's commands.
 fn tall(dir: &Path, name: &str, fake: Arc<FakeBackend>, setup: impl FnOnce(&mut Window)) {
-    if std::env::var("UI_SHOTS_ONLY").is_ok_and(|only| !name.starts_with(&only)) {
+    if super::skipped(name) {
         return;
     }
-    let size = [1100.0, 1040.0];
-    let mut h = crate::ui_support::build(fake, Box::new(FixedPicker), size, 2.0, true);
+    let mut h = super::window(fake, [1100.0, 1040.0]);
     h.run_ok();
     setup(&mut h);
     h.run_ok();
-    let img = h.render().expect("render");
-    img.save(dir.join(format!("{name}.png"))).expect("save png");
+    super::finish(dir, name, &mut h);
 }
 
 fn host(computers: &[uuid::Uuid]) -> Arc<FakeBackend> {
@@ -66,13 +64,10 @@ pub fn all(dir: &Path) {
     });
     tall(dir, "43f-pull-row-nobody", host(&[]), none);
     tall(dir, "43g-pull-edit", host(&[DESKTOP]), |h| {
-        h.get_all_by_label("Edit").last().unwrap().click_accesskit();
+        h.get_by_label("Edit Pull files").click_accesskit();
     });
     tall(dir, "43h-pull-delete", host(&[DESKTOP]), |h| {
-        h.get_all_by_label("Delete")
-            .last()
-            .unwrap()
-            .click_accesskit();
+        h.get_by_label("Delete Pull files").click_accesskit();
     });
 
     tall(dir, "44-offer-row", asking(), |h| {
@@ -84,7 +79,7 @@ pub fn all(dir: &Path) {
     let away = asking();
     away.update(|s| s.peers[0].online = false);
     tall(dir, "44c-offer-row-offline", away, |h| {
-        h.get_by_label("▶ Pull files").hover();
+        h.get_by_label("Run Pull files").hover();
     });
     let newer = asking();
     newer.update(|s| {

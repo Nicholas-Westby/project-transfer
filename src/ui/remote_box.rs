@@ -159,7 +159,9 @@ pub(super) fn same(a: &[InstanceId], b: &[InstanceId]) -> bool {
 pub(super) fn kept_badge(ui: &mut Ui, s: &UiState, c: &Command) {
     let Some(r) = &c.remote else { return };
     if runs_for_others(c) && paused(c) {
-        widgets::badge(ui, "Remote runs paused").on_hover_text(
+        super::tips::badge(
+            ui,
+            "Remote runs paused",
             "Its text changed without being saved here, so other computers can't run it. Open \
              Edit and save it to let them run it as it is now.",
         );
@@ -173,7 +175,9 @@ pub(super) fn kept_badge(ui: &mut Ui, s: &UiState, c: &Command) {
         .collect();
     let (text, ask) = match names.as_slice() {
         [] => {
-            widgets::badge(ui, "Stays on this computer").on_hover_text(
+            super::tips::badge(
+                ui,
+                "Stays on this computer",
                 "No other computer runs this command. It stays on this computer: transfers \
                  don't send it. Open Edit to change that.",
             );
@@ -182,9 +186,13 @@ pub(super) fn kept_badge(ui: &mut Ui, s: &UiState, c: &Command) {
         [one] => (format!("Runs for {one}"), "it asks"),
         _ => (format!("Runs for {} computers", names.len()), "they ask"),
     };
-    widgets::badge(ui, &text).on_hover_text(format!(
-        "{} can run this command here whenever {ask}, and read what it prints. It stays on this \
+    super::tips::badge(
+        ui,
+        &text,
+        format!(
+            "{} can run this command here whenever {ask}, and read what it prints. It stays on this \
          computer: transfers don't send it.",
-        name_list(&names)
-    ));
+            name_list(&names)
+        ),
+    );
 }

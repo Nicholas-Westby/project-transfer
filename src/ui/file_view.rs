@@ -7,7 +7,9 @@ use super::file_header::{Side, header};
 use super::file_notes::{alike_note, endings_note, note, text_of};
 use super::file_panes::{ROW, side_by_side, single};
 use super::preview::Tick;
+use super::said;
 use super::theme::Palette;
+use super::tips::Tips as _;
 use super::widgets;
 use crate::core::Action;
 use crate::model::Direction;
@@ -80,7 +82,7 @@ fn include_box(ui: &mut Ui, tick: Tick, direction: Direction) -> Option<bool> {
     let label = format!("Include this file in the {verb}");
     let r = ui
         .add_enabled(tick != Tick::Under, egui::Checkbox::new(&mut on, label))
-        .on_disabled_hover_text("The folder it is in is unticked.");
+        .off("The folder it is in is unticked.");
     r.changed().then_some(on)
 }
 
@@ -91,7 +93,7 @@ fn loading(ui: &mut Ui, copies: Copies, peer: &str) {
         (true, false) => "Reading the file here…".to_string(),
     };
     ui.horizontal(|ui| {
-        ui.spinner();
+        said::busy(ui);
         widgets::muted(ui, what);
     });
 }
@@ -181,7 +183,7 @@ fn body(
                 );
                 next = content(&mut cols[0], here, names[0], offset, height).unwrap_or(offset);
                 cols[1].horizontal(|ui| {
-                    ui.spinner();
+                    said::busy(ui);
                     widgets::muted(ui, format!("Reading the copy on {peer}…"));
                 });
             });

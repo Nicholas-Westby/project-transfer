@@ -1,6 +1,7 @@
 //! Pull, Sync and Push, each with the one-line reason when it cannot run.
 
 use super::theme::Palette;
+use super::tips::Tips as _;
 use super::widgets;
 use super::{App, Confirm, pull_offer};
 use crate::core::{Action, TransferState, UiState};
@@ -158,7 +159,7 @@ pub(super) fn transfer_buttons(
                 })
                 .inner;
             let r = match kind {
-                TransferKind::Sync => r.on_hover_text(SYNC_TRANSFER_HELP),
+                TransferKind::Sync => r.tip(SYNC_TRANSFER_HELP),
                 _ => r,
             };
             if r.clicked() {
@@ -209,7 +210,7 @@ impl App {
             let mut ticked = self.view.send_everything;
             if ui
                 .checkbox(&mut ticked, "Send everything")
-                .on_hover_text("Skip the ignore list for the next transfer only.")
+                .tip("Skip the ignore list for the next transfer only.")
                 .changed()
             {
                 if ticked {
@@ -264,9 +265,7 @@ impl App {
             .unwrap_or(SYNC_HELP);
         let row = |ui: &mut Ui| {
             let button = egui::Button::new(label.as_str()).wrap_mode(TextWrapMode::Wrap);
-            let r = ui
-                .add_enabled(reason.is_none(), button)
-                .on_hover_text(SYNC_HELP);
+            let r = ui.add_enabled(reason.is_none(), button).tip(SYNC_HELP);
             if r.clicked() {
                 self.act(Action::SyncDetails(p.id));
             }

@@ -1,7 +1,7 @@
 //! The shared commands: their rows, the add sheet's list, and the sheets
 //! and confirmation that edit and delete them.
 
-use super::{FakeBackend, FixedPicker, shot};
+use super::{FakeBackend, shot};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::model::ThemeChoice;
@@ -62,19 +62,11 @@ pub fn all(dir: &Path) {
         h.run_ok();
     };
     // Tall enough that the linked row, last in the list, is on screen.
-    let mut h = crate::ui_support::build(
-        with_shared_commands(),
-        Box::new(FixedPicker),
-        [1100.0, 1000.0],
-        2.0,
-        true,
-    );
+    let mut h = super::window(with_shared_commands(), [1100.0, 1000.0]);
     h.run_ok();
     h.get_by_label("Shared").hover();
     h.run_ok();
-    let img = h.render().expect("render");
-    img.save(dir.join("16b-command-rows-shared.png"))
-        .expect("save png");
+    super::finish(dir, "16b-command-rows-shared", &mut h);
     shot(dir, "16c-add-from-shared", with_shared_commands(), |h| {
         open_list(h);
         h.get_by_label("Restore packages").click_accesskit();
@@ -108,7 +100,7 @@ pub fn all(dir: &Path) {
         "16g-edit-linked-command",
         with_shared_commands(),
         |h| {
-            h.get_all_by_label("Edit").nth(2).unwrap().click_accesskit();
+            h.get_by_label("Edit Release").click_accesskit();
         },
     );
     shot(dir, "16h-new-command-share", with_shared_commands(), |h| {

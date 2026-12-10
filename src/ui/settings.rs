@@ -253,7 +253,7 @@ fn checks_section(ui: &mut Ui, d: &mut Draft) {
         ui.horizontal(|ui| {
             widgets::muted(ui, "Every");
             for (minutes, label) in EVERY {
-                if ui.selectable_label(d.every_min == minutes, label).clicked() {
+                if super::marks::choice(ui, d.every_min == minutes, label).clicked() {
                     d.every_min = minutes;
                 }
             }

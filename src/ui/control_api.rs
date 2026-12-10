@@ -73,7 +73,8 @@ pub(super) fn help(ui: &mut Ui, s: &UiState, copied: &mut bool) -> Option<Asked>
             *copied = true;
         }
         if *copied {
-            widgets::small_muted(ui, "Copied.");
+            let r = widgets::small_muted(ui, "Copied.");
+            super::said::polite(ui, &r);
         }
     });
     ui.add_space(8.0);

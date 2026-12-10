@@ -3,6 +3,7 @@
 //! one (`remote_rows`).
 
 use super::command_output::output_panel;
+use super::said;
 use super::theme::Palette;
 use super::widgets::{self, mono};
 use super::{
@@ -62,8 +63,9 @@ impl App {
                 ui,
                 |ui| {
                     let r = ui.add_enabled(!running, egui::Button::new(format!("▶ {}", c.label)));
+                    let r = said::named(r, &format!("Run {}", c.label));
                     if linked {
-                        widgets::badge(ui, "Shared").on_hover_text(
+                        super::tips::badge(ui, "Shared", 
                         "Linked to a shared command: editing it changes every project that uses \
                          it.",
                     );
@@ -87,10 +89,15 @@ impl App {
                 },
                 |ui| {
                     ui.spacing_mut().item_spacing.x = links::gap(ui);
-                    let stop = running && widgets::quiet(ui, "Stop", Some(pal.removed)).clicked();
-                    let unlink = linked && widgets::quiet(ui, "Unlink", None).clicked();
-                    let edit = widgets::quiet(ui, "Edit", None).clicked();
-                    let delete = widgets::quiet(ui, "Delete", Some(pal.removed)).clicked();
+                    let of = |verb: &str| format!("{verb} {}", c.label);
+                    let stop = running
+                        && said::named(widgets::quiet(ui, "Stop", Some(pal.removed)), &of("Stop"))
+                            .clicked();
+                    let unlink = linked
+                        && said::named(widgets::quiet(ui, "Unlink", None), &of("Unlink")).clicked();
+                    let edit = said::named(widgets::quiet(ui, "Edit", None), &of("Edit")).clicked();
+                    let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
+                    let delete = said::named(delete, &of("Delete")).clicked();
                     (stop, unlink, edit, delete)
                 },
             );

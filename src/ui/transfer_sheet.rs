@@ -2,19 +2,18 @@
 //! preview, progress, and the result.
 
 use super::preview_view::Picked;
+use super::said;
 use super::theme::Palette;
-use super::widgets::{self, plural};
+use super::widgets;
 use super::{
     App, Sheet, dialogs, file_view, preview, preview_view, pull_offer, transfer_failed,
     transfer_running,
 };
-use crate::core::{Action, BatchStep, TransferState, UiState, left_unticked};
+use crate::core::{Action, BatchStep, TransferState, UiState};
 use crate::model::Direction;
-use crate::transfer::{Preview, Summary};
-use crate::units::{size, speed, took};
+use crate::transfer::Preview;
 use crate::viewer::{FileAsk, FileView};
 use egui::{RichText, Ui};
-use std::time::Duration;
 
 const WIDTH: f32 = 680.0;
 
@@ -67,7 +66,7 @@ impl App {
                 let r = dialogs::sheet(ui, "transfer_preparing", width, true, |ui| {
                     title(ui, s, "Comparing folders");
                     ui.horizontal(|ui| {
-                        ui.spinner();
+                        said::busy(ui);
                         widgets::muted(
                             ui,
                             format!(
@@ -145,7 +144,9 @@ impl App {
             TransferState::Finished(sum) => {
                 let r = dialogs::sheet(ui, "transfer_finished", width, true, |ui| {
                     dialogs::sheet_title(ui, "Transfer finished");
-                    dialogs::sheet_body(ui, |ui| finished(ui, sum, dir, &peer));
+                    dialogs::sheet_body(ui, |ui| {
+                        super::transfer_done::finished(ui, sum, dir, &peer)
+                    });
                     done_row(ui)
                 });
                 (r.inner || r.dismissed).then_some(Action::DismissTransfer)
@@ -248,49 +249,6 @@ pub(super) fn folder_of<'a>(p: &'a Preview, v: &FileView) -> Option<&'a str> {
 pub(super) fn viewed_tick(p: &Preview, v: &FileView) -> Option<preview::Tick> {
     let f = p.folders.iter().find(|f| f.folder == v.ask.folder)?;
     Some(preview::tick_of(f, &v.ask.rel))
-}
-
-fn finished(ui: &mut Ui, sum: &Summary, dir: Direction, peer: &str) {
-    let pal = Palette::of(ui.ctx());
-    let verb = match dir {
-        Direction::Push => format!("Pushed {} to {peer}", plural(sum.files, "file", "files")),
-        Direction::Pull => format!("Pulled {} from {peer}", plural(sum.files, "file", "files")),
-    };
-    let elapsed = Duration::from_millis(sum.took_ms);
-    ui.label(RichText::new(format!("{verb} in {}.", took(elapsed))).color(pal.ink));
-    if sum.removed > 0 {
-        widgets::muted(
-            ui,
-            format!(
-                "Removed {}.",
-                plural(sum.removed, "file or folder", "files or folders")
-            ),
-        );
-    }
-    if let Some(left) = left_unticked(sum.unticked) {
-        widgets::muted(ui, left);
-    }
-    let sent = match speed(sum.bytes, elapsed) {
-        Some(rate) => format!("{} sent at {rate}.", size(sum.bytes)),
-        None => format!("{} sent.", size(sum.bytes)),
-    };
-    widgets::small_muted(ui, sent);
-    for (head, failed) in transfer_failed::by_computer(&sum.failures, peer) {
-        ui.add_space(8.0);
-        ui.label(RichText::new(&head).color(pal.removed));
-        super::scroll::text(
-            ui,
-            &head,
-            head.trim_end_matches(':'),
-            egui::ScrollArea::vertical().max_height(160.0),
-            |ui| {
-                for f in failed {
-                    ui.label(widgets::mono(&f.rel).color(pal.ink));
-                    widgets::small_muted(ui, &f.why);
-                }
-            },
-        );
-    }
 }
 
 pub(super) fn cancel_row(ui: &mut Ui, label: &str) -> bool {

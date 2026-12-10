@@ -4,7 +4,9 @@
 
 use super::preview::Tick;
 use super::preview_keys::{At, Press};
+use super::said;
 use super::theme::{CONTROL_RADIUS, Palette};
+use super::tips::Tips as _;
 use super::{focus, tick_mark};
 use egui::style::ScrollAnimation;
 use egui::text::LayoutJob;
@@ -95,7 +97,8 @@ impl Row<'_> {
 pub(super) fn row(ui: &mut Ui, mut r: Row<'_>, id: Id, at: At) -> Option<Click> {
     let job = std::mem::take(&mut r.job);
     if !r.acts() {
-        ui.label(job);
+        // The dot before a path is drawn as text; the line is its path.
+        said::label(&ui.label(job), r.text);
         return None;
     }
     let width = ui.available_width();
@@ -111,7 +114,9 @@ pub(super) fn row(ui: &mut Ui, mut r: Row<'_>, id: Id, at: At) -> Option<Click> 
     let text = ui
         .allocate_ui(vec2((width - IGNORE_ROOM).max(0.0), 0.0), |ui| {
             if room == 0.0 {
-                return ui.label(job);
+                let line = ui.label(job);
+                said::label(&line, r.text);
+                return line;
             }
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
@@ -221,7 +226,7 @@ fn tick_box(
         ui.interact(hit, id, Sense::hover())
     };
     r.widget_info(|| WidgetInfo::selected(Role::CheckBox, enabled, tick == Tick::On, name()));
-    let r = r.on_hover_text(match tick {
+    let r = r.tip(match tick {
         Tick::On => "Untick to leave it as it is this time.",
         Tick::Off => "Tick to include it.",
         Tick::Under => "The folder it is in is unticked.",

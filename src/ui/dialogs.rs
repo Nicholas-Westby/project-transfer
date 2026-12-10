@@ -96,7 +96,7 @@ pub fn sheet_title_unasked(ui: &mut Ui, title: &str) {
     let text = RichText::new(title).heading();
     let label = egui::Label::new(text).sense(egui::Sense::focusable_noninteractive());
     let r = ui.add(label);
-    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Heading, true, title));
+    super::said::heading(ui, &r, title, 1);
     sheets::named_by(ui.ctx(), r.id);
     ui.add_space(8.0);
 }

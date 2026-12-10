@@ -78,7 +78,7 @@ fn the_editor_lists_the_inputs_as_they_are_typed() {
 fn running_a_command_asks_for_its_inputs_and_sends_them() {
     let (fake, c) = with_release(RELEASE, true);
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("▶ Release").click();
+    h.get_by_label("Run Release").click();
     h.run();
     assert!(fake.actions().is_empty());
     assert!(
@@ -108,7 +108,7 @@ fn running_a_command_asks_for_its_inputs_and_sends_them() {
 fn a_new_command_with_inputs_is_checked_and_filled_in_one_sheet() {
     let (fake, c) = with_release(RELEASE, false);
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("▶ Release").click();
+    h.get_by_label("Run Release").click();
     h.run();
     h.get_by_label("Run Release?");
     h.get_by_label_contains("Check that you trust it");
@@ -126,7 +126,7 @@ fn a_new_command_with_inputs_is_checked_and_filled_in_one_sheet() {
 fn a_trusted_command_without_inputs_runs_at_once() {
     let (fake, c) = with_release("./release.sh", true);
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("▶ Release").click();
+    h.get_by_label("Run Release").click();
     h.run();
     let p = fake.snapshot().projects[0].id;
     assert_eq!(
@@ -139,7 +139,7 @@ fn a_trusted_command_without_inputs_runs_at_once() {
 fn cancelling_the_run_sheet_sends_nothing() {
     let (fake, _) = with_release(RELEASE, true);
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("▶ Release").click();
+    h.get_by_label("Run Release").click();
     h.run();
     type_into(&mut h, "Release notes", "Not yet");
     click_last_button(&mut h, "Cancel");
@@ -151,7 +151,7 @@ fn cancelling_the_run_sheet_sends_nothing() {
 fn a_change_while_the_sheet_is_open_is_pointed_out_and_the_typing_goes_on() {
     let (fake, c) = with_release(RELEASE, true);
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("▶ Release").click();
+    h.get_by_label("Run Release").click();
     h.run();
     type_into(&mut h, "Release notes", "Fixes");
     // Another computer's edit arrives while the sheet is open.

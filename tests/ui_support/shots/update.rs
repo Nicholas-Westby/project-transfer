@@ -1,7 +1,7 @@
 //! Updating: the top bar's button, the question before an update, and the
 //! Updates part of Settings in each state.
 
-use super::{FakeBackend, FixedPicker, shot};
+use super::{FakeBackend, shot};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::{UpdateState, UpdateStep};
@@ -105,9 +105,7 @@ fn smallest(dir: &Path, name: &str, f: Arc<FakeBackend>, me: Option<&str>) {
     if let Some(me) = me {
         f.update(|s| s.me.name = me.into());
     }
-    let size = super::super::SMALLEST;
-    let mut h = super::super::build(f, Box::new(FixedPicker), size, 2.0, true);
+    let mut h = super::window(f, super::super::SMALLEST);
     h.run_ok();
-    let img = h.render().expect("render");
-    img.save(dir.join(format!("{name}.png"))).expect("save png");
+    super::finish(dir, name, &mut h);
 }

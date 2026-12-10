@@ -35,7 +35,7 @@ impl App {
                 widgets::muted(ui, "Theme");
                 ui.horizontal(|ui| {
                     for (choice, label) in THEMES {
-                        if ui.selectable_label(s.me.theme == choice, label).clicked()
+                        if super::marks::choice(ui, s.me.theme == choice, label).clicked()
                             && s.me.theme != choice
                         {
                             self.act(Action::SetTheme(choice));
@@ -47,7 +47,7 @@ impl App {
                 ui.horizontal(|ui| {
                     for percent in SIZES {
                         let on = s.me.text_size == TextSize(percent);
-                        if ui.selectable_label(on, format!("{percent}%")).clicked() && !on {
+                        if super::marks::choice(ui, on, format!("{percent}%")).clicked() && !on {
                             self.act(Action::SetTextSize(TextSize(percent)));
                         }
                     }
@@ -57,7 +57,7 @@ impl App {
                 ui.horizontal(|ui| {
                     for (width, label) in widths {
                         let on = discriminant(&now) == discriminant(&width);
-                        if ui.selectable_label(on, label).clicked() && !on {
+                        if super::marks::choice(ui, on, label).clicked() && !on {
                             self.ask_width(width);
                         }
                     }

@@ -7,6 +7,7 @@
 
 use super::focus;
 use super::theme::{CONTROL_RADIUS, Palette};
+use super::tips::Tips as _;
 use egui::{
     Button, Color32, CornerRadius, Rect, Response, RichText, Role, TextStyle, Ui, Vec2, WidgetInfo,
 };
@@ -84,9 +85,11 @@ pub fn icon_button(ui: &mut Ui, icon: &str, label: &str) -> Response {
     let r = frameless_icon_if(
         ui,
         true,
-        Button::new(RichText::new(icon).size(17.0).color(pal.ink)),
+        // 24 points at least, so a finger or a shaky hand meets the one
+        // meant and not the one beside it.
+        Button::new(RichText::new(icon).size(17.0).color(pal.ink)).min_size(Vec2::splat(24.0)),
     )
-    .on_hover_text(label);
+    .tip(label);
     let label = label.to_string();
     r.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
     r

@@ -1,7 +1,7 @@
 //! Remote commands, on the computer that asks and the one that keeps
 //! them, and Help with the control API.
 
-use super::{FakeBackend, FixedPicker, shot};
+use super::{FakeBackend, shot};
 use crate::ui_support::SMALLEST;
 use crate::ui_support::remote::{DEPS, DESKTOP, LAPTOP, TOKEN, kept_for, offered, token_run};
 use egui_kittest::Harness;
@@ -24,13 +24,11 @@ type Window = Harness<'static, App>;
 
 /// `shot` in a window tall enough to show a project's commands.
 fn tall(dir: &Path, name: &str, fake: Arc<FakeBackend>, setup: impl FnOnce(&mut Window)) {
-    let size = [1100.0, 1040.0];
-    let mut h = crate::ui_support::build(fake, Box::new(FixedPicker), size, 2.0, true);
+    let mut h = super::window(fake, [1100.0, 1040.0]);
     h.run_ok();
     setup(&mut h);
     h.run_ok();
-    let img = h.render().expect("render");
-    img.save(dir.join(format!("{name}.png"))).expect("save png");
+    super::finish(dir, name, &mut h);
 }
 
 pub fn all(dir: &Path) {
@@ -51,18 +49,17 @@ pub fn all(dir: &Path) {
         h.get_by_label("2 remote commands").click_accesskit();
     });
     shot(dir, "40d-remote-run-inputs", asking(WITH_INPUT), |h| {
-        h.get_by_label("▶ API token").click_accesskit();
+        h.get_by_label("Run API token").click_accesskit();
     });
     let off = asking(WITH_INPUT);
     off.update(|s| s.peers[0].online = false);
     tall(dir, "40e-remote-offline", off.clone(), |h| {
-        h.get_by_label("▶ API token").hover();
+        h.get_by_label("Run API token").hover();
     });
     // The bar at its most crowded: the smallest window, a long status.
-    let mut h = crate::ui_support::build(off, Box::new(FixedPicker), SMALLEST, 2.0, true);
+    let mut h = super::window(off, SMALLEST);
     h.run_ok();
-    let img = h.render().expect("render");
-    img.save(dir.join("40f-remote-smallest.png")).expect("save");
+    super::finish(dir, "40f-remote-smallest", &mut h);
     tall(dir, "40g-remote-badge-hover", asking("./token.sh"), |h| {
         h.get_by_label("Runs on Desktop Swift Heron").hover();
     });
@@ -80,7 +77,7 @@ pub fn all(dir: &Path) {
         f
     };
     shot(dir, "41-remote-runs-editor", host(), |h| {
-        h.get_all_by_label("Edit").nth(1).unwrap().click_accesskit();
+        h.get_by_label("Edit Fetch dependencies").click_accesskit();
     });
     shot(dir, "41b-remote-runs-add", FakeBackend::seeded(), |h| {
         h.get_by_label("Add command").click_accesskit();
@@ -113,7 +110,7 @@ pub fn all(dir: &Path) {
         s.peers[0].peer.allows.may_push_to_me = false;
     });
     tall(dir, "41e-remote-runs-one-may-push", mixed.clone(), |h| {
-        h.get_all_by_label("Edit").nth(1).unwrap().click_accesskit();
+        h.get_by_label("Edit Fetch dependencies").click_accesskit();
     });
     tall(dir, "41f-computers-push-caution", mixed, |h| {
         crate::ui_support::open_computers(h);
@@ -128,10 +125,10 @@ pub fn all(dir: &Path) {
         h.get_by_label("Stays on this computer").hover();
     });
     tall(dir, "41h-kept-for-nobody-editor", nobody(), |h| {
-        h.get_all_by_label("Edit").nth(1).unwrap().click_accesskit();
+        h.get_by_label("Edit Fetch dependencies").click_accesskit();
     });
     tall(dir, "41i-let-it-travel", nobody(), |h| {
-        h.get_all_by_label("Edit").nth(1).unwrap().click_accesskit();
+        h.get_by_label("Edit Fetch dependencies").click_accesskit();
         h.run_ok();
         h.get_by_label("Keep it on this computer").click_accesskit();
     });

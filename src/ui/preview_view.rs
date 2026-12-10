@@ -4,6 +4,7 @@ use super::ignore_sheet::Draft;
 use super::preview::{Groups, group, skipped, warnings};
 use super::preview_keys::{self, KEYS};
 use super::preview_line::{List, lines, path_line};
+use super::said;
 use super::theme::Palette;
 use super::widgets::{self, plural};
 use super::{focus, rows};
@@ -58,8 +59,9 @@ pub enum Lists<'a> {
     /// One transfer's preview: a line opens its file or ignores it, and
     /// its box ticks or unticks it.
     Preview,
-    /// What a new pattern would leave out: every list open, nothing to pick.
-    Matches,
+    /// What a new pattern would leave out: every list open, nothing to pick;
+    /// of the project named, when it is one of several.
+    Matches(Option<&'a str>),
     /// A project in a batch's preview, by name: as `Preview`, with each
     /// list cut short, as many show at once.
     Batch(&'a str),
@@ -123,7 +125,7 @@ pub(super) fn hint(ui: &mut Ui, clicks: &str) {
 pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Picked> {
     let pal = Palette::of(ui.ctx());
     let (c, all) = (p.counts(), p.counts_all_ticked());
-    let (preview, matches) = (what == Lists::Preview, what == Lists::Matches);
+    let (preview, matches) = (what == Lists::Preview, matches!(what, Lists::Matches(_)));
     let shown = if preview { usize::MAX } else { SHOWN_AT_MOST };
     let mut picked = None;
     let unticked_of = [
@@ -154,7 +156,14 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Pi
             0 => format!("{title} ({})", plural(files, "file", "files")),
             n => format!("{title} ({}, {n} unticked)", plural(files, "file", "files")),
         };
-        list(ui, title, header, open, |ui| {
+        // A batch has a list of each kind for every project.
+        let called = match what {
+            Lists::Batch(project) | Lists::Matches(Some(project)) => {
+                format!("{header} in {project}")
+            }
+            _ => header.clone(),
+        };
+        let r = list(ui, title, header, open, |ui| {
             let list = List {
                 title,
                 items,
@@ -166,6 +175,8 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Pi
                 picked = Some(pick);
             }
         });
+        ui.ctx()
+            .accesskit_node_builder(r.header_response.id, |n| n.set_label(called));
     }
     let skipped = skipped(p);
     if !matches && !skipped.is_empty() {
@@ -175,7 +186,8 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Pi
         );
         list(ui, "Skipped", header, true, |ui| {
             for s in &skipped {
-                ui.label(path_line(s, pal.changed, pal.ink));
+                let r = ui.label(path_line(s, pal.changed, pal.ink));
+                said::label(&r, s);
             }
         });
     }
@@ -212,12 +224,18 @@ pub(super) fn count(ui: &mut Ui, n: u64, what: &str, color: Color32) {
 
 /// One collapsible list, which keeps its state by `title`; its header
 /// counts files, as the counts row does.
-fn list(ui: &mut Ui, title: &str, header: String, open: bool, add: impl FnOnce(&mut Ui)) {
+fn list(
+    ui: &mut Ui,
+    title: &str,
+    header: String,
+    open: bool,
+    add: impl FnOnce(&mut Ui),
+) -> egui::CollapsingResponse<()> {
     let pal = Palette::of(ui.ctx());
     let header = CollapsingHeader::new(RichText::new(header).color(pal.ink))
         .id_salt(title)
         .default_open(open);
-    focus::collapsing(ui, header, add);
+    focus::collapsing(ui, header, add)
 }
 
 /// Body text with `backticked` names set in mono, as the core writes them.
@@ -253,7 +271,8 @@ pub fn folder_lines(ui: &mut Ui, p: &Preview) {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(&f.name).strong().color(pal.ink));
             ui.label(widgets::mono(&f.source_path).color(pal.muted()));
-            ui.label(RichText::new("→").color(pal.muted()));
+            let to = ui.label(RichText::new("→").color(pal.muted()));
+            said::label(&to, "to");
             ui.label(widgets::mono(&f.dest_path).color(pal.muted()));
         });
         if f.dest_will_be_created {

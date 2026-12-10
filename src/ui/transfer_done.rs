@@ -1,0 +1,55 @@
+//! What a transfer that finished did: how much it moved, how fast, what it
+//! removed or left, and the files it could not write.
+
+use super::theme::Palette;
+use super::transfer_failed;
+use super::widgets::{self, plural};
+use crate::core::left_unticked;
+use crate::model::Direction;
+use crate::transfer::Summary;
+use crate::units::{size, speed, took};
+use egui::{RichText, Ui};
+use std::time::Duration;
+
+pub(super) fn finished(ui: &mut Ui, sum: &Summary, dir: Direction, peer: &str) {
+    let pal = Palette::of(ui.ctx());
+    let verb = match dir {
+        Direction::Push => format!("Pushed {} to {peer}", plural(sum.files, "file", "files")),
+        Direction::Pull => format!("Pulled {} from {peer}", plural(sum.files, "file", "files")),
+    };
+    let elapsed = Duration::from_millis(sum.took_ms);
+    ui.label(RichText::new(format!("{verb} in {}.", took(elapsed))).color(pal.ink));
+    if sum.removed > 0 {
+        widgets::muted(
+            ui,
+            format!(
+                "Removed {}.",
+                plural(sum.removed, "file or folder", "files or folders")
+            ),
+        );
+    }
+    if let Some(left) = left_unticked(sum.unticked) {
+        widgets::muted(ui, left);
+    }
+    let sent = match speed(sum.bytes, elapsed) {
+        Some(rate) => format!("{} sent at {rate}.", size(sum.bytes)),
+        None => format!("{} sent.", size(sum.bytes)),
+    };
+    widgets::small_muted(ui, sent);
+    for (head, failed) in transfer_failed::by_computer(&sum.failures, peer) {
+        ui.add_space(8.0);
+        ui.label(RichText::new(&head).color(pal.removed));
+        super::scroll::text(
+            ui,
+            &head,
+            head.trim_end_matches(':'),
+            egui::ScrollArea::vertical().max_height(160.0),
+            |ui| {
+                for f in failed {
+                    ui.label(widgets::mono(&f.rel).color(pal.ink));
+                    widgets::small_muted(ui, &f.why);
+                }
+            },
+        );
+    }
+}

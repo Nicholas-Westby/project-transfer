@@ -240,7 +240,8 @@ fn leaves_out(ui: &mut Ui, hits: &[Hit], these: &str) {
                 }
                 // Every project's lists have the same titles.
                 ui.push_id(i, |ui| {
-                    preview_view::lists(ui, &h.effect.preview, &h.lines, Lists::Matches)
+                    let what = Lists::Matches(h.name.as_deref());
+                    preview_view::lists(ui, &h.effect.preview, &h.lines, what)
                 });
             }
         }

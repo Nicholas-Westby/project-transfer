@@ -3,6 +3,7 @@
 
 use super::ignoring::without_folder_name;
 use super::preview_view::ticks;
+use super::said;
 use super::theme::Palette;
 use super::{links, widgets};
 use crate::ignore_rules::{check, trim};
@@ -61,7 +62,8 @@ pub(super) fn pattern_list(
         ui.horizontal(|ui| {
             ui.label(widgets::mono(pat).color(pal.ink));
             links::room(ui);
-            if widgets::quiet(ui, "Remove", Some(pal.removed)).clicked() {
+            let r = widgets::quiet(ui, "Remove", Some(pal.removed));
+            if said::named(r, &format!("Remove {pat}")).clicked() {
                 remove = Some(i);
             }
         });

@@ -51,7 +51,8 @@ pub fn all(dir: &Path) {
     let f = FakeBackend::seeded();
     f.update(|s| s.transfer = TransferState::Batch(push_batch(s)));
     shot(dir, "32b-preview-push-folded", f, |h| {
-        h.get_by_label("Changes").click_accesskit();
+        let changes = h.get_all_by_label_contains("Changes in ").next();
+        changes.unwrap().click_accesskit();
     });
     let f = FakeBackend::seeded();
     f.update(|s| s.transfer = TransferState::Batch(sync_batch(s)));

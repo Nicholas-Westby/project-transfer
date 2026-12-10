@@ -2,7 +2,9 @@
 //! is on offer, the Updates part of Settings, and the question before an
 //! update starts. The work itself is the core's (`core::update`).
 
+use super::said;
 use super::theme::Palette;
+use super::tips::Tips as _;
 use super::widgets::{self, ago};
 use super::{App, Confirm, dialogs};
 use crate::core::{Action, RunStatus, UiState, UpdateState, UpdateStep};
@@ -33,7 +35,7 @@ impl App {
                     return false;
                 };
                 let tip = format!("Version {v} is available. This computer has {ME}.");
-                let r = widgets::filled(ui, true, label, pal.route, false).on_hover_text(tip);
+                let r = widgets::filled(ui, true, label, pal.route, false).tip(tip);
                 if r.clicked() {
                     self.view.confirm = Some(Confirm::Update(v.clone()));
                 }
@@ -41,11 +43,10 @@ impl App {
             UpdateState::Updating { version, step, .. } => {
                 let text = format!("Updating to v{version}…");
                 ui.add(Spinner::new().size(SPINNER))
-                    .on_hover_text(progress(version, *step));
+                    .tip(progress(version, *step));
                 // The spinner alone says it when the words don't fit.
                 if small_width(ui, &text) + ui.spacing().item_spacing.x + SPINNER <= room {
-                    widgets::small_muted_from_right(ui, text)
-                        .on_hover_text(progress(version, *step));
+                    widgets::small_muted_from_right(ui, text).tip(progress(version, *step));
                 }
             }
             UpdateState::Installed(v) => {
@@ -53,7 +54,7 @@ impl App {
                 if small_width(ui, &text) > room {
                     return false;
                 }
-                widgets::small_muted_from_right(ui, text).on_hover_text(installed(v));
+                widgets::small_muted_from_right(ui, text).tip(installed(v));
             }
             _ => {}
         }
@@ -106,7 +107,7 @@ impl App {
                     self.act(Action::CheckForUpdate);
                 }
                 if checking {
-                    ui.add(Spinner::new().size(12.0));
+                    said::spinner(ui, 12.0, "Checking for updates");
                 }
             });
         }

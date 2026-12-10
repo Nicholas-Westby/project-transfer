@@ -83,12 +83,10 @@ fn in_a_batch_the_lines_say_which_project_they_are_in_and_the_keys_work() {
     let mut h = ui_harness(fake.clone());
     // seed-catalog removes nothing, so its lists start folded away, and
     // further down than the sheet shows.
-    h.get_all_by_label("Changes")
-        .last()
-        .unwrap()
-        .click_accesskit();
+    h.get_by_label("Changes in seed-catalog").click_accesskit();
     h.run();
-    h.get_by_label("Added (3 files)").click_accesskit();
+    h.get_by_label("Added (3 files) in seed-catalog")
+        .click_accesskit();
     h.run();
     h.get_by_role_and_label(Role::CheckBox, "README.md, in seed-catalog");
     let newer = "README.md (newer on Desktop Swift Heron), in app of garden-planner";

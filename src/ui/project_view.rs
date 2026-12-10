@@ -3,7 +3,9 @@
 //! is theirs instead (`batch_panel`).
 
 use super::command_fields::named;
+use super::said;
 use super::theme::{Palette, SHEET_RADIUS, title_style};
+use super::tips::Tips as _;
 use super::widgets::{self, ago, plural};
 use super::{App, Confirm, changes, peer_name, rows};
 use crate::core::{Action, UiState};
@@ -143,7 +145,8 @@ impl App {
                             .sense(Sense::click()),
                         )
                         .on_hover_cursor(egui::CursorIcon::Text)
-                        .on_hover_text("Click to rename");
+                        .tip("Click to rename");
+                    let r = said::named(r, &format!("{}, rename project", p.name));
                     if r.clicked() {
                         self.view.rename_project = Some((p.id, p.name.clone()));
                     }

@@ -1,6 +1,7 @@
 //! Changing where the other computer keeps one of this project's folders.
 //! It only records the place there; the next push copies the files.
 
+use super::tips::Tips as _;
 use super::{App, Sheet, dialogs, widgets};
 use crate::core::{Action, UiState};
 use crate::model::{Folder, FolderId, Project, ProjectId};
@@ -86,7 +87,7 @@ impl App {
                 why.is_none(),
                 egui::Button::new(format!("Change folder on {name}…")),
             )
-            .on_disabled_hover_text(why.unwrap_or_default());
+            .off(why.unwrap_or_default());
         if r.clicked()
             && let Some(rf) = there
         {

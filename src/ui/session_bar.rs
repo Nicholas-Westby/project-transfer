@@ -3,15 +3,13 @@
 //! place the window uses Route as a fill.
 
 use super::command_fields::named;
+use super::said;
 use super::theme::{Palette, semibold};
-use super::widgets::{self, ago, dot, this_computer};
-use super::{App, Sheet, help, links, menu, remote_rows, rows, settings, update};
+use super::tips::Tips as _;
+use super::widgets::{self, ago, this_computer};
+use super::{App, Sheet, help, rows, settings, update};
 use crate::core::{Action, PeerView, UiState};
-use crate::transfer::projects::now_ms;
-use egui::{
-    Atom, Button, FontId, Frame, Id, IdSalt, Key, Margin, NumExt as _, Panel, RichText, Role,
-    Sense, TextEdit, Ui, Vec2, WidgetInfo,
-};
+use egui::{FontId, Frame, Id, Key, Margin, NumExt as _, Panel, RichText, Sense, TextEdit, Ui};
 
 /// "Online", "Offline, last seen 3 min ago" and so on.
 pub fn peer_status(p: &PeerView, now: i64) -> String {
@@ -25,11 +23,6 @@ pub fn peer_status(p: &PeerView, now: i64) -> String {
 }
 
 const VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"));
-/// The square a status dot takes, as `widgets::dot` draws it.
-const DOT: f32 = 10.0;
-/// How wide `widgets::chevron` draws, and how far it sits from the name.
-const CHEVRON: f32 = 7.0;
-const CHEVRON_GAP: f32 = 7.0;
 /// What the version, Settings and Help at the bar's right end go by.
 const TAIL: &str = "bar tail";
 /// What the widths of the bar's two parts go by.
@@ -114,8 +107,15 @@ impl App {
             // Counts up with every commit, so a screenshot says which
             // build is running.
             let version = widgets::small_muted_from_right(ui, VERSION)
-                .on_hover_text("The version of Project Transfer on this computer.");
-            let cog = widgets::icon_button(ui, "⚙", "Settings");
+                .tip("The version of Project Transfer on this computer.");
+            // When the update's button gives way, a dot on the cog says
+            // there is one, and so does its name.
+            let called = if fits {
+                "Settings"
+            } else {
+                "Settings, update available"
+            };
+            let cog = widgets::icon_button(ui, "⚙", called);
             if cog.clicked() {
                 self.view.sheet = Sheet::Settings(settings::Draft::from(&s.me));
             }
@@ -174,93 +174,13 @@ impl App {
                     .sense(Sense::click()),
             )
             .on_hover_cursor(egui::CursorIcon::Text)
-            .on_hover_text("Click to rename this computer");
+            .tip("Click to rename this computer");
+        // A button to the keyboard and a screen reader, which a label is not.
+        let r = said::named(r, &format!("{}, rename this computer", s.me.name));
         if r.clicked() {
             self.view.rename_me = Some(s.me.name.clone());
         }
         widgets::muted(ui, format!("({})", this_computer()));
-    }
-
-    fn peer_picker(&mut self, ui: &mut Ui, s: &UiState) {
-        let pal = Palette::of(ui.ctx());
-        let selected = s.selected_peer.and_then(|id| s.peer(id));
-        let (dot_color, label) = match selected {
-            Some(p) if p.online => (pal.added, p.peer.name.clone()),
-            Some(p) => (pal.muted(), p.peer.name.clone()),
-            None if s.peers.is_empty() => (pal.muted(), "Pair a computer".to_string()),
-            None => (pal.muted(), "Choose a computer".to_string()),
-        };
-        let text = RichText::new(label)
-            .font(FontId::new(15.0, semibold()))
-            .color(pal.ink);
-        // The dot and the chevron are drawn inside the button, so its
-        // highlight and its click take in the whole control. The name keeps
-        // the place a dot beside it gave it.
-        let spacing = ui.spacing();
-        let dot_room = Vec2::new(DOT + spacing.item_spacing.x - spacing.icon_spacing, DOT);
-        let chevron_room = Vec2::new(CHEVRON_GAP - spacing.icon_spacing + CHEVRON, CHEVRON);
-        let atoms = (
-            Atom::custom(IdSalt::new("peer dot"), dot_room),
-            text,
-            Atom::custom(IdSalt::new("peer chevron"), chevron_room),
-        );
-        let button = widgets::frameless(ui, Button::new(atoms));
-        let (rect, mid) = (button.rect, button.rect.center().y);
-        let dot_at = egui::pos2(rect.left() + DOT / 2.0, mid);
-        ui.painter()
-            .circle_filled(dot_at, DOT / 2.0 - 1.0, dot_color);
-        let chevron_at = egui::pos2(rect.right() - CHEVRON / 2.0, mid);
-        widgets::chevron(ui, chevron_at, true, pal.muted());
-        button.widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, "Choose a computer"));
-        let now = now_ms();
-        let status = match selected {
-            Some(p) => peer_status(p, now),
-            None if s.peers.is_empty() => "Not paired yet".into(),
-            None => "No computer selected".into(),
-        };
-        links::room(ui);
-        widgets::muted(ui, status);
-
-        menu::under(&button, "Choose a computer")
-            .width(300.0)
-            .show(|ui| {
-                ui.set_min_width(280.0);
-                if s.peers.is_empty() {
-                    menu::note(ui, "No paired computers yet.");
-                }
-                for p in &s.peers {
-                    let is_selected = Some(p.peer.id) == s.selected_peer;
-                    let r = ui
-                        .horizontal(|ui| {
-                            dot(ui, if p.online { pal.added } else { pal.muted() });
-                            let text = RichText::new(&p.peer.name).color(pal.ink);
-                            let r = ui.add(Button::selectable(is_selected, text));
-                            widgets::small_muted(ui, peer_status(p, now));
-                            r
-                        })
-                        .inner;
-                    if r.clicked() && !is_selected {
-                        // A computer chosen by hand replaces a Dock pick still
-                        // waiting for another.
-                        self.view.dock_pending = None;
-                        self.act(Action::SelectPeer(p.peer.id));
-                    }
-                }
-                ui.separator();
-                // Here too: the bar's own link gives way when it is crowded.
-                if let Some((peer, _)) = remote_rows::offered(s) {
-                    let item = format!("Remote commands on {}…", peer.peer.name);
-                    if ui.button(item).clicked() {
-                        self.view.sheet = Sheet::RemoteCommands;
-                    }
-                }
-                if ui.button("Pair another computer…").clicked() {
-                    self.view.sheet = Sheet::Computers;
-                }
-                if !s.peers.is_empty() && ui.button("Manage paired computers…").clicked() {
-                    self.view.sheet = Sheet::Computers;
-                }
-            });
     }
 }
 
