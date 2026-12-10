@@ -502,6 +502,7 @@ arising
 arithmetic
 arm64
 around
+arrange
 array
 arrive
 arrived

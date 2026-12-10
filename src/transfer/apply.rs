@@ -3,13 +3,12 @@
 use super::case::match_case;
 use super::part_gone::mark;
 use super::paths::{invalid, safe_join};
+use super::written::Written;
 use crate::ignore_rules::TEMP_SUFFIX;
 use crate::manifest::is_exec;
-use std::collections::HashSet;
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard};
 use tracing::info;
 
 /// Keeps "<name>.<rand>.pt-tmp" under the usual 255-byte name limit.
@@ -77,46 +76,10 @@ fn temp_beside(dest: &Path) -> PathBuf {
     dest.with_file_name(format!("{}.{rand}{TEMP_SUFFIX}", &name[..cut]))
 }
 
-/// What the disk calls a file or folder, whatever spelling reached it.
-#[cfg(unix)]
-fn identity(m: &std::fs::Metadata) -> Option<(u64, u64)> {
-    use std::os::unix::fs::MetadataExt;
-    Some((m.dev(), m.ino()))
-}
-
-/// Windows tells spellings apart except by case, and the preview already
-/// keeps back removals that differ only by case.
-#[cfg(not(unix))]
-fn identity(_: &std::fs::Metadata) -> Option<(u64, u64)> {
-    None
-}
-
-/// Looks at the entry itself and never at what a link points to, since a
-/// removal takes the link away, not its target.
-fn identity_at(path: &Path) -> Option<(u64, u64)> {
-    identity(&std::fs::symlink_metadata(path).ok()?)
-}
-
-type Written = Arc<Mutex<HashSet<(u64, u64)>>>;
-
-/// A lock poisoned by a panic elsewhere must not stop a removal.
-fn lock(written: &Written) -> MutexGuard<'_, HashSet<(u64, u64)>> {
-    written.lock().unwrap_or_else(|p| p.into_inner())
-}
-
-/// Notes what is at `path` as written, once it is in place.
-fn note(written: &Written, path: &Path) {
-    if let Some(id) = identity_at(path) {
-        lock(written).insert(id);
-    }
-}
-
 pub struct Applier {
     root: PathBuf,
-    /// Files and folders this transfer wrote or made, by what the disk calls
-    /// them. Another spelling of a name (case, or composed against decomposed
-    /// letters on a Mac) can reach the same file, and removing that spelling
-    /// must not delete what was just written.
+    /// Files and folders this transfer wrote or made, which no removal of
+    /// another spelling of their names may delete.
     written: Written,
 }
 
@@ -160,21 +123,41 @@ impl Applier {
     }
 
     pub fn make_dir(&self, rel: &str) -> io::Result<()> {
+        self.make_dir_by(rel, |path| std::fs::create_dir_all(path))
+    }
+
+    /// `make_dir`, with the step that makes the folder given, so that a
+    /// test can have it fail as a full disk would.
+    fn make_dir_by(&self, rel: &str, make: impl FnOnce(&Path) -> io::Result<()>) -> io::Result<()> {
         let path = safe_join(&self.root, rel)?;
-        match std::fs::symlink_metadata(&path) {
+        let aside = match std::fs::symlink_metadata(&path) {
             Ok(m) if m.is_dir() => {
                 match_case(&path);
-                note(&self.written, &path);
+                self.written.note(&path);
                 return Ok(());
             }
+            // A file or link of that name moves aside and goes once the
+            // folder is there, so one that can't be made costs nothing.
             Ok(_) => {
-                make_writable(&path);
-                std::fs::remove_file(&path)?
+                let aside = temp_beside(&path);
+                std::fs::rename(&path, &aside)?;
+                Some(aside)
             }
-            Err(_) => {}
+            Err(_) => None,
+        };
+        match (make(&path), aside) {
+            (Ok(()), Some(aside)) => {
+                make_writable(&aside);
+                // Left behind, it is a temp file the next transfer clears.
+                let _ = std::fs::remove_file(&aside);
+            }
+            (Err(e), Some(aside)) => {
+                let _ = std::fs::rename(&aside, &path);
+                return Err(e);
+            }
+            (made, None) => made?,
         }
-        std::fs::create_dir_all(&path)?;
-        note(&self.written, &path);
+        self.written.note(&path);
         Ok(())
     }
 
@@ -185,20 +168,22 @@ impl Applier {
             if let Some(parent) = path.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            let was_dir = std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir());
-            if was_dir {
-                std::fs::remove_dir_all(&path).map_err(mark)?;
-            }
-            // Made aside and renamed in, so the old entry stays until the new one exists.
+            // Made aside and renamed in, so the old entry stays until the
+            // new one exists: a link that can't be made costs nothing.
             let tmp = temp_beside(&path);
-            let made = std::os::unix::fs::symlink(target, &tmp).and_then(|()| {
-                std::fs::rename(&tmp, &path).inspect_err(|_| {
-                    let _ = std::fs::remove_file(&tmp);
-                })
-            });
-            // With the folder gone, a failure leaves neither it nor the link.
-            made.map_err(|e| if was_dir { mark(e) } else { e })?;
-            note(&self.written, &path);
+            std::os::unix::fs::symlink(target, &tmp)?;
+            let placed = match std::fs::symlink_metadata(&path) {
+                // With the folder gone, a failure leaves neither it nor
+                // the link.
+                Ok(m) if m.is_dir() => std::fs::remove_dir_all(&path)
+                    .and_then(|()| std::fs::rename(&tmp, &path))
+                    .map_err(mark),
+                _ => std::fs::rename(&tmp, &path),
+            };
+            placed.inspect_err(|_| {
+                let _ = std::fs::remove_file(&tmp);
+            })?;
+            self.written.note(&path);
             Ok(())
         }
         #[cfg(not(unix))]
@@ -226,7 +211,7 @@ impl Applier {
     pub fn remove(&self, rel: &str, is_dir: bool) -> io::Result<()> {
         let _ = is_dir;
         let path = safe_join(&self.root, rel)?;
-        if identity_at(&path).is_some_and(|id| lock(&self.written).contains(&id)) {
+        if self.written.holds(&path) {
             info!(
                 "kept {rel:?} in {}: this transfer just wrote it under another spelling",
                 self.root.display()
@@ -268,7 +253,7 @@ impl PendingFile {
         // With the folder gone, a failure leaves neither it nor the file.
         std::fs::rename(&self.tmp, &self.dest).map_err(|e| if was_dir { mark(e) } else { e })?;
         match_case(&self.dest);
-        note(&self.written, &self.dest);
+        self.written.note(&self.dest);
         Ok(())
     }
 }
@@ -304,6 +289,9 @@ impl Drop for PendingFile {
     }
 }
 
+#[cfg(test)]
+#[path = "apply_kept_tests.rs"]
+mod kept_tests;
 #[cfg(test)]
 #[path = "apply_part_tests.rs"]
 mod part_tests;

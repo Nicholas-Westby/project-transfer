@@ -30,6 +30,7 @@ pub mod sync_count;
 mod theirs;
 mod unattended;
 mod unholdable;
+mod written;
 
 pub use apply::{Applier, PendingFile};
 pub use batch::BatchRequest;

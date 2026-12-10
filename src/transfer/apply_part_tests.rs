@@ -50,8 +50,9 @@ fn a_failure_while_a_folder_goes_says_some_of_it_may_be_gone() {
     assert_eq!(names(t.path()), left, "nothing written aside stays");
 }
 
-/// Writing the file aside comes first, so a folder is whole when that
-/// fails, here for a folder nothing can be made in.
+/// Writing the file aside, or making the link aside, comes first, so a
+/// folder is whole when that fails, here for a folder nothing can be made
+/// in.
 #[test]
 fn a_failure_before_a_folder_begins_to_go_leaves_it_whole() {
     let t = tempfile::tempdir().unwrap();
@@ -59,9 +60,12 @@ fn a_failure_before_a_folder_begins_to_go_leaves_it_whole() {
     std::fs::create_dir(t.path().join("docs")).unwrap();
     std::fs::write(t.path().join("docs/a.md"), "a").unwrap();
     allow(t.path(), 0o555);
-    let err = a.begin_file("docs").err().unwrap();
+    let file = a.begin_file("docs").err().unwrap();
+    let link = a.make_symlink("docs", "elsewhere").unwrap_err();
     allow(t.path(), 0o755);
-    assert!(!part_gone(&err), "{err}");
+    for err in [file, link] {
+        assert!(!part_gone(&err), "{err}");
+    }
     assert_eq!(std::fs::read(t.path().join("docs/a.md")).unwrap(), b"a");
     assert_eq!(names(t.path()), ["docs"]);
 }
