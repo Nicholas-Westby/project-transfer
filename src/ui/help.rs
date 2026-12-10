@@ -2,7 +2,7 @@
 //! topic at a time. A new topic is a `Topic`, its title, and its body in
 //! `help_sheet`; the list of topics shows once there is more than one.
 
-use super::{App, Sheet, control_api, dialogs, settings};
+use super::{App, Sheet, control_api, dialogs, help_keys, settings};
 use crate::core::UiState;
 use egui::Ui;
 
@@ -11,15 +11,18 @@ pub enum Topic {
     /// How other programs on this computer run remote commands.
     #[default]
     ControlApi,
+    /// Using the window by keyboard, and its text size.
+    Keys,
 }
 
 impl Topic {
     /// Every topic, in the order Help lists them.
-    pub const ALL: &'static [Topic] = &[Topic::ControlApi];
+    pub const ALL: &'static [Topic] = &[Topic::ControlApi, Topic::Keys];
 
     pub fn title(self) -> &'static str {
         match self {
             Topic::ControlApi => "Control API",
+            Topic::Keys => "Keyboard and text size",
         }
     }
 }
@@ -55,6 +58,10 @@ impl App {
             }
             let asked = dialogs::sheet_text(ui, "Help text", |ui| match d.topic {
                 Topic::ControlApi => control_api::help(ui, s, &mut d.copied),
+                Topic::Keys => {
+                    help_keys::help(ui);
+                    None
+                }
             });
             ui.add_space(12.0);
             let close = dialogs::right_row(ui, |ui| ui.button("Close").clicked()).inner;

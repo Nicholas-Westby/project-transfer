@@ -1,6 +1,2 @@
-+NodeId
-+ScrollAreaOutput
-+ScrollDown
-+ScrollUp
-+ScrollView
-+WidgetRect
++SetTextSize
++TextSize

@@ -27,6 +27,7 @@ mod file_view;
 mod focus;
 mod folders;
 pub mod help;
+mod help_keys;
 mod ignore_effect;
 mod ignore_sheet;
 mod ignoring;
@@ -67,6 +68,7 @@ mod session_bar;
 mod settings;
 mod shared_list;
 mod sheets;
+mod text_size;
 pub mod theme;
 mod tick_mark;
 mod transfer_bar;
@@ -166,6 +168,7 @@ impl App {
             ui.ctx().set_theme(theme::preference(s.me.theme));
             self.view.applied_theme = Some(s.me.theme);
         }
+        self.keep_text_size(ui.ctx(), &s);
         if matches!(s.transfer, TransferState::Idle) {
             // Cancelled: the project kept its id.
             self.view.follow = None;

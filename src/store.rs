@@ -69,6 +69,7 @@ impl Store {
             project_order: Vec::new(),
             watch: Default::default(),
             list_width: Default::default(),
+            text_size: Default::default(),
             control_api: Default::default(),
             input_types: Vec::new(),
         };

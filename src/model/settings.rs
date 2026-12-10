@@ -59,6 +59,42 @@ pub struct InstanceSettings {
     /// input can be held to (`input_types`).
     #[serde(default, deserialize_with = "each_that_reads")]
     pub input_types: Vec<CustomType>,
+    /// How large the window draws everything, as Settings or the zoom keys
+    /// left it.
+    #[serde(default, deserialize_with = "forgiving")]
+    pub text_size: TextSize,
+}
+
+/// How large the window draws everything, in percent of the size it was
+/// made for. Saved as a plain number, which a copy from before it passes
+/// over as it does any field it doesn't know.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(transparent)]
+pub struct TextSize(pub u16);
+
+impl Default for TextSize {
+    fn default() -> TextSize {
+        TextSize(100)
+    }
+}
+
+impl TextSize {
+    /// As far as egui zooms either way.
+    const LEAST: u16 = 20;
+    const MOST: u16 = 500;
+
+    /// The zoom factor it is.
+    pub fn factor(self) -> f32 {
+        f32::from(self.0.clamp(Self::LEAST, Self::MOST)) / 100.0
+    }
+
+    /// The size a zoom factor is, to the whole percent.
+    pub fn of(factor: f32) -> TextSize {
+        let percent = (factor * 100.0).round();
+        let least = f32::from(Self::LEAST);
+        // Within u16 once clamped.
+        TextSize(percent.clamp(least, f32::from(Self::MOST)) as u16)
+    }
 }
 
 /// The control API lets a program on this computer run the commands

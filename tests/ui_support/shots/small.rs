@@ -6,6 +6,7 @@ use super::super::sample_preview;
 use super::{FakeBackend, shot_at};
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::TransferState;
+use project_transfer::model::TextSize;
 use std::path::Path;
 
 const SIZES: [(&str, [f32; 2]); 3] = [
@@ -47,6 +48,10 @@ pub fn all(dir: &Path) {
         s.transfer = TransferState::Ready(p);
     });
     shot_at(dir, "63-preview-five-folders", f, super::SIZE, |_| {});
+    // The text size the settings keep: the usual window at 150 percent.
+    let f = FakeBackend::seeded();
+    f.update(|s| s.me.text_size = TextSize(150));
+    shot_at(dir, "66-main-text-150", f, super::SIZE, |_| {});
     let size = [550.0, 360.0];
     shot_at(dir, "64-help-550x360", FakeBackend::seeded(), size, |h| {
         h.get_by_label("Help").click_accesskit();

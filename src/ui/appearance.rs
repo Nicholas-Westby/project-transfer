@@ -1,9 +1,9 @@
-//! Settings' Appearance part: the theme and how wide the project list is.
-//! Both apply the moment they're picked, without Save.
+//! Settings' Appearance part: the theme, the text size and how wide the
+//! project list is. Each applies the moment it's picked, without Save.
 
 use super::{App, widgets};
 use crate::core::{Action, UiState};
-use crate::model::{ListWidth, ThemeChoice};
+use crate::model::{ListWidth, TextSize, ThemeChoice};
 use egui::{Grid, Ui};
 use std::mem::discriminant;
 
@@ -12,6 +12,9 @@ const THEMES: [(ThemeChoice, &str); 3] = [
     (ThemeChoice::Light, "Light"),
     (ThemeChoice::System, "Match system"),
 ];
+
+/// The text sizes offered, in percent. The zoom keys reach the others.
+const SIZES: [u16; 4] = [100, 125, 150, 200];
 
 impl App {
     pub(super) fn appearance(&mut self, ui: &mut Ui, s: &UiState) {
@@ -36,6 +39,16 @@ impl App {
                             && s.me.theme != choice
                         {
                             self.act(Action::SetTheme(choice));
+                        }
+                    }
+                });
+                ui.end_row();
+                widgets::muted(ui, "Text size");
+                ui.horizontal(|ui| {
+                    for percent in SIZES {
+                        let on = s.me.text_size == TextSize(percent);
+                        if ui.selectable_label(on, format!("{percent}%")).clicked() && !on {
+                            self.act(Action::SetTextSize(TextSize(percent)));
                         }
                     }
                 });

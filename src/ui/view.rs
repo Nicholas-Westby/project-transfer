@@ -91,6 +91,8 @@ pub struct View {
     /// The list's width last frame, where a list made resizable starts.
     pub(super) list_shown: f32,
     pub(super) applied_theme: Option<ThemeChoice>,
+    /// The text size the settings had and the window has, as last seen.
+    pub(super) text_size: Option<super::text_size::Sizes>,
     /// Where the top bar's right end began last frame: the version,
     /// Settings and Help. What the bar adds on the left stops short of it.
     pub(super) bar_end_from: f32,

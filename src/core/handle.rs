@@ -11,6 +11,7 @@ impl Core {
             Action::SetControlApi(on) => self.set_control_api(on).await,
             Action::SetProjectSort(sort) => self.set_project_sort(sort).await,
             Action::SetListWidth(width) => self.set_list_width(width).await,
+            Action::SetTextSize(size) => self.set_text_size(size).await,
             Action::SetProjectOrder(order) => self.set_project_order(order).await,
             Action::SetIgnores {
                 extra,

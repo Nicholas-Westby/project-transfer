@@ -173,4 +173,9 @@ pub fn all(dir: &Path) {
         h.run_ok();
         h.get_by_label("Open Settings").click_accesskit();
     });
+    shot(dir, "42f-help-keys", FakeBackend::seeded(), |h| {
+        h.get_by_label("Help").click_accesskit();
+        h.run_ok();
+        h.get_by_label("Keyboard and text size").click_accesskit();
+    });
 }

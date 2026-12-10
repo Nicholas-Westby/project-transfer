@@ -233,6 +233,7 @@
 42c-help-off
 42d-settings-control-api
 42e-settings-from-help
+42f-help-keys
 43-pull-add
 43b-pull-add-ticked
 43c-pull-add-has-it
@@ -271,6 +272,7 @@
 64u32
 65-add-command-550x360
 65e5
+66-main-text-150
 672c
 6f1c2a9e-5b7d-4c3a-9e21-0d4f8a7b6c55
 6f63
@@ -1686,6 +1688,7 @@ fa
 fa10
 face
 faces
+factor
 faded
 fail
 failed
@@ -5028,6 +5031,7 @@ zip
 zombie
 zoom
 zoomed
+zooms
 zsh
 zucchini
 zypper

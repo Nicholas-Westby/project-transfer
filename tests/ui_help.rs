@@ -48,7 +48,9 @@ fn help_has_the_control_api_instructions_to_copy_for_an_assistant() {
     let fake = FakeBackend::seeded();
     let mut h = ui_harness(fake.clone());
     open_help(&mut h);
-    h.get_by_label("Control API");
+    // Help opens on this topic, marked as the one shown.
+    let tab = h.get_by_role_and_label(Role::Button, "Control API");
+    assert_eq!(tab.accesskit_node().toggled(), Some(Toggled::True));
     h.get_by_label_contains("The control API is on at");
     let s = fake.snapshot();
     let ControlState::On { url, file } = &s.control else {

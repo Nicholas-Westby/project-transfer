@@ -13,7 +13,9 @@ pub type CommandId = uuid::Uuid;
 pub type SharedCommandId = uuid::Uuid;
 
 mod settings;
-pub use settings::{ControlApi, InstanceSettings, ListWidth, ProjectSort, ThemeChoice, Watch};
+pub use settings::{
+    ControlApi, InstanceSettings, ListWidth, ProjectSort, TextSize, ThemeChoice, Watch,
+};
 
 /// What a transfer button does: push, pull, or sync, which does one of the
 /// two.

@@ -83,6 +83,9 @@ fn a_pattern_starting_with_a_folder_name_can_be_fixed() {
     fake.update(|s| s.me.extra_ignores = vec!["app/src/tmp/".into()]);
     let mut h = open_settings(fake.clone());
     h.get_by_label_contains("Starts with the folder name app");
+    // Settings scrolls: bring the button into sight, as a person would.
+    h.get_by_label("Change to /src/tmp/").scroll_to_me();
+    h.run();
     h.get_by_label("Change to /src/tmp/").click();
     h.run();
     assert!(

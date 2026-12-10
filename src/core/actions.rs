@@ -5,7 +5,7 @@ use crate::discovery::Discovered;
 use crate::input_types::CustomType;
 use crate::model::{
     CommandId, FolderId, InstanceId, ListWidth, Permissions, ProjectId, ProjectSort,
-    SharedCommandId, ThemeChoice,
+    SharedCommandId, TextSize, ThemeChoice,
 };
 use crate::transfer::{BatchRequest, TransferRequest};
 use crate::viewer::FileAsk;
@@ -21,6 +21,8 @@ pub enum Action {
     /// How the project list is sorted.
     SetProjectSort(ProjectSort),
     SetListWidth(ListWidth),
+    /// The text size, from Settings or as the zoom keys left it.
+    SetTextSize(TextSize),
     /// The project list as dragged into a new order, which also sorts it
     /// that way.
     SetProjectOrder(Vec<ProjectId>),

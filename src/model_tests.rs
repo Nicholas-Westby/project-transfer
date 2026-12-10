@@ -113,3 +113,42 @@ fn settings_from_another_version_keep_the_list_small() {
         serde_json::json!({ "Resizable": 312.0 })
     );
 }
+
+#[test]
+fn the_text_size_reads_from_any_version_and_older_ones_read_it() {
+    let read = |v: serde_json::Value| -> InstanceSettings { serde_json::from_value(v).unwrap() };
+    let base = serde_json::json!({
+        "id": uuid::Uuid::nil(),
+        "name": "Desk",
+        "projects_folder": "/dev",
+    });
+    // From before text size: as made.
+    assert_eq!(read(base.clone()).text_size, TextSize(100));
+    let with = |size: serde_json::Value| {
+        let mut v = base.clone();
+        v["text_size"] = size;
+        v
+    };
+    assert_eq!(read(with(serde_json::json!(150))).text_size, TextSize(150));
+    // A value this version can't read is forgotten, not fatal.
+    assert_eq!(
+        read(with(serde_json::json!("huge"))).text_size,
+        TextSize(100)
+    );
+    // Saved as a plain number, which a copy from before this change passes
+    // over as it does any field it doesn't know.
+    let saved = serde_json::to_value(read(with(serde_json::json!(125)))).unwrap();
+    assert_eq!(saved["text_size"], serde_json::json!(125));
+    let mut later = with(serde_json::json!(125));
+    later["from_a_later_version"] = serde_json::json!({ "any": "thing" });
+    assert_eq!(read(later).text_size, TextSize(125));
+}
+
+#[test]
+fn a_zoom_factor_is_a_whole_percent_within_what_egui_zooms() {
+    assert_eq!(TextSize::of(1.1), TextSize(110));
+    assert_eq!(TextSize::of(1.2999), TextSize(130));
+    assert_eq!(TextSize::of(9.0), TextSize(500));
+    assert_eq!(TextSize(150).factor(), 1.5);
+    assert_eq!(TextSize(0).factor(), 0.2);
+}

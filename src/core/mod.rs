@@ -17,6 +17,7 @@ mod control_routes;
 mod details;
 mod found;
 mod handle;
+mod ignore_list;
 mod input_types;
 mod installing;
 mod library;

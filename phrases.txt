@@ -548,6 +548,7 @@ SetProjectsFolder
 SetProjectSort
 setTag
 setTarget
+SetTextSize
 SetTheme
 SetValue
 SetWatch
@@ -588,6 +589,7 @@ TestServer
 TextEdit
 TextFormat
 TextInput
+TextSize
 TextStyle
 TextWrapMode
 TextWrapping

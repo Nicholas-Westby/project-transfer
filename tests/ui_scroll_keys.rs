@@ -151,10 +151,15 @@ fn helps_text_takes_the_keyboard_and_the_keys_scroll_it() {
 }
 
 #[test]
-fn help_opens_with_the_keyboard_on_its_text_before_what_is_in_it() {
+fn help_opens_with_the_keyboard_on_its_topics_then_its_text() {
     let mut h = app(|_| {});
     click(&mut h, "Help");
-    // A sheet that opens gives the keyboard to its first stop.
+    // A sheet that opens gives the keyboard to its first stop: the topic
+    // shown, then the others, then the text before what is in it.
+    assert_eq!(focused_name(&h), "Control API");
+    press(&mut h, Key::Tab);
+    assert_eq!(focused_name(&h), "Keyboard and text size");
+    press(&mut h, Key::Tab);
     assert_eq!(focused_name(&h), "Help text");
     press(&mut h, Key::Tab);
     assert_eq!(focused_name(&h), "Copy instructions");
