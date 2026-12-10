@@ -166,7 +166,8 @@ fn body(ui: &mut Ui, s: &UiState, over: &Over, peer: &str, d: &mut Draft) -> (bo
     }
     ui.add_space(8.0);
     widgets::muted(ui, "Pattern");
-    let r = ui.add(
+    let r = widgets::field(
+        ui,
         TextEdit::singleline(&mut d.pattern)
             .font(egui::TextStyle::Monospace)
             .hint_text(widgets::hint(HINT).monospace())

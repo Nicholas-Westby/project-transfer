@@ -1,8 +1,8 @@
 use super::*;
 
 fn mtime(p: &Path) -> i64 {
-    let t = filetime::FileTime::from_last_modification_time(&std::fs::symlink_metadata(p).unwrap());
-    t.unix_seconds() * 1000 + (t.nanoseconds() / 1_000_000) as i64
+    let t = std::fs::symlink_metadata(p).unwrap().modified().unwrap();
+    t.duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64
 }
 
 pub(super) fn names(dir: &Path) -> Vec<String> {

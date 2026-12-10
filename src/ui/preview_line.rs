@@ -10,8 +10,8 @@ use super::{tick_mark, widgets};
 use crate::transfer::Preview;
 use egui::text::LayoutJob;
 use egui::{
-    Align2, Color32, CursorIcon, FontId, Id, Label, Rect, RichText, Sense, TextFormat, Ui,
-    WidgetInfo, WidgetType, pos2, vec2,
+    Align2, Color32, CursorIcon, FontId, Id, Label, Rect, RichText, Role, Sense, TextFormat, Ui,
+    WidgetInfo, pos2, vec2,
 };
 
 /// Room kept at the end of every row that can be ignored, so its text
@@ -65,7 +65,7 @@ pub(super) fn lines(
             let name = &p.folders[line.folder].name;
             ui.label(RichText::new(name).small().strong().color(pal.muted()));
         }
-        let id = ui.id().with((line.folder, &line.rel));
+        let id = ui.scope_id().with((line.folder, &line.rel));
         let copies = line.copies.filter(|_| !matches);
         let tick = line.tick_rel.as_ref().filter(|_| !matches);
         let job = match tick {
@@ -169,7 +169,7 @@ fn row(ui: &mut Ui, r: Row, id: Id) -> Option<Click> {
             font,
             color,
         );
-        button.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Ignore…"));
+        button.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Ignore…"));
         if button.clicked() {
             return Some(Click::Ignore);
         }
@@ -195,9 +195,7 @@ fn tick_box(ui: &mut Ui, at: egui::Pos2, id: Id, tick: Tick, color: Color32) -> 
     } else {
         ui.interact(hit, id, Sense::hover())
     };
-    r.widget_info(|| {
-        WidgetInfo::selected(WidgetType::Checkbox, enabled, tick == Tick::On, "Include")
-    });
+    r.widget_info(|| WidgetInfo::selected(Role::CheckBox, enabled, tick == Tick::On, "Include"));
     let r = r.on_hover_text(match tick {
         Tick::On => "Untick to leave it as it is this time.",
         Tick::Off => "Tick to include it.",

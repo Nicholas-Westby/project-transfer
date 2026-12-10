@@ -89,8 +89,7 @@ fn a_sync_compared_again_stays_a_sync_and_says_when_it_turns_around() {
     for rel in ["exports/one.svg", "exports/two.svg", "main.rs"] {
         std::fs::create_dir_all(root.join(rel).parent().unwrap()).unwrap();
         std::fs::write(root.join(rel), "first").unwrap();
-        filetime::set_file_mtime(root.join(rel), filetime::FileTime::from_unix_time(1_000, 0))
-            .unwrap();
+        make_old(&root.join(rel));
     }
     let ask = TransferRequest {
         peer: id(&b),
@@ -145,8 +144,7 @@ fn pushed_then_changed_there(a: &Fixture, b: &Fixture, changed: &[&str]) -> Tran
     let root = p.folders[0].local_path.clone().unwrap();
     for rel in ["notes.txt", "main.rs", "lib.rs"] {
         std::fs::write(root.join(rel), "first").unwrap();
-        filetime::set_file_mtime(root.join(rel), filetime::FileTime::from_unix_time(1_000, 0))
-            .unwrap();
+        make_old(&root.join(rel));
     }
     let ask = TransferRequest {
         peer: id(b),
@@ -218,4 +216,11 @@ fn a_sync_compared_again_the_same_way_says_nothing_about_turning() {
         unreachable!()
     };
     assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+}
+
+/// Dates a file long before anything a test writes.
+fn make_old(path: &Path) {
+    let file = std::fs::File::options().write(true).open(path).unwrap();
+    let then = std::time::UNIX_EPOCH + Duration::from_secs(1_000);
+    file.set_modified(then).unwrap();
 }

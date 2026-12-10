@@ -7,7 +7,7 @@ use super::theme::Palette;
 use super::type_editor::{self, Done, TypeDraft};
 use super::{links, widgets};
 use crate::input_types::{BUILTINS, CustomType, InputType, MAX_CUSTOM_TYPES, TEXT};
-use egui::{CollapsingHeader, Label, RichText, Ui, WidgetInfo, WidgetType};
+use egui::{CollapsingHeader, Label, RichText, Role, Ui, WidgetInfo};
 
 /// The types as the settings sheet has them, with the one being edited.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -75,14 +75,14 @@ pub(super) fn section(ui: &mut Ui, types: &mut Types, saved: &[CustomType]) {
             links::room(ui);
             let edit = widgets::quiet(ui, "Edit", Some(pal.route));
             let name = format!("Edit the type {}", t.name);
-            edit.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &name));
+            edit.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));
             if edit.clicked() {
                 asked = Some((t.id, false));
             }
             links::room(ui);
             let remove = widgets::quiet(ui, "Remove", Some(pal.removed));
             let name = format!("Remove the type {}", t.name);
-            remove.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &name));
+            remove.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));
             if remove.clicked() {
                 asked = Some((t.id, true));
             }

@@ -1,5 +1,6 @@
 //! The sheet that adds a project: its folder on this computer, and a name.
 
+use super::command_fields::named;
 use super::widgets::{self, display_path};
 use super::{App, Sheet, dialogs};
 use crate::core::Action;
@@ -31,7 +32,11 @@ impl App {
             }
             ui.add_space(10.0);
             widgets::muted(ui, "Name");
-            let edit = ui.add(egui::TextEdit::singleline(&mut name).desired_width(f32::INFINITY));
+            let edit = widgets::field(
+                ui,
+                egui::TextEdit::singleline(&mut name).desired_width(f32::INFINITY),
+            );
+            named(&edit, "Name of the project", &name);
             if edit.gained_focus() || !edit.has_focus() && ui.memory(|m| m.focused().is_none()) {
                 edit.request_focus();
             }

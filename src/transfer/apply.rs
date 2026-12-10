@@ -1,6 +1,7 @@
 //! Writes a mirror to disk without ever leaving a half-written file.
 
 use super::case::match_case;
+use super::mtime;
 use super::part_gone::mark;
 use super::paths::{invalid, safe_join};
 use super::written::Written;
@@ -13,13 +14,6 @@ use tracing::info;
 
 /// Keeps "<name>.<rand>.pt-tmp" under the usual 255-byte name limit.
 const TEMP_NAME_KEEP: usize = 200;
-
-fn ms_to_filetime(ms: i64) -> filetime::FileTime {
-    filetime::FileTime::from_unix_time(
-        ms.div_euclid(1000),
-        (ms.rem_euclid(1000) * 1_000_000) as u32,
-    )
-}
 
 /// Windows refuses to delete a read-only file, rename over one or open one
 /// for writing (which setting its time does), and Git makes its object files
@@ -202,7 +196,7 @@ impl Applier {
             return Err(invalid(format!("\"{rel}\" is not a file")));
         }
         make_writable(&path);
-        filetime::set_file_mtime(&path, ms_to_filetime(mtime_ms))
+        mtime::set(&path, mtime_ms)
     }
 
     /// Removes a file, link or whole folder; `is_dir` is the sender's view
@@ -244,7 +238,7 @@ impl PendingFile {
         set_exec(&file, exec)?;
         drop(file);
         // Set after closing so no later write can move it.
-        filetime::set_file_mtime(&self.tmp, ms_to_filetime(mtime_ms))?;
+        mtime::set(&self.tmp, mtime_ms)?;
         let was_dir = std::fs::symlink_metadata(&self.dest).is_ok_and(|m| m.is_dir());
         if was_dir {
             std::fs::remove_dir_all(&self.dest).map_err(mark)?;

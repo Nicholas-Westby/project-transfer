@@ -10,8 +10,8 @@ use crate::core::UiState;
 use crate::model::ListWidth;
 use egui::accesskit::{Action as A11y, ActionData, Orientation};
 use egui::{
-    Color32, CursorIcon, Event, EventFilter, Id, Key, PointerButton, Rect, Response, Sense, Stroke,
-    Ui, WidgetInfo, WidgetType, pos2,
+    Color32, CursorIcon, Event, EventFilter, Id, Key, PointerButton, Rect, Response, Role, Sense,
+    Stroke, Ui, WidgetInfo, pos2,
 };
 
 /// How far either side of the edge the pointer takes hold of it.
@@ -30,7 +30,7 @@ const TIP: &str = "Drag to change the width of the list. Double-click to fit the
 const CARD_INSET: f32 = 16.0;
 
 fn id() -> Id {
-    Id::new("project list edge")
+    Id::unique("project list edge")
 }
 
 /// A drag of the edge under way.
@@ -138,7 +138,7 @@ impl App {
         r.widget_info(|| WidgetInfo {
             label: Some(NAME.into()),
             value: Some(f64::from(size.width)),
-            ..WidgetInfo::new(WidgetType::ResizeHandle)
+            ..WidgetInfo::new(Role::Splitter)
         });
         ui.ctx().accesskit_node_builder(id(), |node| {
             node.set_min_numeric_value(f64::from(SMALL));

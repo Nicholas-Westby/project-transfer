@@ -160,7 +160,8 @@ impl App {
         ui.add(egui::Label::new(super::preview_view::ticks(&text, pal.muted())).wrap());
         let mut send = false;
         ui.horizontal(|ui| {
-            let r = ui.add(
+            let r = widgets::field(
+                ui,
                 TextEdit::singleline(&mut self.view.address)
                     .hint_text(widgets::hint("192.168.1.20"))
                     .font(egui::TextStyle::Monospace)

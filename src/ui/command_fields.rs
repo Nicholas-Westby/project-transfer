@@ -30,7 +30,8 @@ pub(super) fn command_fields(
     custom: &[CustomType],
 ) {
     widgets::muted(ui, "Label");
-    let r = ui.add(
+    let r = widgets::field(
+        ui,
         TextEdit::singleline(&mut text.label)
             .hint_text(widgets::hint("Install and build"))
             .desired_width(f32::INFINITY),
@@ -44,7 +45,8 @@ pub(super) fn command_fields(
         .max_height(DESCRIPTION_HEIGHT)
         .auto_shrink([false, true])
         .show(ui, |ui| {
-            ui.add(
+            widgets::field(
+                ui,
                 TextEdit::multiline(&mut text.description)
                     .hint_text(widgets::hint("Installs the packages, then builds the app"))
                     .char_limit(MAX_COMMAND_DESCRIPTION_CHARS)
@@ -61,7 +63,8 @@ pub(super) fn command_fields(
         .max_height(SCRIPT_HEIGHT)
         .auto_shrink([false, true])
         .show(ui, |ui| {
-            ui.add(
+            widgets::field(
+                ui,
                 TextEdit::multiline(&mut text.line)
                     .font(egui::TextStyle::Monospace)
                     // Two lines, to show that the box takes a script.

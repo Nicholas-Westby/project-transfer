@@ -41,7 +41,7 @@ pub fn sheet<T>(
 ) -> SheetResponse<T> {
     let pal = Palette::of(ui.ctx());
     let backdrop = egui::Color32::from_black_alpha(if pal.dark { 150 } else { 90 });
-    let id = Id::new(id);
+    let id = Id::unique(id);
     // Pinned near the top rather than centred, so a sheet whose content
     // grows or shrinks never moves under the pointer.
     let top = (ui.ctx().content_rect().height() * 0.08).clamp(24.0, 72.0);

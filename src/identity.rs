@@ -26,7 +26,10 @@ impl Identity {
         }
         std::fs::create_dir_all(dir)
             .with_context(|| format!("could not create {}", dir.display()))?;
-        let key = KeyPair::generate()?;
+        // The kind of key `KeyPair::generate` made up to rcgen 0.14.10, so a
+        // new computer's identity is the kind the others have. It makes
+        // P-384 keys now.
+        let key = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)?;
         let mut params = CertificateParams::new(vec!["project-transfer".to_string()])?;
         let mut dn = DistinguishedName::new();
         dn.push(DnType::CommonName, "project-transfer");

@@ -7,8 +7,7 @@
 
 use super::theme::{CONTROL_RADIUS, Palette};
 use egui::{
-    Button, Color32, CornerRadius, Rect, Response, RichText, TextStyle, Ui, Vec2, WidgetInfo,
-    WidgetType,
+    Button, Color32, CornerRadius, Rect, Response, RichText, Role, TextStyle, Ui, Vec2, WidgetInfo,
 };
 
 /// A frameless text button for secondary row actions.
@@ -85,7 +84,7 @@ pub fn icon_button(ui: &mut Ui, icon: &str, label: &str) -> Response {
     )
     .on_hover_text(label);
     let label = label.to_string();
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));
+    r.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
     r
 }
 

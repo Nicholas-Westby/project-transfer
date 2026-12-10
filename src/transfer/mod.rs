@@ -13,6 +13,7 @@ pub mod ignored;
 mod leftovers;
 pub mod link;
 mod look;
+mod mtime;
 mod newer;
 mod op;
 mod part_gone;

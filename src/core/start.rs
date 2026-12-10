@@ -23,7 +23,7 @@ impl AppCore {
         ctx: Option<egui::Context>,
         opts: StartOptions,
     ) -> anyhow::Result<AppCore> {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = crate::net::ring_provider().install_default();
         let mut settings = store.load_or_create_instance()?;
         let identity = Identity::load_or_create(&store.identity_dir())?;
         let peers = store.load_peers()?;

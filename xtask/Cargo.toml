@@ -10,7 +10,7 @@ image = { version = "0.25", default-features = false, features = ["png", "ico", 
 serde_json = "1"
 
 [target.'cfg(unix)'.dependencies]
-libc = "0.2.190"
+libc = "0.2.191"
 
 [dev-dependencies]
 tempfile = "3"

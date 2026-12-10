@@ -113,7 +113,7 @@ impl App {
             return;
         };
         let open = if d.place == place { d.pitch(ui) } else { 0.0 };
-        let id = Id::new(("project gap", d.started.to_bits(), place));
+        let id = Id::unique(("project gap", d.started.to_bits(), place));
         let height = ui.ctx().animate_value_with_time(id, open, PART_TIME);
         if height > 0.0 {
             ui.add_space(height);
@@ -165,7 +165,7 @@ fn lifted(ui: &Ui, name: &str, mark: Option<&Mark>, row: Rect, top: f32) {
     let clip = ui.clip_rect();
     let top = top.clamp(clip.top(), (clip.bottom() - row.height()).max(clip.top()));
     let rect = Rect::from_min_size(pos2(row.left(), top), row.size());
-    let layer = LayerId::new(Order::Tooltip, Id::new("dragged project"));
+    let layer = LayerId::new(Order::Tooltip, Id::unique("dragged project"));
     let painter = ui.ctx().layer_painter(layer);
     painter.add(ui.visuals().popup_shadow.as_shape(rect, CONTROL_RADIUS));
     let edge = Stroke::new(1.0, pal.border());

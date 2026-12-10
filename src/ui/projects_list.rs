@@ -12,8 +12,8 @@ use super::{links, tick_mark};
 use crate::core::UiState;
 use crate::model::{ListWidth, Os, ProjectId};
 use egui::{
-    Align, Atoms, Button, CornerRadius, FontId, Frame, Layout, Margin, Panel, RichText, ScrollArea,
-    Sense, Ui, Vec2, WidgetInfo, WidgetType,
+    Align, Atoms, Button, CornerRadius, FontId, Frame, Layout, Margin, Panel, RichText, Role,
+    ScrollArea, Sense, Ui, Vec2, WidgetInfo,
 };
 
 impl App {
@@ -205,7 +205,7 @@ fn tick_button(ui: &mut Ui, name: &str, mark: Option<&Mark>, ticked: bool) -> eg
     };
     let color = if ticked { pal.ink } else { pal.muted() };
     let width = ui.available_width();
-    let tick = egui::Id::new("tick");
+    let tick = egui::IdSalt::new("tick");
     let mut atoms = Atoms::new((
         egui::Atom::custom(tick, Vec2::splat(TICK)),
         RichText::new(name).color(color),
@@ -226,7 +226,7 @@ fn tick_button(ui: &mut Ui, name: &str, mark: Option<&Mark>, ticked: bool) -> eg
     }
     let r = laid.response;
     let label = said(name, mark);
-    r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, ticked, &label));
+    r.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, ticked, &label));
     hover_text(r, name, mark)
 }
 
@@ -283,7 +283,7 @@ fn project_row(ui: &mut Ui, name: &str, selected: bool, mark: Option<&Mark>) -> 
     });
     if mark.is_some() {
         let label = said(name, mark);
-        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));
+        r.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
     }
     hover_text(r, name, mark)
 }

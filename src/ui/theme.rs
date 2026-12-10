@@ -142,7 +142,7 @@ impl Palette {
         v.faint_bg_color = mix(self.surface, self.ink, 0.03);
         v.extreme_bg_color = self.ground;
         v.text_edit_bg_color = Some(self.ground);
-        v.code_bg_color = self.ground;
+        v.code.bg_color = self.ground;
         v.warn_fg_color = self.changed;
         v.error_fg_color = self.removed;
         // egui paints field hints in this color, whatever the hint asks for.
@@ -219,6 +219,8 @@ fn style_for(p: Palette) -> egui::Style {
     // Solid bars take their own room and show whenever content overflows,
     // so a clipped list always looks scrollable.
     s.scroll = egui::style::ScrollStyle::solid();
+    // A list stops at its end, as it did before egui could pull one past it.
+    s.scroll.kinetic.rubber_band = false;
     style.animation_time = 0.0;
     style
 }

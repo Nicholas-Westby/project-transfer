@@ -5,10 +5,11 @@ mod core_support;
 
 use core_support::batch::*;
 use core_support::wait;
-use filetime::{FileTime, set_file_mtime};
 use project_transfer::core::{Action, Batch, BatchItem, BatchStep, TransferState};
 use project_transfer::manifest::Change;
 use project_transfer::model::{Direction, TransferKind};
+use std::fs::File;
+use std::time::{Duration, UNIX_EPOCH};
 
 /// Whether the item's preview adds anything under `exports`.
 fn adds_exports(i: &BatchItem) -> bool {
@@ -70,8 +71,10 @@ fn a_synced_project_that_turns_around_says_so() {
     let notes = project(&a, da.path(), "notes", &[("todo.md", "- seeds")]);
     // Old enough that every later write is newer.
     let here = da.path().join("src/garden");
+    let old = UNIX_EPOCH + Duration::from_secs(1_000);
     for (rel, _) in first {
-        set_file_mtime(here.join(rel), FileTime::from_unix_time(1_000, 0)).unwrap();
+        let file = File::options().write(true).open(here.join(rel)).unwrap();
+        file.set_modified(old).unwrap();
     }
     ask(&a, &b, TransferKind::Push, vec![garden]);
     compared(&a);

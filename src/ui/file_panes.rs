@@ -98,7 +98,7 @@ fn pane(
                 }
             })
             .state
-            .offset
+            .clamped_offset()
     })
     .inner
 }

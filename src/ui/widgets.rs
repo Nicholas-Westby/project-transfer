@@ -4,8 +4,8 @@
 pub use super::links::{frameless, frameless_if, icon_button, quiet};
 use super::theme::{CONTROL_RADIUS, Palette, mix, semibold};
 use egui::{
-    Button, Color32, CornerRadius, FontId, Response, RichText, Sense, Stroke, TextStyle,
-    TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText, WidgetType,
+    Button, Color32, CornerRadius, FontId, Margin, Response, RichText, Role, Sense, Stroke,
+    TextEdit, TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText,
 };
 use std::path::Path;
 
@@ -83,7 +83,7 @@ pub fn more_button(ui: &mut Ui, label: &str) -> Response {
             .circle_filled(rect.center() + Vec2::new(dx, 0.0), 1.6, color);
     }
     let label = label.to_string();
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));
+    r.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
     r.on_hover_text("More")
         .on_hover_cursor(egui::CursorIcon::PointingHand)
 }
@@ -113,6 +113,16 @@ pub fn error_text(ui: &mut Ui, text: &str) -> Response {
 pub fn caution(ui: &mut Ui, text: &str) -> Response {
     let c = Palette::of(ui.ctx()).changed;
     ui.add(egui::Label::new(RichText::new(text).small().color(c)).wrap())
+}
+
+/// A text field as close-fitting as egui drew one up to 0.36. Since 0.37 it
+/// pads a field like a button and makes it as tall, which the sheets were not
+/// laid out for.
+pub fn field(ui: &mut Ui, edit: TextEdit<'_>) -> Response {
+    let button_height = std::mem::replace(&mut ui.spacing_mut().interact_size.y, 0.0);
+    let r = ui.add(edit.margin(Margin::symmetric(4, 2)));
+    ui.spacing_mut().interact_size.y = button_height;
+    r
 }
 
 /// Placeholder text for an empty field: "e.g. …". egui draws it in the

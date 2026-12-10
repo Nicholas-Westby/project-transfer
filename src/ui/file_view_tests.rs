@@ -183,6 +183,7 @@ fn each_opening_starts_at_the_top() {
         unit: egui::MouseWheelUnit::Point,
         delta: egui::vec2(0.0, -3000.0),
         phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
         modifiers: egui::Modifiers::NONE,
     });
     h.run_steps(4);

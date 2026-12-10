@@ -7,7 +7,7 @@ use super::{menu, widgets};
 use crate::command_inputs::{self, Input};
 use crate::command_text::CommandText;
 use crate::input_types::{self, BUILTINS, CustomType, InputType, TEXT, TypedInput};
-use egui::{Atom, Button, Label, RichText, Ui, Vec2, WidgetInfo, WidgetType};
+use egui::{Atom, Button, IdSalt, Label, RichText, Role, Ui, Vec2, WidgetInfo};
 
 /// The side of the triangle that marks a button as opening a menu.
 const CHEVRON: f32 = 7.0;
@@ -59,7 +59,7 @@ fn picker(
     let pal = Palette::of(ui.ctx());
     let name = current.name();
     let room = Atom::custom(
-        ui.id().with(("type chevron", &input.var)),
+        IdSalt::new(("type chevron", &input.var)),
         Vec2::new(CHEVRON + 2.0, CHEVRON),
     );
     let button = ui.add(Button::new((RichText::new(&name).small(), room)));
@@ -70,7 +70,7 @@ fn picker(
     );
     widgets::chevron(ui, at, true, pal.muted());
     let label = format!("Type of {}: {name}", input.label);
-    button.widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, true, &label));
+    button.widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, &label));
 
     let mut picked = None;
     menu::under(&button).width(280.0).show(|ui| {

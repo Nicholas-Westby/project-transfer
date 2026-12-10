@@ -12,7 +12,7 @@ use crate::core::{Action, Checked, UiState, how_often};
 use crate::model::Project;
 use crate::transfer::check::Found;
 use crate::transfer::projects::now_ms;
-use egui::{Button, Label, Response, RichText, Spinner, TextWrapMode, Ui, WidgetInfo, WidgetType};
+use egui::{Button, Label, Response, RichText, Role, Spinner, TextWrapMode, Ui, WidgetInfo};
 use std::time::Duration;
 
 /// The star at the top of a project, while checks are on. Returns whether
@@ -44,7 +44,7 @@ pub(super) fn star(ui: &mut Ui, s: &UiState, p: &Project) -> bool {
     let text = RichText::new(icon).size(17.0).color(color);
     let r = links::frameless_icon_if(ui, true, Button::new(text)).on_hover_text(tip);
     // A toggle, so screen readers say whether it is on.
-    r.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, starred, "Star"));
+    r.widget_info(|| WidgetInfo::selected(Role::Button, true, starred, "Star"));
     r.clicked()
 }
 
@@ -70,7 +70,7 @@ impl App {
                     "Starred projects are checked {}, and the list marks those with changes.",
                     how_often(w.every_min)
                 ));
-            r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &ask));
+            r.widget_info(|| WidgetInfo::labeled(Role::Button, true, &ask));
             if r.clicked() {
                 self.act(Action::Star(p.id, true));
             }
@@ -135,7 +135,7 @@ impl App {
                 .add(Spinner::new().size(13.0))
                 .on_hover_text(format!("Checking {what} for changes with {name}…"));
             r.widget_info(|| {
-                WidgetInfo::labeled(WidgetType::ProgressIndicator, true, "Checking for changes")
+                WidgetInfo::labeled(Role::ProgressIndicator, true, "Checking for changes")
             });
             return;
         }
@@ -146,9 +146,7 @@ impl App {
             ))
             .on_disabled_hover_text(offline(name));
         let online = peer.online;
-        r.widget_info(|| {
-            WidgetInfo::labeled(WidgetType::Button, online, "Check starred projects now")
-        });
+        r.widget_info(|| WidgetInfo::labeled(Role::Button, online, "Check starred projects now"));
         if r.clicked() {
             self.act(Action::CheckChanges(None));
         }

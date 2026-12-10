@@ -9,7 +9,7 @@ use super::widgets::{self, mono};
 use super::{dialogs, links};
 use crate::core::UiState;
 use crate::model::{Os, Project, SharedCommand, SharedCommandId};
-use egui::{Response, ScrollArea, Sides, Ui, WidgetInfo, WidgetType};
+use egui::{Response, Role, ScrollArea, Sides, Ui, WidgetInfo};
 
 pub(super) fn pick_shared(
     ui: &mut Ui,
@@ -109,7 +109,7 @@ fn shared_row(
 
 /// The shown text says Edit or Delete; a screen reader hears which one.
 fn named(r: Response, label: &str) -> Response {
-    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, label));
+    r.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
     r
 }
 

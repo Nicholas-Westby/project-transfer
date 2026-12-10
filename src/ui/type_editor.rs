@@ -150,7 +150,7 @@ fn fields(ui: &mut Ui, d: &mut TypeDraft, others: &[CustomType]) {
     let mono = TextStyle::Monospace;
 
     widgets::muted(ui, "Name");
-    let r = ui.add(TextEdit::singleline(&mut d.name).desired_width(320.0));
+    let r = widgets::field(ui, TextEdit::singleline(&mut d.name).desired_width(320.0));
     named(&r, "Name of the type", &d.name);
     if !std::mem::replace(&mut d.focused, true) {
         r.request_focus();
@@ -160,7 +160,7 @@ fn fields(ui: &mut Ui, d: &mut TypeDraft, others: &[CustomType]) {
     ui.add_space(6.0);
     widgets::muted(ui, "Pattern");
     let edit = TextEdit::singleline(&mut d.pattern).font(mono.clone());
-    let r = ui.add(edit.desired_width(f32::INFINITY));
+    let r = widgets::field(ui, edit.desired_width(f32::INFINITY));
     named(&r, "Pattern", &d.pattern);
     say(ui, &flaws, Part::Pattern, d.tried);
     let help = "A regular expression that the whole of a value has to fit. `[A-Z]` is one \
@@ -188,7 +188,7 @@ fn fields(ui: &mut Ui, d: &mut TypeDraft, others: &[CustomType]) {
     ui.add_space(6.0);
     widgets::muted(ui, "Values that fit, one on each line");
     let edit = TextEdit::multiline(&mut d.fits).font(mono.clone());
-    let r = ui.add(edit.desired_rows(2).desired_width(f32::INFINITY));
+    let r = widgets::field(ui, edit.desired_rows(2).desired_width(f32::INFINITY));
     named(&r, "Values that fit", &d.fits);
     say(ui, &flaws, Part::Fits, d.tried);
     widgets::small_muted(
@@ -199,7 +199,7 @@ fn fields(ui: &mut Ui, d: &mut TypeDraft, others: &[CustomType]) {
     ui.add_space(6.0);
     widgets::muted(ui, "Values that don't fit, one on each line (optional)");
     let edit = TextEdit::multiline(&mut d.misfits).font(mono.clone());
-    let r = ui.add(edit.desired_rows(2).desired_width(f32::INFINITY));
+    let r = widgets::field(ui, edit.desired_rows(2).desired_width(f32::INFINITY));
     named(&r, "Values that don't fit", &d.misfits);
     say(ui, &flaws, Part::Misfits, d.tried);
 
@@ -209,7 +209,7 @@ fn fields(ui: &mut Ui, d: &mut TypeDraft, others: &[CustomType]) {
         true => TextEdit::multiline(&mut d.trial).desired_rows(2),
         false => TextEdit::singleline(&mut d.trial),
     };
-    let r = ui.add(edit.font(mono).desired_width(f32::INFINITY));
+    let r = widgets::field(ui, edit.font(mono).desired_width(f32::INFINITY));
     named(&r, "Try a value", &d.trial);
     tried_value(ui, d);
 }

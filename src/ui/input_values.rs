@@ -9,7 +9,7 @@ use super::theme::Palette;
 use super::widgets;
 use crate::command_inputs::{self, Input};
 use crate::input_types::{self, InputType, Kind, TEXT, TypedInput};
-use egui::{Align, Label, Response, RichText, TextEdit, Ui, WidgetInfo, WidgetType};
+use egui::{Align, Label, Response, RichText, Role, TextEdit, Ui, WidgetInfo};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -160,12 +160,12 @@ fn value_box(
     } else if kind.several_lines() {
         // A few lines high, for text such as release notes.
         let edit = TextEdit::multiline(value).id_salt(id).desired_rows(2);
-        let r = ui.add(edit.desired_width(f32::INFINITY));
+        let r = widgets::field(ui, edit.desired_width(f32::INFINITY));
         named(&r, &input.label, value);
         (r, true)
     } else {
         let edit = TextEdit::singleline(value).id_salt(id);
-        let r = ui.add(edit.desired_width(f32::INFINITY));
+        let r = widgets::field(ui, edit.desired_width(f32::INFINITY));
         named(&r, &input.label, value);
         (r, true)
     };
@@ -236,7 +236,7 @@ fn true_or_false(ui: &mut Ui, label: &str, value: &mut String) -> Response {
             }
             // Two inputs of this type would have two of each otherwise.
             let name = format!("{label}: {word}");
-            r.widget_info(|| WidgetInfo::selected(WidgetType::RadioButton, true, chosen, &name));
+            r.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, chosen, &name));
             first.get_or_insert(r);
         }
         first.expect("two were drawn")

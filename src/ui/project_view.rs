@@ -2,6 +2,7 @@
 //! commands, and when it last moved. While several are ticked, the panel
 //! is theirs instead (`batch_panel`).
 
+use super::command_fields::named;
 use super::theme::{Palette, SHEET_RADIUS, title_style};
 use super::widgets::{self, ago, plural};
 use super::{App, Confirm, changes, peer_name};
@@ -100,11 +101,13 @@ impl App {
                     .take()
                     .filter(|(id, _)| *id == p.id);
                 if let Some((id, mut draft)) = editing {
-                    let r = ui.add(
+                    let r = widgets::field(
+                        ui,
                         TextEdit::singleline(&mut draft)
                             .font(title_style())
                             .desired_width(360.0),
                     );
+                    named(&r, "Name of the project", &draft);
                     r.request_focus();
                     if ui.input(|i| i.key_pressed(Key::Escape)) {
                         return;

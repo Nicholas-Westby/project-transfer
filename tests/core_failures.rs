@@ -9,7 +9,9 @@ use project_transfer::core::{Action, ActivityKind, AppCore, Stopped, TransferSta
 use project_transfer::model::Direction;
 use project_transfer::net::Place;
 use project_transfer::transfer::TransferRequest;
+use std::fs::File;
 use std::path::Path;
+use std::time::{Duration, UNIX_EPOCH};
 
 /// Previews a push, runs `meanwhile`, then confirms it and waits for the end.
 fn push_through(a: &AppCore, req: &TransferRequest, meanwhile: impl FnOnce()) {
@@ -57,8 +59,9 @@ fn both_activity_strips_warn_when_entries_could_not_be_applied() {
     };
     push_through(&a, &req, || {});
 
-    let older = filetime::FileTime::from_unix_time(1_600_000_000, 0);
-    filetime::set_file_mtime(src.join("same.txt"), older).unwrap();
+    let older = UNIX_EPOCH + Duration::from_secs(1_600_000_000);
+    let same = File::options().write(true).open(src.join("same.txt"));
+    same.unwrap().set_modified(older).unwrap();
     push_through(&a, &req, || folder_in_the_way(&db.path().join("Dev/app")));
 
     let s = a.state();

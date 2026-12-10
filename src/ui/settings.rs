@@ -2,6 +2,7 @@
 //! checks for changes, the ignore list, the types of input, the log folder
 //! and the control API.
 
+use super::command_fields::named;
 use super::patterns::{self, pattern_list};
 use super::theme::Palette;
 use super::types_settings::{self, Types};
@@ -128,7 +129,8 @@ impl App {
         let pal = Palette::of(ui.ctx());
         widgets::section(ui, "This computer");
         widgets::muted(ui, "Name");
-        ui.add(TextEdit::singleline(&mut d.name).desired_width(320.0));
+        let r = widgets::field(ui, TextEdit::singleline(&mut d.name).desired_width(320.0));
+        named(&r, "Name of this computer", &d.name);
         widgets::small_muted(ui, "Other computers see this name.");
         ui.add_space(6.0);
         widgets::muted(ui, "Address");

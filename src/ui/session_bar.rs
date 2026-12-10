@@ -2,14 +2,15 @@
 //! runs for this one, and the way to Settings and Help. It is the one
 //! place the window uses Route as a fill.
 
+use super::command_fields::named;
 use super::theme::{Palette, semibold};
 use super::widgets::{self, ago, dot, this_computer};
 use super::{App, Sheet, help, links, menu, remote_rows, settings};
 use crate::core::{Action, PeerView, UiState};
 use crate::transfer::projects::now_ms;
 use egui::{
-    Align, Atom, Button, FontId, Frame, Key, Layout, Margin, Panel, RichText, Sense, TextEdit, Ui,
-    Vec2, WidgetInfo, WidgetType,
+    Align, Atom, Button, FontId, Frame, IdSalt, Key, Layout, Margin, Panel, RichText, Role, Sense,
+    TextEdit, Ui, Vec2, WidgetInfo,
 };
 
 /// "Online", "Offline, last seen 3 min ago" and so on.
@@ -81,11 +82,13 @@ impl App {
         let pal = Palette::of(ui.ctx());
         let name_font = FontId::new(15.0, semibold());
         if let Some(mut draft) = self.view.rename_me.take() {
-            let r = ui.add(
+            let r = widgets::field(
+                ui,
                 TextEdit::singleline(&mut draft)
                     .font(name_font)
                     .desired_width(220.0),
             );
+            named(&r, "Name of this computer", &draft);
             r.request_focus();
             let enter = ui.input(|i| i.key_pressed(Key::Enter));
             let escape = ui.input(|i| i.key_pressed(Key::Escape));
@@ -133,9 +136,9 @@ impl App {
         let dot_room = Vec2::new(DOT + spacing.item_spacing.x - spacing.icon_spacing, DOT);
         let chevron_room = Vec2::new(CHEVRON_GAP - spacing.icon_spacing + CHEVRON, CHEVRON);
         let atoms = (
-            Atom::custom(ui.id().with("peer dot"), dot_room),
+            Atom::custom(IdSalt::new("peer dot"), dot_room),
             text,
-            Atom::custom(ui.id().with("peer chevron"), chevron_room),
+            Atom::custom(IdSalt::new("peer chevron"), chevron_room),
         );
         let button = widgets::frameless(ui, Button::new(atoms));
         let (rect, mid) = (button.rect, button.rect.center().y);
@@ -144,7 +147,7 @@ impl App {
             .circle_filled(dot_at, DOT / 2.0 - 1.0, dot_color);
         let chevron_at = egui::pos2(rect.right() - CHEVRON / 2.0, mid);
         widgets::chevron(ui, chevron_at, true, pal.muted());
-        button.widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, true, "Choose a computer"));
+        button.widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, "Choose a computer"));
         let now = now_ms();
         let status = match selected {
             Some(p) => peer_status(p, now),

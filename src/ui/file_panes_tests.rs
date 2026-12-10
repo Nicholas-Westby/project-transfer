@@ -1,7 +1,7 @@
 use super::*;
 use crate::viewer::rows::align;
 use crate::viewer::text::{Body, decode};
-use egui::{Event, Modifiers, MouseWheelUnit, RawInput, Rect, TouchPhase, pos2};
+use egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, RawInput, Rect, TouchPhase, pos2};
 use std::time::Duration;
 
 fn text(lines: usize, word: &str) -> Text {
@@ -32,6 +32,7 @@ fn wheel(x: f32) -> Vec<Event> {
             unit: MouseWheelUnit::Point,
             delta: vec2(0.0, -300.0),
             phase: TouchPhase::Move,
+            source: MouseWheelSource::Unknown,
             modifiers: Modifiers::NONE,
         },
     ]

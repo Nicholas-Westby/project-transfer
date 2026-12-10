@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, UNIX_EPOCH};
 use tokio::sync::{RwLock, mpsc};
 
 pub mod delay;
@@ -314,13 +315,14 @@ pub fn read(root: &Path, rel: &str) -> String {
 }
 
 pub fn mtime(p: &Path) -> i64 {
-    let t = filetime::FileTime::from_last_modification_time(&std::fs::metadata(p).unwrap());
-    t.unix_seconds() * 1000 + (t.nanoseconds() / 1_000_000) as i64
+    let t = std::fs::metadata(p).unwrap().modified().unwrap();
+    t.duration_since(UNIX_EPOCH).unwrap().as_millis() as i64
 }
 
 pub fn set_mtime(p: &Path, ms: i64) {
-    let t = filetime::FileTime::from_unix_time(ms / 1000, ((ms % 1000) * 1_000_000) as u32);
-    filetime::set_file_mtime(p, t).unwrap();
+    let file = std::fs::File::options().write(true).open(p).unwrap();
+    file.set_modified(UNIX_EPOCH + Duration::from_millis(ms as u64))
+        .unwrap();
 }
 
 /// Every entry under `root` with its content ("<dir>" for folders) and mtime.

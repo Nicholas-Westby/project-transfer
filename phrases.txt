@@ -216,7 +216,6 @@ FileCounts
 FileDialog
 FileHeader
 FilePart
-FileTime
 FileView
 FilterType
 FitContent
@@ -254,6 +253,7 @@ IcoEncoder
 IcoFrame
 IdleDisplaySleepDisabled
 IdleSystemSleepDisabled
+IdSalt
 IfKind
 IgnoredAny
 IgnoreSpec
@@ -324,6 +324,7 @@ MenuFn
 MetadataExt
 MiB
 MouseWheel
+MouseWheelSource
 MouseWheelUnit
 MutexGuard
 NameProblem
@@ -469,7 +470,6 @@ RemoveFolder
 RenameProject
 ReservedOnWindows
 ResizeEast
-ResizeHandle
 ResizeHorizontal
 ResizeWest
 ResolvesClientCert
@@ -580,6 +580,7 @@ TimedOut
 TimestampOnly
 TlsAcceptor
 TLSConfig
+TlsConfig
 TlsConnector
 TooLong
 TooMuch
@@ -616,7 +617,6 @@ WebPkiSupportedAlgorithms
 WhyStopped
 WidgetInfo
 WidgetText
-WidgetType
 WindowsResource
 WinSock
 WorkerGuard

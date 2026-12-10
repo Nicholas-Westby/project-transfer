@@ -116,7 +116,7 @@ fn body(
     ui.add_space(6.0);
     let height = (ui.ctx().content_rect().height() - AROUND_PANES).max(160.0);
     // Each opening starts at the top, even of a file opened before.
-    let id = Id::new(("file_view_scroll", view.opened));
+    let id = Id::unique(("file_view_scroll", view.opened));
     let offset = ui
         .ctx()
         .data(|d| d.get_temp::<Vec2>(id))

@@ -3,7 +3,8 @@
 
 mod ui_support;
 
-use egui_kittest::kittest::Queryable;
+use egui::accesskit::Role;
+use egui_kittest::kittest::{By, Queryable};
 use project_transfer::core::{Action, UpdateState, UpdateStep};
 use project_transfer::transfer::projects::now_ms;
 use ui_support::{FakeBackend, NoPicker, SMALLEST, build, ui_harness};
@@ -182,7 +183,10 @@ fn a_running_update_shows_its_progress() {
     h.get_by_label("Updating to v0.1.95…");
     assert!(h.query_by_label("Update to v0.1.95").is_none());
     open_settings(&mut h);
-    h.get_by_label_contains("Building version 0.1.95, which takes a few minutes.");
+    // Settings' line, by its role: the bar's spinner goes by the same words,
+    // as egui names a widget that has no name by its hover text.
+    let building = "Building version 0.1.95, which takes a few minutes.";
+    h.get(By::new().role(Role::Label).label_contains(building));
     h.get_by_label("Compiling ring v0.17.14");
     assert!(h.query_by_label("Check for updates").is_none());
 }

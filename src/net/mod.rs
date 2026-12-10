@@ -53,6 +53,7 @@ pub use parker::Parker;
 pub use peek::{FilePart, PartError};
 pub use remote_call::{Printed, RunEvent};
 pub use server::serve;
+pub use tls::ring_provider;
 
 /// What the server needs, shared with the app core.
 #[derive(Clone)]

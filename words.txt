@@ -567,6 +567,8 @@ awaits
 awake
 aware
 away
+aws-lc
+aws-lc-rs
 axis
 b
 b's
@@ -599,6 +601,7 @@ badges
 bail
 bait
 banana
+band
 bang
 bar
 bar's
@@ -911,6 +914,7 @@ claim
 claimed
 claims
 clamp
+clamped
 clang
 clash
 clashes
@@ -944,6 +948,7 @@ clone's
 cloned
 clones
 close
+close-fitting
 closed
 closely
 closer
@@ -951,6 +956,7 @@ closes
 closing
 closure
 clutter
+cmake
 cmd
 cmd-click
 cmds
@@ -1361,6 +1367,7 @@ dismiss
 dismissable
 dismissed
 dismissing
+dispatch
 dispatches
 display
 displays
@@ -1476,6 +1483,7 @@ early
 easily
 east
 easy
+ecdsa
 echo
 echo's
 edge
@@ -1494,8 +1502,10 @@ effect
 effects
 efforts
 eframe
+eframe's
 egui
 egui's
+egui-winit
 eight
 eighteen
 either
@@ -1571,7 +1581,6 @@ estimate
 estimates
 etc
 eth0
-euclid
 ev
 even
 event
@@ -1752,6 +1761,7 @@ flate2
 flatten
 flaw
 flaws
+flick
 flight
 floating
 flood
@@ -2310,6 +2320,7 @@ kills
 kilobytes
 kind
 kinds
+kinetic
 kit
 kit's
 kittest
@@ -2322,6 +2333,7 @@ knowing
 known
 knows
 koala
+kx
 l
 label
 labeled
@@ -2401,6 +2413,7 @@ libc
 libgio-2
 libgtk-3
 libno-such-library
+libraries
 library
 library's
 libxkbcommon
@@ -2676,7 +2689,6 @@ modal
 modals
 mode
 model
-modification
 modified
 modifiers
 modify
@@ -2685,6 +2697,7 @@ modules
 moment
 mondays
 mono
+monochrome
 monospace
 month
 moon
@@ -2735,7 +2748,6 @@ named
 names
 naming
 nan
-nanoseconds
 nap
 napping
 narrow
@@ -2745,6 +2757,7 @@ narrowest
 narrowing
 narrows
 narwhal
+nasm
 nat
 native
 natural
@@ -2993,8 +3006,10 @@ owner
 owner-only
 owns
 p
+p-384
 p1
 p2
+p256
 pace
 package
 packages
@@ -3140,6 +3155,7 @@ pitch
 pixel
 pixels
 pk
+pkcs
 pkcs8
 pkg
 pki
@@ -3211,6 +3227,7 @@ pos
 pos2
 position
 post
+post-quantum
 posts
 power
 ppp
@@ -3502,7 +3519,6 @@ releases
 reliably
 reload
 rels
-rem
 remain
 remainder
 remaining
@@ -3690,6 +3706,7 @@ rtf
 rtld
 rtm
 rub
+rubber
 rule
 rules
 run
@@ -3706,6 +3723,8 @@ rust-lang
 rustc
 rustic
 rustls
+rustls-no-provider
+rustls-webpki-roots
 rustup
 rustup's
 rustup-init
@@ -3780,6 +3799,8 @@ season
 second
 secondary
 seconds
+secp256r1
+secp384r1
 secret
 secrets
 secretword
@@ -3985,6 +4006,7 @@ small
 smaller
 smallest
 smoothly
+smooths
 snake
 snapshot
 snowy
@@ -4017,6 +4039,7 @@ space
 spaced
 spaces
 spacing
+span
 spanning
 spare
 sparrow
@@ -4402,6 +4425,7 @@ toucan
 touch
 touched
 touches
+touchpad
 toward
 towards
 tower
@@ -4579,6 +4603,7 @@ unseen
 unset
 unsettled
 unshared
+unsigned
 unsized
 unspecified
 unstable
@@ -4601,6 +4626,7 @@ untried
 untyped
 unusable
 unused
+unversioned
 unwind
 unwrap
 unzip
@@ -4617,6 +4643,7 @@ upper
 uppercase
 upstairs
 ureq
+ureq's
 url
 us
 usable
@@ -4739,6 +4766,7 @@ waters
 waxing
 way
 wayland
+wayland's
 wayland-0
 ways
 we
@@ -4870,6 +4898,7 @@ x0
 x1
 x11
 x20
+x25519
 x41
 x86
 xcode

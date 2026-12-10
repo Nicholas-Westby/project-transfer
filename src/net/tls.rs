@@ -17,8 +17,26 @@ use std::sync::Arc;
 /// Certificates are self-signed, so the name only has to be well formed.
 pub const SERVER_NAME: &str = "project-transfer";
 
+/// *ring*, the one TLS crypto the app builds, for its own connections and
+/// for asking for updates. rustls calls it deprecated because it has no
+/// post-quantum key exchange, but its other provider, aws-lc-rs, is a C
+/// library that can ask for cmake and NASM, which a computer that updates
+/// itself by building the source may not have.
+///
+/// A connection agrees on its keys with X25519 first, as rustls had it up to
+/// 0.23.47. It prefers P-384 now, which takes about a millisecond longer for
+/// each connection; drop `kx_groups` to follow it.
+#[allow(deprecated)]
+pub fn ring_provider() -> CryptoProvider {
+    use rustls::crypto::ring::kx_group::{SECP256R1, SECP384R1, X25519};
+    CryptoProvider {
+        kx_groups: vec![X25519, SECP256R1, SECP384R1],
+        ..rustls::crypto::ring::default_provider()
+    }
+}
+
 fn provider() -> Arc<CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    Arc::new(ring_provider())
 }
 
 fn cert_and_key(id: &Identity) -> (Vec<CertificateDer<'static>>, PrivateKeyDer<'static>) {

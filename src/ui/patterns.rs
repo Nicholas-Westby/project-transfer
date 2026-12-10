@@ -94,7 +94,8 @@ pub(super) fn pattern_list(
     // and entered in one frame still counts.
     let problem = ui
         .horizontal(|ui| {
-            let r = ui.add(
+            let r = widgets::field(
+                ui,
                 TextEdit::singleline(draft)
                     .hint_text(widgets::hint(hint).monospace())
                     .font(egui::TextStyle::Monospace)

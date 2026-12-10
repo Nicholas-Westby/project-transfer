@@ -29,7 +29,8 @@ impl App {
             dialogs::sheet_title(ui, &format!("Change where {name} lives on {peer}"));
             let label = format!("Folder on {peer}");
             widgets::muted(ui, &label);
-            let field = ui.add(
+            let field = widgets::field(
+                ui,
                 TextEdit::singleline(&mut d.path)
                     .font(egui::TextStyle::Monospace)
                     .desired_width(f32::INFINITY),

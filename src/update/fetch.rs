@@ -5,6 +5,7 @@ use super::{Source, Version, package_version};
 use anyhow::{Context, anyhow, bail};
 use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 /// Sent with every request, so GitHub can tell these apart from a browser.
@@ -71,7 +72,13 @@ pub(super) fn download_with(source: &Source, into: &Path, caps: Caps) -> anyhow:
 
 fn get(url: &str, accept: &str, total: Duration) -> anyhow::Result<ureq::Body> {
     let host = host(url);
+    // ureq no longer falls back to ring by itself: without a provider handed
+    // to it, a request made before the core starts would panic.
+    let tls = ureq::tls::TlsConfig::builder()
+        .unversioned_rustls_crypto_provider(Arc::new(crate::net::ring_provider()))
+        .build();
     let agent: ureq::Agent = ureq::Agent::config_builder()
+        .tls_config(tls)
         .timeout_connect(Some(CONNECT))
         .timeout_global(Some(total))
         .http_status_as_error(false)

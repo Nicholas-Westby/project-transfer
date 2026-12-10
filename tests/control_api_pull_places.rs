@@ -172,8 +172,9 @@ fn a_folder_that_is_alike_already_becomes_the_project_s_all_the_same() {
     let planted = ds.path().join("Dev").join("garden 2").join("docs");
     write(planted.join("d.txt"), "docs of the host");
     let at = std::fs::metadata(docs.join("d.txt")).unwrap();
-    let at = filetime::FileTime::from_last_modification_time(&at);
-    filetime::set_file_mtime(planted.join("d.txt"), at).unwrap();
+    let mut copy = std::fs::File::options();
+    let copy = copy.write(true).open(planted.join("d.txt")).unwrap();
+    copy.set_modified(at.modified().unwrap()).unwrap();
 
     let (said, answer) = list_then_pull(&api);
     assert_eq!(

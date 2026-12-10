@@ -8,6 +8,7 @@ disallowed-methods = [
     { path = "egui::ui::Ui::menu_image_button", reason = "use ui::menu::under, which pads items like other buttons" },
     { path = "egui::ui::Ui::menu_image_text_button", reason = "use ui::menu::under, which pads items like other buttons" },
     { path = "egui::response::Response::context_menu", reason = "add a context menu maker to ui::menu that styles it as ui::menu::under does" },
+    { path = "egui::response::Response::container_context_menu", reason = "add a context menu maker to ui::menu that styles it as ui::menu::under does" },
 ]
 # Menu bars and menu buttons start from the same style. Submenus take the
 # style of the menu they open from, so they are fine inside ui::menu::under.
