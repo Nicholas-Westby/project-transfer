@@ -30,6 +30,13 @@ pub struct Preview {
     /// Why a sync chose this direction; None for a push or pull asked for
     /// as such.
     pub sync: Option<SyncChoice>,
+    /// A pull the other computer answers only because it ticked this one
+    /// for the project's Pull files (`remote_commands`): its files come,
+    /// and no commands are exchanged, which it would refuse.
+    pub files_only: bool,
+    /// Nobody looks this over before it runs (`unattended`), so where the
+    /// other computer keeps a folder places none here.
+    pub unseen: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -46,6 +53,9 @@ pub struct FolderPreview {
     pub source_path: String,
     pub dest_path: String,
     pub dest_will_be_created: bool,
+    /// The destination was there already, with files in it, and not yet
+    /// this project's folder: the transfer makes it that.
+    pub unclaimed: bool,
     pub plan: Plan,
     /// (rel, reason) for names the destination cannot hold.
     pub skipped: Vec<(String, String)>,
@@ -70,10 +80,28 @@ pub struct FolderPreview {
     /// Paths whose change would overwrite or remove what the receiving
     /// computer changed since the last transfer, or has newer: see `newer`.
     pub newer: BTreeSet<String>,
+    /// Paths whose change would overwrite or remove a file or link on the
+    /// receiving computer that no record shows as left there by the last
+    /// transfer, so that the other computer may never have had it: see
+    /// `newer`. A transfer nobody looks over names these in its answer
+    /// (`unattended`). Shared, as it grows with the folder.
+    pub unproven: Arc<BTreeSet<String>>,
     /// Each file a change touches, on either computer, as both held it
     /// after their last transfer: (path, fingerprint). A file left as it
     /// was keeps its fingerprint in the next baseline.
     pub before: Arc<[(String, u64)]>,
+    /// What the ignore list kept out of the sending computer's copy.
+    pub ignored: Ignored,
+}
+
+/// What an ignore list left out of a scan. None of it is compared, so
+/// none of it shows as a change: the folders it didn't look into, and how
+/// many files besides, which a scan counts and doesn't name.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Ignored {
+    /// Shared, as the window copies the preview every frame.
+    pub dirs: Arc<[String]>,
+    pub files: u64,
 }
 
 impl FolderPreview {

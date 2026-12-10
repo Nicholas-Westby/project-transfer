@@ -15,6 +15,13 @@ use crate::model::{Command, CommandId, InstanceId, Os, Project, ProjectId, Remot
 use crate::protocol::RemoteCommand;
 use crate::shared_commands::stamp_after;
 
+#[path = "remote_commands_builtin.rs"]
+mod built_in;
+use crate::model::FolderId;
+pub use built_in::{
+    PULL_FILES, PULL_FILES_LABEL, builtin, may_pull, pull_files, pull_offers, pulled_by_others,
+};
+
 /// The longest value taken for one input. Values become environment
 /// variables, which every system limits in size.
 pub const MAX_INPUT_BYTES: usize = 16 * 1024;
@@ -28,6 +35,18 @@ pub fn kept_here(c: &Command) -> bool {
 /// Whether `c` is some paired computer's to run here, paused or not.
 pub fn runs_for_others(c: &Command) -> bool {
     !c.deleted && c.remote.as_ref().is_some_and(|r| !r.computers.is_empty())
+}
+
+/// Why only this computer's user says where `folder` of `p` is, if that
+/// is so: what other computers do there, to end a sentence with. A place
+/// another computer names, as it does for a folder it sends or hints at
+/// for one it is asked about, could be any folder under home.
+pub fn placed_by_user(p: &Project, folder: FolderId) -> Option<&'static str> {
+    if pulled_by_others(p) {
+        return Some("other computers pull this project's files from this computer");
+    }
+    let runs = p.primary == folder && p.commands.iter().any(runs_for_others);
+    runs.then_some("other computers run this project's commands in it")
 }
 
 /// Whether `computer` may run `c` here.
@@ -58,15 +77,22 @@ pub fn offered(projects: &[Project], computer: InstanceId) -> Vec<RemoteCommand>
     let mut list = Vec::new();
     for p in projects {
         for c in p.commands.iter().filter(|c| allowed(c, computer)) {
+            let description = match builtin(c) {
+                None => c.description.clone(),
+                Some(PULL_FILES) => built_in::FOR_AN_OLDER_VERSION.to_string(),
+                // One a newer version wrote, which this one can't do.
+                Some(_) => continue,
+            };
             list.push(RemoteCommand {
                 project: p.id,
                 project_name: p.name.clone(),
                 id: c.id,
                 label: c.label.clone(),
                 line: c.line.clone(),
-                description: c.description.clone(),
+                description,
                 input_types: c.input_types.clone(),
                 os: Os::current(),
+                builtin: builtin(c).map(String::from),
             });
         }
     }
@@ -114,6 +140,8 @@ pub fn allow(c: &mut Command, computers: &[InstanceId], now_ms: i64) {
     c.remote = Some(RemoteRuns {
         computers: ticked,
         allowed_hash: command_hash(c),
+        // Who it is for changes; what it is doesn't.
+        builtin: builtin(c).map(String::from),
     });
     if !was_kept {
         c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms);

@@ -1,0 +1,157 @@
+//! Pull files on the computer ticked for it: the row of the offer, which
+//! opens the pull's preview, and what the offer lets a project's own Pull
+//! button do. The side of the computer that keeps the files is in
+//! `pull_files`.
+
+use super::pull_files::NEWER;
+use super::remote_rows::{for_project, offered};
+use super::selection::name_of;
+use super::theme::Palette;
+use super::transfer_bar::peer_stops;
+use super::widgets;
+use super::{App, Sheet, links};
+use crate::core::{PeerView, TransferState, UiState, name_list};
+use crate::model::{Direction, ProjectId, TransferKind};
+use crate::protocol::RemoteCommand;
+use crate::remote_commands::PULL_FILES;
+use egui::{Button, RichText, Sides, Ui};
+
+fn pulls(c: &RemoteCommand) -> bool {
+    c.builtin.as_deref() == Some(PULL_FILES)
+}
+
+/// Whether the selected computer lets this one pull the files of the
+/// project `id` here, whatever it allows otherwise.
+pub(super) fn for_local(s: &UiState, id: ProjectId) -> bool {
+    for_project(s, id).is_some_and(|(_, list)| list.into_iter().any(pulls))
+}
+
+/// The same for `theirs`, a project of that computer's that isn't here.
+pub(super) fn for_theirs(s: &UiState, theirs: ProjectId) -> bool {
+    offered(s).is_some_and(|(_, all)| all.iter().any(|c| c.project == theirs && pulls(c)))
+}
+
+/// Why the projects `ids` can't be pulled together right now, if they
+/// can't. Pull files stands in for leave to pull when each of them has it.
+pub(super) fn several_blocked(s: &UiState, ids: &[ProjectId]) -> Option<String> {
+    let has = |id: &&ProjectId| for_local(s, **id) || for_theirs(s, **id);
+    let with: Vec<&ProjectId> = ids.iter().filter(has).collect();
+    let all = !ids.is_empty() && with.len() == ids.len();
+    let why = peer_stops(s, Direction::Pull, "", all)?;
+    // Only the missing leave stands in the way, and some of them have it.
+    let name = super::peer_name(s).filter(|_| peer_stops(s, Direction::Pull, "", true).is_none());
+    match (name, with.is_empty()) {
+        (Some(name), false) => {
+            let names: Vec<String> = with.iter().map(|id| name_of(s, **id)).collect();
+            Some(format!(
+                "{name} lets this computer pull only {}. Untick the others, or allow pulls on \
+                 {name}.",
+                name_list(&names)
+            ))
+        }
+        _ => Some(why),
+    }
+}
+
+/// The project here that the offer `c` belongs to, as its row is filed;
+/// the other computer's own when it is new here, which a pull makes one of.
+fn here_for(s: &UiState, c: &RemoteCommand) -> ProjectId {
+    if s.project(c.project).is_some() {
+        return c.project;
+    }
+    let files_it = |id: ProjectId| {
+        let (_, list) = for_project(s, id)?;
+        list.into_iter()
+            .any(|o| (o.project, o.id) == (c.project, c.id))
+            .then_some(id)
+    };
+    let here = s.projects.iter().find_map(|p| files_it(p.id));
+    here.unwrap_or(c.project)
+}
+
+/// Whether `list` has Pull files in it, which the sheet that lists a
+/// computer's commands then says a word about.
+pub(super) fn among(list: &[RemoteCommand]) -> bool {
+    list.iter().any(pulls)
+}
+
+/// In the sheets of a pull nobody here started: who did, and that no
+/// line of it waits for a tick. `above` and `below` set it apart from its
+/// neighbours.
+pub(super) fn by_program(ui: &mut Ui, s: &UiState, above: f32, below: f32) {
+    if s.by_program.is_none() {
+        return;
+    }
+    ui.add_space(above);
+    widgets::small_muted(
+        ui,
+        "A program on this computer asked for this pull, through the control API. It pulls \
+         everything: what only this computer has is replaced or removed too.",
+    );
+    ui.add_space(below);
+}
+
+impl App {
+    /// One built-in command `peer` keeps for this computer. `in_list` says
+    /// the row is in the sheet that lists them all.
+    pub(super) fn offer_row(
+        &mut self,
+        ui: &mut Ui,
+        s: &UiState,
+        peer: &PeerView,
+        c: &RemoteCommand,
+        in_list: bool,
+    ) {
+        let pal = Palette::of(ui.ctx());
+        let name = &peer.peer.name;
+        let why_not = match () {
+            _ if !pulls(c) => Some("Update Project Transfer on this computer to use it.".into()),
+            _ if !peer.online => Some(format!("{name} is offline.")),
+            _ if !matches!(s.transfer, TransferState::Idle) => {
+                Some("Another transfer is open. Finish it first.".to_string())
+            }
+            _ => None,
+        };
+        let (start, _) = Sides::new()
+            .shrink_left()
+            .truncate()
+            .spacing(links::gap(ui))
+            .show(
+                ui,
+                |ui| {
+                    let button = Button::new(format!("▶ {}", c.label));
+                    let r = ui.add_enabled(why_not.is_none(), button);
+                    let r = match &why_not {
+                        Some(why) => r.on_disabled_hover_text(why),
+                        None => r,
+                    };
+                    widgets::badge(ui, "Built in").on_hover_text(match pulls(c) {
+                        true => format!(
+                            "{name} lets this computer copy this project's files from it, \
+                             whatever else is allowed there. It runs nothing on {name}."
+                        ),
+                        false => NEWER.to_string(),
+                    });
+                    let what = match pulls(c) {
+                        // The sheet's title names the computer already.
+                        true if in_list => "Copies this project's files to this computer".into(),
+                        true => format!("Copies this project's files from {name} to this computer"),
+                        false => "Update Project Transfer on this computer to use it.".to_string(),
+                    };
+                    ui.label(RichText::new(what).color(pal.muted()));
+                    r.clicked()
+                },
+                |_| {},
+            );
+        if start {
+            let project = here_for(s, c);
+            if s.project(project).is_none() {
+                // Selected once the pull has made it here.
+                self.view.select_when_added = Some(c.project_name.clone());
+            }
+            // The list gives way to the pull's preview.
+            self.view.sheet = Sheet::None;
+            self.start_transfer(s, project, TransferKind::Pull);
+        }
+    }
+}

@@ -7,7 +7,7 @@ use super::remote_rows::offered;
 use super::run_sheet::{description, script};
 use super::theme::Palette;
 use super::widgets;
-use super::{App, Sheet, dialogs};
+use super::{App, Sheet, dialogs, pull_offer};
 use crate::core::UiState;
 use crate::model::{CommandId, InstanceId};
 use crate::protocol::RemoteCommand;
@@ -46,11 +46,19 @@ impl App {
         let r = dialogs::sheet(ui, "remote_commands", 600.0, true, |ui| {
             dialogs::sheet_title(ui, &format!("Commands on {name}"));
             dialogs::sheet_body(ui, |ui| {
+                // Pull files is the one that runs nothing there.
+                let built_in = match pull_offer::among(list) {
+                    true => {
+                        " Pull files is built in: it copies a project's files to this \
+                             computer and runs nothing there."
+                    }
+                    false => "",
+                };
                 widgets::small_muted(
                     ui,
                     format!(
                         "{name} keeps these commands and runs them there when you click one. \
-                         They can only be changed on {name}."
+                         They can only be changed on {name}.{built_in}"
                     ),
                 );
                 let mut project = None;

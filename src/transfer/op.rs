@@ -2,6 +2,7 @@
 //! computer that pulls and by the one that receives a push.
 
 use super::Applier;
+use super::part_gone::part_gone;
 
 #[derive(Clone, Copy)]
 pub enum Op<'a> {
@@ -11,16 +12,26 @@ pub enum Op<'a> {
     Remove(bool),
 }
 
+/// Why a change could not be made.
+pub struct NotMade {
+    pub why: String,
+    /// Whether a folder was going when it failed (`part_gone`).
+    pub part_gone: bool,
+}
+
 impl Op<'_> {
     /// Applies it under `a`. A failure says which step failed, since the
     /// same disk error means different things for each.
-    pub fn apply(self, a: &Applier, rel: &str) -> Result<(), String> {
+    pub fn apply(self, a: &Applier, rel: &str) -> Result<(), NotMade> {
         let (step, done) = match self {
             Op::MakeDir => ("create the folder", a.make_dir(rel)),
             Op::Symlink(target) => ("create the link", a.make_symlink(rel, target)),
             Op::SetMtime(ms) => ("set its modified time", a.set_mtime(rel, ms)),
             Op::Remove(is_dir) => ("remove it", a.remove(rel, is_dir)),
         };
-        done.map_err(|e| format!("Could not {step}: {e}"))
+        done.map_err(|e| NotMade {
+            why: format!("Could not {step}: {e}"),
+            part_gone: part_gone(&e),
+        })
     }
 }

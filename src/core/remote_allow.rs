@@ -3,6 +3,7 @@
 
 use super::commands::live_command;
 use super::projects::project;
+use super::pull_files::{Not, not_for};
 use super::{Core, name_list};
 use crate::model::{CommandId, InstanceId, ProjectId};
 use crate::remote_commands;
@@ -55,6 +56,9 @@ impl Core {
             let p = project(all, id)?;
             let name = p.name.clone();
             let c = live_command(p, cmd)?;
+            if let Some(why) = not_for(c, Not::SentOut) {
+                return Err(why);
+            }
             remote_commands::let_travel(c, now_ms());
             Ok(format!(
                 "`{}` travels with `{name}` again: the next transfer sends it to the other \

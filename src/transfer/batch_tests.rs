@@ -33,6 +33,8 @@ fn preview(n: u128, direction: Direction, dests: &[&str]) -> Preview {
         link: None,
         description: false,
         sync: None,
+        files_only: false,
+        unseen: false,
     }
 }
 

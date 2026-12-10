@@ -3,6 +3,9 @@ use crate::commands::command_hash;
 use crate::model::{Folder, Os, Project};
 use uuid::Uuid;
 
+#[path = "remote_commands_builtin_tests.rs"]
+mod builtin;
+
 fn id(n: u128) -> Uuid {
     Uuid::from_u128(n)
 }

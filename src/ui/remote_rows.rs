@@ -55,6 +55,10 @@ impl App {
         c: &RemoteCommand,
         in_list: bool,
     ) {
+        // One the app has built in has no text and nothing to run there.
+        if c.builtin.is_some() {
+            return self.offer_row(ui, s, peer, c, in_list);
+        }
         let pal = Palette::of(ui.ctx());
         let (name, key) = (&peer.peer.name, (peer.peer.id, c.id));
         let run = s.remote_runs.get(&key);

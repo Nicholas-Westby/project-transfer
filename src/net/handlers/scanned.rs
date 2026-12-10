@@ -22,6 +22,7 @@ async fn read_root(
 ) -> Option<PathBuf> {
     match stored_root(ctx.shared, project, folder).await {
         Some(r) => Some(r),
+        None if ctx.by_offer => None,
         None => state.roots.get(&(project, folder)).cloned(),
     }
 }

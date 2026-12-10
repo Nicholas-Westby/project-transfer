@@ -20,6 +20,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tracing::{debug, info};
 
 mod details;
+mod folders;
 mod peek;
 mod pull;
 mod push;
@@ -32,6 +33,10 @@ pub struct Ctx<'a> {
     pub peer: &'a Peer,
     #[allow(dead_code)]
     pub remote: SocketAddr,
+    /// The request is answered only because the peer is ticked for the
+    /// project's Pull files (`net::offer`). It then reads the folders
+    /// this computer's user set up for the project and no other place.
+    pub by_offer: bool,
 }
 
 /// Per-connection state.
@@ -209,6 +214,9 @@ async fn manifest(
     let started = Instant::now();
     let (root, set_up) = match stored_root(ctx.shared, project, folder).await {
         Some(p) => (p, true),
+        // Where a push would put the folder goes by names and a place the
+        // asker sends, and is looked at on disk: not for this asker.
+        None if ctx.by_offer => return Response::Manifest(folders::not_set_up()),
         None => {
             let pf = ctx.shared.settings.read().await.projects_folder.clone();
             let projects = ctx.shared.projects.read().await;

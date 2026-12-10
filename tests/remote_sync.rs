@@ -98,6 +98,7 @@ async fn a_forged_copy_changes_nothing_about_what_runs_or_for_whom() {
     forged.remote = Some(RemoteRuns {
         computers: vec![me],
         allowed_hash: command_hash(&forged),
+        builtin: None,
     });
     let mut planted = command("Planted", i64::MAX - 1, None);
     allow(&mut planted, &[me], 1);

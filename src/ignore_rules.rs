@@ -30,6 +30,14 @@ pub const DEFAULT_IGNORES: &[&str] = &[
 /// Suffix of the half-written files a transfer leaves behind; never sent.
 pub(crate) const TEMP_SUFFIX: &str = ".pt-tmp";
 
+/// Whether a file of this name is one the system or this app drops in a
+/// folder by itself: Finder's, Explorer's, a transfer's half-written
+/// file. Nobody made it, so a folder that goes takes nobody's work with
+/// it. It only says so of a file the ignore list leaves out.
+pub(crate) fn is_clutter(name: &str) -> bool {
+    matches!(name, ".DS_Store" | "Thumbs.db") || name.ends_with(TEMP_SUFFIX)
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 pub struct IgnoreSpec {
     pub patterns: Vec<String>,

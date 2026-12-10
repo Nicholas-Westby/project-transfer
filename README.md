@@ -114,7 +114,9 @@ builds with the newest. A copy you run from the source folder with
   projects, and a variable such as `$INPUT_RELEASE_NOTES` in it asks for a
   value each time it runs. Each such input can be held to a type, such as a
   whole number or a date: see Input types. It can also run for another
-  computer that asks for it: see Remote commands.
+  computer that asks for it: see Remote commands. Its **Built-in commands**
+  tab has **Pull files**, which lets chosen computers copy the project's
+  files: see Pull files.
 - On a Mac, right-click the Dock icon to repeat the last transfer.
 
 ## Input types
@@ -231,7 +233,49 @@ to ask for.
   what a command that uses those files does. For a command that has to do
   exactly what you saved, tick only computers that may not push. The app
   says so where you tick one that may. No other computer can move the folder
-  such a command runs in.
+  such a command runs in, or choose it: while that folder has no place on
+  this computer, only you give it one, under **Folders**.
+
+### Pull files
+
+**Pull files** is a command the app has built in. Added to a project, it lets
+the computers you tick copy that project's files from this computer to
+themselves whenever they ask, whatever else they may do here. Use it where
+a computer should be able to fetch one project's files and nothing more: a
+sandbox, say, that needs what a command on the host just downloaded.
+
+- On the computer that has the files, choose **Add command**, then
+  **Built-in commands**, tick the computers under **May pull** and choose
+  **Add Pull files**. Its row says who may pull, and its **Edit** changes
+  that. It runs nothing and has no text to edit. Like every remote command
+  it stays on the computer that keeps it.
+- A ticked computer can copy every file in the project's folders, also the
+  ones this computer's ignore list leaves out. It gets none of the project's
+  commands, no leave to push, and nothing outside those folders.
+- While a project has it, only you choose where the project's folders are on
+  this computer. No other computer can add a folder to the project or move
+  one, even one that may push. A folder you take in from another computer,
+  by a pull or **Sync details**, waits without a place until you choose one
+  under **Folders**. The sheet that sets who may pull lists the folders it
+  covers, by where they are.
+- On a ticked computer, **▶ Pull files** shows with the project's commands
+  and in the list of the other computer's commands, and the project's own
+  **Pull** button works too. Each opens the usual preview of a pull. A
+  project that isn't on that computer yet can be pulled the same way, and
+  **Select** pulls several together when each of them has it.
+- A program on a ticked computer pulls through the control API, as it runs
+  any remote command. Nobody looks such a pull over first, and it is the
+  whole pull all the same, as if every line of its preview were ticked: that
+  computer's copy ends up like this one's. What that computer changed or
+  made since the last transfer is replaced or removed too, and so are
+  commits made there in a repository's `.git` folder. None of it is kept
+  anywhere. The answer names what was removed, a folder that could only be
+  removed in part, what was replaced or removed with no record that this
+  computer ever had it, what the ignore list kept out, and where the files
+  are. A project or folder new to that computer goes under its Projects
+  folder, and a folder of that name already there, in no project, becomes
+  the project's. The pull shows in the window while it runs, where it can
+  be cancelled.
 
 ### Control API
 
@@ -239,12 +283,20 @@ Other programs on a computer, such as scripts and AI assistants, can use the
 remote commands offered to it through a small HTTP API. It lists them with
 their names, descriptions and text, and with what each input takes and
 values that fit it. It runs one, unless a value doesn't fit its input's
-type, and returns its exit code and what it printed, as it printed it:
+type, and returns its exit code and what it printed, as it printed it. Where
+another computer offers **Pull files**, it pulls that project's files to
+this computer the same way, and returns what came and where it is. That is
+the whole pull, with no preview first: the project's folders here end up
+like the other computer's, and what it replaces or removes here is gone for
+good. The list says where a pull would write each folder, also one it would
+make, for a program to look first.
 
 ```
 printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/commands"
 printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/run" \
   -d '{"command": "API token"}'
+printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/run" \
+  -d '{"command": "Pull files", "project": "garden-planner"}'
 ```
 
 `$URL` and `$TOKEN` are the API's address and token. Both are in

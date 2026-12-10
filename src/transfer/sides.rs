@@ -1,0 +1,102 @@
+//! One folder's two sides, and the preview made of them: what differs,
+//! what the receiving computer can't hold, and what the transfer would
+//! take that only that computer has.
+
+use super::baseline::{self, Baseline};
+use super::newer;
+use super::preview::{FolderPreview, Ignored, Replaced};
+use super::replaced::replaced_folders;
+use super::scans::Ctx;
+use super::unholdable::drop_unholdable;
+use crate::manifest::{Manifest, compare, resolve_hashes};
+use crate::model::{FolderId, Os};
+use std::path::PathBuf;
+use tracing::info;
+
+/// One folder's two sides: (manifest, display path) each.
+pub(super) struct Sides {
+    pub(super) folder: FolderId,
+    pub(super) name: String,
+    pub(super) src: (Manifest, String),
+    pub(super) dst: (Manifest, String),
+    /// This computer's side, which is hashed here.
+    pub(super) local_root: PathBuf,
+    pub(super) local_is_src: bool,
+    pub(super) dest_exists: bool,
+    pub(super) src_os: Os,
+    pub(super) dest_os: Os,
+    /// What both held after their last transfer, if either kept it.
+    pub(super) before: Option<Baseline>,
+    /// See `newer::Read::own`.
+    pub(super) own: Option<Baseline>,
+}
+
+impl Ctx<'_> {
+    pub(super) async fn plan(&mut self, mut s: Sides) -> anyhow::Result<FolderPreview> {
+        self.count_ignored(&mut s).await?;
+        // The scan here noted them; the other computer keeps its own.
+        let leftovers = if s.local_is_src {
+            Vec::new()
+        } else {
+            std::mem::take(&mut s.dst.0.leftovers)
+        };
+        let (src, dst) = (&s.src.0, &s.dst.0);
+        let mut plan = compare(src, dst);
+        if !plan.needs_hash.is_empty() {
+            let (local, remote) = self
+                .hashes(s.folder, s.local_root.clone(), &plan.needs_hash)
+                .await?;
+            plan = if s.local_is_src {
+                resolve_hashes(plan, &local, &remote)
+            } else {
+                resolve_hashes(plan, &remote, &local)
+            };
+        }
+        info!(
+            "preview of {}: {} ({} entries) against {} ({} entries): {} changes",
+            s.name,
+            s.src.1,
+            src.entries.len(),
+            s.dst.1,
+            dst.entries.len(),
+            plan.changes.len()
+        );
+        let held = drop_unholdable(plan, src, dst, s.src_os, s.dest_os);
+        let mut replaced = replaced_folders(&held.plan, dst);
+        replaced.extend(held.replaced);
+        self.warnings.extend(replaced.iter().map(Replaced::warning));
+        let usual = baseline::usual(&self.spec)?;
+        let baseline = baseline::expected(src, usual.as_ref(), &held.skipped);
+        let read = newer::Read {
+            dst,
+            both: s.before.as_ref(),
+            own: s.own.as_ref(),
+            usual: usual.as_ref(),
+            one_name_per_case: s.dest_os.ignores_case(),
+        };
+        let found = newer::find(&held.plan, &read);
+        Ok(FolderPreview {
+            folder: s.folder,
+            name: s.name,
+            source_path: s.src.1,
+            dest_path: s.dst.1,
+            dest_will_be_created: !s.dest_exists,
+            // `prepare` knows whose the folder was.
+            unclaimed: false,
+            plan: held.plan,
+            skipped: held.skipped,
+            left_in_place: held.left_in_place,
+            replaced,
+            leftovers,
+            baseline: baseline.into(),
+            unticked: found.newer.clone(),
+            newer: found.newer,
+            unproven: found.unproven.into(),
+            before: found.before.into(),
+            ignored: Ignored {
+                dirs: src.ignored_dirs.as_slice().into(),
+                files: src.ignored_in_dir.get("").copied().unwrap_or(0),
+            },
+        })
+    }
+}

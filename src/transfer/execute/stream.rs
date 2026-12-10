@@ -6,6 +6,7 @@ use crate::manifest::{is_exec, mtime_ms};
 use crate::model::{FolderId, Os, ProjectId};
 use crate::net::{Place, lost};
 use crate::protocol::{Request, Response};
+use crate::transfer::part_gone::part_gone;
 use crate::transfer::prepare::unexpected;
 use crate::transfer::{Applier, Cancelled, Progress, safe_join};
 use anyhow::anyhow;
@@ -171,7 +172,7 @@ impl Run<'_> {
                     self.summary.files += 1;
                     self.summary.bytes += size;
                 }
-                Err(e) => self.fail(rel, format!("Could not write it: {e}"), Place::Here),
+                Err(e) => self.fail_here(rel, format!("Could not write it: {e}"), part_gone(&e)),
             }
         }
         Ok(())

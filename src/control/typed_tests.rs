@@ -41,6 +41,7 @@ fn report() -> Offered {
                 typed("INPUT_TICKET", ticket()),
             ],
             os: Os::Linux,
+            builtin: None,
         },
     }
 }

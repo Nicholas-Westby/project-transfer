@@ -6,6 +6,7 @@ use super::{Core, lock};
 use crate::net::FilePart;
 use crate::net::may_ask;
 use crate::protocol::{MAX_PART, Request};
+use crate::remote_commands::pull_offers;
 use crate::viewer::{Copies, FileAsk, FileView, Shown, read_local};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -120,8 +121,14 @@ impl Core {
             max: MAX_PART,
         };
         // Asking for what it won't share only fills its activity with
-        // warnings.
-        if !may_ask(&read, peer.granted) {
+        // warnings. Pull files shares the one project whatever else it
+        // allows.
+        let offered = {
+            let s = self.ui.lock();
+            let all = s.remote_commands.get(&ask.peer);
+            pull_offers(all.map(Vec::as_slice).unwrap_or_default()).contains(&ask.project)
+        };
+        if !may_ask(&read, peer.granted) && !offered {
             return Err(format!(
                 "{name} doesn't let this computer pull from it, so its copy can't be shown. \
                  Allow pulling for it on {name} to see it here."

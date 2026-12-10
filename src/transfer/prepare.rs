@@ -1,14 +1,17 @@
 //! Building the preview: scan both sides, compare, hash only what is unclear.
 
 use super::baseline::KeptBy;
+use super::places::{self, Placing};
 use super::preview::{Preview, TransferRequest};
-use super::projects::{check_names_for, default_path};
-use super::scans::{Ask, Ctx, Scans, Sides};
+use super::projects::check_names_for;
+use super::scans::{Ask, Ctx, Scans};
+use super::sides::Sides;
+use super::theirs::status;
 use super::{home, link};
 use crate::ignore_rules::{IgnoreSpec, Matcher};
 use crate::model::{Direction, FolderId, Os, Project, ProjectId};
 use crate::net::{Connection, Shared, lost, on_peer};
-use crate::protocol::{ProjectSummary, Request, Response};
+use crate::protocol::{Request, Response};
 use anyhow::{Context, anyhow};
 
 /// Fails unless `conn` reaches the computer the request names.
@@ -42,54 +45,41 @@ pub(super) fn unexpected(conn: &Connection, what: &str, r: Response) -> anyhow::
     }
 }
 
-/// Asks first, so a missing permission stops the preview with a clear reason.
-/// Returns the other computer's projects.
-async fn check_allowed(
-    conn: &mut Connection,
-    direction: Direction,
-) -> anyhow::Result<Vec<ProjectSummary>> {
-    let name = conn.peer_name().to_string();
-    let (allows, projects) = match conn.request(&Request::Status).await? {
-        Response::Status {
-            allows, projects, ..
-        } => (allows, projects),
-        other => return Err(unexpected(conn, "the status request", other)),
-    };
-    match direction {
-        Direction::Push if !allows.may_push_to_me => Err(on_peer(format!(
-            "{name} doesn't let this computer push to it. Allow pushing for it on {name}, then try again."
-        ))),
-        Direction::Pull if !allows.may_pull_from_me => Err(on_peer(format!(
-            "{name} doesn't let this computer pull from it. Allow pulling for it on {name}, then try again."
-        ))),
-        _ => Ok(projects),
-    }
-}
-
 pub async fn prepare(
     conn: &mut Connection,
     shared: &Shared,
     req: TransferRequest,
 ) -> anyhow::Result<Preview> {
-    prepare_with(conn, shared, req, Scans::default()).await
+    prepare_with(conn, shared, req, Scans::default(), true).await
 }
 
 /// `prepare`, using what `scans` holds before reading anything again. The
 /// scans must have been made over `conn`, which the other computer's
-/// answers about folders it has not set up depend on.
+/// answers about folders it has not set up depend on. Without `hinted`,
+/// a folder new to this computer goes under the Projects folder, wherever
+/// the other computer keeps it (`unattended::prepare_unseen`).
 pub(super) async fn prepare_with(
     conn: &mut Connection,
     shared: &Shared,
     mut req: TransferRequest,
     scans: Scans,
+    hinted: bool,
 ) -> anyhow::Result<Preview> {
     check_peer(conn, &req)?;
-    let theirs = check_allowed(conn, req.direction).await?;
+    let status = status(conn).await?;
     let peer = conn.peer_name().to_string();
     // The preview works on the projects as they will be once a match with
     // the other computer's project is saved, which only running it does.
     let mut projects = shared.projects.read().await.clone();
     let mut warnings = Vec::new();
+    // Under the id the other computer has for it, which a project matched
+    // by name only takes on below: that computer answers by its own ids.
+    let mine = projects.iter().find(|p| p.id == req.project);
+    let there = mine.and_then(|p| link::counterpart(&projects, p, &status.projects));
+    let there = there.unwrap_or(req.project);
+    status.check(&peer, req.direction, there)?;
+    let files_only = req.direction == Direction::Pull && status.files_only(there);
+    let theirs = status.projects;
     let link = link::plan(conn, &projects, req.project, &theirs).await?;
     if let Some(l) = &link {
         link::rekey(&mut projects, l.from, l.to, &l.folders).map_err(|e| anyhow::anyhow!(e))?;
@@ -153,12 +143,15 @@ pub(super) async fn prepare_with(
                 let remote = ctx.remote_scan(ask).await?;
                 let names: Vec<&str> = p.folders.iter().map(|f| f.name.as_str()).collect();
                 check_names_for(&names, remote.os, &peer)?;
-                if !remote.set_up && remote.exists && !remote.manifest.entries.is_empty() {
+                let claims = !remote.set_up && remote.exists && !remote.manifest.entries.is_empty();
+                if claims {
                     ctx.warnings.push(unclaimed(&remote.path, &peer));
                 }
                 let mine = ctx.local_scan(root.clone(), remote.os).await?;
                 let side = Sides {
                     before: kept_by.folder(f.id, &remote),
+                    // Read only for a pull nobody looks over.
+                    own: None,
                     folder: f.id,
                     name: f.name.clone(),
                     src: (mine, root.display().to_string()),
@@ -169,7 +162,9 @@ pub(super) async fn prepare_with(
                     src_os: Os::current(),
                     dest_os: remote.os,
                 };
-                folders.push(ctx.plan(side).await?);
+                let mut planned = ctx.plan(side).await?;
+                planned.unclaimed = claims;
+                folders.push(planned);
             }
         }
         Direction::Pull => {
@@ -186,13 +181,21 @@ pub(super) async fn prepare_with(
                 }
                 other => return Err(unexpected(ctx.conn, "the project request", other)),
             };
-            let names: Vec<&str> = info.folders.iter().map(|f| f.name.as_str()).collect();
-            check_names_for(&names, Os::current(), "This computer")?;
+            places::check_names(&info)?;
             let mine = local.as_ref().map(|p| p.description.clone());
             description = info.description.replaces(&mine.unwrap_or_default());
             let kept_by = KeptBy::find(shared, local.as_ref(), req.peer, info.last_with_you).await;
+            let own = kept_by.own(shared, local.as_ref(), req.peer).await;
             ctx.want_baseline = matches!(kept_by, KeptBy::There);
             let multi = info.folders.len() > 1;
+            let placing = Placing {
+                projects: &projects,
+                project: req.project,
+                info: &info,
+                projects_folder: &settings.projects_folder,
+                home: shared.home.as_deref().filter(|_| hinted),
+                peer: &peer,
+            };
             for rf in &info.folders {
                 let ask = Ask {
                     folder: rf.id,
@@ -209,41 +212,25 @@ pub(super) async fn prepare_with(
                     );
                     continue;
                 }
-                let known = local
-                    .as_ref()
-                    .and_then(|p| p.folders.iter().find(|f| f.id == rf.id));
-                let dest = match known.and_then(|f| f.local_path.clone()) {
-                    Some(p) => p,
-                    None => match default_path(
-                        &settings.projects_folder,
-                        &projects,
-                        req.project,
-                        &info.name,
-                        rf.id,
-                        &rf.name,
-                        multi,
-                        rf.home_hint
-                            .as_deref()
-                            .and_then(|h| home::resolve(shared.home.as_deref(), h))
-                            .as_deref(),
-                    ) {
-                        Ok(p) => p,
-                        Err(reason) => {
-                            ctx.leave_out(&rf.name, reason);
-                            continue;
-                        }
-                    },
+                let placed = match placing.of(rf) {
+                    Ok(placed) => placed,
+                    Err(reason) => {
+                        ctx.leave_out(&rf.name, reason);
+                        continue;
+                    }
                 };
+                let dest = placed.path;
                 let mine = ctx.local_scan(dest.clone(), remote.os).await?;
-                let set_up = known.is_some_and(|f| f.local_path.is_some());
-                if !set_up && dest.is_dir() && !mine.entries.is_empty() {
+                let claims = placed.new && dest.is_dir() && !mine.entries.is_empty();
+                if claims {
                     ctx.warnings
                         .push(unclaimed(&dest.display().to_string(), &settings.name));
                 }
                 let side = Sides {
                     before: kept_by.folder(rf.id, &remote),
+                    own: own.get(&rf.id).map(|b| b.iter().copied().collect()),
                     folder: rf.id,
-                    name: known.map_or(rf.name.clone(), |f| f.name.clone()),
+                    name: placed.known.map_or(rf.name.clone(), |f| f.name.clone()),
                     src: (remote.manifest, remote.path),
                     dst: (mine, dest.display().to_string()),
                     dest_exists: dest.is_dir(),
@@ -252,7 +239,9 @@ pub(super) async fn prepare_with(
                     src_os: remote.os,
                     dest_os: Os::current(),
                 };
-                folders.push(ctx.plan(side).await?);
+                let mut planned = ctx.plan(side).await?;
+                planned.unclaimed = claims;
+                folders.push(planned);
             }
             // Folders only this computer has: pull never visits them, so say so
             // rather than leave them out without a word.
@@ -278,6 +267,8 @@ pub(super) async fn prepare_with(
         link,
         description,
         sync: None,
+        files_only,
+        unseen: !hinted,
     })
 }
 

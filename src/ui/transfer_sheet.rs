@@ -4,7 +4,10 @@
 use super::preview_view::Picked;
 use super::theme::Palette;
 use super::widgets::{self, plural};
-use super::{App, dialogs, file_view, preview, preview_view, transfer_failed, transfer_running};
+use super::{
+    App, Sheet, dialogs, file_view, preview, preview_view, pull_offer, transfer_failed,
+    transfer_running,
+};
 use crate::core::{Action, BatchStep, TransferState, UiState, left_unticked};
 use crate::model::Direction;
 use crate::transfer::{Preview, Summary};
@@ -27,7 +30,13 @@ impl App {
         if !previewing {
             self.view.ignore = None;
         }
-        let req = self.view.last_request.clone();
+        // A pull a program asked for doesn't come between this computer's
+        // user and a sheet they have open: it shows once that is closed.
+        let busy_here = self.view.sheet != Sheet::None || self.view.confirm.is_some();
+        if s.by_program.is_some() && busy_here {
+            return;
+        }
+        let req = s.by_program.clone().or(self.view.last_request.clone());
         let peer = req
             .as_ref()
             .and_then(|r| s.peer(r.peer))
@@ -66,6 +75,7 @@ impl App {
                             ),
                         );
                     });
+                    pull_offer::by_program(ui, s, 6.0, 0.0);
                     cancel_row(ui, "Cancel")
                 });
                 (r.inner || r.dismissed).then_some(Action::CancelTransfer)
@@ -127,6 +137,7 @@ impl App {
                 };
                 let r = dialogs::sheet(ui, "transfer_running", width, false, |ui| {
                     dialogs::sheet_title(ui, &title);
+                    pull_offer::by_program(ui, s, 0.0, 8.0);
                     transfer_running::body(ui, *done, *total, *files, current, *started, *left)
                 });
                 r.inner.then_some(Action::CancelTransfer)

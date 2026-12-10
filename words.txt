@@ -97,6 +97,7 @@
 0xfe80
 0xff
 0xffc0
+0xffcd
 0xffffff
 10-pair-setup
 100-continue
@@ -110,6 +111,7 @@
 13b-settings-patterns
 14-new-project
 14-point
+14a5
 15-minute
 15-peer-offline
 15b-peer-shares-nothing
@@ -155,6 +157,7 @@
 1f
 1f2937
 1f600
+1u128
 2-beta
 20-computers-address-error
 201a
@@ -187,6 +190,7 @@
 24l-update-no-room
 255-byte
 29ea6fb6a
+29f9
 2nd
 2x
 3's
@@ -226,12 +230,30 @@
 42c-help-off
 42d-settings-control-api
 42e-settings-from-help
+43-pull-add
+43b-pull-add-ticked
+43c-pull-add-has-it
+43d-pull-row
+43e-pull-row-two-light
+43f-pull-row-nobody
+43g-pull-edit
+43h-pull-delete
+44-offer-row
+44b-offer-row-light
+44c-offer-row-offline
+44d-offer-row-newer
+44e-offer-list
+45-by-program-comparing
+45b-by-program-running
+46-several-with-it
+46b-several-one-without
 4a
 4b96
 4xx
 512x512
 51h8
 585a
+5a
 5e3
 5xx
 6-digit
@@ -265,6 +287,7 @@ a2
 a9
 aa
 aaa
+aaaa
 aaabbb
 aarch64
 ab
@@ -340,6 +363,7 @@ again
 against
 age
 agent
+agents
 ages
 ago
 agree
@@ -568,6 +592,7 @@ badge's
 badger
 badges
 bail
+bait
 banana
 bang
 bar
@@ -587,7 +612,9 @@ batches
 baz
 bb
 bbb
+bbbb
 bbbbbb
+bc
 be
 bearer
 beat
@@ -737,6 +764,7 @@ c
 c-d
 c-unwind
 c0m
+c2a41d0e-8f35-4b6a-a1d7-3e9b5f2c7a10
 c3
 cache
 cache-control
@@ -794,6 +822,7 @@ carrot
 carry
 carrying
 case
+case-blind
 case-insensitive
 cases
 cast
@@ -874,6 +903,7 @@ circle
 cjk
 cksum
 claim
+claimed
 claims
 clamp
 clang
@@ -1170,6 +1200,7 @@ day
 days
 db
 dd
+dddd
 de
 dead
 deadline
@@ -1203,6 +1234,7 @@ definitions
 delay
 delegate
 delegate's
+deletable
 delete
 deleted
 deletes
@@ -1283,6 +1315,7 @@ didnt
 died
 diff
 differ
+differed
 difference
 different
 differently
@@ -1317,6 +1350,7 @@ discovered
 discovery
 discriminant
 disk
+disk's
 disks
 dismiss
 dismissable
@@ -1355,6 +1389,7 @@ documented
 does
 doesn
 doesn't
+doing
 dolphin
 domain
 don't
@@ -1554,6 +1589,7 @@ examples
 exceeded
 except
 exception
+excepts
 exchange
 exchanged
 exchanges
@@ -1587,6 +1623,7 @@ explained
 explains
 explicit
 explorer
+explorer's
 exports
 exposed
 express
@@ -1678,6 +1715,7 @@ finally
 finch
 find
 finder
+finder's
 finding
 finds
 fine
@@ -1786,6 +1824,7 @@ fresh
 friend
 friends
 from
+from-sandbox
 front
 fs
 ft
@@ -1865,6 +1904,7 @@ going
 golden
 gone
 good
+goodbye
 got
 gpu
 grab
@@ -1923,6 +1963,7 @@ hand
 hand-built
 hand-rolled
 handed
+handful
 handing
 handle
 handled
@@ -1939,6 +1980,7 @@ hangs
 hangul
 happen
 happened
+happening
 happens
 happy
 hard
@@ -2450,9 +2492,11 @@ lookup
 loop
 loopback
 loopback's
+loose
 loosest
 lose
 loses
+loss
 lossless
 lossy
 lost
@@ -2753,6 +2797,7 @@ no-op
 no-store
 noble
 nobody
+nobody's
 node
 node's
 nodelay
@@ -2795,6 +2840,7 @@ notify
 notmatch
 now
 now's
+now-file
 nowhere
 npm
 nrtux0
@@ -2812,6 +2858,7 @@ numbered
 numbers
 numeric
 nuxt
+nwith
 nx
 né
 o
@@ -2822,6 +2869,7 @@ objc2-foundation
 object
 objects
 obtaining
+occupied
 ocs
 ocsp
 odd
@@ -2997,6 +3045,7 @@ parses
 parsing
 part
 part's
+part-way
 parted
 partial
 particular
@@ -3092,15 +3141,18 @@ place
 placed
 placeholder
 places
+placing
 plain
 plainer
 plainest
 plainly
 plan
+plan's
 planned
 planner
 planning
 plans
+plant
 plant-data
 planted
 plants
@@ -3136,6 +3188,7 @@ policy
 poll
 polls
 polygon
+pond
 pool
 pop
 pop-location
@@ -3231,6 +3284,7 @@ promote
 prompt
 promptly
 prompts
+proof
 prop
 properties
 property
@@ -3241,6 +3295,7 @@ proto
 protocol
 proud
 proved
+proven
 proves
 provide
 provided
@@ -3318,6 +3373,7 @@ radio
 radish
 radius
 radix
+raise
 raised
 ran
 ran-with
@@ -3489,6 +3545,7 @@ reported
 reporting
 reports
 repos
+repositories
 repository
 repository's
 req
@@ -3685,6 +3742,7 @@ scan
 scanned
 scanning
 scans
+scene
 scheme
 schemes
 scope
@@ -3697,6 +3755,7 @@ screenshot
 screenshots
 script
 script's
+scripted
 scripts
 scroll
 scrollable
@@ -3988,6 +4047,7 @@ src
 src2
 srv
 ss
+ssh
 ssh-2
 stable
 stage
@@ -4057,6 +4117,7 @@ stores
 storing
 str
 straight
+strange
 stranger
 stranger's
 strangers
@@ -4069,6 +4130,7 @@ stricter
 string
 strings
 strip
+strip's
 strips
 stroke
 strong
@@ -4082,6 +4144,7 @@ style
 styled
 styles
 sub
+subfolder
 subject
 subjects
 sublicense
@@ -4214,6 +4277,7 @@ tests
 text
 texts
 textures
+th
 than
 that
 that's
@@ -4235,6 +4299,7 @@ they're
 thief
 thing
 things
+thinks
 third
 this
 thiserror
@@ -4428,6 +4493,7 @@ unable
 uname
 unanswered
 unasked
+unattended
 unauthorized
 unavailable
 unbounded
@@ -4444,6 +4510,7 @@ underway
 undescribed
 undo
 undoes
+undone
 unequally
 unescaped
 unexpected
@@ -4483,7 +4550,9 @@ unpairing
 unpairs
 unparked
 unpin
+unplaced
 unplugged
+unproven
 unpublished
 unreachability
 unreachable
@@ -4568,6 +4637,8 @@ v2
 v27
 v4
 v6
+vacant
+vain
 val
 valid
 validate
@@ -4647,6 +4718,7 @@ warns
 warranties
 warranty
 was
+was-file
 wasn't
 watch
 watched
@@ -4714,6 +4786,7 @@ will
 willing
 win
 win32
+wind
 window
 window's
 windows
@@ -4757,6 +4830,7 @@ world
 worldwide
 worth
 would
+wouldn't
 wr
 wrap
 wrapped
@@ -4808,6 +4882,7 @@ yes
 yesterday
 yet
 yield
+yml
 you
 younger
 your

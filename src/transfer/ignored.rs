@@ -86,7 +86,7 @@ pub fn count_all(root: &Path, m: &mut Manifest) -> io::Result<()> {
 pub fn count_failed(e: &io::Error, computer: &str) -> String {
     let what = e.to_string();
     let what = what.trim_end_matches('.');
-    format!("{what}. Make it readable on {computer}, or remove it, then preview again.")
+    format!("{what}. Make it readable on {computer}, or remove it, then try again.")
 }
 
 fn count_by(

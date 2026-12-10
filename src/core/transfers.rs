@@ -41,6 +41,11 @@ impl Core {
         };
         let generation = {
             let mut slot = lock(&self.transfer);
+            // Again, now that nothing else can take the place: a pull a
+            // program asked for may have, since the look above.
+            if self.busy() {
+                bail!(BUSY);
+            }
             let g = slot.reset();
             slot.ask(Asked::One(req.clone(), sync));
             self.stop_viewer();
@@ -232,14 +237,22 @@ impl Core {
     }
 
     pub(super) fn dismiss_transfer(&self) {
+        // Looked at with the place held, so a pull a program asked for
+        // can't begin to write in between.
+        let mut slot = lock(&self.transfer);
         if running(&self.ui.lock().transfer) {
             return;
         }
-        let mut slot = lock(&self.transfer);
+        // Only a pull a program asked for can be stopped while it still
+        // compares: closing it here is what stops it.
+        if let Some(stop) = slot.cancel.take() {
+            stop.cancel();
+        }
         slot.close();
         self.stop_viewer();
         self.ui.update(|s| {
             s.transfer = TransferState::Idle;
+            s.by_program = None;
             s.file_view = None;
         });
     }

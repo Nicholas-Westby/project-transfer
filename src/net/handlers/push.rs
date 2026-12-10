@@ -73,7 +73,7 @@ fn apply(ctx: &Ctx<'_>, state: &mut SessionState, rel: &str, op: Op<'_>) -> Resp
     let done = match (validate_rel(rel), &state.push) {
         (Err(reason), _) => Err(reason),
         (Ok(()), None) => Err(NO_PUSH.to_string()),
-        (Ok(()), Some(push)) => op.apply(&push.applier, rel),
+        (Ok(()), Some(push)) => op.apply(&push.applier, rel).map_err(|e| e.why),
     };
     match done {
         Ok(()) => Response::Ok,
@@ -122,7 +122,10 @@ async fn begin(
         (s.projects_folder.clone(), s.name.clone())
     };
     let adopted = update_projects(ctx.shared, |all| {
-        adopt(all, &project, &pf, &HashMap::new(), hints)?;
+        if let Some(why) = super::folders::placed_here_only(all, &project, &me) {
+            return Err(why);
+        }
+        adopt(all, &project, &pf, &HashMap::new(), Some(hints))?;
         let p = all
             .iter()
             .find(|p| p.id == project.id)

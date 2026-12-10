@@ -43,6 +43,8 @@ fn preview(direction: Direction, changes: Vec<Change>) -> Preview {
         link: None,
         description: false,
         sync: None,
+        files_only: false,
+        unseen: false,
     }
 }
 

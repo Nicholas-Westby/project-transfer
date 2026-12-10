@@ -6,6 +6,7 @@
 use super::Core;
 use super::library::{edit_shared, live_shared};
 use super::projects::{Edit, project, required};
+use super::pull_files::{Not, not_for};
 use crate::command_text::CommandText;
 use crate::model::{
     Command, CommandId, InstanceId, Os, Project, ProjectId, SharedCommand, SharedCommandId,
@@ -86,8 +87,11 @@ impl Core {
         text: CommandText,
     ) -> anyhow::Result<()> {
         self.edit_commands(|all, library| {
-            let text = command_text(&text)?;
             let c = live_command(project(all, id)?, cmd)?;
+            if let Some(why) = not_for(c, Not::Edited) {
+                return Err(why);
+            }
+            let text = command_text(&text)?;
             let Some(shared) = c.linked_to else {
                 let said = format!("Saved command `{}`.", text.label);
                 (c.label, c.line, c.description) = (text.label, text.line, text.description);
@@ -124,6 +128,9 @@ impl Core {
     pub(super) async fn share_command(&self, id: ProjectId, cmd: CommandId) -> anyhow::Result<()> {
         self.edit_commands(|all, library| {
             let c = live_command(project(all, id)?, cmd)?;
+            if let Some(why) = not_for(c, Not::Shared) {
+                return Err(why);
+            }
             if c.linked_to.is_some() {
                 return Err(format!("`{}` is a shared command already.", c.label));
             }

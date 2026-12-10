@@ -6,6 +6,7 @@ use super::peers::can_do;
 use crate::model::{InstanceId, Permissions};
 use crate::net::{NotThePairedComputer, may_ask};
 use crate::protocol::{Request, Response};
+use crate::remote_commands::pull_offers;
 use crate::transfer::link::as_seen_here;
 use crate::transfer::projects::now_ms;
 use anyhow::bail;
@@ -55,12 +56,15 @@ impl Core {
             } else {
                 reachable
             };
+            // The projects whose files it lets this computer pull whatever
+            // it allows otherwise, which it answers about too.
+            let pulled = pull_offers(offered.as_deref().unwrap_or_default());
             let mut remote = HashMap::new();
             for p in &list {
                 let ask = Request::ProjectInfo { project: p.id };
                 // A peer that shares nothing with us would turn this away and
                 // warn its user about it on every poll.
-                if !may_ask(&ask, allows) {
+                if !may_ask(&ask, allows) && !pulled.contains(&p.id) {
                     continue;
                 }
                 if let Response::ProjectInfo(Some(info)) = conn.request(&ask).await? {

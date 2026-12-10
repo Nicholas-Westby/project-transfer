@@ -124,6 +124,7 @@ fn token_on_host() -> crate::control::commands::Offered {
             description: String::new(),
             input_types: Vec::new(),
             os: crate::model::Os::MacOs,
+            builtin: None,
         },
     }
 }

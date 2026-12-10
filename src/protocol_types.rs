@@ -84,6 +84,11 @@ pub struct RemoteCommand {
     pub input_types: Vec<TypedInput>,
     /// What the answering computer runs, whose shell the text is for.
     pub os: Os,
+    /// Set for a command the app has built in, such as Pull files: there
+    /// is no text to run, and asking for it is not a run. An older
+    /// version drops this and shows a command with nothing in it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub builtin: Option<String>,
 }
 
 /// What travels over a parked connection once the host keeps it. Only the

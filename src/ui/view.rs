@@ -3,8 +3,8 @@
 
 use super::{
     Confirm, add_command, command_editor, description, dock_menu, help, ignore_sheet, list_edge,
-    list_width, peer_folder, project_drag, project_order, remote_sheet, run_sheet, selection,
-    settings,
+    list_width, peer_folder, project_drag, project_order, pull_files, remote_sheet, run_sheet,
+    selection, settings,
 };
 use crate::discovery::Discovered;
 use crate::model::{CommandId, InstanceId, Permissions, ProjectId, ThemeChoice};
@@ -30,6 +30,8 @@ pub enum Sheet {
     Settings(settings::Draft),
     AddCommand(add_command::Draft),
     EditCommand(command_editor::Draft),
+    /// Who may pull a project's files through its Pull files command.
+    PullFiles(pull_files::Draft),
     RunCommand(run_sheet::Draft),
     PeerFolder(peer_folder::PeerFolderDraft),
     /// Everything the selected computer runs for this one.

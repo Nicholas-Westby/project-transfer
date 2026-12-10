@@ -1,5 +1,6 @@
 use super::{Entry, Kind, Manifest};
-use crate::ignore_rules::{Matcher, TEMP_SUFFIX};
+use crate::ignore_rules::{Matcher, TEMP_SUFFIX, is_clutter};
+use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::Path;
 
@@ -31,7 +32,8 @@ fn not_utf8(item: &std::fs::DirEntry, rel: &str, m: &mut Manifest, chain: &[Stri
         format!("{rel}/{name}")
     });
     let is_dir = item.file_type().is_ok_and(|t| t.is_dir());
-    bump(m, chain, if is_dir { files_in(&item.path()) } else { 1 });
+    let n = if is_dir { files_in(&item.path()) } else { 1 };
+    bump(&mut m.ignored_in_dir, chain, n);
 }
 
 /// Every file at any depth in `dir`, without following links; one for a
@@ -89,7 +91,10 @@ fn walk(
             if child.ends_with(TEMP_SUFFIX) {
                 m.leftovers.push(item.path());
             }
-            bump(m, chain, 1);
+            bump(&mut m.ignored_in_dir, chain, 1);
+            if is_clutter(child.rsplit('/').next().unwrap_or(&child)) {
+                bump(&mut m.clutter_in_dir, chain, 1);
+            }
         } else if ft.is_symlink() {
             let target = std::fs::read_link(item.path())?
                 .to_string_lossy()
@@ -112,12 +117,13 @@ fn walk(
     Ok(())
 }
 
-fn bump(m: &mut Manifest, chain: &[String], n: u64) {
+/// Adds `n` to the count of every folder in `chain`.
+fn bump(counts: &mut BTreeMap<String, u64>, chain: &[String], n: u64) {
     if n == 0 {
         return;
     }
     for d in chain {
-        *m.ignored_in_dir.entry(d.clone()).or_default() += n;
+        *counts.entry(d.clone()).or_default() += n;
     }
 }
 

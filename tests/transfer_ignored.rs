@@ -194,7 +194,7 @@ mod unreadable {
         let named = b.shared.settings.read().await.name.clone();
         let folder = dest.join("old/node_modules/locked");
         let what = format!("Could not read {}: ", folder.display());
-        let todo = format!(". Make it readable on {named}, or remove it, then preview again.");
+        let todo = format!(". Make it readable on {named}, or remove it, then try again.");
         assert!(err.starts_with(&what) && err.ends_with(&todo), "{err}");
     }
 
@@ -209,7 +209,7 @@ mod unreadable {
         let err = preview(&a, &b, p.id, Direction::Pull, &mine).await;
         let folder = mine.join("old/node_modules/locked");
         let what = format!("Could not read {}: ", folder.display());
-        let todo = ". Make it readable on this computer, or remove it, then preview again.";
+        let todo = ". Make it readable on this computer, or remove it, then try again.";
         assert!(err.starts_with(&what) && err.ends_with(todo), "{err}");
     }
 }

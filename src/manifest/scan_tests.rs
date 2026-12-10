@@ -41,6 +41,39 @@ fn lists_files_and_empty_dirs_sorted() {
     }
 }
 
+/// What the system or this app drops in a folder by itself is left out
+/// like the rest of the ignore list, and counted apart: nobody made it.
+#[test]
+fn what_drops_into_a_folder_by_itself_is_counted_apart() {
+    let t = tempfile::tempdir().unwrap();
+    write(t.path(), "a/keep.txt", "k");
+    write(t.path(), "a/.DS_Store", "Finder's");
+    write(t.path(), "a/sub/Thumbs.db", "Explorer's");
+    write(t.path(), "a/sub/half.txt.pt-tmp", "a transfer's");
+    write(t.path(), "a/sub/build.log", "made here");
+    let with = |patterns: &[&str]| {
+        let spec = IgnoreSpec {
+            patterns: patterns.iter().map(|p| p.to_string()).collect(),
+            ..Default::default()
+        };
+        scan(t.path(), &Matcher::new(&spec).unwrap(), false).unwrap()
+    };
+    let m = with(&[".DS_Store", "Thumbs.db", "*.pt-tmp", "*.log"]);
+    let counts = |of: &BTreeMap<String, u64>| ["", "a", "a/sub"].map(|d| of.get(d).copied());
+    assert_eq!(counts(&m.ignored_in_dir), [Some(4), Some(4), Some(3)]);
+    assert_eq!(counts(&m.clutter_in_dir), [Some(3), Some(3), Some(2)]);
+    // A file the ignore list doesn't leave out is a file like any other.
+    // A transfer's half-written file is always left out.
+    let m = with(&["*.log"]);
+    let rels: Vec<_> = m.entries.iter().map(|e| e.rel.as_str()).collect();
+    assert_eq!(
+        rels,
+        ["a", "a/.DS_Store", "a/keep.txt", "a/sub", "a/sub/Thumbs.db"]
+    );
+    assert_eq!(counts(&m.ignored_in_dir), [Some(2), Some(2), Some(2)]);
+    assert_eq!(counts(&m.clutter_in_dir), [Some(1), Some(1), Some(1)]);
+}
+
 #[test]
 fn ignored_files_are_counted_and_ignored_folders_named() {
     let t = tempfile::tempdir().unwrap();

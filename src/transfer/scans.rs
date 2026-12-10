@@ -1,16 +1,14 @@
 //! What building a preview reads from both computers: folder scans and
 //! the hashes of files whose times differ. A sync reads them first, so its
-//! preview takes them from here instead of reading them again.
+//! preview takes them from here instead of reading them again. What one
+//! folder's preview is made of them is in `sides.rs`.
 
-use super::baseline::{self, Baseline};
-use super::newer;
 use super::prepare::unexpected;
-use super::preview::{FolderPreview, LeftOut, Replaced};
-use super::replaced::replaced_folders;
-use super::unholdable::drop_unholdable;
+use super::preview::LeftOut;
+use super::sides::Sides;
 use super::{ignored, safe_join};
 use crate::ignore_rules::{IgnoreSpec, Matcher};
-use crate::manifest::{Kind, Manifest, compare, compose_for, hash_file, resolve_hashes, scan};
+use crate::manifest::{Kind, Manifest, compose_for, hash_file, scan};
 use crate::model::{FolderId, Os, ProjectId};
 use crate::net::Connection;
 use crate::protocol::{FolderScan, Request, Response};
@@ -55,22 +53,6 @@ pub(super) struct Ask<'a> {
     pub(super) project_name: &'a str,
     pub(super) multi: bool,
     pub(super) hint: Option<String>,
-}
-
-/// One folder's two sides: (manifest, display path) each.
-pub(super) struct Sides {
-    pub(super) folder: FolderId,
-    pub(super) name: String,
-    pub(super) src: (Manifest, String),
-    pub(super) dst: (Manifest, String),
-    /// This computer's side, which is hashed here.
-    pub(super) local_root: PathBuf,
-    pub(super) local_is_src: bool,
-    pub(super) dest_exists: bool,
-    pub(super) src_os: Os,
-    pub(super) dest_os: Os,
-    /// What both held after their last transfer, if either kept it.
-    pub(super) before: Option<Baseline>,
 }
 
 impl Ctx<'_> {
@@ -166,7 +148,7 @@ impl Ctx<'_> {
 
     /// Counts the files in the destination's ignored folders that a removed
     /// or replaced folder takes along; the scans only named them.
-    async fn count_ignored(&mut self, s: &mut Sides) -> anyhow::Result<()> {
+    pub(super) async fn count_ignored(&mut self, s: &mut Sides) -> anyhow::Result<()> {
         let dirs = ignored::needed(&s.src.0, &s.dst.0);
         if dirs.is_empty() {
             return Ok(());
@@ -199,65 +181,6 @@ impl Ctx<'_> {
         };
         ignored::add_counts(&mut s.dst.0, &counts);
         Ok(())
-    }
-
-    pub(super) async fn plan(&mut self, mut s: Sides) -> anyhow::Result<FolderPreview> {
-        self.count_ignored(&mut s).await?;
-        // The scan here noted them; the other computer keeps its own.
-        let leftovers = if s.local_is_src {
-            Vec::new()
-        } else {
-            std::mem::take(&mut s.dst.0.leftovers)
-        };
-        let (src, dst) = (&s.src.0, &s.dst.0);
-        let mut plan = compare(src, dst);
-        if !plan.needs_hash.is_empty() {
-            let (local, remote) = self
-                .hashes(s.folder, s.local_root.clone(), &plan.needs_hash)
-                .await?;
-            plan = if s.local_is_src {
-                resolve_hashes(plan, &local, &remote)
-            } else {
-                resolve_hashes(plan, &remote, &local)
-            };
-        }
-        info!(
-            "preview of {}: {} ({} entries) against {} ({} entries): {} changes",
-            s.name,
-            s.src.1,
-            src.entries.len(),
-            s.dst.1,
-            dst.entries.len(),
-            plan.changes.len()
-        );
-        let held = drop_unholdable(plan, src, dst, s.src_os, s.dest_os);
-        let mut replaced = replaced_folders(&held.plan, dst);
-        replaced.extend(held.replaced);
-        self.warnings.extend(replaced.iter().map(Replaced::warning));
-        let usual = baseline::usual(&self.spec)?;
-        let baseline = baseline::expected(src, usual.as_ref(), &held.skipped);
-        let read = newer::Read {
-            dst,
-            both: s.before.as_ref(),
-            usual: usual.as_ref(),
-        };
-        let found = newer::find(&held.plan, &read);
-        Ok(FolderPreview {
-            folder: s.folder,
-            name: s.name,
-            source_path: s.src.1,
-            dest_path: s.dst.1,
-            dest_will_be_created: !s.dest_exists,
-            plan: held.plan,
-            skipped: held.skipped,
-            left_in_place: held.left_in_place,
-            replaced,
-            leftovers,
-            baseline: baseline.into(),
-            unticked: found.newer.clone(),
-            newer: found.newer,
-            before: found.before.into(),
-        })
     }
 }
 

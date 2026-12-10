@@ -48,6 +48,8 @@ fn preview(s: &UiState, project: u128, direction: Direction, f: FolderPreview) -
         link: None,
         description: false,
         sync: None,
+        files_only: false,
+        unseen: false,
     }
 }
 
@@ -151,9 +153,11 @@ pub fn finished_batch(s: &UiState) -> Batch {
         removed: 2,
         took_ms: 3_100,
         failures: vec![Failure {
+            folder: "app".into(),
             rel: "app/locked.db".into(),
             why: "The file is in use.".into(),
             place: Place::Peer,
+            part_gone: false,
         }],
         unticked: 0,
     });

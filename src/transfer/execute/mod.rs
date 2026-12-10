@@ -6,11 +6,11 @@ use super::home::{hints_for, resolve};
 use super::prepare::{check_peer, local_project, unexpected};
 use super::preview::{FolderPreview, Preview};
 use super::projects::{StartedBy, adopt, record_transfer, update_projects, wire_project};
-use super::{Applier, Cancelled, Failure, Progress, Summary, clear_leftovers};
-use crate::logging::one_line;
+use super::theirs;
+use super::{Applier, Cancelled, Progress, Summary, clear_leftovers};
 use crate::manifest::{Change, Entry, Kind};
 use crate::model::{Direction, Folder, Project};
-use crate::net::{Connection, Place, Shared};
+use crate::net::{Connection, Shared};
 use crate::protocol::{Request, Response};
 use anyhow::Context;
 use std::collections::HashMap;
@@ -48,6 +48,7 @@ pub async fn execute(
         last_progress: Instant::now(),
         direction: preview.request.direction,
         here: String::new(),
+        folder: String::new(),
         in_flight: Default::default(),
     };
     let result = run.all(shared, &preview).await;
@@ -77,6 +78,8 @@ struct Run<'a> {
     direction: Direction,
     /// The current folder as it is on this computer, for the log.
     here: String,
+    /// Its name, which each of its failures is told by.
+    folder: String,
     /// Requests sent whose answers have not been read, oldest first.
     in_flight: std::collections::VecDeque<Awaiting>,
 }
@@ -151,7 +154,16 @@ impl Run<'_> {
             let failed = failed.map(|f| f.rel.as_str()).collect();
             both.insert(fp.folder, baseline::settled(fp, &failed));
         }
-        swap_commands(self.conn, shared, req.project).await?;
+        // Commands are not files: a computer that only lets this one pull
+        // a project's files would turn the exchange away. Asked again, as
+        // its user may have taken the wider leave back since the preview,
+        // which is no reason to fail a pull whose files are all here.
+        let pull = req.direction == Direction::Pull;
+        let files_only = preview.files_only
+            || (pull && theirs::status(self.conn).await?.files_only(req.project));
+        if !files_only {
+            swap_commands(self.conn, shared, req.project).await?;
+        }
         let end = match req.direction {
             Direction::Push => Request::EndPush,
             Direction::Pull => Request::EndPull {
@@ -220,7 +232,9 @@ impl Run<'_> {
             .map(|f| (f.folder, PathBuf::from(&f.dest_path)))
             .collect();
         let pf = shared.settings.read().await.projects_folder.clone();
-        update_projects(shared, |all| adopt(all, &incoming, &pf, &chosen, &hints)).await?;
+        // Where the other computer keeps a folder places none here unseen.
+        let hints = (!preview.unseen).then_some(&hints);
+        update_projects(shared, |all| adopt(all, &incoming, &pf, &chosen, hints)).await?;
         local_project(shared, id)
             .await
             .context("The project could not be recorded.")
@@ -231,6 +245,7 @@ impl Run<'_> {
             Side::Push(root) => root.display().to_string(),
             Side::Pull(a, ..) => a.root().display().to_string(),
         };
+        self.folder = fp.name.clone();
         // An unticked change leaves its path as it is on both computers.
         for c in fp.chosen().filter(|c| is_dir_change(c)) {
             let rel = written_rel(c);
@@ -277,24 +292,5 @@ impl Run<'_> {
             return Err(Cancelled.into());
         }
         Ok(())
-    }
-
-    /// The summary that lists failures closes for good, so each one is
-    /// logged here as well.
-    fn fail(&mut self, rel: &str, why: String, place: Place) {
-        let (here, peer) = (&self.here, self.conn.peer_name());
-        let on = if place == Place::Peer { peer } else { here };
-        // Escaped, so no file name can break the line.
-        let line = one_line(&why);
-        match self.direction {
-            Direction::Push => {
-                warn!("could not push {rel:?} from {here} to {peer}, on {on}: {line}")
-            }
-            Direction::Pull => {
-                warn!("could not pull {rel:?} from {peer} to {here}, on {on}: {line}")
-            }
-        }
-        let rel = rel.to_string();
-        self.summary.failures.push(Failure { rel, why, place });
     }
 }

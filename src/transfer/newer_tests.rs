@@ -3,7 +3,7 @@ use crate::ignore_rules::IgnoreSpec;
 use crate::manifest::compare;
 use crate::transfer::baseline::fingerprint;
 
-fn file(rel: &str, size: u64, mtime_ms: i64) -> Entry {
+pub(super) fn file(rel: &str, size: u64, mtime_ms: i64) -> Entry {
     Entry {
         rel: rel.into(),
         kind: Kind::File {
@@ -14,14 +14,14 @@ fn file(rel: &str, size: u64, mtime_ms: i64) -> Entry {
     }
 }
 
-fn dir(rel: &str) -> Entry {
+pub(super) fn dir(rel: &str) -> Entry {
     Entry {
         rel: rel.into(),
         kind: Kind::Dir,
     }
 }
 
-fn man(mut entries: Vec<Entry>) -> Manifest {
+pub(super) fn man(mut entries: Vec<Entry>) -> Manifest {
     entries.sort_by(|a, b| a.rel.cmp(&b.rel));
     Manifest {
         entries,
@@ -30,7 +30,7 @@ fn man(mut entries: Vec<Entry>) -> Manifest {
 }
 
 /// What both held: each of `files` as it was then.
-fn held(files: &[Entry]) -> Baseline {
+pub(super) fn held(files: &[Entry]) -> Baseline {
     files
         .iter()
         .map(|e| match e.kind {
@@ -40,13 +40,27 @@ fn held(files: &[Entry]) -> Baseline {
         .collect()
 }
 
-fn newer(src: &Manifest, dst: &Manifest, both: Option<&Baseline>) -> Vec<String> {
+pub(super) fn newer(src: &Manifest, dst: &Manifest, both: Option<&Baseline>) -> Vec<String> {
     let read = Read {
         dst,
         both,
+        own: None,
         usual: None,
+        one_name_per_case: true,
     };
     find(&compare(src, dst), &read).newer.into_iter().collect()
+}
+
+pub(super) fn unproven(src: &Manifest, dst: &Manifest, both: Option<&Baseline>) -> Vec<String> {
+    let read = Read {
+        dst,
+        both,
+        own: None,
+        usual: None,
+        one_name_per_case: true,
+    };
+    let found = find(&compare(src, dst), &read);
+    found.unproven.into_iter().collect()
 }
 
 #[test]
@@ -120,7 +134,9 @@ fn adding_a_file_or_fixing_a_time_loses_nothing() {
     let read = Read {
         dst: &dst,
         both: Some(&both),
+        own: None,
         usual: None,
+        one_name_per_case: true,
     };
     assert!(find(&plan, &read).newer.is_empty());
 }
@@ -155,7 +171,9 @@ fn what_the_usual_list_leaves_out_has_no_record() {
     let read = Read {
         dst: &dst,
         both: Some(&both),
+        own: None,
         usual: Some(&usual),
+        one_name_per_case: true,
     };
     assert!(find(&compare(&src, &dst), &read).newer.is_empty());
 }
@@ -178,7 +196,9 @@ fn what_both_held_is_kept_for_every_file_a_change_touches() {
     let read = Read {
         dst: &dst,
         both: Some(&both),
+        own: None,
         usual: None,
+        one_name_per_case: true,
     };
     let mut before = find(&compare(&src, &dst), &read).before;
     before.sort();

@@ -58,6 +58,10 @@ impl Core {
         let shown = ways(&self.ui.lock().transfer);
         let generation = {
             let mut slot = lock(&self.transfer);
+            // See `prepare`.
+            if self.busy() {
+                bail!(BUSY);
+            }
             let g = slot.reset();
             slot.ask(Asked::Batch(req.clone()));
             self.stop_viewer();

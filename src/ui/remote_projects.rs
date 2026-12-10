@@ -35,11 +35,13 @@ pub fn showing(s: &UiState) -> Vec<(ProjectId, String)> {
     }
 }
 
-/// Why pulling a project that is not here can't start, or None when it can.
-pub fn pull_blocked(s: &UiState) -> Option<String> {
+/// Why pulling `project`, which is not here, can't start, or None when it
+/// can.
+pub fn pull_blocked(s: &UiState, project: ProjectId) -> Option<String> {
     let peer = s.selected_peer.and_then(|id| s.peer(id))?;
     let name = &peer.peer.name;
-    if !peer.peer.granted.may_pull_from_me {
+    // Pull files stands in for leave to pull, for that project alone.
+    if !peer.peer.granted.may_pull_from_me && !super::pull_offer::for_theirs(s, project) {
         return Some(format!(
             "{name} doesn't allow pulls to this computer. Allow it on {name}."
         ));
@@ -59,7 +61,11 @@ impl App {
             return;
         };
         let pal = Palette::of(ui.ctx());
-        let blocked = pull_blocked(s);
+        let reasons: Vec<Option<String>> =
+            list.iter().map(|(id, _)| pull_blocked(s, *id)).collect();
+        // Said once over the list when it stops them all.
+        let all = reasons.iter().all(|r| r.is_some() && *r == reasons[0]);
+        let blocked = reasons[0].clone().filter(|_| all);
         ui.add_space(14.0);
         ui.horizontal(|ui| {
             ui.add_space(8.0);
@@ -81,7 +87,7 @@ impl App {
         }
         ui.add_space(4.0);
         let (mut pull, mut tick) = (None, None);
-        for (id, name) in &list {
+        for ((id, name), reason) in list.iter().zip(&reasons) {
             if selecting {
                 self.tick_row(ui, *id, name, None, listed);
                 continue;
@@ -89,7 +95,11 @@ impl App {
             ui.horizontal(|ui| {
                 ui.add_space(list_width::REMOTE_INDENT);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let button = ui.add_enabled(blocked.is_none(), egui::Button::new("Pull"));
+                    let button = ui.add_enabled(reason.is_none(), egui::Button::new("Pull"));
+                    let button = match reason {
+                        Some(why) if !all => button.on_disabled_hover_text(why),
+                        _ => button,
+                    };
                     if button.clicked() {
                         pull = Some(*id);
                     }

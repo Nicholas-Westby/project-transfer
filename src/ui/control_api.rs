@@ -20,9 +20,10 @@ pub(super) fn help(ui: &mut Ui, s: &UiState, copied: &mut bool) -> Option<Asked>
         Label::new(
             RichText::new(
                 "Programs on this computer, such as scripts and AI assistants, can run the \
-                 commands paired computers keep for this one, and read what they print. They \
-                 ask Project Transfer through its control API, which answers this computer \
-                 only and needs a token that only you can read.",
+                 commands paired computers keep for this one and read what they print, and \
+                 pull a project's files from a computer that offers Pull files. They ask \
+                 Project Transfer through its control API, which answers this computer only \
+                 and needs a token that only you can read.",
             )
             .color(pal.ink),
         )
@@ -100,8 +101,9 @@ pub(super) fn settings(ui: &mut Ui, s: &UiState, on: &mut bool, reveal: bool) {
     widgets::small_muted(
         ui,
         "Scripts and AI assistants on this computer can then run the commands paired \
-         computers keep for it. Help, the ? at the top of the window, has the instructions \
-         to give them.",
+         computers keep for it, and pull a project's files from one that offers Pull files, \
+         which makes the project's folders here like that computer's with no preview first. \
+         Help, the ? at the top of the window, has the instructions to give them.",
     );
     match &s.control {
         ControlState::On { url, file } => {

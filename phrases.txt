@@ -76,6 +76,7 @@ AsyncWrite
 AsyncWriteExt
 AtomicBool
 AtomicU64
+AtomicU8
 AtomicUsize
 BadCharOnWindows
 BaseDirs
@@ -294,12 +295,14 @@ keyEquivalent
 KeyPair
 KiB
 LastStarted
+LaunchAgents
 LaunchServices
 LayerId
 LayoutJob
 LazyLock
 LeftOut
 LetCommandTravel
+LetPullFiles
 LineEnd
 LinkSharedCommand
 ListWidth
@@ -332,6 +335,7 @@ nCD-
 NetEvent
 NetworkManagement
 NewProject
+nFolder
 NodeT
 NoKnownAddress
 NoNap
@@ -342,6 +346,7 @@ NoProfile
 NotADirectory
 NotAllowed
 NotFound
+NotMade
 NotStarted
 NotThePairedComputer
 NotThere
@@ -364,6 +369,7 @@ numberOfItems
 NumericValue
 objectAtIndex
 OnceLock
+OnlyHere
 OnPeer
 OpenFile
 OpenLogFolder
@@ -395,6 +401,7 @@ PairState
 ParentDir
 ParserBuilder
 PartError
+PartGone
 PartialEq
 PartialOrd
 PathBuf
@@ -433,7 +440,10 @@ PromptState
 PropertyList-1
 ProtocolObject
 PSScriptRoot
+PullEnd
+PullFiles
 PullOrPush
+PullsFrom
 PushState
 PutFile
 RadioButton
@@ -478,6 +488,7 @@ rustupInit
 RwLock
 SameContent
 SaveEdit
+SaysOfProjects
 SCDynamicStoreCopyComputerName
 ScrollAnimation
 ScrollArea
@@ -489,6 +500,7 @@ SeedableRng
 SeekFrom
 SelectPeer
 SendEverything
+SentOut
 SeqCst
 ServerCertVerified
 ServerCertVerifier
@@ -601,6 +613,7 @@ VirtualBox
 WaitAnswer
 WebPEncoder
 WebPkiSupportedAlgorithms
+WhyStopped
 WidgetInfo
 WidgetText
 WidgetType
@@ -610,6 +623,7 @@ WorkerGuard
 WorkingDirectory
 WorldPeeps
 WouldBlock
+WritesTo
 WScript
 x0B
 x0C

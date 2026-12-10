@@ -101,11 +101,20 @@ impl App {
                     Some(_) => " The shared command stays, so you can add it again.",
                     None => "",
                 };
+                let what = match crate::remote_commands::builtin(c) {
+                    // It was never anywhere else.
+                    Some(_) => "The computers ticked for it can no longer pull this project's \
+                                files through it. You can add it again from Add command."
+                        .to_string(),
+                    None => {
+                        format!("The deletion reaches other computers on the next transfer.{stays}")
+                    }
+                };
                 dialogs::confirm(
                     ui,
                     "confirm",
                     &format!("Delete {}?", c.label),
-                    &format!("The deletion reaches other computers on the next transfer.{stays}"),
+                    &what,
                     "Delete command",
                     true,
                 )

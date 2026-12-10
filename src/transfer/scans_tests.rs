@@ -1,5 +1,5 @@
 use super::*;
-use crate::manifest::Entry;
+use crate::manifest::{Entry, compare};
 
 fn script(exec: bool) -> Manifest {
     let kind = Kind::File {

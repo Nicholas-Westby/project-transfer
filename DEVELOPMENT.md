@@ -46,7 +46,9 @@ it tries, and the host each connection the guest parks.
 `tests/remote_commands.rs` runs remote commands between two cores,
 `tests/remote_revoke.rs` takes them back mid-run, `tests/remote_keep.rs`
 checks that a kept command's text stays put, and `tests/remote_stall.rs` puts
-a wire that can go silent between the two. The `tests/control_api*.rs` files
+a wire that can go silent between the two. `tests/pull_files.rs` pulls a
+project's files through Pull files between two computers that may neither
+push nor pull. The `tests/control_api*.rs` files
 call the control API of one of them over real HTTP. Other tests start without
 the API (`ControlPort::Never`), so no test listens on port 47821. To try it by hand, pair two copies as above, tick
 one of them under Remote runs in a command of the other, and read the address

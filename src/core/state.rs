@@ -6,7 +6,7 @@ use crate::model::{
     CommandId, InstanceId, InstanceSettings, Peer, Permissions, Project, ProjectId, SharedCommand,
 };
 use crate::protocol::{RemoteCommand, RemoteProject};
-use crate::transfer::{Preview, Summary};
+use crate::transfer::{Preview, Summary, TransferRequest};
 use crate::viewer::FileView;
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -37,6 +37,9 @@ pub struct UiState {
     /// Why the last "Add by address" failed, for an inline error.
     pub address_error: Option<String>,
     pub transfer: TransferState,
+    /// The pull `transfer` is about, while it is one a program on this
+    /// computer asked for through the control API and nobody here did.
+    pub by_program: Option<TransferRequest>,
     /// The selected peer's projects, as of its last status answer.
     pub remote_projects: HashMap<ProjectId, RemoteProject>,
     pub command_runs: HashMap<CommandId, CommandRun>,
@@ -93,6 +96,7 @@ impl UiState {
             pairing: None,
             address_error: None,
             transfer: TransferState::Idle,
+            by_program: None,
             remote_projects: HashMap::new(),
             command_runs: HashMap::new(),
             remote_commands: HashMap::new(),

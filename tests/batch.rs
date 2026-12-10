@@ -3,6 +3,7 @@
 //! run after one confirmation.
 
 mod core_support;
+mod remote_support;
 
 use core_support::batch::*;
 use core_support::wait;
@@ -243,4 +244,36 @@ fn a_project_with_every_line_unticked_is_left_out_when_the_batch_runs() {
             .any(|l| l.starts_with("docs: Pushed ") && l.contains(left)),
         "{lines:#?}"
     );
+}
+
+/// Pull files stands in for leave to pull, project by project: a
+/// computer that may neither push nor pull still gets both of these.
+#[test]
+fn a_batch_pulls_the_projects_another_computer_lets_it_through_pull_files() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = remote_support::paired(dh.path(), ds.path());
+    let garden = project(&pair.host, dh.path(), "garden", &[("plan.txt", "beds")]);
+    let tides = project(&pair.host, dh.path(), "tides", &[("high.txt", "06:12")]);
+    let hidden = project(&pair.host, dh.path(), "hidden", &[("key.txt", "s3cret")]);
+    for id in [garden, tides] {
+        let who = vec![pair.sandbox_id];
+        pair.host.act(Action::LetPullFiles(id, who));
+    }
+    pair.host.settle();
+
+    ask(
+        &pair.sandbox,
+        &pair.host,
+        TransferKind::Pull,
+        vec![garden, tides, hidden],
+    );
+    let ready = compared(&pair.sandbox);
+    let states: Vec<bool> = ready.items.iter().map(|i| i.preview.is_some()).collect();
+    assert_eq!(states, [true, true, false], "{:#?}", ready.items);
+    pair.sandbox.act(Action::Execute);
+    finished(&pair.sandbox);
+    let dev = ds.path().join("Dev");
+    assert_eq!(read(&dev.join("garden/plan.txt")), "beds");
+    assert_eq!(read(&dev.join("tides/high.txt")), "06:12");
+    assert!(!dev.join("hidden").exists());
 }

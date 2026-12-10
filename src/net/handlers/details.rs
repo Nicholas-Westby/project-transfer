@@ -3,12 +3,11 @@
 //! creates whatever folder they point at.
 
 use super::super::status::project_info;
-use super::{Ctx, refused};
+use super::{Ctx, folders, refused};
 use crate::merge::merge_commands;
 use crate::model::{FolderId, Project, ProjectId};
 use crate::net::NetEvent;
 use crate::protocol::Response;
-use crate::remote_commands::runs_for_others;
 use crate::transfer::commands::{taken_in, update_commands};
 use crate::transfer::home::{check_overlap, expand, resolve_all, too_broad};
 use crate::transfer::projects::{adopt, update_projects};
@@ -27,7 +26,10 @@ pub async fn sync(ctx: &Ctx<'_>, project: Project, hints: HashMap<FolderId, Stri
     if project.folders.is_empty() {
         return refused("The project has no folders. Add one, then sync again.");
     }
-    let pf = ctx.shared.settings.read().await.projects_folder.clone();
+    let (pf, me) = {
+        let s = ctx.shared.settings.read().await;
+        (s.projects_folder.clone(), s.name.clone())
+    };
     let hints = resolve_all(&hints, ctx.shared.home.as_deref());
     let commands = taken_in(&project.commands);
     // Through `update_commands`, so a link to a shared command this computer
@@ -37,7 +39,10 @@ pub async fn sync(ctx: &Ctx<'_>, project: Project, hints: HashMap<FolderId, Stri
             .iter()
             .find(|p| p.id == project.id)
             .map_or(0, |p| p.folders.len());
-        adopt(all, &project, &pf, &HashMap::new(), &hints)?;
+        if let Some(why) = folders::placed_here_only(all, &project, &me) {
+            return Err(why);
+        }
+        adopt(all, &project, &pf, &HashMap::new(), Some(&hints))?;
         let p = all
             .iter_mut()
             .find(|p| p.id == project.id)
@@ -88,15 +93,8 @@ pub async fn set_path(
         let Some(f) = p.folders.iter().find(|f| f.id == folder) else {
             return Err(not_here("folder"));
         };
-        // Commands other computers run here run in the primary folder.
-        // Moved by one of them, they would read, and run, the files of
-        // a folder it chose.
-        if p.primary == folder && p.commands.iter().any(runs_for_others) {
-            return Err(format!(
-                "{me} runs commands of `{}` for other computers in `{}`, so only its user can \
-                 move that folder. Change it on {me}.",
-                p.name, f.name
-            ));
+        if let Some(why) = folders::kept_in_place(p, f, &me) {
+            return Err(why);
         }
         check_overlap(all, &path, Some(folder))?;
         let p = all.iter_mut().find(|p| p.id == project).expect("found");

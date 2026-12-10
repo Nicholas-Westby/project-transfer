@@ -4,6 +4,7 @@ mod batch;
 mod commands;
 mod inputs;
 mod menus;
+mod pull;
 mod remote;
 mod types;
 mod update;
@@ -131,9 +132,11 @@ pub fn all(dir: &Path) {
                 removed: 2,
                 took_ms: 3_100,
                 failures: vec![Failure {
+                    folder: "app".into(),
                     rel: "app/locked.db".into(),
                     why: "The file is in use.".into(),
                     place: Place::Peer,
+                    part_gone: false,
                 }],
                 unticked: 0,
             })
@@ -226,6 +229,7 @@ pub fn all(dir: &Path) {
     batch::all(dir);
     menus::all(dir);
     remote::all(dir);
+    pull::all(dir);
     shot(
         dir,
         "17-confirm-send-everything",

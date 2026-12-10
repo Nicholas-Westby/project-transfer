@@ -48,6 +48,8 @@ mod project_drag;
 pub mod project_order;
 mod project_view;
 mod projects_list;
+pub mod pull_files;
+mod pull_offer;
 mod remote_box;
 pub mod remote_projects;
 mod remote_rows;
@@ -210,6 +212,7 @@ impl App {
             Sheet::Settings(draft) => self.settings_sheet(ui, s, draft),
             Sheet::AddCommand(draft) => self.add_command_sheet(ui, s, draft),
             Sheet::EditCommand(draft) => self.edit_command_sheet(ui, s, draft),
+            Sheet::PullFiles(draft) => self.pull_files_sheet(ui, s, draft),
             Sheet::RunCommand(draft) => self.run_command_sheet(ui, s, draft),
             Sheet::PeerFolder(draft) => self.peer_folder_sheet(ui, s, draft),
             Sheet::RemoteCommands => self.remote_commands_sheet(ui, s),

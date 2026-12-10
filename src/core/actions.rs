@@ -157,6 +157,10 @@ pub enum Action {
     /// Ends that: no computer runs the command here, and transfers send
     /// it again.
     LetCommandTravel(ProjectId, CommandId),
+    /// Which paired computers may copy the project's files from this one
+    /// through Pull files, the built-in command, whatever else they may
+    /// do here. Adds the command to a project that doesn't have it yet.
+    LetPullFiles(ProjectId, Vec<InstanceId>),
     /// Runs a command another computer keeps for this one, there.
     RunRemote {
         peer: InstanceId,

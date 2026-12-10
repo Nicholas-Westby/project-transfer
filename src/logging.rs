@@ -29,7 +29,22 @@ pub fn init(logs_dir: &Path) -> anyhow::Result<WorkerGuard> {
         .with(fmt::layer().with_ansi(false).with_writer(writer))
         .with(fmt::layer().with_writer(std::io::stderr))
         .try_init();
+    log_panics();
     Ok(guard)
+}
+
+/// Sends a fault in any thread or task to the log as well. An installed
+/// copy has no terminal, so the usual message alone reaches nobody, and
+/// what the app says of such a fault points at the log.
+fn log_panics() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let usual = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |fault| {
+            tracing::error!("{}", one_line(&fault.to_string()));
+            usual(fault);
+        }));
+    });
 }
 
 /// `text` with its line breaks escaped, for a reason that may quote a file
@@ -58,6 +73,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let guard = init(dir.path()).unwrap();
         tracing::info!("logging test marker");
+        // An installed copy has no terminal: a fault in a task is only
+        // ever seen if the log has it.
+        let fault = std::thread::spawn(|| panic!("a fault\nwith two lines"));
+        assert!(fault.join().is_err());
         drop(guard);
         let files: Vec<_> = std::fs::read_dir(dir.path())
             .unwrap()
@@ -71,5 +90,12 @@ mod tests {
         );
         let body = std::fs::read_to_string(&files[0]).unwrap();
         assert!(body.contains("logging test marker"), "{body}");
+        let fault = body.lines().find(|l| l.contains("a fault"));
+        let fault = fault.unwrap_or_else(|| panic!("the log has no word of the fault: {body}"));
+        assert!(
+            fault.contains(" ERROR ") && fault.contains("panicked at "),
+            "{fault}"
+        );
+        assert!(fault.ends_with("a fault\\nwith two lines"), "{fault}");
     }
 }

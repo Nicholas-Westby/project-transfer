@@ -14,6 +14,8 @@ fn preview(tag: u128) -> Preview {
         link: None,
         description: false,
         sync: None,
+        files_only: false,
+        unseen: false,
     }
 }
 

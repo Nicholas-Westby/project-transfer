@@ -48,7 +48,11 @@ fn paired_cores(host: AppCore, sandbox: AppCore) -> Pair {
 /// One more computer, started in `dir` and paired with `sandbox`, which
 /// shares nothing with it either.
 pub fn another(sandbox: &AppCore, dir: &Path) -> AppCore {
-    let other = start(dir);
+    pair_with(sandbox, start(dir))
+}
+
+/// `other`, paired with `sandbox` the same way.
+pub fn pair_with(sandbox: &AppCore, other: AppCore) -> AppCore {
     let other_id = other.state().me.id;
     sandbox.act(Action::DismissPairing);
     sandbox.act(Action::AddByAddress(format!("127.0.0.1:{}", other.port())));

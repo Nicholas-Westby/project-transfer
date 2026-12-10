@@ -34,6 +34,7 @@ pub fn offered(s: &mut UiState, token_line: &str) {
         description: "Prints a token for the staging API.".into(),
         input_types: Vec::new(),
         os: Os::MacOs,
+        builtin: None,
     };
     let logs = RemoteCommand {
         project: OPS,
@@ -44,6 +45,7 @@ pub fn offered(s: &mut UiState, token_line: &str) {
         description: String::new(),
         input_types: Vec::new(),
         os: Os::MacOs,
+        builtin: None,
     };
     s.remote_commands.insert(DESKTOP, vec![token, logs]);
 }
@@ -79,5 +81,44 @@ fn keep(s: &mut UiState, command: Uuid, computers: &[Uuid]) {
     c.remote = Some(RemoteRuns {
         computers: computers.to_vec(),
         allowed_hash: command_hash(c),
+        builtin: None,
     });
+}
+
+/// `Pull files` as a computer keeps it, and as another is offered it.
+pub const PULLS: Uuid = Uuid::from_u128(70);
+
+/// This computer's garden-planner lets `computers` pull its files.
+pub fn lets_pull(s: &mut UiState, computers: &[Uuid]) {
+    let mut c = project_transfer::remote_commands::pull_files(computers, 5);
+    c.id = PULLS;
+    s.projects[0].commands.push(c);
+}
+
+/// What Desktop Swift Heron offers when it lets this computer pull the
+/// files of `project`: the built-in command `builtin`.
+pub fn pull_offer(project: Uuid, name: &str, builtin: &str) -> RemoteCommand {
+    RemoteCommand {
+        project,
+        project_name: name.into(),
+        id: PULLS,
+        label: "Pull files".into(),
+        line: String::new(),
+        description: "For a version that doesn't know the command.".into(),
+        input_types: Vec::new(),
+        os: Os::MacOs,
+        builtin: Some(builtin.into()),
+    }
+}
+
+/// Desktop Swift Heron lets this computer pull garden-planner's files,
+/// and neither push to it nor pull anything else.
+pub fn pull_offered(s: &mut UiState) {
+    s.peers[0].peer.granted = project_transfer::model::Permissions {
+        may_push_to_me: false,
+        may_pull_from_me: false,
+    };
+    let p = &s.projects[0];
+    let c = pull_offer(p.id, &p.name, "pull_files");
+    s.remote_commands.insert(DESKTOP, vec![c]);
 }

@@ -108,3 +108,91 @@ fn a_file_left_as_it_was_keeps_what_both_held_before() {
     };
     assert_eq!(settled(&all, &HashSet::new()), all.baseline.to_vec());
 }
+
+fn link(rel: &str, target: &str) -> Entry {
+    Entry {
+        rel: rel.into(),
+        kind: Kind::Symlink {
+            target: target.into(),
+        },
+    }
+}
+
+#[test]
+fn a_link_s_fingerprint_is_its_own_and_the_same_everywhere() {
+    // The other computer may be the one that keeps the record.
+    assert_eq!(
+        link_fingerprint("current", "releases/v2"),
+        0xffcd_4424_29f9_14a5
+    );
+    // Never a file's of that path: a version that keeps no links looks
+    // its files up among these.
+    assert_ne!(
+        link_fingerprint("current", ""),
+        fingerprint("current", 0, 0)
+    );
+    // Where the path ends and the target begins is part of it.
+    assert_ne!(link_fingerprint("ab", "c"), link_fingerprint("a", "bc"));
+}
+
+#[test]
+fn the_baseline_holds_the_links_that_arrive() {
+    let src = Manifest {
+        entries: vec![
+            link("current", "releases/v2"),
+            link("node_modules/.bin/x", "../x/cli.js"),
+            link("CON", "current"),
+        ],
+        ..Default::default()
+    };
+    let spec = IgnoreSpec {
+        patterns: vec!["node_modules/".into()],
+        always_include: vec![],
+        send_everything: true,
+    };
+    let skipped = [("CON".to_string(), "Windows can't hold it.".to_string())];
+    let usual = usual(&spec).unwrap();
+    let both: Baseline = expected(&src, usual.as_ref(), &skipped)
+        .into_iter()
+        .collect();
+    assert!(both.link_fingerprint_of("current", "releases/v2").is_some());
+    // Pointing elsewhere it is another link.
+    assert!(both.link_fingerprint_of("current", "releases/v1").is_none());
+    // As for files: not what only "Send everything" moves, nor a name
+    // the destination can't hold.
+    let bin = both.link_fingerprint_of("node_modules/.bin/x", "../x/cli.js");
+    assert!(bin.is_none());
+    assert!(both.link_fingerprint_of("CON", "current").is_none());
+}
+
+#[test]
+fn a_link_left_as_it_was_keeps_what_both_held_before() {
+    let new = |rel: &str| link_fingerprint(rel, "new");
+    let old = |rel: &str| link_fingerprint(rel, "old");
+    let replace = |rel: &str| Change::Replace {
+        entry: link(rel, "new"),
+    };
+    let f = FolderPreview {
+        plan: crate::manifest::Plan {
+            changes: vec![
+                replace("a"),
+                replace("b"),
+                replace("c"),
+                Change::Add(link("d", "new")),
+            ],
+            needs_hash: vec![],
+        },
+        baseline: vec![new("a"), new("b"), new("c"), new("d")].into(),
+        unticked: ["a".to_string()].into(),
+        before: vec![("a".to_string(), old("a")), ("c".to_string(), old("c"))].into(),
+        ..Default::default()
+    };
+    // a was unticked, and c and d failed: each is as it was before, and
+    // d was never here.
+    let failed = HashSet::from(["c", "d"]);
+    let mut got = settled(&f, &failed);
+    got.sort_unstable();
+    let mut want = vec![new("b"), old("a"), old("c")];
+    want.sort_unstable();
+    assert_eq!(got, want);
+}

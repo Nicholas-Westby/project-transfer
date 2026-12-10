@@ -3,6 +3,7 @@
 use super::client::Io;
 use super::gate::{self, Refusal};
 use super::handlers::{self, Ctx, SessionState};
+use super::offer;
 use super::pair_server::{self, After, Caller};
 use super::park::{self, Guest};
 use super::relay;
@@ -173,19 +174,23 @@ pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
         let peer = stored_peer(shared, id, &fingerprint).await;
         let peer_name = peer.as_ref().map_or(name.clone(), |p| p.name.clone());
         let my_name = shared.settings.read().await.name.clone();
-        if let Err(refusal) = gate::check(&req, peer.as_ref(), &my_name) {
-            info!(
-                "{peer_name} sent {}, which needs {:?}",
-                req.kind(),
-                gate::need(&req)
-            );
-            refuse(shared, stream, &peer_name, &refusal).await?;
-            if matches!(req, Request::PutFile { .. }) {
-                // Its raw bytes follow and would be misread as messages.
-                return Ok(None);
+        let by_offer = match gate::check(&req, peer.as_ref(), &my_name) {
+            Ok(()) => false,
+            Err(_) if offer::covers(shared, &req, peer.as_ref()).await => true,
+            Err(refusal) => {
+                info!(
+                    "{peer_name} sent {}, which needs {:?}",
+                    req.kind(),
+                    gate::need(&req)
+                );
+                refuse(shared, stream, &peer_name, &refusal).await?;
+                if matches!(req, Request::PutFile { .. }) {
+                    // Its raw bytes follow and would be misread as messages.
+                    return Ok(None);
+                }
+                continue;
             }
-            continue;
-        }
+        };
         match req {
             Request::Hello { .. } => {
                 let refusal = Refusal::same("Already said hello.");
@@ -253,6 +258,7 @@ pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
                     shared,
                     peer: &peer,
                     remote,
+                    by_offer,
                 };
                 handlers::handle(&ctx, &mut state, stream, other).await?;
             }

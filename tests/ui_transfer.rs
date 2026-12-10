@@ -148,9 +148,11 @@ fn a_transfer_cut_off_says_so_and_what_stays() {
 #[test]
 fn files_that_could_not_be_written_are_listed_by_computer() {
     let fail = |rel: &str, place| Failure {
+        folder: "app".into(),
         rel: rel.into(),
         why: "The file is in use.".into(),
         place,
+        part_gone: false,
     };
     let h = finished(Summary {
         files: 3,

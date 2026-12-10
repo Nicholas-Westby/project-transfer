@@ -1,6 +1,7 @@
 //! Writes a mirror to disk without ever leaving a half-written file.
 
 use super::case::match_case;
+use super::part_gone::mark;
 use super::paths::{invalid, safe_join};
 use crate::ignore_rules::TEMP_SUFFIX;
 use crate::manifest::is_exec;
@@ -45,7 +46,7 @@ fn make_writable(_path: &Path) {}
 /// Removes whatever is at `path` without following a link. Missing is fine.
 fn clear(path: &Path) -> io::Result<()> {
     match std::fs::symlink_metadata(path) {
-        Ok(m) if m.is_dir() => std::fs::remove_dir_all(path),
+        Ok(m) if m.is_dir() => std::fs::remove_dir_all(path).map_err(mark),
         Ok(_) => {
             make_writable(path);
             std::fs::remove_file(path)
@@ -184,15 +185,19 @@ impl Applier {
             if let Some(parent) = path.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            if std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir()) {
-                std::fs::remove_dir_all(&path)?;
+            let was_dir = std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir());
+            if was_dir {
+                std::fs::remove_dir_all(&path).map_err(mark)?;
             }
             // Made aside and renamed in, so the old entry stays until the new one exists.
             let tmp = temp_beside(&path);
-            std::os::unix::fs::symlink(target, &tmp)?;
-            std::fs::rename(&tmp, &path).inspect_err(|_| {
-                let _ = std::fs::remove_file(&tmp);
-            })?;
+            let made = std::os::unix::fs::symlink(target, &tmp).and_then(|()| {
+                std::fs::rename(&tmp, &path).inspect_err(|_| {
+                    let _ = std::fs::remove_file(&tmp);
+                })
+            });
+            // With the folder gone, a failure leaves neither it nor the link.
+            made.map_err(|e| if was_dir { mark(e) } else { e })?;
             note(&self.written, &path);
             Ok(())
         }
@@ -255,11 +260,13 @@ impl PendingFile {
         drop(file);
         // Set after closing so no later write can move it.
         filetime::set_file_mtime(&self.tmp, ms_to_filetime(mtime_ms))?;
-        if std::fs::symlink_metadata(&self.dest).is_ok_and(|m| m.is_dir()) {
-            std::fs::remove_dir_all(&self.dest)?;
+        let was_dir = std::fs::symlink_metadata(&self.dest).is_ok_and(|m| m.is_dir());
+        if was_dir {
+            std::fs::remove_dir_all(&self.dest).map_err(mark)?;
         }
         make_writable(&self.dest);
-        std::fs::rename(&self.tmp, &self.dest)?;
+        // With the folder gone, a failure leaves neither it nor the file.
+        std::fs::rename(&self.tmp, &self.dest).map_err(|e| if was_dir { mark(e) } else { e })?;
         match_case(&self.dest);
         note(&self.written, &self.dest);
         Ok(())
@@ -297,6 +304,9 @@ impl Drop for PendingFile {
     }
 }
 
+#[cfg(test)]
+#[path = "apply_part_tests.rs"]
+mod part_tests;
 #[cfg(test)]
 #[path = "apply_tests.rs"]
 mod tests;

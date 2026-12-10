@@ -2,6 +2,7 @@
 //! Output goes only to the UI, never to the log.
 
 use super::commands::live_command;
+use super::pull_files::{Not, not_for};
 use super::state::{CommandRun, OutputLine, RunStatus, StateHandle};
 use super::{Core, lock};
 use crate::command_inputs;
@@ -115,6 +116,9 @@ impl Core {
                 .iter()
                 .find(|c| c.id == cmd && !c.deleted)
                 .context("That command no longer exists.")?;
+            if let Some(why) = not_for(c, Not::Run) {
+                bail!(why);
+            }
             let primary = p.folders.iter().find(|f| f.id == p.primary);
             let Some(cwd) = primary.and_then(|f| f.local_path.clone()) else {
                 bail!(

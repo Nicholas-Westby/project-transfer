@@ -2,7 +2,7 @@ use super::*;
 use crate::model::Command;
 use uuid::Uuid;
 
-fn folder(name: &str, path: Option<&str>) -> Folder {
+pub(super) fn folder(name: &str, path: Option<&str>) -> Folder {
     Folder {
         id: Uuid::new_v4(),
         name: name.into(),
@@ -10,7 +10,7 @@ fn folder(name: &str, path: Option<&str>) -> Folder {
     }
 }
 
-fn project(folders: Vec<Folder>) -> Project {
+pub(super) fn project(folders: Vec<Folder>) -> Project {
     Project {
         id: Uuid::new_v4(),
         name: "Garden".into(),
@@ -78,7 +78,7 @@ fn adopt_creates_and_never_moves_a_path() {
         &incoming,
         Path::new("/dev"),
         &HashMap::new(),
-        &HashMap::new(),
+        Some(&HashMap::new()),
     )
     .unwrap();
     assert_eq!(all[1].folders[0].local_path, Some("/dev/Garden/app".into()));
@@ -93,7 +93,7 @@ fn adopt_creates_and_never_moves_a_path() {
         &incoming,
         Path::new("/dev"),
         &chosen,
-        &HashMap::new(),
+        Some(&HashMap::new()),
     )
     .unwrap();
     assert_eq!(all.len(), 2);
@@ -108,7 +108,7 @@ fn adopt_creates_and_never_moves_a_path() {
         &lone,
         Path::new("/dev"),
         &HashMap::new(),
-        &HashMap::new(),
+        Some(&HashMap::new()),
     )
     .unwrap();
     assert_eq!(all[2].folders[0].local_path, Some("/dev/app 2".into()));
@@ -207,7 +207,7 @@ fn adopt_lands_a_new_folder_at_its_hint() {
         &incoming,
         Path::new("/u/Dev"),
         &HashMap::new(),
-        &hints,
+        Some(&hints),
     )
     .unwrap();
     let path = all[0].folders[0].local_path.as_deref();
@@ -227,7 +227,7 @@ fn adopt_refuses_a_chosen_place_another_project_took_after_the_preview() {
         &incoming,
         Path::new("/dev"),
         &chosen,
-        &HashMap::new(),
+        Some(&HashMap::new()),
     )
     .expect_err("the place is taken");
     assert!(why.contains("part of project `Blog`"), "{why}");
@@ -239,7 +239,7 @@ fn adopt_refuses_a_chosen_place_another_project_took_after_the_preview() {
         &incoming,
         Path::new("/dev"),
         &chosen,
-        &HashMap::new(),
+        Some(&HashMap::new()),
     )
     .unwrap();
     assert_eq!(

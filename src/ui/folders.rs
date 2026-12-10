@@ -3,7 +3,7 @@
 use super::path_cut::path_cut;
 use super::theme::Palette;
 use super::widgets::{self, display_path};
-use super::{App, Confirm, links, menu, peer_name};
+use super::{App, Confirm, links, menu, peer_name, pull_offer};
 use crate::core::{Action, UiState};
 use crate::model::{Folder, Project};
 use crate::net::may_ask;
@@ -30,7 +30,9 @@ impl App {
         let shares = s
             .selected_peer
             .and_then(|id| s.peer(id))
-            .is_some_and(|v| may_ask(&Request::ProjectInfo { project: p.id }, v.peer.granted));
+            .is_some_and(|v| may_ask(&Request::ProjectInfo { project: p.id }, v.peer.granted))
+            // Ticked for the project's Pull files, it is told as well.
+            || pull_offer::for_local(s, p.id);
         let head = |t: &str| RichText::new(t).small().color(pal.muted());
         let muted = |t: &str| RichText::new(t).color(pal.muted());
         let there_head = match &peer {

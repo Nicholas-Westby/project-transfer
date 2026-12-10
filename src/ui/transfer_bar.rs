@@ -2,7 +2,7 @@
 
 use super::theme::Palette;
 use super::widgets;
-use super::{App, Confirm};
+use super::{App, Confirm, pull_offer};
 use crate::core::{Action, TransferState, UiState};
 use crate::model::{Direction, Project, ProjectId, TransferKind};
 use crate::transfer::TransferRequest;
@@ -15,7 +15,9 @@ const SYNC_TRANSFER_HELP: &str = "Pushes or pulls, whichever way has more files 
 
 /// Why a push or pull can't start right now, or None when it can.
 pub fn blocked(s: &UiState, p: &Project, dir: Direction) -> Option<String> {
-    peer_blocked(s, dir, "").or_else(|| {
+    // Pull files stands in for leave to pull, for this project alone.
+    let offered = dir == Direction::Pull && pull_offer::for_local(s, p.id);
+    peer_stops(s, dir, "", offered).or_else(|| {
         let none_here = p.folders.iter().all(|f| f.local_path.is_none());
         (dir == Direction::Push && none_here)
             .then(|| "None of this project's folders are on this computer yet.".into())
@@ -60,6 +62,17 @@ pub fn sync_blocked(s: &UiState) -> Option<String> {
 /// What the selected peer, its permissions or an open transfer stand in
 /// the way of; `needs` goes after a missing permission.
 pub(super) fn peer_blocked(s: &UiState, dir: Direction, needs: &str) -> Option<String> {
+    peer_stops(s, dir, needs, false)
+}
+
+/// `peer_blocked`, for a pull the peer `offered` through Pull files, which
+/// needs no other permission.
+pub(super) fn peer_stops(
+    s: &UiState,
+    dir: Direction,
+    needs: &str,
+    offered: bool,
+) -> Option<String> {
     let Some(peer) = s.selected_peer.and_then(|id| s.peer(id)) else {
         return Some(if s.peers.is_empty() {
             "Pair a computer first. Open the menu in the bar above.".into()
@@ -80,7 +93,7 @@ pub(super) fn peer_blocked(s: &UiState, dir: Direction, needs: &str) -> Option<S
         Direction::Push if !peer.peer.granted.may_push_to_me => Some(format!(
             "{name} doesn't allow pushes from this computer{needs}. Allow it on {name}."
         )),
-        Direction::Pull if !peer.peer.granted.may_pull_from_me => Some(format!(
+        Direction::Pull if !peer.peer.granted.may_pull_from_me && !offered => Some(format!(
             "{name} doesn't allow pulls to this computer{needs}. Allow it on {name}."
         )),
         _ => None,

@@ -87,6 +87,8 @@ fn a_pull_reads_this_computers_copy_in_the_destination() {
         link: None,
         description: false,
         sync: None,
+        files_only: false,
+        unseen: false,
     };
     let ask = FileAsk::new(&p, 0, "a.txt", Copies::Here);
     assert_eq!(ask.local_root, PathBuf::from("/work/app"));

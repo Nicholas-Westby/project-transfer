@@ -133,3 +133,22 @@ fn their_copy_shows_under_our_ids() {
     assert_eq!(shown.folders[0].path.as_deref(), Some("C:\\dev\\app"));
     assert!(seen.contains_key(&only_there.id));
 }
+
+#[test]
+fn the_project_here_for_one_of_theirs_is_the_one_a_transfer_would_match() {
+    let (mine, other) = (project("Garden", &["garden"]), project("Tides", &["tides"]));
+    let theirs = project("garden", &["garden"]);
+    let local = [mine.clone(), other];
+    let remote = [summary(&theirs)];
+    // Made apart under one name: the project here takes the files.
+    assert_eq!(here_for(&local, &remote, theirs.id), mine.id);
+    // One this computer has under that id already is itself.
+    assert_eq!(here_for(&local, &[summary(&mine)], mine.id), mine.id);
+    // New here, or a name two projects there share: its own id, which a
+    // pull makes a project of.
+    let new = project("Orchard", &["orchard"]);
+    assert_eq!(here_for(&local, &[summary(&new)], new.id), new.id);
+    let twin = project("Garden", &["garden"]);
+    let two = [summary(&theirs), summary(&twin)];
+    assert_eq!(here_for(&local, &two, theirs.id), theirs.id);
+}

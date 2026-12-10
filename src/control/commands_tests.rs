@@ -20,6 +20,7 @@ fn offered(computer: (u128, &str), project: (u128, &str), cmd: (u128, &str, &str
             description: format!("What {} is for", cmd.1),
             input_types: Vec::new(),
             os: Os::Linux,
+            builtin: None,
         },
     }
 }

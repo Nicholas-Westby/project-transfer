@@ -1,16 +1,16 @@
 //! Project bookkeeping both sides of a transfer share: where a folder lands,
-//! taking in a project from the other computer, and records.
+//! and taking in a project from the other computer. What a transfer leaves
+//! on record is in `recorded`.
 
 use super::commands::wire_commands;
+pub use super::recorded::{StartedBy, record_transfer};
 use super::validate_name;
-use crate::model::{
-    Baselines, Direction, Folder, FolderId, InstanceId, Project, ProjectId, TransferRecord,
-};
+use crate::model::{Folder, FolderId, Project, ProjectId};
 use crate::net::Shared;
+use crate::remote_commands::placed_by_user;
 use anyhow::anyhow;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use tracing::warn;
 
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -41,7 +41,7 @@ pub fn check_names_for(
         if let Some(why) = unusable("Folder", f) {
             anyhow::bail!(
                 "{why} {computer} can't hold it. Remove the folder from the project or rename \
-                 it on disk, then preview again."
+                 it on disk, then try again."
             );
         }
     }
@@ -158,14 +158,16 @@ fn holder_of<'a>(
 
 /// Takes in `incoming` from the other computer: creates it if unknown, adds
 /// folders it lacks, and gives each folder without a path `chosen[id]` or the
-/// default, hinted by `hints[id]`. Never changes an existing path or a local
-/// name.
+/// default, hinted by `hints[id]`. With no `hints`, nobody looked the transfer
+/// over (`unattended`): a folder it didn't choose a place for then waits
+/// without one, as nothing the other computer says of a folder may place it
+/// unseen. Never changes an existing path or a local name.
 pub fn adopt(
     projects: &mut Vec<Project>,
     incoming: &Project,
     projects_folder: &Path,
     chosen: &HashMap<FolderId, PathBuf>,
-    hints: &HashMap<FolderId, PathBuf>,
+    hints: Option<&HashMap<FolderId, PathBuf>>,
 ) -> Result<(), String> {
     let multi = incoming.folders.len() > 1;
     let local = projects.iter().find(|p| p.id == incoming.id).cloned();
@@ -191,11 +193,24 @@ pub fn adopt(
     // Defaults are worked out against the project before this change, so a
     // preview of the same transfer shows the same paths.
     for f in next.folders.iter_mut().filter(|f| f.local_path.is_none()) {
-        let path = match chosen.get(&f.id) {
+        // A default goes by what the other computer says of the folder,
+        // which mustn't decide what is read or run here.
+        match local.as_ref().and_then(|p| placed_by_user(p, f.id)) {
+            Some(why) if chosen.contains_key(&f.id) => {
+                return Err(format!(
+                    "`{}` has no place on this computer yet, and {why}, so only you choose \
+                     where it is. Choose a folder for it in the project, then try again.",
+                    f.name
+                ));
+            }
+            Some(_) => continue,
+            None => {}
+        }
+        let path = match (chosen.get(&f.id), hints) {
             // A preview chose it against the list as it was then. A transfer
             // since, such as an earlier one in a batch, may have put a
             // folder there.
-            Some(p) => match holder_of(projects, incoming.id, f.id, p) {
+            (Some(p), _) => match holder_of(projects, incoming.id, f.id, p) {
                 Some(other) => {
                     return Err(format!(
                         "`{}` became part of project `{other}` after the preview. Preview \
@@ -206,7 +221,8 @@ pub fn adopt(
                 }
                 None => p.clone(),
             },
-            None => default_path(
+            (None, None) => continue,
+            (None, Some(hints)) => default_path(
                 projects_folder,
                 projects,
                 incoming.id,
@@ -259,54 +275,10 @@ pub fn wire_project(p: &Project) -> Project {
     }
 }
 
-/// Which computer started a transfer, so each side describes it from where
-/// it sits.
-pub enum StartedBy {
-    /// This computer, which keeps what both computers hold now: each
-    /// folder's baseline, for the next sync between them.
-    Here(HashMap<FolderId, Vec<u64>>),
-    Peer,
-}
-
-pub async fn record_transfer(
-    shared: &Shared,
-    project: ProjectId,
-    peer: InstanceId,
-    direction: Direction,
-    files: u64,
-    started: StartedBy,
-) -> anyhow::Result<()> {
-    let at_ms = now_ms();
-    update_projects(shared, |all| {
-        let p = all
-            .iter_mut()
-            .find(|p| p.id == project)
-            .ok_or("The project is no longer on this computer.")?;
-        p.last_transfer = Some(TransferRecord {
-            at_ms,
-            peer,
-            direction,
-            files,
-            by_peer: matches!(started, StartedBy::Peer),
-        });
-        Ok(())
-    })
-    .await?;
-    if let StartedBy::Here(folders) = started {
-        let kept = Baselines {
-            peer,
-            at_ms,
-            folders,
-        };
-        // The transfer went through either way; without this, the next
-        // sync infers no removals.
-        if let Err(e) = shared.store.save_baselines(project, &kept) {
-            warn!("could not keep what both computers hold after the transfer: {e:#}");
-        }
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 #[path = "projects_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "projects_placed_tests.rs"]
+mod placed_tests;

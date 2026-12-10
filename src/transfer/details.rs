@@ -76,7 +76,7 @@ pub async fn sync_details(
         validate_name(&f.name).map_err(|e| anyhow!(e))?;
     }
     update_projects(shared, |all| {
-        adopt(all, &incoming, &pf, &HashMap::new(), &hints)
+        adopt(all, &incoming, &pf, &HashMap::new(), Some(&hints))
     })
     .await?;
     // The other computer took our commands with the details; this brings

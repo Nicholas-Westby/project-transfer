@@ -32,6 +32,11 @@ pub struct Manifest {
     /// removed directory can report how many ignored files go with it.
     /// Files inside the folders in `ignored_dirs` are added once counted.
     pub ignored_in_dir: BTreeMap<String, u64>,
+    /// How many of those the system or this app dropped there by itself
+    /// (`ignore_rules::is_clutter`), under each directory the same way.
+    /// Only the computer that scanned asks, so it is never sent.
+    #[serde(skip)]
+    pub clutter_in_dir: BTreeMap<String, u64>,
     /// Ignored folders, sorted. A scan doesn't look inside them: counting
     /// their files walked all of them, though a transfer only needs the few
     /// that a removed folder takes along (see `transfer::ignored`). Older

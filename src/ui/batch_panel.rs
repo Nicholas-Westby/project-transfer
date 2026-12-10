@@ -5,7 +5,7 @@ use super::selection::{self, for_kind, kind_words, name_of};
 use super::theme::{Palette, title_style};
 use super::transfer_bar::{KINDS, peer_blocked, sync_transfer_blocked, transfer_buttons};
 use super::widgets;
-use super::{App, Sheet, links};
+use super::{App, Sheet, links, pull_offer};
 use crate::core::{Action, Batch, TransferState, UiState};
 use crate::model::{Direction, ProjectId, TransferKind};
 use crate::transfer::BatchRequest;
@@ -52,7 +52,7 @@ impl App {
         ui.add_space(16.0);
         let words = KINDS.map(|k| {
             let (blocked, note) = kind_words(s, &chosen, k, &named);
-            (peer_reason(s, k).or(blocked), note)
+            (peer_reason(s, &chosen, k).or(blocked), note)
         });
         if let Some(kind) = transfer_buttons(ui, &named, &words) {
             self.start_batch(s, kind, for_kind(s, &chosen, kind).0);
@@ -158,11 +158,12 @@ pub(super) fn links(b: &Batch) -> Vec<(ProjectId, ProjectId)> {
         .collect()
 }
 
-/// Why the selected computer stands in the way of the button for `kind`.
-fn peer_reason(s: &UiState, kind: TransferKind) -> Option<String> {
+/// Why the selected computer stands in the way of the button for `kind`,
+/// with `chosen` ticked.
+fn peer_reason(s: &UiState, chosen: &[ProjectId], kind: TransferKind) -> Option<String> {
     match kind {
         TransferKind::Push => peer_blocked(s, Direction::Push, ""),
-        TransferKind::Pull => peer_blocked(s, Direction::Pull, ""),
+        TransferKind::Pull => pull_offer::several_blocked(s, &for_kind(s, chosen, kind).0),
         TransferKind::Sync => sync_transfer_blocked(s),
     }
 }

@@ -1,9 +1,52 @@
-//! The log line a transfer leaves when it ends, kept apart so the executor
-//! stays short.
+//! What a transfer says of itself as it goes: a line in the log for each
+//! change it could not make and one when it ends, kept apart so the
+//! executor stays short.
 
+use super::Run;
+use crate::logging::one_line;
 use crate::model::Direction;
-use crate::transfer::Summary;
-use tracing::info;
+use crate::net::Place;
+use crate::transfer::{Failure, Summary};
+use tracing::{info, warn};
+
+impl Run<'_> {
+    /// A line that failed with no folder of this computer's going.
+    pub(super) fn fail(&mut self, rel: &str, why: String, place: Place) {
+        self.failed(rel, why, place, false);
+    }
+
+    /// A line that failed on this computer, `part_gone` when a folder was
+    /// going by then.
+    pub(super) fn fail_here(&mut self, rel: &str, why: String, part_gone: bool) {
+        self.failed(rel, why, Place::Here, part_gone);
+    }
+
+    /// The summary that lists failures closes for good, so each one is
+    /// logged here as well.
+    fn failed(&mut self, rel: &str, why: String, place: Place, part_gone: bool) {
+        let (here, peer) = (&self.here, self.conn.peer_name());
+        let on = if place == Place::Peer { peer } else { here };
+        // Escaped, so no file name can break the line.
+        let line = one_line(&why);
+        match self.direction {
+            Direction::Push => {
+                warn!("could not push {rel:?} from {here} to {peer}, on {on}: {line}")
+            }
+            Direction::Pull => {
+                warn!("could not pull {rel:?} from {peer} to {here}, on {on}: {line}")
+            }
+        }
+        let (folder, rel) = (self.folder.clone(), rel.to_string());
+        let failure = Failure {
+            folder,
+            rel,
+            why,
+            place,
+            part_gone,
+        };
+        self.summary.failures.push(failure);
+    }
+}
 
 /// One line per transfer with what moved and how fast, to tell a slow
 /// network from a slow disk later. One that was cancelled or failed says how
@@ -43,9 +86,11 @@ mod tests {
             removed: 1,
             took_ms: 2_000,
             failures: vec![crate::transfer::Failure {
+                folder: "app".into(),
                 rel: "a.txt".into(),
                 why: "The file is in use.".into(),
                 place: crate::net::Place::Peer,
+                part_gone: false,
             }],
             unticked: 2,
         }

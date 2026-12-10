@@ -6,7 +6,7 @@ use crate::command_inputs::{self, PREFIX};
 use crate::input_types::{self, InputType};
 use crate::model::InstanceId;
 use crate::protocol::RemoteCommand;
-use crate::remote_commands::MAX_INPUT_BYTES;
+use crate::remote_commands::{MAX_INPUT_BYTES, PULL_FILES};
 use serde_json::{Map, Value, json};
 use std::time::Duration;
 
@@ -69,7 +69,7 @@ pub fn listed(o: &Offered) -> Value {
             input
         })
         .collect();
-    json!({
+    let mut entry = json!({
         "id": c.id,
         "name": c.label,
         "description": c.description,
@@ -80,7 +80,23 @@ pub fn listed(o: &Offered) -> Value {
         "project": c.project_name,
         "project_id": c.project,
         "runs_on": c.os.name(),
-    })
+    });
+    // There only for a command the app has built in, which has no text.
+    if let Some(builtin) = &c.builtin {
+        entry["builtin"] = json!(builtin);
+        // What it sends as its description is for a version that doesn't
+        // know the command.
+        if builtin == PULL_FILES {
+            entry["description"] = json!(format!(
+                "Pulls the files of `{}` from {} into the project's folders on this \
+                 computer, which end up like the ones there: what differs here is replaced, \
+                 and what only this computer has is removed. It runs nothing and takes no \
+                 inputs.",
+                c.project_name, o.computer_name
+            ));
+        }
+    }
+    entry
 }
 
 /// Whether `given` names the thing called `name` with id `id`: by the id,

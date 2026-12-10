@@ -341,6 +341,8 @@ pub fn sample_preview(s: &UiState) -> Preview {
         link: None,
         description: false,
         sync: None,
+        files_only: false,
+        unseen: false,
     }
 }
 

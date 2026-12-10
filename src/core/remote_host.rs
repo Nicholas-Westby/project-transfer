@@ -101,6 +101,20 @@ impl Core {
             });
         };
         let label = &c.label;
+        // Asked for as a run by a version that doesn't know it copies
+        // files: a newer one pulls instead (`net::offer`).
+        if remote_commands::builtin(c).is_some() {
+            return Err(Refusal {
+                theirs: format!(
+                    "`{label}` on {me} copies files and runs nothing. Update Project Transfer \
+                     on this computer to use it."
+                ),
+                ours: format!(
+                    "it asked to run `{label}`, which copies files and runs nothing. Its \
+                     version of Project Transfer is older: update it there."
+                ),
+            });
+        }
         let primary = p.folders.iter().find(|f| f.id == p.primary);
         let Some(cwd) = primary.and_then(|f| f.local_path.clone()) else {
             return Err(Refusal {

@@ -65,6 +65,8 @@ fn preview(folders: Vec<FolderPreview>) -> Preview {
         link: None,
         description: false,
         sync: None,
+        files_only: false,
+        unseen: false,
     }
 }
 

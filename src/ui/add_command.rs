@@ -1,16 +1,17 @@
 //! The sheet that adds a command to a project: a new one, which can be
-//! shared too, or one of the shared commands, linked or as a separate copy.
-//! Its list of shared commands (`shared_list`) is where they are edited and
-//! deleted too.
+//! shared too, one of the shared commands, linked or as a separate copy,
+//! or one the app has built in (`pull_files`). Its list of shared commands
+//! (`shared_list`) is where they are edited and deleted too.
 
 use super::command_editor::{command_fields, linked_note, not_shared, share_box};
 use super::remote_box::{Blocked, remote_box};
 use super::shared_list::{live_shared, pick_shared};
-use super::{App, Confirm, Sheet, dialogs};
+use super::{App, Confirm, Sheet, dialogs, pull_files, widgets};
 use crate::command_text::CommandText;
 use crate::core::{Action, UiState};
-use crate::model::{InstanceId, ProjectId, SharedCommandId};
-use egui::Ui;
+use crate::model::{InstanceId, Project, ProjectId, SharedCommandId};
+use crate::remote_commands::PULL_FILES_LABEL;
+use egui::{RichText, Ui};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
@@ -21,6 +22,10 @@ pub struct Draft {
     pub remote: Vec<InstanceId>,
     /// Showing the shared commands rather than a new command's boxes.
     pub from_shared: bool,
+    /// Showing the built-in commands instead of either.
+    pub built_in: bool,
+    /// The paired computers ticked to pull the project's files.
+    pub pulls: Vec<InstanceId>,
     pub picked: Option<SharedCommandId>,
     /// Add the picked one linked rather than as a separate copy.
     pub linked: bool,
@@ -42,6 +47,8 @@ impl Draft {
             share: false,
             remote: Vec::new(),
             from_shared: false,
+            built_in: false,
+            pulls: Vec::new(),
             picked: None,
             linked: true,
             editing: None,
@@ -79,23 +86,27 @@ impl App {
                 return edit_shared(ui, s, e);
             }
             dialogs::sheet_title(ui, "Add command");
-            if !list.is_empty() {
-                ui.horizontal(|ui| {
-                    if ui.selectable_label(!d.from_shared, "New command").clicked() {
-                        d.from_shared = false;
-                    }
-                    if ui
-                        .selectable_label(d.from_shared, "Shared commands")
-                        .clicked()
-                    {
-                        d.from_shared = true;
-                    }
-                });
-                ui.add_space(10.0);
-            }
-            match d.from_shared {
-                true => pick_shared(ui, s, p, &list, &mut d),
-                false => new_command(ui, s, &mut d),
+            ui.horizontal(|ui| {
+                let new = !d.from_shared && !d.built_in;
+                if ui.selectable_label(new, "New command").clicked() {
+                    (d.from_shared, d.built_in) = (false, false);
+                }
+                let shared = d.from_shared && !d.built_in;
+                if !list.is_empty() && ui.selectable_label(shared, "Shared commands").clicked() {
+                    (d.from_shared, d.built_in) = (true, false);
+                }
+                if ui
+                    .selectable_label(d.built_in, "Built-in commands")
+                    .clicked()
+                {
+                    d.built_in = true;
+                }
+            });
+            ui.add_space(10.0);
+            match (d.built_in, d.from_shared) {
+                (true, _) => built_in(ui, s, p, &mut d),
+                (false, true) => pick_shared(ui, s, p, &list, &mut d),
+                (false, false) => new_command(ui, s, &mut d),
             }
         });
         let asked = if r.dismissed {
@@ -136,6 +147,9 @@ impl App {
 
 /// The action the Add button sends, if the sheet holds enough for one.
 fn adding(d: &Draft) -> Option<Action> {
+    if d.built_in {
+        return Some(Action::LetPullFiles(d.project, d.pulls.clone()));
+    }
     if !d.from_shared {
         let text = d.text.tidied();
         // The sheet lets only one of the two be chosen.
@@ -163,6 +177,27 @@ fn new_command(ui: &mut Ui, s: &UiState, d: &mut Draft) -> Option<Asked> {
         remote_box(ui, s, &mut d.remote, None, blocked);
     });
     dialogs::button_row(ui, "Add command", false, d.text.filled()).map(added)
+}
+
+/// Pull files, the one command the app has built in, and who may use it.
+fn built_in(ui: &mut Ui, s: &UiState, p: &Project, d: &mut Draft) -> Option<Asked> {
+    let has = pull_files::of(p).is_some();
+    dialogs::sheet_body(ui, |ui| {
+        ui.label(RichText::new(PULL_FILES_LABEL).strong());
+        if has {
+            widgets::muted(
+                ui,
+                format!(
+                    "This project has {PULL_FILES_LABEL} already. Choose Edit on its row to \
+                     change who may pull."
+                ),
+            );
+        } else {
+            pull_files::pull_box(ui, s, p, &mut d.pulls);
+        }
+    });
+    let label = format!("Add {PULL_FILES_LABEL}");
+    dialogs::button_row(ui, &label, false, !has && !d.pulls.is_empty()).map(added)
 }
 
 fn edit_shared(ui: &mut Ui, s: &UiState, e: &mut SharedEdit) -> Option<Asked> {

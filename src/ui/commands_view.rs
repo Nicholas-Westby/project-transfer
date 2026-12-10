@@ -46,6 +46,9 @@ impl App {
     }
 
     fn command_row(&mut self, ui: &mut Ui, s: &UiState, p: &Project, c: &Command) {
+        if crate::remote_commands::builtin(c).is_some() {
+            return self.builtin_row(ui, s, p, c);
+        }
         let pal = Palette::of(ui.ctx());
         let run = s.command_runs.get(&c.id);
         let running = run.is_some_and(|r| r.status == RunStatus::Running);

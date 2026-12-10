@@ -16,6 +16,7 @@ mod fault;
 mod gate;
 mod handlers;
 mod handshake;
+mod offer;
 mod pair_client;
 mod pair_server;
 mod park;
@@ -30,6 +31,8 @@ mod tls;
 
 #[cfg(test)]
 mod hello_tests;
+#[cfg(test)]
+mod offer_tests;
 #[cfg(test)]
 mod park_tests;
 #[cfg(test)]

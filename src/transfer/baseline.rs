@@ -1,8 +1,9 @@
 //! What both computers held when their last transfer ended: each file
-//! they had alike, by path, size and modified time. Sync compares each
-//! side with it to tell which side changed, added or removed a file. A
-//! file's time can't tell that: copying or unpacking a file keeps its old
-//! time, and the two computers' clocks need not agree.
+//! they had alike, by path, size and modified time, and each link by
+//! path and target. Sync compares each side's files with it to tell
+//! which side changed, added or removed one. A file's time can't tell
+//! that: copying or unpacking a file keeps its old time, and the two
+//! computers' clocks need not agree.
 
 use super::preview::{FolderPreview, under_any};
 use crate::ignore_rules::{IgnoreSpec, Matcher};
@@ -29,6 +30,14 @@ impl Baseline {
         let fp = fingerprint(rel, size, mtime_ms);
         self.0.contains(&fp).then_some(fp)
     }
+
+    /// The link's fingerprint, if both computers held it with this
+    /// target. A record from a version that kept no links holds none,
+    /// so a missing one doesn't say that the link changed.
+    pub fn link_fingerprint_of(&self, rel: &str, target: &str) -> Option<u64> {
+        let fp = link_fingerprint(rel, target);
+        self.0.contains(&fp).then_some(fp)
+    }
 }
 
 impl FromIterator<u64> for Baseline {
@@ -52,6 +61,19 @@ pub fn fingerprint(rel: &str, size: u64, mtime_ms: i64) -> u64 {
     u64::from_le_bytes(first)
 }
 
+/// A link as one number, from its path and where it points. Made under
+/// a key of its own, so that it is never a file's: a version that keeps
+/// no links looks up files only, and reads past these.
+pub fn link_fingerprint(rel: &str, target: &str) -> u64 {
+    let mut h = blake3::Hasher::new_derive_key("Project Transfer baseline: a link");
+    h.update(&(rel.len() as u64).to_le_bytes());
+    h.update(rel.as_bytes());
+    h.update(target.as_bytes());
+    let mut first = [0u8; 8];
+    first.copy_from_slice(&h.finalize().as_bytes()[..8]);
+    u64::from_le_bytes(first)
+}
+
 /// With "Send everything", the usual ignore list: what it leaves out never
 /// travels otherwise, so no baseline holds it.
 pub(super) fn usual(spec: &IgnoreSpec) -> anyhow::Result<Option<Matcher>> {
@@ -65,10 +87,10 @@ pub(super) fn usual(spec: &IgnoreSpec) -> anyhow::Result<Option<Matcher>> {
         .transpose()
 }
 
-/// The fingerprints of the files a transfer from `src` leaves alike on
-/// both computers, unless writing one fails. Not among them: the files
-/// `usual` leaves out, which only "Send everything" moves and a sync never
-/// counts, and the names the destination can't hold.
+/// The fingerprints of the files and links a transfer from `src` leaves
+/// alike on both computers, unless writing one fails. Not among them:
+/// what `usual` leaves out, which only "Send everything" moves and a sync
+/// never counts, and the names the destination can't hold.
 pub(super) fn expected(
     src: &Manifest,
     usual: Option<&Matcher>,
@@ -78,23 +100,23 @@ pub(super) fn expected(
     let mut seen = HashMap::new();
     let mut usual_keeps =
         |rel: &str| usual.is_none_or(|u| !u.leaves_out_with(rel, false, &mut seen));
+    let mut arrives = |rel: &str| !skipped.contains(rel) && usual_keeps(rel);
     src.entries
         .iter()
-        .filter_map(|e| match e.kind {
-            Kind::File { size, mtime_ms, .. }
-                if !skipped.contains(e.rel.as_str()) && usual_keeps(&e.rel) =>
-            {
-                Some(fingerprint(&e.rel, size, mtime_ms))
+        .filter_map(|e| match &e.kind {
+            Kind::File { size, mtime_ms, .. } if arrives(&e.rel) => {
+                Some(fingerprint(&e.rel, *size, *mtime_ms))
             }
+            Kind::Symlink { target } if arrives(&e.rel) => Some(link_fingerprint(&e.rel, target)),
             _ => None,
         })
         .collect()
 }
 
-/// `f.baseline` as the transfer leaves it. The files of a change that was
-/// unticked or `failed` may now differ between the two computers: each loses
-/// its new fingerprint and keeps what both held before, if anything, so
-/// the next transfer still sees which side changed it.
+/// `f.baseline` as the transfer leaves it. The files and links of a change
+/// that was unticked or `failed` may now differ between the two computers:
+/// each loses its new fingerprint and keeps what both held before, if
+/// anything, so the next transfer still sees which side changed it.
 pub(super) fn settled(f: &FolderPreview, failed: &HashSet<&str>) -> Vec<u64> {
     if failed.is_empty() && f.unticked.is_empty() {
         return f.baseline.to_vec();
@@ -112,9 +134,10 @@ pub(super) fn settled(f: &FolderPreview, failed: &HashSet<&str>) -> Vec<u64> {
             Change::RemoveFile(_) | Change::RemoveDir { .. } => None,
         })
         .filter(|e| left(&e.rel))
-        .filter_map(|e| match e.kind {
-            Kind::File { size, mtime_ms, .. } => Some(fingerprint(&e.rel, size, mtime_ms)),
-            _ => None,
+        .filter_map(|e| match &e.kind {
+            Kind::File { size, mtime_ms, .. } => Some(fingerprint(&e.rel, *size, *mtime_ms)),
+            Kind::Symlink { target } => Some(link_fingerprint(&e.rel, target)),
+            Kind::Dir => None,
         })
         .collect();
     let kept = f.before.iter().filter(|(rel, _)| left(rel));
@@ -165,6 +188,23 @@ impl KeptBy {
             KeptBy::Here(folders) => folders.get(&id).map(|b| b.iter().copied().collect()),
             KeptBy::There => scan.baseline.as_ref().map(|b| b.iter().copied().collect()),
             KeptBy::Nobody => None,
+        }
+    }
+
+    /// This computer's own record of its last transfer of `local` with
+    /// `peer`, if it started that one, where the two share no record any
+    /// more: the other computer moved the project with another since.
+    /// What that computer has now may differ, but a file here that is
+    /// still as this record has it is one it had too (`newer::Read::own`).
+    pub(super) async fn own(
+        &self,
+        shared: &Shared,
+        local: Option<&Project>,
+        peer: InstanceId,
+    ) -> HashMap<FolderId, Vec<u64>> {
+        match (self, local) {
+            (KeptBy::Nobody, Some(p)) => stored(shared, p.id, peer).await.unwrap_or_default(),
+            _ => HashMap::new(),
         }
     }
 }

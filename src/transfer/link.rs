@@ -37,6 +37,17 @@ pub fn counterpart(
     (named.next().is_none() && unique_here && new_here).then_some(found.id)
 }
 
+/// The project here that a transfer with the other computer treats as its
+/// project `theirs`: the one of that id, or the one `counterpart` matches
+/// with it by name. `theirs` itself when it is new here.
+pub fn here_for(local: &[Project], remote: &[ProjectSummary], theirs: ProjectId) -> ProjectId {
+    if local.iter().any(|p| p.id == theirs) {
+        return theirs;
+    }
+    let matched = |p: &&Project| counterpart(local, p, remote) == Some(theirs);
+    local.iter().find(matched).map_or(theirs, |p| p.id)
+}
+
 /// Our folder id to the other computer's, for folders of the same name
 /// that differ only in id. Each of theirs is matched at most once. Folders
 /// named differently are never matched: a mirror between unrelated folders
@@ -135,6 +146,17 @@ pub struct Link {
 }
 
 impl Link {
+    /// The link that gives `mine` the ids of the other computer's project
+    /// `to`, which answered `info` about it.
+    pub fn between(mine: &Project, to: ProjectId, info: &RemoteProject) -> Link {
+        Link {
+            from: mine.id,
+            to,
+            folders: folder_map(mine, info),
+            their_name: info.name.clone(),
+        }
+    }
+
     pub fn warning(&self, peer: &str) -> String {
         format!(
             "Matched with the project `{}` {peer} already has, so this transfer uses its \
@@ -165,6 +187,18 @@ impl Link {
     }
 }
 
+/// The project here that a transfer of `project` gives the other
+/// computer's ids, with the id that computer has for it; None when the
+/// transfer matches nothing.
+pub fn to_match<'a>(
+    local: &'a [Project],
+    project: ProjectId,
+    theirs: &[ProjectSummary],
+) -> Option<(&'a Project, ProjectId)> {
+    let mine = local.iter().find(|p| p.id == project)?;
+    Some((mine, counterpart(local, mine, theirs)?))
+}
+
 /// Before a transfer: when the other computer has its own project of this
 /// name, the transfer should use its ids, so it lands in the folders that
 /// computer already has. The ids that change are always the ones here, so
@@ -175,10 +209,7 @@ pub(super) async fn plan(
     project: ProjectId,
     theirs: &[ProjectSummary],
 ) -> anyhow::Result<Option<Link>> {
-    let Some(mine) = local.iter().find(|p| p.id == project) else {
-        return Ok(None);
-    };
-    let Some(rid) = counterpart(local, mine, theirs) else {
+    let Some((mine, rid)) = to_match(local, project, theirs) else {
         return Ok(None);
     };
     let info = match conn.request(&Request::ProjectInfo { project: rid }).await? {
@@ -193,12 +224,7 @@ pub(super) async fn plan(
             ));
         }
     };
-    Ok(Some(Link {
-        from: project,
-        to: rid,
-        folders: folder_map(mine, &info),
-        their_name: info.name,
-    }))
+    Ok(Some(Link::between(mine, rid, &info)))
 }
 
 #[cfg(test)]

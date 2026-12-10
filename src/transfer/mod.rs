@@ -15,14 +15,20 @@ pub mod link;
 mod look;
 mod newer;
 mod op;
+mod part_gone;
 mod paths;
+pub mod places;
 mod prepare;
 mod preview;
 pub mod projects;
+mod recorded;
 mod replaced;
 mod scans;
+mod sides;
 pub mod sync;
 pub mod sync_count;
+mod theirs;
+mod unattended;
 mod unholdable;
 
 pub use apply::{Applier, PendingFile};
@@ -33,12 +39,14 @@ pub use leftovers::clear_leftovers;
 pub use op::Op;
 pub use paths::{safe_join, validate_name, validate_rel};
 pub use prepare::prepare;
-pub use preview::{Counts, FolderPreview, LeftOut, Preview, Replaced, TransferRequest};
+pub use preview::{Counts, FolderPreview, Ignored, LeftOut, Preview, Replaced, TransferRequest};
 pub use replaced::replaced_folders;
 pub use sync::prepare_sync;
+pub use unattended::{OnlyHere, prepare_unseen, taken, whole};
 pub use unholdable::drop_unholdable;
 
 use crate::net::Place;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Progress {
@@ -73,11 +81,62 @@ pub struct Summary {
 /// An entry a transfer could not write, change or remove.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Failure {
+    /// The name of the folder `rel` is a path in.
+    pub folder: String,
     pub rel: String,
     pub why: String,
     /// On this computer or the other one: the same words can come from
     /// either.
     pub place: Place,
+    /// Whether a folder here was going when it failed. Removing one goes
+    /// file by file, so some of what it held may be gone; any other
+    /// failure left its path as it was.
+    pub part_gone: bool,
+}
+
+/// Where each line that failed in a transfer did, by its folder's name
+/// and its path. An answer asks this of every line it names, so it is
+/// made once and not read through for each.
+#[derive(Debug, Default)]
+pub struct Failed<'a> {
+    lines: HashMap<(&'a str, &'a str), (Place, bool)>,
+    folders: HashSet<&'a str>,
+}
+
+impl<'a> Failed<'a> {
+    pub fn of(failures: &'a [Failure]) -> Failed<'a> {
+        let mut failed = Failed::default();
+        for f in failures {
+            failed.folders.insert(&f.folder);
+            let line = failed.lines.entry((&f.folder, &f.rel));
+            let (place, part_gone) = line.or_insert((f.place, false));
+            // Only a failure on this computer can have changed what is
+            // here, so that one is the one to know of.
+            if f.place == Place::Here {
+                *place = Place::Here;
+            }
+            *part_gone |= f.part_gone;
+        }
+        failed
+    }
+
+    /// Where the line at `rel` of `folder` failed, if it did.
+    pub fn at(&self, folder: &str, rel: &str) -> Option<Place> {
+        self.lines.get(&(folder, rel)).map(|(place, _)| *place)
+    }
+
+    /// Whether the line at `rel` of `folder` failed while a folder here
+    /// was going, so that some of what the folder held may be gone.
+    pub fn part_gone(&self, folder: &str, rel: &str) -> bool {
+        self.lines
+            .get(&(folder, rel))
+            .is_some_and(|(_, part)| *part)
+    }
+
+    /// Whether any line of `folder` failed.
+    pub fn in_folder(&self, folder: &str) -> bool {
+        self.folders.contains(folder)
+    }
 }
 
 /// The transfer stopped because it was cancelled, which happened nowhere

@@ -2,17 +2,19 @@
 //! list of what paired computers run for this one, and a run. Who is let
 //! in is `control::access`'s to say, and the server is in `control.rs`.
 
-use super::remote_offers::Silent;
+use super::remote_offers::{Asking, Silent};
 use super::state::ControlState;
 use super::{Core, RemoteAsk};
 use crate::control::access::Access;
 use crate::control::commands::{Offered, Want, inputs_for, listed, pick};
 use crate::control::help::{Info, instructions};
 use crate::control::http::{Reply, Request};
+use crate::control::pull::{Here, with_places};
 use crate::control::run::{
     Collected, Ended, OUTPUT_ROOM, Reached, RunBody, never_started, result, seconds,
     unfound_in_time,
 };
+use crate::remote_commands::PULL_FILES;
 use serde_json::{Value, json};
 use std::time::Instant;
 
@@ -69,12 +71,25 @@ impl Core {
     }
 
     async fn list_reply(&self) -> Reply {
-        let silent = self.ask_around(false).await;
+        let asked = self.ask_around(Asking::List).await;
         // What a silent computer said earlier may no longer hold.
-        let answered = |o: &&Offered| !silent.iter().any(|s| s.id == o.computer);
+        let answered = |o: &&Offered| !asked.silent.iter().any(|s| s.id == o.computer);
         let known = self.known_offers();
-        let commands: Vec<Value> = known.iter().filter(answered).map(listed).collect();
-        let unreachable: Vec<Value> = silent
+        let projects = self.shared.projects.read().await.clone();
+        let new_under = self.shared.settings.read().await.projects_folder.clone();
+        let entry = |o: &Offered| match o.command.builtin.as_deref() {
+            Some(PULL_FILES) => {
+                let here = Here {
+                    projects: &projects,
+                    projects_folder: &new_under,
+                };
+                with_places(listed(o), o, &here, asked.pull_goes_by(o))
+            }
+            _ => listed(o),
+        };
+        let commands: Vec<Value> = known.iter().filter(answered).map(entry).collect();
+        let unreachable: Vec<Value> = asked
+            .silent
             .iter()
             .map(|s| json!({ "computer": s.name, "computer_id": s.id, "reason": s.reason }))
             .collect();
@@ -106,6 +121,10 @@ impl Core {
                 return unfound_in_time(&ask.want, ask.timeout);
             }
         };
+        // One the app has built in runs no text there: it pulls files here.
+        if cmd.command.builtin.is_some() {
+            return self.builtin_reply(&ask, cmd, started, by).await;
+        }
         let mut out = Collected::with_room(OUTPUT_ROOM);
         let run = self.run_found(&ask, &mut cmd, &mut out);
         // Leaving the call hangs up, which stops the command there.
@@ -153,7 +172,7 @@ impl Core {
         }
         // A bare name is every computer's to answer for: another may use
         // it too, and choosing between them is not this computer's to do.
-        let silent = self.ask_around(true).await;
+        let silent = self.ask_around(Asking::Run).await.silent;
         // Among all that is known, a silent computer's commands included:
         // its run must not go to another computer that keeps a command of
         // the same name.

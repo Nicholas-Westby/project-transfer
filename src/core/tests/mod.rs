@@ -15,6 +15,7 @@ mod listed;
 mod offers;
 mod paired;
 mod projects;
+mod pull_files;
 mod reach;
 mod remote;
 mod shared;

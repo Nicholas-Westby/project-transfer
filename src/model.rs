@@ -142,6 +142,10 @@ pub struct RemoteRuns {
     /// `commands::command_hash` of the text that user allowed. Text that
     /// changed any other way than by their own edit is run for no one.
     pub allowed_hash: String,
+    /// Set for a command the app has built in, which runs no text: what
+    /// it does instead, by name (`remote_commands::PULL_FILES`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub builtin: Option<String>,
 }
 
 /// A command any project can add, linked so it follows every edit, or as a

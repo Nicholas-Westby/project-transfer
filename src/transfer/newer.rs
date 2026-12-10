@@ -14,9 +14,19 @@ pub(super) struct Read<'a> {
     pub(super) dst: &'a Manifest,
     /// What both held when their last transfer ended, if either kept it.
     pub(super) both: Option<&'a Baseline>,
+    /// The receiving computer's own record of its last transfer with the
+    /// other one, where `both` is missing only because the other computer
+    /// moved the project with another since. It doesn't say which side
+    /// changed a file since, so no tick goes by it. It does show that the
+    /// other computer had a file that is still as it was then, which is
+    /// all `unproven` asks.
+    pub(super) own: Option<&'a Baseline>,
     /// With "Send everything", the usual ignore list: what it leaves out
     /// never moved between them, so nothing records it.
     pub(super) usual: Option<&'a Matcher>,
+    /// Whether the receiving computer's disk holds one name per spelling
+    /// in any case, so that writing `Plan.txt` writes over `plan.txt`.
+    pub(super) one_name_per_case: bool,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -25,17 +35,20 @@ pub(super) struct Found {
     pub(super) newer: BTreeSet<String>,
     /// See `FolderPreview::before`.
     pub(super) before: Vec<(String, u64)>,
+    /// See `FolderPreview::unproven`.
+    pub(super) unproven: BTreeSet<String>,
 }
 
-/// What the record of the last transfer says of one copy of a file.
+/// What the record of the last transfer says of one copy of a file or
+/// link.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Was {
-    /// Nothing says: there is no record, it is not a file, or the record
-    /// leaves its path out.
+    /// Nothing says: there is no record, it is a folder, the record
+    /// leaves its path out, or it is a link the record doesn't hold.
     Unknown,
     /// Both held it as it is now: its fingerprint.
     Held(u64),
-    /// Changed or added since.
+    /// A file changed or added since.
     Changed,
 }
 
@@ -46,10 +59,25 @@ enum Was {
 /// then never counts. Adding a file, or fixing a time, loses nothing.
 /// Neither do a repository's own files under `.git`, which change with
 /// every commit and only make sense together.
+///
+/// A change is unproven when it writes over or removes a file or link on
+/// the receiving computer that no record shows as both held it: that one
+/// may be work nobody else has, whatever the times say and under `.git`
+/// too. A folder is only what is in it, and what the ignore list leaves
+/// out is in it too, which no record ever holds. Adding a name does that
+/// too where the disk has one of that name in other case: a file or link
+/// is written over, and a folder goes with all that is in it unless what
+/// is added is a folder, which only renames it.
 pub(super) fn find(plan: &Plan, read: &Read) -> Found {
     let mut seen = HashMap::new();
-    let mut check = |e: &Entry| was(read, e, &mut seen);
     let mut found = Found::default();
+    let adds = |c: &Change| matches!(c, Change::Add(_));
+    let mut spelled: HashMap<String, Vec<&Entry>> = HashMap::new();
+    if read.one_name_per_case && plan.changes.iter().any(adds) {
+        for e in &read.dst.entries {
+            spelled.entry(e.rel.to_lowercase()).or_default().push(e);
+        }
+    }
     for c in &plan.changes {
         let rel = c.rel();
         let mine = match c {
@@ -64,8 +92,32 @@ pub(super) fn find(plan: &Plan, read: &Read) -> Found {
             }
             Change::Replace { .. } | Change::RemoveDir { .. } => within(read.dst, rel).collect(),
         };
-        let mine_was = mine.map_or(Was::Unknown, &mut check);
-        let theirs_was: Vec<Was> = theirs.iter().map(|&e| check(e)).collect();
+        let mine_was = mine.map_or(Was::Unknown, |e| was(read, e, &mut seen));
+        let theirs_was: Vec<Was> = theirs.iter().map(|&e| was(read, e, &mut seen)).collect();
+        let loses = !matches!(c, Change::Add(_) | Change::TimestampOnly(_));
+        let mut taken = theirs.iter().zip(&theirs_was);
+        let mut unproven = loses
+            && (taken.any(|(e, w)| lost(read, e, *w, &mut seen)) || holds_ignored(read.dst, rel));
+        // An added name is not on the receiving computer as spelled, so
+        // any it has in this case-blind sense is the one written over.
+        let same = spelled.get(&rel.to_lowercase()).filter(|_| adds(c));
+        let adds_folder = mine.is_some_and(|e| e.kind == Kind::Dir);
+        for &e in same.into_iter().flatten() {
+            let goes: Vec<&Entry> = match e.kind {
+                // Renamed, with all that is in it.
+                Kind::Dir if adds_folder => continue,
+                Kind::Dir => within(read.dst, &e.rel).collect(),
+                _ => vec![e],
+            };
+            let mut takes = |g: &&Entry| {
+                let was = was(read, g, &mut seen);
+                lost(read, g, was, &mut seen)
+            };
+            unproven = unproven || goes.iter().any(&mut takes) || holds_ignored(read.dst, &e.rel);
+        }
+        if unproven {
+            found.unproven.insert(rel.to_string());
+        }
         let touched = mine.into_iter().zip([mine_was]);
         for (e, w) in touched.chain(theirs.into_iter().zip(theirs_was.iter().copied())) {
             if let Was::Held(fp) = w {
@@ -90,20 +142,49 @@ pub(super) fn find(plan: &Plan, read: &Read) -> Found {
     found
 }
 
+/// What the record both computers share says of `e`.
 fn was(read: &Read, e: &Entry, seen: &mut HashMap<String, bool>) -> Was {
-    let (Some(both), Kind::File { size, mtime_ms, .. }) = (read.both, &e.kind) else {
-        return Was::Unknown;
+    read.both.map_or(Was::Unknown, |b| said(b, read, e, seen))
+}
+
+/// What `record` says of `e`. A link is held or unknown, never changed:
+/// a record written before links were kept holds none, and must not make
+/// every link look changed.
+fn said(record: &Baseline, read: &Read, e: &Entry, seen: &mut HashMap<String, bool>) -> Was {
+    let outside = |seen: &mut HashMap<String, bool>| {
+        let usual = read.usual;
+        usual.is_some_and(|u| u.leaves_out_with(&e.rel, false, seen))
     };
-    if read
-        .usual
-        .is_some_and(|u| u.leaves_out_with(&e.rel, false, seen))
-    {
-        return Was::Unknown;
+    match &e.kind {
+        Kind::Dir => Was::Unknown,
+        _ if outside(seen) => Was::Unknown,
+        Kind::File { size, mtime_ms, .. } => record
+            .fingerprint_of(&e.rel, *size, *mtime_ms)
+            .map_or(Was::Changed, Was::Held),
+        Kind::Symlink { target } => record
+            .link_fingerprint_of(&e.rel, target)
+            .map_or(Was::Unknown, Was::Held),
     }
-    match both.fingerprint_of(&e.rel, *size, *mtime_ms) {
-        Some(fp) => Was::Held(fp),
-        None => Was::Changed,
+}
+
+/// Whether replacing or removing `e`, of which the shared record says
+/// `was`, takes what no record shows the other computer ever had.
+fn lost(read: &Read, e: &Entry, was: Was, seen: &mut HashMap<String, bool>) -> bool {
+    if e.kind == Kind::Dir || matches!(was, Was::Held(_)) {
+        return false;
     }
+    let own = read.own.map_or(Was::Unknown, |o| said(o, read, e, seen));
+    !matches!(own, Was::Held(_))
+}
+
+/// Whether the receiving computer's folder at `rel` holds files that its
+/// ignore list leaves out, at any depth. They go with the folder, and no
+/// record ever holds them. What the system or this app dropped there by
+/// itself is not among them: nobody made it, and Finder alone leaves a
+/// file in most folders it has shown.
+fn holds_ignored(dst: &Manifest, rel: &str) -> bool {
+    let count = |of: &std::collections::BTreeMap<String, u64>| of.get(rel).copied().unwrap_or(0);
+    count(&dst.ignored_in_dir) > count(&dst.clutter_in_dir)
 }
 
 /// `m`'s entry at `rel`; its entries are sorted by path.
@@ -128,3 +209,11 @@ fn within<'m>(m: &'m Manifest, rel: &str) -> impl Iterator<Item = &'m Entry> {
 #[cfg(test)]
 #[path = "newer_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "newer_unproven_tests.rs"]
+mod unproven_tests;
+
+#[cfg(test)]
+#[path = "newer_link_tests.rs"]
+mod link_tests;
