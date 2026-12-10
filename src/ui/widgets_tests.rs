@@ -40,6 +40,35 @@ fn a_filled_button_changes_under_the_pointer_and_when_pressed() {
     }
 }
 
+/// The size `add` gives its widget at rest, and with the keyboard on it.
+fn at_rest_and_focused(add: impl Fn(&mut Ui) -> Response) -> (Vec2, Vec2) {
+    let ctx = egui::Context::default();
+    crate::ui::theme::install(&ctx);
+    let seen = std::cell::Cell::new((Vec2::ZERO, egui::Id::NULL));
+    let frame = || {
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            let r = add(ui);
+            seen.set((r.rect.size(), r.id));
+        });
+        // Nothing is drawn; its font textures are not needed.
+        out.textures_delta.clear();
+    };
+    frame();
+    let (rest, id) = seen.get();
+    ctx.memory_mut(|m| m.request_focus(id));
+    frame();
+    (rest, seen.get().0)
+}
+
+#[test]
+fn a_button_keeps_its_size_with_the_keyboard_on_it() {
+    // A button a point narrower pushes what stands beside it.
+    let (rest, focused) = at_rest_and_focused(|ui| ui.button("Cancel"));
+    assert_eq!(rest, focused, "a framed button");
+    let (rest, focused) = at_rest_and_focused(|ui| primary(ui, "Pair"));
+    assert_eq!(rest, focused, "a filled button");
+}
+
 #[test]
 fn plurals() {
     assert_eq!(plural(1, "file", "files"), "1 file");

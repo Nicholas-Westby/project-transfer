@@ -2,7 +2,7 @@
 //! same everywhere.
 
 pub use super::links::{frameless, frameless_if, icon_button, quiet};
-use super::theme::{CONTROL_RADIUS, Palette, mix, semibold};
+use super::theme::{CONTROL_RADIUS, FOCUS_RING, Palette, mix, semibold};
 use egui::{
     Button, Color32, CornerRadius, FontId, Margin, Response, RichText, Role, Sense, Stroke,
     TextEdit, TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText,
@@ -53,7 +53,7 @@ pub fn with_fill<R>(ui: &mut Ui, rest: Color32, add: impl FnOnce(&mut Ui) -> R) 
             state.bg_stroke = Stroke::NONE;
         }
         // Keyboard focus shares the pressed look; keep it visible.
-        w.active.bg_stroke = Stroke::new(1.5, pal.ink);
+        w.active.bg_stroke = Stroke::new(FOCUS_RING, pal.ink);
         add(ui)
     })
     .inner

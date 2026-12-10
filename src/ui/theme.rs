@@ -10,6 +10,8 @@ use std::sync::Arc;
 
 pub const CONTROL_RADIUS: u8 = 6;
 pub const SHEET_RADIUS: u8 = 10;
+/// How wide the ring round what has the keyboard is.
+pub const FOCUS_RING: f32 = 2.0;
 
 /// The family for headings and the project title.
 pub fn semibold() -> FontFamily {
@@ -166,11 +168,13 @@ impl Palette {
                 Stroke::new(1.0, mix(self.border(), self.route, 0.8)),
             ),
             // Pressed and keyboard-focused widgets share this, so the focus
-            // ring is Route.
+            // ring is Route. A whole number of points wide: egui makes room
+            // for an outline in whole points, and a button with one of 1.5
+            // came out a point smaller and moved what stood beside it.
             (
                 &mut w.active,
                 mix(control, self.ink, 0.12),
-                Stroke::new(1.5, self.route),
+                Stroke::new(FOCUS_RING, self.route),
             ),
             (
                 &mut w.open,
