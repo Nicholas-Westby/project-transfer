@@ -96,7 +96,9 @@ pub fn seeded_state() -> UiState {
         line: "git config core.hooksPath .githooks".into(),
         description: String::new(),
         input_types: Vec::new(),
-        created_on: Os::MacOs,
+        // Made on this computer, whatever system runs the tests: one made
+        // on another asks to be looked over before it runs.
+        created_on: Os::current(),
         updated_at_ms: 0,
         deleted: false,
         last_run_hash: None,

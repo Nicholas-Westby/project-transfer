@@ -97,16 +97,12 @@ pub fn bar(ui: &mut Ui, rows: &[Row], peer: &str, offset: Vec2) -> Option<Vec2> 
     let mut to = None;
     ui.horizontal_wrapped(|ui| {
         ui.add(Label::new(RichText::new(sentence(rows, &runs, peer)).color(muted)).wrap());
-        if ui
-            .add_enabled(before.is_some(), egui::Button::new("Previous difference"))
-            .clicked()
-        {
+        let previous = egui::Button::new("Previous difference");
+        if super::held::button(ui, before.is_some(), previous).clicked() {
             to = before;
         }
-        if ui
-            .add_enabled(after.is_some(), egui::Button::new("Next difference"))
-            .clicked()
-        {
+        let next = egui::Button::new("Next difference");
+        if super::held::button(ui, after.is_some(), next).clicked() {
             to = after;
         }
     });

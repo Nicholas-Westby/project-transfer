@@ -100,10 +100,8 @@ impl App {
                     self.view.confirm = Some(Confirm::Update(v.clone()));
                 }
                 let checking = s.update == UpdateState::Checking;
-                if ui
-                    .add_enabled(!checking, Button::new("Check for updates"))
-                    .clicked()
-                {
+                let check = Button::new("Check for updates");
+                if super::held::button(ui, !checking, check).clicked() {
                     self.act(Action::CheckForUpdate);
                 }
                 if checking {

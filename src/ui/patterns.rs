@@ -99,6 +99,9 @@ pub(super) fn pattern_list(
             let r = widgets::field(
                 ui,
                 TextEdit::singleline(draft)
+                    // The same field however many patterns are above it,
+                    // so the keyboard can come back to it.
+                    .id(ui.make_persistent_id(("new pattern", title)))
                     .hint_text(widgets::hint(hint).monospace())
                     .font(egui::TextStyle::Monospace)
                     .desired_width(220.0),
@@ -119,6 +122,9 @@ pub(super) fn pattern_list(
             if ok && (clicked || enter) {
                 list.push(pattern);
                 draft.clear();
+                // The button turns off with the field empty, and Enter
+                // leaves the field: the keyboard is ready for the next one.
+                r.request_focus();
             }
             problem
         })

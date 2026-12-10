@@ -107,7 +107,9 @@ pub(super) fn lines(ui: &mut Ui, p: &Preview, list: List<'_>) -> Option<Picked> 
         // Half a point more, so rounding never brings it under.
         *gap = gap.max(24.5 - row);
         let keys = Keys::read(ui, count);
-        draw(ui, p, &list, Some(keys))
+        let picked = draw(ui, p, &list, Some(keys));
+        stay_on_the_list(ui);
+        picked
     });
     // egui makes a `Ui` a container with no name and no place on screen.
     // Its lines' buttons reach the right edge, past where their text ends.
@@ -115,6 +117,28 @@ pub(super) fn lines(ui: &mut Ui, p: &Preview, list: List<'_>) -> Option<Picked> 
     let named = || WidgetInfo::labeled(Role::List, true, list.name());
     drawn.response.with_new_rect(whole).widget_info(named);
     drawn.inner
+}
+
+/// Once the list `ui` is drawn: a line whose control had the keyboard and
+/// that is gone, as one ignored is from the next preview, leaves the
+/// keyboard on the list, at the line now in its place, not on nothing.
+fn stay_on_the_list(ui: &Ui) {
+    let key = ui.unique_id().with("line with the keyboard");
+    let had: Option<Id> = ui.data(|d| d.get_temp(key));
+    let now = ui.memory(|m| m.focused());
+    let drawn = |id| ui.ctx().viewport(|v| v.this_pass.widgets.get(id).is_some());
+    let Some(now) = now else {
+        ui.data_mut(|d| d.remove::<Id>(key));
+        return;
+    };
+    let drawn = drawn(now);
+    if had == Some(now) && !drawn {
+        ui.memory_mut(|m| m.request_focus(ui.unique_id()));
+    } else if drawn && now != ui.unique_id() && super::scroll_reveal::inside(ui, now) {
+        ui.data_mut(|d| d.insert_temp(key, now));
+    } else {
+        ui.data_mut(|d| d.remove::<Id>(key));
+    }
 }
 
 fn draw(ui: &mut Ui, p: &Preview, list: &List<'_>, keys: Option<Keys>) -> Option<Picked> {

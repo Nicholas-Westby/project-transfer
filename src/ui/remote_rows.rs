@@ -74,7 +74,7 @@ impl App {
                 ui,
                 |ui| {
                     let button = Button::new(format!("▶ {}", c.label));
-                    let r = ui.add_enabled(peer.online && !running, button);
+                    let r = super::held::button(ui, peer.online && !running, button);
                     // A list of a computer's commands has one of each project's.
                     let run = match in_list {
                         true => format!("Run {} in {}", c.label, c.project_name),

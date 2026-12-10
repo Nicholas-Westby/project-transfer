@@ -35,6 +35,10 @@ pub fn tip(r: Response, text: impl Into<WidgetText>) -> Response {
 #[allow(clippy::disallowed_methods)]
 pub fn off(r: Response, why: impl Into<WidgetText>) -> Response {
     let why = why.into();
+    // Kept on while it has the keyboard: the reason shows beside it then.
+    if super::held::holds(&r) {
+        return tip(r, why);
+    }
     if !r.enabled() {
         let said = why.text().to_owned();
         r.ctx

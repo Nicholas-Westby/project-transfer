@@ -62,7 +62,8 @@ impl App {
             .show(
                 ui,
                 |ui| {
-                    let r = ui.add_enabled(!running, egui::Button::new(format!("▶ {}", c.label)));
+                    let button = egui::Button::new(format!("▶ {}", c.label));
+                    let r = super::held::button(ui, !running, button);
                     let r = said::named(r, &format!("Run {}", c.label));
                     if linked {
                         super::tips::badge(ui, "Shared", 

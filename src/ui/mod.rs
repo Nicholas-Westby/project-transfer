@@ -28,6 +28,7 @@ mod file_view;
 mod focus;
 mod folder_columns;
 mod folders;
+mod held;
 pub mod help;
 mod help_keys;
 mod ignore_effect;
