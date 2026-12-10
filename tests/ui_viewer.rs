@@ -111,7 +111,7 @@ fn the_viewer_shows_over_the_preview_and_close_closes_it() {
     // The folders table behind the sheet heads its column the same way.
     assert_eq!(h.get_all_by_label("On Desktop Swift Heron").count(), 2);
     h.get_by_label("Replaced");
-    h.get_by_label("Plans beds.");
+    h.get_by_label("Line 2, only here: Plans beds.");
     h.get_by_label("README.md in app");
     h.get_by_label("Close").click();
     h.run();

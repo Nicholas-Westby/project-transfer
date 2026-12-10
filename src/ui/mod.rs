@@ -20,6 +20,7 @@ mod control_api;
 pub mod description;
 pub mod dialogs;
 mod dock_menu;
+mod file_diffs;
 mod file_header;
 mod file_notes;
 mod file_panes;

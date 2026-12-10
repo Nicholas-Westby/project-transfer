@@ -203,22 +203,22 @@ fn viewing() -> H {
 fn the_viewers_panes_take_the_keyboard_and_the_keys_scroll_both() {
     let mut h = viewing();
     let both = |h: &H, line: &str| h.query_all_by_label(line).count() == 2;
-    assert!(both(&h, "line 1 of the file"));
-    assert!(!both(&h, "line 60 of the file"));
+    assert!(both(&h, "Line 1: line 1 of the file"));
+    assert!(!both(&h, "Line 60: line 60 of the file"));
     enter(&mut h, "README.md here");
     press(&mut h, Key::PageDown);
     assert!(
-        !both(&h, "line 1 of the file"),
+        !both(&h, "Line 1: line 1 of the file"),
         "a page down leaves the top"
     );
     press(&mut h, Key::End);
-    assert!(both(&h, "line 150 of the file"));
+    assert!(both(&h, "Line 150: line 150 of the file"));
     press(&mut h, Key::Home);
-    assert!(both(&h, "line 1 of the file"));
+    assert!(both(&h, "Line 1: line 1 of the file"));
     // The other pane is a stop of its own, and moves both as well.
     enter(&mut h, "README.md on Desktop Swift Heron");
     press(&mut h, Key::End);
-    assert!(both(&h, "line 150 of the file"));
+    assert!(both(&h, "Line 150: line 150 of the file"));
 }
 
 #[test]

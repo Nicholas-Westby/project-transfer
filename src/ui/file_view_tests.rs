@@ -56,8 +56,8 @@ fn both_copies_show_side_by_side_with_what_the_push_does_to_each() {
     h.get_by_label("On Desk");
     h.get_by_label("Sent");
     h.get_by_label("Replaced");
-    h.get_by_label("fn main() { grow(); }");
-    h.get_by_label("fn main() {}");
+    h.get_by_label("Line 1, changed: fn main() { grow(); }");
+    h.get_by_label("Line 1, changed: fn main() {}");
     assert_eq!(h.get_all_by_label_contains("modified 3 min ago").count(), 2);
     assert!(!*h.state());
     h.get_by_label("Close").click();
@@ -155,7 +155,7 @@ fn a_copy_still_being_read_shows_a_spinner_beside_the_one_here() {
     shown.waiting = true;
     let h = harness(view(Copies::Both, Some(shown)));
     h.get_by_label("Reading the copy on Desk…");
-    h.get_by_label("fn main() {}");
+    h.get_by_label("Line 1: fn main() {}");
 }
 
 #[test]
@@ -179,7 +179,7 @@ fn each_opening_starts_at_the_top() {
             },
             v,
         );
-    h.get_by_label("line 3").hover();
+    h.get_by_label("Line 4: line 3").hover();
     h.event(egui::Event::MouseWheel {
         unit: egui::MouseWheelUnit::Point,
         delta: egui::vec2(0.0, -3000.0),
@@ -194,7 +194,7 @@ fn each_opening_starts_at_the_top() {
     );
     h.state_mut().opened = 2;
     h.run_steps(2);
-    h.get_by_label("line 0");
+    h.get_by_label("Line 1: line 0");
 }
 
 #[test]

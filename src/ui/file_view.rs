@@ -2,6 +2,7 @@
 //! it.
 
 use super::dialogs;
+use super::file_diffs;
 use super::file_header::{Side, header};
 use super::file_notes::{alike_note, endings_note, note, text_of};
 use super::file_panes::{ROW, side_by_side, single};
@@ -146,7 +147,15 @@ fn body(
                 );
             });
             match (text_of(here), text_of(there)) {
-                (Some(a), Some(b)) => side_by_side(ui, a, b, &shown.rows, names, offset, height),
+                (Some(a), Some(b)) => {
+                    // A button's place wins over where the panes were.
+                    let asked = file_diffs::bar(ui, &shown.rows, peer, offset);
+                    let at = asked.unwrap_or(offset);
+                    let there = format!("on {peer}");
+                    let whose = ["here", there.as_str()];
+                    let moved = side_by_side(ui, [a, b], &shown.rows, names, whose, at, height);
+                    if asked.is_some() { at } else { moved }
+                }
                 _ => {
                     let mut next = offset;
                     ui.columns(2, |cols| {

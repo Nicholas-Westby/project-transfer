@@ -10,6 +10,7 @@ mod remote;
 mod small;
 mod types;
 mod update;
+mod viewer;
 
 use super::{FakeBackend, SIZE, sample_preview, with_pair_prompt};
 use egui_kittest::Harness;
@@ -70,6 +71,7 @@ pub fn all(dir: &Path) {
     shot(dir, "03-empty", FakeBackend::empty(), none);
 
     preview::all(dir);
+    viewer::all(dir);
     let f = FakeBackend::seeded();
     f.update(|s| {
         let p = sample_preview(s);

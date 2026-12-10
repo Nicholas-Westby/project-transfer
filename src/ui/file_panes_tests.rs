@@ -48,10 +48,10 @@ fn turning_the_wheel_over_either_pane_scrolls_both() {
         frame(&ctx, events, |ui| {
             *offset = side_by_side(
                 ui,
-                &left,
-                &right,
+                [&left, &right],
                 &rows,
                 ["a here", "a there"],
+                ["here", "there"],
                 *offset,
                 500.0,
             );
