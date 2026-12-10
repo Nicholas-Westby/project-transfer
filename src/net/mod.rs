@@ -18,6 +18,7 @@ mod handlers;
 mod handshake;
 mod offer;
 mod pair_client;
+mod pair_deadline;
 mod pair_server;
 mod park;
 mod parker;
@@ -34,6 +35,8 @@ mod hello_tests;
 #[cfg(test)]
 mod offer_tests;
 #[cfg(test)]
+mod pair_wait_tests;
+#[cfg(test)]
 mod park_tests;
 #[cfg(test)]
 mod parked_tests;
@@ -46,7 +49,8 @@ pub use client::{Connection, NotThePairedComputer};
 pub use fault::{Disconnected, OnPeer, Place, lost, on_peer};
 pub use gate::{Refusal, may_ask};
 pub use handlers::remote_run::{RemoteRun, RemoteRunRequest};
-pub use pair_client::{PairStarted, pair_finish, pair_start};
+pub use pair_client::{CANCELLED, PairStarted, pair_finish, pair_start};
+pub use pair_deadline::{Deadline, OTHER_WAIT, PAIR_WAIT};
 pub use pair_server::PairSlot;
 pub use park::Parking;
 pub use parker::Parker;
@@ -100,6 +104,8 @@ pub enum NetEvent {
         /// Notified to withdraw after accepting, while the other side has
         /// not confirmed yet.
         cancel: std::sync::Arc<tokio::sync::Notify>,
+        /// When the request goes unanswered; "More time" moves it on.
+        deadline: Deadline,
     },
     /// A pairing another computer started ended without pairing.
     PairEnded {

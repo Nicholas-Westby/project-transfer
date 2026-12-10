@@ -188,6 +188,8 @@ pub struct PairPromptView {
     /// What the other computer allows this one.
     pub offered: Permissions,
     pub state: PromptState,
+    /// When the request goes unanswered, in ms since the epoch.
+    pub answer_by_ms: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -208,6 +210,8 @@ pub struct OutgoingPairView {
     pub state: PairState,
     /// Someone on the other computer accepted.
     pub other_accepted: bool,
+    /// When the code check here goes unanswered, in ms since the epoch.
+    pub answer_by_ms: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -158,7 +158,7 @@ fn help_opens_with_the_keyboard_on_its_topics_then_its_text() {
     // shown, then the others, then the text before what is in it.
     assert_eq!(focused_name(&h), "Control API");
     press(&mut h, Key::Tab);
-    assert_eq!(focused_name(&h), "Keyboard and text size");
+    assert_eq!(focused_name(&h), "Keyboard, screen readers and text size");
     press(&mut h, Key::Tab);
     assert_eq!(focused_name(&h), "Help text");
     press(&mut h, Key::Tab);

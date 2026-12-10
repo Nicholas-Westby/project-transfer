@@ -1,8 +1,10 @@
 //! Every scrolling area goes through here, so that the keyboard can use
 //! what is in one. A control that takes the keyboard out of sight is
-//! brought into view (`scroll_reveal`). Text with more of it than shows
-//! is a stop itself, and then the arrows, Page Up, Page Down, Space, Home
-//! and End scroll it. egui's `ScrollArea` does neither.
+//! brought into view (`scroll_reveal`), and Page Up, Page Down, Home and
+//! End move the keyboard through the controls (`scroll_pages`). Text with
+//! more of it than shows is a stop itself, and then the arrows, Page Up,
+//! Page Down, Space, Home and End scroll it. egui's `ScrollArea` does
+//! none of this.
 
 use super::focus;
 use super::scroll_reveal::{reveal, through};
@@ -60,6 +62,7 @@ pub fn show<R>(
     let out = sideways(ui, key, prompt(area)).show(ui, |ui| {
         let r = add(ui);
         within = reveal(ui, None);
+        super::scroll_pages::keys(ui, within);
         r
     });
     note_width(ui, key, &out);

@@ -204,6 +204,7 @@ ExchangeCommands
 ExecutionPolicy
 ExtendedColorType
 FakeBackend
+FallbackRequest
 fc00::
 fc00::1
 fd00::5
@@ -237,6 +238,7 @@ FontData
 FontDefinitions
 FontFamily
 FontId
+FontProvider
 ForegroundColor
 FromIterator
 GardenPlanner-web
@@ -335,6 +337,7 @@ MenuItem
 MenuItemRadio
 MetadataExt
 MiB
+MorePairTime
 MouseWheel
 MouseWheelSource
 MouseWheelUnit
@@ -583,6 +586,7 @@ SyncChoice
 SyncDetails
 SyncProject
 SyncSender
+SystemFontProvider
 SystemTime
 TargetPath
 TCFType

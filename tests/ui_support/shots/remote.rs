@@ -173,6 +173,7 @@ pub fn all(dir: &Path) {
     shot(dir, "42f-help-keys", FakeBackend::seeded(), |h| {
         h.get_by_label("Help").click_accesskit();
         h.run_ok();
-        h.get_by_label("Keyboard and text size").click_accesskit();
+        h.get_by_label("Keyboard, screen readers and text size")
+            .click_accesskit();
     });
 }

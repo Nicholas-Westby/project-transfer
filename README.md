@@ -119,6 +119,28 @@ builds with the newest. A copy you run from the source folder with
   files: see Pull files.
 - On a Mac, right-click the Dock icon to repeat the last transfer.
 
+### Keyboard, screen readers and text size
+
+- Everything works from the keyboard. Tab and Shift-Tab move through the
+  controls in the order they read; Space or Enter presses a button, ticks a
+  box or opens a menu; Escape closes a menu, or a sheet with no work under
+  way, and puts the keyboard back where it was. The arrow keys, Page Up, Page Down, Home and
+  End scroll a list. In a transfer's preview, Up and Down move through the
+  lines, Space ticks or unticks one and Enter opens its file. Alt and Up or
+  Down (Option on a Mac) moves a project in the list.
+- A screen reader hears every control by name and kind. Buttons that repeat
+  on every row are named after their row, such as "Edit Fetch
+  dependencies". Sheets are dialogs named by their title, with headings. It
+  is told without asking the latest activity line, an error under a field
+  and when a pairing request has less than 30 seconds left.
+- A pairing request waits 2 minutes for an answer, and the sheet counts
+  down; **More time** adds 2 minutes, as often as you need. An older copy
+  of the app on the other computer still stops after 2 minutes.
+- Settings sets the text size (100 to 200 percent), and Ctrl with + or -
+  (Cmd on a Mac) changes it; the window keeps the size you leave it at.
+- Names in other scripts, such as Japanese, Arabic or Hindi, show in a font
+  the system has.
+
 ## Input types
 
 A command's input (`$INPUT_…`) takes any text unless you give it a type. With

@@ -177,7 +177,7 @@ fn under<'a>(get: impl Fn(Id) -> Option<&'a WidgetRect>, area: Id, id: Id) -> bo
 }
 
 /// Whether the widget `id` is in the area that `ui` is the content of.
-fn inside(ui: &Ui, id: Id) -> bool {
+pub(super) fn inside(ui: &Ui, id: Id) -> bool {
     let area = ui.unique_id();
     ui.ctx().viewport(|v| {
         let get = |id| {

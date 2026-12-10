@@ -2,6 +2,7 @@
 //! storing the pairing only once both users have confirmed.
 
 use super::gate::Refusal;
+use super::pair_deadline::{Deadline, OTHER_WAIT};
 use super::server::{UNPAIRED_MAX, refuse};
 use super::{NetEvent, Shared, remember};
 use crate::identity::{NONCE_LEN, commitment, hex, nonce, pairing_code, unhex};
@@ -15,8 +16,6 @@ use tokio::sync::{Notify, oneshot};
 use tokio::time::timeout;
 use tracing::info;
 
-/// How long each user has to answer before the pairing counts as abandoned.
-pub(super) const PAIR_WAIT: Duration = Duration::from_secs(120);
 /// The reveal follows the nonce without any user involved.
 const REVEAL_WAIT: Duration = Duration::from_secs(30);
 const PAIR_BUSY: &str = "Another pairing request is waiting for an answer.";
@@ -94,6 +93,7 @@ pub(super) async fn respond<S: AsyncRead + AsyncWrite + Unpin + Send>(
 
     let (reply, answer) = oneshot::channel();
     let cancel = Arc::new(Notify::new());
+    let deadline = Deadline::new();
     let prompt = NetEvent::PairPrompt {
         from_id: who.id,
         from_name: who.name.to_string(),
@@ -102,6 +102,7 @@ pub(super) async fn respond<S: AsyncRead + AsyncWrite + Unpin + Send>(
         offered,
         reply,
         cancel: cancel.clone(),
+        deadline: deadline.clone(),
     };
     if shared.events.send(prompt).is_err() {
         return Ok(After::Close);
@@ -112,7 +113,8 @@ pub(super) async fn respond<S: AsyncRead + AsyncWrite + Unpin + Send>(
     let next = read_msg_limited::<_, Request>(&mut rd, UNPAIRED_MAX);
     tokio::pin!(next);
     let answered = tokio::select! {
-        a = timeout(PAIR_WAIT, answer) => a,
+        a = answer => Some(a),
+        () = deadline.passed() => None,
         m = &mut next => {
             let why = match m {
                 Ok(Request::PairFinal { confirmed: false }) => format!(
@@ -126,8 +128,8 @@ pub(super) async fn respond<S: AsyncRead + AsyncWrite + Unpin + Send>(
         }
     };
     let allows = match answered {
-        Ok(Ok(Some(allows))) => allows,
-        Ok(Ok(None)) => {
+        Some(Ok(Some(allows))) => allows,
+        Some(Ok(None)) => {
             info!("pairing with {} declined", who.name);
             write_msg(&mut wr, &declined()).await?;
             return Ok(After::Close);
@@ -149,7 +151,7 @@ pub(super) async fn respond<S: AsyncRead + AsyncWrite + Unpin + Send>(
     write_msg(&mut wr, &accepted).await?;
 
     let last = tokio::select! {
-        m = timeout(PAIR_WAIT, &mut next) => m,
+        m = timeout(OTHER_WAIT, &mut next) => m,
         _ = cancel.notified() => {
             let me = shared.settings.read().await.name.clone();
             let refused = Response::Refused {
@@ -171,7 +173,7 @@ pub(super) async fn respond<S: AsyncRead + AsyncWrite + Unpin + Send>(
                     who.name
                 ),
                 Err(_) => format!(
-                    "{} did not confirm the code within 2 minutes. Nothing was saved.",
+                    "{} did not confirm the code within 30 minutes. Nothing was saved.",
                     who.name
                 ),
                 _ => format!("{} stopped pairing. Nothing was saved.", who.name),

@@ -184,6 +184,7 @@ fn a_code_to_confirm_starts_on_cancel() {
             code: Some("481 205".into()),
             state: PairState::Confirm,
             other_accepted: true,
+            answer_by_ms: None,
         })
     });
     assert_eq!(focused_name(&h), "Cancel");

@@ -1,11 +1,13 @@
-//! Pairing in both directions, and what the server reports.
+//! Pairing in both directions, and what the server says of it. What else
+//! it reports is in `net_events`.
 
+use super::pair_time::{answer_by, why_stopped};
 use super::reach::open_any;
 use super::state::{OutgoingPairView, PairPromptView, PairState, PromptState};
 use super::{Core, lock};
 use crate::discovery::Discovered;
 use crate::model::Permissions;
-use crate::net::{NetEvent, pair_finish, pair_start};
+use crate::net::{Deadline, NetEvent, pair_finish, pair_start};
 use std::sync::Arc;
 use tokio::sync::{Notify, oneshot};
 use tokio::task::AbortHandle;
@@ -14,12 +16,15 @@ use tokio::task::AbortHandle;
 pub(super) struct Incoming {
     reply: Option<oneshot::Sender<Option<Permissions>>>,
     cancel: Arc<Notify>,
+    pub(super) deadline: Deadline,
 }
 
 /// A pairing this computer started.
 pub(super) struct Outgoing {
     confirm: Option<oneshot::Sender<bool>>,
     task: Option<AbortHandle>,
+    /// When the code check here goes unanswered.
+    pub(super) deadline: Deadline,
 }
 
 impl Core {
@@ -32,14 +37,17 @@ impl Core {
         offered: Permissions,
     ) {
         let (confirm, confirmed) = oneshot::channel();
+        let deadline = Deadline::new();
         if let Some(old) = lock(&self.outgoing).replace(Outgoing {
             confirm: Some(confirm),
             task: None,
+            deadline: deadline.clone(),
         }) && let Some(t) = old.task
         {
             t.abort();
         }
-        let task = tokio::spawn(self.clone().pair(target, requested, offered, confirmed));
+        let asked = (confirmed, deadline);
+        let task = tokio::spawn(self.clone().pair(target, requested, offered, asked));
         if let Some(o) = lock(&self.outgoing).as_mut() {
             o.task = Some(task.abort_handle());
         }
@@ -50,7 +58,7 @@ impl Core {
         target: Discovered,
         requested: Permissions,
         offered: Permissions,
-        confirmed: oneshot::Receiver<bool>,
+        (confirmed, deadline): (oneshot::Receiver<bool>, Deadline),
     ) {
         let name = target.name.clone();
         self.ui.update(|s| {
@@ -59,22 +67,32 @@ impl Core {
                 code: None,
                 state: PairState::Connecting,
                 other_accepted: false,
+                answer_by_ms: None,
             })
         });
         let result = async {
             let mut conn = open_any(&self, &target).await?;
             let started = pair_start(&mut conn, &self.shared, requested, offered).await?;
             let code = started.code.clone();
+            deadline.restart();
+            let by = answer_by(&deadline);
             self.ui.update(|s| {
                 if let Some(p) = &mut s.pairing {
                     p.code = Some(code.clone());
                     p.state = PairState::Confirm;
+                    p.answer_by_ms = by;
                 }
             });
             self.ui.info(format!(
                 "Asked {name} to pair. Check that it shows the code {code}."
             ));
-            let confirm = async { confirmed.await.unwrap_or(false) };
+            let time = deadline.clone();
+            let confirm = async move {
+                tokio::select! {
+                    c = confirmed => matches!(c, Ok(true)),
+                    () = time.passed() => false,
+                }
+            };
             let ui = self.ui.clone();
             let on_accepted = move || {
                 ui.update(|s| {
@@ -90,7 +108,7 @@ impl Core {
             // NetEvent::Paired records it in the activity strip.
             Ok(_) => PairState::Done,
             Err(e) => {
-                let why = format!("{e:#}");
+                let why = why_stopped(&e, deadline.left().is_zero());
                 self.ui.warn(format!("Did not pair with {name}: {why}"));
                 PairState::Failed(why)
             }
@@ -187,12 +205,15 @@ impl Core {
                 offered,
                 reply,
                 cancel,
+                deadline,
             } => {
                 // The server allows one prompt at a time; a stale sender is
                 // dropped, which declines it.
+                let by = answer_by(&deadline);
                 *lock(&self.incoming) = Some(Incoming {
                     reply: Some(reply),
                     cancel,
+                    deadline,
                 });
                 self.ui.info(format!(
                     "{from_name} asks to pair. Check that it shows the code {code}."
@@ -205,6 +226,7 @@ impl Core {
                         requested,
                         offered,
                         state: PromptState::Asking,
+                        answer_by_ms: by,
                     })
                 });
             }
@@ -236,57 +258,7 @@ impl Core {
                     self.ui.error(format!("{e:#}"));
                 }
             }
-            NetEvent::Refused { peer_name, reason } => {
-                self.ui.warn(format!("Turned away {peer_name}: {reason}"));
-            }
-            NetEvent::Received {
-                project,
-                peer,
-                files,
-                failed,
-            } => {
-                self.sync_projects().await;
-                self.check_soon(project);
-                let (what, who) = {
-                    let s = self.ui.lock();
-                    (
-                        s.project(project)
-                            .map_or("a project".into(), |p| p.name.clone()),
-                        s.peer(peer)
-                            .map_or("a paired computer".into(), |v| v.peer.name.clone()),
-                    )
-                };
-                let text = format!("Received {} for `{what}` from {who}.", files_word(files));
-                if failed == 0 {
-                    self.ui.info(text);
-                } else {
-                    self.ui.warn(format!(
-                        "{text} {failed} could not be written; open the log folder in \
-                         Settings to see why."
-                    ));
-                }
-            }
-            NetEvent::Log(text) => self.ui.info(text),
-            NetEvent::ProjectsChanged(text) => {
-                self.sync_projects().await;
-                self.ui.info(text);
-            }
-            NetEvent::Sent { project } => {
-                // Its last transfer shows, and it may match the other copy
-                // now.
-                self.sync_projects().await;
-                self.check_soon(project);
-            }
-            NetEvent::Parked { id, name } => self.parked(id, Some(name)),
-            NetEvent::Unparked(id) => self.parked(id, None),
-            NetEvent::RunRemote(ask) => self.run_for_peer(ask),
+            other => self.other_net_event(other).await,
         }
-    }
-}
-
-pub(super) fn files_word(n: u64) -> String {
-    match n {
-        1 => "1 file".to_string(),
-        n => format!("{n} files"),
     }
 }

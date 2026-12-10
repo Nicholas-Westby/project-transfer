@@ -2,7 +2,7 @@
 //! user confirmed the code and the other computer's user accepted.
 
 use super::client::Connection;
-use super::pair_server::PAIR_WAIT;
+use super::pair_deadline::OTHER_WAIT;
 use super::{NetEvent, Shared, remember};
 use crate::identity::{NONCE_LEN, commitment, hex, nonce, pairing_code, unhex};
 use crate::model::{Peer, Permissions};
@@ -63,8 +63,9 @@ pub async fn pair_start(
 }
 
 /// Waits for both answers: the other computer's user (calls `on_accepted`
-/// when they accept) and this computer's (`confirm`), in either order.
-/// Stores the peer only when both said yes.
+/// when they accept) and this computer's (`confirm`, which ends by itself
+/// when its user takes too long: core ends it with a `Deadline`), in either
+/// order. Stores the peer only when both said yes.
 pub async fn pair_finish(
     conn: &mut Connection,
     shared: &Shared,
@@ -74,10 +75,11 @@ pub async fn pair_finish(
 ) -> anyhow::Result<Peer> {
     let name = conn.peer_name.clone();
     let (mut rd, mut wr) = tokio::io::split(&mut conn.stream);
-    let confirm = async { timeout(PAIR_WAIT, confirm).await.unwrap_or(false) };
     tokio::pin!(confirm);
+    // The other computer's user may ask for more time there; its own
+    // deadline ends the request, which then says so.
     let mut answer = Box::pin(timeout(
-        PAIR_WAIT + Duration::from_secs(10),
+        OTHER_WAIT + Duration::from_secs(10),
         read_msg::<_, Response>(&mut rd),
     ));
     let first = tokio::select! {
@@ -159,7 +161,9 @@ fn accepted(
         })) => Ok(granted),
         Ok(Ok(Response::PairResult {
             accepted: false, ..
-        })) => bail!("{name} declined pairing, or nobody answered within 2 minutes."),
+        })) => bail!(
+            "{name} declined pairing, or nobody there answered in time. Pair again to try once more."
+        ),
         Ok(Ok(Response::Refused { reason })) => bail!("{reason}"),
         Ok(Ok(other)) => bail!("{name} answered the pairing request with {other:?}"),
         Ok(Err(_)) => bail!("{name} stopped pairing. Nothing was saved."),

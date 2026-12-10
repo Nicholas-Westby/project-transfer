@@ -22,7 +22,7 @@ impl Topic {
     pub fn title(self) -> &'static str {
         match self {
             Topic::ControlApi => "Control API",
-            Topic::Keys => "Keyboard and text size",
+            Topic::Keys => "Keyboard, screen readers and text size",
         }
     }
 }

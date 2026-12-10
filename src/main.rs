@@ -56,10 +56,9 @@ fn main() -> anyhow::Result<()> {
             .with_icon(icon)
             .with_inner_size([1100.0, 720.0])
             .with_min_inner_size([900.0, 600.0]),
-        // The app draws with the fonts it carries. Left on, eframe would
-        // note in the log the first text they have no glyph for, as it is
-        // built without the system's fonts.
-        system_font_fallback: false,
+        // Text the app's own fonts lack, such as a name in another script,
+        // is drawn with a font the system has.
+        system_font_fallback: true,
         // Off, as it was before eframe had it. On, Windows runs the due
         // timers of every window on the thread before each repaint: that
         // smooths a touchpad flick, and has not been tried with this app.

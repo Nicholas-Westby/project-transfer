@@ -1,0 +1,65 @@
+//! What this computer's server reports that isn't pairing: files
+//! received or sent, projects changed, computers turned away, commands
+//! asked for.
+
+use super::Core;
+use crate::net::NetEvent;
+
+impl Core {
+    pub(super) async fn other_net_event(&self, ev: NetEvent) {
+        match ev {
+            NetEvent::Refused { peer_name, reason } => {
+                self.ui.warn(format!("Turned away {peer_name}: {reason}"));
+            }
+            NetEvent::Received {
+                project,
+                peer,
+                files,
+                failed,
+            } => {
+                self.sync_projects().await;
+                self.check_soon(project);
+                let (what, who) = {
+                    let s = self.ui.lock();
+                    (
+                        s.project(project)
+                            .map_or("a project".into(), |p| p.name.clone()),
+                        s.peer(peer)
+                            .map_or("a paired computer".into(), |v| v.peer.name.clone()),
+                    )
+                };
+                let text = format!("Received {} for `{what}` from {who}.", files_word(files));
+                if failed == 0 {
+                    self.ui.info(text);
+                } else {
+                    self.ui.warn(format!(
+                        "{text} {failed} could not be written; open the log folder in \
+                         Settings to see why."
+                    ));
+                }
+            }
+            NetEvent::Log(text) => self.ui.info(text),
+            NetEvent::ProjectsChanged(text) => {
+                self.sync_projects().await;
+                self.ui.info(text);
+            }
+            NetEvent::Sent { project } => {
+                // Its last transfer shows, and it may match the other copy
+                // now.
+                self.sync_projects().await;
+                self.check_soon(project);
+            }
+            NetEvent::Parked { id, name } => self.parked(id, Some(name)),
+            NetEvent::Unparked(id) => self.parked(id, None),
+            NetEvent::RunRemote(ask) => self.run_for_peer(ask),
+            _ => {}
+        }
+    }
+}
+
+pub(super) fn files_word(n: u64) -> String {
+    match n {
+        1 => "1 file".to_string(),
+        n => format!("{n} files"),
+    }
+}

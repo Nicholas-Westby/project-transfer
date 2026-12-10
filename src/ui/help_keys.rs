@@ -1,5 +1,6 @@
-//! Help's part on the keyboard and the text size: what the window does
-//! for someone who doesn't use a mouse, or needs it larger.
+//! Help's part on the keyboard, screen readers and the text size: what the
+//! window does for someone who doesn't use a mouse, can't see it, or needs
+//! it larger.
 
 use super::theme::Palette;
 use super::widgets;
@@ -15,6 +16,44 @@ fn command() -> &'static str {
 }
 
 pub(super) fn help(ui: &mut Ui) {
+    widgets::section(ui, "Keyboard");
+    paragraph(
+        ui,
+        "Tab moves to the next control and Shift and Tab to the one before, in the order \
+         they read. Space or Enter presses a button, ticks a box or opens a menu; in a menu, \
+         Up and Down move and Escape closes it. Escape also closes a sheet with no work under \
+         way, and the keyboard goes back to where it was.",
+    );
+    paragraph(
+        ui,
+        "In a list that scrolls, the arrow keys, Page Up, Page Down, Home and End scroll it. In \
+         a transfer's preview, Up and Down move through the lines, Space ticks or unticks one \
+         and Enter opens its file.",
+    );
+    paragraph(
+        ui,
+        &format!(
+            "To move a project in the list, press {alt} and Up or Down on its row. When the \
+             project list's width is Resizable in Settings, Tab to its edge and press Left or \
+             Right to make it wider or narrower; Home and End make it narrowest or widest.",
+            alt = alt()
+        ),
+    );
+    widgets::section(ui, "Screen readers");
+    paragraph(
+        ui,
+        "Every control has a name and says what it is: a button, a box to tick, a list, a \
+         heading. A sheet is a dialog named by its title. Buttons that repeat on every row \
+         are named after their row, such as \"Edit Fetch dependencies\". A screen reader \
+         says without being asked the latest line of the activity, an error under a field \
+         and when a pairing request has less than 30 seconds left.",
+    );
+    paragraph(
+        ui,
+        "A pairing request waits 2 minutes for an answer, and More time adds 2 minutes as \
+         often as you need. An older copy of the app on the other computer still stops \
+         after 2 minutes.",
+    );
     widgets::section(ui, "Text size");
     paragraph(
         ui,
@@ -26,6 +65,14 @@ pub(super) fn help(ui: &mut Ui) {
             key = command()
         ),
     );
+}
+
+/// The key that moves a project with Up and Down: Option on a Mac.
+fn alt() -> &'static str {
+    match Os::current() {
+        Os::MacOs => "Option",
+        Os::Windows | Os::Linux => "Alt",
+    }
 }
 
 fn paragraph(ui: &mut Ui, text: &str) {

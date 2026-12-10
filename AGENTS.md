@@ -23,6 +23,7 @@ How to do local development: `DEVELOPMENT.md`.
 - When a change alters what the main window looks like, run `cargo xtask screenshot` and commit the updated `assets/images/project-transfer.webp`. It renders mock data only.
 - Default theme is dark. Palette and type are set in `src/ui/theme.rs`.
 - UI copy: sentence case, buttons name their action, errors say what happened and what to do. No ALL CAPS labels.
+- Accessibility: every control is reached with Tab in reading order and worked by keyboard, has a name that starts with the words it shows, and says what it is (role) and its state (ticked, chosen, open). `tests/ui_lint.rs` lints every screen of the screenshot set (`tests/ui_support/lint.rs`): add new screens to the set and keep it passing. Buttons that repeat on rows are named after their row (`ui::said::named`); headings, live text and field errors go through `ui::said`; tooltips through `ui::tips` (`.tip`, `.off`, `tips::badge`); a choice through `ui::marks::choice`; scrolling through `ui::scroll`, menus through `ui::menu::under`, rows that end at the right through `ui::rows` and sheets through `ui::sheets`. `clippy.toml` bans the egui calls these replace. A state is never told by colour alone, and a target is 24 points or has room around it (`tests/ui_targets.rs`).
 - Comments say why, not what (the exception being more subtle/complex areas).
 - Commits: Conventional Commits, summary at most 80 chars, at most 3 bullets.
 - Commit at the end of every task.

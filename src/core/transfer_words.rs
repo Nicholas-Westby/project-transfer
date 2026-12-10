@@ -1,7 +1,7 @@
 //! The sentences for a finished or failed transfer, apart from the code
 //! that runs one.
 
-use super::pairing::files_word;
+use super::net_events::files_word;
 use crate::model::Direction;
 use crate::transfer::Summary;
 

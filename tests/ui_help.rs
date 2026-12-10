@@ -144,3 +144,22 @@ fn saving_settings_untouched_leaves_the_control_api_alone() {
     h.run();
     assert_eq!(fake.actions(), vec![]);
 }
+
+#[test]
+fn help_says_how_to_work_the_window_by_keyboard_and_screen_reader() {
+    let mut h = ui_harness(FakeBackend::seeded());
+    h.get_by_label("Help").click();
+    h.run();
+    h.get_by_role_and_label(Role::Button, "Keyboard, screen readers and text size")
+        .click();
+    h.run();
+    for heading in ["Keyboard", "Screen readers", "Text size"] {
+        h.get_by_role_and_label(Role::Heading, heading);
+    }
+    h.get_by_label_contains("Shift and Tab to the one before");
+    h.get_by_label_contains("Space ticks or unticks one and Enter opens its file");
+    h.get_by_label_contains("and Up or Down on its row");
+    h.get_by_label_contains("such as \"Edit Fetch dependencies\"");
+    h.get_by_label_contains("less than 30 seconds left");
+    h.get_by_label_contains("An older copy of the app on the other computer still stops");
+}

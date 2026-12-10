@@ -358,5 +358,6 @@ pub fn with_pair_prompt(s: &mut UiState) {
             may_pull_from_me: true,
         },
         state: PromptState::Asking,
+        answer_by_ms: None,
     });
 }

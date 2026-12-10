@@ -65,7 +65,8 @@ fn help_says_how_to_change_the_text_size() {
     let mut h = ui_harness(FakeBackend::seeded());
     h.get_by_label("Help").click();
     h.run();
-    h.get_by_label("Keyboard and text size").click();
+    h.get_by_label("Keyboard, screen readers and text size")
+        .click();
     h.run();
     h.get_by_label("Text size");
     h.get_by_label_contains("and 0 to go back to 100 percent");

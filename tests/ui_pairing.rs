@@ -49,6 +49,7 @@ fn the_starting_computer_confirms_or_cancels_the_code() {
                 code: Some("481 205".into()),
                 state: PairState::Confirm,
                 other_accepted: true,
+                answer_by_ms: None,
             })
         });
         let mut h = ui_harness(fake.clone());

@@ -11,7 +11,7 @@ debug = false
 
 [package]
 name = "project-transfer"
-version = "0.1.136"
+version = "0.1.137"
 edition = "2024"
 description = "Mirror project folders between computers on a LAN"
 # Where installed copies look for updates (src/update).
@@ -31,13 +31,16 @@ name = "dock_menu"
 harness = false
 
 [dependencies]
-# eframe's defaults but for `system_fonts`, which would look in the system's
-# fonts for text the app's own lack, and build a dozen more crates to do it.
+# eframe's defaults. `system_fonts` looks in the system's fonts for text the
+# app's own lack, such as a computer or project named in Japanese, Arabic or
+# Hindi. It needs no library to build: on Linux it opens fontconfig as it
+# runs, and finds no fonts where there is none.
 eframe = { version = "0.38", default-features = false, features = [
     "accesskit",
     "clipboard",
     "default_fonts",
     "links",
+    "system_fonts",
     "wayland",
     "web_screen_reader",
     "wgpu",
@@ -89,6 +92,8 @@ regex-syntax = "0.8"
 
 [dev-dependencies]
 egui_kittest = { version = "0.38", features = ["snapshot", "wgpu", "eframe"] }
+# What eframe's `system_fonts` asks, for a test run by hand on a computer.
+egui_system_font_provider = "0.38"
 tempfile = "3"
 # A paused clock lets tests cover long waits without waiting.
 tokio = { version = "1", features = ["test-util"] }

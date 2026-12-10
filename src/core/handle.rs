@@ -72,6 +72,10 @@ impl Core {
                 self.dismiss_prompt();
                 Ok(())
             }
+            Action::MorePairTime => {
+                self.more_pair_time();
+                Ok(())
+            }
             Action::Unpair(id) => self.unpair(id).await,
             Action::SetAllows(id, p) => self.set_allows(id, p).await,
 

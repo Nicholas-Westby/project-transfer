@@ -76,6 +76,9 @@ pub enum Action {
     /// Closes the incoming pairing view, withdrawing an acceptance the other
     /// computer has not confirmed yet.
     DismissPairPrompt,
+    /// Gives this computer's user more time to answer the pairing waiting
+    /// for them.
+    MorePairTime,
     Unpair(InstanceId),
     SetAllows(InstanceId, Permissions),
 

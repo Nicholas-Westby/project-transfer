@@ -2,7 +2,7 @@
 //! gets for it. The pull itself is in `control_pull.rs`.
 
 use super::Stopped;
-use super::pairing::files_word;
+use super::net_events::files_word;
 use super::state::StateHandle;
 use crate::control::commands::Offered;
 use crate::control::pull::{Planned, PullEnd};

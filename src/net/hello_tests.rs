@@ -11,7 +11,7 @@ use tokio::io::DuplexStream;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 /// Runs a session for a call arriving from `remote`; returns the caller's end.
-fn answer(s: &Shared, remote: &str) -> DuplexStream {
+pub(super) fn answer(s: &Shared, remote: &str) -> DuplexStream {
     let (client, mut server) = tokio::io::duplex(64 * 1024);
     let (s, remote) = (s.clone(), addr(remote));
     tokio::spawn(async move { session(&s, Side::Direct, &mut server, "ff".into(), remote).await });
@@ -20,7 +20,12 @@ fn answer(s: &Shared, remote: &str) -> DuplexStream {
 
 /// Says hello as a computer that listens on port 4242, has the addresses
 /// `own`, and was passed along by `via`, if anyone.
-async fn hello(client: &mut DuplexStream, id: InstanceId, own: &[&str], via: Option<InstanceId>) {
+pub(super) async fn hello(
+    client: &mut DuplexStream,
+    id: InstanceId,
+    own: &[&str],
+    via: Option<InstanceId>,
+) {
     let hello = Request::Hello {
         id,
         name: "Laptop".into(),

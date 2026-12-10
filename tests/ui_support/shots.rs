@@ -18,6 +18,7 @@ use egui_kittest::kittest::Queryable;
 use project_transfer::core::{Action, OutgoingPairView, PairState, PromptState, TransferState};
 use project_transfer::model::ThemeChoice;
 use project_transfer::net::Place;
+use project_transfer::transfer::projects::now_ms;
 use project_transfer::transfer::{Failure, Summary};
 use project_transfer::ui::{App, FolderPicker};
 use std::cell::RefCell;
@@ -182,6 +183,7 @@ pub fn all(dir: &Path) {
             code: Some("481 205".into()),
             state: PairState::Confirm,
             other_accepted: false,
+            answer_by_ms: Some(now_ms() + 101_500),
         })
     });
     shot(dir, "11-pair-confirm", f, none);
@@ -192,11 +194,15 @@ pub fn all(dir: &Path) {
             code: Some("481 205".into()),
             state: PairState::Waiting,
             other_accepted: false,
+            answer_by_ms: None,
         })
     });
     shot(dir, "11b-pair-waiting", f, none);
     let f = FakeBackend::seeded();
-    f.update(with_pair_prompt);
+    f.update(|s| {
+        with_pair_prompt(s);
+        s.pair_prompt.as_mut().unwrap().answer_by_ms = Some(now_ms() + 20_500);
+    });
     shot(dir, "12-pair-prompt", f, none);
     let f = FakeBackend::seeded();
     f.update(|s| {
