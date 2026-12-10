@@ -12,27 +12,26 @@ use egui::{Button, Label, Rect, RichText, Spinner, TextStyle, TextWrapMode, Ui, 
 /// This copy's version.
 const ME: &str = env!("CARGO_PKG_VERSION");
 /// Space between the version and what this adds left of it.
-const SPACE: f32 = 6.0;
+pub(super) const SPACE: f32 = 6.0;
 /// Room kept clear of the selected computer's status.
-const CLEAR: f32 = 12.0;
+pub(super) const CLEAR: f32 = 12.0;
 const SPINNER: f32 = 12.0;
 
 impl App {
-    /// Left of the version in the top bar, which lays out right to left.
-    /// A long name or status leaves less room, so what shows shrinks, down
-    /// to a dot on `cog`, the Settings button, whose Updates part has it all.
-    pub(super) fn update_button(&mut self, ui: &mut Ui, s: &UiState, cog: Rect) {
+    /// Left of the version in the top bar, in the `room` there is. A long
+    /// name or status leaves less, so what shows shrinks. False when not
+    /// even the least of it fits: the bar then puts a dot on the Settings
+    /// button, whose Updates part has it all.
+    pub(super) fn update_button(&mut self, ui: &mut Ui, s: &UiState, room: f32) -> bool {
         let pal = Palette::of(ui.ctx());
-        let room = ui.available_width() - SPACE - CLEAR;
         match &s.update {
             // After a failed try too: Settings and the activity strip say why.
             UpdateState::Available(v) | UpdateState::Failed { version: v, .. } => {
                 let full = format!("Update to v{v}");
                 let fits = |t: &&str| button_width(ui, t) <= room;
                 let Some(label) = [full.as_str(), "Update"].into_iter().find(fits) else {
-                    return dot(ui, cog);
+                    return false;
                 };
-                ui.add_space(SPACE);
                 let tip = format!("Version {v} is available. This computer has {ME}.");
                 let r = widgets::filled(ui, true, label, pal.route, false).on_hover_text(tip);
                 if r.clicked() {
@@ -40,25 +39,25 @@ impl App {
                 }
             }
             UpdateState::Updating { version, step, .. } => {
-                ui.add_space(SPACE);
                 let text = format!("Updating to v{version}…");
-                // The spinner alone says it when the words don't fit.
-                if small_width(ui, &text) + ui.spacing().item_spacing.x + SPINNER <= room {
-                    widgets::small_muted(ui, text).on_hover_text(progress(version, *step));
-                }
                 ui.add(Spinner::new().size(SPINNER))
                     .on_hover_text(progress(version, *step));
+                // The spinner alone says it when the words don't fit.
+                if small_width(ui, &text) + ui.spacing().item_spacing.x + SPINNER <= room {
+                    widgets::small_muted_from_right(ui, text)
+                        .on_hover_text(progress(version, *step));
+                }
             }
             UpdateState::Installed(v) => {
                 let text = format!("Reopen to use v{v}");
                 if small_width(ui, &text) > room {
-                    return dot(ui, cog);
+                    return false;
                 }
-                ui.add_space(SPACE);
-                widgets::small_muted(ui, text).on_hover_text(installed(v));
+                widgets::small_muted_from_right(ui, text).on_hover_text(installed(v));
             }
             _ => {}
         }
+        true
     }
 
     /// Settings' Updates part, for a copy that updates itself.
@@ -194,7 +193,7 @@ fn small_width(ui: &Ui, text: &str) -> f32 {
 }
 
 /// Marks the Settings button when the top bar has no room for words.
-fn dot(ui: &Ui, cog: Rect) {
+pub(super) fn dot(ui: &Ui, cog: Rect) {
     let pal = Palette::of(ui.ctx());
     let at = cog.right_top() + vec2(-5.0, 6.0);
     ui.painter().circle_filled(at, 3.5, pal.route);

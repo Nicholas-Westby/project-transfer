@@ -1,17 +1,17 @@
 //! Drawing the preview body: folders, warnings, counts and the lists.
 
-use super::focus;
 use super::ignore_sheet::Draft;
 use super::preview::{Groups, group, skipped, warnings};
 use super::preview_line::{lines, path_line};
 use super::theme::Palette;
 use super::widgets::{self, plural};
+use super::{focus, rows};
 use crate::core::Action;
 use crate::model::Direction;
 use crate::transfer::Preview;
 use crate::viewer::Copies;
 use egui::text::LayoutJob;
-use egui::{Align, CollapsingHeader, Color32, FontId, Layout, RichText, TextFormat, Ui};
+use egui::{CollapsingHeader, Color32, FontId, RichText, TextFormat, Ui};
 
 /// Lines each list of matches shows, drawn again with each key while a
 /// pattern is typed, and of a batch's projects, many lists at once:
@@ -181,11 +181,10 @@ pub(super) fn ignore_files(ui: &mut Ui, send_everything: bool) -> Option<Picked>
         return None;
     }
     let route = Palette::of(ui.ctx()).route;
-    let r = ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    let r = rows::at_end(ui, "ignore files", 0.0, |ui| {
         widgets::quiet(ui, "Ignore files…", Some(route))
     });
-    r.inner
-        .clicked()
+    r.clicked()
         .then(|| Picked::Ignore(Box::new(Draft::blank())))
 }
 

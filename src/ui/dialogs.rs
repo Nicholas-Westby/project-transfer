@@ -3,7 +3,7 @@
 use super::theme::{Palette, SHEET_RADIUS};
 use super::widgets;
 use super::{rows, sheets};
-use egui::{Align, Frame, Id, Layout, Margin, Modal, RichText, ScrollArea, Ui};
+use egui::{Frame, Id, Margin, Modal, RichText, ScrollArea, Ui};
 use std::hash::Hash;
 
 pub const CONFIRM_WIDTH: f32 = 440.0;
@@ -115,11 +115,11 @@ fn right_row_height(ui: &Ui) -> f32 {
     ui.spacing().interact_size.y + 4.0
 }
 
-/// A one-line row of buttons on the right edge. Its height is fixed, so a
-/// sheet that remembers a larger size never pushes the buttons down.
+/// A one-line row of buttons on the right edge, made left to right. Its
+/// height is fixed, so a sheet that remembers a larger size never pushes
+/// the buttons down.
 pub fn right_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
-    let size = egui::vec2(ui.available_width(), right_row_height(ui));
-    ui.allocate_ui_with_layout(size, Layout::right_to_left(Align::Center), add)
+    rows::at_right(ui, "buttons", right_row_height(ui), add)
 }
 
 /// Cancel on the left of the confirm button, both on the right edge.

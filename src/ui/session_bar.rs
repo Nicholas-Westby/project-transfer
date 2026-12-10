@@ -5,11 +5,11 @@
 use super::command_fields::named;
 use super::theme::{Palette, semibold};
 use super::widgets::{self, ago, dot, this_computer};
-use super::{App, Sheet, help, links, menu, remote_rows, settings};
+use super::{App, Sheet, help, links, menu, remote_rows, rows, settings, update};
 use crate::core::{Action, PeerView, UiState};
 use crate::transfer::projects::now_ms;
 use egui::{
-    Align, Atom, Button, FontId, Frame, IdSalt, Key, Layout, Margin, Panel, RichText, Role, Sense,
+    Atom, Button, FontId, Frame, IdSalt, Key, Margin, NumExt as _, Panel, RichText, Role, Sense,
     TextEdit, Ui, Vec2, WidgetInfo,
 };
 
@@ -30,6 +30,8 @@ const DOT: f32 = 10.0;
 /// How wide `widgets::chevron` draws, and how far it sits from the name.
 const CHEVRON: f32 = 7.0;
 const CHEVRON_GAP: f32 = 7.0;
+/// What the version, Settings and Help at the bar's right end go by.
+const TAIL: &str = "bar tail";
 
 impl App {
     pub(super) fn session_bar(&mut self, ui: &mut Ui, s: &UiState) {
@@ -50,23 +52,44 @@ impl App {
                     ui.add_space(14.0);
                     self.peer_picker(ui, s);
                     self.remote_link(ui, s);
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if widgets::icon_button(ui, "?", "Help").clicked() {
-                            self.view.sheet = Sheet::Help(help::Draft::default());
-                        }
-                        let cog = widgets::icon_button(ui, "⚙", "Settings");
-                        if cog.clicked() {
-                            self.view.sheet = Sheet::Settings(settings::Draft::from(&s.me));
-                        }
-                        // Counts up with every commit, so a screenshot says
-                        // which build is running.
-                        let version = widgets::small_muted(ui, VERSION)
-                            .on_hover_text("The version of Project Transfer on this computer.");
-                        self.bar_end_from(ui, version.rect.left());
-                        self.update_button(ui, s, cog.rect);
-                    });
+                    self.bar_end(ui, s);
                 });
             });
+    }
+
+    /// The bar's right end, made in the order it reads: what an update
+    /// has to show, the version, Settings and Help.
+    fn bar_end(&mut self, ui: &mut Ui, s: &UiState) {
+        let rest = ui.available_rect_before_wrap();
+        // The update's part ends where the version starts, which is known
+        // by how wide the version and the two buttons were the pass before.
+        let wide = rows::width(ui, TAIL);
+        let tail = rest.max.x - wide.unwrap_or(0.0);
+        let end = tail - ui.spacing().item_spacing.x - update::SPACE;
+        let room = end - rest.min.x - update::CLEAR;
+        let part = rest.with_max_x(end.at_least(rest.min.x));
+        let (fits, _) = rows::right_in(ui, "update", part, |ui| self.update_button(ui, s, room));
+        let (cog, version) = rows::at_end(ui, TAIL, 0.0, |ui| {
+            // Counts up with every commit, so a screenshot says which
+            // build is running.
+            let version = widgets::small_muted_from_right(ui, VERSION)
+                .on_hover_text("The version of Project Transfer on this computer.");
+            let cog = widgets::icon_button(ui, "⚙", "Settings");
+            if cog.clicked() {
+                self.view.sheet = Sheet::Settings(settings::Draft::from(&s.me));
+            }
+            if widgets::icon_button(ui, "?", "Help").clicked() {
+                self.view.sheet = Sheet::Help(help::Draft::default());
+            }
+            (cog.rect, version.rect.left())
+        });
+        // Not from the unseen pass that measures it, past the bar's end.
+        if wide.is_some() {
+            self.bar_end_from(ui, version);
+        }
+        if !fits {
+            update::dot(ui, cog);
+        }
     }
 
     /// Remembers where the bar's right end begins, and draws again when

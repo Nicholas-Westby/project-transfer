@@ -6,13 +6,13 @@
 use super::command_output::output_panel;
 use super::theme::Palette;
 use super::widgets::{self, mono, plural};
-use super::{App, Sheet, links, remote_sheet, update};
+use super::{App, Sheet, links, remote_sheet, rows, update};
 use crate::command_inputs;
 use crate::core::{Action, PeerView, RunStatus, UiState};
 use crate::model::ProjectId;
 use crate::protocol::RemoteCommand;
 use crate::transfer::link::same_name;
-use egui::{Button, Label, RichText, Sides, Ui};
+use egui::{Button, Label, RichText, Ui};
 
 /// The selected computer and what it runs for this one, if anything.
 pub(super) fn offered(s: &UiState) -> Option<(&PeerView, &[RemoteCommand])> {
@@ -64,9 +64,8 @@ impl App {
         let run = s.remote_runs.get(&key);
         let running = run.is_some_and(|r| r.status == RunStatus::Running);
         let waiting = run.is_some_and(|r| r.waiting);
-        // The button on the right goes first; the command line gives way.
-        let (start, stop) = Sides::new()
-            .shrink_left()
+        // The command line gives way to the button on the right.
+        let (start, stop) = rows::Ends::new(ui, ("remote command", peer.peer.id, c.project, c.id))
             .truncate()
             .spacing(links::gap(ui))
             .show(

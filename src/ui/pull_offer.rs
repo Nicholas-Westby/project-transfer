@@ -9,12 +9,12 @@ use super::selection::name_of;
 use super::theme::Palette;
 use super::transfer_bar::peer_stops;
 use super::widgets;
-use super::{App, Sheet, links};
+use super::{App, Sheet, links, rows};
 use crate::core::{PeerView, TransferState, UiState, name_list};
 use crate::model::{Direction, ProjectId, TransferKind};
 use crate::protocol::RemoteCommand;
 use crate::remote_commands::PULL_FILES;
-use egui::{Button, RichText, Sides, Ui};
+use egui::{Button, RichText, Ui};
 
 fn pulls(c: &RemoteCommand) -> bool {
     c.builtin.as_deref() == Some(PULL_FILES)
@@ -112,8 +112,7 @@ impl App {
             }
             _ => None,
         };
-        let (start, _) = Sides::new()
-            .shrink_left()
+        let (start, _) = rows::Ends::new(ui, ("remote command", peer.peer.id, c.project, c.id))
             .truncate()
             .spacing(links::gap(ui))
             .show(

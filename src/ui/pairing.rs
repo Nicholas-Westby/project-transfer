@@ -127,11 +127,11 @@ impl App {
                     widgets::muted(ui, accepted_text(name, out.other_accepted));
                     ui.add_space(12.0);
                     return dialogs::right_row(ui, |ui| {
-                        if widgets::primary(ui, "Codes match").clicked() {
-                            return Some(WaitAnswer::Confirm(true));
-                        }
                         if ui.button("Cancel").clicked() {
                             return Some(WaitAnswer::Confirm(false));
+                        }
+                        if widgets::primary(ui, "Codes match").clicked() {
+                            return Some(WaitAnswer::Confirm(true));
                         }
                         None
                     })
@@ -201,11 +201,11 @@ impl App {
             widgets::small_muted(ui, offer_text(name, p.offered));
             ui.add_space(12.0);
             dialogs::right_row(ui, |ui| {
-                if widgets::primary(ui, "Pair").clicked() {
-                    return Some(true);
-                }
                 if ui.button("Decline").clicked() {
                     return Some(false);
+                }
+                if widgets::primary(ui, "Pair").clicked() {
+                    return Some(true);
                 }
                 None
             })

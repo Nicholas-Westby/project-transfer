@@ -2,11 +2,11 @@
 //! ones in the project list, each pullable into a new local project.
 
 use super::theme::{Palette, semibold};
-use super::{App, list_width};
+use super::{App, list_width, rows};
 use crate::core::{Action, TransferState, UiState};
 use crate::model::{Direction, ProjectId};
 use crate::transfer::TransferRequest;
-use egui::{Align, FontId, Layout, RichText, Sense, Ui};
+use egui::{FontId, RichText, Sense, Ui};
 
 /// The selected peer's projects that are not here, sorted by name.
 pub fn remote_only(s: &UiState) -> Vec<(ProjectId, String)> {
@@ -94,26 +94,30 @@ impl App {
             }
             ui.horizontal(|ui| {
                 ui.add_space(list_width::REMOTE_INDENT);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let name_first = |ui: &mut Ui| {
+                    let text = RichText::new(name).color(pal.muted());
+                    let label = egui::Label::new(text).truncate().sense(Sense::click());
+                    // Only on the other computer, there is no project to
+                    // show; a click can only start ticking, as on one here.
+                    let m = ui.input(|i| i.modifiers);
+                    ui.add(label).clicked() && (m.command || m.shift)
+                };
+                let then_pull = |ui: &mut Ui| {
                     let button = ui.add_enabled(reason.is_none(), egui::Button::new("Pull"));
                     let button = match reason {
                         Some(why) if !all => button.on_disabled_hover_text(why),
                         _ => button,
                     };
-                    if button.clicked() {
-                        pull = Some(*id);
-                    }
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        let text = RichText::new(name).color(pal.muted());
-                        let label = egui::Label::new(text).truncate().sense(Sense::click());
-                        // Only on the other computer, there is no project to
-                        // show; a click can only start ticking, as on one here.
-                        let m = ui.input(|i| i.modifiers);
-                        if ui.add(label).clicked() && (m.command || m.shift) {
-                            tick = Some(*id);
-                        }
-                    });
-                });
+                    button.clicked()
+                };
+                let row = rows::Ends::new(ui, ("remote project", *id));
+                let (ticked, pulled) = row.show(ui, name_first, then_pull);
+                if ticked {
+                    tick = Some(*id);
+                }
+                if pulled {
+                    pull = Some(*id);
+                }
             });
         }
         if let Some(id) = tick {

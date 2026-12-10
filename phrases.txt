@@ -247,6 +247,7 @@ GitHub's
 GitignoreBuilder
 GLib
 GroupKind
+GuiRounding
 GzDecoder
 GzEncoder
 HandshakeSignatureValid
@@ -376,6 +377,7 @@ NSString
 NSWindow
 numberOfItems
 NumericValue
+NumExt
 objectAtIndex
 OnceLock
 OnlyHere
@@ -407,6 +409,7 @@ PairSetup
 PairSlot
 PairStarted
 PairState
+PanelState
 ParentDir
 ParserBuilder
 PartError

@@ -7,13 +7,13 @@ use super::list_width::{MARGIN, TICK};
 use super::selection::{self, Selection};
 use super::theme::{CONTROL_RADIUS, Palette, semibold};
 use super::widgets;
-use super::{App, list_edge};
+use super::{App, list_edge, rows};
 use super::{links, tick_mark};
 use crate::core::UiState;
 use crate::model::{ListWidth, Os, ProjectId};
 use egui::{
-    Align, Atoms, Button, CornerRadius, FontId, Frame, Layout, Margin, Panel, RichText, Role,
-    ScrollArea, Sense, Ui, Vec2, WidgetInfo,
+    Atoms, Button, CornerRadius, FontId, Frame, Margin, Panel, RichText, Role, ScrollArea, Sense,
+    Ui, Vec2, WidgetInfo,
 };
 
 impl App {
@@ -93,9 +93,8 @@ impl App {
                     .color(pal.muted()),
             );
             self.check_all_button(ui, s);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            rows::at_end(ui, "list header", 4.0, |ui| {
                 ui.spacing_mut().item_spacing.x = links::gap(ui);
-                ui.add_space(4.0);
                 if self.view.selection.is_some() {
                     let stop = widgets::quiet(ui, "Stop selecting", Some(pal.route))
                         .on_hover_text("Clear the ticks and show one project again.");
@@ -103,6 +102,9 @@ impl App {
                         self.view.selection = None;
                     }
                     return;
+                }
+                if s.projects.len() > 1 {
+                    self.sort_button(ui, s);
                 }
                 if listed > 1 {
                     let key = match Os::current() {
@@ -117,9 +119,6 @@ impl App {
                     if select.clicked() {
                         self.view.selection = Some(Selection::default());
                     }
-                }
-                if s.projects.len() > 1 {
-                    self.sort_button(ui, s);
                 }
             });
         });

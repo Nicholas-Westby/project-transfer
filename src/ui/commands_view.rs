@@ -6,17 +6,18 @@ use super::command_output::output_panel;
 use super::theme::Palette;
 use super::widgets::{self, mono};
 use super::{
-    App, Confirm, Sheet, add_command, command_editor, links, remote_box, remote_rows, run_sheet,
+    App, Confirm, Sheet, add_command, command_editor, links, remote_box, remote_rows, rows,
+    run_sheet,
 };
 use crate::core::{Action, RunStatus, UiState};
 use crate::model::{Command, CommandId, Os, Project, ProjectId};
-use egui::{Align, Label, Layout, RichText, Sides, Ui};
+use egui::{Label, RichText, Ui};
 
 impl App {
     pub(super) fn commands_section(&mut self, ui: &mut Ui, s: &UiState, p: &Project) {
         ui.horizontal(|ui| {
             widgets::section(ui, "Commands");
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            rows::at_end(ui, "add command", 0.0, |ui| {
                 if ui.button("Add command").clicked() {
                     self.view.sheet = Sheet::AddCommand(add_command::Draft::new(p.id));
                 }
@@ -53,9 +54,8 @@ impl App {
         let run = s.command_runs.get(&c.id);
         let running = run.is_some_and(|r| r.status == RunStatus::Running);
         let linked = c.linked_to.is_some();
-        // The buttons on the right go first; the command line gives way.
-        let (start, (delete, edit, unlink, stop)) = Sides::new()
-            .shrink_left()
+        // The command line gives way to the buttons on the right.
+        let (start, (stop, unlink, edit, delete)) = rows::Ends::new(ui, ("command", c.id))
             .truncate()
             .spacing(links::gap(ui))
             .show(
@@ -87,11 +87,11 @@ impl App {
                 },
                 |ui| {
                     ui.spacing_mut().item_spacing.x = links::gap(ui);
-                    let delete = widgets::quiet(ui, "Delete", Some(pal.removed)).clicked();
-                    let edit = widgets::quiet(ui, "Edit", None).clicked();
-                    let unlink = linked && widgets::quiet(ui, "Unlink", None).clicked();
                     let stop = running && widgets::quiet(ui, "Stop", Some(pal.removed)).clicked();
-                    (delete, edit, unlink, stop)
+                    let unlink = linked && widgets::quiet(ui, "Unlink", None).clicked();
+                    let edit = widgets::quiet(ui, "Edit", None).clicked();
+                    let delete = widgets::quiet(ui, "Delete", Some(pal.removed)).clicked();
+                    (stop, unlink, edit, delete)
                 },
             );
         if !c.description.is_empty() {

@@ -2,13 +2,31 @@
 
 use super::theme::Palette;
 use super::widgets::{self, ago};
-use super::{App, links};
+use super::{App, links, rows};
 use crate::core::{ActivityKind, UiState};
 use crate::transfer::projects::now_ms;
-use egui::{Button, Frame, Margin, Panel, RichText, ScrollArea, Ui};
+use egui::emath::GuiRounding as _;
+use egui::{Button, Frame, Margin, Panel, PanelState, Rect, RichText, ScrollArea, Ui};
 
 /// The strip shows the most recent lines; the log file keeps the rest.
 const SHOWN: usize = 200;
+/// What the strip's panel goes by.
+const PANEL: &str = "activity";
+
+/// How tall the strip's panel came out the pass before.
+fn height(ui: &Ui) -> Option<f32> {
+    let kept = PanelState::load(ui.ctx(), ui.scope_id().with(PANEL));
+    kept.map(|k| k.size().y)
+}
+
+/// What `ui` has left above the strip, which is made after what goes
+/// there. Its panel takes the height it had the pass before, and that
+/// says where its top will be.
+pub(super) fn above(ui: &Ui) -> Rect {
+    let all = ui.available_rect_before_wrap();
+    let tall = height(ui).unwrap_or(0.0).min(all.height());
+    all.with_max_y((all.max.y - tall).round_ui())
+}
 
 impl App {
     pub(super) fn activity(&mut self, ui: &mut Ui, s: &UiState) {
@@ -18,7 +36,8 @@ impl App {
             ActivityKind::Warn => pal.changed,
             ActivityKind::Error => pal.removed,
         };
-        Panel::bottom("activity")
+        let was = height(ui);
+        Panel::bottom(PANEL)
             .resizable(false)
             .show_separator_line(false)
             .frame(
@@ -83,5 +102,9 @@ impl App {
                         }
                     });
             });
+        if height(ui) != was {
+            // What is above the strip was laid out by the height it had.
+            rows::again(ui.ctx(), "the activity strip changed height");
+        }
     }
 }

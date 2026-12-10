@@ -736,6 +736,7 @@ browse
 browser
 browsers
 bsd
+bt
 budget
 buf
 buffer
@@ -1176,6 +1177,7 @@ ctrl
 ctrl-c
 ctrl-click
 ctx
+cumulative
 cur
 curl
 current
@@ -1359,6 +1361,7 @@ disagrees
 disallowed
 disallowed-methods
 disallowed-types
+discard
 discards
 disclaimer
 disconnected
@@ -1515,12 +1518,14 @@ eight
 eighteen
 either
 elapsed
+elem
 elided
 ellipsis
 else
 else's
 elsewhere
 email
+emath
 embed
 embedded
 embeds
@@ -1980,6 +1985,7 @@ half-width
 half-written
 halfway
 halfwidth
+halign
 halves
 hand
 hand-built
@@ -2348,6 +2354,7 @@ kx
 l
 la
 label
+label's
 labeled
 labelled
 labels
@@ -2620,6 +2627,7 @@ meantime
 meanwhile
 measure
 measured
+measures
 media
 medium
 meet
@@ -2881,6 +2889,7 @@ now's
 now-file
 nowhere
 npm
+nr
 nrtux0
 ns
 nsecond
@@ -3046,6 +3055,7 @@ pages
 paint
 painted
 painter
+painting
 paints
 pair
 paired
@@ -3686,6 +3696,8 @@ ride
 right
 right-aligned
 right-click
+right-hand
+right-to-left
 rightly
 rights
 ring
@@ -3711,6 +3723,7 @@ rotation
 rougher
 round
 rounded
+rounding
 rounds
 route
 route's
@@ -4009,6 +4022,7 @@ size
 size's
 sized
 sizes
+sizing
 sketches
 skip
 skipped
@@ -4559,6 +4573,7 @@ unasked
 unattended
 unauthorized
 unavailable
+unbound
 unbounded
 unchanged
 unclaimed
@@ -4703,6 +4718,7 @@ v2
 v27
 v4
 v6
+v9
 vacant
 vain
 val

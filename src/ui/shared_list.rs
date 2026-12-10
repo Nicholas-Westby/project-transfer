@@ -6,10 +6,10 @@ use super::command_editor::{and_list, choice_note, grouped, projects_using};
 use super::commands_view::os_name;
 use super::theme::Palette;
 use super::widgets::{self, mono};
-use super::{dialogs, links};
+use super::{dialogs, links, rows};
 use crate::core::UiState;
 use crate::model::{Os, Project, SharedCommand, SharedCommandId};
-use egui::{Response, Role, ScrollArea, Sides, Ui, WidgetInfo};
+use egui::{Response, Role, ScrollArea, Ui, WidgetInfo};
 
 pub(super) fn pick_shared(
     ui: &mut Ui,
@@ -65,9 +65,8 @@ fn shared_row(
     d: &mut Draft,
 ) -> Option<Asked> {
     let pal = Palette::of(ui.ctx());
-    let (picked, (delete, edit)) = grouped(ui, |ui| {
-        let row = Sides::new()
-            .shrink_left()
+    let (picked, (edit, delete)) = grouped(ui, |ui| {
+        let row = rows::Ends::new(ui, ("shared command", c.id))
             .truncate()
             .spacing(links::gap(ui))
             .show(
@@ -79,11 +78,11 @@ fn shared_row(
                 },
                 |ui| {
                     ui.spacing_mut().item_spacing.x = links::gap(ui);
-                    let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
                     let edit = widgets::quiet(ui, "Edit", None);
+                    let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
                     (
-                        named(delete, &format!("Delete shared command {}", c.label)).clicked(),
                         named(edit, &format!("Edit shared command {}", c.label)).clicked(),
+                        named(delete, &format!("Delete shared command {}", c.label)).clicked(),
                     )
                 },
             );

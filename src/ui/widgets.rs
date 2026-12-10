@@ -99,6 +99,15 @@ pub fn small_muted(ui: &mut Ui, text: impl Into<String>) -> Response {
     ui.label(RichText::new(text.into()).small().color(c))
 }
 
+/// `small_muted` with its text hung on its right edge, as a row laid out
+/// from the right hangs it: a label's room is rounded, its text is not,
+/// so which edge holds it shows by a pixel.
+pub fn small_muted_from_right(ui: &mut Ui, text: impl Into<String>) -> Response {
+    let c = Palette::of(ui.ctx()).muted();
+    let text = RichText::new(text.into()).small().color(c);
+    ui.add(egui::Label::new(text).halign(egui::Align::RIGHT))
+}
+
 pub fn colored(ui: &mut Ui, text: impl Into<String>, color: Color32) -> Response {
     ui.label(RichText::new(text.into()).color(color))
 }

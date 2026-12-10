@@ -182,10 +182,14 @@ impl App {
 
         sheets::begin(ui.ctx());
         self.session_bar(ui, &s);
-        self.activity(ui, &s);
-        let edge = self.projects_list(ui, &s);
-        self.project_view(ui, &s);
+        // The strip under the list and the project is made after them, so
+        // that Tab and screen readers come to it last.
+        let above = egui::UiBuilder::new().max_rect(activity::above(ui));
+        let mut body = ui.new_child(above);
+        let edge = self.projects_list(&mut body, &s);
+        self.project_view(&mut body, &s);
         list_edge::paint(ui, edge);
+        self.activity(ui, &s);
 
         // Later modals draw on top: sheets, then the transfer, then
         // confirmations, then anything another computer started.

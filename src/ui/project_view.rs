@@ -5,11 +5,11 @@
 use super::command_fields::named;
 use super::theme::{Palette, SHEET_RADIUS, title_style};
 use super::widgets::{self, ago, plural};
-use super::{App, Confirm, changes, peer_name};
+use super::{App, Confirm, changes, peer_name, rows};
 use crate::core::{Action, UiState};
 use crate::model::{Direction, Project};
 use crate::transfer::projects::now_ms;
-use egui::{CentralPanel, Frame, Key, Margin, RichText, ScrollArea, Sense, Sides, TextEdit, Ui};
+use egui::{CentralPanel, Frame, Key, Margin, RichText, ScrollArea, Sense, TextEdit, Ui};
 
 pub const NO_PROJECTS: &str = "Add a project to start. Pick its folder on this computer first.";
 
@@ -81,18 +81,20 @@ impl App {
 
     fn title_row(&mut self, ui: &mut Ui, s: &UiState, p: &Project) {
         let pal = Palette::of(ui.ctx());
-        // The buttons go first, so a long name gives way to them.
-        let sides = Sides::new()
+        // A long name gives way to the buttons.
+        let sides = rows::Ends::new(ui, "project title")
             .height(ui.text_style_height(&title_style()))
-            .shrink_left()
             .truncate();
         let buttons = |ui: &mut Ui| {
-            let delete = widgets::quiet(ui, "Delete project", Some(pal.removed)).clicked();
+            let star = changes::star(ui, s, p);
             // Apart, so a star isn't clicked for Delete or the other way.
             ui.add_space(12.0);
-            (delete, changes::star(ui, s, p))
+            (
+                star,
+                widgets::quiet(ui, "Delete project", Some(pal.removed)).clicked(),
+            )
         };
-        let (_, (delete, star)) = sides.show(
+        let (_, (star, delete)) = sides.show(
             ui,
             |ui| {
                 let editing = self

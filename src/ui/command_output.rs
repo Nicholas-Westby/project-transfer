@@ -2,11 +2,11 @@
 //! one run here, for this computer's user or for another computer, or one
 //! on another computer.
 
-use super::links;
 use super::theme::{CONTROL_RADIUS, Palette};
 use super::widgets::{self, mono};
+use super::{links, rows};
 use crate::core::{CommandRun, RunStatus};
-use egui::{Frame, Margin, RichText, ScrollArea, Sides, Ui};
+use egui::{Frame, Margin, RichText, ScrollArea, Ui};
 use std::fmt::Debug;
 use std::hash::Hash;
 
@@ -25,6 +25,7 @@ pub(super) fn output_panel(
         .inner_margin(Margin::symmetric(12, 10))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
+            let ends = rows::Ends::new(ui, ("output", &salt));
             ScrollArea::vertical()
                 .id_salt(("output", salt))
                 .max_height(120.0)
@@ -44,18 +45,14 @@ pub(super) fn output_panel(
             };
             let text = status(run, on);
             // A long failure wraps beside the button rather than past it.
-            let (_, hide) = Sides::new()
-                .shrink_left()
-                .wrap()
-                .spacing(links::gap(ui))
-                .show(
-                    ui,
-                    |ui| ui.label(RichText::new(text).small().color(color)),
-                    |ui| {
-                        run.status != RunStatus::Running
-                            && widgets::quiet(ui, "Hide output", None).clicked()
-                    },
-                );
+            let (_, hide) = ends.wrap().spacing(links::gap(ui)).show(
+                ui,
+                |ui| ui.label(RichText::new(text).small().color(color)),
+                |ui| {
+                    run.status != RunStatus::Running
+                        && widgets::quiet(ui, "Hide output", None).clicked()
+                },
+            );
             hide
         })
         .inner

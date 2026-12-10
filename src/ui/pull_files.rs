@@ -7,11 +7,11 @@
 use super::remote_box::same;
 use super::theme::Palette;
 use super::widgets;
-use super::{App, Confirm, Sheet, dialogs, links};
+use super::{App, Confirm, Sheet, dialogs, links, rows};
 use crate::core::{Action, UiState, name_list};
 use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
 use crate::remote_commands::{PULL_FILES, builtin};
-use egui::{RichText, Sides, Ui};
+use egui::{RichText, Ui};
 
 const WHAT_IT_DOES: &str = "A built-in command that runs nothing on this computer. A computer \
     ticked for it can copy this project's files from this computer to itself, whenever it or a \
@@ -143,8 +143,7 @@ impl App {
     pub(super) fn builtin_row(&mut self, ui: &mut Ui, s: &UiState, p: &Project, c: &Command) {
         let pal = Palette::of(ui.ctx());
         let known = builtin(c) == Some(PULL_FILES);
-        let (_, (delete, edit)) = Sides::new()
-            .shrink_left()
+        let (_, (edit, delete)) = rows::Ends::new(ui, ("command", c.id))
             .truncate()
             .spacing(links::gap(ui))
             .show(
@@ -163,9 +162,9 @@ impl App {
                 },
                 |ui| {
                     ui.spacing_mut().item_spacing.x = links::gap(ui);
-                    let delete = widgets::quiet(ui, "Delete", Some(pal.removed)).clicked();
                     let edit = known && widgets::quiet(ui, "Edit", None).clicked();
-                    (delete, edit)
+                    let delete = widgets::quiet(ui, "Delete", Some(pal.removed)).clicked();
+                    (edit, delete)
                 },
             );
         if delete {

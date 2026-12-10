@@ -4,11 +4,11 @@
 use super::session_bar::peer_status;
 use super::theme::Palette;
 use super::widgets::{self, dot};
-use super::{App, Confirm, Sheet, dialogs};
+use super::{App, Confirm, Sheet, dialogs, rows};
 use crate::core::{Action, PeerView, UiState};
 use crate::model::{InstanceId, Permissions};
 use crate::transfer::projects::now_ms;
-use egui::{Align, Key, Layout, RichText, ScrollArea, TextEdit, Ui};
+use egui::{Key, RichText, ScrollArea, TextEdit, Ui};
 
 pub const NO_PEERS: &str =
     "Open Project Transfer on another computer on this network. It will show up here.";
@@ -78,7 +78,7 @@ impl App {
                     // It parks connections here, from behind NAT.
                     widgets::small_muted(ui, "connected from behind NAT");
                 }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                rows::at_end(ui, ("pair", d.id), 0.0, |ui| {
                     if widgets::primary(ui, "Pair").clicked() {
                         self.view.sheet = Sheet::PairSetup {
                             target: d.clone(),
@@ -114,7 +114,7 @@ impl App {
             dot(ui, if p.online { pal.added } else { pal.muted() });
             ui.label(RichText::new(name).strong().color(pal.ink));
             widgets::small_muted(ui, peer_status(p, now_ms()));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            rows::at_end(ui, ("unpair", p.peer.id), 0.0, |ui| {
                 if widgets::quiet(ui, "Unpair", Some(pal.removed)).clicked() {
                     self.view.confirm = Some(Confirm::Unpair(p.peer.id));
                 }
