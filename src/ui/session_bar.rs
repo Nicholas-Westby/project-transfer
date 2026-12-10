@@ -157,44 +157,46 @@ impl App {
         links::room(ui);
         widgets::muted(ui, status);
 
-        menu::under(&button).width(300.0).show(|ui| {
-            ui.set_min_width(280.0);
-            if s.peers.is_empty() {
-                menu::note(ui, "No paired computers yet.");
-            }
-            for p in &s.peers {
-                let is_selected = Some(p.peer.id) == s.selected_peer;
-                let r = ui
-                    .horizontal(|ui| {
-                        dot(ui, if p.online { pal.added } else { pal.muted() });
-                        let text = RichText::new(&p.peer.name).color(pal.ink);
-                        let r = ui.add(Button::selectable(is_selected, text));
-                        widgets::small_muted(ui, peer_status(p, now));
-                        r
-                    })
-                    .inner;
-                if r.clicked() && !is_selected {
-                    // A computer chosen by hand replaces a Dock pick still
-                    // waiting for another.
-                    self.view.dock_pending = None;
-                    self.act(Action::SelectPeer(p.peer.id));
+        menu::under(&button, "Choose a computer")
+            .width(300.0)
+            .show(|ui| {
+                ui.set_min_width(280.0);
+                if s.peers.is_empty() {
+                    menu::note(ui, "No paired computers yet.");
                 }
-            }
-            ui.separator();
-            // Here too: the bar's own link gives way when it is crowded.
-            if let Some((peer, _)) = remote_rows::offered(s) {
-                let item = format!("Remote commands on {}…", peer.peer.name);
-                if ui.button(item).clicked() {
-                    self.view.sheet = Sheet::RemoteCommands;
+                for p in &s.peers {
+                    let is_selected = Some(p.peer.id) == s.selected_peer;
+                    let r = ui
+                        .horizontal(|ui| {
+                            dot(ui, if p.online { pal.added } else { pal.muted() });
+                            let text = RichText::new(&p.peer.name).color(pal.ink);
+                            let r = ui.add(Button::selectable(is_selected, text));
+                            widgets::small_muted(ui, peer_status(p, now));
+                            r
+                        })
+                        .inner;
+                    if r.clicked() && !is_selected {
+                        // A computer chosen by hand replaces a Dock pick still
+                        // waiting for another.
+                        self.view.dock_pending = None;
+                        self.act(Action::SelectPeer(p.peer.id));
+                    }
                 }
-            }
-            if ui.button("Pair another computer…").clicked() {
-                self.view.sheet = Sheet::Computers;
-            }
-            if !s.peers.is_empty() && ui.button("Manage paired computers…").clicked() {
-                self.view.sheet = Sheet::Computers;
-            }
-        });
+                ui.separator();
+                // Here too: the bar's own link gives way when it is crowded.
+                if let Some((peer, _)) = remote_rows::offered(s) {
+                    let item = format!("Remote commands on {}…", peer.peer.name);
+                    if ui.button(item).clicked() {
+                        self.view.sheet = Sheet::RemoteCommands;
+                    }
+                }
+                if ui.button("Pair another computer…").clicked() {
+                    self.view.sheet = Sheet::Computers;
+                }
+                if !s.peers.is_empty() && ui.button("Manage paired computers…").clicked() {
+                    self.view.sheet = Sheet::Computers;
+                }
+            });
     }
 }
 

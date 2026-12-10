@@ -1,5 +1,3 @@
-+ArrowDown
-+ArrowUp
-+FocusDirection
-+UiKind
-+UiStack
++HasPopup
++MenuItem
++MenuItemRadio

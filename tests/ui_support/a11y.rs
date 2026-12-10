@@ -1,6 +1,6 @@
 //! What a screen reader is told: the AccessKit tree of the last frame.
 
-use egui::accesskit::Action;
+use egui::accesskit::{Action, Role};
 use egui_kittest::kittest::NodeT;
 use egui_kittest::{Harness, Node};
 use project_transfer::ui::App;
@@ -55,6 +55,18 @@ pub fn in_dialog(n: &Node<'_>, title: &str) -> bool {
     let mut at = Some(n.accesskit_node());
     while let Some(a) = at {
         if a.is_dialog() && a.label().as_deref() == Some(title) {
+            return true;
+        }
+        at = a.parent();
+    }
+    false
+}
+
+/// Whether `n` is part of something with the role `role`.
+pub fn inside(n: &Node<'_>, role: Role) -> bool {
+    let mut at = n.accesskit_node().parent();
+    while let Some(a) = at {
+        if a.role() == role {
             return true;
         }
         at = a.parent();

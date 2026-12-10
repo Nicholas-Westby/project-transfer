@@ -3,25 +3,182 @@
 //! crowded in a box the row height makes tall, unlike every other button,
 //! which gets the theme's button padding. These keep that padding, and
 //! clippy.toml turns away egui's ready-made menus.
+//!
+//! They also see to the keyboard and to screen readers, where egui stops
+//! at the arrow keys: a menu opened without the pointer puts the keyboard
+//! on its first item, choosing an item with a key closes it as a click
+//! does, closing gives the keyboard back to the button, and a menu closes
+//! when Tab leaves it. The button says that it has a menu and whether it
+//! is open, and what is in it are menu items.
 
 use super::widgets;
+use egui::accesskit::{Action, HasPopup, Role};
 use egui::containers::menu::menu_style;
-use egui::{Frame, Margin, Popup, Response, Style, Ui};
+use egui::{Context, Frame, Id, InnerResponse, Key, LayerId, Margin, Popup, Response, Style, Ui};
 
-/// A menu under `button`, its items padded as buttons are everywhere else,
-/// with egui's menu look: items without an outline but for the one the
-/// keyboard is on, and no fill until pointed at or chosen.
+/// A menu under a button, made by `under`.
+pub struct Menu<'a> {
+    popup: Popup<'a>,
+    button: Response,
+}
+
+/// A menu under `button`, which screen readers hear as `name`. Its items
+/// are padded as buttons are everywhere else, with egui's menu look: items
+/// without an outline but for the one the keyboard is on, and no fill
+/// until pointed at or chosen.
 #[allow(clippy::disallowed_methods)] // Where every menu is made.
-pub fn under<'a>(button: &Response) -> Popup<'a> {
-    Popup::menu(button).style(|style: &mut Style| {
-        let padding = style.spacing.button_padding;
-        let ring = style.visuals.widgets.active.bg_stroke;
-        menu_style(style);
-        style.spacing.button_padding = padding;
-        // egui's menus take the outline off every state, focus included,
-        // which leaves a chosen item looking the same with the keyboard on it.
-        style.visuals.widgets.active.bg_stroke = ring;
-    })
+pub fn under<'a>(button: &Response, name: &str) -> Menu<'a> {
+    let popup = Popup::menu(button)
+        .accessible_name(name)
+        .style(|style: &mut Style| {
+            let padding = style.spacing.button_padding;
+            let ring = style.visuals.widgets.active.bg_stroke;
+            menu_style(style);
+            style.spacing.button_padding = padding;
+            // egui's menus take the outline off every state, focus included,
+            // which leaves a chosen item looking the same with the keyboard on it.
+            style.visuals.widgets.active.bg_stroke = ring;
+        });
+    Menu {
+        popup,
+        button: button.clone(),
+    }
+}
+
+/// What a menu keeps from frame to frame while it is open.
+#[derive(Clone, Copy, Default)]
+struct Kept {
+    /// A key or a screen reader opened it, or the keyboard has been in it:
+    /// closing it gives the keyboard back to the button.
+    keyboard: bool,
+    /// Its first item is still to take the keyboard.
+    enter: bool,
+    /// The keyboard has been in it or on its button, so it can leave. One
+    /// a screen reader opens while the keyboard is in a field elsewhere
+    /// must not close over that.
+    reached: bool,
+}
+
+impl Menu<'_> {
+    pub fn width(mut self, width: f32) -> Self {
+        self.popup = self.popup.width(width);
+        self
+    }
+
+    /// Open whatever was clicked, for a test.
+    #[cfg(test)]
+    pub fn open(mut self, open: bool) -> Self {
+        self.popup = self.popup.open(open);
+        self
+    }
+
+    /// Shows the menu while it is open.
+    pub fn show<R>(self, content: impl FnOnce(&mut Ui) -> R) -> Option<InnerResponse<R>> {
+        let Menu { popup, button } = self;
+        let (ctx, id) = (button.ctx.clone(), popup.get_id());
+        let was_open = Popup::is_id_open(&ctx, id);
+        let shown = popup.show(content);
+        let mut kept: Kept = ctx.data(|d| d.get_temp(id)).unwrap_or_default();
+        if !was_open && Popup::is_id_open(&ctx, id) {
+            // Only a key or a screen reader presses a button with no click.
+            let by_key = !ctx.input(|i| i.pointer.any_click());
+            kept = Kept {
+                keyboard: by_key,
+                enter: by_key,
+                reached: false,
+            };
+        }
+        let mut back = false;
+        if let Some(shown) = &shown {
+            let layer = shown.response.layer_id;
+            items(&ctx, layer);
+            back = keys(&ctx, id, layer, (&button, was_open), &mut kept);
+        }
+        let open = Popup::is_id_open(&ctx, id);
+        if ctx.has_accesskit_node(button.id) {
+            ctx.accesskit_node_builder(button.id, |n| {
+                n.set_has_popup(HasPopup::Menu);
+                n.set_expanded(open);
+            });
+        }
+        if open {
+            ctx.data_mut(|d| d.insert_temp(id, kept));
+        } else if was_open {
+            if back {
+                ctx.memory_mut(|m| m.request_focus(button.id));
+            }
+            ctx.data_mut(|d| d.remove::<Kept>(id));
+        }
+        shown
+    }
+}
+
+/// Tells screen readers that the buttons of a menu are its items, and
+/// that those which can be the chosen one are one of a set.
+fn items(ctx: &Context, layer: LayerId) {
+    let ids: Vec<Id> = ctx.viewport(|v| {
+        let all = v.this_pass.widgets.get_layer(layer);
+        all.map(|w| w.id).collect()
+    });
+    // Asking for the node of a widget that has none would make it one.
+    for id in ids.into_iter().filter(|id| ctx.has_accesskit_node(*id)) {
+        ctx.accesskit_node_builder(id, |n| {
+            if n.role() == Role::Button {
+                let one_of = n.toggled().is_some();
+                n.set_role(match one_of {
+                    true => Role::MenuItemRadio,
+                    false => Role::MenuItem,
+                });
+            }
+        });
+    }
+}
+
+/// What the keyboard does in an open menu beyond egui's arrow keys. Says
+/// whether the keyboard goes back to the button if the menu closes now.
+fn keys(
+    ctx: &Context,
+    id: Id,
+    layer: LayerId,
+    (button, was_open): (&Response, bool),
+    kept: &mut Kept,
+) -> bool {
+    let stops: Vec<Id> = ctx.viewport(|v| {
+        let all = v.this_pass.widgets.get_layer(layer);
+        let stops = all.filter(|w| w.enabled && w.sense.is_focusable());
+        stops.map(|w| w.id).collect()
+    });
+    let focused = ctx.memory(|m| m.focused());
+    let inside = focused.is_some_and(|f| stops.contains(&f));
+    // A menu is laid out unseen in the frame it opens, with nothing in it
+    // to focus yet.
+    if kept.enter && was_open {
+        if let Some(first) = stops.first() {
+            ctx.memory_mut(|m| m.request_focus(*first));
+        }
+        kept.enter = false;
+    }
+    let (key, escape, asked) = ctx.input(|i| {
+        let key = i.key_pressed(Key::Enter) || i.key_pressed(Key::Space);
+        let asked = |id: &Id| i.has_accesskit_action_request(*id, Action::Click);
+        (key, i.key_pressed(Key::Escape), stops.iter().any(asked))
+    });
+    kept.keyboard |= inside || asked;
+    // A pointer's click closes a menu; a key's or a screen reader's doesn't.
+    let chose = (inside && key) || asked;
+    // Tab went on past the menu, or back past its button: it would stay
+    // open with the keyboard somewhere else.
+    let on_button = focused == Some(button.id);
+    let left = kept.reached && focused.is_some_and(|_| !inside && !on_button);
+    kept.reached |= inside || on_button;
+    if chose || left {
+        Popup::close_id(ctx, id);
+    }
+    if left {
+        // The keyboard stays where Tab took it.
+        kept.keyboard = false;
+    }
+    kept.keyboard && (inside || chose || escape)
 }
 
 /// Small muted text in a menu, starting where its items' text starts.

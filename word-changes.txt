@@ -1,8 +1,4 @@
-+beneath
-+focusable
-+invisible
-+lay
-+layers
-+presses
-+strayed
-+surrender
++accessible
++key's
++keyboard's
++radios

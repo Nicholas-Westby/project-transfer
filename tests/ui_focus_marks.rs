@@ -29,8 +29,10 @@ fn app(theme: project_transfer::model::ThemeChoice, set: impl FnOnce(&mut UiStat
     h
 }
 
+/// With the pointer: a menu opened without it puts the keyboard on its
+/// first item at once.
 fn click(h: &mut H, label: &str) {
-    h.get_by_label(label).click_accesskit();
+    h.get_by_label(label).click();
     h.run_ok();
 }
 

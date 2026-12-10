@@ -252,6 +252,7 @@ GzEncoder
 HandshakeSignatureValid
 HashMap
 HashSet
+HasPopup
 hooksPath
 HostSearch
 IcoEncoder
@@ -326,6 +327,8 @@ mDNS
 MenuBar
 MenuButton
 MenuFn
+MenuItem
+MenuItemRadio
 MetadataExt
 MiB
 MouseWheel

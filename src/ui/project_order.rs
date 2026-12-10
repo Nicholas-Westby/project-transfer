@@ -112,7 +112,7 @@ impl App {
         let button = widgets::quiet(ui, "Sort", Some(pal.route))
             .on_hover_text("Choose the order of the projects in this list.");
         let mut picked = None;
-        menu::under(&button).width(220.0).show(|ui| {
+        menu::under(&button, "Sort").width(220.0).show(|ui| {
             for (sort, name) in SORTS {
                 if ui.add(Button::selectable(sort == current, name)).clicked() {
                     picked = Some(sort);

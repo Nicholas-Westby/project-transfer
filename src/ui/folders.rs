@@ -175,8 +175,9 @@ impl App {
     fn folder_actions(&mut self, ui: &mut Ui, s: &UiState, p: &Project, f: &Folder) {
         let pal = Palette::of(ui.ctx());
         ui.horizontal(|ui| {
-            let more = widgets::more_button(ui, &format!("More for {}", f.name));
-            menu::under(&more).show(|ui| {
+            let name = format!("More for {}", f.name);
+            let more = widgets::more_button(ui, &name);
+            menu::under(&more, &name).show(|ui| {
                 if f.local_path.is_some() && ui.button("Change folder here…").clicked() {
                     self.pick_path(p, f);
                 }

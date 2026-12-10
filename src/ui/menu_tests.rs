@@ -10,7 +10,7 @@ fn padding_and_rest_fill() -> (Vec2, Option<(Vec2, Color32)>) {
     let mut out = ctx.run_ui(Default::default(), |ui| {
         outside = ui.spacing().button_padding;
         let button = ui.button("Sort");
-        under(&button).open(true).show(|ui| {
+        under(&button, "Sort").open(true).show(|ui| {
             let rest = ui.visuals().widgets.inactive.weak_bg_fill;
             inside = Some((ui.spacing().button_padding, rest));
         });

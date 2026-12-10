@@ -73,7 +73,8 @@ fn picker(
     button.widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, &label));
 
     let mut picked = None;
-    menu::under(&button).width(280.0).show(|ui| {
+    let menu = format!("Type of {}", input.label);
+    menu::under(&button, &menu).width(280.0).show(|ui| {
         let mut item = |ui: &mut Ui, kind: InputType, shown: String| {
             let about = kind.described();
             let r = ui
