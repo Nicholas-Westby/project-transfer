@@ -17,11 +17,30 @@ struct Open {
     last: Option<Id>,
     /// The keyboard has been inside.
     entered: bool,
+    /// Where to give the keyboard back to once it shows: it came back
+    /// after giving way to another sheet.
+    restore: Option<Id>,
+}
+
+/// A sheet that gave way to another, as Settings does to a type's editor,
+/// and comes back when that one closes.
+#[derive(Clone)]
+struct Away {
+    id: Id,
+    /// What in it had the keyboard last.
+    last: Option<Id>,
+    /// A click sent it away: the keyboard wasn't on what was clicked.
+    by_click: bool,
 }
 
 /// Kept in the context from frame to frame.
 #[derive(Clone, Default)]
 struct Sheets {
+    /// Sheets that gave way to another, most recent last.
+    away: Vec<Away>,
+    /// Whether the pointer clicked this frame, and the one before: a sheet
+    /// gives way to another the frame after the click that asked for it.
+    clicks: [bool; 2],
     /// Lowest first, as last drawn.
     open: Vec<Open>,
     /// The sheets shown so far this frame.
@@ -63,10 +82,12 @@ fn under_top(s: &Sheets) -> Vec<LayerId> {
 /// a screen reader's request nor keeps the keyboard.
 pub(super) fn begin(ctx: &Context) {
     let focus = ctx.memory(|m| m.focused());
+    let click = ctx.input(|i| i.pointer.any_click());
     let (under, last) = state(ctx, |s| {
         s.drawn.clear();
         s.fresh.clear();
         s.focus = focus;
+        s.clicks = [click, s.clicks[0]];
         (under_top(s), s.open.last().and_then(|o| o.last))
     });
     if under.is_empty() {
@@ -100,24 +121,45 @@ pub(super) fn begin(ctx: &Context) {
 /// keyboard has been in it, the first control it draws takes it.
 pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
     let focused = ctx.memory(|m| m.focused());
-    let pull = state(ctx, |s| {
+    // A click opened it: what the pointer pressed takes no keyboard, and
+    // what had it then was dropped by the click. Giving the keyboard back
+    // there would scroll a sheet under it away from where the click was.
+    let clicked = ctx.input(|i| i.pointer.any_click());
+    let (pull, back) = state(ctx, |s| {
         s.drawn.push(id);
         if !s.open.iter().any(|o| o.id == id) {
             s.fresh.push(id);
+            // One that gave way comes back as it was left, and with the
+            // keyboard where it was, unless a click sent it away.
+            let away = s.away.iter().rposition(|a| a.id == id);
+            let away = away.map(|n| s.away.remove(n));
+            let restore = away.as_ref().filter(|a| !a.by_click).and_then(|a| a.last);
             s.open.push(Open {
                 id,
                 layer,
-                opener: focused.or(s.focus),
-                last: None,
-                entered: false,
+                opener: match clicked {
+                    true => None,
+                    false => focused.or(s.focus),
+                },
+                last: away.as_ref().and_then(|a| a.last),
+                entered: away.is_some(),
+                restore,
             });
         }
         // Only the top sheet: one under it stays as it was. And not in the
         // frame it opens in: the Enter that opened it would press what
         // took the keyboard.
         let new = s.fresh.contains(&id);
-        s.open.last().is_some_and(|o| o.id == id && !o.entered) && !new
+        let pull = s.open.last().is_some_and(|o| o.id == id && !o.entered) && !new;
+        // Not in the frame it comes back in, which egui draws unseen and
+        // where nothing takes the keyboard.
+        let open = s.open.iter_mut().find(|o| o.id == id);
+        let back = open.filter(|_| !new).and_then(|o| o.restore.take());
+        (pull, back)
     });
+    if let Some(last) = back {
+        ctx.memory_mut(|m| m.request_focus(last));
+    }
     if !pull || focused.is_some_and(|f| layer_of(ctx, f) == Some(layer)) {
         return;
     }
@@ -177,6 +219,17 @@ pub(super) fn end(ctx: &Context) {
         for o in s.open.iter_mut().filter(|o| s.fresh.contains(&o.id)) {
             o.opener = first.opener;
             handed = true;
+        }
+        if handed {
+            let by_click = s.clicks.contains(&true);
+            let gone = closed.iter().map(|o| Away {
+                id: o.id,
+                last: o.last,
+                by_click,
+            });
+            s.away.extend(gone);
+        } else if s.open.is_empty() {
+            s.away.clear();
         }
         (!handed).then_some(first.opener).flatten()
     });
