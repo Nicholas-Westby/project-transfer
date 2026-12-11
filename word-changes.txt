@@ -1,6 +1,2 @@
-+doesnt
-+here's
--na
--non
-+repositorys
-+weren't
++puller
++restarted

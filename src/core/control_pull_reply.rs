@@ -6,6 +6,7 @@ use super::control_transfer::OFF;
 use crate::control::http::Reply;
 use crate::control::job::Job;
 use crate::control::pull::{Planned, PullEnd, not_compared_in_time, pull_result};
+use crate::net::Busy;
 use crate::transfer::Cancelled;
 use std::time::Duration;
 
@@ -25,6 +26,7 @@ pub(super) fn reply(job: &Job, waited: Waited, timeout: Duration, took: Duration
         (Some(Went::Ended(plan, end)), _) => {
             Reply::json(200, &pull_result(job, &plan, &end, timeout, took))
         }
+        (Some(Went::Unstarted(e, _)), _) if e.is::<Busy>() => Reply::error(409, format!("{e}")),
         (Some(Went::Unstarted(e, _)), _) if e.downcast_ref::<Cancelled>().is_none() => {
             Reply::error(502, super::Stopped::of(&e, false).said(&job.computer_name))
         }

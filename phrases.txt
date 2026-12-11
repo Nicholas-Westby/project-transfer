@@ -498,10 +498,12 @@ PromptState
 PropertyList-1
 ProtocolObject
 PSScriptRoot
+PulledHere
 PullEnd
 PullFiles
 PullOrPush
 PullsFrom
+PushedHere
 PushState
 PutFile
 RadioButton
@@ -621,6 +623,7 @@ SignatureScheme
 SilentlyContinue
 sk-proj-Xy7Qa9Lm
 SocketAddr
+SockRef
 sSf
 StartedBy
 StartOptions
@@ -643,6 +646,7 @@ SystemTime
 TakeFiles
 TargetPath
 TCFType
+TcpKeepalive
 TcpListener
 TcpStream
 TempDir

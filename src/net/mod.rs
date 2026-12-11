@@ -29,6 +29,7 @@ mod routes;
 mod server;
 mod status;
 mod tls;
+mod writers;
 
 #[cfg(test)]
 mod hello_tests;
@@ -58,6 +59,7 @@ pub use peek::{FilePart, PartError};
 pub use remote_call::{Printed, RunEvent};
 pub use server::serve;
 pub use tls::ring_provider;
+pub use writers::{Busy, Way, Writer, Writers, Writing};
 
 /// What the server needs, shared with the app core.
 #[derive(Clone)]
@@ -89,6 +91,8 @@ pub struct Shared {
     /// This user's home folder, where folders from another computer's home
     /// land (see `transfer::home`). Tests give each instance its own.
     pub home: Option<std::path::PathBuf>,
+    /// The transfers writing into this computer's projects just now.
+    pub writers: Writers,
 }
 
 #[derive(Debug)]

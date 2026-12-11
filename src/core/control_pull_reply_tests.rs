@@ -93,3 +93,18 @@ fn a_pull_that_said_how_it_went_is_answered_with_that() {
         "Host doesn't let this computer pull from it. This happened on Host."
     );
 }
+
+/// Another computer began pushing the project here as the pull was about
+/// to write: nothing was copied, and asking again later helps.
+#[test]
+fn a_pull_turned_away_by_a_push_coming_in_is_a_conflict() {
+    let why = "Desk is pushing `garden` to this computer right now, so nothing was pulled. \
+               Pull again once that is done.";
+    let busy = crate::net::Busy(why.into());
+    let (status, a) = answered(
+        Some(Went::Unstarted(busy.into(), By::Window)),
+        Some(plan()),
+        false,
+    );
+    assert_eq!((status, &a["error"]), (409, &json!(why)), "{a}");
+}

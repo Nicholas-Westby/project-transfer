@@ -3,7 +3,7 @@
 use super::{Ctx, SessionState, refused};
 use crate::logging::one_line;
 use crate::model::{Direction, FolderId, Os, Project, ProjectId};
-use crate::net::NetEvent;
+use crate::net::{NetEvent, Writing};
 use crate::protocol::{Request, Response};
 use crate::transfer::home::resolve_all;
 use crate::transfer::projects::{StartedBy, adopt, record_transfer, update_projects};
@@ -16,10 +16,16 @@ use tracing::{info, warn};
 
 const CHUNK: usize = 256 * 1024;
 const NO_PUSH: &str = "No push is in progress on this connection. Start the push again.";
+/// The computer that pushed began another push of the project, which took
+/// this one's place; this one's connection outlived it a moment.
+const TAKEN: &str = "A newer push of this project from the same computer took this one's place.";
 
 pub struct PushState {
     project: ProjectId,
     applier: Applier,
+    /// Holds the project from the push's first folder to its end, so that
+    /// no pull here writes into it meanwhile.
+    writing: Writing,
     /// Files written in this push, across its folders.
     files: u64,
     /// Their content bytes, for the log.
@@ -73,6 +79,7 @@ fn apply(ctx: &Ctx<'_>, state: &mut SessionState, rel: &str, op: Op<'_>) -> Resp
     let done = match (validate_rel(rel), &state.push) {
         (Err(reason), _) => Err(reason),
         (Ok(()), None) => Err(NO_PUSH.to_string()),
+        (Ok(()), Some(push)) if !push.writing.held() => Err(TAKEN.to_string()),
         (Ok(()), Some(push)) => op.apply(&push.applier, rel).map_err(|e| e.why),
     };
     match done {
@@ -120,6 +127,26 @@ async fn begin(
     let (pf, me) = {
         let s = ctx.shared.settings.read().await;
         (s.projects_folder.clone(), s.name.clone())
+    };
+    // A refusal from here on ends the push, so the claim and the counts go
+    // with it; the computer that pushes stops at a refused folder.
+    let kept = state.push.take().filter(|p| p.project == project.id);
+    let (writing, counts) = match kept {
+        Some(p) => (p.writing, Some((p.files, p.bytes, p.failed, p.started))),
+        None => {
+            let (by, name) = (&ctx.peer.name, &project.name);
+            let claimed = ctx
+                .shared
+                .writers
+                .claim_push(project.id, ctx.peer.id, by, name, &me);
+            match claimed {
+                Ok(writing) => (writing, None),
+                Err(why) => {
+                    info!("turned away {by}'s push: {why}");
+                    return refused(why);
+                }
+            }
+        }
     };
     let adopted = update_projects(ctx.shared, |all| {
         if let Some(why) = super::folders::placed_here_only(all, &project, &me) {
@@ -175,10 +202,7 @@ async fn begin(
             root.display()
         ),
     }
-    let (files, bytes, failed, started) = match &state.push {
-        Some(p) if p.project == project.id => (p.files, p.bytes, p.failed, p.started),
-        _ => (0, 0, 0, Instant::now()),
-    };
+    let (files, bytes, failed, started) = counts.unwrap_or((0, 0, 0, Instant::now()));
     info!(
         "{} began pushing to {}; setup took {:.1} s",
         ctx.peer.name,
@@ -188,6 +212,7 @@ async fn begin(
     state.push = Some(PushState {
         project: project.id,
         applier,
+        writing,
         files,
         bytes,
         failed,
@@ -204,6 +229,9 @@ async fn end(ctx: &Ctx<'_>, state: &mut SessionState) -> Response {
     let Some(push) = state.push.take() else {
         return refused(NO_PUSH);
     };
+    if !push.writing.held() {
+        return refused(TAKEN);
+    }
     let peer = ctx.peer.id;
     let (project, files, failed) = (push.project, push.files, push.failed);
     let mb = push.bytes as f64 / 1e6;
@@ -253,6 +281,7 @@ pub async fn put_file<S: AsyncRead + Unpin>(
     if problem.is_none() {
         match &state.push {
             None => problem = Some(NO_PUSH.into()),
+            Some(p) if !p.writing.held() => problem = Some(TAKEN.into()),
             Some(p) => match p.applier.begin_file(file.rel) {
                 Ok(f) => pending = Some(f),
                 Err(e) => problem = Some(format!("Could not write it: {e}")),

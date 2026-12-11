@@ -13,7 +13,7 @@ use crate::control::http::Reply;
 use crate::control::job::Job;
 use crate::control::pull::{Planned, PullEnd};
 use crate::model::Direction;
-use crate::net::Connection;
+use crate::net::{Busy, Connection};
 use crate::protocol::ProjectSummary;
 use crate::transfer::{self, Cancelled, FolderPreview, Summary, TransferRequest, whole};
 use std::time::{Duration, Instant};
@@ -262,6 +262,8 @@ impl Core {
         self.release_transfer(generation);
         let end = match ran {
             Ok(summary) => PullEnd::Done(summary),
+            // Turned away before it wrote anything.
+            Err(e) if e.is::<Busy>() => return Went::Unstarted(e, why.get()),
             Err(e) if e.downcast_ref::<Cancelled>().is_some() => why.get().end(job.verb()),
             Err(e) => PullEnd::Stopped(super::Stopped::of(&e, true).said(&name)),
         };

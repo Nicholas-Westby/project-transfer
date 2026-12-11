@@ -100,6 +100,16 @@ impl Run<'_> {
     async fn all(&mut self, shared: &Shared, preview: &Preview) -> anyhow::Result<()> {
         let req = &preview.request;
         check_peer(self.conn, req)?;
+        // Held to the end, so that no push from another computer writes
+        // into the same folders meanwhile.
+        let _writing = match req.direction {
+            Direction::Pull => {
+                let name = local_project(shared, req.project).await.map(|p| p.name);
+                let (writers, from) = (&shared.writers, self.conn.peer_name());
+                Some(writers.claim_pull(req.project, req.peer, from, name.as_deref())?)
+            }
+            Direction::Push => None,
+        };
         if let Some(link) = &preview.link {
             link.apply(shared).await?;
         }

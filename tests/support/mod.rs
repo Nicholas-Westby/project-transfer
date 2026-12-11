@@ -74,6 +74,7 @@ impl Instance {
             found: Default::default(),
             parked: Default::default(),
             pair_slot: Default::default(),
+            writers: Default::default(),
             // A home of its own, beside the Projects folder and `src`, so
             // only folders a test puts under it travel by their place there.
             home: Some(dir.path().join("user")),

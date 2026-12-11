@@ -47,6 +47,7 @@ pub async fn serve(shared: Shared, listener: tokio::net::TcpListener) -> anyhow:
             continue;
         }
         let _ = tcp.set_nodelay(true);
+        keep_alive(&tcp);
         let (shared, acceptor) = (shared.clone(), acceptor.clone());
         tokio::spawn(async move {
             match connection(&shared, acceptor, tcp, remote, Side::Direct).await {
@@ -54,6 +55,19 @@ pub async fn serve(shared: Shared, listener: tokio::net::TcpListener) -> anyhow:
                 Err(e) => info!("connection from {remote} ended: {e:#}"),
             }
         });
+    }
+}
+
+/// A computer that goes away without closing its connection, put to sleep
+/// or taken off the network, is noticed within a few minutes: its session
+/// ends, which frees what it held here, such as a project it was pushing
+/// into (`Writers`).
+pub(super) fn keep_alive(tcp: &tokio::net::TcpStream) {
+    let probes = socket2::TcpKeepalive::new()
+        .with_time(Duration::from_secs(60))
+        .with_interval(Duration::from_secs(15));
+    if let Err(e) = socket2::SockRef::from(tcp).set_tcp_keepalive(&probes) {
+        debug!("could not have the connection probed while it is quiet: {e}");
     }
 }
 

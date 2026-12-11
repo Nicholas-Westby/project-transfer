@@ -108,6 +108,9 @@ impl Connection {
             })?
             .with_context(|| format!("Could not connect to {addr}"))?;
         let _ = tcp.set_nodelay(true);
+        // Sessions served over it once it is parked need it as much as
+        // those this computer accepts.
+        super::server::keep_alive(&tcp);
         handshake(tcp, Route::Direct(addr), shared, expected).await
     }
 

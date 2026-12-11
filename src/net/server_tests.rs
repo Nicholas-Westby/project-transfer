@@ -292,3 +292,15 @@ async fn a_refusal_is_worded_for_each_side() {
     assert_eq!(peer_name, "Laptop");
     assert!(reason.starts_with("it asked about a project"), "{reason}");
 }
+
+/// A computer that goes away without closing its connection is noticed,
+/// which frees what its session held, such as a project it pushed into.
+#[tokio::test]
+async fn an_accepted_connection_is_probed_while_it_is_quiet() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let _client = tokio::net::TcpStream::connect(addr).await.unwrap();
+    let (tcp, _) = listener.accept().await.unwrap();
+    keep_alive(&tcp);
+    assert!(socket2::SockRef::from(&tcp).keepalive().unwrap());
+}

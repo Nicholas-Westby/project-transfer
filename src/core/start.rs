@@ -85,6 +85,7 @@ impl AppCore {
             found: Default::default(),
             parked: Default::default(),
             pair_slot: Default::default(),
+            writers: Default::default(),
             home: opts.home,
         };
         let sight = Sight::new(shared.found.clone(), ui.clone());

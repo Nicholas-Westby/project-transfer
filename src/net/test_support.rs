@@ -50,6 +50,7 @@ pub(super) fn shared(
         found: Default::default(),
         parked: Default::default(),
         pair_slot: Default::default(),
+        writers: Default::default(),
         home: None,
     };
     (s, rx)

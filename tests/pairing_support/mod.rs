@@ -74,6 +74,7 @@ async fn start(answer: Option<Option<Permissions>>) -> Instance {
         found: Default::default(),
         parked: Default::default(),
         pair_slot: Default::default(),
+        writers: Default::default(),
         home: None,
     };
     let codes = Arc::new(Mutex::new(Vec::new()));

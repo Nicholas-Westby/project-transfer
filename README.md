@@ -114,6 +114,10 @@ builds with the newest. A copy you run from the source folder with
   computer start unticked. Newer means only that copy changed since the last
   transfer between the two computers or, when that doesn't settle it, that
   it was saved later.
+- A computer takes in one transfer of a project at a time. A push that
+  arrives while it pulls the same project, or a pull it starts while a push
+  of that project arrives, doesn't start, and says which transfer is under
+  way.
 - To put a folder somewhere else on the other computer, use the folder's
   **…** menu.
 - **Add command** saves a command, such as `make deps`, to run in the project
