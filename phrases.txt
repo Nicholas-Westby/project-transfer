@@ -151,6 +151,7 @@ CommandsWithShared
 CommandText
 CommonName
 ComObject
+CompareBody
 ConfirmPairCode
 ControlApi
 ControlPort
@@ -244,6 +245,7 @@ FnMut
 FnOnce
 FocusDirection
 FolderId
+FolderMissing
 FolderPicker
 FolderPreview
 FolderScan
@@ -368,6 +370,7 @@ MouseWheel
 MouseWheelSource
 MouseWheelUnit
 MutexGuard
+nA
 NameProblem
 NativeOptions
 NativePicker
@@ -381,6 +384,7 @@ nFolder
 NodeId
 NodeT
 NoKnownAddress
+nOn
 NoNap
 NonCapturing
 NonInteractive
@@ -408,6 +412,7 @@ NSProcessInfo
 NSResponder
 NSString
 NSWindow
+nTo
 numberOfItems
 NumericValue
 NumExt

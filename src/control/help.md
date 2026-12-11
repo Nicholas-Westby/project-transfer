@@ -284,6 +284,49 @@ The answer comes once the transfer has ended. It is the answer `Pull files` gets
 
 - 400: the body is wrong, or `computer` is left out where this computer is paired with more than one. 403: the other computer doesn't let this one push, or pull that project, or this computer's user turned such transfers off; the error says which, and what to ask for. 404: no paired computer, or no project, of that name or id. 409: a name fits more than one, a transfer is under way or open in the window, or the user cancelled this one there before anything was copied. 502: the other computer can't be reached, or refused. 504: the time ran out before it answered or while the folders were compared, and nothing was copied. The other statuses and `exit_code`, `error` and `timed_out` mean what they mean for `Pull files`.
 
+## Compare a project
+
+A program can see what differs between this computer's copy of a project and a paired computer's, file by file: before it pushes or pulls, or instead. A compare reads both copies and changes neither. It goes wherever a push or a pull of the project could, `Pull files` included, as `GET /v1/projects` lists them, and "Let programs push and pull projects" turns it off with them.
+
+    printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/compare" \
+      -d '{"project": "garden-planner", "computer": "Desktop Swift Heron"}'
+
+- `project`: its name, or either computer's id for it.
+- `computer` (optional): the paired computer's name or id. Leave it out only when this computer is paired with no other.
+- `timeout_seconds` (optional): 1 to 3600. Left out, 120. A compare reads both computers' folders, so give a large project more.
+
+The answer:
+
+    {
+      "computer": "Desktop Swift Heron",
+      "computer_id": "0b2d7c1e-...",
+      "project": "garden-planner",
+      "project_id": "9a4e3f60-...",
+      "here": true,
+      "there": true,
+      "push": true,
+      "pull": true,
+      "same": false,
+      "changed_here": {"count": 1, "added": [], "changed": ["app/notes.md"], "removed": [], "description": false},
+      "changed_there": {"count": 2, "added": ["app/beds.csv"], "changed": ["app/plan.md"], "removed": [], "description": false},
+      "changed_on_both": [],
+      "recorded": true,
+      "unrecorded": 0,
+      "truncated": false,
+      "stdout": "Changed since the last transfer between them: 1 file on this computer, and 2 files on Desktop Swift Heron.\nOn this computer:\n  app/notes.md: changed\nOn Desktop Swift Heron:\n  app/beds.csv: added\n  app/plan.md: changed\nA pull would bring the changes on Desktop Swift Heron here and undo the 1 file changed on this computer.\nA push would send the changes on this computer and undo the 2 files changed on Desktop Swift Heron.\nTo keep the changes on both computers, transfer in Project Transfer's window instead, where each line can be looked over and unticked first.\n",
+      "duration_ms": 310
+    }
+
+- `changed_here` and `changed_there` list what each computer changed since the last transfer between them: the files it `added`, `changed` and `removed`, each as its folder's name and its path in that folder, with `count` for all three, and `description` true when that computer's copy of the project's description is the later edit. A repository's `.git` folder counts as one entry, however much in it changed.
+- `changed_on_both` lists the files both computers changed. Each is also listed for the computer whose copy is the later one.
+- `same` is true when the two copies hold the same files and the same description.
+- `here` and `there` say which computers have the project. All the files of a project only one computer has are listed as added there.
+- `push` and `pull` say whether a transfer can go that way, as in the list.
+- `recorded` is false when no record of what both computers held after a transfer between them told which one changed what. Then where two copies of a file differ, the later one counts as changed. `unrecorded` counts the files one computer lacks that count as added on the other only because no record says whether the first removed them.
+- Each list stops at 200 entries; `truncated` is then true, and `count` is still all of them. `stdout` says it all in words.
+- A push or a pull through `POST /v1/transfer` is the whole transfer, and undoes what changed on the computer it goes to. To keep what changed on both, transfer in Project Transfer's window, where each line can be looked over and unticked first.
+- 400: the body is wrong, or `computer` is left out where this computer is paired with more than one. 403: the other computer lets this one transfer the project neither way, or this computer's user turned programs' transfers off; the error says which, and what to ask for. 404: no paired computer, or no project, of that name or id. 409: a name fits more than one, or a folder of the project isn't where this computer keeps it. 502: the other computer can't be reached, or refused. 504: the time ran out.
+
 ## Input types
 
 Whoever set a command up can hold each of its inputs to a type, so that a value that doesn't fit never reaches the command. An input that was given no type is `text`. The types, by `type`:

@@ -4,6 +4,9 @@
 
 pub mod access;
 pub mod commands;
+pub mod compare_body;
+pub mod compare_pick;
+pub mod compare_said;
 pub mod help;
 pub mod http;
 pub mod job;

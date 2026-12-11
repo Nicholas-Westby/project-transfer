@@ -22,7 +22,7 @@ pub async fn prepare_sync(
 ) -> anyhow::Result<(Preview, SyncChoice)> {
     check_peer(conn, &req)?;
     let theirs = both_allowed(conn).await?;
-    let looked = look(conn, shared, &req, &theirs, None).await?;
+    let looked = look(conn, shared, &req, &theirs, None, false).await?;
     let tally = looked.tally;
     let choice = SyncChoice::from_tally(tally);
     let verb = match choice.direction {

@@ -3,11 +3,14 @@
 //! the side with more.
 
 use super::baseline::Baseline;
+use super::changed::{Edit, Paths};
+use super::check::Side;
 use super::unholdable::windows_holds;
 use crate::manifest::{Kind, Manifest};
-use crate::model::Direction;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
+
+pub use super::sync_choice::SyncChoice;
 
 /// Files with newer changes on each side, and when each side's newest
 /// change was made.
@@ -26,15 +29,6 @@ pub struct Tally {
     /// Files one side lacks that counted as new because nothing kept what
     /// both held after the last transfer; some may have been removed.
     pub unrecorded: u64,
-}
-
-/// Which way a sync went, and the counts that decided it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SyncChoice {
-    pub direction: Direction,
-    /// Boxed: every preview carries a choice, and a larger one would make
-    /// each transfer state as large as a preview.
-    pub tally: Box<Tally>,
 }
 
 impl Tally {
@@ -82,6 +76,7 @@ pub fn tally_folder(
     same: &HashSet<String>,
     both: Option<&Baseline>,
     windows: bool,
+    mut paths: Option<&mut Paths>,
 ) {
     let empty = Manifest::default();
     // A name Windows can't hold moves neither way: a push to it skips the
@@ -94,16 +89,27 @@ pub fn tally_folder(
         // emptied on purpose; reading it as removals would empty the other.
         removals: !mine.is_empty() && !theirs.is_empty(),
     };
-    count(t, &mine, &theirs, same, &held);
+    count(t, &mine, &theirs, same, &held, paths.as_deref_mut());
     // One commit rewrites a dozen files in .git, which the preview shows as
     // one line; outvoting the project's own files with them would surprise.
     let mut repo = Tally::default();
-    count(&mut repo, &my_repo, &their_repo, same, &held);
+    let mut repo_paths = paths.as_deref().map(Paths::for_repo);
+    count(
+        &mut repo,
+        &my_repo,
+        &their_repo,
+        same,
+        &held,
+        repo_paths.as_mut(),
+    );
     if repo.here > 0 {
         t.here_changed(repo.newest_here);
     }
     if repo.there > 0 {
         t.there_changed(repo.newest_there);
+    }
+    if let (Some(p), Some(r)) = (paths, repo_paths) {
+        p.repo(r);
     }
 }
 
@@ -137,7 +143,14 @@ impl Held<'_> {
 /// Counts each file for the side that changed, added or removed it since
 /// the last transfer. Where that can't be told, as when both changed it,
 /// the later time wins.
-fn count(t: &mut Tally, mine: &Files, theirs: &Files, same: &HashSet<String>, held: &Held) {
+fn count(
+    t: &mut Tally,
+    mine: &Files,
+    theirs: &Files,
+    same: &HashSet<String>,
+    held: &Held,
+    mut paths: Option<&mut Paths>,
+) {
     for (rel, &file) in mine {
         let (size, at, exec) = file;
         match theirs.get(rel) {
@@ -150,23 +163,46 @@ fn count(t: &mut Tally, mine: &Files, theirs: &Files, same: &HashSet<String>, he
                 // The side whose copy is still the one both held changed
                 // nothing, whatever the times say.
                 match (held.kept(rel, file), held.kept(rel, their)) {
-                    (true, false) => t.there_changed(Some(their_at)),
-                    (false, true) => t.here_changed(Some(at)),
-                    // Equal times leave nothing to tell the newer by.
-                    _ => match at.cmp(&their_at) {
-                        Ordering::Greater => t.here_changed(Some(at)),
-                        Ordering::Less => t.there_changed(Some(their_at)),
-                        Ordering::Equal => {}
-                    },
+                    (true, false) => {
+                        t.there_changed(Some(their_at));
+                        noted(&mut paths, Side::There, Edit::Changed, rel);
+                    }
+                    (false, true) => {
+                        t.here_changed(Some(at));
+                        noted(&mut paths, Side::Here, Edit::Changed, rel);
+                    }
+                    kept => {
+                        // With a record, neither copy still being the one
+                        // both held means both changed it.
+                        if let (false, false, Some(_), Some(p)) =
+                            (kept.0, kept.1, held.both, paths.as_deref_mut())
+                        {
+                            p.both_changed(rel);
+                        }
+                        // Equal times leave nothing to tell the newer by.
+                        match at.cmp(&their_at) {
+                            Ordering::Greater => {
+                                t.here_changed(Some(at));
+                                noted(&mut paths, Side::Here, Edit::Changed, rel);
+                            }
+                            Ordering::Less => {
+                                t.there_changed(Some(their_at));
+                                noted(&mut paths, Side::There, Edit::Changed, rel);
+                            }
+                            Ordering::Equal => {}
+                        }
+                    }
                 }
             }
             None if held.removed(rel, file) => {
                 t.there_changed(None);
                 t.removed_there += 1;
+                noted(&mut paths, Side::There, Edit::Removed, rel);
             }
             None => {
                 t.here_changed(Some(at));
                 t.unrecorded += held.unsure();
+                noted(&mut paths, Side::Here, Edit::Added, rel);
             }
         }
     }
@@ -177,121 +213,23 @@ fn count(t: &mut Tally, mine: &Files, theirs: &Files, same: &HashSet<String>, he
         if held.removed(rel, file) {
             t.here_changed(None);
             t.removed_here += 1;
+            noted(&mut paths, Side::Here, Edit::Removed, rel);
         } else {
             let (_, at, _) = file;
             t.there_changed(Some(at));
             t.unrecorded += held.unsure();
+            noted(&mut paths, Side::There, Edit::Added, rel);
         }
     }
 }
 
-impl SyncChoice {
-    /// More newer changes wins. A tie goes to the side with the newest
-    /// change, and anything still tied pushes.
-    pub fn from_tally(tally: Tally) -> SyncChoice {
-        let direction = match tally.here.cmp(&tally.there) {
-            Ordering::Greater => Direction::Push,
-            Ordering::Less => Direction::Pull,
-            Ordering::Equal if tally.newest_there > tally.newest_here => Direction::Pull,
-            Ordering::Equal => Direction::Push,
-        };
-        SyncChoice {
-            direction,
-            tally: Box::new(tally),
-        }
-    }
-
-    /// One plain sentence for the preview: which way, and why.
-    pub fn reason(&self, peer: &str) -> String {
-        let t = &self.tally;
-        let verb = match self.direction {
-            Direction::Push => "push",
-            Direction::Pull => "pull",
-        };
-        let why = match (t.here.cmp(&t.there), self.direction) {
-            (Ordering::Greater, _) => {
-                format!(
-                    "{} newer changes here, {} on {peer}",
-                    have(t.here),
-                    none_or(t.there)
-                )
-            }
-            (Ordering::Less, _) => {
-                format!(
-                    "{} newer changes on {peer}, {} here",
-                    have(t.there),
-                    none_or(t.here)
-                )
-            }
-            (Ordering::Equal, _) if t.here == 0 => {
-                "neither computer has files with newer changes".to_string()
-            }
-            (Ordering::Equal, Direction::Pull) => format!(
-                "{} newer changes on each computer, and the newest change is on {peer}",
-                have(t.here)
-            ),
-            (Ordering::Equal, Direction::Push) if t.newest_here > t.newest_there => format!(
-                "{} newer changes on each computer, and the newest change is here",
-                have(t.here)
-            ),
-            (Ordering::Equal, Direction::Push) => format!(
-                "{} newer changes on each computer, and on a tie it pushes",
-                have(t.here)
-            ),
-        };
-        let mut said = format!("Sync chose to {verb}: {why}.");
-        // A removal is inferred, not seen: the other side lacks a file both
-        // held, so the user gets to check it.
-        if t.removed_here + t.removed_there > 0 {
-            said.push_str(&format!(
-                " Removed since the last transfer: {} here, {} on {peer}.",
-                none_or(t.removed_here),
-                none_or(t.removed_there)
-            ));
-        }
-        // As after an update, until the next transfer keeps one.
-        if t.unrecorded > 0 {
-            said.push_str(
-                " There's no record yet of what both computers held after the last transfer, so \
-                 files removed since then count as new. To pass removals on, push or pull \
-                 instead.",
-            );
-        }
-        said
-    }
-
-    /// Said when comparing a sync again sends it the other way.
-    pub fn turned_around(&self) -> String {
-        let (now, was) = match self.direction {
-            Direction::Push => ("pushes", "pulling"),
-            Direction::Pull => ("pulls", "pushing"),
-        };
-        format!(
-            "Sync now {now} instead of {was}: the new ignore list changed which side has more \
-             files with newer changes. Check the lists again before you confirm."
-        )
-    }
-}
-
-/// "1 file has", "7 files have".
-fn have(n: u64) -> String {
-    match n {
-        1 => "1 file has".to_string(),
-        n => format!("{n} files have"),
-    }
-}
-
-fn none_or(n: u64) -> String {
-    match n {
-        0 => "none".to_string(),
-        n => n.to_string(),
+/// Lists `rel` in `paths`, when a compare asked for the paths.
+fn noted(paths: &mut Option<&mut Paths>, side: Side, edit: Edit, rel: &str) {
+    if let Some(p) = paths.as_deref_mut() {
+        p.note(side, edit, rel);
     }
 }
 
 #[cfg(test)]
 #[path = "sync_count_tests.rs"]
 mod tests;
-
-#[cfg(test)]
-#[path = "sync_choice_tests.rs"]
-mod choice_tests;

@@ -3,21 +3,22 @@
 //! picks its way from it, and a check for changes (`check`) shows it.
 
 use super::baseline::{Baseline, KeptBy};
+use super::changed::Paths;
 use super::check::Known;
 use super::home::home_hint;
 use super::link;
+use super::look_folders::{Both, folders};
 use super::prepare::unexpected;
 use super::preview::TransferRequest;
 use super::scans::{Ask, Ctx, Hashes, Scans};
 use super::sync_count::{Tally, tally_folder};
 use crate::ignore_rules::{IgnoreSpec, Matcher};
 use crate::manifest::{Kind, Manifest, compare, compose_for};
-use crate::model::{FolderId, InstanceSettings, Os, Project};
+use crate::model::{InstanceSettings, Os, Project};
 use crate::net::{Connection, Shared};
 use crate::protocol::{ProjectSummary, RemoteProject, Request, Response};
-use anyhow::{anyhow, bail};
+use anyhow::anyhow;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
 
 /// What a look found.
 pub(super) struct Looked {
@@ -27,21 +28,25 @@ pub(super) struct Looked {
     /// The other computer's project, if it has it.
     pub(super) info: Option<RemoteProject>,
     pub(super) tally: Tally,
+    /// The files counted, by path, when the look was asked to list them.
+    pub(super) paths: Option<Paths>,
     /// Folders compared with what both held after their last transfer.
     pub(super) compared: u32,
     /// What it read, for the preview to use rather than read again.
     pub(super) scans: Scans,
 }
 
-/// Scans both copies of `req.project` and counts each side's newer files.
-/// `theirs` is the other computer's list of projects. With `known`, the look
-/// is a check for changes, which hashes only what `known` can't answer.
+/// Scans both copies of `req.project` and counts each side's newer files,
+/// and with `list` lists them too. `theirs` is the other computer's list of
+/// projects. With `known`, the look is a check for changes, which hashes
+/// only what `known` can't answer.
 pub(super) async fn look(
     conn: &mut Connection,
     shared: &Shared,
     req: &TransferRequest,
     theirs: &[ProjectSummary],
     known: Option<&mut Known>,
+    list: bool,
 ) -> anyhow::Result<Looked> {
     // Scanned under the ids the preview uses, as `prepare` does.
     let mut projects = shared.projects.read().await.clone();
@@ -87,6 +92,7 @@ pub(super) async fn look(
             None
         },
         known,
+        paths: list.then(Paths::default),
     };
     let mut compared = 0;
     for f in folders(local.as_ref(), info.as_ref()) {
@@ -102,59 +108,10 @@ pub(super) async fn look(
         local,
         info,
         tally,
+        paths: look.paths,
         compared,
         scans,
     })
-}
-
-/// One folder of the project, as either computer has it.
-struct Both {
-    id: FolderId,
-    name: String,
-    project_name: String,
-    multi: bool,
-    /// Where it is on this computer, when it is set up and there.
-    here: Option<PathBuf>,
-    /// Where it was set up on this computer, when nothing is there now.
-    missing: Option<PathBuf>,
-    /// Whether the other computer's project has it.
-    there: bool,
-}
-
-/// Every folder either computer's project has: this computer's first, in
-/// its order, then the other computer's.
-fn folders(local: Option<&Project>, info: Option<&RemoteProject>) -> Vec<Both> {
-    let mut out: Vec<Both> = Vec::new();
-    let in_info = |id: FolderId| info.is_some_and(|i| i.folders.iter().any(|f| f.id == id));
-    if let Some(p) = local {
-        for f in &p.folders {
-            out.push(Both {
-                id: f.id,
-                name: f.name.clone(),
-                project_name: p.name.clone(),
-                multi: p.folders.len() > 1,
-                here: f.local_path.clone().filter(|r| r.is_dir()),
-                missing: f.local_path.clone().filter(|r| !r.is_dir()),
-                there: in_info(f.id),
-            });
-        }
-    }
-    if let Some(i) = info {
-        for f in &i.folders {
-            if !out.iter().any(|b| b.id == f.id) {
-                out.push(Both {
-                    id: f.id,
-                    name: f.name.clone(),
-                    project_name: i.name.clone(),
-                    multi: i.folders.len() > 1,
-                    here: None,
-                    missing: None,
-                    there: true,
-                });
-            }
-        }
-    }
-    out
 }
 
 /// What counting a folder needs besides the folder.
@@ -166,7 +123,23 @@ struct Look<'a> {
     usual: Option<Matcher>,
     /// For a check: what earlier checks learned by hashing.
     known: Option<&'a mut Known>,
+    /// For a compare: the files counted, by path.
+    paths: Option<Paths>,
 }
+
+/// A folder of the project that isn't where this computer keeps it, so
+/// its files can't be counted: asking again won't help until its user
+/// finds it.
+#[derive(Debug)]
+pub struct FolderMissing(String);
+
+impl std::fmt::Display for FolderMissing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for FolderMissing {}
 
 impl Look<'_> {
     /// Scans one folder on both computers, adds its files to `tally`, and
@@ -182,19 +155,23 @@ impl Look<'_> {
         if let (true, Some(path)) = (check, &f.missing) {
             // Counted, its files would read as changes there, for a pull to
             // put back where a drive may only be unplugged.
-            bail!(
+            return Err(FolderMissing(format!(
                 "{} isn't at {} on this computer any more, so the two copies can't be compared. \
                  Connect the drive it was on, or choose where it is now with Change folder \
                  here… in the folder's … menu.",
                 f.name,
                 path.display()
-            );
+            ))
+            .into());
         }
         if f.here.is_none() && !f.there {
             return Ok(false);
         }
+        if let Some(p) = self.paths.as_mut() {
+            p.folder = f.name.clone();
+        }
         if check && !f.there {
-            return only_here(ctx, f, tally).await;
+            return only_here(ctx, f, tally, self.paths.as_mut()).await;
         }
         let hint = f
             .here
@@ -254,9 +231,20 @@ impl Look<'_> {
                 let mine = here.as_ref().map(|m| kept(m, u));
                 let theirs = there.map(|m| kept(m, u));
                 let (mine, theirs) = (mine.as_ref(), theirs.as_ref());
-                tally_folder(tally, mine, theirs, &same, both, windows);
+                tally_folder(
+                    tally,
+                    mine,
+                    theirs,
+                    &same,
+                    both,
+                    windows,
+                    self.paths.as_mut(),
+                );
             }
-            None => tally_folder(tally, here.as_ref(), there, &same, both, windows),
+            None => {
+                let paths = self.paths.as_mut();
+                tally_folder(tally, here.as_ref(), there, &same, both, windows, paths);
+            }
         }
         if let (Some(root), Some(m)) = (&f.here, here) {
             ctx.scans.local.insert((root.clone(), compose), m);
@@ -269,13 +257,26 @@ impl Look<'_> {
 /// A check's count of a folder the other computer's project lacks: every
 /// file here. Only a preview needs where it would go there, and finding
 /// that out scans the place there, which may be a big folder.
-async fn only_here(ctx: &mut Ctx<'_>, f: &Both, tally: &mut Tally) -> anyhow::Result<bool> {
+async fn only_here(
+    ctx: &mut Ctx<'_>,
+    f: &Both,
+    tally: &mut Tally,
+    paths: Option<&mut Paths>,
+) -> anyhow::Result<bool> {
     if let Some(root) = &f.here {
         // Known once a folder of the project has been scanned there.
         let os = ctx.conn.peer_os().unwrap_or(Os::current());
         let mine = ctx.local_scan(root.clone(), os).await?;
         let windows = Os::current() == Os::Windows || os == Os::Windows;
-        tally_folder(tally, Some(&mine), None, &HashSet::new(), None, windows);
+        tally_folder(
+            tally,
+            Some(&mine),
+            None,
+            &HashSet::new(),
+            None,
+            windows,
+            paths,
+        );
     }
     Ok(false)
 }

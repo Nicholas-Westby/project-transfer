@@ -7,7 +7,7 @@ use super::look::look;
 use super::preview::TransferRequest;
 use super::scans::Hashes;
 use crate::manifest::{Kind, Manifest};
-use crate::model::{Direction, FolderId, ProjectId};
+use crate::model::{Description, Direction, FolderId, ProjectId};
 use crate::net::{Connection, Shared};
 use crate::protocol::ProjectSummary;
 use std::collections::{HashMap, HashSet};
@@ -59,19 +59,13 @@ pub async fn check(
         direction: Direction::Push,
         send_everything: false,
     };
-    let looked = look(conn, shared, &req, theirs, Some(known)).await?;
+    let looked = look(conn, shared, &req, theirs, Some(known), false).await?;
     let t = looked.tally;
     let Some(info) = looked.info else {
         return Ok(Found::NotThere { files: t.here });
     };
     let mine = looked.local.map(|p| p.description).unwrap_or_default();
-    let description = if mine.replaces(&info.description) {
-        Some(Side::Here)
-    } else if info.description.replaces(&mine) {
-        Some(Side::There)
-    } else {
-        None
-    };
+    let description = edited_later(&mine, &info.description);
     let newer = Newer {
         here: t.here,
         there: t.there,
@@ -81,6 +75,17 @@ pub async fn check(
         true => Found::Same,
         false => Found::Newer(newer),
     })
+}
+
+/// Where the description was edited later, when the two copies differ.
+pub(super) fn edited_later(mine: &Description, theirs: &Description) -> Option<Side> {
+    if mine.replaces(theirs) {
+        Some(Side::Here)
+    } else if theirs.replaces(mine) {
+        Some(Side::There)
+    } else {
+        None
+    }
 }
 
 /// What hashing found in earlier checks: whether a file whose two copies

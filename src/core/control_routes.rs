@@ -1,6 +1,6 @@
 //! What the control API answers once a request is read: the help, the
 //! list of what paired computers run for this one and a run, and the
-//! projects that can be pushed or pulled and a transfer. Who is let in is
+//! projects that can be pushed or pulled, a transfer and a compare. Who is let in is
 //! `control::access`'s to say, and the server is in `control.rs`.
 
 use super::remote_offers::{Asking, Silent};
@@ -54,10 +54,16 @@ impl Core {
                  GET /v1/help shows a transfer.",
             ),
             ("POST", "/v1/transfer") => self.transfer_reply(&req.body).await,
+            ("POST", "/v1/compare") if req.header("content-length").is_none() => Reply::error(
+                411,
+                "Send the compare as JSON in the request's body, with a Content-Length header. \
+                 GET /v1/help shows a compare.",
+            ),
+            ("POST", "/v1/compare") => self.compare_reply(&req.body).await,
             (_, "/" | "/v1/help" | "/v1/commands" | "/v1/projects") => {
                 Reply::error(405, format!("Use GET for {}.", req.path))
             }
-            (_, "/v1/run" | "/v1/transfer") => {
+            (_, "/v1/run" | "/v1/transfer" | "/v1/compare") => {
                 Reply::error(405, format!("Use POST for {}.", req.path))
             }
             _ => Reply::error(

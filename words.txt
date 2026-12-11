@@ -1870,6 +1870,7 @@ documented
 does
 doesn
 doesn't
+doesnt
 doing
 dolphin
 domain
@@ -2663,6 +2664,7 @@ hem
 hence
 herbs
 here
+here's
 here-document
 hereby
 heron
@@ -3452,7 +3454,6 @@ myers
 n
 n0
 n59
-na
 nagle
 name
 name-only
@@ -3541,7 +3542,6 @@ nodelay
 nodes
 noextattr
 noise
-non
 non-loopback
 non-zero
 nonblocking
@@ -4380,6 +4380,7 @@ repos
 repositories
 repository
 repository's
+repositorys
 repr
 req
 request
@@ -5805,6 +5806,7 @@ well
 well-behaved
 went
 were
+weren't
 west
 westby
 wgpu

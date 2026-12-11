@@ -12,7 +12,7 @@ use crate::control::projects::listed;
 use crate::control::run::seconds;
 use crate::control::transfer_body::TransferBody;
 use crate::control::transfer_pick::{There, computer, project};
-use crate::model::{ControlTransfers, Peer};
+use crate::model::{ControlTransfers, Peer, Permissions, ProjectId};
 use crate::net::Connection;
 use crate::protocol::{ProjectSummary, Request, Response};
 use crate::remote_commands::pull_offers;
@@ -22,14 +22,24 @@ use serde_json::{Value, json};
 use std::time::Instant;
 
 /// Why a program's transfer is refused while they are turned off.
-pub(super) const OFF: &str = "Programs can't push or pull projects through this computer's \
-                              control API: \"Let programs push and pull projects\" is off in \
+pub(super) const OFF: &str = "Programs can't push, pull or compare projects through this \
+                              computer's control API: \"Let programs push and pull projects\" is off in \
                               Project Transfer's Settings, under Control API. Ask the user to \
                               turn it on.";
 
 /// What `reach_for_transfer` finds: the connection to the other
 /// computer, the transfer and its name, and that computer's projects.
-type Reached = (Connection, Job, TransferRequest, Vec<ProjectSummary>);
+type Found = (Connection, Job, TransferRequest, Vec<ProjectSummary>);
+
+/// What a paired computer said of itself just now, over the connection
+/// that asked.
+pub(super) struct Reached {
+    pub(super) conn: Connection,
+    pub(super) allows: Permissions,
+    pub(super) projects: Vec<ProjectSummary>,
+    /// The projects it lets this computer pull through `Pull files`.
+    pub(super) pull_offers: Vec<ProjectId>,
+}
 
 impl Core {
     /// The refusal for a program's transfer, while they are turned off.
@@ -83,43 +93,51 @@ impl Core {
         self.for_program(job, conn, asked).await
     }
 
+    /// Connects to `peer` and hears what it lets this computer do now.
+    pub(super) async fn reach(&self, peer: &Peer) -> anyhow::Result<Reached> {
+        let name = &peer.name;
+        let mut conn = self.connect(peer.id).await?;
+        let (allows, projects, offered) = match conn.request(&Request::Status).await? {
+            Response::Status {
+                allows,
+                projects,
+                remote_commands,
+                ..
+            } => (allows, projects, remote_commands),
+            Response::Refused { reason } => bail!("{reason}"),
+            _ => bail!(
+                "{name} answered the status request with something else. Update Project \
+                 Transfer on both computers."
+            ),
+        };
+        let pull_offers = pull_offers(offered.as_deref().unwrap_or_default());
+        // Kept, as for a run: the list of commands goes by it too.
+        self.offers(peer.id, offered);
+        Ok(Reached {
+            conn,
+            allows,
+            projects,
+            pull_offers,
+        })
+    }
+
     /// Connects to `peer` and hears what it lets this computer do now,
     /// and with that the transfer `ask` names, or why there is none.
-    async fn reach_for_transfer(&self, ask: &TransferBody, peer: &Peer) -> Result<Reached, Reply> {
-        let name = &peer.name;
-        let reached = async {
-            let mut conn = self.connect(peer.id).await?;
-            match conn.request(&Request::Status).await? {
-                Response::Status {
-                    allows,
-                    projects,
-                    remote_commands,
-                    ..
-                } => Ok((conn, allows, projects, remote_commands)),
-                Response::Refused { reason } => bail!("{reason}"),
-                _ => bail!(
-                    "{name} answered the status request with something else. Update Project \
-                     Transfer on both computers."
-                ),
-            }
-        };
-        let (conn, allows, theirs, offered) = reached.await.map_err(|e| {
-            let asked = asked(ask.direction, ask.project.trim(), name);
+    async fn reach_for_transfer(&self, ask: &TransferBody, peer: &Peer) -> Result<Found, Reply> {
+        let reached = self.reach(peer).await.map_err(|e| {
+            let asked = asked(ask.direction, ask.project.trim(), &peer.name);
             self.ui.warn(format!("{asked}: {e:#}"));
             Reply::error(502, format!("{e:#}"))
         })?;
-        let offers = pull_offers(offered.as_deref().unwrap_or_default());
-        // Kept, as for a run: the list of commands goes by it too.
-        self.offers(peer.id, offered);
         let there = There {
-            allows,
-            projects: &theirs,
-            pull_offers: &offers,
+            allows: reached.allows,
+            projects: &reached.projects,
+            pull_offers: &reached.pull_offers,
         };
         let here = self.shared.projects.read().await;
         let (job, req) = project(ask, peer, &here, &there)?;
         drop(here);
-        Ok((conn, job, req, theirs))
+        Ok((reached.conn, job, req, reached.projects))
     }
 
     pub(super) async fn projects_reply(&self) -> Reply {

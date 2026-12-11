@@ -172,7 +172,7 @@ fn one<'a, T>(found: &[&'a T], said: impl Fn() -> (String, String)) -> Result<&'
 }
 
 /// Whether `given` is the id `id`, and not a name.
-fn is_id(given: &str, id: ProjectId) -> bool {
+pub(super) fn is_id(given: &str, id: ProjectId) -> bool {
     uuid::Uuid::parse_str(given.trim()).is_ok_and(|g| g == id)
 }
 

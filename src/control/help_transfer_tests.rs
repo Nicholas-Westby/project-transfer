@@ -2,6 +2,8 @@
 //! answers.
 
 use super::tests::{examples, keys, text};
+use crate::control::compare_body::CompareBody;
+use crate::control::compare_said::{Named, answer};
 use crate::control::job::Job;
 use crate::control::projects::{Computer, listed};
 use crate::control::pull::{Planned, PullEnd, pull_result};
@@ -9,6 +11,7 @@ use crate::control::transfer_body::TransferBody;
 use crate::model::{Direction, Folder, Permissions, Project};
 use crate::protocol::ProjectSummary;
 use crate::transfer::Summary;
+use crate::transfer::compare::Compared;
 use std::path::Path;
 
 #[test]
@@ -94,4 +97,52 @@ fn the_example_of_a_transfer_is_one_and_its_answer_is_what_a_push_gets() {
     assert_eq!(keys(shown), keys(&real));
     assert_eq!(keys(&shown["pushed"]), keys(&real["pushed"]));
     assert_eq!(shown["stdout"], real["stdout"]);
+}
+
+#[test]
+fn the_example_of_a_compare_is_one_and_its_answer_is_what_a_compare_gets() {
+    let text = text();
+    let line = text.lines().find(|l| l.contains("/v1/compare")).unwrap();
+    let sent = text.lines().skip_while(|l| *l != line).nth(1).unwrap();
+    let body = sent.split("-d '").nth(1).unwrap().trim_end_matches('\'');
+    let ask = CompareBody::read(body.as_bytes()).unwrap();
+    assert_eq!(ask.project, "garden-planner");
+    let shown = &examples()[8];
+    let named = Named {
+        computer: uuid::Uuid::nil(),
+        computer_name: "Desktop Swift Heron",
+        project: uuid::Uuid::nil(),
+        project_name: "garden-planner",
+        push: true,
+        pull: true,
+    };
+    let mut found = Compared {
+        here: true,
+        there: true,
+        recorded: true,
+        ..Default::default()
+    };
+    let paths = &mut found.paths;
+    paths.here.changed.push("app/notes.md".into());
+    paths.there.added.push("app/beds.csv".into());
+    paths.there.changed.push("app/plan.md".into());
+    let real = answer(&named, &found, std::time::Duration::from_millis(310));
+    assert_eq!(keys(shown), keys(&real));
+    assert_eq!(keys(&shown["changed_here"]), keys(&real["changed_here"]));
+    for key in [
+        "here",
+        "there",
+        "push",
+        "pull",
+        "same",
+        "changed_here",
+        "changed_there",
+        "changed_on_both",
+        "recorded",
+        "unrecorded",
+        "truncated",
+        "stdout",
+    ] {
+        assert_eq!(shown[key], real[key], "{key}");
+    }
 }

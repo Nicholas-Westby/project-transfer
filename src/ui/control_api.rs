@@ -23,9 +23,9 @@ pub(super) fn help(ui: &mut Ui, s: &UiState, copied: &mut bool) -> Option<Asked>
             RichText::new(
                 "Programs on this computer, such as scripts and AI assistants, can run the \
                  commands paired computers keep for this one and read what they print, and \
-                 push and pull projects where paired computers let this one. They ask Project \
-                 Transfer through its control API, which answers this computer only and needs \
-                 a token that only you can read.",
+                 push, pull and compare projects where paired computers let this one. They ask \
+                 Project Transfer through its control API, which answers this computer only \
+                 and needs a token that only you can read.",
             )
             .color(pal.ink),
         )
@@ -137,10 +137,10 @@ pub(super) fn settings(
     tick_mark::checkbox(ui, transfers, TRANSFERS);
     widgets::small_muted(
         ui,
-        "A program can then push a project to a paired computer, or pull one from it, \
-         wherever that computer lets this one, and run Pull files. Nobody looks such a \
-         transfer over first: the folders on the computer it goes to end up like the ones it \
-         comes from, and what differs there is replaced or removed. Turning this off stops \
-         one that is under way too.",
+        "A program can then push a project to a paired computer, pull one from it or compare \
+         the two copies, wherever that computer lets this one, and run Pull files. Nobody \
+         looks such a transfer over first: the folders on the computer it goes to end up like \
+         the ones it comes from, and what differs there is replaced or removed. Turning this \
+         off stops one that is under way too.",
     );
 }

@@ -1,4 +1,6 @@
-+beforehand
-+isnt
-+more2
-+push's
++doesnt
++here's
+-na
+-non
++repositorys
++weren't

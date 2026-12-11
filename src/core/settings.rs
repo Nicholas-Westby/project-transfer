@@ -139,12 +139,12 @@ impl Core {
         }
         self.ui.info(match on {
             true => {
-                "Programs on this computer can push and pull projects through the \
-                     control API again."
+                "Programs on this computer can push, pull and compare projects through \
+                     the control API again."
             }
             false => {
-                "Programs on this computer can no longer push or pull projects through \
-                      the control API."
+                "Programs on this computer can no longer push, pull or compare projects \
+                      through the control API."
             }
         });
         Ok(())

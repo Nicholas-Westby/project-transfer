@@ -34,27 +34,50 @@ pub fn listed(
     })
 }
 
-fn computer(here: &[Project], c: &Computer) -> Value {
-    let (push, pull) = (c.allows.may_push_to_me, c.allows.may_pull_from_me);
-    let mut projects = Vec::new();
+/// A project on either computer, by the id both have for it once a
+/// transfer has matched them.
+pub struct Paired<'a> {
+    pub name: &'a str,
+    pub id: ProjectId,
+    /// This computer's, if it has it.
+    pub mine: Option<&'a Project>,
+    /// Whether the other computer has it.
+    pub there: bool,
+}
+
+/// Each project on either computer once: `here`'s, each with the one of
+/// `there`'s it goes with, and then the rest of `there`'s.
+pub fn paired<'a>(here: &'a [Project], there: &'a [ProjectSummary]) -> Vec<Paired<'a>> {
+    let mut all = Vec::new();
     let mut matched = Vec::new();
     for p in here {
         // A project there of the same id, or the one a transfer matches
         // with it by name, which it then takes the id of.
-        let same = c.projects.iter().find(|t| t.id == p.id).map(|t| t.id);
-        let there = same.or_else(|| link::counterpart(here, p, c.projects));
-        matched.extend(there);
-        projects.push(entry(
-            &p.name,
-            there.unwrap_or(p.id),
-            Some(p),
-            there.is_some(),
-            c,
-        ));
+        let same = there.iter().find(|t| t.id == p.id).map(|t| t.id);
+        let theirs = same.or_else(|| link::counterpart(here, p, there));
+        matched.extend(theirs);
+        all.push(Paired {
+            name: &p.name,
+            id: theirs.unwrap_or(p.id),
+            mine: Some(p),
+            there: theirs.is_some(),
+        });
     }
-    for t in c.projects.iter().filter(|t| !matched.contains(&t.id)) {
-        projects.push(entry(&t.name, t.id, None, true, c));
+    for t in there.iter().filter(|t| !matched.contains(&t.id)) {
+        all.push(Paired {
+            name: &t.name,
+            id: t.id,
+            mine: None,
+            there: true,
+        });
     }
+    all
+}
+
+fn computer(here: &[Project], c: &Computer) -> Value {
+    let (push, pull) = (c.allows.may_push_to_me, c.allows.may_pull_from_me);
+    let both = paired(here, c.projects);
+    let mut projects: Vec<Value> = both.iter().map(|p| entry(p, c)).collect();
     projects.sort_by_key(|e| e["project"].as_str().unwrap_or_default().to_lowercase());
     json!({
         "computer": c.name,
@@ -65,17 +88,24 @@ fn computer(here: &[Project], c: &Computer) -> Value {
     })
 }
 
+/// Whether `c` lets this computer push `p` to it, and pull it from it.
+pub fn ways(p: &Paired, c: &Computer) -> (bool, bool) {
+    let push = p.mine.is_some() && c.allows.may_push_to_me;
+    let by_command = c.pull_offers.contains(&p.id);
+    let pull = p.there && (c.allows.may_pull_from_me || by_command);
+    (push, pull)
+}
+
 /// One project, by the id both computers have for it once a transfer has
-/// matched them. `mine` is this computer's, if it has it.
-fn entry(name: &str, id: ProjectId, mine: Option<&Project>, there: bool, c: &Computer) -> Value {
-    let push = mine.is_some() && c.allows.may_push_to_me;
-    let by_command = c.pull_offers.contains(&id);
-    let pull = there && (c.allows.may_pull_from_me || by_command);
+/// matched them.
+fn entry(p: &Paired, c: &Computer) -> Value {
+    let (push, pull) = ways(p, c);
+    let mine = p.mine;
     let mut entry = json!({
-        "project": name,
-        "project_id": id,
+        "project": p.name,
+        "project_id": p.id,
         "here": mine.is_some(),
-        "there": there,
+        "there": p.there,
         "push": push,
         "pull": pull,
     });

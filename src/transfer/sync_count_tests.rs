@@ -37,7 +37,7 @@ fn tally(
 ) -> Tally {
     let same: HashSet<String> = same.iter().map(|s| s.to_string()).collect();
     let mut t = Tally::default();
-    tally_folder(&mut t, here, there, &same, both, false);
+    tally_folder(&mut t, here, there, &same, both, false, None);
     t
 }
 
@@ -242,7 +242,15 @@ fn names_windows_cant_hold_count_for_neither_side_next_to_windows() {
     let both = held(&[("a.txt", 3, 100), ("CON.txt", 3, 100)]);
     let mut t = Tally::default();
     let none = HashSet::new();
-    tally_folder(&mut t, Some(&here), Some(&there), &none, Some(&both), true);
+    tally_folder(
+        &mut t,
+        Some(&here),
+        Some(&there),
+        &none,
+        Some(&both),
+        true,
+        None,
+    );
     assert_eq!((t.here, t.there), (0, 0));
     // Between two Macs, CON.txt was removed there and b?.txt is new here.
     let t = tally(Some(&here), Some(&there), &[], Some(&both));

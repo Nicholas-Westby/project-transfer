@@ -9,6 +9,7 @@ mod batch_run;
 mod batch_state;
 mod commands;
 mod control;
+mod control_compare;
 mod control_pull;
 mod control_pull_place;
 mod control_pull_reply;
