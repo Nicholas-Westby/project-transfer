@@ -26,34 +26,39 @@ pub(super) fn pick_shared(
             .max_height(260.0)
             .auto_shrink([false, true]),
         |ui| {
-            for c in list {
-                if let Some(a) = shared_row(ui, s, p, c, d) {
-                    asked = Some(a);
+            // Each row's Edit and Delete too, on its line.
+            super::arrows::group(ui, |ui| {
+                for c in list {
+                    if let Some(a) = shared_row(ui, s, p, c, d) {
+                        asked = Some(a);
+                    }
+                    ui.add_space(8.0);
                 }
-                ui.add_space(8.0);
-            }
+            });
         },
     );
     let here = d.picked.is_some_and(|id| linked_in(p, id));
     ui.add_space(8.0);
     widgets::muted(ui, "Add it as");
-    grouped(ui, |ui| {
-        ui.add_enabled_ui(!here, |ui| ui.radio_value(&mut d.linked, true, "Linked"));
-        choice_note(
-            ui,
-            match here {
-                true => "Already linked in this project.",
-                false => "Editing it changes the shared command in every project that uses it.",
-            },
-        );
-    });
-    ui.add_space(4.0);
-    grouped(ui, |ui| {
-        ui.radio_value(&mut d.linked, false, "Separate");
-        choice_note(
-            ui,
-            "A copy of its text as it is now. Changes to it stay in this project.",
-        );
+    super::arrows::group(ui, |ui| {
+        grouped(ui, |ui| {
+            ui.add_enabled_ui(!here, |ui| ui.radio_value(&mut d.linked, true, "Linked"));
+            choice_note(
+                ui,
+                match here {
+                    true => "Already linked in this project.",
+                    false => "Editing it changes the shared command in every project that uses it.",
+                },
+            );
+        });
+        ui.add_space(4.0);
+        grouped(ui, |ui| {
+            ui.radio_value(&mut d.linked, false, "Separate");
+            choice_note(
+                ui,
+                "A copy of its text as it is now. Changes to it stay in this project.",
+            );
+        });
     });
     let ok = d.picked.is_some() && !(d.linked && here);
     asked.or(dialogs::button_row(ui, "Add command", false, ok).map(added))

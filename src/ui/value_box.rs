@@ -108,7 +108,7 @@ fn capitalized(s: &str) -> String {
 /// The two values a true-or-false input takes, to click rather than type.
 /// Neither is chosen at first: which one runs is for its user to say.
 fn true_or_false(ui: &mut Ui, label: &str, value: &mut String) -> Response {
-    ui.horizontal(|ui| {
+    super::arrows::row(ui, |ui| {
         let mut first = None;
         for (word, shown) in [("true", "True"), ("false", "False")] {
             let chosen = value.as_str() == word;
@@ -123,5 +123,4 @@ fn true_or_false(ui: &mut Ui, label: &str, value: &mut String) -> Response {
         }
         first.expect("two were drawn")
     })
-    .inner
 }

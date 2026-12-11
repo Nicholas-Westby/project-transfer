@@ -1,7 +1,7 @@
 //! Settings' theme picker: a card per theme, drawn in that theme's own
 //! colours, that a screen reader hears as a radio button in a group
 //! called Theme. Tab reaches each card and the arrow keys move between
-//! them (egui moves the keyboard by direction); Space or Enter chooses.
+//! them, stopping at the grid's edges (`arrows`); Space or Enter chooses.
 //! The chosen card has a check and an accent outline, not only colours.
 
 use super::focus;
@@ -35,17 +35,19 @@ pub fn show(ui: &mut Ui, now: ThemeChoice) -> Option<ThemeChoice> {
         let room = (width + GAP) / (NARROWEST + 2.0 * PAD + GAP);
         let columns = room.floor().clamp(1.0, MOST_COLUMNS) as usize;
         let cell = (width - GAP * (columns - 1) as f32) / columns as f32;
-        for row in ThemeChoice::ALL.chunks(columns) {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = GAP;
-                for &choice in row {
-                    let r = card(ui, choice, choice.name(), choice == now, cell);
-                    if r.clicked() && choice != now {
-                        picked = Some(choice);
+        super::arrows::group(ui, |ui| {
+            for row in ThemeChoice::ALL.chunks(columns) {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = GAP;
+                    for &choice in row {
+                        let r = card(ui, choice, choice.name(), choice == now, cell);
+                        if r.clicked() && choice != now {
+                            picked = Some(choice);
+                        }
                     }
-                }
-            });
-        }
+                });
+            }
+        });
     });
     let named = || WidgetInfo::labeled(Role::RadioGroup, true, "Theme");
     drawn.response.widget_info(named);

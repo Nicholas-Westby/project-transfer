@@ -86,7 +86,7 @@ impl App {
                 return edit_shared(ui, s, e);
             }
             dialogs::sheet_title(ui, "Add command");
-            ui.horizontal(|ui| {
+            super::arrows::row(ui, |ui| {
                 let new = !d.from_shared && !d.built_in;
                 if super::marks::choice(ui, new, "New command").clicked() {
                     (d.from_shared, d.built_in) = (false, false);

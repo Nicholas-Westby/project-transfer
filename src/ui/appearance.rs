@@ -1,7 +1,7 @@
 //! Settings' Appearance part: the theme, the text size and how wide the
 //! project list is. Each applies the moment it's picked, without Save.
 
-use super::{App, theme_picker, widgets};
+use super::{App, arrows, theme_picker, widgets};
 use crate::core::{Action, UiState};
 use crate::model::{ListWidth, TextSize};
 use egui::{Grid, Ui};
@@ -33,7 +33,7 @@ impl App {
             .spacing([16.0, 8.0])
             .show(ui, |ui| {
                 widgets::muted(ui, "Text size");
-                ui.horizontal(|ui| {
+                arrows::row(ui, |ui| {
                     for percent in SIZES {
                         let on = s.me.text_size == TextSize(percent);
                         if super::marks::choice(ui, on, format!("{percent}%")).clicked() && !on {
@@ -43,7 +43,7 @@ impl App {
                 });
                 ui.end_row();
                 widgets::muted(ui, "Project list width");
-                ui.horizontal(|ui| {
+                arrows::row(ui, |ui| {
                     for (width, label) in widths {
                         let on = discriminant(&now) == discriminant(&width);
                         if super::marks::choice(ui, on, label).clicked() && !on {

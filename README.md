@@ -136,10 +136,13 @@ builds with the newest. A copy you run from the source folder with
 - Everything works from the keyboard. Tab and Shift-Tab move through the
   controls in the order they read; Space or Enter presses a button, ticks a
   box or opens a menu; Escape closes a menu, or a sheet with no work under
-  way, and puts the keyboard back where it was. The arrow keys, Page Up, Page Down, Home and
-  End scroll a list. In a transfer's preview, Up and Down move through the
-  lines, Space ticks or unticks one and Enter opens its file. Alt and Up or
-  Down (Option on a Mac) moves a project in the list.
+  way, and puts the keyboard back where it was. In a group of choices, such
+  as the themes or the text sizes in Settings, the arrow keys move from one
+  to another and stop at the group's edge; Tab leaves it. The arrow keys,
+  Page Up, Page Down, Home and End scroll a list. In a transfer's preview,
+  Up and Down move through the lines, Space ticks or unticks one and Enter
+  opens its file. Alt and Up or Down (Option on a Mac) moves a project in
+  the list.
 - A screen reader hears every control by name and kind. Buttons that repeat
   on every row are named after their row, such as "Edit Fetch
   dependencies". Sheets are dialogs named by their title, with headings. It

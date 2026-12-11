@@ -263,7 +263,7 @@ fn checks_section(ui: &mut Ui, d: &mut Draft) {
     widgets::section(ui, "Checks for changes");
     tick_mark::checkbox(ui, &mut d.watch_on, "Check starred projects for changes");
     ui.add_enabled_ui(d.watch_on, |ui| {
-        ui.horizontal(|ui| {
+        super::arrows::row(ui, |ui| {
             widgets::muted(ui, "Every");
             for (minutes, label) in EVERY {
                 if super::marks::choice(ui, d.every_min == minutes, label).clicked() {

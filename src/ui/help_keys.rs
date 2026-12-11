@@ -22,7 +22,9 @@ pub(super) fn help(ui: &mut Ui) {
         "Tab moves to the next control and Shift and Tab to the one before, in the order \
          they read. Space or Enter presses a button, ticks a box or opens a menu; in a menu, \
          Up and Down move and Escape closes it. Escape also closes a sheet with no work under \
-         way, and the keyboard goes back to where it was.",
+         way, and the keyboard goes back to where it was. In a group of choices, such as the \
+         themes or the text sizes in Settings, the arrow keys move from one to another and stop \
+         at the group's edge; Tab leaves it.",
     );
     paragraph(
         ui,

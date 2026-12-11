@@ -153,14 +153,16 @@ fn body(ui: &mut Ui, s: &UiState, over: &Over, peer: &str, d: &mut Draft) -> (bo
             ui.label(widgets::mono(path).color(pal.muted()));
             ui.add_space(4.0);
         }
-        for o in &d.options {
-            if ui
-                .radio(d.pattern == o.pattern, ticks(&o.label, pal.ink))
-                .clicked()
-            {
-                d.pattern = o.pattern.clone();
+        super::arrows::group(ui, |ui| {
+            for o in &d.options {
+                if ui
+                    .radio(d.pattern == o.pattern, ticks(&o.label, pal.ink))
+                    .clicked()
+                {
+                    d.pattern = o.pattern.clone();
+                }
             }
-        }
+        });
     }
     ui.add_space(8.0);
     widgets::muted(ui, "Pattern");

@@ -5,6 +5,7 @@
 mod activity;
 pub mod add_command;
 mod appearance;
+mod arrows;
 mod batch_panel;
 pub mod batch_preview;
 mod batch_sheet;

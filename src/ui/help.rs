@@ -44,7 +44,7 @@ impl App {
         let r = dialogs::sheet(ui, "help", 680.0, true, |ui| {
             dialogs::sheet_title(ui, "Help");
             if Topic::ALL.len() > 1 {
-                ui.horizontal(|ui| {
+                super::arrows::row(ui, |ui| {
                     for t in Topic::ALL {
                         if super::marks::choice(ui, d.topic == *t, t.title()).clicked() {
                             d = Draft {
