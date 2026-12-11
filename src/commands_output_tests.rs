@@ -7,13 +7,23 @@ use super::*;
 use std::sync::mpsc;
 use std::time::Duration;
 
+/// What the command printed, without what came as errors: the login shell
+/// that runs it may add a line of its own there on a busy computer (a
+/// start-up file whose fork fails at the user's process limit), which is
+/// no part of what these tests count.
 fn texts(got: &[CommandOutput]) -> Vec<&str> {
-    got.iter()
+    let (errors, printed): (Vec<_>, Vec<_>) = got
+        .iter()
         .filter_map(|o| match o {
-            CommandOutput::Line { text, .. } => Some(text.as_str()),
+            CommandOutput::Line { stderr, text, .. } => Some((*stderr, text.as_str())),
             _ => None,
         })
-        .collect()
+        .partition(|(stderr, _)| *stderr);
+    if !errors.is_empty() {
+        // Shown only when a test fails, which is when it is wanted.
+        eprintln!("printed as errors: {errors:?}");
+    }
+    printed.into_iter().map(|(_, text)| text).collect()
 }
 
 /// Output without line ends would otherwise be held whole, however long.
@@ -61,7 +71,16 @@ fn a_command_waits_for_a_reader_that_falls_behind() {
     );
     let got = collect(&rx, 30);
     assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))));
-    assert_eq!(texts(&got).len(), 200_000);
-    assert_eq!(texts(&got).last(), Some(&"200000"));
+    let printed = texts(&got);
+    // Every line and in order, so that one lost, doubled or cut says where.
+    let mut numbered = printed.iter().zip(1..);
+    let off = numbered.find(|(text, n)| **text != n.to_string());
+    assert_eq!(
+        off,
+        None,
+        "the first of {} lines out of place",
+        printed.len()
+    );
+    assert_eq!(printed.len(), 200_000);
     assert!(dir.path().join("printed").exists());
 }
