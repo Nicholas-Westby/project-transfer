@@ -261,6 +261,9 @@ pub(super) async fn prepare_with(
             }
         }
     }
+    // A push carries the description with the start of each folder it
+    // sends, so one with no folder to send can't carry it either.
+    let description = description && !(req.direction == Direction::Push && folders.is_empty());
     Ok(Preview {
         request: req,
         folders,

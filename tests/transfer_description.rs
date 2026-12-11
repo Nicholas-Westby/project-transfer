@@ -2,7 +2,8 @@
 
 mod support;
 
-use project_transfer::model::Description;
+use project_transfer::model::{Description, Direction};
+use project_transfer::transfer;
 use support::*;
 
 fn described(text: &str, at_ms: i64) -> Description {
@@ -77,4 +78,28 @@ async fn a_description_alone_is_a_change() {
     assert_eq!(b.project(p.id).await.unwrap().description, p.description);
     let (again, _) = push(&a, &b, p.id, false).await;
     assert!(again.is_empty());
+}
+
+/// A push carries the description with each folder it sends, so one with
+/// no folder here to send offers none: the window never promises what it
+/// can't do.
+#[tokio::test]
+async fn a_push_with_no_folder_here_offers_no_description() {
+    let (a, b) = pair_full().await;
+    let src = a.project_dir("seed-catalog");
+    write(&src, "list.txt", "l");
+    let mut p = a
+        .add_project("Seed Catalog", &[("seed-catalog", &src)])
+        .await;
+    push(&a, &b, p.id, false).await;
+
+    p.description = described("Heirloom seeds only.", 50);
+    a.put_project(p.clone()).await;
+    std::fs::remove_dir_all(&src).unwrap();
+    let mut conn = a.open(&b).await;
+    let req = a.request(&b, p.id, Direction::Push).await;
+    let preview = transfer::prepare(&mut conn, &a.shared, req).await.unwrap();
+    assert_eq!(preview.left_out.len(), 1, "{preview:?}");
+    assert!(!preview.description, "{preview:?}");
+    assert!(!preview.does_something(), "{preview:?}");
 }
