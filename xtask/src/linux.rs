@@ -37,8 +37,10 @@ impl Layout {
     /// The person's own folders: ~/.local/bin, and $XDG_DATA_HOME, which is
     /// ~/.local/share unless it names an absolute path.
     pub fn for_user(home: &Path, data_home: Option<PathBuf>) -> Layout {
+        // On Linux a path from the root is absolute. `is_absolute` would
+        // also want a drive when this runs on Windows, as its tests do.
         let data = data_home
-            .filter(|d| d.is_absolute())
+            .filter(|d| d.has_root())
             .unwrap_or_else(|| home.join(".local/share"));
         Layout {
             bin: home.join(".local/bin"),
