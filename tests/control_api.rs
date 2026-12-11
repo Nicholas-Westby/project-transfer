@@ -121,7 +121,9 @@ fn a_run_past_its_time_is_stopped_on_the_other_computer() {
     let garden = project(&pair.host, dh.path(), "garden");
     let serve = pair.offered(garden, "Serve", "echo up; sleep 60; touch survived");
     let api = api(&pair.sandbox);
-    let (status, ran) = api.run(json!({ "command": "Serve", "timeout_seconds": 1 }));
+    // Time enough for the command to start and print on a busy computer,
+    // which a second isn't.
+    let (status, ran) = api.run(json!({ "command": "Serve", "timeout_seconds": 4 }));
     assert_eq!(status, 200, "{ran}");
     assert_eq!(ran["timed_out"], true);
     assert_eq!(ran["exit_code"], Value::Null);
