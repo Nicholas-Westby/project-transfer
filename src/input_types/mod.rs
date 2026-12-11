@@ -61,6 +61,13 @@ pub enum InputType {
     Newer(Value),
 }
 
+/// How many files an input of one of the two types that take files takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Files {
+    One,
+    Any,
+}
+
 /// What a value is told when this version can't judge its type.
 const NOT_KNOWN: &str = "has a type this version of Project Transfer does not know. Update \
      Project Transfer on the computer that runs the command.";
@@ -92,6 +99,15 @@ impl InputType {
     /// some of them in its own way.
     pub fn builtin_kind(&self) -> Option<Kind> {
         self.known().map(|b| b.kind)
+    }
+
+    /// Whether it takes files the asking computer sends, and how many.
+    pub fn files(&self) -> Option<Files> {
+        match self.builtin_kind()? {
+            Kind::File => Some(Files::One),
+            Kind::Files => Some(Files::Any),
+            _ => None,
+        }
     }
 
     /// What the control API calls it.
@@ -229,7 +245,9 @@ pub fn type_of(types: &[TypedInput], var: &str) -> InputType {
 
 /// The first of `line`'s inputs whose value in `env` doesn't fit its type.
 /// A typed input without a value is held to its type as an empty one.
-/// A run asks `refusal`, which also knows what stops a command whole.
+/// A run asks `refusal`, which also knows what stops a command whole. An
+/// input that takes files is left out: its value is a path the computer
+/// that runs the command makes, for files `run_files` holds to its rules.
 fn problem(
     types: &[TypedInput],
     line: &str,
@@ -237,7 +255,7 @@ fn problem(
     folder: Option<&Path>,
 ) -> Option<Problem> {
     command_inputs::inputs(line).into_iter().find_map(|input| {
-        let kind = of(types, &input.var)?;
+        let kind = of(types, &input.var).filter(|k| k.files().is_none())?;
         let value = env.iter().find(|(var, _)| *var == input.var);
         let value = value.map_or("", |(_, v)| v.as_str());
         let why = kind.check(value, folder).err()?;
@@ -256,7 +274,7 @@ pub fn asking_problem(
         return None;
     }
     command_inputs::inputs(line).into_iter().find_map(|input| {
-        let kind = of(types, &input.var)?;
+        let kind = of(types, &input.var).filter(|k| k.files().is_none())?;
         let value = env.iter().find(|(var, _)| *var == input.var);
         let value = value.map_or("", |(_, v)| v.as_str());
         let why = kind.check_asking(value).err()?;

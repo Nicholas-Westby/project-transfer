@@ -5,6 +5,7 @@
 use super::remote_offers::{Asking, Silent};
 use super::state::ControlState;
 use super::{Core, RemoteAsk};
+use crate::control;
 use crate::control::access::Access;
 use crate::control::commands::{Offered, Want, inputs_for, listed, pick};
 use crate::control::help::{Info, instructions};
@@ -15,6 +16,7 @@ use crate::control::run::{
     unfound_in_time,
 };
 use crate::remote_commands::PULL_FILES;
+use crate::run_files;
 use serde_json::{Value, json};
 use std::time::Instant;
 
@@ -213,11 +215,17 @@ impl Core {
             ));
         }
         *cmd = now;
+        let given = inputs_for(&cmd.command, &ask.inputs)?;
+        let c = &cmd.command;
+        if !run_files::file_inputs(&c.line, &c.input_types).is_empty() {
+            out.sent = Some(control::run_files::sent(&given.files));
+        }
         let call = RemoteAsk {
             peer: cmd.computer,
             project: cmd.command.project,
             command: cmd.command.id,
-            inputs: inputs_for(&cmd.command, &ask.inputs)?,
+            inputs: given.values,
+            files: given.files,
         };
         let ran = self.follow_remote(conn, &call, |event| out.told(event));
         match ran.await {

@@ -152,8 +152,16 @@ pub enum Action {
     /// The hash of the command text the run sheet showed, or None when the
     /// command ran without one; the core refuses if the stored text no
     /// longer matches either way. Then the value typed for each input, by
-    /// variable, which the core checks against the stored text too.
-    RunCommand(ProjectId, CommandId, Option<String>, Vec<(String, String)>),
+    /// variable, which the core checks against the stored text too, and
+    /// the files chosen for each input that takes files, by their full
+    /// paths, which the command gets copies of.
+    RunCommand(
+        ProjectId,
+        CommandId,
+        Option<String>,
+        Vec<(String, String)>,
+        Vec<(String, Vec<PathBuf>)>,
+    ),
     StopCommand(CommandId),
     /// Which paired computers may run the command on this one whenever
     /// they ask, without this computer's user confirming; none takes that
@@ -171,8 +179,12 @@ pub enum Action {
         peer: InstanceId,
         project: ProjectId,
         command: CommandId,
-        /// The value for each input, by variable.
+        /// The value for each input, by variable; "" for one that takes
+        /// files.
         inputs: Vec<(String, String)>,
+        /// The files chosen for each input that takes them, by their full
+        /// paths here.
+        files: Vec<(String, Vec<PathBuf>)>,
     },
     /// Stops this computer's run of that command on that computer.
     StopRemote(InstanceId, CommandId),

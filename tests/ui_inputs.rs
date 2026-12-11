@@ -98,7 +98,8 @@ fn running_a_command_asks_for_its_inputs_and_sends_them() {
             vec![(
                 "INPUT_RELEASE_NOTES".into(),
                 "Fixes \"quotes\" and $HOME".into()
-            )]
+            )],
+            vec![]
         )]
     );
     assert_eq!(h.state().view.sheet, Sheet::None);
@@ -116,7 +117,7 @@ fn a_new_command_with_inputs_is_checked_and_filled_in_one_sheet() {
     click_last_button(&mut h, "Run Release");
     let sent = fake.actions();
     assert!(
-        matches!(&sent[..], [Action::RunCommand(_, id, Some(hash), values)]
+        matches!(&sent[..], [Action::RunCommand(_, id, Some(hash), values, _)]
             if *id == c.id && *hash == command_hash(&c) && values.len() == 1),
         "{sent:?}"
     );
@@ -131,7 +132,7 @@ fn a_trusted_command_without_inputs_runs_at_once() {
     let p = fake.snapshot().projects[0].id;
     assert_eq!(
         fake.actions(),
-        vec![Action::RunCommand(p, c.id, None, vec![])]
+        vec![Action::RunCommand(p, c.id, None, vec![], vec![])]
     );
 }
 
@@ -167,7 +168,7 @@ fn a_change_while_the_sheet_is_open_is_pointed_out_and_the_typing_goes_on() {
     let changed = Command { line, ..c };
     let sent = fake.actions();
     assert!(
-        matches!(&sent[..], [Action::RunCommand(_, _, Some(hash), values)]
+        matches!(&sent[..], [Action::RunCommand(_, _, Some(hash), values, _)]
             if *hash == command_hash(&changed) && values[0].1 == "Fixes and more"),
         "{sent:?}"
     );

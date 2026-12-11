@@ -11,7 +11,13 @@ fn a_command_runs_with_the_values_typed_for_its_inputs() {
     f.act(Action::AddCommand(p.id, CommandText::new("Say", line)));
     let c = f.project().commands[0].clone();
     let hash = Some(crate::commands::command_hash(&c));
-    f.act(Action::RunCommand(p.id, c.id, hash.clone(), vec![]));
+    f.act(Action::RunCommand(
+        p.id,
+        c.id,
+        hash.clone(),
+        vec![],
+        Vec::new(),
+    ));
     let refused = f.last_activity();
     assert_eq!(refused.kind, ActivityKind::Error);
     assert!(
@@ -22,7 +28,7 @@ fn a_command_runs_with_the_values_typed_for_its_inputs() {
     assert!(f.core.state().command_runs.is_empty());
     let words = "it's \"secret\"";
     let values = vec![("INPUT_WORDS".to_string(), words.to_string())];
-    f.act(Action::RunCommand(p.id, c.id, hash, values));
+    f.act(Action::RunCommand(p.id, c.id, hash, values, Vec::new()));
     wait_until(&f.core, "the command to exit", |s| {
         s.command_runs
             .get(&c.id)
@@ -55,7 +61,13 @@ fn values_do_not_get_a_changed_command_past_its_confirmation() {
         ("INPUT_WORDS".to_string(), "a".to_string()),
         ("INPUT_MORE".to_string(), "b".to_string()),
     ];
-    f.act(Action::RunCommand(p.id, c.id, Some(old), values));
+    f.act(Action::RunCommand(
+        p.id,
+        c.id,
+        Some(old),
+        values,
+        Vec::new(),
+    ));
     let line = f.last_activity();
     assert!(
         line.text.contains("changed after you confirmed it"),
@@ -77,7 +89,7 @@ fn typed(var: &str, id: &str) -> crate::input_types::TypedInput {
 fn prints(f: &Fixture, project: uuid::Uuid, c: &crate::model::Command, value: &str) {
     let hash = Some(crate::commands::command_hash(c));
     let values = vec![(c.input_types[0].var.clone(), value.to_string())];
-    f.act(Action::RunCommand(project, c.id, hash, values));
+    f.act(Action::RunCommand(project, c.id, hash, values, Vec::new()));
     wait_until(&f.core, "the command to exit", |s| {
         s.command_runs
             .get(&c.id)
@@ -105,7 +117,13 @@ fn a_value_that_does_not_fit_its_inputs_type_stops_the_run() {
         ("", "must be a whole number, such as 42. It is empty."),
     ] {
         let values = vec![("INPUT_COUNT".to_string(), value.to_string())];
-        f.act(Action::RunCommand(p.id, c.id, hash.clone(), values));
+        f.act(Action::RunCommand(
+            p.id,
+            c.id,
+            hash.clone(),
+            values,
+            Vec::new(),
+        ));
         let refused = f.last_activity();
         assert_eq!(refused.kind, ActivityKind::Error);
         assert_eq!(refused.text, format!("`Count` did not run: Count {why}"));
@@ -138,7 +156,13 @@ fn a_path_is_followed_in_the_folder_the_command_runs_in() {
         ),
     ] {
         let values = vec![("INPUT_FILE".to_string(), value.to_string())];
-        f.act(Action::RunCommand(p.id, c.id, hash.clone(), values));
+        f.act(Action::RunCommand(
+            p.id,
+            c.id,
+            hash.clone(),
+            values,
+            Vec::new(),
+        ));
         assert_eq!(
             f.last_activity().text,
             format!(

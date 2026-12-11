@@ -34,6 +34,7 @@ mod help_keys;
 mod ignore_effect;
 mod ignore_sheet;
 mod ignoring;
+mod input_files;
 mod input_picker;
 pub mod input_values;
 mod links;
@@ -89,6 +90,7 @@ mod transfer_sheet;
 pub mod type_editor;
 pub mod types_settings;
 mod update;
+mod value_box;
 mod view;
 pub mod widgets;
 

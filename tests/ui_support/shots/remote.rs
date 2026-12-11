@@ -92,6 +92,7 @@ pub fn all(dir: &Path) {
             status: RunStatus::Exited(Some(0)),
             asked_by: Some("Laptop Quiet Finch".into()),
             waiting: false,
+            sending: None,
         };
         s.command_runs.insert(DEPS, run);
     });

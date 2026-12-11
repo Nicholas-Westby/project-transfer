@@ -284,6 +284,7 @@ fn the_output_says_which_computer_asked_for_a_run() {
         status,
         asked_by: Some("Laptop Quiet Finch".into()),
         waiting: false,
+        sending: None,
     };
     fake.update(|s| {
         s.command_runs.insert(DEPS, asked(RunStatus::Running));

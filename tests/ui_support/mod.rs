@@ -44,6 +44,10 @@ impl FolderPicker for NoPicker {
     fn pick_folder(&self, _title: &str) -> Option<PathBuf> {
         None
     }
+
+    fn pick_files(&self, _title: &str, _many: bool) -> Vec<PathBuf> {
+        Vec::new()
+    }
 }
 
 pub fn harness(backend: Arc<dyn Backend>) -> Harness<'static, App> {

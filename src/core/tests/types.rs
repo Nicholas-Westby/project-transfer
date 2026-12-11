@@ -134,7 +134,7 @@ fn a_command_keeps_checking_against_a_type_that_was_removed_from_settings() {
     let c = f.project().commands[0].clone();
     let hash = Some(crate::commands::command_hash(&c));
     let values = vec![("INPUT_TICKET".to_string(), "nope".to_string())];
-    f.act(Action::RunCommand(p.id, c.id, hash, values));
+    f.act(Action::RunCommand(p.id, c.id, hash, values, Vec::new()));
     assert_eq!(
         f.last_activity().text,
         "`Close` did not run: Ticket must fit the type “Ticket number”, such as AB-1234."

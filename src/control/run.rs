@@ -4,6 +4,7 @@
 use super::commands::{Offered, Want};
 use super::http::Reply;
 use crate::net::{Printed, RunEvent};
+use crate::units;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::time::Duration;
@@ -76,6 +77,12 @@ pub enum Reached {
     Nothing,
     /// It has the request, and the command waits to start.
     Asked,
+    /// The files that go with the run are on their way: `done` of `total`
+    /// bytes, all of them once `done` is `total`.
+    Sending {
+        done: u64,
+        total: u64,
+    },
     Started,
 }
 
@@ -86,6 +93,8 @@ pub struct Collected {
     pub stderr: String,
     pub truncated: bool,
     pub reached: Reached,
+    /// The files sent with the run, for a command that takes files.
+    pub sent: Option<Value>,
     room: usize,
 }
 
@@ -96,6 +105,7 @@ impl Collected {
             stderr: String::new(),
             truncated: false,
             reached: Reached::Nothing,
+            sent: None,
             room: bytes,
         }
     }
@@ -103,6 +113,7 @@ impl Collected {
     pub fn told(&mut self, event: RunEvent) {
         match event {
             RunEvent::Asked => self.reached = Reached::Asked,
+            RunEvent::Sending { done, total } => self.reached = Reached::Sending { done, total },
             RunEvent::Started => self.reached = Reached::Started,
             RunEvent::Printed(piece) => {
                 // Only a command that started prints.
@@ -146,6 +157,13 @@ pub fn never_started(cmd: &Offered, reached: Reached, timeout: Duration) -> Repl
         Reached::Nothing => format!(
             "{name} hadn't answered when your {time} ran out, so `{label}` never ran. Check \
              that {name} is on with Project Transfer open, or {more}."
+        ),
+        Reached::Sending { done, total } if done < total => format!(
+            "The files for `{label}` were still on their way to {name} when your {time} ran \
+             out, {} of {}, so it never ran. {}.",
+            units::size(done),
+            units::size(total),
+            capitalized(more)
         ),
         _ => format!(
             "`{label}` hadn't started on {name}, as far as {name} had said, when your {time} \
@@ -218,10 +236,21 @@ pub fn result(cmd: &Offered, out: &Collected, ended: &Ended, took: Duration) -> 
         "truncated": out.truncated,
         "duration_ms": took.as_millis() as u64,
     });
+    if let Some(sent) = &out.sent {
+        answer["sent"] = sent.clone();
+    }
     if let Ended::Lost(why) = ended {
         answer["error"] = json!(why);
     }
     answer
+}
+
+fn capitalized(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
 }
 
 #[cfg(test)]

@@ -17,6 +17,10 @@ pub enum Kind {
     Name,
     Path,
     Json,
+    /// One file the asking computer sends (`run_files`).
+    File,
+    /// Any number of them.
+    Files,
 }
 
 pub struct Builtin {
@@ -175,6 +179,31 @@ pub const BUILTINS: &[Builtin] = &[
         ],
         invalid: &["{name: \"Ada\"}", "{'name': 'Ada'}", "[1, 2,]", "hello"],
     },
+    Builtin {
+        id: "file",
+        kind: Kind::File,
+        name: "File",
+        must_be: "the full path of a file on the computer that asks for the run, such as \
+                  /home/me/pr.md",
+        accepts: "One file from the computer that asks for the run, up to 1 GB, given by its \
+                  full path there. Project Transfer sends a copy, and the command gets the \
+                  copy's path. The copy is removed when the command ends.",
+        valid: &["/home/me/notes/pr.md", "C:\\Users\\me\\pr.md"],
+        invalid: &["pr.md", "~/notes/pr.md"],
+    },
+    Builtin {
+        id: "files",
+        kind: Kind::Files,
+        name: "Files",
+        must_be: "full paths of files on the computer that asks for the run, such as \
+                  /home/me/shots/login.png",
+        accepts: "Any number of files from the computer that asks for the run, up to 100 and \
+                  1 GB in all, each given by its full path there. Project Transfer sends \
+                  copies, and the command gets the path of a folder that holds them under \
+                  their own names. The folder is removed when the command ends.",
+        valid: &["/home/me/shots/login.png", "C:\\Users\\me\\shots\\home.png"],
+        invalid: &["shots/login.png", "~/shots/login.png"],
+    },
 ];
 
 pub fn find(id: &str) -> Option<&'static Builtin> {
@@ -208,6 +237,8 @@ impl Builtin {
             Kind::Line => return checks::line(value),
             Kind::Path => return path::check(value, folder),
             Kind::Json => return checks::json(value),
+            // Only its shape: the computer whose disk it is on says the rest.
+            Kind::File | Kind::Files => return checks::full_path(value),
             Kind::Integer => checks::integer(value),
             Kind::Number => checks::number(value),
             Kind::Date => checks::date(value),

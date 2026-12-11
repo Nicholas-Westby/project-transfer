@@ -2,6 +2,7 @@
 
 mod batch;
 mod commands;
+mod files;
 mod inputs;
 mod menus;
 mod preview;
@@ -31,6 +32,10 @@ struct FixedPicker;
 impl FolderPicker for FixedPicker {
     fn pick_folder(&self, _title: &str) -> Option<PathBuf> {
         Some(PathBuf::from("/Users/jdoe/Dev/seed-catalog"))
+    }
+
+    fn pick_files(&self, _title: &str, _many: bool) -> Vec<PathBuf> {
+        files::picked()
     }
 }
 
@@ -242,6 +247,7 @@ pub fn all(dir: &Path) {
     commands::all(dir);
     inputs::all(dir);
     types::all(dir);
+    files::all(dir);
     update::all(dir);
     batch::all(dir);
     menus::all(dir);

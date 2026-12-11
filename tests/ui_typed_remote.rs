@@ -38,6 +38,7 @@ fn sent(fake: &FakeBackend, days: &str) -> Vec<Action> {
         project: fake.snapshot().projects[0].id,
         command: TOKEN,
         inputs: vec![("INPUT_DAYS".into(), days.into())],
+        files: vec![],
     }]
 }
 

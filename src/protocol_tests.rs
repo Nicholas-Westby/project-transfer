@@ -189,6 +189,7 @@ fn a_run_names_a_command_and_never_carries_text_to_run() {
         project: uuid::Uuid::from_u128(10),
         command: uuid::Uuid::from_u128(11),
         inputs: vec![("INPUT_NAME".into(), "garden".into())],
+        files: vec![],
     };
     assert_eq!(ask.kind(), "RunRemote");
     let sent = serde_json::to_value(&ask).unwrap();

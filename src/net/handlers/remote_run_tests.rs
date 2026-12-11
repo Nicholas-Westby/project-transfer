@@ -59,6 +59,7 @@ async fn a_run_nobody_reads() -> Asked {
         project: id,
         command: id,
         inputs: vec![],
+        files: vec![],
     };
     write_msg(&mut to, &run).await.unwrap();
     let ask = loop {

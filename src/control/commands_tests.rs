@@ -174,7 +174,7 @@ fn given(v: serde_json::Value) -> serde_json::Map<String, serde_json::Value> {
 #[test]
 fn values_go_to_the_inputs_the_command_names() {
     let deploy = &all()[1].command;
-    let env = |v| inputs_for(deploy, &given(v));
+    let env = |v| inputs_for(deploy, &given(v)).map(|g| g.values);
     let want = vec![("INPUT_ENV".to_string(), "staging".to_string())];
     assert_eq!(env(json!({ "INPUT_ENV": "staging" })).unwrap(), want);
     // The name without its prefix, in any case, is the same input.
@@ -186,7 +186,8 @@ fn values_go_to_the_inputs_the_command_names() {
 fn inputs_that_differ_only_in_case_are_told_apart_by_their_exact_names() {
     let line = "release \"$INPUT_Tag\" \"$INPUT_TAG\"";
     let cmd = offered(HOST, (10, "garden"), (103, "Release", line)).command;
-    let env = inputs_for(&cmd, &given(json!({ "INPUT_Tag": "a", "TAG": "b" }))).unwrap();
+    let env = inputs_for(&cmd, &given(json!({ "INPUT_Tag": "a", "TAG": "b" })));
+    let env = env.unwrap().values;
     let want = [("INPUT_Tag", "a"), ("INPUT_TAG", "b")].map(|(k, v)| (k.into(), v.into()));
     assert_eq!(env, want);
     let reply = inputs_for(&cmd, &given(json!({ "tag": "a" }))).unwrap_err();

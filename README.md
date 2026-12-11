@@ -166,6 +166,8 @@ each box, and what is wrong with a value that doesn't fit.
 | Simple name | Letters, digits, dots, dashes and underscores | `release-2.4` | `my branch`, `$(whoami)` |
 | Path in the project folder | A file or folder under the folder the command runs in | `data/report.csv` | `../secrets.txt`, `/etc/hosts`, `~/notes.txt`, `--force` |
 | JSON | One JSON value | `{"name": "Ada"}` | `{name: "Ada"}` |
+| File | One file, chosen with a button, or given by its full path | `/home/me/notes/pr.md`, `C:\Users\me\pr.md` | `pr.md`, `~/notes/pr.md`, an empty value |
+| Files | Any number of files, chosen with a button, or given by their full paths | `/home/me/shots/login.png` | `shots/login.png`, `~/shots/login.png` |
 
 A path can't start at the top of a disk or at a home folder, step out of a
 folder with `..`, or pass through a link that leads out of the project
@@ -216,6 +218,51 @@ you run it. At most 64 of a command's inputs can have a type. And on
 Windows, where PowerShell reads `$env:INPUT_COUNT` and `$env:INPUT_Count` as
 one variable, an input with a type has to be written the same way each time.
 
+### Files
+
+An input of the type **File** or **Files** takes files instead of text. When
+the command runs, its sheet has a button that opens the system's file
+picker: **Choose a file…** for a File, and **Add files…** for Files, which
+adds more each time. The files chosen are listed with their sizes, and
+**Remove** takes one off the list.
+
+The command never gets your files themselves. Project Transfer copies them
+into a folder of the run's own, in its data folder on the computer that runs
+the command, and the input holds a path there: the copy's, for a File, and
+for Files the folder's, which holds the copies under their own names. The
+folder is removed when the command ends, however it ends, so a command that
+keeps the files copies them somewhere itself, such as
+`cp -R "$INPUT_SHOTS"/. docs/shots/`. Put the input in double quotes, as
+here: the path has spaces in it on every system.
+
+This is how a remote command takes what another computer made. An AI
+assistant in a sandbox, say, writes a pull request's description and takes
+screenshots, and a command on the host that is signed in to GitHub opens
+the pull request with them.
+
+- The copies travel with the run, or for a command on this computer are
+  copied into its folder first, and the run says how far they've got until
+  the command starts. **Stop** then stops them, the command never starts,
+  and what came is removed.
+- Don't change a file until the command has started: one that changes on the
+  way stops the run before the command starts.
+- A run takes at most 100 files and 1 GB in all. The computer that runs the
+  command keeps at most 4 GB of files for runs at once, and leaves 1 GB of its
+  disk free. It gives up on files that come slower than 100 KB a second.
+- A folder can't be chosen: choose the files in it.
+- Each copy keeps its file's name, so the name has to be one the computer
+  that runs the command can use. A name can't start with a dash or a dot, as
+  a hidden file's does: a command could take the one for an option, and
+  copy the other along unseen. On Windows that also rules out a name such as
+  `con.txt`, one with `:` in it and one that ends with a dot or a space. Two
+  files of one input need names of their own, and on a Mac or Windows
+  `Login.png` and `login.png` are the same name. Where two have the same
+  name, the list says which folder each is in.
+- All of that is checked when you choose the files, before any of them
+  travels, and again by the computer that runs the command. That computer
+  also checks what only it can tell: on Windows, that a copy's path there
+  comes to at most 259 characters, which many programs need.
+
 ## Remote commands
 
 A command can run for another computer: that computer starts it, it runs on
@@ -243,10 +290,11 @@ to ask for.
   those of projects that aren't on this computer. The computer's menu has
   the same list.
 - The asking computer chooses a command and gives values for its inputs
-  (`$INPUT_…`). It can't send a command of its own or change one: only the
-  text saved on the other computer runs, in that project's primary folder
-  there. A value that doesn't fit its input's type (see Input types) is
-  refused there before anything runs.
+  (`$INPUT_…`), and files for an input that takes them (see Files). It can't
+  send a command of its own or change one: only the text saved on the other
+  computer runs, in that project's primary folder there. A value that
+  doesn't fit its input's type (see Input types) is refused there before
+  anything runs.
 - Runs of one command take turns. One that waits for another to end says it
   is waiting to start.
 - A command runs for other computers or is shared with other projects, not
@@ -305,7 +353,9 @@ Other programs on a computer, such as scripts and AI assistants, can use the
 remote commands offered to it through a small HTTP API. It lists them with
 their names, descriptions and text, and with what each input takes and
 values that fit it. It runs one, unless a value doesn't fit its input's
-type, and returns its exit code and what it printed, as it printed it. Where
+type, and returns its exit code and what it printed, as it printed it. An
+input that takes files is given their full paths on this computer, and the
+files go with the run, as from the window. Where
 another computer offers **Pull files**, it pulls that project's files to
 this computer the same way, and returns what came and where it is. That is
 the whole pull, with no preview first: the project's folders here end up
@@ -317,6 +367,9 @@ make, for a program to look first.
 printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/commands"
 printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/run" \
   -d '{"command": "API token"}'
+printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/run" \
+  -d '{"command": "Open a pull request", "inputs": {"body": "/home/me/pr/body.md",
+       "shots": ["/home/me/pr/login.png", "/home/me/pr/home.png"]}}'
 printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/run" \
   -d '{"command": "Pull files", "project": "garden-planner"}'
 ```

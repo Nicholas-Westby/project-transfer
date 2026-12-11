@@ -21,6 +21,10 @@ impl project_transfer::ui::FolderPicker for Picker {
     fn pick_folder(&self, _title: &str) -> Option<std::path::PathBuf> {
         Some("/Users/jdoe/Dev/seed-catalog".into())
     }
+
+    fn pick_files(&self, _title: &str, _many: bool) -> Vec<std::path::PathBuf> {
+        Vec::new()
+    }
 }
 
 fn app(fake: std::sync::Arc<FakeBackend>) -> H {

@@ -129,3 +129,26 @@ fn true_or_false_only_in_small_letters() {
         assert!(!fits("boolean", v), "{v}");
     }
 }
+
+/// The value is the file's place on the computer that asks, which may run
+/// either kind of system; that computer says whether the path is one there.
+#[test]
+fn a_file_is_named_by_its_full_path_on_either_kind_of_system() {
+    for id in ["file", "files"] {
+        for v in [
+            "/home/me/pr.md",
+            "C:\\Users\\me\\pr.md",
+            "C:/Users/me/pr.md",
+            "\\\\server\\share\\pr.md",
+        ] {
+            assert!(fits(id, v), "{id} should take {v:?}");
+        }
+        for v in ["pr.md", "~/pr.md", "./pr.md", "C:pr.md", "shots/a.png"] {
+            assert_eq!(
+                reason(id, v),
+                "It isn't a full path: give it from the top of the disk.",
+                "{id} {v:?}"
+            );
+        }
+    }
+}

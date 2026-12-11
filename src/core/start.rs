@@ -121,6 +121,7 @@ impl AppCore {
             opened: Default::default(),
             updates,
             watcher: Default::default(),
+            run_files: crate::run_files::Store::open(shared.store.root()),
         };
 
         for listener in listeners {

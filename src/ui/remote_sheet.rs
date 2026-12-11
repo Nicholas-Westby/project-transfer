@@ -96,6 +96,8 @@ impl App {
             return;
         };
         let name = &peer.peer.name;
+        let judge = Judge::There(c.os);
+        let picker = &*self.picker;
         // Typed values aren't lost to a stray click outside or Escape.
         let blank = d.values.blank();
         let r = dialogs::sheet(ui, "run_remote", 520.0, blank, |ui| {
@@ -108,21 +110,25 @@ impl App {
                 script(ui, &c.line, Palette::of(ui.ctx()).muted());
                 // Drawn from the text as it is now, which is the text that
                 // runs, with the types its computer says it has now.
-                d.values.boxes(ui, &c.line, &c.input_types, Judge::There);
+                d.values.boxes(ui, &c.line, &c.input_types, judge, picker);
                 ui.add_space(6.0);
-                widgets::small_muted(
-                    ui,
-                    format!("The values go to {name}, which runs the command with them."),
-                );
+                let sent = match d.values.files.values().any(|f| !f.is_empty()) {
+                    true => format!(
+                        "The values and copies of the files go to {name}, which runs the \
+                         command with them."
+                    ),
+                    false => format!("The values go to {name}, which runs the command with them."),
+                };
+                widgets::small_muted(ui, sent);
             });
             dialogs::button_row(ui, &format!("Run {}", c.label), false, peer.online)
         });
         match (r.dismissed, r.inner) {
             (true, _) | (_, Some(false)) => self.view.sheet = back,
-            (_, Some(true)) => match d.values.to_run(&c.line, &c.input_types, Judge::There) {
-                Some(values) => {
+            (_, Some(true)) => match d.values.to_run(&c.line, &c.input_types, judge) {
+                Some((values, files)) => {
                     self.view.sheet = back;
-                    self.run_remote_now(d.peer, c, values);
+                    self.run_remote_now(d.peer, c, values, files);
                 }
                 // A value doesn't fit: the sheet stays open and says which.
                 None => self.view.sheet = Sheet::RunRemote(d),

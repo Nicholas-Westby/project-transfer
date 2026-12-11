@@ -1,13 +1,15 @@
 //! The answering side of `RunRemote`: asks the app core to run the command,
 //! which decides whether the asker may, and passes on what it prints. The
 //! core owns the run, so it shows on this computer like any other and its
-//! user can stop it.
+//! user can stop it. Files the asker sends with the run come first: the
+//! core says whether they may, and where they go.
 
 use super::{Ctx, refused};
 use crate::commands::CommandOutput;
 use crate::model::{CommandId, InstanceId, ProjectId};
 use crate::net::NetEvent;
-use crate::protocol::{Response, write_msg};
+use crate::protocol::{Response, SentFile, write_msg};
+use crate::run_files::{RunFolder, Unkept};
 use anyhow::bail;
 use std::pin::Pin;
 use std::time::Duration;
@@ -16,15 +18,19 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-/// How long the asker gets to take what the command printed. Runs of
-/// one command take turns, so one that reads nothing and never hangs up
-/// would keep everyone else from theirs.
+/// How long the asker gets to take what the command printed, and to send
+/// the next piece of its files. Runs of one command take turns, so one
+/// that does neither and never hangs up would keep everyone else from
+/// theirs.
 const TAKE_WAIT: Duration = Duration::from_secs(60);
 
 /// How long it gets, for all that is left, once this computer stopped the
 /// command. The run shows as running here until its output is handed on,
 /// and whoever stopped it is watching.
 const LAST_WORDS: Duration = Duration::from_secs(2);
+
+const UNANSWERED: &str = "That computer can't run commands right now. Restart Project Transfer \
+                          on it, then try again.";
 
 /// A paired computer asks this one to run a command it keeps.
 #[derive(Debug)]
@@ -34,9 +40,27 @@ pub struct RemoteRunRequest {
     pub project: ProjectId,
     pub command: CommandId,
     pub inputs: Vec<(String, String)>,
+    /// The files that came with the run, in their folder, which goes when
+    /// this does unless the run takes it. None when none came.
+    pub files: Option<RunFolder>,
     /// The run, or why there is none, in words for the asker. Closed when
     /// the asker hangs up before the command starts.
     pub reply: oneshot::Sender<Result<RemoteRun, String>>,
+}
+
+/// A paired computer has files to send with a run, which come only once
+/// the core has said they may, and made room for them.
+#[derive(Debug)]
+pub struct RunFilesRequest {
+    pub peer: InstanceId,
+    pub peer_name: String,
+    pub project: ProjectId,
+    pub command: CommandId,
+    /// The values sent for the run's other inputs, as `RemoteRunRequest`.
+    pub inputs: Vec<(String, String)>,
+    pub files: Vec<SentFile>,
+    /// Where they go, or why they may not come, in words for the asker.
+    pub reply: oneshot::Sender<Result<RunFolder, String>>,
 }
 
 /// A command running for another computer.
@@ -57,8 +81,63 @@ pub async fn run<S: AsyncRead + AsyncWrite + Unpin + Send>(
     project: ProjectId,
     command: CommandId,
     inputs: Vec<(String, String)>,
+    files: Vec<SentFile>,
 ) -> anyhow::Result<()> {
     let who = &ctx.peer.name;
+    // The asker sends nothing more until it is told to send its files or
+    // the run is over, so anything read meanwhile, the end of the
+    // connection above all, means it gave up.
+    let mut gone = [0u8; 1];
+    let files = match files.is_empty() {
+        true => None,
+        false => {
+            let (reply, room) = oneshot::channel();
+            let ask = RunFilesRequest {
+                peer: ctx.peer.id,
+                peer_name: who.clone(),
+                project,
+                command,
+                inputs: inputs.clone(),
+                files,
+                reply,
+            };
+            if ctx.shared.events.send(NetEvent::RunFiles(ask)).is_err() {
+                return write_msg(stream, &refused(UNANSWERED)).await;
+            }
+            let room = tokio::select! {
+                r = room => r,
+                _ = stream.read(&mut gone) => bail!("{who} hung up before it sent its files"),
+            };
+            let folder = match room {
+                Ok(Ok(folder)) => folder,
+                Ok(Err(reason)) => return write_msg(stream, &refused(reason)).await,
+                Err(_) => return write_msg(stream, &refused(UNANSWERED)).await,
+            };
+            write_msg(stream, &Response::TakeFiles).await?;
+            // This computer's user was told the files are coming, so is told
+            // when they don't all come too.
+            let turned_away = |reason: String| {
+                let peer_name = who.clone();
+                let _ = ctx
+                    .shared
+                    .events
+                    .send(NetEvent::Refused { peer_name, reason });
+            };
+            match folder.receive(stream, TAKE_WAIT).await {
+                Ok(()) => Some(folder),
+                Err(Unkept::Lost(why)) => {
+                    turned_away(format!(
+                        "its files for a run didn't all arrive ({why}), so the command didn't run."
+                    ));
+                    bail!("{who} didn't send all the files: {why}")
+                }
+                Err(Unkept::Refused(why)) => {
+                    turned_away(format!("{why} The command didn't run."));
+                    return write_msg(stream, &refused(why)).await;
+                }
+            }
+        }
+    };
     let (reply, started) = oneshot::channel();
     let ask = RemoteRunRequest {
         peer: ctx.peer.id,
@@ -66,16 +145,12 @@ pub async fn run<S: AsyncRead + AsyncWrite + Unpin + Send>(
         project,
         command,
         inputs,
+        files,
         reply,
     };
-    let unanswered = "That computer can't run commands right now. Restart Project Transfer on \
-                      it, then try again.";
     if ctx.shared.events.send(NetEvent::RunRemote(ask)).is_err() {
-        return write_msg(stream, &refused(unanswered)).await;
+        return write_msg(stream, &refused(UNANSWERED)).await;
     }
-    // The asker sends nothing more until the run is over, so anything read
-    // meanwhile, the end of the connection above all, means it gave up.
-    let mut gone = [0u8; 1];
     let started = tokio::select! {
         s = started => s,
         _ = stream.read(&mut gone) => bail!("{who} hung up before its command started"),
@@ -83,7 +158,7 @@ pub async fn run<S: AsyncRead + AsyncWrite + Unpin + Send>(
     let mut run = match started {
         Ok(Ok(run)) => run,
         Ok(Err(reason)) => return write_msg(stream, &refused(reason)).await,
-        Err(_) => return write_msg(stream, &refused(unanswered)).await,
+        Err(_) => return write_msg(stream, &refused(UNANSWERED)).await,
     };
     // One time for the run, not one for each piece: an asker that takes
     // them slowly would have it again and again.

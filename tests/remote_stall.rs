@@ -134,8 +134,13 @@ fn the_host_stops_a_command_whose_asker_went_silent_and_runs_it_again() {
         let p = s.project(garden).unwrap();
         command_hash(p.commands.iter().find(|c| c.id == chatty).unwrap())
     };
-    pair.host
-        .act(Action::RunCommand(garden, chatty, Some(hash), vec![]));
+    pair.host.act(Action::RunCommand(
+        garden,
+        chatty,
+        Some(hash),
+        vec![],
+        vec![],
+    ));
     wait(&pair.host, "the command to run for its own user", |s| {
         status(s) == RunStatus::Running
     });

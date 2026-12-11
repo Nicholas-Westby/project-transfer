@@ -60,6 +60,7 @@ impl App {
             primary.and_then(|f| f.local_path.clone())
         });
         let judge = Judge::Here(folder.as_deref());
+        let picker = &*self.picker;
         let check = must_confirm(&c);
         // Typed values aren't lost to a stray click outside or Escape.
         let blank = d.values.blank();
@@ -90,16 +91,17 @@ impl App {
                 }
                 // Drawn from the text as it is now, which is the text that
                 // runs, and held to the types it has now.
-                d.values.boxes(ui, &c.line, &c.input_types, judge);
+                d.values.boxes(ui, &c.line, &c.input_types, judge, picker);
             });
             dialogs::button_row(ui, &format!("Run {}", c.label), false, true)
         });
         match (r.dismissed, r.inner) {
             (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
             (_, Some(true)) => match d.values.to_run(&c.line, &c.input_types, judge) {
-                Some(values) => {
+                Some((values, files)) => {
                     self.view.sheet = Sheet::None;
-                    self.run_now(d.project, d.id, Some(command_hash(&c)), values);
+                    let shown = Some(command_hash(&c));
+                    self.run_now(d.project, d.id, shown, values, files);
                 }
                 // A value doesn't fit: the sheet stays open and says which.
                 None => self.view.sheet = Sheet::RunCommand(d),

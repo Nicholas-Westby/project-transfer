@@ -4,6 +4,7 @@
 //! all, with the ones whose project isn't on this computer.
 
 use super::command_output::output_panel;
+use super::input_values::Chosen;
 use super::said;
 use super::theme::Palette;
 use super::tips::Tips as _;
@@ -134,7 +135,7 @@ impl App {
     /// needs no check here: it runs on the computer whose user wrote it.
     fn request_remote(&mut self, peer: &PeerView, c: &RemoteCommand, in_list: bool) {
         if command_inputs::inputs(&c.line).is_empty() {
-            self.run_remote_now(peer.peer.id, c, Vec::new());
+            self.run_remote_now(peer.peer.id, c, Vec::new(), Vec::new());
         } else {
             self.view.sheet = Sheet::RunRemote(remote_sheet::Draft::of(peer.peer.id, c, in_list));
         }
@@ -145,6 +146,7 @@ impl App {
         peer: crate::model::InstanceId,
         c: &RemoteCommand,
         inputs: Vec<(String, String)>,
+        files: Chosen,
     ) {
         self.view.hidden_remote.remove(&(peer, c.id));
         self.act(Action::RunRemote {
@@ -152,6 +154,7 @@ impl App {
             project: c.project,
             command: c.id,
             inputs,
+            files,
         });
     }
 

@@ -3,6 +3,7 @@
 //! one (`remote_rows`).
 
 use super::command_output::output_panel;
+use super::input_values::Chosen;
 use super::said;
 use super::theme::Palette;
 use super::widgets::{self, mono};
@@ -135,21 +136,23 @@ impl App {
         if run_sheet::needed(c) {
             self.view.sheet = Sheet::RunCommand(run_sheet::Draft::of(project, c));
         } else {
-            self.run_now(project, c.id, None, Vec::new());
+            self.run_now(project, c.id, None, Vec::new(), Vec::new());
         }
     }
 
     /// `shown` is the hash of the text the run sheet showed, if it opened;
-    /// `values` what was typed for each input, by variable.
+    /// `values` what was typed for each input, by variable, and `files`
+    /// the files chosen for each input that takes them.
     pub(super) fn run_now(
         &mut self,
         project: ProjectId,
         id: CommandId,
         shown: Option<String>,
         values: Vec<(String, String)>,
+        files: Chosen,
     ) {
         self.view.hidden_output.remove(&id);
-        self.act(Action::RunCommand(project, id, shown, values));
+        self.act(Action::RunCommand(project, id, shown, values, files));
     }
 }
 

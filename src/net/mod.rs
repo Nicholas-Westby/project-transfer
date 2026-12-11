@@ -48,7 +48,7 @@ mod through_tests;
 pub use client::{Connection, NotThePairedComputer};
 pub use fault::{Disconnected, OnPeer, Place, lost, on_peer};
 pub use gate::{Refusal, may_ask};
-pub use handlers::remote_run::{RemoteRun, RemoteRunRequest};
+pub use handlers::remote_run::{RemoteRun, RemoteRunRequest, RunFilesRequest};
 pub use pair_client::{CANCELLED, PairStarted, pair_finish, pair_start};
 pub use pair_deadline::{Deadline, OTHER_WAIT, PAIR_WAIT};
 pub use pair_server::PairSlot;
@@ -142,6 +142,8 @@ pub enum NetEvent {
     Unparked(InstanceId),
     /// A paired computer asks to run a command this one keeps.
     RunRemote(RemoteRunRequest),
+    /// It has files to send with the run first.
+    RunFiles(RunFilesRequest),
 }
 
 /// Adds or replaces the peer by id, saving before the in-memory list changes

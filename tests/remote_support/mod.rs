@@ -132,6 +132,18 @@ impl Pair {
     }
 
     pub fn run(&self, project: ProjectId, command: CommandId, inputs: &[(&str, &str)]) {
+        self.run_with_files(project, command, inputs, Vec::new());
+    }
+
+    /// The same with files chosen for the inputs that take them, by their
+    /// full paths on the sandbox.
+    pub fn run_with_files(
+        &self,
+        project: ProjectId,
+        command: CommandId,
+        inputs: &[(&str, &str)],
+        files: Vec<(String, Vec<std::path::PathBuf>)>,
+    ) {
         self.sandbox.act(Action::RunRemote {
             peer: self.host_id,
             project,
@@ -140,6 +152,7 @@ impl Pair {
                 .iter()
                 .map(|(k, v)| (k.to_string(), v.to_string()))
                 .collect(),
+            files,
         });
     }
 

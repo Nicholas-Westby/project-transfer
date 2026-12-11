@@ -34,8 +34,11 @@ mod pull_files;
 mod reach;
 mod remote_allow;
 mod remote_calls;
+mod remote_checks;
 mod remote_host;
 mod remote_offers;
+mod run_files_here;
+mod run_here;
 mod run_state;
 mod runs;
 mod search;
@@ -129,6 +132,8 @@ struct Core {
     updates: Option<Arc<update::Updater>>,
     /// What is asked of the checks for changes.
     watcher: Arc<watch::Watcher>,
+    /// Where the files that go with runs here wait.
+    run_files: Arc<crate::run_files::Store>,
 }
 
 /// A panic in one task must not wedge every other user of the lock.

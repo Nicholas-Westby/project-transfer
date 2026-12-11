@@ -13,7 +13,13 @@ fn running_a_command_uses_the_primary_folder_and_records_its_hash() {
     let c = f.project().commands[0].clone();
     assert!(crate::commands::needs_confirmation(&c));
     let hash = crate::commands::command_hash(&c);
-    f.act(Action::RunCommand(p.id, c.id, Some(hash), vec![]));
+    f.act(Action::RunCommand(
+        p.id,
+        c.id,
+        Some(hash),
+        vec![],
+        Vec::new(),
+    ));
     wait_until(&f.core, "the command to exit", |s| {
         s.command_runs
             .get(&c.id)
@@ -38,8 +44,14 @@ fn a_running_command_can_be_stopped() {
     ));
     let c = f.project().commands[0].clone();
     let hash = Some(crate::commands::command_hash(&c));
-    f.act(Action::RunCommand(p.id, c.id, hash.clone(), vec![]));
-    f.act(Action::RunCommand(p.id, c.id, hash, vec![]));
+    f.act(Action::RunCommand(
+        p.id,
+        c.id,
+        hash.clone(),
+        vec![],
+        Vec::new(),
+    ));
+    f.act(Action::RunCommand(p.id, c.id, hash, vec![], Vec::new()));
     assert!(f.last_activity().text.contains("already running"));
     f.act(Action::StopCommand(c.id));
     wait_until(&f.core, "the command to stop", |s| {
@@ -54,7 +66,7 @@ fn a_command_runs_only_as_confirmed() {
     f.act(Action::AddCommand(p.id, CommandText::new("Build", "make")));
     let c = f.project().commands[0].clone();
     // New here, so running without a confirmation is refused.
-    f.act(Action::RunCommand(p.id, c.id, None, vec![]));
+    f.act(Action::RunCommand(p.id, c.id, None, vec![], Vec::new()));
     assert!(f.last_activity().text.contains("did not run"));
     // Confirmed text that has since been replaced is refused too.
     let old = crate::commands::command_hash(&c);
@@ -63,7 +75,13 @@ fn a_command_runs_only_as_confirmed() {
         c.id,
         CommandText::new("Build", "make all"),
     ));
-    f.act(Action::RunCommand(p.id, c.id, Some(old), vec![]));
+    f.act(Action::RunCommand(
+        p.id,
+        c.id,
+        Some(old),
+        vec![],
+        Vec::new(),
+    ));
     let line = f.last_activity();
     assert_eq!(line.kind, ActivityKind::Error);
     assert!(
@@ -81,6 +99,7 @@ fn output_keeps_only_the_newest_lines() {
         status: RunStatus::Running,
         asked_by: None,
         waiting: false,
+        sending: None,
     };
     for i in 0..OUTPUT_CAP + 5 {
         run.push(OutputLine {

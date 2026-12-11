@@ -91,6 +91,24 @@ pub struct RemoteCommand {
     pub builtin: Option<String>,
 }
 
+/// A file that goes with a run, as `RunRemote` announces it. Its bytes
+/// follow once the receiver answers `TakeFiles`.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct SentFile {
+    /// The input it is for.
+    pub var: String,
+    /// The file's own name, which its copy keeps. The receiver holds it to
+    /// its own rules for names: it is the sender's to choose.
+    pub name: String,
+    pub size: u64,
+}
+
+/// What follows the bytes of the files sent with a run: the sender found
+/// each of them as it was when announced, so the command may start. Without
+/// it, a file that changed on the way would leave the receiver with all the
+/// bytes it was promised, and a command its asker says didn't run.
+pub const FILES_END: u8 = b'.';
+
 /// What travels over a parked connection once the host keeps it. Only the
 /// host starts an exchange and the guest answers each one, so nothing the
 /// guest sends can cross the start of a call back.

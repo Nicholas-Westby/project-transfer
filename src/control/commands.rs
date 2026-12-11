@@ -2,12 +2,15 @@
 //! lists them and as a program names the one to run.
 
 use super::http::Reply;
+use super::run_files;
 use crate::command_inputs::{self, PREFIX};
-use crate::input_types::{self, InputType};
+use crate::input_types::{self, Files, InputType};
 use crate::model::InstanceId;
 use crate::protocol::RemoteCommand;
 use crate::remote_commands::{MAX_INPUT_BYTES, PULL_FILES};
+use crate::run_files::Local;
 use serde_json::{Map, Value, json};
+use std::path::PathBuf;
 use std::time::Duration;
 
 /// How long one paired computer gets to say what it runs for this one.
@@ -65,6 +68,15 @@ pub fn listed(o: &Offered) -> Value {
                 input["ignore_case"] = json!(custom.ignore_case);
                 input["several_lines"] = json!(custom.several_lines);
                 input["allow_empty"] = json!(custom.allow_empty);
+            }
+            // The limits, for a program that gathers the files first.
+            if let Some(takes) = kind.files() {
+                let most = match takes {
+                    Files::One => 1,
+                    Files::Any => crate::run_files::MAX_FILES,
+                };
+                input["max_files"] = json!(most);
+                input["max_bytes"] = json!(crate::run_files::MAX_BYTES);
             }
             input
         })
@@ -157,18 +169,26 @@ pub fn pick<'a>(all: &'a [Offered], want: &Want) -> Result<&'a Offered, Reply> {
     }
 }
 
+/// What a program gave for a run's inputs.
+#[derive(Debug, PartialEq)]
+pub struct Given {
+    /// The value for each input of the command, by variable; "" for one
+    /// that takes files.
+    pub values: Vec<(String, String)>,
+    /// The files for the inputs that take them, looked at already.
+    pub files: Vec<Local>,
+}
+
 /// The value for each input of `c`, by variable, from what the program
 /// gave. Checked here first so a slip is said at once, in the program's
 /// own terms; the computer that runs the command checks again.
-pub fn inputs_for(
-    c: &RemoteCommand,
-    given: &Map<String, Value>,
-) -> Result<Vec<(String, String)>, Reply> {
+pub fn inputs_for(c: &RemoteCommand, given: &Map<String, Value>) -> Result<Given, Reply> {
     let asked = command_inputs::inputs(&c.line);
     let label = &c.label;
     let bare = |name: &str| name.strip_prefix(PREFIX).unwrap_or(name).to_string();
     let any_case = |name: &str| bare(&name.to_uppercase());
     let mut values: Vec<(String, String)> = Vec::new();
+    let mut files: Vec<(String, Vec<PathBuf>)> = Vec::new();
     let mut named: Vec<(&str, &str)> = Vec::new();
     for (name, value) in given {
         let name = name.trim();
@@ -215,6 +235,14 @@ pub fn inputs_for(
             ));
         }
         named.push((&input.var, name));
+        if let Some(takes) = input_types::type_of(&c.input_types, &input.var).files() {
+            files.push((
+                input.var.clone(),
+                run_files::paths_in(value, &input.var, takes)?,
+            ));
+            values.push((input.var.clone(), String::new()));
+            continue;
+        }
         let Some(text) = value.as_str() else {
             return Err(Reply::error(
                 400,
@@ -233,6 +261,10 @@ pub fn inputs_for(
         values.push((input.var.clone(), text.to_string()));
     }
     let values = command_inputs::values_for(&c.line, &values).map_err(|missing| {
+        let kind = input_types::type_of(&c.input_types, &missing.var);
+        if let Some(takes) = kind.files() {
+            return run_files::missing(label, &missing.var, takes);
+        }
         Reply::error(
             400,
             format!(
@@ -243,16 +275,17 @@ pub fn inputs_for(
     })?;
     // As the one asking: the computer that runs the command has the last
     // word, and follows a path on its own disk.
-    match input_types::asking_problem(&c.input_types, &c.line, &values) {
-        None => Ok(values),
-        Some(p) => Err(Reply::error(
+    if let Some(p) = input_types::asking_problem(&c.input_types, &c.line, &values) {
+        return Err(Reply::error(
             400,
             format!(
                 "The value for {} {} GET /v1/commands lists what each input takes.",
                 p.input.var, p.why
             ),
-        )),
+        ));
     }
+    let files = run_files::gathered(c, &files)?;
+    Ok(Given { values, files })
 }
 
 #[cfg(test)]

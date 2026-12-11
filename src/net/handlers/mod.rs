@@ -142,7 +142,8 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             project,
             command,
             inputs,
-        } => return remote_run::run(ctx, stream, project, command, inputs).await,
+            files,
+        } => return remote_run::run(ctx, stream, project, command, inputs, files).await,
         Request::PutFile {
             rel,
             size,

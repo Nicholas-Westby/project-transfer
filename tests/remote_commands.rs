@@ -162,7 +162,7 @@ fn runs_of_one_command_take_turns() {
         &pair.host.state().project(garden).unwrap().commands[0],
     );
     pair.host
-        .act(Action::RunCommand(garden, once, Some(hash), vec![]));
+        .act(Action::RunCommand(garden, once, Some(hash), vec![], vec![]));
     wait(&pair.host, "the host's own run to start", |s| {
         s.command_runs.contains_key(&once)
     });

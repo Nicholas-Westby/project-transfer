@@ -80,15 +80,36 @@ pub(super) fn output_panel(
         .inner
 }
 
-/// "Running…", "Running for Laptop…", "Waiting to start on Desktop…",
-/// "Finished with exit code 0 · asked by Laptop" and so on.
+/// "Running…", "Copying files (4.2 MB)…", "Running for Laptop…",
+/// "Waiting to start on Desktop…", "Finished with exit code 0 · asked by
+/// Laptop" and so on.
 pub(super) fn status(run: &CommandRun, on: Option<&str>) -> String {
     let asked = run.asked_by.as_deref();
     let ended = match &run.status {
         RunStatus::Running => {
             return match (on, asked) {
+                (Some(name), _)
+                    if let Some((done, total)) = run.sending
+                        && done < total =>
+                {
+                    format!(
+                        "Sending files to {name}: {} of {}…",
+                        crate::units::size(done),
+                        crate::units::size(total)
+                    )
+                }
                 (Some(name), _) if run.waiting => format!("Waiting to start on {name}…"),
                 (Some(name), _) => format!("Running on {name}…"),
+                // A run here whose files are being copied in. The count
+                // moves a file at a time, so none is shown before the first.
+                (None, _) if let Some((done, total)) = run.sending => match done {
+                    0 => format!("Copying files ({})…", crate::units::size(total)),
+                    _ => format!(
+                        "Copying files: {} of {}…",
+                        crate::units::size(done),
+                        crate::units::size(total)
+                    ),
+                },
                 (None, Some(name)) => format!("Running for {name}…"),
                 (None, None) => "Running…".into(),
             };
@@ -114,6 +135,7 @@ mod tests {
             status,
             asked_by: asked_by.map(str::to_string),
             waiting: false,
+            sending: None,
         }
     }
 
@@ -137,6 +159,27 @@ mod tests {
             status(&waiting, Some("Desktop")),
             "Waiting to start on Desktop…"
         );
+        let sending = CommandRun {
+            sending: Some((2_100_000, 4_200_000)),
+            ..waiting.clone()
+        };
+        assert_eq!(
+            status(&sending, Some("Desktop")),
+            "Sending files to Desktop: 2.1 MB of 4.2 MB…"
+        );
+        // All of them there, and an earlier run of it still under way.
+        let sent = CommandRun {
+            sending: Some((4_200_000, 4_200_000)),
+            ..waiting.clone()
+        };
+        assert_eq!(
+            status(&sent, Some("Desktop")),
+            "Waiting to start on Desktop…"
+        );
+        let mut copying = CommandRun::copying(4_200_000);
+        assert_eq!(status(&copying, None), "Copying files (4.2 MB)…");
+        copying.sending = Some((1_000_000, 4_200_000));
+        assert_eq!(status(&copying, None), "Copying files: 1.0 MB of 4.2 MB…");
         assert_eq!(
             status(&run(Exited(Some(2)), None), None),
             "Finished with exit code 2"

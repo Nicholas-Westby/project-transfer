@@ -7,6 +7,7 @@ use super::{Core, lock};
 use crate::model::{CommandId, InstanceId, ProjectId};
 use crate::net::{Connection, RunEvent};
 use crate::protocol::{Request, Response};
+use crate::run_files::Local;
 use anyhow::bail;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -32,7 +33,10 @@ pub struct RemoteAsk {
     pub peer: InstanceId,
     pub project: ProjectId,
     pub command: CommandId,
+    /// An input that takes files has "" here, and its files in `files`.
     pub inputs: Vec<(String, String)>,
+    /// Looked at, for the system that runs the command (`run_files::gather`).
+    pub files: Vec<Local>,
 }
 
 impl Core {
@@ -81,7 +85,7 @@ impl Core {
         tell: impl FnMut(RunEvent),
     ) -> anyhow::Result<Option<i32>> {
         let name = self.peer_name(ask.peer);
-        let run = conn.follow_run(ask.project, ask.command, &ask.inputs, tell);
+        let run = conn.follow_run(ask.project, ask.command, &ask.inputs, &ask.files, tell);
         tokio::select! {
             ended = run => ended,
             // Leaving the call hangs up, which stops the command there.

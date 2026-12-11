@@ -162,7 +162,13 @@ fn it_has_no_text_to_edit_share_run_or_send_out() {
         h.said(),
         "`Pull files` is built in and stays on this computer. Delete it to end the pulls."
     );
-    h.me.act(Action::RunCommand(h.project, c, None, Vec::new()));
+    h.me.act(Action::RunCommand(
+        h.project,
+        c,
+        None,
+        Vec::new(),
+        Vec::new(),
+    ));
     assert_eq!(
         h.said(),
         "`Pull files` runs nothing on this computer. The computers ticked for it use it to \

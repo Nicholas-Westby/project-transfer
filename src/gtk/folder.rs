@@ -1,7 +1,7 @@
-//! GTK's own folder chooser, for desktops whose portal shows none. rfd asks
-//! the desktop's portal for a file chooser, which GNOME and KDE bring and a
-//! plain Xfce doesn't. rfd then tries zenity, which such a desktop needn't
-//! have either, and nothing opens.
+//! GTK's own folder and file chooser, for desktops whose portal shows
+//! none. rfd asks the desktop's portal for a file chooser, which GNOME and
+//! KDE bring and a plain Xfce doesn't. rfd then tries zenity, which such a
+//! desktop needn't have either, and nothing opens.
 
 use super::Library;
 use std::ffi::{CStr, CString, OsStr, c_char, c_int, c_void};
@@ -33,6 +33,7 @@ type CallSync = unsafe extern "C" fn(
 const SESSION_BUS: c_int = 2;
 const NO_FLAGS: c_int = 0;
 // From GTK 3's.
+const OPEN: c_int = 0;
 const SELECT_FOLDER: c_int = 2;
 const RESPONSE_ACCEPT: c_int = -3;
 const RESPONSE_CANCEL: c_int = -6;
@@ -46,6 +47,24 @@ const PORTAL_TIMEOUT: c_int = 3000;
 /// folder chosen, or None when it was cancelled. None when a portal does,
 /// for rfd to ask, or when GTK can't show its chooser either.
 pub(crate) fn choose_without_portal(title: &str) -> Option<Option<PathBuf>> {
+    let gtk = without_portal()?;
+    let title = CString::new(title).unwrap_or_default();
+    // SAFETY: GTK started on this thread (`without_portal`).
+    let chosen = unsafe { gtk.choose(&title, SELECT_FOLDER, false) };
+    Some(chosen.into_iter().next())
+}
+
+/// The same for files, one or `many`: those chosen, none when it was
+/// cancelled.
+pub(crate) fn choose_files_without_portal(title: &str, many: bool) -> Option<Vec<PathBuf>> {
+    let gtk = without_portal()?;
+    let title = CString::new(title).unwrap_or_default();
+    // SAFETY: GTK started on this thread (`without_portal`).
+    Some(unsafe { gtk.choose(&title, OPEN, many) })
+}
+
+/// GTK, started on this thread, when no portal shows file choosers.
+fn without_portal() -> Option<&'static Gtk> {
     static GIO: OnceLock<Option<Gio>> = OnceLock::new();
     static GTK: OnceLock<Option<Gtk>> = OnceLock::new();
     static STARTED: OnceLock<bool> = OnceLock::new();
@@ -59,9 +78,14 @@ pub(crate) fn choose_without_portal(title: &str) -> Option<Option<PathBuf>> {
         tracing::warn!("no portal shows file choosers, and GTK can't reach the display");
         return None;
     }
-    let title = CString::new(title).unwrap_or_default();
-    // SAFETY: GTK started on this thread, as above.
-    Some(unsafe { gtk.choose(&title) })
+    Some(gtk)
+}
+
+/// GLib's singly linked list, which hands back the files chosen.
+#[repr(C)]
+struct List {
+    data: *mut c_void,
+    next: *mut List,
 }
 
 /// The functions that ask the portal, with the C signatures GIO and GLib
@@ -134,7 +158,9 @@ struct Gtk {
     chooser_new: unsafe extern "C" fn(*const c_char, Object, c_int, *const c_char, ...) -> Object,
     set_icon_name: unsafe extern "C" fn(Object, *const c_char),
     run: unsafe extern "C" fn(Object) -> c_int,
-    filename: unsafe extern "C" fn(Object) -> *mut c_char,
+    select_multiple: unsafe extern "C" fn(Object, c_int),
+    filenames: unsafe extern "C" fn(Object) -> *mut List,
+    free_list: unsafe extern "C" fn(*mut List),
     free: unsafe extern "C" fn(*mut c_void),
     destroy: unsafe extern "C" fn(Object),
     events_pending: unsafe extern "C" fn() -> c_int,
@@ -152,7 +178,9 @@ impl Gtk {
                 chooser_new: lib.function(c"gtk_file_chooser_dialog_new")?,
                 set_icon_name: lib.function(c"gtk_window_set_icon_name")?,
                 run: lib.function(c"gtk_dialog_run")?,
-                filename: lib.function(c"gtk_file_chooser_get_filename")?,
+                select_multiple: lib.function(c"gtk_file_chooser_set_select_multiple")?,
+                filenames: lib.function(c"gtk_file_chooser_get_filenames")?,
+                free_list: lib.function(c"g_slist_free")?,
                 free: lib.function(c"g_free")?,
                 destroy: lib.function(c"gtk_widget_destroy")?,
                 events_pending: lib.function(c"gtk_events_pending")?,
@@ -162,19 +190,20 @@ impl Gtk {
         }
     }
 
-    /// Shows the chooser until it's closed: the folder chosen, or None when
-    /// it was cancelled.
+    /// Shows the chooser for `action` until it's closed: what was chosen,
+    /// one or `many`, and nothing when it was cancelled.
     ///
     /// # Safety
     /// GTK must have started on this thread.
-    unsafe fn choose(&self, title: &CStr) -> Option<PathBuf> {
+    unsafe fn choose(&self, title: &CStr, action: c_int, many: bool) -> Vec<PathBuf> {
         // SAFETY: C strings that outlive each call, buttons given as label
-        // and response pairs ending in NULL, and widgets GTK made.
+        // and response pairs ending in NULL, widgets GTK made, and a list
+        // GTK hands over, whose names and links are each freed once.
         unsafe {
             let dialog = (self.chooser_new)(
                 title.as_ptr(),
                 null_mut(),
-                SELECT_FOLDER,
+                action,
                 c"Cancel".as_ptr(),
                 RESPONSE_CANCEL,
                 c"Choose".as_ptr(),
@@ -182,16 +211,23 @@ impl Gtk {
                 null::<c_char>(),
             );
             (self.set_icon_name)(dialog, c"project-transfer".as_ptr());
-            let mut chosen = None;
+            (self.select_multiple)(dialog, c_int::from(many));
+            let mut chosen = Vec::new();
             if (self.run)(dialog) == RESPONSE_ACCEPT {
-                // In the file system's own encoding, and NULL for a place
-                // that isn't a local folder.
-                let name = (self.filename)(dialog);
-                if !name.is_null() {
-                    let bytes = CStr::from_ptr(name).to_bytes();
-                    chosen = Some(PathBuf::from(OsStr::from_bytes(bytes)));
-                    (self.free)(name.cast());
+                // Each in the file system's own encoding; a place that
+                // isn't on a local disk has none.
+                let list = (self.filenames)(dialog);
+                let mut link = list;
+                while !link.is_null() {
+                    let name = (*link).data.cast::<c_char>();
+                    if !name.is_null() {
+                        let bytes = CStr::from_ptr(name).to_bytes();
+                        chosen.push(PathBuf::from(OsStr::from_bytes(bytes)));
+                        (self.free)(name.cast());
+                    }
+                    link = (*link).next;
                 }
+                (self.free_list)(list);
             }
             (self.destroy)(dialog);
             // Nothing else runs GTK's loop: let it finish with the window,

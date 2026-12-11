@@ -1,16 +1,11 @@
 //! Running a project's commands here and collecting their output for the UI.
 //! Output goes only to the UI, never to the log.
 
-use super::commands::live_command;
-use super::pull_files::{Not, not_for};
-use super::state::{CommandRun, OutputLine, RunStatus, StateHandle};
+use super::state::{OutputLine, RunStatus, StateHandle};
 use super::{Core, lock};
-use crate::command_inputs;
-use crate::commands::{self, CommandOutput, Running};
-use crate::input_types;
-use crate::model::{CommandId, InstanceId, ProjectId};
-use crate::transfer::projects::update_projects;
-use anyhow::{Context, bail};
+use crate::commands::{CommandOutput, Running};
+use crate::model::{CommandId, InstanceId};
+use crate::run_files::RunFolder;
 use std::collections::HashMap;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
@@ -21,6 +16,9 @@ use tokio_util::sync::CancellationToken;
 #[derive(Clone, Default)]
 pub(super) struct Runs {
     live: Arc<Mutex<HashMap<CommandId, Live>>>,
+    /// Runs here whose files are still being copied in, each with what
+    /// stops it: none of them has started yet.
+    copying: Arc<Mutex<HashMap<CommandId, Arc<CancellationToken>>>>,
     /// Held from finding a command free to listing its run, so that two
     /// requests for it never both start it.
     pub(super) starting: Arc<tokio::sync::Mutex<()>>,
@@ -32,6 +30,8 @@ struct Live {
     run: Arc<Running>,
     /// The paired computer it runs for, when it isn't this one's user.
     asker: Option<Asker>,
+    /// The files that came with the run, which go with it.
+    _files: Option<RunFolder>,
 }
 
 /// The paired computer a run is for.
@@ -44,21 +44,59 @@ pub(super) struct Asker {
 
 impl Runs {
     pub(super) fn running(&self, cmd: CommandId) -> bool {
-        lock(&self.live).contains_key(&cmd)
+        lock(&self.live).contains_key(&cmd) || lock(&self.copying).contains_key(&cmd)
     }
 
-    pub(super) fn add(&self, cmd: CommandId, run: Running, asker: Option<Asker>) -> Arc<Running> {
+    /// A run here starts copying its files in. It counts as running until
+    /// what this gives back is dropped or the run starts, and Stop cancels
+    /// its `stop`.
+    pub(super) fn copying(&self, cmd: CommandId) -> Copying {
+        let stop = Arc::new(CancellationToken::new());
+        lock(&self.copying).insert(cmd, stop.clone());
+        Copying {
+            runs: self.clone(),
+            cmd,
+            stop,
+        }
+    }
+
+    /// A run whose files were copied in starts. Stop finds it in `live`
+    /// before it leaves `copying`, and a Stop that came meanwhile stops it.
+    pub(super) fn add_copied(
+        &self,
+        cmd: CommandId,
+        run: Running,
+        files: RunFolder,
+        copying: Copying,
+    ) -> Arc<Running> {
+        let run = self.add(cmd, run, None, Some(files));
+        if copying.stop.is_cancelled() {
+            run.stop();
+        }
+        run
+    }
+
+    pub(super) fn add(
+        &self,
+        cmd: CommandId,
+        run: Running,
+        asker: Option<Asker>,
+        files: Option<RunFolder>,
+    ) -> Arc<Running> {
         let run = Arc::new(run);
         let live = Live {
             run: run.clone(),
             asker,
+            _files: files,
         };
         lock(&self.live).insert(cmd, live);
         run
     }
 
     fn remove(&self, cmd: CommandId) {
-        lock(&self.live).remove(&cmd);
+        // Its files go once the lock is let go: removing them takes a while.
+        let gone = lock(&self.live).remove(&cmd);
+        drop(gone);
         self.ended.notify_waiters();
     }
 
@@ -66,11 +104,18 @@ impl Runs {
         if let Some(l) = lock(&self.live).get(&cmd) {
             l.stop();
         }
+        if let Some(copying) = lock(&self.copying).get(&cmd) {
+            copying.cancel();
+        }
     }
 
     pub(super) fn stop_all(&self) {
-        for (_, l) in lock(&self.live).drain() {
+        let all: Vec<Live> = lock(&self.live).drain().map(|(_, l)| l).collect();
+        for l in all {
             l.stop();
+        }
+        for copying in lock(&self.copying).values() {
+            copying.cancel();
         }
     }
 
@@ -84,6 +129,31 @@ impl Runs {
     }
 }
 
+/// A run here while its files are copied in.
+pub(super) struct Copying {
+    runs: Runs,
+    cmd: CommandId,
+    pub(super) stop: Arc<CancellationToken>,
+}
+
+impl Drop for Copying {
+    fn drop(&mut self) {
+        // Its own entry only: another run of the command may have begun
+        // copying since this one started.
+        {
+            let mut copying = lock(&self.runs.copying);
+            if copying
+                .get(&self.cmd)
+                .is_some_and(|s| Arc::ptr_eq(s, &self.stop))
+            {
+                copying.remove(&self.cmd);
+            }
+        }
+        // A run that waits its turn looks again.
+        self.runs.ended.notify_waiters();
+    }
+}
+
 impl Live {
     fn stop(&self) {
         if let Some(asker) = &self.asker {
@@ -94,134 +164,6 @@ impl Live {
 }
 
 impl Core {
-    pub(super) async fn run_command(
-        &self,
-        id: ProjectId,
-        cmd: CommandId,
-        confirmed: Option<String>,
-        values: Vec<(String, String)>,
-    ) -> anyhow::Result<()> {
-        let _starting = self.runs.starting.clone().lock_owned().await;
-        if self.runs.running(cmd) {
-            bail!("That command is already running. Stop it first to run it again.");
-        }
-        let (command, cwd, project) = {
-            let all = self.shared.projects.read().await;
-            let p = all
-                .iter()
-                .find(|p| p.id == id)
-                .context("That project is no longer on this computer.")?;
-            let c = p
-                .commands
-                .iter()
-                .find(|c| c.id == cmd && !c.deleted)
-                .context("That command no longer exists.")?;
-            if let Some(why) = not_for(c, Not::Run) {
-                bail!(why);
-            }
-            let primary = p.folders.iter().find(|f| f.id == p.primary);
-            let Some(cwd) = primary.and_then(|f| f.local_path.clone()) else {
-                bail!(
-                    "Choose where the primary folder of `{}` is on this computer, then run \
-                     the command again.",
-                    p.name
-                );
-            };
-            (c.clone(), cwd, p.name.clone())
-        };
-        // A transfer can change the text between the dialog and this point.
-        match &confirmed {
-            Some(h) if *h != commands::command_hash(&command) => bail!(
-                "`{}` changed after you confirmed it, so it did not run. Run it again to check \
-                 the new text.",
-                command.label
-            ),
-            None if commands::must_confirm(&command) => bail!(
-                "`{}` is new or changed on this computer, so it did not run. Run it again to \
-                 check its text first.",
-                command.label
-            ),
-            _ => {}
-        }
-        // Read from the stored text, so a value can't be skipped by a sheet
-        // drawn from an older one.
-        let env = match command_inputs::values_for(&command.line, &values) {
-            Ok(env) => env,
-            Err(missing) => bail!(
-                "`{}` did not run: it needs a value for {}. Run it again and fill it in.",
-                command.label,
-                missing.label
-            ),
-        };
-        // Checked here whatever the sheet checked: this is what runs. The
-        // words name the input and its type, never the value.
-        let types = &command.input_types;
-        if let Some(why) = input_types::refusal(types, &command.line, &env, Some(&cwd)) {
-            bail!("`{}` did not run: {why}", command.label);
-        }
-        // In place before the first line of output can arrive.
-        self.ui.update(|s| {
-            s.command_runs.insert(cmd, CommandRun::started(None));
-        });
-        let (tx, rx) = std::sync::mpsc::channel();
-        let running = match commands::run(&command.line, &cwd, &env, tx) {
-            Ok(r) => r,
-            Err(e) => {
-                let why = format!("Could not run `{}`: {e:#}", command.label);
-                self.ui.update(|s| {
-                    if let Some(r) = s.command_runs.get_mut(&cmd) {
-                        r.status = RunStatus::Failed(why.clone());
-                    }
-                });
-                bail!(why);
-            }
-        };
-        self.runs.add(cmd, running, None);
-        let hash = commands::command_hash(&command);
-        let saved = update_projects(&self.shared, |all| {
-            let p = all
-                .iter_mut()
-                .find(|p| p.id == id)
-                .ok_or("The project was removed.")?;
-            live_command(p, cmd)?.last_run_hash = Some(hash);
-            Ok(())
-        })
-        .await;
-        if let Err(e) = saved {
-            self.ui.warn(format!(
-                "Could not record that `{}` ran ({e:#}); it asks for confirmation again next time.",
-                command.label
-            ));
-        }
-        self.sync_projects().await;
-        // Names only: the values can be anything, secrets included.
-        let asked: Vec<String> = command_inputs::inputs(&command.line)
-            .into_iter()
-            .map(|i| i.label)
-            .collect();
-        let with = match asked.is_empty() {
-            true => String::new(),
-            false => format!(" with what you entered for {}", asked.join(", ")),
-        };
-        self.ui
-            .info(format!("Running `{}` in `{project}`{with}.", command.label));
-        let label = command.label;
-        self.follow(
-            cmd,
-            rx,
-            |_| {},
-            move |ui, status| match status {
-                RunStatus::Exited(Some(code)) => {
-                    ui.info(format!("`{label}` finished with exit code {code}."))
-                }
-                RunStatus::Exited(None) => ui.info(format!("`{label}` was stopped.")),
-                RunStatus::Failed(e) => ui.error(format!("`{label}` failed: {e}")),
-                RunStatus::Running => {}
-            },
-        );
-        Ok(())
-    }
-
     /// Shows what a started command prints until it ends. `each` sees every
     /// event first, and `ended` says how it went.
     pub(super) fn follow(

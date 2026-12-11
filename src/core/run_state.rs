@@ -15,6 +15,9 @@ pub struct CommandRun {
     /// Asked of another computer that hasn't started it yet: an earlier
     /// run of the command may be under way there.
     pub waiting: bool,
+    /// The bytes of the files that go with it sent so far, of all of them,
+    /// while they are on their way.
+    pub sending: Option<(u64, u64)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -39,6 +42,15 @@ impl CommandRun {
             status: RunStatus::Running,
             asked_by,
             waiting: false,
+            sending: None,
+        }
+    }
+
+    /// A run here whose `total` bytes of files are being copied in.
+    pub fn copying(total: u64) -> CommandRun {
+        CommandRun {
+            sending: Some((0, total)),
+            ..CommandRun::started(None)
         }
     }
 
@@ -54,10 +66,11 @@ impl CommandRun {
     pub fn told(&mut self, event: RunEvent) {
         match event {
             RunEvent::Asked => {}
-            RunEvent::Started => self.waiting = false,
+            RunEvent::Sending { done, total } => self.sending = Some((done, total)),
+            RunEvent::Started => (self.waiting, self.sending) = (false, None),
             RunEvent::Printed(Printed { stderr, text, .. }) => {
                 // Only a command that started prints.
-                self.waiting = false;
+                (self.waiting, self.sending) = (false, None);
                 self.push(OutputLine { stderr, text });
             }
         }

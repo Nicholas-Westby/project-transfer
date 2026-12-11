@@ -137,8 +137,8 @@ impl Core {
             Action::CopySharedCommand(p, s) => self.copy_shared_command(p, s).await,
             Action::EditSharedCommand(s, text) => self.edit_shared_command(s, text).await,
             Action::DeleteSharedCommand(s) => self.delete_shared_command(s).await,
-            Action::RunCommand(p, c, confirmed, values) => {
-                self.run_command(p, c, confirmed, values).await
+            Action::RunCommand(p, c, confirmed, values, files) => {
+                self.run_command(p, c, confirmed, values, files).await
             }
             Action::StopCommand(c) => {
                 self.stop_command(c);
@@ -154,12 +154,17 @@ impl Core {
                 project,
                 command,
                 inputs,
-            } => self.run_remote(super::RemoteAsk {
-                peer,
-                project,
-                command,
-                inputs,
-            }),
+                files,
+            } => {
+                let files = self.files_to_send(peer, command, &files)?;
+                self.run_remote(super::RemoteAsk {
+                    peer,
+                    project,
+                    command,
+                    inputs,
+                    files,
+                })
+            }
             Action::StopRemote(peer, c) => {
                 self.stop_remote(peer, c);
                 Ok(())

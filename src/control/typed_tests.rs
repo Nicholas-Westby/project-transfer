@@ -107,7 +107,8 @@ fn values_that_fit_their_types_go_through_as_given() {
         &report().command,
         &given(json!({ "day": "2026-03-09", "ticket": "AB-1234", "notes": "" })),
     )
-    .unwrap();
+    .unwrap()
+    .values;
     assert_eq!(
         values,
         [
@@ -149,7 +150,8 @@ fn a_type_this_version_does_not_know_is_left_to_the_computer_that_runs_it() {
         "INPUT_PHASE",
         InputType::builtin("phase_of_the_moon"),
     )];
-    let values = inputs_for(&o.command, &given(json!({ "phase": "full" }))).unwrap();
+    let values = inputs_for(&o.command, &given(json!({ "phase": "full" })));
+    let values = values.unwrap().values;
     assert_eq!(values, [("INPUT_PHASE".to_string(), "full".to_string())]);
     let shown = listed(&o);
     assert_eq!(shown["inputs"][0]["type"], "phase_of_the_moon");

@@ -111,7 +111,8 @@ fn a_value_that_does_not_fit_keeps_the_sheet_open_and_says_why() {
             vec![
                 ("INPUT_COUNT".into(), "4".into()),
                 ("INPUT_NOTES".into(), String::new())
-            ]
+            ],
+            vec![],
         )]
     );
     assert_eq!(h.state().view.sheet, Sheet::None);
@@ -152,7 +153,7 @@ fn spaces_around_a_value_of_one_line_are_not_held_against_it() {
     click_last_button(&mut h, "Run Release");
     let sent = fake.actions();
     assert!(
-        matches!(&sent[..], [Action::RunCommand(_, id, _, values)]
+        matches!(&sent[..], [Action::RunCommand(_, id, _, values, _)]
             if *id == c.id && values[0].1 == "42" && values[1].1 == "  kept as typed"),
         "{sent:?}"
     );
@@ -179,6 +180,12 @@ fn true_or_false_is_chosen_not_typed() {
     let values = vec![("INPUT_DRY_RUN".to_string(), "false".to_string())];
     assert_eq!(
         fake.actions(),
-        vec![Action::RunCommand(p, c.id, Some(command_hash(&c)), values)]
+        vec![Action::RunCommand(
+            p,
+            c.id,
+            Some(command_hash(&c)),
+            values,
+            vec![]
+        )]
     );
 }

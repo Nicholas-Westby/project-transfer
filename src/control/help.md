@@ -2,7 +2,7 @@
 
 Project Transfer runs on this computer, where it is called "{computer}". Other computers paired with it can let this one run chosen commands on them, and copy a project's files from them. With this API a program on this computer lists those commands, runs one, and reads what it printed, or pulls the files.
 
-Only commands that the other computer's user set up for this computer can run. You can't send a command of your own or change one. You can give values for the inputs a command names.
+Only commands that the other computer's user set up for this computer can run. You can't send a command of your own or change one. You can give values for the inputs a command names, and files from this computer for an input that takes files.
 
 ## Connecting
 
@@ -63,6 +63,7 @@ The answer looks like this. Its values are examples: the commands, computers and
 - `command` is the text that runs on the other computer, in that project's primary folder there, with its user's login shell (PowerShell on Windows). Read it with `description` to see what the command does. You can't change it.
 - `inputs` are the values the command asks for. Each reaches it as an environment variable of that name.
 - Each input has a type, and the command runs only when every value fits its input's type. `type` is the type's id, `type_name` what the app calls it, `accepts` the rule in words, and `valid` and `invalid` are values that fit and values that don't. "Input types" below lists them all.
+- An input of type `file` or `files` takes files from this computer rather than text, and also has `max_files` and `max_bytes`, the most files and bytes a run takes. See "Send files with a run" below.
 - An entry with a `builtin` key is a command Project Transfer has built in, not one the other computer's user wrote. Its `command` is empty, and it runs nothing on the other computer. There is one, `Pull files`: see "Pull a project's files" below.
 - `unreachable` names paired computers that didn't answer just now. They may run commands for this computer too.
 
@@ -73,7 +74,7 @@ The answer looks like this. Its values are examples: the commands, computers and
     {"command": "API token", "inputs": {"INPUT_ENVIRONMENT": "staging"}}
 
 - `command`: the command's `id` or its `name`.
-- `inputs`: a string for each input the command lists, of at most 16 KiB. Leave it out when the command lists none. Each value has to fit its input's type, and is a JSON string whatever the type: send 42 as `"42"` and true as `"true"`.
+- `inputs`: a string for each input the command lists, of at most 16 KiB. Leave it out when the command lists none. Each value has to fit its input's type, and is a JSON string whatever the type: send 42 as `"42"` and true as `"true"`. For an input of type `file` or `files`, give the paths of files instead: see "Send files with a run" below.
 - `computer` and `project` (optional): a name or an id, for when two commands share a name.
 - `timeout_seconds` (optional): 1 to 3600. Left out, 120. It counts from when the request arrives.
 - By its `id`, or with `computer` given, a command from the list is asked of the computer that keeps it alone. By a name alone every paired computer is asked first, in case two of them use the name, and so is every one for a command this computer hasn't heard of. One that is switched off can take 5 seconds to give up on, after which it is left alone for a minute.
@@ -110,6 +111,30 @@ The answer comes once the command has ended. With example values:
 - 400: the request is wrong, such as a missing input or a value that doesn't fit its input's type. Nothing ran. For a value, the error names the input and says what it takes; it never repeats the value. When several values don't fit, it names the first of them. 401: no token, or not the current one; read the file again. 404: no such command. 409: the name fits several commands. 502: the other computer can't be reached, or refused.
 - The other computer holds every value to its input's type again when the run starts, with the types the command has by then. It refuses with a 502 and the reason, and nothing has run.
 - Other statuses mean the request never got that far: 403 (not sent to the address in the file, or sent by a web page), 405 (the wrong method), 408, 411, 413 and 431 (too slow, without a `Content-Length`, or too long), 503 (try again). The error says which.
+
+## Send files with a run
+
+An input of type `file` or `files` takes files from this computer. Give each file's full path here, and Project Transfer sends a copy of it with the run. Use it to hand the other computer what you made on this one, such as a pull request's description and its screenshots for a command that opens the pull request there.
+
+    {"command": "Open a pull request", "inputs": {"INPUT_TITLE": "Fix the login page", "INPUT_BODY": "/home/me/work/pr/description.md", "INPUT_SCREENSHOTS": ["/home/me/work/pr/login.png", "/home/me/work/pr/home.png"]}, "timeout_seconds": 600}
+
+Long bodies are easier to write to a file first, and send with `-d @` and its path:
+
+    printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/run" -d @/home/me/work/pr/run.json
+
+- For `file`, give one path, as a string. For `files`, give a list of paths, or `[]` for none. Either has to be there: an input that takes files is never left out.
+- A path is the full path of a file on this computer, from the top of the disk: not one relative to a folder, and not one that starts with `~`. A folder can't be sent: list the files in it one by one. A link is followed to the file it leads to.
+- On the other computer, the command gets a path in a folder of the run's own in the input's variable: the copy's path for `file`, and for `files` the path of a folder with the copies in it, under their own names and with nothing else. The folder is removed when the command ends, however it ends, and its path has spaces in it, so a command that uses it puts the variable in double quotes, and one that keeps the files copies them elsewhere, such as `cp -R "$INPUT_SCREENSHOTS"/. docs/screenshots/`.
+- Each copy keeps its file's name, which has to be one the other computer's system can hold, as `runs_on` names it. No name starts with a dash or a dot, as a hidden file's does, or has a slash or a control character in it, or is longer than 255 bytes, and on Windows none is one Windows keeps for a device, such as `con.txt`, ends with a dot or a space, or has `<>:"|?*` or a backslash in it. Two files of one input can't have the same name, and on macOS and Windows, which ignore case, `Login.png` and `login.png` are the same name. Give each path once.
+- A run takes at most 100 files, and 1000000000 bytes (1 GB) in all. The other computer keeps at most 4 GB of files for runs at once, and keeps 1 GB of its disk free. It says so when there isn't room, before anything is sent. It gives up on files that come slower than 100 KB a second.
+- This computer looks at every file before it asks for the run. When something is wrong with them, the answer is a 400 that names every problem it found, in `problems`, each with the `input` it is about, or `null` for one about the files as a whole, and nothing was sent or run. When more than 100 files are given, that is the only problem named. `error` names at most 10 problems, and says how many more there are:
+
+      {"error": "`Open a pull request` didn't run: the files given for it can't be sent. INPUT_BODY: There is no file at `/home/me/work/pr/description.md`.", "problems": [{"input": "INPUT_BODY", "problem": "There is no file at `/home/me/work/pr/description.md`."}]}
+
+- The other computer checks the names, the count and the sizes again, with everything else about the run, before a byte is sent. It also checks what only it can tell: on Windows, that each copy's path there comes to at most 259 characters, which many programs need. A refusal is a 502 with the reason.
+- The files travel before the command starts, and `timeout_seconds` counts that time too, so give big files more than the usual 120 seconds. When it runs out while they travel, the answer is a 504 that says how far they got, and nothing ran. Closing the connection stops them the same way, and the other computer removes what came.
+- Don't change a file while it is sent. One that changes on the way stops the run before the command starts: ask again.
+- The answer has `sent`: each file that went, by its `input`, with the `name` its copy has and its size in `bytes`, such as `[{"input": "INPUT_BODY", "name": "description.md", "bytes": 1240}]`.
 
 ## Pull a project's files
 

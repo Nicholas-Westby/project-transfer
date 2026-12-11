@@ -50,7 +50,7 @@ fn the_instructions_are_about_this_copy_of_the_app() {
 fn the_examples_take_the_address_and_the_token_from_the_file() {
     let text = text();
     let calls: Vec<&str> = text.lines().filter(|l| l.contains("curl -s")).collect();
-    assert_eq!(calls.len(), 3, "{calls:#?}");
+    assert_eq!(calls.len(), 4, "{calls:#?}");
     for call in calls {
         let call = call.trim_start();
         let piped = "printf 'Authorization: Bearer %s' \"$TOKEN\" | curl -s -H @- \"$URL/v1/";
@@ -77,6 +77,20 @@ fn the_limits_the_instructions_give_are_the_ones_in_force() {
     assert_eq!(LEFT_ALONE.as_secs(), 60, "the text says a minute");
     says(format!("was cut at {LISTED} entries"));
     says(format!("more than the usual {USUAL_SECONDS} seconds"));
+    use crate::run_files::{KEEP_FREE, MAX_BYTES, MAX_FILES, MAX_WAITING};
+    says(format!(
+        "at most {MAX_FILES} files, and {MAX_BYTES} bytes (1 GB) in all"
+    ));
+    assert_eq!(MAX_BYTES, 1_000_000_000, "the text says 1 GB");
+    says(format!(
+        "at most {} GB of files",
+        MAX_WAITING / 1_000_000_000
+    ));
+    says(format!(
+        "keeps {} GB of its disk free",
+        KEEP_FREE / 1_000_000_000
+    ));
+    says("longer than 255 bytes".into());
 }
 
 #[test]
@@ -172,7 +186,7 @@ pub(super) fn offer(label: &str, line: &str, builtin: Option<&str>) -> Offered {
 #[test]
 fn the_examples_are_json_a_program_could_send_and_get() {
     let blocks = examples();
-    assert_eq!(blocks.len(), 5, "{blocks:#?}");
+    assert_eq!(blocks.len(), 6, "{blocks:#?}");
     let cmd = offer("Token", "./scripts/token.sh \"$INPUT_ENVIRONMENT\"", None);
     let list = &blocks[0];
     assert_eq!(keys(list), ["commands", "unreachable"]);
@@ -186,4 +200,23 @@ fn the_examples_are_json_a_program_could_send_and_get() {
     let out = Collected::with_room(8);
     let answer = result(&cmd, &out, &Ended::TimedOut, Default::default());
     assert_eq!(keys(&blocks[2]), keys(&answer));
+}
+
+/// A run with files is sent as any run is, and a program that gave wrong
+/// ones hears of each in the shape the help shows.
+#[test]
+fn the_example_of_files_is_a_run_a_program_could_send() {
+    let blocks = examples();
+    let body = serde_json::to_vec(&blocks[3]).unwrap();
+    let run = RunBody::read(&body).unwrap_or_else(|e| panic!("{e:?}"));
+    let shots = &run.inputs["INPUT_SCREENSHOTS"];
+    assert!(
+        shots.as_array().is_some_and(|all| all.len() == 2),
+        "{shots}"
+    );
+    let text = text();
+    let refused = text.lines().find(|l| l.contains("\"problems\"")).unwrap();
+    let refused: Value = serde_json::from_str(refused.trim()).unwrap();
+    assert_eq!(keys(&refused), ["error", "problems"]);
+    assert_eq!(keys(&refused["problems"][0]), ["input", "problem"]);
 }

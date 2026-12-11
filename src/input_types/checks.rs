@@ -211,3 +211,13 @@ pub(super) fn json(v: &str) -> Result<(), String> {
 #[cfg(test)]
 #[path = "checks_tests.rs"]
 mod tests;
+
+/// A path from the top of a disk, as Unix or Windows writes one.
+pub(super) fn full_path(value: &str) -> Result<(), String> {
+    let b = value.as_bytes();
+    let drive = b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && b"/\\".contains(&b[2]);
+    match value.starts_with('/') || value.starts_with("\\\\") || drive {
+        true => Ok(()),
+        false => Err("It isn't a full path: give it from the top of the disk.".into()),
+    }
+}

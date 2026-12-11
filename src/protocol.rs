@@ -14,10 +14,14 @@ pub use framing::{TooLong, read_msg, read_msg_limited, write_msg};
 
 #[path = "protocol_kind.rs"]
 mod kind;
+#[path = "protocol_response.rs"]
+mod response;
 #[path = "protocol_types.rs"]
 mod types;
+pub use response::Response;
 pub use types::{
-    FolderScan, Parked, ProjectSummary, Reachable, RemoteCommand, RemoteFolder, RemoteProject,
+    FILES_END, FolderScan, Parked, ProjectSummary, Reachable, RemoteCommand, RemoteFolder,
+    RemoteProject, SentFile,
 };
 
 /// 5 added `Request::Park`. 4 added `Os::Linux`, which version 3 can't read
@@ -212,84 +216,19 @@ pub enum Request {
     /// then `RemoteExit`; or with `Refused` at any point. Hanging up stops
     /// the run. Only for a receiver whose `Status` lists remote
     /// commands: an older version can't read this.
+    ///
+    /// With `files`, the receiver first answers `TakeFiles`, and then the
+    /// bytes of each file follow, in order, and `FILES_END` once every file
+    /// is known to have ended where it was said to; or it answers `Refused`. An
+    /// input that takes files has "" in `inputs`, which the receiver
+    /// doesn't read: a version that doesn't know files gets past it to
+    /// say that it can't read the input's type.
     RunRemote {
         project: ProjectId,
         command: CommandId,
         inputs: Vec<(String, String)>,
-    },
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
-pub enum Response {
-    Hello {
-        id: InstanceId,
-        name: String,
-        version: u32,
-    },
-    /// The responder's nonce, in hex, sent as soon as the commitment arrives.
-    PairNonce {
-        nonce: String,
-    },
-    /// `granted` is what the responder allows the requester.
-    PairResult {
-        accepted: bool,
-        granted: Permissions,
-    },
-    Status {
-        allows: Permissions,
-        projects: Vec<ProjectSummary>,
-        /// The answering computer's other paired computers that it sees on
-        /// the network right now, and so can pass a connection along to.
-        #[serde(default)]
-        reachable: Vec<Reachable>,
-        /// The commands the answering computer runs for the asker. None
-        /// from a version that runs none for anyone, which must not be
-        /// sent `RunRemote`.
-        #[serde(default)]
-        remote_commands: Option<Vec<RemoteCommand>>,
-    },
-    ProjectInfo(Option<RemoteProject>),
-    Manifest(FolderScan),
-    Hashes(HashMap<String, String>),
-    /// How many files each folder `CountFiles` asked about holds, by path.
-    FileCounts(HashMap<String, u64>),
-    FileHeader {
-        size: u64,
-        mtime_ms: i64,
-        exec: bool,
-    },
-    /// The start of a file: `size` is the whole file's, and `len` bytes
-    /// from its start follow.
-    FilePart {
-        size: u64,
-        mtime_ms: i64,
-        len: u64,
-    },
-    /// The merged list, without `last_run_hash`.
-    Commands(Vec<Command>),
-    /// `Commands` with every shared command the answering computer has
-    /// after the merge, for an asker that sent its own.
-    CommandsWithShared {
-        commands: Vec<Command>,
-        shared: Vec<SharedCommand>,
-    },
-    /// The command `RunRemote` asked for started. Until then it may wait
-    /// for an earlier run of it to end.
-    RemoteStarted,
-    /// One line a command run by `RunRemote` printed, or a piece of one
-    /// too long to send whole. `open` when no line end followed the text.
-    RemoteLine {
-        stderr: bool,
-        text: String,
-        open: bool,
-    },
-    /// That command ended. None when something stopped it.
-    RemoteExit {
-        code: Option<i32>,
-    },
-    Ok,
-    Refused {
-        reason: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        files: Vec<SentFile>,
     },
 }
 

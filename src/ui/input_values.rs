@@ -3,20 +3,30 @@
 //! its box once the box is left, and under every box once Run was clicked;
 //! the sheet then stays open instead of running.
 
-use super::command_editor::named;
-use super::preview_view::small_ticks;
+use super::input_files::{self, files_box};
+use super::picker::FolderPicker;
 use super::theme::Palette;
-use super::widgets;
-use crate::command_inputs::{self, Input};
-use crate::input_types::{self, InputType, Kind, TEXT, TypedInput};
-use egui::{Align, Label, Response, RichText, Role, TextEdit, Ui, WidgetInfo};
+use super::value_box::{Shown, small, value_box};
+use crate::command_inputs;
+use crate::input_types::{self, InputType, TypedInput};
+use crate::model::Os;
+use crate::run_files::{self, FileInput, Problem};
+use egui::{Align, Ui};
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+/// The files chosen for each input that takes them, by variable.
+pub type Chosen = Vec<(String, Vec<PathBuf>)>;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Values {
     /// What has been typed, by variable.
     pub typed: BTreeMap<String, String>,
+    /// The files chosen for each input that takes files, by variable.
+    pub files: BTreeMap<String, Vec<PathBuf>>,
+    /// What looking at them found, kept until they change: not looked at
+    /// again for each frame.
+    looked: Option<Looked>,
     /// The first box has had the keyboard once, so typing can start at once.
     pub focused: bool,
     /// Run was clicked while a value didn't fit, so every such box says so.
@@ -32,32 +42,80 @@ pub enum Judge<'a> {
     /// This computer runs the command, in this folder once the project
     /// has one: what doesn't fit here does not run.
     Here(Option<&'a Path>),
-    /// Another computer runs it and has the last word, so what this one
-    /// can't judge is left to it.
-    There,
+    /// Another computer runs it, on this system, and has the last word, so
+    /// what this one can't judge is left to it.
+    There(Os),
 }
 
 impl Judge<'_> {
-    fn check(self, kind: &InputType, value: &str) -> Result<(), String> {
+    pub(super) fn check(self, kind: &InputType, value: &str) -> Result<(), String> {
         match self {
             Judge::Here(folder) => kind.check(value, folder),
-            Judge::There => kind.check_asking(value),
+            Judge::There(_) => kind.check_asking(value),
+        }
+    }
+
+    /// The system whose rules for names the files' copies keep.
+    fn os(self) -> Os {
+        match self {
+            Judge::Here(_) => Os::current(),
+            Judge::There(os) => os,
         }
     }
 }
 
-/// Under a box whose type this computer would have to judge and can't.
-const NOT_HERE: &str = "This version of Project Transfer can't tell what fits this, so the \
-    command can't run here. Update Project Transfer on this computer.";
+/// The files chosen as they were looked at.
+#[derive(Clone, Debug, PartialEq)]
+struct Looked {
+    files: BTreeMap<String, Vec<PathBuf>>,
+    os: Os,
+    problems: Vec<Problem>,
+    sizes: BTreeMap<PathBuf, u64>,
+}
 
 impl Values {
-    /// Whether nothing is typed, so a stray click may close the sheet.
+    /// Whether nothing is typed or chosen, so a stray click may close the
+    /// sheet.
     pub fn blank(&self) -> bool {
-        self.typed.values().all(|v| v.trim().is_empty())
+        self.typed.values().all(|v| v.trim().is_empty()) && self.files.values().all(Vec::is_empty)
     }
 
-    /// A box for each input of `line`.
-    pub fn boxes(&mut self, ui: &mut Ui, line: &str, types: &[TypedInput], judge: Judge) {
+    /// Looks at the files chosen, once for each choice.
+    fn look(&mut self, inputs: &[FileInput], os: Os) {
+        // Files for an input that no longer takes them, which no box would
+        // show, and none of which would go.
+        self.files
+            .retain(|var, _| inputs.iter().any(|i| i.var == *var));
+        let same = self.looked.as_ref();
+        if same.is_some_and(|l| l.files == self.files && l.os == os) {
+            return;
+        }
+        let chosen: Chosen = self.files.clone().into_iter().collect();
+        let problems = run_files::gather(inputs, &chosen, os)
+            .err()
+            .unwrap_or_default();
+        let all = self.files.values().flatten();
+        let sizes = all
+            .filter_map(|p| Some((p.clone(), std::fs::metadata(p).ok()?.len())))
+            .collect();
+        self.looked = Some(Looked {
+            files: self.files.clone(),
+            os,
+            problems,
+            sizes,
+        });
+    }
+
+    /// A box for each input of `line`; one that takes files has a button
+    /// that opens `picker`.
+    pub fn boxes(
+        &mut self,
+        ui: &mut Ui,
+        line: &str,
+        types: &[TypedInput],
+        judge: Judge,
+        picker: &dyn FolderPicker,
+    ) {
         // What no value gets past, said once above them all. Another
         // computer says so itself when it is the one that runs this.
         if let (Judge::Here(_), Some(why)) = (judge, input_types::unfit(types, line)) {
@@ -68,8 +126,27 @@ impl Values {
             }
         }
         let types = read(types);
+        let file_inputs = run_files::file_inputs(line, types);
+        self.look(&file_inputs, judge.os());
+        let looked = self.looked.clone().expect("just looked");
+        let sizes = |p: &Path| looked.sizes.get(p).copied();
         for (n, input) in command_inputs::inputs(line).iter().enumerate() {
             let kind = input_types::type_of(types, &input.var);
+            if let Some(takes) = kind.files() {
+                let problems = looked.problems.iter();
+                let shown = input_files::Shown {
+                    focus: n == 0 && !self.focused,
+                    tried: self.tried,
+                    jump: &mut self.jump,
+                    problems: problems
+                        .filter(|p| p.var.as_ref() == Some(&input.var))
+                        .collect(),
+                    sizes: &sizes,
+                };
+                let chosen = self.files.entry(input.var.clone()).or_default();
+                files_box(ui, input, takes, chosen, picker, shown);
+                continue;
+            }
             let value = self.typed.entry(input.var.clone()).or_default();
             let state = Shown {
                 focus: n == 0 && !self.focused,
@@ -78,17 +155,24 @@ impl Values {
             };
             value_box(ui, input, &kind, value, judge, state);
         }
+        let whole: Vec<&Problem> = looked.problems.iter().filter(|p| p.var.is_none()).collect();
+        if let Some(said) = input_files::whole(ui, &whole)
+            && std::mem::take(&mut self.jump)
+        {
+            said.scroll_to_me(Some(Align::Center));
+        }
         self.focused = true;
         self.jump = false;
     }
 
-    /// The values to run with, or nothing while one doesn't fit its type.
+    /// The values to run with, and the files chosen for the inputs that
+    /// take them; nothing while one doesn't fit.
     pub fn to_run(
         &mut self,
         line: &str,
         types: &[TypedInput],
         judge: Judge,
-    ) -> Option<Vec<(String, String)>> {
+    ) -> Option<(Vec<(String, String)>, Chosen)> {
         let values: Vec<(String, String)> = command_inputs::inputs(line)
             .into_iter()
             .map(|i| {
@@ -99,13 +183,22 @@ impl Values {
             .collect();
         let stopped = match judge {
             Judge::Here(folder) => input_types::refusal(types, line, &values, folder).is_some(),
-            Judge::There => input_types::asking_problem(types, line, &values).is_some(),
+            Judge::There(_) => input_types::asking_problem(types, line, &values).is_some(),
         };
-        if stopped {
+        // Looked at again: a file may have gone while the sheet was open.
+        let file_inputs = run_files::file_inputs(line, read(types));
+        self.looked = None;
+        self.look(&file_inputs, judge.os());
+        let unfit = self.looked.as_ref().is_some_and(|l| !l.problems.is_empty());
+        if stopped || unfit {
             (self.tried, self.jump) = (true, true);
             return None;
         }
-        Some(values)
+        let files = file_inputs.into_iter().map(|i| {
+            let chosen = self.files.get(&i.var).cloned().unwrap_or_default();
+            (i.var, chosen)
+        });
+        Some((values, files.collect()))
     }
 }
 
@@ -118,16 +211,8 @@ fn read(types: &[TypedInput]) -> &[TypedInput] {
     }
 }
 
-/// What a box shows besides its value this frame.
-struct Shown<'a> {
-    /// Give it the keyboard.
-    focus: bool,
-    tried: bool,
-    jump: &'a mut bool,
-}
-
 /// What is typed as the command gets it.
-fn as_sent<'a>(kind: &InputType, typed: &'a str) -> &'a str {
+pub(super) fn as_sent<'a>(kind: &InputType, typed: &'a str) -> &'a str {
     trimmed(typed, kind.several_lines())
 }
 
@@ -140,106 +225,21 @@ pub(super) fn trimmed(typed: &str, several_lines: bool) -> &str {
     }
 }
 
-/// One input's box with what it takes under it, or what is wrong with
-/// what it holds.
-fn value_box(
-    ui: &mut Ui,
-    input: &Input,
-    kind: &InputType,
-    value: &mut String,
-    judge: Judge,
-    shown: Shown,
-) {
-    ui.add_space(8.0);
-    widgets::muted(ui, &input.label);
-    // Named by its variable, not its place, so a notice appearing above
-    // it doesn't take away the keyboard mid-sentence.
-    let id = ("run input", &input.var);
-    let (r, leaving_says) = if kind.builtin_kind() == Some(Kind::Boolean) {
-        (true_or_false(ui, &input.label, value), false)
-    } else if kind.several_lines() {
-        // A few lines high, for text such as release notes.
-        let edit = TextEdit::multiline(value).id_salt(id).desired_rows(2);
-        let r = widgets::field(ui, edit.desired_width(f32::INFINITY));
-        named(&r, &input.label, value);
-        (r, true)
-    } else {
-        let edit = TextEdit::singleline(value).id_salt(id);
-        let r = widgets::field(ui, edit.desired_width(f32::INFINITY));
-        named(&r, &input.label, value);
-        (r, true)
-    };
-    if shown.focus {
-        r.request_focus();
-    }
-    if *kind == InputType::builtin(TEXT) {
-        return;
-    }
-    let pal = Palette::of(ui.ctx());
-    let sent = as_sent(kind, value);
-    // Not while it is being typed: half a date is not a mistake yet.
-    let left = leaving_says && !r.has_focus() && !sent.is_empty();
-    let wrong = match judge.check(kind, sent) {
-        Ok(()) => None,
-        // No value would fit, so there is no waiting for one.
-        Err(_) if !kind.judged_here() => Some(NOT_HERE.to_string()),
-        Err(_) if sent.is_empty() => shown.tried.then(|| kind.ask()),
-        Err(why) => (shown.tried || left).then(|| capitalized(&why)),
-    };
-    let about = kind.described();
-    match wrong {
-        Some(why) => {
-            let said = small(ui, &why, pal.removed);
-            if std::mem::take(shown.jump) {
-                said.scroll_to_me(Some(Align::Center));
-                r.request_focus();
-            }
-            // In full now: the line that stood here said only part of it.
-            if leaving_says && kind.judged_here() {
-                ui.add(Label::new(small_ticks(&about, pal.muted())).wrap());
-            }
-        }
-        // The two buttons already say all there is to choose from.
-        None if !leaving_says => {}
-        None => {
-            ui.add(Label::new(small_ticks(&kind.hint(), pal.muted())).wrap())
-                .on_hover_ui(|ui| {
-                    ui.set_max_width(360.0);
-                    ui.add(Label::new(small_ticks(&about, pal.ink)).wrap());
-                });
-        }
-    }
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-fn small(ui: &mut Ui, text: &str, color: egui::Color32) -> Response {
-    ui.add(Label::new(RichText::new(text).small().color(color)).wrap())
-}
-
-fn capitalized(s: &str) -> String {
-    let mut chars = s.chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().chain(chars).collect(),
-        None => String::new(),
+    #[test]
+    fn files_for_an_input_that_no_longer_takes_them_neither_block_nor_go() {
+        let mut values = Values::default();
+        let notes = PathBuf::from("/nowhere/notes.md");
+        values.files.insert("INPUT_NOTES".into(), vec![notes]);
+        values.typed.insert("INPUT_NOTES".into(), "ready".into());
+        // It takes text now: its command changed while the sheet was open.
+        let got = values.to_run("echo \"$INPUT_NOTES\"", &[], Judge::There(Os::Linux));
+        let (typed, files) = got.expect("nothing stands in its way");
+        assert_eq!(typed, [("INPUT_NOTES".to_string(), "ready".to_string())]);
+        assert!(files.is_empty());
+        assert!(values.files.is_empty());
     }
-}
-
-/// The two values a true-or-false input takes, to click rather than type.
-/// Neither is chosen at first: which one runs is for its user to say.
-fn true_or_false(ui: &mut Ui, label: &str, value: &mut String) -> Response {
-    ui.horizontal(|ui| {
-        let mut first = None;
-        for (word, shown) in [("true", "True"), ("false", "False")] {
-            let chosen = value.as_str() == word;
-            let r = ui.radio(chosen, shown);
-            if r.clicked() {
-                *value = word.to_string();
-            }
-            // Two inputs of this type would have two of each otherwise.
-            let name = format!("{label}: {word}");
-            r.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, chosen, &name));
-            first.get_or_insert(r);
-        }
-        first.expect("two were drawn")
-    })
-    .inner
 }

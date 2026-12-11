@@ -38,7 +38,7 @@ async fn told(answers: Vec<Response>) -> (anyhow::Result<Option<i32>>, Vec<RunEv
     let id = uuid::Uuid::from_u128(1);
     let mut events = Vec::new();
     let ended = studio(ours)
-        .follow_run(id, id, &[], |e| events.push(e))
+        .follow_run(id, id, &[], &[], |e| events.push(e))
         .await;
     (ended, events)
 }
@@ -154,7 +154,7 @@ async fn more_at_once_than_a_line_can_be_is_not_read() {
     let mut lines = 0;
     let mut conn = studio(ours);
     let printed = |e| lines += usize::from(matches!(e, RunEvent::Printed(_)));
-    let ended = conn.follow_run(id, id, &[], printed).await;
+    let ended = conn.follow_run(id, id, &[], &[], printed).await;
     let err = ended.unwrap_err();
     assert_eq!(
         err.to_string(),

@@ -47,6 +47,7 @@ fn run_token(fake: &FakeBackend, inputs: &[(&str, &str)]) -> Action {
             .iter()
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect(),
+        files: vec![],
     }
 }
 
@@ -176,6 +177,7 @@ fn the_selected_computers_remote_commands_open_from_the_top_of_the_window() {
             project: OPS,
             command: LOGS,
             inputs: vec![],
+            files: vec![],
         }]
     );
     // The list stays open, so what the command prints can be read there.

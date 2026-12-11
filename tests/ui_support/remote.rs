@@ -61,6 +61,7 @@ pub fn token_run(s: &mut UiState, lines: &[&str], status: RunStatus) {
         status,
         asked_by: None,
         waiting: false,
+        sending: None,
     };
     s.remote_runs.insert((DESKTOP, TOKEN), run);
 }

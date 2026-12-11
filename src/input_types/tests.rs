@@ -242,3 +242,13 @@ fn finds_the_type_of_an_input() {
     assert_eq!(of(&types, "INPUT_DAY"), Some(&InputType::builtin("date")));
     assert_eq!(of(&types, "INPUT_COUNT"), None);
 }
+
+#[test]
+fn only_the_file_types_take_files() {
+    assert_eq!(InputType::builtin("file").files(), Some(Files::One));
+    assert_eq!(InputType::builtin("files").files(), Some(Files::Any));
+    for b in BUILTINS.iter().filter(|b| !b.id.starts_with("file")) {
+        assert_eq!(InputType::builtin(b.id).files(), None, "{}", b.id);
+    }
+    assert_eq!(InputType::builtin("from a newer version").files(), None);
+}

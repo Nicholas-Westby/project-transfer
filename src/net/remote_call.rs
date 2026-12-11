@@ -1,14 +1,23 @@
-//! The asking side of `RunRemote` on the wire: sends the request, then
-//! reads what the command prints until it ends. The other computer is
-//! paired, which doesn't make it trusted with this computer's memory, so
-//! nothing it sends is kept beyond what a command's line can be.
+//! The asking side of `RunRemote` on the wire: sends the request and any
+//! files that go with it, then reads what the command prints until it
+//! ends. The other computer is paired, which doesn't make it trusted with
+//! this computer's memory, so nothing it sends is kept beyond what a
+//! command's line can be.
 
 use super::client::Connection;
 use super::fault::{lost, on_peer};
 use crate::commands::MAX_LINE;
 use crate::model::{CommandId, ProjectId};
-use crate::protocol::{Request, Response, TooLong, read_msg_limited};
-use anyhow::bail;
+use crate::protocol::{FILES_END, Request, Response, SentFile, TooLong, read_msg_limited};
+use crate::run_files::{self, Local};
+use anyhow::{anyhow, bail};
+use std::time::{Duration, Instant};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+/// How much of a file is read and sent at a time.
+const CHUNK: usize = 256 * 1024;
+/// How often sending files says how far it got.
+const TELL_EVERY: Duration = Duration::from_millis(100);
 
 /// The longest a line's text gets: a computer cuts lines at `MAX_LINE`
 /// bytes, and each byte that isn't text becomes a three-byte mark.
@@ -34,44 +43,56 @@ pub enum RunEvent {
     /// The other computer was reached and has the request. The command
     /// may still wait there for an earlier run of it to end.
     Asked,
+    /// The files that go with the run are on their way: `done` of `total`
+    /// bytes sent. Said last with all of them sent.
+    Sending {
+        done: u64,
+        total: u64,
+    },
     /// The command started.
     Started,
     Printed(Printed),
 }
 
 impl Connection {
-    /// Has the other computer run `command` and tells `tell` how the run
-    /// goes, each piece of what it prints included. The exit code at the
-    /// end is None when something stopped the command. Dropping this hangs
-    /// up, which stops the command there.
+    /// Has the other computer run `command` with copies of `files`, and
+    /// tells `tell` how the run goes, each piece of what it prints
+    /// included. The exit code at the end is None when something stopped
+    /// the command. Dropping this hangs up, which stops the command there.
     pub async fn follow_run(
         &mut self,
         project: ProjectId,
         command: CommandId,
         inputs: &[(String, String)],
+        files: &[Local],
         mut tell: impl FnMut(RunEvent),
     ) -> anyhow::Result<Option<i32>> {
+        let announced = files.iter().map(|f| SentFile {
+            var: f.var.clone(),
+            name: f.name.clone(),
+            size: f.size,
+        });
         let run = Request::RunRemote {
             project,
             command,
             inputs: inputs.to_vec(),
+            files: announced.collect(),
         };
         self.send(&run).await?;
         tell(RunEvent::Asked);
         let name = self.peer_name.clone();
+        if !files.is_empty() {
+            match self.run_answer().await? {
+                Response::TakeFiles => self.send_files(files, &mut tell).await?,
+                Response::Refused { reason } => bail!("{reason}"),
+                _ => bail!(
+                    "{name} answered the files for the run with something else. Update \
+                     Project Transfer on both computers."
+                ),
+            }
+        }
         loop {
-            let answer = match read_msg_limited(&mut self.stream, FRAME_ROOM).await {
-                Ok(answer) => answer,
-                Err(e) if e.is::<TooLong>() => {
-                    return Err(on_peer(format!(
-                        "{name} sent more at once than a line of output can be, so the run \
-                         was given up. Update Project Transfer on both computers, then try \
-                         again."
-                    )));
-                }
-                Err(e) => return Err(lost(e)),
-            };
-            match answer {
+            match self.run_answer().await? {
                 Response::RemoteStarted => tell(RunEvent::Started),
                 Response::RemoteLine {
                     stderr,
@@ -95,6 +116,75 @@ impl Connection {
     }
 }
 
+impl Connection {
+    /// The next message of a run, which is never longer than a line of
+    /// what the command prints.
+    async fn run_answer(&mut self) -> anyhow::Result<Response> {
+        match read_msg_limited(&mut self.stream, FRAME_ROOM).await {
+            Ok(answer) => Ok(answer),
+            Err(e) if e.is::<TooLong>() => Err(on_peer(format!(
+                "{} sent more at once than a line of output can be, so the run was given \
+                 up. Update Project Transfer on both computers, then try again.",
+                self.peer_name
+            ))),
+            Err(e) => Err(lost(e)),
+        }
+    }
+
+    /// The bytes of each file, in the order they were announced, and just
+    /// as many as were announced: a file that changed since is not sent in
+    /// full, and the run is given up.
+    async fn send_files(
+        &mut self,
+        files: &[Local],
+        tell: &mut impl FnMut(RunEvent),
+    ) -> anyhow::Result<()> {
+        let total = files.iter().map(|f| f.size).sum();
+        let mut done = 0;
+        tell(RunEvent::Sending { done, total });
+        let mut told = Instant::now();
+        let mut buf = vec![0u8; CHUNK];
+        for f in files {
+            let shown = f.path.display();
+            let unread = |e| anyhow!("`{shown}` can't be read: {e}. The command didn't run.");
+            let mut file = tokio::fs::File::open(&f.path).await.map_err(unread)?;
+            let before = file.metadata().await.map_err(unread)?;
+            let changed = || {
+                anyhow!(
+                    "`{shown}` changed while it was sent, so the command didn't run. Run it again."
+                )
+            };
+            let mut left = f.size;
+            while left > 0 {
+                let n = left.min(CHUNK as u64) as usize;
+                let got = file.read(&mut buf[..n]).await.map_err(unread)?;
+                if got == 0 {
+                    return Err(changed());
+                }
+                self.stream.write_all(&buf[..got]).await.map_err(lost)?;
+                (left, done) = (left - got as u64, done + got as u64);
+                if told.elapsed() >= TELL_EVERY {
+                    tell(RunEvent::Sending { done, total });
+                    told = Instant::now();
+                }
+            }
+            if file.read(&mut buf[..1]).await.map_err(unread)? > 0 {
+                return Err(changed());
+            }
+            let after = file.metadata().await.map_err(unread)?;
+            if !run_files::unchanged(&before, &after) {
+                return Err(changed());
+            }
+        }
+        // Not sent for a file that changed: then the other computer, which
+        // waits for it, hears only that this one hung up, and runs nothing.
+        self.stream.write_all(&[FILES_END]).await.map_err(lost)?;
+        self.stream.flush().await.map_err(lost)?;
+        tell(RunEvent::Sending { done, total });
+        Ok(())
+    }
+}
+
 /// Shortens `text` to at most `max` bytes, between two characters.
 fn cut(text: &mut String, max: usize) {
     if text.len() <= max {
@@ -110,3 +200,7 @@ fn cut(text: &mut String, max: usize) {
 #[cfg(test)]
 #[path = "remote_call_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "remote_files_tests.rs"]
+mod files_tests;

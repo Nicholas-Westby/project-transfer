@@ -36,6 +36,7 @@
 ::1
 ::ffff:192
 aB3xQ9zK
+abcdEFGH
 AbortHandle
 aBxQzK
 AccessKit
@@ -56,6 +57,7 @@ addItem
 addMethod
 AddSharedCommand
 AllowRemoteRuns
+AlreadyExists
 AnswerPair
 AnyCert
 AnyClass
@@ -224,6 +226,7 @@ FileDialog
 FileHeader
 FileId
 FileIdInfo
+FileInput
 FilePart
 FileSystem
 FileView
@@ -246,6 +249,7 @@ ForegroundColor
 FromIterator
 GardenPlanner-web
 Get-ChildItem
+GetDiskFreeSpaceExW
 GetExitCodeProcess
 GetFile
 GetFileInformationByHandleEx
@@ -254,6 +258,7 @@ GitHub
 GitHub's
 GitignoreBuilder
 GLib
+GLib's
 GroupKind
 GuiRounding
 GzDecoder
@@ -334,6 +339,7 @@ MainThreadMarker
 MakeDir
 makeKeyAndOrderFront
 MakeSymlink
+MaybeUninit
 mDNS
 MenuBar
 MenuButton
@@ -510,6 +516,9 @@ RootDir
 RunBody
 RunCommand
 RunEvent
+RunFiles
+RunFilesRequest
+RunFolder
 RunRemote
 RunStatus
 rustupInit
@@ -532,6 +541,7 @@ SeedableRng
 SeekFrom
 SelectPeer
 SendEverything
+SentFile
 SentOut
 SeqCst
 ServerCertVerified
@@ -594,6 +604,7 @@ SyncProject
 SyncSender
 SystemFontProvider
 SystemTime
+TakeFiles
 TargetPath
 TCFType
 TcpListener
@@ -668,6 +679,7 @@ WScript
 x0B
 x0C
 x2Qd
+xAAyy
 xAB-1234
 XGlobalHeader
 XHeader

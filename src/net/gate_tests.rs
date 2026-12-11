@@ -65,6 +65,7 @@ fn all_requests() -> Vec<(Request, Need)> {
                 project: u(),
                 command: u(),
                 inputs: vec![],
+                files: vec![],
             },
             Need::Paired,
         ),

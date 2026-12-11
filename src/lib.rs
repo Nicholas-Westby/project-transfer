@@ -26,6 +26,7 @@ pub mod nap;
 pub mod net;
 pub mod protocol;
 pub mod remote_commands;
+pub mod run_files;
 pub mod shared_commands;
 pub mod single_copy;
 pub mod store;
