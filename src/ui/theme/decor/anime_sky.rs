@@ -55,10 +55,36 @@ pub(super) fn sky(rect: Rect, p: &Palette, ppp: f32) -> Mesh {
         quad(&mut mesh, band(a, m), [top, top, mid, mid]);
         quad(&mut mesh, band(m, b), [mid, mid, foot, foot]);
     }
+    // The white cels only lighten the sky behind the dark lettering.
+    if r.width() >= 350.0 && r.height() >= 220.0 {
+        mesh.append(clouds(r, ppp));
+    }
     let line = Stroke::new(pixels::whole(LINE, ppp), p.ink);
     let edge = Shape::rect_stroke(r, CornerRadius::same(round), line, StrokeKind::Inside);
     mesh.append(tessellated([edge], ppp));
     mesh
+}
+
+/// Low, overlapping banks of cloud, flat on the underside.
+fn clouds(r: Rect, ppp: f32) -> Mesh {
+    let mut clouds = Vec::new();
+    for (base, scale) in [
+        (r.right_top() + vec2(-202.0, 85.0), 1.0),
+        (r.left_bottom() + vec2(12.0, -40.0), 0.7),
+    ] {
+        for (x, radius) in [(30.0, 22.0), (82.0, 46.0), (138.0, 30.0), (173.0, 12.0)] {
+            let tops = (0..=16)
+                .map(|i| {
+                    let angle = std::f32::consts::PI * (1.0 + i as f32 / 16.0);
+                    let offset = vec2(x, 0.0) + Vec2::angled(angle) * radius;
+                    base + offset * scale
+                })
+                .collect();
+            let color = Color32::WHITE.gamma_multiply(0.53);
+            clouds.push(Shape::convex_polygon(tops, color, Stroke::NONE));
+        }
+    }
+    tessellated(clouds, ppp)
 }
 
 /// A four-pointed star at `at`, `long` from its middle to its points: two

@@ -22,6 +22,7 @@ pub enum Look {
     Anime,
     Denim,
     Nature,
+    Bubbles,
 }
 
 impl Look {
@@ -64,6 +65,7 @@ impl Look {
             ThemeChoice::Anime => Look::Anime,
             ThemeChoice::Denim => Look::Denim,
             ThemeChoice::Nature => Look::Nature,
+            ThemeChoice::Bubbles => Look::Bubbles,
         })
     }
 

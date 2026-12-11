@@ -61,82 +61,91 @@ fn described(look: Look) -> String {
 }
 
 /// Each look's colours, as `described` gives them.
-const PINNED: [(Look, &str); 13] = [
+const PINNED: [(Look, &str); Look::ALL.len()] = [
     (
         Look::Dark,
-        "dark, ground 161A1F, surface 1F242B, ink E3E8EE, accent 6FA8E6, added 5FC48C, \
-         changed E3B256, removed F27C70",
+        "dark, ground 101621, surface 1A2332, ink F1F5FC, accent 8FBAFF, added 61DFAB, \
+         changed FFCB75, removed FF938F, control 263449, secondary B3C1D8, bar 202E45, \
+         strip 151E2D",
     ),
     (
         Look::Light,
-        "light, ground EEF1F4, surface FFFFFF, ink 1C232B, accent 2A63A0, added 1F7446, \
-         changed 8C5A0B, removed B23327",
+        "light, ground EDF2FA, surface FFFFFF, ink 182539, accent 2054B4, added 11724D, \
+         changed 864B05, removed B3283F, control F0F5FF, secondary 4D5F78, bar DEE9FB, \
+         strip E4ECF8, field F6F9FF",
     ),
     (
         Look::HighContrast,
-        "dark, ground 000000, surface 000000, ink FFFFFF, accent FFE600, added 7CFF7C, \
-         changed FFC400, removed FF9A8F, control 000000, secondary C8C8C8, \
+        "dark, ground 000000, surface 000000, ink FFFFFF, accent FFE600, added 74FFBE, \
+         changed FFBC64, removed FF9BAE, control 000000, secondary D6DCE8, \
          placeholder 9A9A9A, bar 000000, outline FFFFFF, border FFFFFF, sheet edge FFFFFF",
     ),
     (
         Look::FutureNeon,
-        "dark, ground 0A0A16, surface 13132A, ink F0EEFF, accent 2DE2FF, added 4DFFA6, \
-         changed FFD84D, removed FF6B8B, bar 15112E",
+        "dark, ground 09091D, surface 14112F, ink F5F2FF, accent 2DE2FF, added 57FFC5, \
+         changed FFDC75, removed FF91AC, control 272047, secondary C1B9EE, bar 191134",
     ),
     (
         Look::LegalPad,
-        "light, ground FBF3A0, surface FFF9C9, ink 14213D, accent 1B46A8, added 1B5E34, \
-         changed 7A4300, removed A3211B, bar F5EA8C, outline 2A3A66",
+        "light, ground FAECAF, surface FFFADE, ink 222D4A, accent 2148A2, added 23603D, \
+         changed 78420E, removed AA2637, control FFF5C9, bar F9E497, field FFFEED, \
+         outline 495677",
     ),
     (
         Look::Blueprint,
-        "dark, ground 103A6E, surface 16477F, ink F4F8FF, accent FFE066, added 9DF5BC, \
-         changed FFD08A, removed FFC6C6, secondary D2DCEA, bar 0B2E59",
+        "dark, ground 0B3057, surface 103F70, ink F6FCFF, accent FFE586, added 90F4DB, \
+         changed FFD2A3, removed FFB7C2, control 174773, secondary C1DEF6, bar 092645",
     ),
     (
         Look::GreenScreen,
-        "dark, ground 030B05, surface 07150B, ink 7CFF9B, accent FFC14D, added B6FF6A, \
-         changed FFD84D, removed FF8573, secondary 5FC77A, bar 0A1F10",
+        "dark, ground 020D0B, surface 061E15, ink 9AFFBC, accent FFCD71, added C0FF86, \
+         changed FFE578, removed FF9C88, control 103223, secondary 74DDA0, bar 092419",
     ),
     (
         Look::Chalkboard,
-        "dark, ground 25382C, surface 2C4234, ink F6F3E9, accent FFE27A, added B5EDAE, \
-         changed FFC896, removed FFB0B5, bar 5A3D26",
+        "dark, ground 132C29, surface 203E37, ink FAF8EC, accent FFE394, added A4EDC2, \
+         changed FFCE98, removed FFACB4, control 294B42, secondary C2D5C8, bar 19332F",
     ),
     (
         Look::Cartoon,
-        "light, ground FFF8EA, surface FFFDF6, ink 15151B, accent 2B2BB8, added 0E5A2B, \
-         changed 6B3A00, removed 9A1B1B, bar FFD21F, list 86D0FF, strip BDF3C6, \
-         field FFFFFF, selection FFD21F, outline 15151B, border 15151B, \
-         sheet edge 15151B, on fills 15151B, title band FFA8CC/15151B, \
-         heading band D9CCFF/15151B, main button FF8FBF/15151B, danger FF8A65/15151B, \
-         badge D9CCFF/15151B, tag 86E07A/15151B, shown row FFFFFF/15151B, \
-         ticked row FFD3E0/15151B, ticked box FFD21F/15151B",
+        "light, ground FFF4DE, surface FFFCF4, ink 191729, accent 3328AB, added 0E5A42, \
+         changed 763A0D, removed 991D41, control FFF7E4, bar FFD64D, list 98DAFF, \
+         strip AFF0D5, field FFFFFF, selection FFD64D, outline 191729, border 191729, \
+         sheet edge 191729, on fills 191729, title band FFB4D0/191729, \
+         heading band D9CCFF/191729, main button FF93B5/191729, danger FF8A65/191729, \
+         badge D9CCFF/191729, tag 86E07A/191729, shown row FFFFFF/191729, \
+         ticked row FFD3E0/191729, ticked box FFD64D/191729",
     ),
     (
         Look::Whiteboard,
-        "light, ground EBEDF0, surface FFFFFF, ink 23262B, accent 1E50C0, added 17692D, \
-         changed A04A00, removed B0261C, bar E2E5E9, list FFFFFF, strip E2E5E9, \
-         field FFFFFF",
+        "light, ground D6DFEA, surface FFFFFF, ink 18273B, accent 154AAC, added 0A603C, \
+         changed 8C4000, removed AE2539, control EFF6FC, bar E1E8F0, list FFFFFF, \
+         strip E1E8F0, field FFFFFF",
     ),
     (
         Look::Anime,
-        "light, ground EFE9FF, surface FFFFFF, ink 1E1B3A, accent B8235A, added 00695C, \
-         changed 934200, removed A31515, bar CFE4FF, list FFF0F6, strip ECE6FF, \
-         sheet edge 1E1B3A, title band FFD9EA/1E1B3A",
+        "light, ground E8E4FF, surface FFFCFF, ink 241C46, accent A61858, added 005F59, \
+         changed 883C07, removed 9C162D, control F6EEFF, bar C6E5FF, list FFEAF4, \
+         strip E6DFFF, field FFFAFF, sheet edge 241C46, title band FFD3E8/241C46",
     ),
     (
         Look::Denim,
-        "dark, ground 1A2742, surface 233759, ink F1EEE6, accent 9CC8FF, added 8EE3A6, \
-         changed F2B84B, removed FF9C8F, bar 152038, list 1D2D4C, strip 152038, \
-         title band 4A3020/F1EEE6, main button F0B04A/1A2540",
+        "dark, ground 101E34, surface 213858, ink FFF8E9, accent ACD6FF, added 9FE4C6, \
+         changed FFCE81, removed FFACA0, control 2E4666, secondary C1D0E1, bar 152740, \
+         list 192C49, strip 152740, title band 583320/FFF8E9, main button FDC16B/282038",
     ),
     (
         Look::Nature,
-        "light, ground E6EEDD, surface FAF8EF, ink 1F2A1B, accent 1F5C99, added 285E1D, \
-         changed 7F4C00, removed A12A2A, secondary 525A4D, bar F2E6CC, list DFE9D3, \
-         strip F2E6CC, title band F0E4C8/1F2A1B, main button 2E6B34/F7F4E8, \
-         danger A12A2A/F7F4E8, ticked box 2E6B34/F7F4E8",
+        "light, ground E3EEDC, surface FCFBF2, ink 142F27, accent 105C73, added 225C32, \
+         changed 79420B, removed 9D2E31, control EFF4DF, secondary 405A4F, bar F6EBD2, \
+         list DFECD6, strip F6EBD2, field F3F6E7, title band F6E8CB/142F27, \
+         main button 216246/F7F4E8, danger 9D2E31/F7F4E8, ticked box 216246/F7F4E8",
+    ),
+    (
+        Look::Bubbles,
+        "dark, ground 090F27, surface 101B36, ink F2FAFF, accent 82E9FF, added 88F5CE, \
+         changed FFDA96, removed FFADCA, control 22365B, secondary BED4F5, bar 132142, \
+         strip 101833, main button 8FE8F4/09233D, shown row 323365/F6F3FF",
     ),
 ];
 

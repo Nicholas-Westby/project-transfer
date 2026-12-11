@@ -106,25 +106,20 @@ fn preview(painter: &Painter, card: Rect, look: Look) {
     let p = Palette::look(look);
     painter.rect_filled(card, CornerRadius::same(8), p.ground);
     decor::card(painter, card, look);
-    let chip = Rect::from_min_size(card.min + vec2(9.0, 9.0), vec2(card.width() * 0.5, 28.0));
+    let chip = Rect::from_min_size(card.min + vec2(9.0, 9.0), vec2(39.0, 28.0));
     painter.rect_filled(chip, CornerRadius::same(5), p.surface);
     // A surface the same as the ground still shows as one.
     let edge = Stroke::new(pixels::whole(1.0, painter.pixels_per_point()), p.outline);
     painter.rect_stroke(chip, CornerRadius::same(5), edge, StrokeKind::Inside);
     let font = FontId::new(17.0, semibold());
-    painter.text(
-        chip.left_center() + vec2(8.0, 0.0),
-        Align2::LEFT_CENTER,
-        "Aa",
-        font,
-        p.ink,
-    );
+    painter.text(chip.center(), Align2::CENTER_CENTER, "Aa", font, p.ink);
     for (i, c) in [p.route, p.added, p.changed, p.removed]
         .into_iter()
         .enumerate()
     {
-        let at = pos2(card.left() + 14.0 + 13.0 * i as f32, card.bottom() - 13.0);
-        painter.circle_filled(at, 4.5, c);
+        let at = pos2(card.left() + 9.0 + 14.0 * i as f32, card.bottom() - 17.0);
+        let swatch = Rect::from_min_size(at, vec2(11.0, 8.0));
+        painter.rect_filled(swatch, 2, c);
     }
 }
 

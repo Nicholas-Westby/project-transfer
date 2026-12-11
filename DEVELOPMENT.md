@@ -84,9 +84,9 @@ PC" or "this computer" instead of "this Mac".
 of the UI tests to PNG files in that folder, and `UI_SHOTS_ONLY=<start>`
 keeps those whose names start so. The `t-` ones show each theme on the main
 window, a transfer preview, Settings and a sheet
-(`t-<theme>-<screen>-<density>`), and the themes that draw at more
-densities and text sizes as well. How long a frame takes in each theme
-against Dark is timed outside the suite, in release:
+at 1x and 2x (`t-<theme>-<screen>-<density>`). The illustrated themes
+also have captures at other densities and text sizes. Compare each theme's
+frame time with Dark in a separate release run using
 `cargo test --release --test ui_frame_time -- --ignored --nocapture`. A
 theme whose frames take more than half as long again as Dark's fails it.
 

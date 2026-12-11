@@ -31,6 +31,11 @@ pub fn semibold() -> FontFamily {
     FontFamily::Name("semibold".into())
 }
 
+/// Use the same weight to measure a transfer action and draw it.
+pub fn action_font() -> egui::FontId {
+    egui::FontId::new(14.0, semibold())
+}
+
 pub fn title_style() -> TextStyle {
     TextStyle::Name("title".into())
 }

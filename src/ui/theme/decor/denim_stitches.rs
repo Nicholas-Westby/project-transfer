@@ -43,7 +43,9 @@ pub(super) fn stitch(ppp: f32) -> ColorImage {
     let mut image = ColorImage::filled([period, thick + 2], Color32::TRANSPARENT);
     for i in 0..dash.clamp(1, period - 1) {
         for t in 1..=thick {
-            image[(i, t)] = GOLD;
+            // The twisted thread catches light on one edge.
+            let light = (thick - t) as f32 / thick as f32;
+            image[(i, t)] = crate::ui::theme::mix(GOLD, Color32::WHITE, 0.56 * light);
         }
     }
     image

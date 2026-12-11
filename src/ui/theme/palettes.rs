@@ -74,45 +74,66 @@ pub(super) fn base(
 
 pub(super) fn given(look: Look) -> Base {
     match look {
-        Look::Dark => base(
-            true, 0x161A1F, 0x1F242B, 0xE3E8EE, 0x6FA8E6, 0x5FC48C, 0xE3B256, 0xF27C70,
+        Look::Dark => with(
+            base(
+                true, 0x101621, 0x1A2332, 0xF1F5FC, 0x8FBAFF, 0x61DFAB, 0xFFCB75, 0xFF938F,
+            ),
+            Given {
+                bar: Some(hex(0x202E45)),
+                strip: Some(hex(0x151E2D)),
+                control: Some(hex(0x263449)),
+                muted: Some(hex(0xB3C1D8)),
+                ..Given::default()
+            },
         ),
-        Look::Light => base(
-            false, 0xEEF1F4, 0xFFFFFF, 0x1C232B, 0x2A63A0, 0x1F7446, 0x8C5A0B, 0xB23327,
+        Look::Light => with(
+            base(
+                false, 0xEDF2FA, 0xFFFFFF, 0x182539, 0x2054B4, 0x11724D, 0x864B05, 0xB3283F,
+            ),
+            Given {
+                bar: Some(hex(0xDEE9FB)),
+                strip: Some(hex(0xE4ECF8)),
+                field: Some(hex(0xF6F9FF)),
+                control: Some(hex(0xF0F5FF)),
+                muted: Some(hex(0x4D5F78)),
+                ..Given::default()
+            },
         ),
         Look::HighContrast => high_contrast(),
         Look::FutureNeon => with(
             base(
-                true, 0x0A0A16, 0x13132A, 0xF0EEFF, 0x2DE2FF, 0x4DFFA6, 0xFFD84D, 0xFF6B8B,
+                true, 0x09091D, 0x14112F, 0xF5F2FF, 0x2DE2FF, 0x57FFC5, 0xFFDC75, 0xFF91AC,
             ),
             // Deep violet under the line of light along the bar's foot.
             Given {
-                bar: Some(hex(0x15112E)),
+                bar: Some(hex(0x191134)),
+                control: Some(hex(0x272047)),
+                muted: Some(hex(0xC1B9EE)),
                 ..Given::default()
             },
         ),
         Look::LegalPad => with(
             base(
-                false, 0xFBF3A0, 0xFFF9C9, 0x14213D, 0x1B46A8, 0x1B5E34, 0x7A4300, 0xA3211B,
+                false, 0xFAECAF, 0xFFFADE, 0x222D4A, 0x2148A2, 0x23603D, 0x78420E, 0xAA2637,
             ),
             // A deeper yellow where the pad is bound, and controls outlined
             // in blue-black ink, darker than an outline needs to be.
             Given {
-                bar: Some(hex(0xF5EA8C)),
-                outline: Some(hex(0x2A3A66)),
+                bar: Some(hex(0xF9E497)),
+                control: Some(hex(0xFFF5C9)),
+                field: Some(hex(0xFFFEED)),
+                outline: Some(hex(0x495677)),
                 ..Given::default()
             },
         ),
-        // Removed is lighter than FFB3B3 and secondary text set lighter
-        // than worked out, so they keep 4.5:1 over the grid where it is
-        // strong enough to see on the lighter blue of the project view.
         Look::Blueprint => with(
             base(
-                true, 0x103A6E, 0x16477F, 0xF4F8FF, 0xFFE066, 0x9DF5BC, 0xFFD08A, 0xFFC6C6,
+                true, 0x0B3057, 0x103F70, 0xF6FCFF, 0xFFE586, 0x90F4DB, 0xFFD2A3, 0xFFB7C2,
             ),
             Given {
-                bar: Some(hex(0x0B2E59)),
-                muted: Some(hex(0xD2DCEA)),
+                bar: Some(hex(0x092645)),
+                muted: Some(hex(0xC1DEF6)),
+                control: Some(hex(0x174773)),
                 ..Given::default()
             },
         ),
@@ -121,22 +142,23 @@ pub(super) fn given(look: Look) -> Base {
         // as it is for the glows over the session bar.
         Look::GreenScreen => with(
             base(
-                true, 0x030B05, 0x07150B, 0x7CFF9B, 0xFFC14D, 0xB6FF6A, 0xFFD84D, 0xFF8573,
+                true, 0x020D0B, 0x061E15, 0x9AFFBC, 0xFFCD71, 0xC0FF86, 0xFFE578, 0xFF9C88,
             ),
             Given {
-                bar: Some(hex(0x0A1F10)),
-                muted: Some(hex(0x5FC77A)),
+                bar: Some(hex(0x092419)),
+                muted: Some(hex(0x74DDA0)),
+                control: Some(hex(0x103223)),
                 ..Given::default()
             },
         ),
         Look::Chalkboard => with(
             base(
-                true, 0x25382C, 0x2C4234, 0xF6F3E9, 0xFFE27A, 0xB5EDAE, 0xFFC896, 0xFFB0B5,
+                true, 0x132C29, 0x203E37, 0xFAF8EC, 0xFFE394, 0xA4EDC2, 0xFFCE98, 0xFFACB4,
             ),
-            // The board's wooden frame along the top, as its ledge along
-            // the foot.
             Given {
-                bar: Some(hex(0x5A3D26)),
+                bar: Some(hex(0x19332F)),
+                control: Some(hex(0x294B42)),
+                muted: Some(hex(0xC2D5C8)),
                 ..Given::default()
             },
         ),
@@ -145,6 +167,7 @@ pub(super) fn given(look: Look) -> Base {
         Look::Anime => more::anime(),
         Look::Denim => more::denim(),
         Look::Nature => more::nature(),
+        Look::Bubbles => more::bubbles(),
     }
 }
 
@@ -155,7 +178,7 @@ pub(super) fn with(b: Base, given: Given) -> Base {
 /// Flat bright fills, one to each part of the window, in heavy black
 /// outlines, and the ink on every one of them, buttons' too.
 fn cartoon() -> Base {
-    let ink = hex(0x15151B);
+    let ink = hex(0x191729);
     let on = |fill: u32| {
         Some(Paint {
             fill: hex(fill),
@@ -164,24 +187,24 @@ fn cartoon() -> Base {
     };
     with(
         base(
-            false, 0xFFF8EA, 0xFFFDF6, 0x15151B, 0x2B2BB8, 0x0E5A2B, 0x6B3A00, 0x9A1B1B,
+            false, 0xFFF4DE, 0xFFFCF4, 0x191729, 0x3328AB, 0x0E5A42, 0x763A0D, 0x991D41,
         ),
         Given {
-            bar: Some(hex(0xFFD21F)),
-            list: Some(hex(0x86D0FF)),
-            strip: Some(hex(0xBDF3C6)),
+            bar: Some(hex(0xFFD64D)),
+            list: Some(hex(0x98DAFF)),
+            strip: Some(hex(0xAFF0D5)),
+            control: Some(hex(0xFFF7E4)),
             field: Some(Color32::WHITE),
-            // Lighter than FF9EC4, where added and removed fell under 4.5:1.
-            band: on(0xFFA8CC),
+            band: on(0xFFB4D0),
             header: on(0xD9CCFF),
-            primary: on(0xFF8FBF),
+            primary: on(0xFF93B5),
             danger: on(0xFF8A65),
             badge: on(0xD9CCFF),
             tag: on(0x86E07A),
             shown: on(0xFFFFFF),
             row: on(0xFFD3E0),
-            tick: on(0xFFD21F),
-            selection: Some(hex(0xFFD21F)),
+            tick: on(0xFFD64D),
+            selection: Some(hex(0xFFD64D)),
             outline: Some(ink),
             border: Some(ink),
             sheet_edge: Some(ink),
@@ -199,7 +222,7 @@ fn high_contrast() -> Base {
     Base {
         given: Given {
             control: Some(Color32::BLACK),
-            muted: Some(hex(0xC8C8C8)),
+            muted: Some(hex(0xD6DCE8)),
             faint: Some(hex(0x9A9A9A)),
             bar: Some(Color32::BLACK),
             outline: white,
@@ -208,7 +231,7 @@ fn high_contrast() -> Base {
             ..Given::default()
         },
         ..base(
-            true, 0x000000, 0x000000, 0xFFFFFF, 0xFFE600, 0x7CFF7C, 0xFFC400, 0xFF9A8F,
+            true, 0x000000, 0x000000, 0xFFFFFF, 0xFFE600, 0x74FFBE, 0xFFBC64, 0xFF9BAE,
         )
     }
 }

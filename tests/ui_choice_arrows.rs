@@ -10,7 +10,7 @@ use egui::{Key, Rect};
 use egui_kittest::Harness;
 use egui_kittest::Node;
 use egui_kittest::kittest::{NodeT, Queryable};
-use project_transfer::model::{Os, SharedCommand};
+use project_transfer::model::{Os, SharedCommand, ThemeChoice};
 use project_transfer::ui::App;
 use std::sync::Arc;
 use ui_support::a11y::{focused, inside, name, nodes, takes_focus};
@@ -142,7 +142,7 @@ fn the_arrows_stay_among_the_theme_cards() {
     let mut h = app(FakeBackend::seeded());
     click(&mut h, "Settings");
     let cards = all(&h, |n| radios(n) && inside(n, Role::RadioGroup));
-    assert_eq!(cards.len(), 14);
+    assert_eq!(cards.len(), ThemeChoice::ALL.len());
     // Up from the first row and Down from the last left the grid.
     keeps(&mut h, "theme cards", &cards);
 }

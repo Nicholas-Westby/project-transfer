@@ -94,14 +94,16 @@ builds with the newest. A copy you run from the source folder with
   for every name, or resizable. A resizable list's right edge can be
   dragged, or reached with Tab and moved with the arrow keys, and a
   double-click or Enter on it fits the names.
-- Settings picks the theme from cards that each show one: Dark (the
-  default), Light, Match system (light or dark as the computer is), High
-  contrast, and ten that draw as well: Future neon, Legal pad, Blueprint,
-  Green screen, Chalkboard, Cartoon, Whiteboard, Anime, Denim and Nature.
-  All of them are held to the same contrast checks, what they draw
-  included: text stands out 4.5:1 from whatever lies behind it, and
-  outlines, focus rings and marks 3:1. None tells anything by colour
-  alone, and nothing in any of them moves.
+- Choose a theme from the previews in Settings. Dark is the default.
+  Light and High contrast keep things simple too. Match system follows
+  the computer between Dark and Light. The illustrated themes are Future
+  neon, Legal pad, Blueprint, Green screen, Chalkboard, Cartoon, Whiteboard,
+  Anime, Denim, Nature and Bubbles. Bubbles, Denim and Future neon use
+  still highlights and shadows to give buttons depth. The app keeps the
+  drawings to reuse across frames. Nothing in a theme moves on its own.
+  Text stands out at least 4.5:1 against its background, including the
+  artwork. Outlines, focus rings and marks meet 3:1, and no state relies
+  on colour alone.
 - To push, pull or sync several projects at once, such as back onto a
   computer you set up again, click **Select** above the project list and
   tick them, or Ctrl-click (Cmd-click on a Mac) or Shift-click them. One

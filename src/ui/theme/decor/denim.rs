@@ -35,19 +35,19 @@ pub const TITLE_ROOM: f32 = 6.0;
 const LOOK: Look = Look::Denim;
 /// The twill's light ribs, and how strong they and its dark ones are.
 const THREAD: Color32 = Color32::from_rgb(0x9D, 0xB8, 0xE6);
-const LIGHT: f32 = 0.12;
-const SHADOW: f32 = 0.16;
+const LIGHT: f32 = 0.075;
+const SHADOW: f32 = 0.12;
 /// How far apart the twill's ribs are, in points.
 const RIB: f32 = 3.0;
 /// A tile of twill is this many ribs across, so the ribs vary.
 const RIBS: usize = 12;
-const GOLD: Color32 = Color32::from_rgb(0xE0, 0xA0, 0x3C);
+const GOLD: Color32 = Color32::from_rgb(0xE6, 0xA0, 0x55);
 /// A stitch: its dash and the gap after it, and the thread's thickness.
 const DASH: f32 = 5.0;
 const GAP: f32 = 3.0;
 const THICK: f32 = 1.5;
 /// How far in from an edge each row of stitches runs.
-const ROWS: [f32; 2] = [5.0, 8.0];
+const ROWS: [f32; 2] = [4.0, 9.0];
 const COPPER: Color32 = Color32::from_rgb(0xB8, 0x73, 0x33);
 const COPPER_LIGHT: Color32 = Color32::from_rgb(0xEA, 0xB4, 0x7C);
 const LEATHER_EDGE: Color32 = Color32::from_rgb(0x2E, 0x1D, 0x12);
@@ -199,11 +199,12 @@ fn rivets(size: Vec2, all: bool, ppp: f32) -> Mesh {
     for c in at {
         shapes.push(Shape::circle_filled(
             c + vec2(0.6, 0.9),
-            3.8,
-            faded(Color32::BLACK, 0.35),
+            5.3,
+            faded(Color32::BLACK, 0.56),
         ));
-        shapes.push(Shape::circle_filled(c, 3.5, COPPER));
-        shapes.push(Shape::circle_filled(c - vec2(0.9, 0.9), 1.5, COPPER_LIGHT));
+        shapes.push(Shape::circle_filled(c, 4.8, LEATHER_EDGE));
+        shapes.push(Shape::circle_filled(c, 4.0, COPPER));
+        shapes.push(Shape::circle_filled(c - vec2(1.0, 1.2), 2.0, COPPER_LIGHT));
     }
     tessellated(shapes, ppp)
 }

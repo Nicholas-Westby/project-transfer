@@ -34,6 +34,7 @@ fn view(copies: Copies, shown: Option<Shown>) -> FileView {
 /// The viewer over a push to Desk, and whether it asked to close.
 fn harness(v: FileView) -> Harness<'static, bool> {
     Harness::builder()
+        .with_context_setup(crate::ui::theme::install)
         .with_size(egui::vec2(1200.0, 800.0))
         .build_ui_state(
             move |ui, closed: &mut bool| {
@@ -172,6 +173,7 @@ fn each_opening_starts_at_the_top() {
         Some(Shown::build(fetched(text.as_bytes()), None)),
     );
     let mut h = Harness::builder()
+        .with_context_setup(crate::ui::theme::install)
         .with_size(egui::vec2(1200.0, 800.0))
         .build_ui_state(
             |ui, v: &mut FileView| {

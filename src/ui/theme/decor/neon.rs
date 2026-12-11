@@ -18,6 +18,9 @@ use crate::ui::theme::contrast::over;
 use egui::epaint::Mesh;
 use egui::{Color32, Painter, Rect, Shape, pos2};
 
+#[path = "neon_sunset.rs"]
+mod sunset;
+
 const MAGENTA: Color32 = Color32::from_rgb(0xFF, 0x4F, 0xD8);
 const CYAN: Color32 = Color32::from_rgb(0x2D, 0xE2, 0xFF);
 /// A halo's strength inside its rectangle; outside, half at most.
@@ -37,7 +40,7 @@ fn faded(c: Color32, t: f32) -> Color32 {
 }
 
 /// What the look draws for `part`, filling `rect`.
-pub fn part(part: Part, rect: Rect, painter: &Painter) -> Vec<Shape> {
+pub fn part(part: Part, rect: Rect, painter: &Painter, content_end: f32) -> Vec<Shape> {
     let ctx = painter.ctx();
     match part {
         Part::Bar => vec![cache::placed(
@@ -47,13 +50,17 @@ pub fn part(part: Part, rect: Rect, painter: &Painter) -> Vec<Shape> {
             rect,
             bar_line,
         )],
-        Part::List => vec![cache::placed(
-            ctx,
-            Look::FutureNeon,
-            "list floor",
-            rect,
-            floor,
-        )],
+        Part::List => {
+            let mut scene = vec![cache::placed(
+                ctx,
+                Look::FutureNeon,
+                "list floor",
+                rect,
+                floor,
+            )];
+            scene.extend(sunset::sky(ctx, rect, content_end));
+            scene
+        }
         Part::Main => vec![
             cache::placed(ctx, Look::FutureNeon, "main floor", rect, floor),
             cache::placed(ctx, Look::FutureNeon, "main trim", rect, trim),
@@ -140,7 +147,7 @@ fn floor(rect: Rect, ppp: f32) -> Mesh {
     let deep = rect.height() * FLOOR;
     let horizon = rect.bottom() - deep;
     let hair = pixels::px(ppp);
-    let rows = 9;
+    let rows = 10;
     for i in 1..=rows {
         let t = i as f32 / rows as f32;
         let y = pixels::snap(horizon + deep * t.powf(1.8), ppp);
@@ -191,6 +198,7 @@ pub fn card(painter: &Painter, rect: Rect) {
     let ppp = painter.pixels_per_point();
     let base = rect.bottom() - 4.0;
     let horizon = rect.bottom() - 22.0;
+    painter.circle_filled(pos2(rect.right() - 20.0, horizon - 9.0), 9.0, MAGENTA);
     let stroke = |c: Color32| egui::Stroke::new(pixels::whole(1.0, ppp), c);
     for k in -3..=3 {
         let x = rect.center().x + k as f32 * 22.0;

@@ -17,8 +17,10 @@
 //! text colour to it.
 
 mod anime;
+mod bevel;
 mod blueprint;
 mod brush;
+mod bubbles;
 pub mod cache;
 mod cartoon;
 mod chalk;
@@ -40,7 +42,7 @@ pub use anime::TITLE_ROOM as ANIME_TITLE;
 pub use blueprint::BAR_ROOM as BLUEPRINT_BAR;
 pub use cartoon::BAR_ROOM as CARTOON_BAR;
 pub use cartoon::TITLE_ROOM as CARTOON_TITLE;
-pub use chalk::LEDGE;
+pub use chalk::{BAR_ROOM as CHALK_BAR, LEDGE};
 pub use denim::BAR_ROOM as DENIM_BAR;
 pub use denim::TITLE_ROOM as DENIM_TITLE;
 pub use legal::BAR_ROOM as LEGAL_BAR;
@@ -152,7 +154,7 @@ pub fn part<R>(ui: &mut Ui, part: Part, margin: Margin, add: impl FnOnce(&mut Ui
     let p = Palette::look(look);
     let shapes = match look {
         Look::Dark | Look::Light | Look::HighContrast => Vec::new(),
-        Look::FutureNeon => neon::part(part, rect, &painter),
+        Look::FutureNeon => neon::part(part, rect, &painter, ui.cursor().top()),
         Look::LegalPad => legal::part(part, rect, &painter, p),
         Look::Blueprint => blueprint::part(part, rect, &painter),
         Look::GreenScreen => phosphor::part(part, rect, &painter, p),
@@ -162,6 +164,7 @@ pub fn part<R>(ui: &mut Ui, part: Part, margin: Margin, add: impl FnOnce(&mut Ui
         Look::Anime => anime::part(part, rect, &painter, p, title),
         Look::Denim => denim::part(part, rect, &painter, p, title),
         Look::Nature => nature::part(part, rect, &painter, p, title),
+        Look::Bubbles => bubbles::part(part, rect, &painter, ui.cursor().top()),
     };
     painter.set(backdrop, Shape::Vec(shapes));
     r
@@ -267,6 +270,7 @@ pub fn strongest_on(look: Look, p: &Palette) -> Vec<(&'static str, Color32)> {
         Look::Anime => anime::strongest(p),
         Look::Denim => denim::strongest(p),
         Look::Nature => nature::strongest(p),
+        Look::Bubbles => bubbles::strongest(),
     }
 }
 

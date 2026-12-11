@@ -8,8 +8,12 @@ use egui::{Button, CornerRadius, Response, RichText, Stroke, Ui, Vec2};
 /// A filled button in `paint` for the main action of a view or dialog.
 pub fn filled(ui: &mut Ui, enabled: bool, text: &str, paint: Paint, tall: bool) -> Response {
     let radius = theme::form(ui.ctx()).radius;
-    let mut b = Button::new(RichText::new(text).color(paint.text).strong())
-        .corner_radius(CornerRadius::same(radius));
+    let mut b = Button::new(
+        RichText::new(text)
+            .color(paint.text)
+            .font(theme::action_font()),
+    )
+    .corner_radius(CornerRadius::same(radius));
     if tall {
         b = b.min_size(Vec2::new(0.0, 36.0));
     }
@@ -25,7 +29,7 @@ pub fn glowing(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> Response) -> Response {
     let under = decor::reserve(ui);
     let r = add(ui);
     if r.enabled() {
-        decor::under_button(ui, under, r.rect);
+        decor::under_button(ui, under, &r);
     }
     r
 }

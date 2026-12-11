@@ -10,6 +10,9 @@ use crate::model::{Direction, Project, ProjectId, TransferKind};
 use crate::transfer::TransferRequest;
 use egui::{RichText, TextWrapMode, Ui};
 
+#[path = "transfer_button.rs"]
+mod button;
+
 const SYNC_HELP: &str =
     "Sends this project's folders, description and commands. No files are copied.";
 const SYNC_TRANSFER_HELP: &str = "Pushes or pulls, whichever way has more files with newer \
@@ -106,8 +109,7 @@ pub(super) fn peer_stops(
 const NOTE_BESIDE: f32 = 240.0;
 
 /// How wide `text` is on a button, on one line.
-fn text_width(ui: &Ui, text: &str) -> f32 {
-    let font = egui::TextStyle::Button.resolve(ui.style());
+fn text_width(ui: &Ui, text: &str, font: egui::FontId) -> f32 {
     let color = ui.visuals().text_color();
     ui.fonts_mut(|f| f.layout_no_wrap(text.to_owned(), font, color))
         .size()
@@ -138,7 +140,11 @@ pub(super) fn transfer_buttons(
     // in, or in a narrow window, one under the other, as wide as the project.
     let pad = 2.0 * ui.spacing().button_padding.x;
     let each = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0 - pad;
-    let widest = labels.iter().map(|l| text_width(ui, l)).fold(0.0, f32::max);
+    let widest = labels
+        .iter()
+        .map(|l| text_width(ui, l, super::theme::action_font()))
+        .fold(0.0, f32::max);
+    let icons = widest + button::ROOM <= each;
     let side_by_side = widest <= 2.0 * each;
     let line = ui.text_style_height(&egui::TextStyle::Button);
     let height = if side_by_side && widest > each {
@@ -154,9 +160,7 @@ pub(super) fn transfer_buttons(
                 .add_enabled_ui(reason.is_none(), |ui| {
                     widgets::glowing(ui, |ui| {
                         widgets::with_fill(ui, pal.primary, |ui| {
-                            let text = RichText::new(&labels[i]).color(pal.primary.text).strong();
-                            let button = egui::Button::new(text).wrap_mode(TextWrapMode::Wrap);
-                            ui.add_sized([ui.available_width(), height], button)
+                            button::show(ui, &labels[i], pal.primary, height, icons.then_some(kind))
                         })
                     })
                 })
@@ -275,7 +279,8 @@ impl App {
         };
         // The note beside the button while it has room there to read
         // well; in a narrow window, under it, and the button's words wrap.
-        let button = text_width(ui, &label) + 2.0 * ui.spacing().button_padding.x;
+        let font = egui::TextStyle::Button.resolve(ui.style());
+        let button = text_width(ui, &label, font) + 2.0 * ui.spacing().button_padding.x;
         if ui.available_width() - button >= NOTE_BESIDE {
             ui.horizontal(row);
         } else {

@@ -25,16 +25,16 @@ mod growth;
 /// The room the session bar keeps along its foot for moss.
 pub const BAR_ROOM: i8 = 6;
 const LOOK: Look = Look::Nature;
-const FERN: Color32 = Color32::from_rgb(0x2E, 0x6B, 0x34);
+const FERN: Color32 = Color32::from_rgb(0x1D, 0x6F, 0x52);
 const GRAIN: Color32 = Color32::from_rgb(0x7A, 0x5A, 0x30);
 const SUN: Color32 = Color32::from_rgb(0xFF, 0xD9, 0x8A);
-const MOSS: Color32 = Color32::from_rgb(0x7C, 0xA0, 0x4C);
-const MOSS_DEEP: Color32 = Color32::from_rgb(0x4F, 0x75, 0x30);
+const MOSS: Color32 = Color32::from_rgb(0x7E, 0xA8, 0x59);
+const MOSS_DEEP: Color32 = Color32::from_rgb(0x35, 0x73, 0x47);
 const LEAF: Color32 = Color32::from_rgb(0x4A, 0x86, 0x3A);
 /// How strong the ferns, the grain and the sun are at their strongest.
 const FERNED: f32 = 0.10;
-const GRAINED: f32 = 0.10;
-const SUNNED: f32 = 0.35;
+const GRAINED: f32 = 0.075;
+const SUNNED: f32 = 0.44;
 /// A tile of grain, a frond and moss, in points: a texel a point. Moss
 /// fills the room kept for it, so all of it shows.
 const GRAIN_TILE: [usize; 2] = [256, 64];

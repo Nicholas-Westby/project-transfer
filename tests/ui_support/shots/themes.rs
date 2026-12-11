@@ -1,7 +1,7 @@
 //! Each theme on the screens that show most of it: the main window with a
 //! project shown, a transfer preview, Settings at the theme picker, and a
-//! sheet with fields, boxes to tick and a filled button. At 1x for every
-//! theme, and at 1.5x and 2x as well for the ones that draw; their main
+//! sheet with fields, boxes to tick and a filled button. At 1x and 2x for
+//! every theme, and at 1.5x as well for the ones that draw; their main
 //! window also at 1.25x and 3x, and at 1x with larger text.
 //! `UI_SHOTS_ONLY=t-` renders only these.
 
@@ -26,10 +26,8 @@ fn showy(theme: ThemeChoice) -> bool {
 /// text size in percent.
 type At = (f32, &'static str, u16);
 
-/// Every screen of a theme that draws, besides at 1x: Windows at 150
-/// percent, where a line laid out in points would fall between pixels,
-/// and Retina.
-const SHOWY_AT: [At; 2] = [(1.5, "1.5x", 100), (2.0, "2x", 100)];
+/// Both a standard and a Retina capture for every theme in the gallery.
+const ALL_AT: [At; 2] = [(1.0, "1x", 100), (2.0, "2x", 100)];
 
 /// Its main window besides: Windows at 125 percent, Retina at 3x, and 1x
 /// with the text at 150 and 200 percent, which the drawing meets as a
@@ -77,9 +75,10 @@ pub fn all(dir: &Path) {
     ];
     for (tag, theme) in themes() {
         for (screen, set, open) in screens {
-            let mut at = vec![(1.0, "1x", 100)];
+            let mut at = ALL_AT.to_vec();
             if showy(theme) {
-                at.extend(SHOWY_AT);
+                // Windows at 150 percent puts thin lines between pixels.
+                at.push((1.5, "1.5x", 100));
                 if screen == "main" {
                     at.extend(MAIN_AT);
                 }

@@ -18,12 +18,12 @@ use egui::{Color32, ColorImage, Painter, Pos2, Rect, Shape, pos2, vec2};
 
 const LINE: Color32 = Color32::from_rgb(0xC8, 0xE0, 0xFF);
 /// A grid line's strength, and every fifth one's.
-const FINE: f32 = 0.10;
-const MAJOR: f32 = 0.2;
+const FINE: f32 = 0.065;
+const MAJOR: f32 = 0.16;
 /// How strong the grid is on the surface, for its lighter blue.
 const ON_SURFACE: f32 = 0.7;
 /// A grid cell, in points.
-const CELL: f32 = 12.0;
+const CELL: f32 = 16.0;
 /// The room the session bar keeps for its ruler, in points.
 pub const BAR_ROOM: i8 = 9;
 
@@ -113,9 +113,9 @@ fn ruler(rect: Rect, ppp: f32) -> Mesh {
 fn crops(rect: Rect, ppp: f32) -> Mesh {
     let mut mesh = Mesh::default();
     let hair = pixels::whole(1.0, ppp);
-    let (gap, long) = (pixels::whole(3.0, ppp), pixels::whole(10.0, ppp));
+    let (gap, long) = (pixels::whole(3.0, ppp), pixels::whole(12.0, ppp));
     let r = pixels::snap_rect(rect.shrink(4.0), ppp);
-    let c = faded(LINE, 0.8);
+    let c = faded(LINE, 0.96);
     for (corner, sx, sy) in [
         (r.left_top(), 1.0, 1.0),
         (r.right_top(), -1.0, 1.0),

@@ -207,33 +207,35 @@ pub fn shown_row(ctx: &Context, rect: Rect, radius: u8, p: &Palette) -> Vec<Shap
     ]
 }
 
-/// Under a section heading whose text is at `rect`: a lavender band as
-/// wide as the room the heading is in, in a black outline. It ends where
-/// that room does, as a scroll bar may lie past it, and in a row with
-/// controls after the heading it is tall enough to hold them.
+/// A slant distinguishes the caption from the round buttons beside it.
 pub fn heading(ui: &Ui, rect: Rect, p: &Palette) -> Vec<Shape> {
     let Some(band) = p.header else {
         return Vec::new();
     };
     let ppp = ui.ctx().pixels_per_point();
     let room = ui.max_rect();
-    let half = if ui.layout().is_horizontal() {
-        rect.height().max(ui.spacing().interact_size.y) / 2.0 + 4.0
+    let pad = if ui.layout().is_horizontal() {
+        8.0
     } else {
-        rect.height() / 2.0 + 3.0
+        12.0
     };
-    let mid = rect.center().y;
     let r = Rect::from_min_max(
-        pos2(room.left() - 8.0, mid - half),
-        pos2(room.right(), mid + half),
+        rect.left_top() - vec2(8.0, 3.0),
+        pos2((rect.right() + pad).min(room.right()), rect.bottom() + 3.0),
     );
     let r = pixels::snap_rect(r, ppp);
-    let radius = CornerRadius::same(visuals::form(Look::Cartoon).radius);
-    let stroke = Stroke::new(heavy(ppp), p.ink);
-    vec![
-        Shape::rect_filled(r, radius, band.fill),
-        Shape::rect_stroke(r, radius, stroke, StrokeKind::Inside),
-    ]
+    let slant = vec2(4.0, 0.0);
+    let caption = vec![
+        r.left_top() + slant,
+        r.right_top(),
+        r.right_bottom() - slant,
+        r.left_bottom(),
+    ];
+    vec![Shape::convex_polygon(
+        caption,
+        band.fill,
+        Stroke::new(heavy(ppp), p.ink),
+    )]
 }
 
 /// Round the control the keyboard is on: its outline made heavier, and a

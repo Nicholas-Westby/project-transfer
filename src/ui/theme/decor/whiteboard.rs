@@ -34,20 +34,20 @@ const LOOK: Look = Look::Whiteboard;
 const ALU: Color32 = Color32::from_rgb(0xC6, 0xCB, 0xD1);
 const ALU_LIGHT: Color32 = Color32::from_rgb(0xF2, 0xF4, 0xF6);
 const ALU_DARK: Color32 = Color32::from_rgb(0x97, 0x9E, 0xA6);
-const CAP: Color32 = Color32::from_rgb(0x80, 0x87, 0x8F);
+const CAP: Color32 = Color32::from_rgb(0x69, 0x79, 0x8D);
 /// The board where the light reaches least, its foot on the right.
 const SHADE: Color32 = Color32::from_rgb(0xE8, 0xEC, 0xF1);
 /// How strong the ghost of wiped-off writing is at its strongest.
-const GHOST: f32 = 0.06;
+const GHOST: f32 = 0.033;
 /// The frames' widths, in points.
-const FRAME: f32 = 6.0;
+const FRAME: f32 = 5.0;
 const LIST_FRAME: f32 = 4.0;
 /// The tile of the magnet pinning the shown row, in points.
 const PIN: f32 = 12.0;
 const RED: Color32 = Color32::from_rgb(0xD6, 0x45, 0x3D);
 const BLUE: Color32 = Color32::from_rgb(0x2F, 0x6F, 0xD6);
 /// The marker under headings: a colour that means nothing else here.
-const PURPLE: Color32 = Color32::from_rgb(0x6B, 0x3F, 0xA0);
+const PURPLE: Color32 = Color32::from_rgb(0x72, 0x43, 0xB6);
 /// A tile of ghosts, in points: large, so it doesn't show repeating.
 const TILE: usize = 256;
 

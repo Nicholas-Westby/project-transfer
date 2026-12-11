@@ -112,7 +112,7 @@ pub(super) fn frond(hanging: bool) -> ColorImage {
         let (t0, t1) = (i as f32 / steps as f32, (i + 1) as f32 / steps as f32);
         cover(stem(t0), stem(t1), &|_| 1.1 - 0.5 * t0);
     }
-    let leaflets = 18;
+    let leaflets = 24;
     for i in 0..leaflets {
         let t = 0.06 + 0.88 * i as f32 / leaflets as f32;
         let at = stem(t);
@@ -122,7 +122,7 @@ pub(super) fn frond(hanging: bool) -> ColorImage {
         // Out from the stem, leaning toward the tip.
         let out = (vec2(-d.y, d.x) * side * 0.8 + d * 0.6).normalized();
         let long = 38.0 * (1.0 - t).powf(0.8) + 5.0;
-        let wide = 4.6 * (1.0 - t * 0.7);
+        let wide = 5.4 * (1.0 - t * 0.65);
         cover(at, at + out * long, &|s: f32| {
             wide * (std::f32::consts::PI * s).sin().powf(0.7)
         });
@@ -135,7 +135,10 @@ pub(super) fn frond(hanging: bool) -> ColorImage {
         } else {
             (x, y)
         };
-        image[at] = faded(FERN, FERNED * a);
+        // New growth at the tip is lighter than the older leaves.
+        let spring = 1.0 - y as f32 / h as f32;
+        let leaf = super::super::super::mix(FERN, MOSS, 0.7 * spring);
+        image[at] = faded(leaf, FERNED * a);
     }
     image
 }

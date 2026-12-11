@@ -33,18 +33,18 @@ pub const TITLE_ROOM: f32 = 4.0;
 const LOOK: Look = Look::Anime;
 /// The sky from its top to its foot.
 const SKY: [Color32; 3] = [
-    Color32::from_rgb(0xDC, 0xEB, 0xFF),
-    Color32::from_rgb(0xED, 0xE8, 0xFF),
-    Color32::from_rgb(0xFF, 0xE6, 0xF1),
+    Color32::from_rgb(0xCD, 0xE6, 0xFF),
+    Color32::from_rgb(0xF0, 0xE9, 0xFF),
+    Color32::from_rgb(0xFF, 0xDF, 0xEC),
 ];
 /// The list's screentone, a deeper pink than the list, and how strong a
 /// dot is at its middle.
 const DOTS: Color32 = Color32::from_rgb(0xFF, 0xD3, 0xE5);
-const INKED: f32 = 0.8;
+const INKED: f32 = 0.64;
 const GLINT: Color32 = Color32::from_rgb(0xFF, 0xF2, 0xB0);
 /// Screentone: how far apart its dots are, in points, and in how many
 /// steps of tone it deepens.
-const PERIOD: f32 = 7.0;
+const PERIOD: f32 = 8.0;
 const STEPS: usize = 5;
 const LIGHT: [&str; STEPS] = ["light 1", "light 2", "light 3", "light 4", "light 5"];
 const DARK: [&str; STEPS] = ["dark 1", "dark 2", "dark 3", "dark 4", "dark 5"];

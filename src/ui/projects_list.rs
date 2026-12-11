@@ -101,7 +101,7 @@ impl App {
             ui.label(
                 RichText::new("Projects")
                     .font(FontId::new(15.0, semibold()))
-                    .color(pal.muted()),
+                    .color(pal.ink),
             );
             self.check_all_button(ui, s);
             rows::at_end(ui, "list header", 4.0, |ui| {

@@ -71,7 +71,12 @@ pub fn shadows(look: Look, dark: bool, route: Color32, ink: Color32) -> [Shadow;
         color,
     };
     match look {
-        Look::Dark | Look::Light | Look::Blueprint | Look::Chalkboard | Look::Denim => plain,
+        Look::Dark
+        | Look::Light
+        | Look::Blueprint
+        | Look::Chalkboard
+        | Look::Denim
+        | Look::Bubbles => plain,
         // A shadow cannot show on black; the white edges do its work.
         Look::HighContrast => [Shadow::NONE; 2],
         // A menu's glow lies over what is beside it, text too, so it is
@@ -131,23 +136,30 @@ pub fn form(look: Look) -> Form {
     match look {
         Look::Dark | Look::Light => plain,
         Look::HighContrast => Form {
+            radius: 4,
+            sheet_radius: 8,
             outline: 2.0,
             ring: 3.0,
             edge: 2.0,
             ..plain
         },
         Look::FutureNeon => Form {
+            radius: 4,
             bar_room: decor::NEON_BAR,
             row_room: decor::ROW_ROOM,
             ..plain
         },
         Look::LegalPad => Form {
+            radius: 4,
+            sheet_radius: 5,
             outline: 2.0,
             ring: 3.0,
             bar_room: decor::LEGAL_BAR,
             ..plain
         },
         Look::Blueprint => Form {
+            radius: 3,
+            sheet_radius: 4,
             bar_room: decor::BLUEPRINT_BAR,
             row_room: decor::ROW_ROOM,
             ..plain
@@ -158,6 +170,8 @@ pub fn form(look: Look) -> Form {
             ..plain
         },
         Look::Chalkboard => Form {
+            radius: 3,
+            bar_room: decor::CHALK_BAR,
             strip_room: decor::LEDGE,
             row_room: decor::ROW_ROOM,
             ..plain
@@ -191,6 +205,11 @@ pub fn form(look: Look) -> Form {
         Look::Denim => Form {
             bar_room: decor::DENIM_BAR,
             title_room: decor::DENIM_TITLE,
+            ..plain
+        },
+        Look::Bubbles => Form {
+            radius: 12,
+            sheet_radius: 18,
             ..plain
         },
         Look::Nature => Form {

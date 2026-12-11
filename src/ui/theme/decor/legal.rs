@@ -18,11 +18,11 @@ use egui::{Color32, ColorImage, Context, Painter, Rect, Shape, pos2, vec2};
 
 /// The project list's rows are this far apart: 30 points and the gap.
 const ROW: f32 = 36.0;
-const RULE: Color32 = Color32::from_rgb(0x7F, 0xAE, 0xE0);
+const RULE: Color32 = Color32::from_rgb(0x5F, 0x99, 0xCC);
 /// How strong a rule is over the paper.
-const RULED: f32 = 0.25;
+const RULED: f32 = 0.17;
 const MARGIN: Color32 = Color32::from_rgb(0xE0, 0x5A, 0x5A);
-const BINDING: Color32 = Color32::from_rgb(0x3A, 0x2E, 0x2A);
+const BINDING: Color32 = Color32::from_rgb(0x4E, 0x35, 0x36);
 /// The room the session bar keeps for the binding, in points.
 pub const BAR_ROOM: i8 = 14;
 /// How far the margin lines stand left of the content, which starts 28
@@ -99,12 +99,13 @@ fn binding(rect: Rect, ppp: f32, p: &Palette) -> Mesh {
     let top = pixels::snap(rect.bottom() - room, ppp);
     let strip = Rect::from_min_max(pos2(rect.left(), top), rect.right_bottom());
     quad(&mut mesh, super::brush::corners(strip), [BINDING; 4]);
-    let every = pixels::whole(22.0, ppp);
-    let r = 2.5;
-    let mut x = rect.left() + every / 2.0;
-    while x < rect.right() {
+    // Distribute whole punches so neither end cuts a hole in half.
+    let count = (rect.width() / 32.0).round().max(1.0);
+    let every = rect.width() / count;
+    let r = 3.0;
+    for i in 0..count as usize {
+        let x = rect.left() + every * (i as f32 + 0.5);
         circle(&mut mesh, pos2(x, strip.center().y), r, p.ground);
-        x += every;
     }
     mesh
 }
@@ -113,7 +114,7 @@ fn binding(rect: Rect, ppp: f32, p: &Palette) -> Mesh {
 fn circle(mesh: &mut Mesh, at: egui::Pos2, r: f32, c: Color32) {
     let first = mesh.vertices.len() as u32;
     mesh.colored_vertex(at, c);
-    let n = 10;
+    let n = 18;
     for i in 0..n {
         let a = std::f32::consts::TAU * i as f32 / n as f32;
         mesh.colored_vertex(at + vec2(a.cos(), a.sin()) * r, c);

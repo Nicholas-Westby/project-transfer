@@ -54,6 +54,7 @@ fn the_picker_lists_every_theme_by_name() {
         "Anime",
         "Denim",
         "Nature",
+        "Bubbles",
     ];
     assert_eq!(names, want);
 }
@@ -138,20 +139,21 @@ fn choosing_a_theme_with_the_keyboard_shows_it_and_says_so() {
 
 /// The ground each theme shows, pinned. Match system shows Dark's or
 /// Light's, as the computer is.
-const GROUNDS: [(ThemeChoice, u32); 13] = [
-    (ThemeChoice::Dark, 0x161A1F),
-    (ThemeChoice::Light, 0xEEF1F4),
+const GROUNDS: [(ThemeChoice, u32); 14] = [
+    (ThemeChoice::Dark, 0x101621),
+    (ThemeChoice::Light, 0xEDF2FA),
     (ThemeChoice::HighContrast, 0x000000),
-    (ThemeChoice::FutureNeon, 0x0A0A16),
-    (ThemeChoice::LegalPad, 0xFBF3A0),
-    (ThemeChoice::Blueprint, 0x103A6E),
-    (ThemeChoice::GreenScreen, 0x030B05),
-    (ThemeChoice::Chalkboard, 0x25382C),
-    (ThemeChoice::Cartoon, 0xFFF8EA),
-    (ThemeChoice::Whiteboard, 0xEBEDF0),
-    (ThemeChoice::Anime, 0xEFE9FF),
-    (ThemeChoice::Denim, 0x1A2742),
-    (ThemeChoice::Nature, 0xE6EEDD),
+    (ThemeChoice::FutureNeon, 0x09091D),
+    (ThemeChoice::LegalPad, 0xFAECAF),
+    (ThemeChoice::Blueprint, 0x0B3057),
+    (ThemeChoice::GreenScreen, 0x020D0B),
+    (ThemeChoice::Chalkboard, 0x132C29),
+    (ThemeChoice::Cartoon, 0xFFF4DE),
+    (ThemeChoice::Whiteboard, 0xD6DFEA),
+    (ThemeChoice::Anime, 0xE8E4FF),
+    (ThemeChoice::Denim, 0x101E34),
+    (ThemeChoice::Nature, 0xE3EEDC),
+    (ThemeChoice::Bubbles, 0x090F27),
 ];
 
 fn ground(choice: ThemeChoice) -> egui::Color32 {

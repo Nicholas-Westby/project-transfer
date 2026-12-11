@@ -63,6 +63,7 @@ themes! {
     Anime: "Anime" from Light,
     Denim: "Denim" from Dark,
     Nature: "Nature" from Light,
+    Bubbles: "Bubbles" from Dark,
 }
 
 /// A copy of the app from before the newer themes reads `"theme"`

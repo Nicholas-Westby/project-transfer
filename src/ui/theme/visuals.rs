@@ -106,16 +106,20 @@ pub fn style(look: Look, ppp: f32) -> egui::Style {
         ..Default::default()
     };
     let prop = |size| FontId::new(size, FontFamily::Proportional);
+    let title = match look {
+        Look::GreenScreen => FontFamily::Monospace,
+        _ => semibold(),
+    };
     style.text_styles = [
         (TextStyle::Small, prop(12.0)),
         (TextStyle::Body, prop(14.0)),
         (TextStyle::Button, prop(14.0)),
-        (TextStyle::Heading, FontId::new(20.0, semibold())),
+        (TextStyle::Heading, FontId::new(20.0, title.clone())),
         (
             TextStyle::Monospace,
             FontId::new(13.0, FontFamily::Monospace),
         ),
-        (title_style(), FontId::new(24.0, semibold())),
+        (title_style(), FontId::new(24.0, title)),
     ]
     .into();
     let s = &mut style.spacing;

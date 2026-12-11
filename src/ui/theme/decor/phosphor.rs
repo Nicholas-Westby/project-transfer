@@ -18,12 +18,12 @@ use egui::{Color32, ColorImage, Painter, Pos2, Rect, Shape, pos2};
 /// A scanline every this many points: lit rows of phosphor and a dark
 /// gap, a pixel or more.
 const SCAN: f32 = 3.0;
-const LIT: f32 = 0.05;
-const DARK: Color32 = Color32::from_black_alpha(90);
+const LIT: f32 = 0.035;
+const DARK: Color32 = Color32::from_black_alpha(54);
 /// The vignette at the very edge of a part.
-const EDGE: u8 = 110;
+const EDGE: u8 = 86;
 /// How far in the vignette reaches, in points.
-const REACH: f32 = 70.0;
+const REACH: f32 = 96.0;
 /// A glow's strength inside its rectangle; outside, half at most.
 const GLOW: f32 = 0.14;
 /// The glow round the control the keyboard is on, under its text.

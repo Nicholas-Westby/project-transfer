@@ -4,7 +4,8 @@
 
 use super::super::{Look, Palette, look, visuals};
 use super::{
-    anime, blueprint, cartoon, chalk, denim, legal, nature, neon, phosphor, title_id, whiteboard,
+    anime, blueprint, bubbles, cartoon, chalk, denim, legal, nature, neon, phosphor, title_id,
+    whiteboard,
 };
 use egui::layers::ShapeIdx;
 use egui::{Painter, Rect, Shape, Ui};
@@ -29,14 +30,15 @@ pub(super) fn put(painter: &Painter, at: ShapeIdx, (under, over): Around) {
     }
 }
 
-/// Round a filled button at `rect`, under it in the place kept before it.
-pub fn under_button(ui: &Ui, at: Option<ShapeIdx>, rect: Rect) {
+/// Round a filled button, with the shadow in the place kept before it.
+pub fn under_button(ui: &Ui, at: Option<ShapeIdx>, button: &egui::Response) {
     let Some(at) = at else {
         return;
     };
     let look = look(ui.ctx());
     let radius = visuals::form(look).radius;
-    let around = match look {
+    let rect = button.rect;
+    let mut around = match look {
         Look::FutureNeon => (neon::under_button(rect, radius), Vec::new()),
         Look::GreenScreen => (
             phosphor::under_button(rect, radius, Palette::look(look)),
@@ -45,6 +47,14 @@ pub fn under_button(ui: &Ui, at: Option<ShapeIdx>, rect: Rect) {
         Look::Chalkboard => (Vec::new(), chalk::round_button(ui.ctx(), rect)),
         _ => Around::default(),
     };
+    if matches!(look, Look::Bubbles | Look::Denim | Look::FutureNeon)
+        && !button.has_focus()
+        && !button.is_pointer_button_down_on()
+    {
+        let (shadow, rim) = super::bevel::raised(ui.ctx(), look, rect, radius);
+        around.0.push(shadow);
+        around.1.push(rim);
+    }
     put(ui.painter(), at, around);
 }
 
@@ -119,5 +129,6 @@ pub fn card(painter: &Painter, rect: Rect, look: Look) {
         Look::Anime => anime::card(painter, rect),
         Look::Denim => denim::card(painter, rect),
         Look::Nature => nature::card(painter, rect, Palette::look(look)),
+        Look::Bubbles => bubbles::card(painter, rect),
     }
 }

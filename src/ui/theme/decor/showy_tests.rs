@@ -39,7 +39,7 @@ pub(super) fn drawing(ctx: &Context, part: Part, rect: Rect) -> Vec<Shape> {
             super::title(ui, title.rect);
             let button = ui.allocate_response(vec2(120.0, 30.0), Sense::click());
             button.request_focus();
-            super::under_button(ui, at, button.rect);
+            super::under_button(ui, at, &button);
             let at = super::reserve(ui);
             let row = ui.allocate_response(vec2(200.0, 30.0), Sense::click());
             super::shown_row(ui, at, row.rect);

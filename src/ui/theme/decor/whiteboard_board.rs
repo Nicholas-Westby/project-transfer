@@ -191,7 +191,7 @@ pub(super) fn tray(rect: Rect, p: &Palette, ppp: f32) -> Mesh {
     let foot = r.bottom() - pixels::whole(FRAME, ppp);
     let top = pixels::snap(foot - 5.0, ppp);
     let (from, to) = (r.left() + 34.0, r.right() - 34.0);
-    if to - from < 160.0 {
+    if to - from < 212.0 {
         return Mesh::default();
     }
     let mut mesh = Mesh::default();
@@ -218,8 +218,9 @@ pub(super) fn tray(rect: Rect, p: &Palette, ppp: f32) -> Mesh {
         ]
     };
     let mut shapes = Vec::new();
-    shapes.extend(lying(to - 150.0, 34.0, p.route));
-    shapes.extend(lying(to - 104.0, 30.0, p.removed));
+    shapes.extend(lying(to - 139.0, 38.0, p.route));
+    shapes.extend(lying(to - 94.0, 34.0, p.removed));
+    shapes.extend(lying(to - 53.0, 38.0, p.added));
     let felt = Rect::from_min_size(pos2(from + 30.0, top - 2.5), vec2(26.0, 2.5));
     let grip = Rect::from_min_size(pos2(from + 31.0, top - 7.0), vec2(24.0, 4.5));
     shapes.push(Shape::rect_filled(grip, CornerRadius::same(2), CAP));

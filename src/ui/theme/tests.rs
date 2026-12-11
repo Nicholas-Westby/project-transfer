@@ -4,11 +4,11 @@ use crate::model::ThemeChoice;
 #[test]
 fn dark_and_light_keep_their_ground_and_ink() {
     let d = Palette::look(Look::Dark);
-    assert_eq!(d.ground, Color32::from_rgb(0x16, 0x1A, 0x1F));
-    assert_eq!(d.route, Color32::from_rgb(0x6F, 0xA8, 0xE6));
+    assert_eq!(d.ground, Color32::from_rgb(0x10, 0x16, 0x21));
+    assert_eq!(d.route, Color32::from_rgb(0x8F, 0xBA, 0xFF));
     let l = Palette::look(Look::Light);
     assert_eq!(l.surface, Color32::WHITE);
-    assert_eq!(l.ink, Color32::from_rgb(0x1C, 0x23, 0x2B));
+    assert_eq!(l.ink, Color32::from_rgb(0x18, 0x25, 0x39));
 }
 
 #[test]
@@ -138,12 +138,12 @@ fn cartoon_fills_each_part_and_outlines_everything_in_its_ink() {
         fill: hex(fill),
         text: p.ink,
     };
-    assert_eq!(p.bar(), hex(0xFFD21F));
-    assert_eq!(p.list, hex(0x86D0FF));
-    assert_eq!(p.strip, hex(0xBDF3C6));
+    assert_eq!(p.bar(), hex(0xFFD64D));
+    assert_eq!(p.list, hex(0x98DAFF));
+    assert_eq!(p.strip, hex(0xAFF0D5));
     assert_eq!(
         p.band,
-        Some(on(0xFFA8CC)),
+        Some(on(0xFFB4D0)),
         "a pink band under a sheet's title"
     );
     assert_eq!(
@@ -151,12 +151,12 @@ fn cartoon_fills_each_part_and_outlines_everything_in_its_ink() {
         Some(on(0xD9CCFF)),
         "a lavender band under headings"
     );
-    assert_eq!(p.primary, on(0xFF8FBF));
+    assert_eq!(p.primary, on(0xFF93B5));
     assert_eq!(p.danger, on(0xFF8A65));
     assert_eq!(p.tag, on(0x86E07A));
     assert_eq!(
         p.tick,
-        on(0xFFD21F),
+        on(0xFFD64D),
         "ticked boxes yellow with a black tick"
     );
     assert_eq!(p.shown, on(0xFFFFFF), "the shown project a white pill");
