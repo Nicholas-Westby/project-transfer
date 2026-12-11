@@ -248,6 +248,7 @@ impl Core {
         if let Some(stop) = slot.cancel.take() {
             stop.cancel();
         }
+        slot.why = None;
         slot.close();
         self.stop_viewer();
         self.ui.update(|s| {

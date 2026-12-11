@@ -11,6 +11,7 @@ use crate::core::{ControlState, UiState};
 use egui::{Frame, Label, Margin, RichText, Ui};
 
 pub(super) const SETTING: &str = "Let programs on this computer use the control API";
+pub(super) const TRANSFERS: &str = "Let programs push and pull projects";
 
 /// What Help says about the control API. `copied` is set once the
 /// instructions were copied.
@@ -22,9 +23,9 @@ pub(super) fn help(ui: &mut Ui, s: &UiState, copied: &mut bool) -> Option<Asked>
             RichText::new(
                 "Programs on this computer, such as scripts and AI assistants, can run the \
                  commands paired computers keep for this one and read what they print, and \
-                 pull a project's files from a computer that offers Pull files. They ask \
-                 Project Transfer through its control API, which answers this computer only \
-                 and needs a token that only you can read.",
+                 push and pull projects where paired computers let this one. They ask Project \
+                 Transfer through its control API, which answers this computer only and needs \
+                 a token that only you can read.",
             )
             .color(pal.ink),
         )
@@ -91,10 +92,17 @@ pub(super) fn help(ui: &mut Ui, s: &UiState, copied: &mut bool) -> Option<Asked>
 }
 
 /// The part of Settings that turns the control API on and off, and says
-/// where it is. `reveal` scrolls to it and puts the keyboard on its box,
-/// for a sheet opened to show it: the sheet would otherwise give the
-/// keyboard to its first control, at the top, and scroll back up to it.
-pub(super) fn settings(ui: &mut Ui, s: &UiState, on: &mut bool, reveal: bool) {
+/// where it is, and whether it pushes and pulls projects for a program.
+/// `reveal` scrolls to it and puts the keyboard on its box, for a sheet
+/// opened to show it: the sheet would otherwise give the keyboard to its
+/// first control, at the top, and scroll back up to it.
+pub(super) fn settings(
+    ui: &mut Ui,
+    s: &UiState,
+    on: &mut bool,
+    transfers: &mut bool,
+    reveal: bool,
+) {
     let pal = Palette::of(ui.ctx());
     ui.add_space(16.0);
     let title = widgets::section(ui, "Control API");
@@ -108,9 +116,8 @@ pub(super) fn settings(ui: &mut Ui, s: &UiState, on: &mut bool, reveal: bool) {
     widgets::small_muted(
         ui,
         "Scripts and AI assistants on this computer can then run the commands paired \
-         computers keep for it, and pull a project's files from one that offers Pull files, \
-         which makes the project's folders here like that computer's with no preview first. \
-         Help, the ? at the top of the window, has the instructions to give them.",
+         computers keep for it. Help, the ? at the top of the window, has the instructions to \
+         give them.",
     );
     match &s.control {
         ControlState::On { url, file } => {
@@ -126,4 +133,14 @@ pub(super) fn settings(ui: &mut Ui, s: &UiState, on: &mut bool, reveal: bool) {
         }
         ControlState::Off => {}
     }
+    ui.add_space(8.0);
+    tick_mark::checkbox(ui, transfers, TRANSFERS);
+    widgets::small_muted(
+        ui,
+        "A program can then push a project to a paired computer, or pull one from it, \
+         wherever that computer lets this one, and run Pull files. Nobody looks such a \
+         transfer over first: the folders on the computer it goes to end up like the ones it \
+         comes from, and what differs there is replaced or removed. Turning this off stops \
+         one that is under way too.",
+    );
 }

@@ -21,6 +21,12 @@ impl Run<'_> {
         self.failed(rel, why, Place::Here, part_gone);
     }
 
+    /// A line the other computer refused, `part_gone` when a folder there
+    /// may have been going by then.
+    pub(super) fn fail_there(&mut self, rel: &str, why: String, part_gone: bool) {
+        self.failed(rel, why, Place::Peer, part_gone);
+    }
+
     /// The summary that lists failures closes for good, so each one is
     /// logged here as well.
     fn failed(&mut self, rel: &str, why: String, place: Place, part_gone: bool) {

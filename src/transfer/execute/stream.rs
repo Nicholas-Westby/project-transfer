@@ -93,6 +93,7 @@ impl Run<'_> {
             rel: rel.into(),
             counts: Counts::File(size),
             what: "a file",
+            part_gone: self.going.contains(rel),
         });
         Ok(())
     }

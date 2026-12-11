@@ -155,6 +155,7 @@ ConfirmPairCode
 ControlApi
 ControlPort
 ControlState
+ControlTransfers
 CoolThings
 CopySharedCommand
 CopyText
@@ -415,6 +416,7 @@ OldShape
 OldTheme
 OnceLock
 OnlyHere
+OnlyPulls
 OnPeer
 OpenFile
 OpenLogFolder
@@ -499,6 +501,7 @@ PushState
 PutFile
 RadioButton
 RadioGroup
+RanAs
 RawInput
 ReadFile
 ReadSomethingNew
@@ -582,6 +585,7 @@ ServiceResolved
 SessionState
 SetAllows
 SetControlApi
+SetControlTransfers
 setDelegate
 SetDescription
 SetFolderPath
@@ -674,6 +678,7 @@ TooLong
 TooMuch
 TouchPhase
 TrailingDotOrSpace
+TransferBody
 TransferKind
 TransferRecord
 TransferRequest

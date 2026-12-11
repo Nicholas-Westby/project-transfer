@@ -6,7 +6,8 @@ use super::*;
 const LEFT_ALONE: &str = "It didn't answer a moment ago, so it wasn't asked again.";
 
 use crate::control::commands::ASK_WAIT;
-use crate::core::remote_offers::{Asked, Asking, SaysOfProjects, pulls_go_by};
+use crate::core::remote_offers::{Asked, Asking};
+use crate::core::remote_offers_pulls::{SaysOfProjects, pulls_go_by};
 use crate::model::ProjectId;
 use crate::protocol::{RemoteProject, Response};
 use std::collections::HashMap;

@@ -9,6 +9,7 @@ impl Core {
             Action::SetProjectsFolder(p) => self.set_projects_folder(p).await,
             Action::SetTheme(t) => self.set_theme(t).await,
             Action::SetControlApi(on) => self.set_control_api(on).await,
+            Action::SetControlTransfers(on) => self.set_control_transfers(on).await,
             Action::SetProjectSort(sort) => self.set_project_sort(sort).await,
             Action::SetListWidth(width) => self.set_list_width(width).await,
             Action::SetTextSize(size) => self.set_text_size(size).await,

@@ -164,6 +164,7 @@ pub(super) async fn prepare_with(
                 };
                 let mut planned = ctx.plan(side).await?;
                 planned.unclaimed = claims;
+                planned.dest_set_up = remote.set_up;
                 folders.push(planned);
             }
         }
@@ -241,6 +242,7 @@ pub(super) async fn prepare_with(
                 };
                 let mut planned = ctx.plan(side).await?;
                 planned.unclaimed = claims;
+                planned.dest_set_up = !placed.new;
                 folders.push(planned);
             }
             // Folders only this computer has: pull never visits them, so say so

@@ -72,8 +72,16 @@ impl Api {
     }
 
     pub fn run(&self, body: Value) -> (u16, Value) {
+        self.post("/v1/run", body)
+    }
+
+    pub fn transfer(&self, body: Value) -> (u16, Value) {
+        self.post("/v1/transfer", body)
+    }
+
+    pub fn post(&self, path: &str, body: Value) -> (u16, Value) {
         let mut answer = agent()
-            .post(format!("{}/v1/run", self.url))
+            .post(format!("{}{path}", self.url))
             .header("Authorization", format!("Bearer {}", self.token))
             .header("Content-Type", "application/json")
             .send(body.to_string())

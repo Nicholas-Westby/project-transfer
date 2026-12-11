@@ -225,3 +225,26 @@ fn a_theme_from_an_older_or_a_newer_copy_reads_as_well_as_it_can() {
     let odd = serde_json::json!({ "theme": "Sepia" });
     assert_eq!(with(odd).theme, ThemeChoice::Dark);
 }
+
+#[test]
+fn programs_may_transfer_unless_turned_off_whatever_version_saved_it() {
+    let read = |v: Option<serde_json::Value>| -> InstanceSettings {
+        let mut settings = serde_json::json!({
+            "id": uuid::Uuid::nil(),
+            "name": "Desk",
+            "projects_folder": "/dev",
+        });
+        if let Some(v) = v {
+            settings["control_transfers"] = v;
+        }
+        serde_json::from_value(settings).unwrap()
+    };
+    // From before the setting, and a value this version doesn't know.
+    assert_eq!(read(None).control_transfers, ControlTransfers::On);
+    let later = read(Some(serde_json::json!("OnlyPulls")));
+    assert_eq!(later.control_transfers, ControlTransfers::On);
+    let off = read(Some(serde_json::json!("Off")));
+    assert_eq!(off.control_transfers, ControlTransfers::Off);
+    let back = serde_json::to_value(&off).unwrap();
+    assert_eq!(back["control_transfers"], "Off");
+}

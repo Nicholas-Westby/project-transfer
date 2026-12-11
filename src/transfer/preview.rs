@@ -56,6 +56,9 @@ pub struct FolderPreview {
     /// The destination was there already, with files in it, and not yet
     /// this project's folder: the transfer makes it that.
     pub unclaimed: bool,
+    /// The computer written to has this folder as the project's already.
+    /// Running is what records a new one there, also with nothing to copy.
+    pub dest_set_up: bool,
     pub plan: Plan,
     /// (rel, reason) for names the destination cannot hold.
     pub skipped: Vec<(String, String)>,

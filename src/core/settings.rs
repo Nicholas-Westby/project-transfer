@@ -4,7 +4,8 @@
 use super::watch::how_often;
 use super::{Core, lock};
 use crate::model::{
-    ControlApi, InstanceSettings, ListWidth, ProjectId, ProjectSort, TextSize, ThemeChoice,
+    ControlApi, ControlTransfers, InstanceSettings, ListWidth, ProjectId, ProjectSort, TextSize,
+    ThemeChoice,
 };
 use crate::transfer::link::Link;
 use anyhow::{Context, bail};
@@ -120,6 +121,31 @@ impl Core {
         self.ui.info(match on {
             true => "Other programs on this computer can use the control API again.",
             false => "Turned the control API off. Other programs can no longer use it.",
+        });
+        Ok(())
+    }
+
+    pub(super) async fn set_control_transfers(&self, on: bool) -> anyhow::Result<()> {
+        let choice = match on {
+            true => ControlTransfers::On,
+            false => ControlTransfers::Off,
+        };
+        self.update_settings(|s| s.control_transfers = choice)
+            .await?;
+        // After the setting is saved, so a transfer that claims the place
+        // from now on reads it as off.
+        if !on {
+            self.stop_programs_transfer();
+        }
+        self.ui.info(match on {
+            true => {
+                "Programs on this computer can push and pull projects through the \
+                     control API again."
+            }
+            false => {
+                "Programs on this computer can no longer push or pull projects through \
+                      the control API."
+            }
         });
         Ok(())
     }

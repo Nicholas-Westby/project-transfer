@@ -1,6 +1,7 @@
 //! What the control API answers once a request is read: the help, the
-//! list of what paired computers run for this one, and a run. Who is let
-//! in is `control::access`'s to say, and the server is in `control.rs`.
+//! list of what paired computers run for this one and a run, and the
+//! projects that can be pushed or pulled and a transfer. Who is let in is
+//! `control::access`'s to say, and the server is in `control.rs`.
 
 use super::remote_offers::{Asking, Silent};
 use super::state::ControlState;
@@ -46,10 +47,19 @@ impl Core {
                  GET /v1/help shows a run.",
             ),
             ("POST", "/v1/run") => self.run_reply(&req.body).await,
-            (_, "/" | "/v1/help" | "/v1/commands") => {
+            ("GET", "/v1/projects") => self.projects_reply().await,
+            ("POST", "/v1/transfer") if req.header("content-length").is_none() => Reply::error(
+                411,
+                "Send the transfer as JSON in the request's body, with a Content-Length header. \
+                 GET /v1/help shows a transfer.",
+            ),
+            ("POST", "/v1/transfer") => self.transfer_reply(&req.body).await,
+            (_, "/" | "/v1/help" | "/v1/commands" | "/v1/projects") => {
                 Reply::error(405, format!("Use GET for {}.", req.path))
             }
-            (_, "/v1/run") => Reply::error(405, "Use POST for /v1/run."),
+            (_, "/v1/run" | "/v1/transfer") => {
+                Reply::error(405, format!("Use POST for {}.", req.path))
+            }
             _ => Reply::error(
                 404,
                 format!("There is no {}. GET /v1/help says what there is.", req.path),
@@ -89,7 +99,12 @@ impl Core {
             }
             _ => listed(o),
         };
-        let commands: Vec<Value> = known.iter().filter(answered).map(entry).collect();
+        // Pull files can't run while programs may not transfer, so it
+        // isn't offered then: asked for, it says why.
+        let off = self.transfers_off().await.is_some();
+        let runs = |o: &&Offered| !(off && o.command.builtin.as_deref() == Some(PULL_FILES));
+        let all = known.iter().filter(answered).filter(runs);
+        let commands: Vec<Value> = all.map(entry).collect();
         let unreachable: Vec<Value> = asked
             .silent
             .iter()

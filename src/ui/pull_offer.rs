@@ -77,19 +77,30 @@ pub(super) fn among(list: &[RemoteCommand]) -> bool {
     list.iter().any(pulls)
 }
 
-/// In the sheets of a pull nobody here started: who did, and that no
-/// line of it waits for a tick. `above` and `below` set it apart from its
-/// neighbours.
+/// In the sheets of a pull or push nobody here started: who did, and
+/// that no line of it waits for a tick. `above` and `below` set it apart
+/// from its neighbours.
 pub(super) fn by_program(ui: &mut Ui, s: &UiState, above: f32, below: f32) {
-    if s.by_program.is_none() {
+    let Some(req) = &s.by_program else {
         return;
-    }
+    };
+    let text = match req.direction {
+        Direction::Pull => "A program on this computer asked for this pull, through the control \
+                            API. It pulls everything: what only this computer has is replaced \
+                            or removed too."
+            .to_string(),
+        Direction::Push => {
+            let name = s
+                .peer(req.peer)
+                .map_or("the other computer", |p| &p.peer.name);
+            format!(
+                "A program on this computer asked for this push, through the control API. It \
+                 pushes everything: what only {name} has is replaced or removed too."
+            )
+        }
+    };
     ui.add_space(above);
-    widgets::small_muted(
-        ui,
-        "A program on this computer asked for this pull, through the control API. It pulls \
-         everything: what only this computer has is replaced or removed too.",
-    );
+    widgets::small_muted(ui, text);
     ui.add_space(below);
 }
 

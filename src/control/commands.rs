@@ -115,7 +115,7 @@ pub fn listed(o: &Offered) -> Value {
 /// or by the name whatever its case. What reads as an id is taken as one
 /// and nothing else, so a command another computer names after this
 /// one's id never answers to it.
-fn names(given: &str, name: &str, id: uuid::Uuid) -> bool {
+pub fn names(given: &str, name: &str, id: uuid::Uuid) -> bool {
     let given = given.trim();
     match uuid::Uuid::parse_str(given) {
         Ok(asked) => asked == id,

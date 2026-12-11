@@ -1,24 +1,24 @@
-//! How a pull's words begin: what came and went in one line, where the
-//! folders are, and a note on each thing the pull did to the project
-//! itself. The lists that follow are in `pull_said.rs`.
+//! How the words for a program's transfer begin: what came and went in
+//! one line, where the folders are, and a note on each thing it did to
+//! the project itself. The lists that follow are in `pull_said.rs`.
 
-use super::commands::Offered;
+use super::job::Job;
 use super::pull::{Planned, Took};
 use super::pull_said::count;
 use crate::transfer::{Failed, Summary};
 use crate::units::size;
 
-/// The first line of a finished pull.
-pub(super) fn first_line(cmd: &Offered, plan: &Planned, s: &Summary, took: &Took) -> String {
-    let (name, project) = (&cmd.computer_name, &cmd.command.project_name);
+/// The first line of a finished transfer.
+pub(super) fn first_line(job: &Job, plan: &Planned, s: &Summary, took: &Took) -> String {
+    let (did, project, with) = (capital(job.done()), &job.project_name, job.with());
     let (gone, part) = (took.removed.len() as u64, took.in_part.len() as u64);
     if (s.files, gone, part) == (0, 0, 0) {
-        return nothing_came(cmd, plan, s);
+        return nothing_came(job, plan, s);
     }
     let mut line = match s.files {
-        0 => format!("Pulled no files of `{project}` from {name}."),
+        0 => format!("{did} no files of `{project}` {with}."),
         n => format!(
-            "Pulled {} ({}) of `{project}` from {name}.",
+            "{did} {} ({}) of `{project}` {with}.",
             count(n, "file", "files"),
             size(s.bytes)
         ),
@@ -34,10 +34,11 @@ pub(super) fn first_line(cmd: &Offered, plan: &Planned, s: &Summary, took: &Took
     line + "\n"
 }
 
-/// The first line of a pull that copied no file and took nothing from
-/// this computer, which says why not.
-fn nothing_came(cmd: &Offered, plan: &Planned, s: &Summary) -> String {
-    let (name, project) = (&cmd.computer_name, &cmd.command.project_name);
+/// The first line of a transfer that copied no file and took nothing
+/// from the computer it writes to, which says why not.
+fn nothing_came(job: &Job, plan: &Planned, s: &Summary) -> String {
+    let (did, project, with) = (capital(job.done()), &job.project_name, job.with());
+    let (verb, to, from) = (job.verb(), job.to(), job.from());
     let all_there = plan.left_out.is_empty()
         && plan.skipped.is_empty()
         && plan.left_in_place.is_empty()
@@ -45,31 +46,48 @@ fn nothing_came(cmd: &Offered, plan: &Planned, s: &Summary) -> String {
     // "Already matches" would be wrong of a project the pull just made,
     // which it takes in before the first file: also when none came.
     let new = match plan.new_project {
-        true => " The project is new on this computer.",
-        false => "",
+        true => format!(" The project is new on {to}."),
+        false => String::new(),
     };
     if !all_there {
-        format!("Pulled nothing of `{project}` from {name}.{new}\n")
+        format!("{did} nothing of `{project}` {with}.{new}\n")
     } else if plan.differs {
         format!(
-            "Pulled no files of `{project}` from {name}: only empty folders were missing on \
-             this computer, and are made now.{new}\n"
+            "{did} no files of `{project}` {with}: only empty folders were missing on {to}, \
+             and are made now.{new}\n"
         )
     } else if plan.new_project {
-        format!("Pulled no files of `{project}` from {name}: there were none to pull.{new}\n")
+        format!("{did} no files of `{project}` {with}: there were none to {verb}.{new}\n")
     } else if plan.description {
-        format!(
-            "No files to pull: the files of `{project}` on this computer already match \
-             {name}'s.\n"
-        )
+        format!("No files to {verb}: the files of `{project}` on {to} already match {from}'s.\n")
     } else {
-        format!("Nothing to pull: `{project}` on this computer already matches {name}.\n")
+        format!("Nothing to {verb}: `{project}` on {to} already matches {from}.\n")
     }
 }
 
-pub(super) fn places(to: &mut String, plan: &Planned) {
+/// `word` with its first letter in capitals.
+pub(super) fn capital(word: &str) -> String {
+    let mut letters = word.chars();
+    match letters.next() {
+        Some(first) => first.to_uppercase().chain(letters).collect(),
+        None => String::new(),
+    }
+}
+
+pub(super) fn places(to: &mut String, job: &Job, plan: &Planned, stopped: bool) {
+    let on = match job.pulls() {
+        true => String::new(),
+        false => format!(" on {}", job.computer_name),
+    };
+    // A pull records every folder's place as it takes the project in,
+    // before the first file. The other computer records each of a push's
+    // as the push begins it, which one that stopped may not have.
+    let is = match stopped && !job.pulls() {
+        true => "goes to",
+        false => "is at",
+    };
     for (folder, path) in &plan.folders {
-        to.push_str(&format!("Folder `{folder}` is at {path}\n"));
+        to.push_str(&format!("Folder `{folder}` {is} {path}{on}\n"));
     }
 }
 
@@ -78,8 +96,9 @@ pub(super) fn places(to: &mut String, plan: &Planned) {
 /// project is matched and taken in before the first file, and nothing
 /// tells whether the stop came before that or after, so each is said as
 /// something that may be.
-pub(super) fn notes(to: &mut String, cmd: &Offered, plan: &Planned, failed: Option<&Failed>) {
-    let (name, project) = (&cmd.computer_name, &cmd.command.project_name);
+pub(super) fn notes(to: &mut String, job: &Job, plan: &Planned, failed: Option<&Failed>) {
+    let (name, project) = (&job.computer_name, &job.project_name);
+    let (dest, source) = (job.to(), job.from());
     if plan.matched {
         to.push_str(&match failed {
             Some(_) => format!(
@@ -95,11 +114,11 @@ pub(super) fn notes(to: &mut String, cmd: &Offered, plan: &Planned, failed: Opti
     if plan.description {
         let has = if failed.is_some() { "has" } else { "may have" };
         to.push_str(&format!(
-            "Note: `{project}` on this computer {has} the description from {name} now.\n"
+            "Note: `{project}` on {dest} {has} the description from {source} now.\n"
         ));
     }
     for (folder, path) in &plan.claimed {
-        let was = format!("Note: {path} was on this computer already, with files in it, and");
+        let was = format!("Note: {path} was on {dest} already, with files in it, and");
         to.push_str(&match failed {
             None => format!("{was} may be the project's folder `{folder}` now.\n"),
             Some(failed) => {
@@ -109,8 +128,8 @@ pub(super) fn notes(to: &mut String, cmd: &Offered, plan: &Planned, failed: Opti
                     false => "",
                 };
                 format!(
-                    "{was} is the project's folder `{folder}` now. What differed from {name}'s \
-                     copy was replaced, and what {name} doesn't have was removed{except}.\n"
+                    "{was} is the project's folder `{folder}` now. What differed from {source}'s \
+                     copy was replaced, and what {source} doesn't have was removed{except}.\n"
                 )
             }
         });

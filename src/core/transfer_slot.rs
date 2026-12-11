@@ -1,6 +1,7 @@
 //! Where a preview waits for its confirmation, with the connection that
 //! built it, and where the UI moving on is noticed.
 
+use super::control_pull_words::WhyStopped;
 use crate::model::{FolderId, ProjectId};
 use crate::net::Connection;
 use crate::transfer::{BatchRequest, Preview, TransferRequest};
@@ -28,6 +29,8 @@ pub(super) struct Slot<C = Connection> {
     /// project's preview in the batch's order, None for one left out.
     batch: Option<(C, Vec<Option<Preview>>)>,
     pub(super) cancel: Option<CancellationToken>,
+    /// What stopped a transfer a program asked for, which `cancel` stops.
+    pub(super) why: Option<WhyStopped>,
     /// Lines ticked or unticked in the open preview, oldest first, so that
     /// comparing it again doesn't undo them.
     choices: Vec<Choice>,
@@ -66,6 +69,7 @@ impl<C> Default for Slot<C> {
             ready: None,
             batch: None,
             cancel: None,
+            why: None,
             choices: Vec::new(),
         }
     }

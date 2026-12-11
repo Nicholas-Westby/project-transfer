@@ -3,7 +3,6 @@
 //! answers in the order it was asked, so answers match the queue's order.
 
 use super::{Run, Side};
-use crate::net::Place;
 use crate::protocol::Response;
 use crate::transfer::Cancelled;
 use crate::transfer::prepare::unexpected;
@@ -22,6 +21,11 @@ pub(super) enum Awaiting {
         counts: Counts,
         /// Names the request when the answer is not one of those.
         what: &'static str,
+        /// Whether a refusal may leave part of a folder on the other
+        /// computer gone: the line removes one, or puts a file or link in
+        /// its place. That computer removes a folder file by file, and its
+        /// refusal doesn't say how far it got.
+        part_gone: bool,
     },
     /// A file asked for in a pull, answered with its header and bytes.
     File { rel: String },
@@ -57,10 +61,15 @@ impl Run<'_> {
     async fn settle_one(&mut self, side: &Side) -> anyhow::Result<()> {
         match self.in_flight.pop_front() {
             None => Ok(()),
-            Some(Awaiting::Answer { rel, counts, what }) => {
+            Some(Awaiting::Answer {
+                rel,
+                counts,
+                what,
+                part_gone,
+            }) => {
                 match self.answer().await? {
                     Response::Ok => self.count(counts),
-                    Response::Refused { reason } => self.fail(&rel, reason, Place::Peer),
+                    Response::Refused { reason } => self.fail_there(&rel, reason, part_gone),
                     other => return Err(unexpected(self.conn, what, other)),
                 }
                 Ok(())

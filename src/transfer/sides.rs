@@ -85,6 +85,7 @@ impl Ctx<'_> {
             dest_will_be_created: !s.dest_exists,
             // `prepare` knows whose the folder was.
             unclaimed: false,
+            dest_set_up: false,
             plan: held.plan,
             skipped: held.skipped,
             left_in_place: held.left_in_place,

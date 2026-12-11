@@ -59,6 +59,7 @@ impl Instance {
             list_width: Default::default(),
             text_size: Default::default(),
             control_api: Default::default(),
+            control_transfers: Default::default(),
             input_types: Vec::new(),
         };
         let (tx, mut rx) = mpsc::unbounded_channel();

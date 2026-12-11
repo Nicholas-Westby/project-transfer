@@ -970,6 +970,7 @@ bed-01
 beds
 been
 before
+beforehand
 began
 begin
 begins
@@ -2898,6 +2899,7 @@ irtt
 is
 isize
 isn't
+isnt
 it
 it's
 item
@@ -3407,6 +3409,7 @@ monospace
 month
 moon
 more
+more2
 morning
 moss
 most
@@ -4139,6 +4142,7 @@ pure
 purple
 purpose
 push
+push's
 push-location
 pushed
 pusher

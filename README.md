@@ -365,11 +365,16 @@ type, and returns its exit code and what it printed, as it printed it. An
 input that takes files is given their full paths on this computer, and the
 files go with the run, as from the window. Where
 another computer offers **Pull files**, it pulls that project's files to
-this computer the same way, and returns what came and where it is. That is
-the whole pull, with no preview first: the project's folders here end up
-like the other computer's, and what it replaces or removes here is gone for
-good. The list says where a pull would write each folder, also one it would
-make, for a program to look first.
+this computer the same way, and returns what came and where it is. Where
+another computer lets this one push or pull, it pushes a project there or
+pulls one from there, and lists which projects can go which way. Each is the
+whole transfer, with no preview first: the project's folders on the computer
+it goes to end up like the ones it comes from, and what it replaces or
+removes there is gone for good. The list says where each project's folders
+are on this computer, and the answer says where they went and what was
+replaced or removed. **Let programs push and pull projects**, under the
+control API in Settings, turns all of these transfers off, **Pull files**
+included, and stops one under way.
 
 ```
 printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/commands"
@@ -380,6 +385,9 @@ printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/run" \
        "shots": ["/home/me/pr/login.png", "/home/me/pr/home.png"]}}'
 printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/run" \
   -d '{"command": "Pull files", "project": "garden-planner"}'
+printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/projects"
+printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/transfer" \
+  -d '{"direction": "push", "project": "garden-planner", "computer": "Desktop"}'
 ```
 
 `$URL` and `$TOKEN` are the API's address and token. Both are in

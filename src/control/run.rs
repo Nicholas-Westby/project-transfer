@@ -52,12 +52,7 @@ impl RunBody {
         if sent.command.trim().is_empty() {
             return Err(bad("Say which command to run, by id or name.".into()));
         }
-        let seconds = sent.timeout_seconds.unwrap_or(USUAL_SECONDS);
-        if !(1..=MOST_SECONDS).contains(&seconds) {
-            return Err(bad(format!(
-                "\"timeout_seconds\" must be from 1 to {MOST_SECONDS}."
-            )));
-        }
+        let timeout = timeout_of(sent.timeout_seconds).map_err(bad)?;
         Ok(RunBody {
             want: Want {
                 command: sent.command,
@@ -65,9 +60,20 @@ impl RunBody {
                 project: sent.project,
             },
             inputs: sent.inputs,
-            timeout: Duration::from_secs(seconds),
+            timeout,
         })
     }
+}
+
+/// A program's `timeout_seconds`, or why it can't be one.
+pub fn timeout_of(seconds: Option<u64>) -> Result<Duration, String> {
+    let seconds = seconds.unwrap_or(USUAL_SECONDS);
+    if !(1..=MOST_SECONDS).contains(&seconds) {
+        return Err(format!(
+            "\"timeout_seconds\" must be from 1 to {MOST_SECONDS}."
+        ));
+    }
+    Ok(Duration::from_secs(seconds))
 }
 
 /// How far a run got on the other computer.

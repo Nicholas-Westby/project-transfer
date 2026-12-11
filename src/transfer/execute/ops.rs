@@ -27,6 +27,7 @@ impl Run<'_> {
     ) -> anyhow::Result<()> {
         match side {
             Side::Push(_) => {
+                let part_gone = matches!(op, Op::Remove(true)) || self.going.contains(rel);
                 let req = match op {
                     Op::MakeDir => Request::MakeDir { rel: rel.into() },
                     Op::Symlink(t) => Request::MakeSymlink {
@@ -48,6 +49,7 @@ impl Run<'_> {
                     rel: rel.into(),
                     counts,
                     what: "a change",
+                    part_gone,
                 });
             }
             Side::Pull(a, ..) => match op.apply(a, rel) {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::control::commands::Offered;
 use crate::model::Os;
 use crate::net::Place;
 use crate::protocol::RemoteCommand;
@@ -24,6 +25,11 @@ pub(in crate::core) fn cmd() -> Offered {
 
 const TIME: Duration = Duration::from_secs(90);
 
+/// The pull `cmd` runs as.
+pub(in crate::core) fn job() -> Job {
+    Job::of_pull_files(&cmd())
+}
+
 pub(super) fn failed(rel: &str) -> Failure {
     Failure {
         folder: "garden".into(),
@@ -35,7 +41,7 @@ pub(super) fn failed(rel: &str) -> Failure {
 }
 
 pub(super) fn said(went: Went) -> (bool, String) {
-    told(&cmd(), &went, TIME)
+    told(&job(), &went, TIME)
 }
 
 fn done(s: Summary) -> Went {
@@ -191,7 +197,7 @@ fn a_pull_that_never_wrote_says_what_stopped_it() {
 
 #[test]
 fn a_pull_stopped_while_writing_says_what_it_did_stays() {
-    let ended = |by: By| said(Went::Ended(Default::default(), by.end()));
+    let ended = |by: By| said(Went::Ended(Default::default(), by.end("pull")));
     assert_eq!(
         ended(By::Time),
         (
@@ -230,11 +236,11 @@ fn a_pull_that_ended_without_a_word_is_said_in_the_window() {
             .collect()
     };
     // It said how it went, which is all there is to say.
-    Unsaid::of(&ui, &cmd()).said();
+    Unsaid::of(&ui, &job()).said();
     assert_eq!(lines(&ui), []);
 
     let fault = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let _unsaid = Unsaid::of(&ui, &cmd());
+        let _unsaid = Unsaid::of(&ui, &job());
         panic!("a fault in the pull");
     }));
     assert!(fault.is_err());

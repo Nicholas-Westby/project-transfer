@@ -4,7 +4,7 @@
 use super::Stopped;
 use super::net_events::files_word;
 use super::state::StateHandle;
-use crate::control::commands::Offered;
+use crate::control::job::Job;
 use crate::control::pull::{Planned, PullEnd};
 use crate::control::run::seconds;
 use crate::transfer::{Cancelled, Summary};
@@ -22,7 +22,12 @@ pub(super) enum By {
     Time,
     /// The program hung up.
     Leaving,
+    /// This computer's user unticked "Let programs push and pull projects".
+    Setting,
 }
+
+/// The setting that lets programs transfer, as its box names it.
+const SETTING: &str = "\"Let programs push and pull projects\"";
 
 /// Shared between the pull and the request that waits for it. The first
 /// reason given stands: a program that leaves once its time ran out
@@ -43,10 +48,17 @@ impl WhyStopped {
             .compare_exchange(0, 2, Ordering::SeqCst, Ordering::SeqCst);
     }
 
+    pub(super) fn turned_off(&self) {
+        let _ = self
+            .0
+            .compare_exchange(0, 3, Ordering::SeqCst, Ordering::SeqCst);
+    }
+
     pub(super) fn get(&self) -> By {
         match self.0.load(Ordering::SeqCst) {
             1 => By::Time,
             2 => By::Leaving,
+            3 => By::Setting,
             _ => By::Window,
         }
     }
@@ -54,13 +66,18 @@ impl WhyStopped {
 
 impl By {
     /// How a pull that was writing ended when this stopped it.
-    pub(super) fn end(self) -> PullEnd {
+    /// `verb`: "pull" or "push".
+    pub(super) fn end(self, verb: &str) -> PullEnd {
         match self {
             By::Time => PullEnd::TimedOut,
-            By::Leaving => PullEnd::Stopped("The program stopped waiting for the pull".into()),
-            By::Window => PullEnd::Stopped(
-                "The pull was cancelled in the Project Transfer window on this computer".into(),
-            ),
+            By::Leaving => PullEnd::Stopped(format!("The program stopped waiting for the {verb}")),
+            By::Window => PullEnd::Stopped(format!(
+                "The {verb} was cancelled in the Project Transfer window on this computer"
+            )),
+            By::Setting => PullEnd::Stopped(format!(
+                "{SETTING} was turned off in Project Transfer's Settings on this computer, which \
+                 stopped the {verb}. It has to be on again before a program can push or pull"
+            )),
         }
     }
 }
@@ -75,12 +92,12 @@ pub(super) struct Unsaid {
 }
 
 impl Unsaid {
-    pub(super) fn of(ui: &StateHandle, cmd: &Offered) -> Unsaid {
-        let (project, name) = (&cmd.command.project_name, &cmd.computer_name);
+    pub(super) fn of(ui: &StateHandle, job: &Job) -> Unsaid {
         let line = format!(
-            "A program on this computer asked to pull `{project}` from {name}, and the pull \
-             stopped unexpectedly here. Whatever it copied, replaced or removed by then stays \
-             that way; the log says more (Settings, Open log folder)."
+            "{}, and the {} stopped unexpectedly here. Whatever it copied, replaced or removed \
+             by then stays that way; the log says more (Settings, Open log folder).",
+            job.asked(),
+            job.verb()
         );
         Unsaid {
             ui: ui.clone(),
@@ -112,9 +129,8 @@ pub(super) enum Went {
 }
 
 /// The line for the activity strip, and whether it is a warning.
-pub(super) fn told(cmd: &Offered, went: &Went, timeout: Duration) -> (bool, String) {
-    let (project, name) = (&cmd.command.project_name, &cmd.computer_name);
-    let asked = format!("A program on this computer asked to pull `{project}` from {name}");
+pub(super) fn told(job: &Job, went: &Went, timeout: Duration) -> (bool, String) {
+    let (name, asked, done) = (&job.computer_name, job.asked(), job.done());
     let time = seconds(timeout);
     match went {
         Went::Unstarted(e, by) if e.downcast_ref::<Cancelled>().is_some() => match by {
@@ -122,19 +138,26 @@ pub(super) fn told(cmd: &Offered, went: &Went, timeout: Duration) -> (bool, Stri
                 true,
                 format!(
                     "{asked}, and its {time} ran out while the folders were compared. Nothing \
-                     was pulled."
+                     was {done}."
                 ),
             ),
             By::Leaving => (
                 false,
                 format!(
                     "{asked}, and stopped waiting while the folders were compared. Nothing was \
-                     pulled."
+                     {done}."
                 ),
             ),
             By::Window => (
                 false,
                 format!("{asked}, which was cancelled here before anything was copied."),
+            ),
+            By::Setting => (
+                false,
+                format!(
+                    "{asked}, which was stopped before anything was copied, as {SETTING} was \
+                     turned off."
+                ),
             ),
         },
         Went::Unstarted(e, _) => (
@@ -162,42 +185,48 @@ pub(super) fn told(cmd: &Offered, went: &Went, timeout: Duration) -> (bool, Stri
                 ),
             )
         }
-        Went::Ended(plan, PullEnd::Done(s)) => done(cmd, plan, s),
+        Went::Ended(plan, PullEnd::Done(s)) => finished(job, plan, s),
     }
 }
 
 /// The line for a pull that finished: in short, what its answer says.
-fn done(cmd: &Offered, plan: &Planned, s: &Summary) -> (bool, String) {
-    let (project, name) = (&cmd.command.project_name, &cmd.computer_name);
-    let asked = format!("A program on this computer asked to pull `{project}` from {name}");
+fn finished(job: &Job, plan: &Planned, s: &Summary) -> (bool, String) {
+    let (project, asked) = (&job.project_name, job.asked());
+    let (verb, done, to, from) = (job.verb(), job.done(), job.to(), job.from());
     let took = plan.took(s);
     let (removed, in_part, taken) = (took.removed.len(), took.in_part.len(), took.only_here.len());
     let quiet = s.failures.is_empty() && plan.left_out.is_empty();
     let new = match plan.new_project {
-        true => " The project is new on this computer.",
-        false => "",
+        true => format!(" The project is new on {to}."),
+        false => String::new(),
+    };
+    // The project here goes without saying in a pull's words.
+    let on = match job.pulls() {
+        true => String::new(),
+        false => format!(" on {to}"),
     };
     let mut text = match (s.files, removed, in_part) {
         (0, 0, 0) if quiet && plan.differs => {
             format!("{asked}: only empty folders were missing, and are made now.{new}")
         }
         (0, 0, 0) if quiet && plan.new_project => {
-            format!("{asked}: there were no files to pull.{new}")
+            format!("{asked}: there were no files to {verb}.{new}")
         }
         (0, 0, 0) if quiet && plan.description => format!(
-            "{asked}: the files matched already, and `{project}` has the description from \
-             {name} now."
+            "{asked}: the files matched already, and `{project}`{on} has the description from \
+             {from} now."
         ),
-        (0, 0, 0) if quiet => return (false, format!("{asked}: nothing to pull.")),
-        (0, 0, 0) => format!("{asked}: nothing was pulled.{new}"),
-        // As the answer says it: a pull that only removed things came
-        // with no files.
+        (0, 0, 0) if quiet => return (false, format!("{asked}: nothing to {verb}.")),
+        (0, 0, 0) => format!("{asked}: nothing was {done}.{new}"),
+        // As the answer says it: a transfer that only removed things
+        // came with no files.
         _ => format!(
-            "A program on this computer pulled {} of `{project}` from {name} in {}.",
+            "A program on this computer {done} {} of `{project}` {} in {}.",
             match s.files {
                 0 => "no files".to_string(),
                 n => files_word(n),
             },
+            job.with(),
             took_time(Duration::from_millis(s.took_ms))
         ),
     };
@@ -222,7 +251,7 @@ fn done(cmd: &Offered, plan: &Planned, s: &Summary) -> (bool, String) {
         };
         let them = if taken == 1 { "it" } else { "them" };
         text.push_str(&format!(
-            " It replaced or removed {taken}{part} with no record that {name} ever had {them}."
+            " It replaced or removed {taken}{part} with no record that {from} ever had {them}."
         ));
     }
     for l in &plan.left_out {

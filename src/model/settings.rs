@@ -135,6 +135,9 @@ pub struct InstanceSettings {
     /// Whether other programs on this computer can use the control API.
     #[serde(default, deserialize_with = "forgiving")]
     pub control_api: ControlApi,
+    /// Whether the control API pushes and pulls projects for a program.
+    #[serde(default, deserialize_with = "forgiving")]
+    pub control_transfers: ControlTransfers,
     /// The types of input this computer's user made, which any command's
     /// input can be held to (`input_types`).
     #[serde(default, deserialize_with = "each_that_reads")]
@@ -182,6 +185,16 @@ impl TextSize {
 /// answers only this computer, and only a program holding the token.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ControlApi {
+    #[default]
+    On,
+    Off,
+}
+
+/// Whether a program may have the control API push a project to a paired
+/// computer or pull one from it, `Pull files` included, where that
+/// computer lets this one. On unless turned off, as the control API is.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum ControlTransfers {
     #[default]
     On,
     Off,

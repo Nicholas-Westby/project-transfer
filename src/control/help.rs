@@ -90,3 +90,6 @@ mod pull_tests;
 #[cfg(test)]
 #[path = "help_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "help_transfer_tests.rs"]
+mod transfer_tests;

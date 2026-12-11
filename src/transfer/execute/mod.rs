@@ -13,7 +13,7 @@ use crate::model::{Direction, Folder, Project};
 use crate::net::{Connection, Shared};
 use crate::protocol::{Request, Response};
 use anyhow::Context;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::Instant;
 use tokio::sync::mpsc::UnboundedSender;
@@ -50,6 +50,7 @@ pub async fn execute(
         here: String::new(),
         folder: String::new(),
         in_flight: Default::default(),
+        going: HashSet::new(),
     };
     let result = run.all(shared, &preview).await;
     let mut s = run.summary;
@@ -82,6 +83,9 @@ struct Run<'a> {
     folder: String,
     /// Requests sent whose answers have not been read, oldest first.
     in_flight: std::collections::VecDeque<Awaiting>,
+    /// The current folder's lines that put a file or link where the other
+    /// computer has a folder, in a push. See `Awaiting::Answer::part_gone`.
+    going: HashSet<String>,
 }
 
 /// Where the current folder's files come from and go to.
@@ -246,6 +250,14 @@ impl Run<'_> {
             Side::Pull(a, ..) => a.root().display().to_string(),
         };
         self.folder = fp.name.clone();
+        // A pull's own disk says how far a removal got.
+        self.going = match side {
+            Side::Push(_) => {
+                let folders = fp.replaced.iter().filter(|r| r.was_folder);
+                folders.map(|r| r.rel.clone()).collect()
+            }
+            Side::Pull(..) => HashSet::new(),
+        };
         // An unticked change leaves its path as it is on both computers.
         for c in fp.chosen().filter(|c| is_dir_change(c)) {
             let rel = written_rel(c);

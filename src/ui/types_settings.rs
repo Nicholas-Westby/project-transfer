@@ -14,8 +14,6 @@ use egui::{CollapsingHeader, Label, RichText, Role, Ui, WidgetInfo};
 pub struct Types {
     pub list: Vec<CustomType>,
     pub editing: Option<TypeDraft>,
-    /// Scroll back to this part once: an editor just closed over it.
-    pub reveal: bool,
 }
 
 impl Types {
@@ -23,7 +21,6 @@ impl Types {
         Types {
             list: list.to_vec(),
             editing: None,
-            reveal: false,
         }
     }
 
@@ -34,15 +31,14 @@ impl Types {
             return false;
         };
         match type_editor::sheet(ui, &mut d, &self.list) {
-            Some(Done::Cancel) => self.reveal = true,
+            // Settings keep where they were scrolled to while the editor
+            // was open in their place.
+            Some(Done::Cancel) => {}
             Some(Done::Keep) => match d.finished(&self.list) {
-                Some(t) => {
-                    match self.list.iter_mut().find(|o| o.id == t.id) {
-                        Some(old) => *old = t,
-                        None => self.list.push(t),
-                    }
-                    self.reveal = true;
-                }
+                Some(t) => match self.list.iter_mut().find(|o| o.id == t.id) {
+                    Some(old) => *old = t,
+                    None => self.list.push(t),
+                },
                 // Something is left to fix, which the editor now says.
                 None => self.editing = Some(d),
             },
@@ -57,10 +53,7 @@ impl Types {
 pub(super) fn section(ui: &mut Ui, types: &mut Types, saved: &[CustomType]) {
     let pal = Palette::of(ui.ctx());
     ui.add_space(16.0);
-    let title = widgets::section(ui, "Input types");
-    if std::mem::take(&mut types.reveal) {
-        title.scroll_to_me(Some(egui::Align::Min));
-    }
+    widgets::section(ui, "Input types");
     widgets::small_muted(
         ui,
         "A command's input can be held to a type: a value that doesn't fit stops the run, \

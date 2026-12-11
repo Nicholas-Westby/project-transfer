@@ -18,6 +18,8 @@ pub enum Action {
     SetTheme(ThemeChoice),
     /// Whether other programs on this computer can use the control API.
     SetControlApi(bool),
+    /// Whether the control API pushes and pulls projects for a program.
+    SetControlTransfers(bool),
     /// How the project list is sorted.
     SetProjectSort(ProjectSort),
     SetListWidth(ListWidth),

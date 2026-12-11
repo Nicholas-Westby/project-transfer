@@ -1,4 +1,5 @@
 use super::*;
+use crate::control::commands::Offered;
 use crate::model::Os;
 use crate::net::Place;
 use crate::protocol::RemoteCommand;
@@ -69,7 +70,13 @@ pub(super) fn failed(folder: &str, rel: &str, why: &str) -> Failure {
 const TIME: Duration = Duration::from_secs(120);
 
 pub(super) fn answer(plan: &Planned, end: &PullEnd) -> Value {
-    pull_result(&pull_files(), plan, end, TIME, Duration::from_millis(1500))
+    pull_result(
+        &Job::of_pull_files(&pull_files()),
+        plan,
+        end,
+        TIME,
+        Duration::from_millis(1500),
+    )
 }
 
 #[test]
@@ -242,7 +249,7 @@ fn a_pull_that_stopped_has_no_exit_code_and_says_why() {
 
 #[test]
 fn time_that_ran_out_while_comparing_pulled_nothing() {
-    let reply = not_compared_in_time(&pull_files(), TIME);
+    let reply = not_compared_in_time(&Job::of_pull_files(&pull_files()), TIME);
     assert_eq!(reply.status, 504);
     let said: Value = serde_json::from_slice(&reply.body).unwrap();
     assert_eq!(

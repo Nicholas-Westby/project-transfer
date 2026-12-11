@@ -173,7 +173,7 @@ fn it_holds_the_windows_place_and_gives_it_back() {
         assert_eq!(status, 409, "{answer}");
         let why = answer["error"].as_str().unwrap();
         assert!(
-            why.contains("Another pull that a program asked for"),
+            why.contains("Another transfer that a program asked for"),
             "{why}"
         );
         // Nor does the window start one over it.

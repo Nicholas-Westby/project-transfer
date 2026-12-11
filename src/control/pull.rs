@@ -1,9 +1,10 @@
-//! Pull files run through the control API: the answer a program gets for
-//! a pull that nobody looked over first, and which is the whole pull all
-//! the same (`transfer::unattended`).
+//! A pull or push a program asked for through the control API, by
+//! running `Pull files` or as a transfer: the answer it gets for one that
+//! nobody looked over first, and which is the whole transfer all the same
+//! (`transfer::unattended`).
 
-use super::commands::Offered;
 use super::http::Reply;
+use super::job::Job;
 pub use super::pull_places::{Here, Theirs, with_places};
 pub use super::pull_plan::{Gone, Planned, Took};
 use super::pull_said::Said;
@@ -15,7 +16,8 @@ use std::time::Duration;
 /// The most paths an answer names in one list; a count stands for the rest.
 pub const LISTED: usize = 200;
 
-/// How a pull for a program came to its end, once it could have written.
+/// How a transfer for a program came to its end, once it could have
+/// written.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PullEnd {
     Done(Summary),
@@ -27,27 +29,33 @@ pub enum PullEnd {
 
 /// The answer to a program whose time ran out while the two computers'
 /// folders were still being compared, before anything was written.
-pub fn not_compared_in_time(cmd: &Offered, timeout: Duration) -> Reply {
-    let (label, name) = (&cmd.command.label, &cmd.computer_name);
+pub fn not_compared_in_time(job: &Job, timeout: Duration) -> Reply {
     Reply::error(
         504,
         format!(
-            "`{label}` was still comparing `{}` on this computer with {name} when your {} ran \
-             out, so nothing was pulled. Allow more time with \"timeout_seconds\".",
-            cmd.command.project_name,
-            seconds(timeout)
+            "{} was still comparing `{}` on this computer with {} when your {} ran out, so \
+             nothing was {}. Allow more time with \"timeout_seconds\".",
+            job.named(),
+            job.project_name,
+            job.computer_name,
+            seconds(timeout),
+            job.done()
         ),
     )
 }
 
 pub fn pull_result(
-    cmd: &Offered,
+    job: &Job,
     plan: &Planned,
     end: &PullEnd,
     timeout: Duration,
     took: Duration,
 ) -> Value {
-    let c = &cmd.command;
+    // What only the computer written to had, by which of the two it is.
+    let only = match job.pulls() {
+        true => "only_here",
+        false => "only_there",
+    };
     let folders: Vec<Value> = plan
         .folders
         .iter()
@@ -59,7 +67,7 @@ pub fn pull_result(
         .map(|l| json!({ "folder": l.name, "reason": l.reason }))
         .collect();
     let ignored: Vec<&String> = plan.ignored.iter().take(LISTED).collect();
-    let mut pulled = json!({
+    let mut done = json!({
         "folders": folders,
         "left_out": left_out,
         "ignored": ignored,
@@ -70,48 +78,57 @@ pub fn pull_result(
     let (said, exit_code, error) = match end {
         PullEnd::Done(s) => {
             let took = plan.took(s);
-            pulled["files"] = json!(s.files);
-            pulled["bytes"] = json!(s.bytes);
-            pulled["removed"] = json!(took.removed.len());
-            pulled["in_part"] = json!(took.in_part.len());
-            pulled["only_here"] = json!(took.only_here.len());
-            pulled["failed"] = json!(s.failures.len());
+            done["files"] = json!(s.files);
+            done["bytes"] = json!(s.bytes);
+            done["removed"] = json!(took.removed.len());
+            done["in_part"] = json!(took.in_part.len());
+            done[only] = json!(took.only_here.len());
+            done["failed"] = json!(s.failures.len());
             let failed = !s.failures.is_empty() || plan.pulls_no_folder();
-            (Said::of(cmd, plan, s, &took), Some(i32::from(failed)), None)
+            (Said::of(job, plan, s, &took), Some(i32::from(failed)), None)
         }
-        PullEnd::Stopped(why) => (Said::stopped(cmd, plan), None, Some(stopped(why))),
+        PullEnd::Stopped(why) => (Said::stopped(job, plan), None, Some(stopped(job, why))),
         PullEnd::TimedOut => {
             let why = format!(
-                "The pull was stopped when your {} ran out.",
+                "The {} was stopped when your {} ran out.",
+                job.verb(),
                 seconds(timeout)
             );
-            (Said::stopped(cmd, plan), None, Some(stopped(&why)))
+            (Said::stopped(job, plan), None, Some(stopped(job, &why)))
         }
     };
-    let mut answer = json!({
-        "command": c.label,
-        "command_id": c.id,
-        "builtin": c.builtin,
-        "computer": cmd.computer_name,
-        "computer_id": cmd.computer,
-        "project": c.project_name,
-        "project_id": c.project,
+    let mut answer = match &job.command {
+        Some(c) => json!({
+            "command": c.label,
+            "command_id": c.id,
+            "builtin": c.builtin,
+        }),
+        None => json!({ "direction": job.verb() }),
+    };
+    let rest = json!({
+        "computer": job.computer_name,
+        "computer_id": job.computer,
+        "project": job.project_name,
+        "project_id": job.project,
         "exit_code": exit_code,
         "stdout": said.stdout,
         "stderr": said.stderr,
         "timed_out": *end == PullEnd::TimedOut,
         "truncated": said.cut || plan.ignored.len() > LISTED,
         "duration_ms": took.as_millis() as u64,
-        "pulled": pulled,
+        job.done(): done,
     });
+    for (key, value) in rest.as_object().into_iter().flatten() {
+        answer[key] = value.clone();
+    }
     if let Some(why) = error {
         answer["error"] = json!(why);
     }
     answer
 }
 
-/// What stopped a pull, and that what it did by then is not undone.
-fn stopped(why: &str) -> String {
+/// What stopped a transfer, and that what it did by then is not undone.
+fn stopped(job: &Job, why: &str) -> String {
     let end = if why.ends_with(['.', '!', '?']) {
         ""
     } else {
@@ -119,13 +136,17 @@ fn stopped(why: &str) -> String {
     };
     format!(
         "{why}{end} What it copied, replaced or removed by then stays that way, and each file \
-         is whole. Ask again to pull the rest."
+         is whole. Ask again to {} the rest.",
+        job.verb()
     )
 }
 
 #[cfg(test)]
 #[path = "pull_part_tests.rs"]
 mod part_tests;
+#[cfg(test)]
+#[path = "push_said_tests.rs"]
+mod push_tests;
 #[cfg(test)]
 #[path = "pull_said_tests.rs"]
 mod said_tests;

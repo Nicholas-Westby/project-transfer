@@ -163,3 +163,20 @@ fn help_says_how_to_work_the_window_by_keyboard_and_screen_reader() {
     h.get_by_label_contains("less than 30 seconds left");
     h.get_by_label_contains("An older copy of the app on the other computer still stops");
 }
+
+#[test]
+fn settings_stop_programs_pushing_and_pulling() {
+    let fake = FakeBackend::seeded();
+    let mut h = ui_harness(fake.clone());
+    h.get_by_role_and_label(Role::Button, "Settings").click();
+    h.run();
+    let on = h.get_by_role_and_label(Role::CheckBox, "Let programs push and pull projects");
+    assert_eq!(on.accesskit_node().toggled(), Some(Toggled::True));
+    h.get_by_label_contains("Turning this off stops one that is under way too.");
+    on.click_accesskit();
+    h.run();
+    h.get_by_role_and_label(Role::Button, "Save settings")
+        .click();
+    h.run();
+    assert_eq!(fake.actions(), vec![Action::SetControlTransfers(false)]);
+}

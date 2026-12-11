@@ -1,0 +1,97 @@
+//! The help's part on pushing and pulling, held to what the API lists and
+//! answers.
+
+use super::tests::{examples, keys, text};
+use crate::control::job::Job;
+use crate::control::projects::{Computer, listed};
+use crate::control::pull::{Planned, PullEnd, pull_result};
+use crate::control::transfer_body::TransferBody;
+use crate::model::{Direction, Folder, Permissions, Project};
+use crate::protocol::ProjectSummary;
+use crate::transfer::Summary;
+use std::path::Path;
+
+#[test]
+fn the_list_of_projects_is_what_the_api_lists() {
+    let blocks = examples();
+    let shown = &blocks[6];
+    let id = uuid::Uuid::from_u128(1);
+    let mine = Project {
+        id,
+        name: "garden-planner".into(),
+        folders: vec![Folder {
+            id,
+            name: "app".into(),
+            local_path: Some("/home/me/Dev/garden-planner/app".into()),
+        }],
+        primary: id,
+        commands: Vec::new(),
+        last_transfer: None,
+        description: Default::default(),
+    };
+    let theirs = [ProjectSummary {
+        id,
+        name: "garden-planner".into(),
+    }];
+    let desk = Computer {
+        id: uuid::Uuid::nil(),
+        name: "Desktop Swift Heron",
+        allows: Permissions {
+            may_push_to_me: true,
+            may_pull_from_me: false,
+        },
+        projects: &theirs,
+        pull_offers: &[id],
+    };
+    let real = listed(&[mine], &[desk], vec![], Path::new("/home/me/Dev"));
+    assert_eq!(keys(shown), keys(&real));
+    let (one, real_one) = (&shown["computers"][0], &real["computers"][0]);
+    assert_eq!(keys(one), keys(real_one));
+    let (p, real_p) = (&one["projects"][0], &real_one["projects"][0]);
+    assert_eq!(keys(p), keys(real_p));
+    for key in [
+        "here",
+        "there",
+        "push",
+        "pull",
+        "pull_files_only",
+        "folders",
+    ] {
+        assert_eq!(p[key], real_p[key], "{key}");
+    }
+}
+
+#[test]
+fn the_example_of_a_transfer_is_one_and_its_answer_is_what_a_push_gets() {
+    let text = text();
+    let line = text
+        .lines()
+        .find(|l| l.contains("-d '{\"direction\""))
+        .unwrap();
+    let body = line.split("-d '").nth(1).unwrap().trim_end_matches('\'');
+    let ask = TransferBody::read(body.as_bytes()).unwrap();
+    assert_eq!(ask.direction, Direction::Push);
+    let shown = &examples()[7];
+    let job = Job {
+        direction: Direction::Push,
+        computer: uuid::Uuid::nil(),
+        computer_name: "Desktop Swift Heron".into(),
+        project: uuid::Uuid::nil(),
+        project_name: "garden-planner".into(),
+        command: None,
+    };
+    let plan = Planned {
+        folders: vec![("app".into(), "/Users/sam/garden-planner/app".into())],
+        ..Default::default()
+    };
+    let done = Summary {
+        files: 3,
+        bytes: 1_500_000,
+        ..Default::default()
+    };
+    let took = std::time::Duration::from_millis(2140);
+    let real = pull_result(&job, &plan, &PullEnd::Done(done), ask.timeout, took);
+    assert_eq!(keys(shown), keys(&real));
+    assert_eq!(keys(&shown["pushed"]), keys(&real["pushed"]));
+    assert_eq!(shown["stdout"], real["stdout"]);
+}

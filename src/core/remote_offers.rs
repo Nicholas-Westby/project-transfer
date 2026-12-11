@@ -1,16 +1,18 @@
 //! What paired computers say they run for this one: asked for, and kept
 //! as each last said it. The control API lists and picks commands from it.
 
+use super::remote_offers_pulls::pulls_go_by;
 use super::{Core, lock};
 use crate::control::commands::{ASK_WAIT, LEFT_ALONE, Offered};
+use crate::control::projects::Computer;
 use crate::control::pull::Theirs;
-use crate::model::{InstanceId, ProjectId};
+use crate::model::{InstanceId, Permissions, ProjectId};
 use crate::protocol::{ProjectSummary, RemoteCommand, RemoteProject, Request, Response};
 use crate::remote_commands::pull_offers;
 use anyhow::bail;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use tokio::time::timeout;
 
 /// The computers that didn't answer when last asked, and when that was.
@@ -45,6 +47,8 @@ pub(super) enum Asking {
     /// The list: every computer, and of each also what a pull of the
     /// projects it offers `Pull files` for goes by.
     List,
+    /// What can be pushed and pulled: every computer.
+    Projects,
     /// A run by name: not the computers that didn't answer a moment ago.
     Run,
 }
@@ -53,7 +57,12 @@ pub(super) enum Asking {
 /// it lets this one pull.
 #[derive(Default)]
 pub(super) struct PullsFrom {
+    name: String,
+    /// What it lets this computer do.
+    allows: Permissions,
     projects: Vec<ProjectSummary>,
+    /// The projects it lets this computer pull through `Pull files`.
+    offers: Vec<ProjectId>,
     /// Each such project by its id there, or why that computer didn't
     /// say what it has of it.
     infos: HashMap<ProjectId, Result<RemoteProject, String>>,
@@ -66,6 +75,22 @@ pub(super) struct Asked {
 }
 
 impl Asked {
+    /// What each computer that answered said of itself, in the order
+    /// they are paired.
+    pub(super) fn computers(&self, order: &[InstanceId]) -> Vec<Computer<'_>> {
+        let said = order
+            .iter()
+            .filter_map(|id| Some((*id, self.pulls.get(id)?)));
+        said.map(|(id, from)| Computer {
+            id,
+            name: &from.name,
+            allows: from.allows,
+            projects: &from.projects,
+            pull_offers: &from.offers,
+        })
+        .collect()
+    }
+
     /// What the computer that keeps `cmd`, a `Pull files`, said just now
     /// that a pull goes by, or why there is no saying where it writes.
     pub(super) fn pull_goes_by(&self, cmd: &Offered) -> Result<Theirs<'_>, String> {
@@ -83,80 +108,6 @@ impl Asked {
                 cmd.computer_name
             )),
         }
-    }
-}
-
-/// What is asked about one project at a time: the connection to a
-/// computer. A trait, so that a test can stand in for one that stops
-/// answering.
-pub(super) trait SaysOfProjects: Send {
-    fn of(&mut self, project: ProjectId) -> impl Future<Output = anyhow::Result<Response>> + Send;
-}
-
-impl SaysOfProjects for crate::net::Connection {
-    async fn of(&mut self, project: ProjectId) -> anyhow::Result<Response> {
-        self.request(&Request::ProjectInfo { project }).await
-    }
-}
-
-/// What a computer says of each of `projects` when `ask` asks it, one
-/// after another, with `wait` for all of them together, and whether it
-/// said all of it. What it didn't say in time, or once the connection
-/// broke, is told as unknown for those projects alone, each with why.
-pub(super) async fn pulls_go_by(
-    name: &str,
-    projects: Vec<ProjectId>,
-    wait: Duration,
-    ask: &mut impl SaysOfProjects,
-) -> (HashMap<ProjectId, Result<RemoteProject, String>>, bool) {
-    let by = tokio::time::Instant::now() + wait;
-    let mut infos = HashMap::new();
-    // Why the rest can't be asked, once something stopped the asking.
-    let mut stopped: Option<String> = None;
-    for project in projects {
-        // Offered twice, it is asked about once.
-        if infos.contains_key(&project) {
-            continue;
-        }
-        if let Some(why) = &stopped {
-            infos.insert(project, Err(why.clone()));
-            continue;
-        }
-        let said = match tokio::time::timeout_at(by, ask.of(project)).await {
-            Ok(Ok(answer)) => of_project(name, answer),
-            lost => {
-                let why = match lost {
-                    Ok(_) => format!(
-                        "The connection to {name} broke before it said what a pull goes by. \
-                         Ask for the list again."
-                    ),
-                    Err(_) => format!(
-                        "{name} didn't say in time what a pull goes by. Ask for the list again."
-                    ),
-                };
-                stopped = Some(why.clone());
-                Err(why)
-            }
-        };
-        infos.insert(project, said);
-    }
-    let whole = stopped.is_none();
-    (infos, whole)
-}
-
-/// What `name` answered when asked about one project, or why that says
-/// nothing of where a pull would write.
-fn of_project(name: &str, answer: Response) -> Result<RemoteProject, String> {
-    match answer {
-        Response::ProjectInfo(Some(info)) => Ok(info),
-        Response::ProjectInfo(None) => Err(format!(
-            "{name} no longer has the project. Ask for the list again."
-        )),
-        Response::Refused { reason } => Err(reason),
-        _ => Err(format!(
-            "{name} didn't say what folders the project has. Update Project Transfer on both \
-             computers."
-        )),
     }
 }
 
@@ -225,16 +176,18 @@ impl Core {
             bail!("It didn't answer within {} seconds.", ASK_WAIT.as_secs());
         };
         let (mut conn, said) = reached?;
-        let (projects, offered) = match said {
+        let (allows, projects, offered) = match said {
             Response::Status {
+                allows,
                 projects,
                 remote_commands,
                 ..
-            } => (projects, remote_commands),
+            } => (allows, projects, remote_commands),
             Response::Refused { reason } => bail!("{reason}"),
-            _ => (Vec::new(), None),
+            _ => (Permissions::default(), Vec::new(), None),
         };
         let pulled = pull_offers(offered.as_deref().unwrap_or_default());
+        let offers = pulled.clone();
         // Kept as soon as it is said. What follows only tells where a
         // pull would write, and must not cost what the computer runs.
         self.offers(peer, offered);
@@ -246,7 +199,13 @@ impl Core {
         if whole {
             conn.close().await;
         }
-        Ok(PullsFrom { projects, infos })
+        Ok(PullsFrom {
+            name: name.to_string(),
+            allows,
+            projects,
+            offers,
+            infos,
+        })
     }
 
     /// Records what `peer` just said it runs for this computer; None when

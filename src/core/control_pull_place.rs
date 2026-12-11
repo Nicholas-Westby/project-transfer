@@ -1,6 +1,7 @@
-//! The window's one place for a transfer, as a pull a program asked for
-//! takes it and gives it back (`control_pull.rs`).
+//! The window's one place for a transfer, as a pull or push a program
+//! asked for takes it and gives it back (`control_unattended.rs`).
 
+use super::control_pull_words::WhyStopped;
 use super::state::TransferState;
 use super::{BatchStep, Core, lock};
 use crate::transfer::TransferRequest;
@@ -13,6 +14,7 @@ impl Core {
     pub(super) fn claim_transfer(
         &self,
         req: &TransferRequest,
+        why: &WhyStopped,
     ) -> Result<(u64, CancellationToken), String> {
         let mut slot = lock(&self.transfer);
         {
@@ -24,8 +26,8 @@ impl Core {
             };
             if !free {
                 return Err(match s.by_program {
-                    Some(_) => "Another pull that a program asked for is under way on this \
-                                computer. Wait for it to end, then ask again."
+                    Some(_) => "Another transfer that a program asked for is under way on \
+                                this computer. Wait for it to end, then ask again."
                         .into(),
                     None => "A transfer is open in the Project Transfer window on this \
                              computer. Finish or close it there, then ask again."
@@ -36,6 +38,7 @@ impl Core {
         slot.close();
         let stop = CancellationToken::new();
         slot.cancel = Some(stop.clone());
+        slot.why = Some(why.clone());
         self.stop_viewer();
         self.ui.update(|s| {
             s.transfer = TransferState::Preparing;
@@ -47,7 +50,7 @@ impl Core {
         Ok((slot.generation(), stop))
     }
 
-    /// Gives the window's place back, unless its user closed the pull
+    /// Gives the window's place back, unless its user closed the transfer
     /// while it compared, which gave it back already.
     pub(super) fn release_transfer(&self, generation: u64) {
         let mut slot = lock(&self.transfer);
@@ -55,10 +58,24 @@ impl Core {
             return;
         }
         slot.cancel = None;
+        slot.why = None;
         slot.close();
         self.ui.update(|s| {
             s.transfer = TransferState::Idle;
             s.by_program = None;
         });
+    }
+
+    /// Stops a transfer a program asked for, as Cancel in the window
+    /// would, once its user lets programs transfer no more.
+    pub(super) fn stop_programs_transfer(&self) {
+        let slot = lock(&self.transfer);
+        if self.ui.lock().by_program.is_none() {
+            return;
+        }
+        if let (Some(why), Some(stop)) = (&slot.why, &slot.cancel) {
+            why.turned_off();
+            stop.cancel();
+        }
     }
 }

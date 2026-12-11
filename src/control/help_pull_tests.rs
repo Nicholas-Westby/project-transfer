@@ -3,6 +3,7 @@
 
 use super::tests::{examples, keys, offer, text};
 use crate::control::commands::listed;
+use crate::control::job::Job;
 use crate::control::pull::{Here, Planned, PullEnd, Theirs, pull_result, with_places};
 use crate::control::run::RunBody;
 use crate::protocol::{RemoteFolder, RemoteProject};
@@ -101,7 +102,13 @@ fn the_examples_of_pull_files_are_what_the_api_lists_and_answers() {
         ..Default::default()
     };
     let took = std::time::Duration::from_millis(2140);
-    let answer = pull_result(&cmd, &plan, &PullEnd::Done(done), Default::default(), took);
+    let answer = pull_result(
+        &Job::of_pull_files(&cmd),
+        &plan,
+        &PullEnd::Done(done),
+        Default::default(),
+        took,
+    );
     let shown = &blocks[5];
     assert_eq!(keys(shown), keys(&answer));
     for key in [
