@@ -14,6 +14,24 @@ pub(super) fn text() -> String {
     })
 }
 
+/// Git for Windows checks text out with CRLF line ends unless told not
+/// to, and the help is built in from the checkout as it is.
+#[test]
+fn a_checkout_with_crlf_line_ends_gives_the_same_help() {
+    let info = Info {
+        url: "http://127.0.0.1:50123",
+        file: Path::new("/home/me/control-api.json"),
+        computer: "Studio Amber Otter",
+    };
+    // On such a checkout the built-in text has them already.
+    let lf = TEXT.replace("\r\n", "\n");
+    let crlf = lf.replace('\n', "\r\n");
+    assert!(crlf.contains("\r\n"));
+    let (from_crlf, from_lf) = (fill(&crlf, &info), fill(&lf, &info));
+    assert!(!from_crlf.contains('\r'), "a line still ends in CR");
+    assert_eq!(from_crlf, from_lf);
+}
+
 #[test]
 fn the_instructions_are_about_this_copy_of_the_app() {
     let text = text();

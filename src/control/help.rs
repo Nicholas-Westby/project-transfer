@@ -2,6 +2,7 @@
 //! Help to copy for an AI assistant and served by the API itself.
 
 use crate::input_types::{BUILTINS, InputType};
+use std::borrow::Cow;
 use std::path::Path;
 
 /// What the instructions say about this copy of the app.
@@ -38,6 +39,18 @@ fn types() -> String {
 /// Everything a program, or an assistant writing one, needs to use the
 /// API. It names the file that holds the token, never the token.
 pub fn instructions(info: &Info) -> String {
+    fill(TEXT, info)
+}
+
+/// `text` with this copy's own in place of its placeholders.
+fn fill(text: &str, info: &Info) -> String {
+    // A Windows checkout can give the file CRLF line ends, which would
+    // reach the API and the app's Help as they are.
+    let text = if text.contains('\r') {
+        Cow::Owned(text.replace("\r\n", "\n"))
+    } else {
+        Cow::Borrowed(text)
+    };
     let file = info.file.display().to_string();
     // In single quotes a shell takes every character as it is, but for
     // the quote itself.
@@ -51,8 +64,8 @@ pub fn instructions(info: &Info) -> String {
         ("{types}", types.as_str()),
     ];
     // In one pass, so a name that holds a placeholder stays as typed.
-    let mut out = String::with_capacity(TEXT.len() + 256);
-    let mut rest = TEXT;
+    let mut out = String::with_capacity(text.len() + 256);
+    let mut rest = &*text;
     while let Some(at) = rest.find('{') {
         out.push_str(&rest[..at]);
         rest = &rest[at..];
