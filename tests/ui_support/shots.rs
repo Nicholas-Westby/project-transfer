@@ -7,6 +7,7 @@ mod inputs;
 mod menus;
 mod pairing;
 mod preview;
+mod proposals;
 mod pull;
 mod remote;
 mod small;
@@ -227,6 +228,7 @@ pub fn all(dir: &Path) {
     pull::all(dir);
     small::all(dir);
     themes::all(dir);
+    proposals::all(dir);
     shot(
         dir,
         "17-confirm-send-everything",

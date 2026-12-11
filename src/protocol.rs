@@ -4,6 +4,7 @@ use crate::ignore_rules::IgnoreSpec;
 use crate::model::{
     Command, CommandId, FolderId, InstanceId, Os, Permissions, Project, ProjectId, SharedCommand,
 };
+use crate::proposals::{ProposalId, ProposedItem};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -229,6 +230,24 @@ pub enum Request {
         inputs: Vec<(String, String)>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         files: Vec<SentFile>,
+    },
+    /// Proposes new remote commands, or changes to ones the receiver runs
+    /// for the asker, to the receiver's user, who accepts or rejects each
+    /// (`proposals`). Answered with `Proposal`. Only for a receiver whose
+    /// `Status` says it takes proposals, as are the two below: an older
+    /// version can't read them.
+    Propose {
+        items: Vec<ProposedItem>,
+    },
+    /// Where a proposal the asker made stands. Answered with
+    /// `ProposalState`.
+    ProposalState {
+        id: ProposalId,
+    },
+    /// Takes back a proposal the asker made, if it still waits. Answered
+    /// with `ProposalState`.
+    WithdrawProposal {
+        id: ProposalId,
     },
 }
 

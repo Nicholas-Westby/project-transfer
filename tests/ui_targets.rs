@@ -92,3 +92,20 @@ fn a_preview_has_no_small_crowded_targets() {
     let bad = small_and_crowded(&targets(&h));
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
+#[test]
+fn a_proposal_of_ten_items_has_no_small_crowded_targets_in_any_theme() {
+    for (tag, theme) in ui_support::pixels::themes() {
+        let fake = FakeBackend::seeded();
+        fake.update(|s| {
+            s.me.theme = theme;
+            ui_support::proposals::ten(s);
+        });
+        let mut h = build(fake, Box::new(NoPicker), [1100.0, 2600.0], 1.0, false);
+        // A second on, when the Accepts take clicks.
+        h.run_steps(5);
+        h.run_ok();
+        let bad = small_and_crowded(&targets(&h));
+        assert!(bad.is_empty(), "{tag}: {}", bad.join("\n"));
+    }
+}

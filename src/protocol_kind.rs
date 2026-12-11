@@ -31,6 +31,9 @@ impl Request {
             Request::SyncProject { .. } => "SyncProject",
             Request::SetFolderPath { .. } => "SetFolderPath",
             Request::RunRemote { .. } => "RunRemote",
+            Request::Propose { .. } => "Propose",
+            Request::ProposalState { .. } => "ProposalState",
+            Request::WithdrawProposal { .. } => "WithdrawProposal",
         }
     }
 }

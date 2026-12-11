@@ -40,6 +40,7 @@ impl Core {
                     projects,
                     reachable,
                     remote_commands,
+                    ..
                 } => (allows, projects, reachable, remote_commands),
                 Response::Refused { reason } => bail!("{reason}"),
                 other => bail!(

@@ -10,6 +10,7 @@ pub mod list;
 pub mod parts;
 pub mod pixels;
 pub mod preview;
+pub mod proposals;
 pub mod remote;
 pub mod seed;
 pub mod shots;

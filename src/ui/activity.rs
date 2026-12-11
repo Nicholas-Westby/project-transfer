@@ -64,6 +64,7 @@ impl App {
                         if r.clicked() {
                             self.view.activity_open = !self.view.activity_open;
                         }
+                        self.proposals_button(ui, s);
                         if !self.view.activity_open
                             && let Some(last) = s.activity.last()
                         {

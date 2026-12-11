@@ -178,6 +178,8 @@ fn spec_from_settings_applies_removals_and_extras() {
         text_size: Default::default(),
         control_api: Default::default(),
         control_transfers: Default::default(),
+        proposals: Default::default(),
+        sounds: Default::default(),
         input_types: Vec::new(),
     };
     let spec = IgnoreSpec::from_settings(&s);

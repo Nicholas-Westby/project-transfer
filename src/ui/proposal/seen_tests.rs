@@ -1,0 +1,95 @@
+use super::*;
+use crate::proposals::{Item, State, What};
+use uuid::Uuid;
+
+const ID: ProposalId = Uuid::from_u128(5);
+
+fn proposal(states: &[State]) -> Received {
+    let item = |state: &State| Item {
+        project: Uuid::from_u128(9),
+        note: String::new(),
+        what: What::PullFiles,
+        state: *state,
+        problem: None,
+    };
+    Received {
+        id: ID,
+        from: Uuid::from_u128(2),
+        from_name: "Laptop".into(),
+        at_ms: 0,
+        items: states.iter().map(item).collect(),
+        reply: String::new(),
+        done_at_ms: None,
+        arrived_now: false,
+    }
+}
+
+const ACCEPTED: State = State::Accepted {
+    command: Uuid::from_u128(7),
+};
+
+#[test]
+fn an_item_settles_a_second_after_it_shows_and_again_after_it_changes() {
+    let mut seen = Seen::default();
+    assert_eq!(seen.settled((ID, 0), 1, 10.0), Err(1.0));
+    assert!(seen.settled((ID, 0), 1, 10.5).is_err());
+    assert_eq!(seen.settled((ID, 0), 1, 11.0), Ok(()));
+    // What it shows changed: a second from then.
+    assert_eq!(seen.settled((ID, 0), 2, 12.0), Err(1.0));
+    assert_eq!(seen.settled((ID, 0), 2, 13.0), Ok(()));
+    // Each item on its own, and each proposal.
+    assert!(seen.settled((ID, 1), 2, 13.0).is_err());
+    assert!(seen.settled((Uuid::from_u128(6), 0), 2, 13.0).is_err());
+}
+
+#[test]
+fn once_an_item_shows_decided_the_keyboard_goes_to_the_next_that_waits() {
+    let mut seen = Seen::default();
+    let name = |at: usize| format!("item {at}");
+    seen.after = Some((ID, 1));
+    // On its way: nothing yet.
+    seen.moved_on(&proposal(&[State::Waiting; 4]), name);
+    assert_eq!((seen.after, seen.focus), (Some((ID, 1)), None));
+    let p = proposal(&[State::Waiting, State::Rejected, ACCEPTED, State::Waiting]);
+    seen.moved_on(&p, name);
+    assert_eq!((seen.after, seen.focus), (None, Some((ID, 3))));
+    assert_eq!(
+        seen.said,
+        Some((ID, "You rejected item 1. 2 items still wait.".into()))
+    );
+    // The last one before it, once none after it waits.
+    seen.after = Some((ID, 3));
+    let p = proposal(&[State::Waiting, State::Rejected, ACCEPTED, ACCEPTED]);
+    seen.moved_on(&p, name);
+    assert_eq!(seen.focus, Some((ID, 0)));
+    assert_eq!(
+        seen.said,
+        Some((ID, "You accepted item 3. 1 item still waits.".into()))
+    );
+}
+
+#[test]
+fn a_decision_that_came_back_with_a_problem_leaves_the_keyboard_where_it_is() {
+    let mut seen = Seen {
+        after: Some((ID, 0)),
+        ..Seen::default()
+    };
+    let mut p = proposal(&[State::Waiting, State::Waiting]);
+    p.items[0].problem = Some("This changed since it showed.".into());
+    seen.moved_on(&p, |at| format!("item {at}"));
+    assert_eq!((seen.after, seen.focus, seen.said), (None, None, None));
+}
+
+#[test]
+fn what_is_kept_goes_with_the_proposal() {
+    let mut seen = Seen::default();
+    seen.later.insert(ID);
+    seen.reply.insert(ID, "Thanks".into());
+    seen.after = Some((ID, 0));
+    let _ = seen.settled((ID, 0), 1, 0.0);
+    seen.keep(&[proposal(&[State::Waiting])]);
+    assert!(seen.later.contains(&ID) && seen.after.is_some());
+    seen.keep(&[]);
+    assert!(seen.later.is_empty() && seen.reply.is_empty() && seen.after.is_none());
+    assert_eq!(seen.settled((ID, 0), 1, 5.0), Err(1.0), "shows anew");
+}

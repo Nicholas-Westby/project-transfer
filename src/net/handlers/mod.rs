@@ -22,6 +22,7 @@ use tracing::{debug, info};
 mod details;
 mod folders;
 mod peek;
+pub mod proposals;
 mod pull;
 mod push;
 pub mod remote_run;
@@ -144,6 +145,9 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             inputs,
             files,
         } => return remote_run::run(ctx, stream, project, command, inputs, files).await,
+        req @ (Request::Propose { .. }
+        | Request::ProposalState { .. }
+        | Request::WithdrawProposal { .. }) => proposals::answer(ctx, req).await,
         Request::PutFile {
             rel,
             size,

@@ -101,6 +101,7 @@ impl Core {
             s.remote_runs.retain(|(peer, _), _| *peer != id);
         });
         self.remote_calls.unpaired.notify_waiters();
+        self.forget_proposals_of(id).await;
         if forgot {
             self.sync_projects().await;
         }

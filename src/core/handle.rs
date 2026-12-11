@@ -170,6 +170,13 @@ impl Core {
                 self.stop_remote(peer, c);
                 Ok(())
             }
+            Action::Proposal(d) => self.decide_proposal(d).await,
+            Action::SetTakeProposals(on) => self.set_take_proposals(on).await,
+            Action::SetSounds(on) => self.set_sounds(on).await,
+            Action::Chime => {
+                self.chime().await;
+                Ok(())
+            }
         }
     }
 }

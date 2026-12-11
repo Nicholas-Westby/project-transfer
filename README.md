@@ -289,8 +289,9 @@ to ask for.
   it asks, and so can a program on it that uses its control API. From then on
   the command stays on the computer that keeps it: transfers no longer send
   it, the next one deletes the copies other computers have, and nothing
-  another computer sends changes it or who may run it. Its row says who it
-  runs for, and the output of a run says who asked.
+  another computer sends changes who may run it, or changes the command
+  unless you accept a change it proposes (see Proposed commands). Its row
+  says who it runs for, and the output of a run says who asked.
 - It stays there when you untick every computer, or unpair them, so a command
   that holds something private never leaves by itself. To have it travel with
   its project again, untick **Keep it on this computer** in its editor.
@@ -303,10 +304,10 @@ to ask for.
   the same list.
 - The asking computer chooses a command and gives values for its inputs
   (`$INPUT_…`), and files for an input that takes them (see Files). It can't
-  send a command of its own or change one: only the text saved on the other
-  computer runs, in that project's primary folder there. A value that
-  doesn't fit its input's type (see Input types) is refused there before
-  anything runs.
+  send a command of its own or change one, only propose them: only the text
+  saved or accepted on the other computer runs, in that project's primary
+  folder there. A value that doesn't fit its input's type (see Input types)
+  is refused there before anything runs.
 - Runs of one command take turns. One that waits for another to end says it
   is waiting to start.
 - A command runs for other computers or is shared with other projects, not
@@ -358,6 +359,63 @@ sandbox, say, that needs what a command on the host just downloaded.
   folder, and a folder of that name already there, in no project, becomes
   the project's. The pull shows in the window while it runs, where it can
   be cancelled.
+
+### Proposed commands
+
+A paired computer can propose commands to this one: new remote commands for
+its projects, or changes to the ones this computer runs for it. A program on
+that computer proposes them through its control API (`POST /v1/proposals`),
+one to ten at a time, each with a short note on what it is for or what it
+changed. Nothing changes here until you accept.
+
+- A proposal opens a sheet, with a short chime of its own. It shows each
+  command in full: its project, name, description, text, inputs with their
+  types and the rule of each, the folder it would run in and the computers
+  it would run for. For a change it shows each part before and after, with
+  the lines of the text marked **Removed** and **Added**, and a new
+  command's lines numbered, so a line that wraps can't pass for two. The
+  note and the description are in frames marked as the other computer's
+  words. Nothing in the text hides: three or more empty lines, twenty or
+  more spaces, forty or more of one character and marks stacked past two
+  on a letter show as how many there are, such as ‹14,998 empty lines›,
+  and a character that shows nothing as its code, such as ‹U+200B›. So
+  does a character in a command that could pass for ASCII, such as a
+  curly quote, which a shell doesn't take for a quote. A screen reader
+  says each is a marker. Names and notes can't hold such characters or
+  stacked marks, and a name that reads like one the project has, such as
+  one with a Cyrillic е for an e or that differs only in case, spaces or
+  accents, is turned away.
+- Accept or reject each item, or all of them at once, and add a reply if you
+  like: the program reads it with what you decided. **Accept all** comes
+  after the last item, so it is reached only past every one. An Accept
+  takes no click or key for a second after what it accepts shows or
+  changes, or the window comes to the front. **Decide later**, or Escape,
+  puts the proposal off, and **Review proposed commands** at the bottom of
+  the window brings it back. A proposal that comes while another sheet is
+  open waits until you close it, and says so. One that the other computer
+  takes back while it shows says so, and the next one shows only once you
+  go on. If it took it back just before your decision reached it, the
+  sheet says nothing you decided was saved.
+- An input type you made goes in as Settings have it when you accept. If you
+  change it while the proposal shows, the sheet shows it anew; if you
+  delete it, the item can only be rejected.
+- A new command you accept runs for the computer that proposed it alone, and
+  stays on this computer like every remote command. A change you accept
+  keeps who may run the command, and the sheet says when it runs for other
+  computers too. A proposal never changes who may run a command or the
+  folder it runs in, and what runs is the text you accepted.
+- A proposal can also ask for **Pull files** for a project, for that computer
+  alone. The sheet says what that gives it.
+- Each computer that proposes gets one proposal at a time, and at most ten
+  an hour, so a program that goes wrong can't fill the window. A waiting
+  proposal is still there after a restart. Unpairing a computer drops what
+  it proposed.
+- **Let paired computers propose commands**, in Settings, turns proposals
+  off, the waiting ones too: the program is told so. **Mute all sounds**
+  silences the chime and every other sound the app makes.
+- The computer that proposed asks how it went, as this one never calls it
+  back, and its window says when you decide. `GET /v1/proposals/<id>` tells
+  the program, with your reply.
 
 ### Control API
 

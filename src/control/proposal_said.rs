@@ -1,0 +1,217 @@
+//! What the control API answers about a proposal, and what the window of
+//! the computer that made it says when it is decided: the same words, so
+//! that a program and a person read the same.
+
+use super::http::Reply;
+use crate::proposals::{ASK_AGAIN_SECS, ProposalId, Sent, SentItem, State};
+use serde_json::{Value, json};
+
+/// A proposal as the API answers it. `unasked` says why the other computer
+/// wasn't asked just now, for an answer from what this one last heard.
+pub fn answer(s: &Sent, unasked: Option<&str>) -> Value {
+    let items: Vec<Value> = s.items.iter().map(item).collect();
+    let mut out = json!({
+        "id": s.id,
+        "computer": s.to_name,
+        "computer_id": s.to,
+        "state": s.word(),
+        "items": items,
+        "reply": s.reply,
+        "proposed_at_ms": s.at_ms,
+        "asked_now": unasked.is_none(),
+        "stdout": stdout(s),
+    });
+    if let Some(why) = unasked {
+        out["unreachable"] = json!(why);
+        out["stdout"] = json!(format!(
+            "{} couldn't be asked just now, so this is what it said last; `unreachable` says \
+             why. {}",
+            s.to_name,
+            stdout(s)
+        ));
+    }
+    if s.waiting() {
+        out["ask_again_seconds"] = json!(ASK_AGAIN_SECS);
+    }
+    out
+}
+
+fn item(i: &SentItem) -> Value {
+    json!({
+        "kind": i.kind.word(),
+        "project": i.project_name,
+        "project_id": i.project,
+        "name": i.name,
+        "command_id": i.command,
+        "state": i.state.word(),
+    })
+}
+
+/// The items of a proposal by where they stand, each by its name.
+struct Parts {
+    accepted: Vec<String>,
+    rejected: Vec<String>,
+    withdrawn: Vec<String>,
+    turned_away: Vec<String>,
+    waiting: Vec<String>,
+}
+
+impl Parts {
+    fn of(s: &Sent) -> Parts {
+        let named = |state: fn(&State) -> bool| -> Vec<String> {
+            let picked = s.items.iter().filter(|i| state(&i.state));
+            picked.map(|i| format!("`{}`", i.name)).collect()
+        };
+        Parts {
+            accepted: named(|st| matches!(st, State::Accepted { .. })),
+            rejected: named(|st| *st == State::Rejected),
+            withdrawn: named(|st| *st == State::Withdrawn),
+            turned_away: named(|st| *st == State::TurnedAway),
+            waiting: named(|st| st.waiting()),
+        }
+    }
+}
+
+/// What a program reads first: where it stands and what to do next.
+pub fn stdout(s: &Sent) -> String {
+    if s.unpaired {
+        return format!(
+            "{} is no longer paired with this computer, so nothing of this proposal waits \
+             there, and this computer stopped asking about it. Pair the two computers again \
+             before proposing to it.",
+            s.to_name
+        );
+    }
+    if s.gone {
+        return format!(
+            "{} no longer knows this proposal: it forgets one a day after it is decided, and \
+             all of them when it is set up again or unpaired. Nothing of it waits there.",
+            s.to_name
+        );
+    }
+    let user = format!("{}'s user", s.to_name);
+    let p = Parts::of(s);
+    let mut said = Vec::new();
+    if let Some(did) = did(&p) {
+        said.push(format!("{user} {did}."));
+    }
+    if !p.withdrawn.is_empty() {
+        let n = p.withdrawn.len();
+        let was = if n == 1 { "was" } else { "were" };
+        said.push(format!(
+            "{} {was} withdrawn before {user} decided.",
+            list(&p.withdrawn)
+        ));
+    }
+    if !p.turned_away.is_empty() {
+        let n = p.turned_away.len();
+        let was = if n == 1 { "was" } else { "were" };
+        said.push(format!(
+            "{} {was} turned away: {user} turned off \"Let paired computers propose \
+             commands\" while it waited. Ask them to turn it on, then propose again.",
+            list(&p.turned_away)
+        ));
+    }
+    if !s.reply.is_empty() {
+        said.push(format!("They replied: \"{}\"", s.reply));
+    }
+    if !p.waiting.is_empty() {
+        said.push(match said.is_empty() {
+            true => format!("{user} hasn't decided yet: {} waiting.", be(&p.waiting)),
+            false => format!("{} still waiting for them.", be(&p.waiting)),
+        });
+        said.push(format!(
+            "Ask again in a while; once every {ASK_AGAIN_SECS} seconds is plenty."
+        ));
+    }
+    if !p.accepted.is_empty() {
+        said.push(
+            "What was accepted is in GET /v1/commands now, and runs like any other command.".into(),
+        );
+    }
+    said.join(" ")
+}
+
+/// What a program reads once the other computer has a proposal.
+pub fn taken(s: &Sent) -> String {
+    let (what, each) = match s.items.len() {
+        1 => ("what was proposed".to_string(), "accepts or rejects it"),
+        n => (format!("the {n} proposed items"), "accepts or rejects each"),
+    };
+    format!(
+        "{}'s user now sees {what} and {each}. Nothing changes there until they do, and they \
+         may take a while. GET /v1/proposals/{} says what they decided; once every \
+         {ASK_AGAIN_SECS} seconds is plenty. What they accept then shows in GET /v1/commands \
+         and runs like any other command.",
+        s.to_name, s.id
+    )
+}
+
+/// A 429: the other computer takes no proposal from this one now, and says
+/// when it may, in the body and in `Retry-After`, and which of this
+/// computer's proposals waits there.
+pub fn later(reason: &str, retry_after_s: u64, waiting: Option<ProposalId>) -> Reply {
+    let out = json!({
+        "error": reason,
+        "retry_after_seconds": retry_after_s,
+        "waiting_proposal": waiting,
+    });
+    Reply::json(429, &out).after(retry_after_s)
+}
+
+/// For the window of the computer that made the proposal, when the other
+/// computer's user decided some of it since it last heard.
+pub fn decided(s: &Sent) -> String {
+    let user = format!("{}'s user", s.to_name);
+    let p = Parts::of(s);
+    let turned = (!p.turned_away.is_empty()).then(|| {
+        let were = if p.turned_away.len() == 1 {
+            "was"
+        } else {
+            "were"
+        };
+        (list(&p.turned_away), were)
+    });
+    let mut said = match (did(&p), turned) {
+        (Some(did), None) => format!("{user} {did}, which a program on this computer proposed."),
+        (Some(did), Some((names, were))) => format!(
+            "{user} {did}, which a program on this computer proposed. They turned off \
+             proposals, so {names} {were} turned away."
+        ),
+        (None, Some((names, were))) => format!(
+            "{user} turned off proposals, so {names}, which a program on this computer \
+             proposed, {were} turned away."
+        ),
+        (None, None) => format!("{user} decided what a program on this computer proposed."),
+    };
+    if !s.reply.is_empty() {
+        said.push_str(&format!(" They replied: \u{201c}{}\u{201d}", s.reply));
+    }
+    said
+}
+
+/// "accepted `Lint` and rejected `Test`", or None while nothing is either.
+fn did(p: &Parts) -> Option<String> {
+    let accepted = (!p.accepted.is_empty()).then(|| format!("accepted {}", list(&p.accepted)));
+    let rejected = (!p.rejected.is_empty()).then(|| format!("rejected {}", list(&p.rejected)));
+    match (accepted, rejected) {
+        (Some(a), Some(r)) => Some(format!("{a} and {r}")),
+        (a, r) => a.or(r),
+    }
+}
+
+fn list(names: &[String]) -> String {
+    crate::core::name_list(names)
+}
+
+/// "`Lint` is", "`Lint` and `Test` are".
+fn be(names: &[String]) -> String {
+    match names.len() {
+        1 => format!("{} is", names[0]),
+        _ => format!("{} are", list(names)),
+    }
+}
+
+#[cfg(test)]
+#[path = "proposal_said_tests.rs"]
+mod tests;

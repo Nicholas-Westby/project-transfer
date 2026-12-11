@@ -138,6 +138,13 @@ pub struct InstanceSettings {
     /// Whether the control API pushes and pulls projects for a program.
     #[serde(default, deserialize_with = "forgiving")]
     pub control_transfers: ControlTransfers,
+    /// Whether paired computers may propose commands to this computer's
+    /// user (`proposals`).
+    #[serde(default, deserialize_with = "forgiving")]
+    pub proposals: super::TakeProposals,
+    /// Whether the app makes sounds at all.
+    #[serde(default, deserialize_with = "forgiving")]
+    pub sounds: super::Sounds,
     /// The types of input this computer's user made, which any command's
     /// input can be held to (`input_types`).
     #[serde(default, deserialize_with = "each_that_reads")]

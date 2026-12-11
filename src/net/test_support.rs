@@ -36,6 +36,8 @@ pub(super) fn shared(
         text_size: Default::default(),
         control_api: Default::default(),
         control_transfers: Default::default(),
+        proposals: Default::default(),
+        sounds: Default::default(),
         input_types: Vec::new(),
     };
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();

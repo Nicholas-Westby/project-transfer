@@ -62,6 +62,9 @@ pub fn need(req: &Request) -> Need {
         // Which commands a computer may run is said per command
         // (`remote_commands`), not by what it may push or pull.
         R::Status | R::Relay { .. } | R::RunRemote { .. } => Need::Paired,
+        // Whoever proposes a command, nothing changes until this
+        // computer's user accepts it (`proposals`).
+        R::Propose { .. } | R::ProposalState { .. } | R::WithdrawProposal { .. } => Need::Paired,
         // A push preview reads the receiver's project and manifest, and
         // commands are exchanged on both push and pull.
         // Hashes too: a push preview hashes the receiver's copies, and

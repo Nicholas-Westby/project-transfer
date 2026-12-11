@@ -1,0 +1,219 @@
+//! What a proposal a program sent names on the computer it goes to: the
+//! computer, each item's project and the command a change is to, found in
+//! what that computer said of itself just now. What only it can tell,
+//! such as whether a name is free there, it checks itself.
+
+use super::commands::names;
+use super::http::Reply;
+use super::proposal_body::{ItemBody, WhatBody};
+use crate::model::Peer;
+use crate::proposals::{ItemProblem, Kind, ProposedItem, SentItem, State};
+use crate::protocol::{ProjectSummary, RemoteCommand};
+use crate::remote_commands::PULL_FILES_LABEL;
+use serde_json::json;
+use uuid::Uuid;
+
+/// The paired computer `given` names, by its name or its id: the only one
+/// there is when the program names none.
+pub fn computer<'a>(peers: &'a [Peer], given: Option<&str>) -> Result<&'a Peer, Reply> {
+    let all = || {
+        let each = peers.iter().map(|p| format!("`{}` ({})", p.name, p.id));
+        each.collect::<Vec<_>>().join(", ")
+    };
+    if peers.is_empty() {
+        return Err(Reply::error(
+            404,
+            "This computer isn't paired with any computer. Pair one in the Project Transfer \
+             window first.",
+        ));
+    }
+    let Some(given) = given else {
+        return match peers {
+            [one] => Ok(one),
+            _ => Err(Reply::error(
+                400,
+                format!(
+                    "Say which computer the proposal is for with \"computer\", by its name or \
+                     id: this computer is paired with {}.",
+                    all()
+                ),
+            )),
+        };
+    };
+    let found: Vec<&Peer> = peers
+        .iter()
+        .filter(|p| names(given, &p.name, p.id))
+        .collect();
+    match found[..] {
+        [one] => Ok(one),
+        [] => Err(Reply::error(
+            404,
+            format!(
+                "This computer isn't paired with a computer named `{}`. It is paired with {}.",
+                given.trim(),
+                all()
+            ),
+        )),
+        _ => Err(Reply::error(
+            409,
+            format!(
+                "This computer is paired with more than one computer named `{}`. Give its id \
+                 instead: {}.",
+                given.trim(),
+                all()
+            ),
+        )),
+    }
+}
+
+/// What the computer a proposal goes to said of itself just now.
+pub struct There<'a> {
+    pub name: &'a str,
+    pub projects: &'a [ProjectSummary],
+    /// The commands it runs for this computer.
+    pub offered: &'a [RemoteCommand],
+}
+
+/// Each item as it travels and as this computer keeps it, or what is
+/// wrong with each item that names what isn't there.
+pub fn find(
+    items: &[ItemBody],
+    there: &There,
+) -> Result<Vec<(ProposedItem, SentItem)>, Vec<ItemProblem>> {
+    let mut found = Vec::new();
+    let mut problems = Vec::new();
+    for (at, item) in items.iter().enumerate() {
+        match one(item, there) {
+            Ok(pair) => found.push(pair),
+            Err(problem) => problems.push(ItemProblem { item: at, problem }),
+        }
+    }
+    match problems.is_empty() {
+        true => Ok(found),
+        false => Err(problems),
+    }
+}
+
+fn one(item: &ItemBody, there: &There) -> Result<(ProposedItem, SentItem), String> {
+    let name = there.name;
+    let given = item.project.trim();
+    let fits = |p: &&ProjectSummary| names(given, &p.name, p.id);
+    let projects: Vec<&ProjectSummary> = there.projects.iter().filter(fits).collect();
+    let listed = || {
+        let all: Vec<String> = there
+            .projects
+            .iter()
+            .map(|p| format!("`{}`", p.name))
+            .collect();
+        match all.is_empty() {
+            true => "It has none.".to_string(),
+            false => format!("Its projects: {}.", all.join(", ")),
+        }
+    };
+    let p = match projects[..] {
+        [one] => one,
+        [] => {
+            return Err(format!(
+                "{name} has no project named `{given}`. {}",
+                listed()
+            ));
+        }
+        _ => {
+            let ids: Vec<String> = projects.iter().map(|p| p.id.to_string()).collect();
+            return Err(format!(
+                "{name} has more than one project named `{given}`. Give its id instead: {}.",
+                ids.join(", ")
+            ));
+        }
+    };
+    let (kind, label, command) = match &item.what {
+        WhatBody::New { name, .. } => (Kind::New, name.trim().to_string(), None),
+        WhatBody::Change { change, .. } => {
+            let c = changed(change, p, there)?;
+            (Kind::Change, c.label.clone(), Some(c.id))
+        }
+        WhatBody::PullFiles => (Kind::PullFiles, PULL_FILES_LABEL.to_string(), None),
+    };
+    let sent = SentItem {
+        kind,
+        project: p.id,
+        project_name: p.name.clone(),
+        name: label,
+        command,
+        state: State::Waiting,
+    };
+    Ok((item.proposed(p.id, command.unwrap_or(Uuid::nil())), sent))
+}
+
+/// The command a change names, among those the other computer runs for
+/// this one in that project.
+fn changed<'a>(
+    given: &str,
+    p: &ProjectSummary,
+    there: &'a There,
+) -> Result<&'a RemoteCommand, String> {
+    let (name, given) = (there.name, given.trim());
+    let in_project = |c: &&RemoteCommand| c.project == p.id && c.builtin.is_none();
+    let runs: Vec<&RemoteCommand> = there.offered.iter().filter(in_project).collect();
+    let found: Vec<&&RemoteCommand> = runs
+        .iter()
+        .filter(|c| names(given, &c.label, c.id))
+        .collect();
+    match found[..] {
+        [one] => Ok(one),
+        [] => {
+            let all: Vec<String> = runs.iter().map(|c| format!("`{}`", c.label)).collect();
+            let runs = match all.is_empty() {
+                true => "It runs none there for this computer.".to_string(),
+                false => format!("It runs {} there for this computer.", all.join(", ")),
+            };
+            Err(format!(
+                "{name} doesn't run a command named `{given}` in `{}` for this computer, so it \
+                 takes no change to it. {runs} To propose a new command, leave out \"change\".",
+                p.name
+            ))
+        }
+        _ => {
+            let ids: Vec<String> = found.iter().map(|c| c.id.to_string()).collect();
+            Err(format!(
+                "{name} runs more than one command named `{given}` in `{}` for this computer. \
+                 Give its id instead: {}.",
+                p.name,
+                ids.join(", ")
+            ))
+        }
+    }
+}
+
+/// A 400 that names each item's problem, at most ten of them in words,
+/// and all of them in `problems`.
+pub fn problems_reply(lead: &str, problems: &[ItemProblem], items: &[ItemBody]) -> Reply {
+    let named = |p: &ItemProblem| {
+        let what = items.get(p.item).map(item_name).unwrap_or_default();
+        format!("items[{}]{what}: {}", p.item, p.problem)
+    };
+    let words: Vec<String> = problems.iter().map(named).collect();
+    let listed: Vec<serde_json::Value> = problems
+        .iter()
+        .map(|p| json!({"item": p.item, "problem": p.problem}))
+        .collect();
+    Reply::json(
+        400,
+        &json!({"error": format!("{lead} {}", words.join(" ")), "problems": listed}),
+    )
+}
+
+/// " (`Tag release`)", for an item the program named.
+fn item_name(item: &ItemBody) -> String {
+    let name = match &item.what {
+        WhatBody::New { name, .. } => name.trim(),
+        WhatBody::Change { change, .. } => change.trim(),
+        WhatBody::PullFiles => PULL_FILES_LABEL,
+    };
+    let short: String = name.chars().take(60).collect();
+    format!(" (`{short}`)")
+}
+
+#[cfg(test)]
+#[path = "proposal_find_tests.rs"]
+mod tests;

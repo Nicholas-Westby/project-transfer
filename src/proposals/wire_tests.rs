@@ -1,0 +1,127 @@
+use super::*;
+use crate::protocol::{Request, Response};
+use uuid::Uuid;
+
+#[test]
+fn a_proposal_reads_back_as_it_was_sent() {
+    let items = vec![
+        ProposedItem {
+            project: Uuid::from_u128(1),
+            note: "For releases.".into(),
+            what: Proposed::New {
+                label: "Tag release".into(),
+                line: "git tag \"$INPUT_TAG\"".into(),
+                description: String::new(),
+                inputs: vec![("INPUT_TAG".into(), "line".into())],
+            },
+        },
+        ProposedItem {
+            project: Uuid::from_u128(1),
+            note: "Shorter tokens.".into(),
+            what: Proposed::Change {
+                command: Uuid::from_u128(2),
+                label: None,
+                line: Some("./token.sh --ttl 15m".into()),
+                description: None,
+                inputs: vec![],
+            },
+        },
+        ProposedItem {
+            project: Uuid::from_u128(1),
+            note: String::new(),
+            what: Proposed::PullFiles,
+        },
+    ];
+    let sent = Request::Propose { items };
+    let json = serde_json::to_string(&sent).unwrap();
+    assert_eq!(serde_json::from_str::<Request>(&json).unwrap(), sent);
+    assert_eq!(sent.kind(), "Propose");
+}
+
+#[test]
+fn what_is_left_out_of_a_change_reads_as_unchanged() {
+    let json = r#"{"project":"00000000-0000-0000-0000-000000000001",
+        "what":{"Change":{"command":"00000000-0000-0000-0000-000000000002","line":"make"}}}"#;
+    let item: ProposedItem = serde_json::from_str(json).unwrap();
+    let Proposed::Change {
+        label,
+        line,
+        description,
+        inputs,
+        ..
+    } = item.what
+    else {
+        panic!("{:?}", item.what)
+    };
+    assert_eq!(
+        (label, line, description),
+        (None, Some("make".into()), None)
+    );
+    assert!(inputs.is_empty() && item.note.is_empty());
+}
+
+#[test]
+fn a_status_from_an_older_version_takes_no_proposals() {
+    let old = r#"{"Status":{"allows":{"may_push_to_me":false,"may_pull_from_me":true},
+        "projects":[],"remote_commands":[]}}"#;
+    let Response::Status { proposals, .. } = serde_json::from_str(old).unwrap() else {
+        panic!("not a status");
+    };
+    assert!(!proposals);
+}
+
+#[test]
+fn answers_read_back_as_they_were_sent() {
+    let answers = [
+        Answer::Taken {
+            id: Uuid::from_u128(5),
+        },
+        Answer::Bad {
+            reason: "1 item can't be proposed.".into(),
+            problems: vec![ItemProblem {
+                item: 0,
+                problem: "The name is empty.".into(),
+            }],
+        },
+        Answer::Later {
+            reason: "Wait.".into(),
+            retry_after_s: 30,
+            waiting: Some(Uuid::from_u128(6)),
+        },
+        Answer::Off {
+            reason: "Off.".into(),
+        },
+    ];
+    for answer in answers {
+        let sent = Response::Proposal(answer);
+        let json = serde_json::to_string(&sent).unwrap();
+        assert_eq!(serde_json::from_str::<Response>(&json).unwrap(), sent);
+    }
+    let heard = Response::ProposalState(Some(Heard {
+        items: vec![
+            State::Accepted {
+                command: Uuid::from_u128(7),
+            },
+            State::Withdrawn,
+            State::TurnedAway,
+        ],
+        reply: "Thanks.".into(),
+        about: vec![crate::proposals::SentItem {
+            kind: crate::proposals::Kind::New,
+            project: Uuid::from_u128(9),
+            project_name: "Site".into(),
+            name: "Lint".into(),
+            command: None,
+            state: State::Withdrawn,
+        }],
+    }));
+    let json = serde_json::to_string(&heard).unwrap();
+    assert_eq!(serde_json::from_str::<Response>(&json).unwrap(), heard);
+    // What a proposal stands as reads without the names, as sent before
+    // they were.
+    let bare = r#"{"ProposalState":{"items":["Rejected"],"reply":""}}"#;
+    let Response::ProposalState(Some(h)) = serde_json::from_str(bare).unwrap() else {
+        panic!("{bare}")
+    };
+    assert!(h.about.is_empty());
+}

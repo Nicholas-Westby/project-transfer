@@ -2,6 +2,7 @@
 
 use super::{FolderScan, ProjectSummary, Reachable, RemoteCommand, RemoteProject};
 use crate::model::{Command, InstanceId, Permissions, SharedCommand};
+use crate::proposals::{Answer, Heard};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -33,6 +34,11 @@ pub enum Response {
         /// sent `RunRemote`.
         #[serde(default)]
         remote_commands: Option<Vec<RemoteCommand>>,
+        /// Whether the answering computer knows proposed commands. False
+        /// from an older version, which must not be sent `Propose`,
+        /// `ProposalState` or `WithdrawProposal`.
+        #[serde(default)]
+        proposals: bool,
     },
     ProjectInfo(Option<RemoteProject>),
     Manifest(FolderScan),
@@ -76,6 +82,12 @@ pub enum Response {
     RemoteExit {
         code: Option<i32>,
     },
+    /// What became of `Propose`.
+    Proposal(Answer),
+    /// Where a proposal stands: None when the answering computer knows of
+    /// no such proposal from the asker, or forgot it a day after it was
+    /// decided.
+    ProposalState(Option<Heard>),
     Ok,
     Refused {
         reason: String,

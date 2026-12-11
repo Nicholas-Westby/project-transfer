@@ -1,0 +1,66 @@
+//! What the window and the activity strip call an item of a proposal.
+
+use super::{Item, Kind, What, command};
+use crate::model::Project;
+use crate::remote_commands::PULL_FILES_LABEL;
+
+/// "`Tag release`", "the change to `API token`", "`Pull files` for
+/// `Site`".
+pub fn item_name(item: &Item, projects: &[Project]) -> String {
+    match &item.what {
+        What::New(n) => format!("`{}`", n.label),
+        What::Change(change) => match command(projects, item, change.command) {
+            Some(c) => format!("the change to `{}`", c.label),
+            None => "a change to a command that is gone".into(),
+        },
+        What::PullFiles => {
+            let p = projects.iter().find(|p| p.id == item.project);
+            match p {
+                Some(p) => format!("`{PULL_FILES_LABEL}` for `{}`", p.name),
+                None => format!("`{PULL_FILES_LABEL}`"),
+            }
+        }
+    }
+}
+
+/// The name of the command an item is about, without quotes: the one it
+/// proposes, or the one a change is to.
+pub fn command_name(item: &Item, projects: &[Project]) -> String {
+    match &item.what {
+        What::New(n) => n.label.clone(),
+        What::Change(change) => command(projects, item, change.command)
+            .map_or_else(|| "A command that is gone".into(), |c| c.label.clone()),
+        What::PullFiles => PULL_FILES_LABEL.into(),
+    }
+}
+
+/// What a proposal holds, by kind: "a new command", "2 new commands and
+/// 1 change", "Pull files for a project".
+pub fn kinds_said(kinds: &[Kind]) -> String {
+    if let [one] = kinds {
+        return match one {
+            Kind::New => "a new command",
+            Kind::Change => "a change to a command",
+            Kind::PullFiles => "Pull files for a project",
+        }
+        .into();
+    }
+    let n = |kind: Kind| kinds.iter().filter(|k| **k == kind).count();
+    let mut parts = Vec::new();
+    match n(Kind::New) {
+        0 => {}
+        1 => parts.push("1 new command".to_string()),
+        k => parts.push(format!("{k} new commands")),
+    }
+    match n(Kind::Change) {
+        0 => {}
+        1 => parts.push("1 change".to_string()),
+        k => parts.push(format!("{k} changes")),
+    }
+    match n(Kind::PullFiles) {
+        0 => {}
+        1 => parts.push(PULL_FILES_LABEL.to_string()),
+        k => parts.push(format!("{PULL_FILES_LABEL} for {k} projects")),
+    }
+    crate::core::name_list(&parts)
+}

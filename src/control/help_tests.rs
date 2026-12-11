@@ -50,7 +50,7 @@ fn the_instructions_are_about_this_copy_of_the_app() {
 fn the_examples_take_the_address_and_the_token_from_the_file() {
     let text = text();
     let calls: Vec<&str> = text.lines().filter(|l| l.contains("curl -s")).collect();
-    assert_eq!(calls.len(), 7, "{calls:#?}");
+    assert_eq!(calls.len(), 10, "{calls:#?}");
     for call in calls {
         let call = call.trim_start();
         let piped = "printf 'Authorization: Bearer %s' \"$TOKEN\" | curl -s -H @- \"$URL/v1/";
@@ -186,7 +186,7 @@ pub(super) fn offer(label: &str, line: &str, builtin: Option<&str>) -> Offered {
 #[test]
 fn the_examples_are_json_a_program_could_send_and_get() {
     let blocks = examples();
-    assert_eq!(blocks.len(), 9, "{blocks:#?}");
+    assert_eq!(blocks.len(), 11, "{blocks:#?}");
     let cmd = offer("Token", "./scripts/token.sh \"$INPUT_ENVIRONMENT\"", None);
     let list = &blocks[0];
     assert_eq!(keys(list), ["commands", "unreachable"]);

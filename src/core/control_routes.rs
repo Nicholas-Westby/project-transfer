@@ -38,6 +38,9 @@ impl Core {
         };
         match (method, req.path.as_str()) {
             ("GET", "/" | "/v1/help") => self.help_reply(),
+            (_, path) if super::control_proposals::routed(path) => {
+                self.proposals_reply(method, req).await
+            }
             ("GET", "/v1/commands") => self.list_reply().await,
             // Without one the body is taken to be empty, and the program
             // told its run names no command.

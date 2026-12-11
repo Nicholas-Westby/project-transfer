@@ -17,6 +17,8 @@ pub use settings::{
     ControlApi, ControlTransfers, InstanceSettings, ListWidth, ProjectSort, TextSize, ThemeChoice,
     Watch,
 };
+mod choices;
+pub use choices::{Sounds, TakeProposals};
 
 /// What a transfer button does: push, pull, or sync, which does one of the
 /// two.

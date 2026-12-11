@@ -36,6 +36,8 @@ pub struct Draft {
     pub types: Types,
     /// Scroll to the control API's part once: Help opened Settings for it.
     pub reveal_control_api: bool,
+    /// Whether paired computers may propose commands, and sounds are muted.
+    pub proposals: super::proposal::settings::Choices,
 }
 
 impl From<&InstanceSettings> for Draft {
@@ -54,6 +56,7 @@ impl From<&InstanceSettings> for Draft {
             control_transfers: s.control_transfers == ControlTransfers::On,
             types: Types::of(&s.input_types),
             reveal_control_api: false,
+            proposals: super::proposal::settings::Choices::of(s),
         }
     }
 }
@@ -94,6 +97,7 @@ impl Draft {
         if self.types.list != me.input_types {
             out.push(Action::SetInputTypes(self.types.list.clone()));
         }
+        out.extend(self.proposals.actions(me));
         out
     }
 }
@@ -161,6 +165,7 @@ impl App {
 
         self.updates_section(ui, s);
         checks_section(ui, d);
+        super::proposal::settings::section(ui, &mut d.proposals);
 
         ui.add_space(16.0);
         widgets::section(ui, "Ignore list");

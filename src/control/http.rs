@@ -36,6 +36,9 @@ pub struct Reply {
     pub status: u16,
     pub content_type: &'static str,
     pub body: Vec<u8>,
+    /// For a 429: how many seconds until a client may try again, which
+    /// the `Retry-After` header says.
+    pub retry_after: Option<u64>,
 }
 
 impl Reply {
@@ -46,6 +49,15 @@ impl Reply {
             status,
             content_type: "application/json",
             body,
+            retry_after: None,
+        }
+    }
+
+    /// The same reply, saying a client may try again in `seconds`.
+    pub fn after(self, seconds: u64) -> Reply {
+        Reply {
+            retry_after: Some(seconds),
+            ..self
         }
     }
 
@@ -59,6 +71,7 @@ impl Reply {
             status: 200,
             content_type,
             body: body.into_bytes(),
+            retry_after: None,
         }
     }
 }
@@ -186,9 +199,13 @@ pub async fn write<S: AsyncWrite + Unpin>(
     reply: &Reply,
     head_only: bool,
 ) -> std::io::Result<()> {
+    let retry = match reply.retry_after {
+        Some(s) => format!("Retry-After: {s}\r\n"),
+        None => String::new(),
+    };
     let head = format!(
         "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\n\
-         X-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
+         X-Content-Type-Options: nosniff\r\n{retry}Connection: close\r\n\r\n",
         reply.status,
         reason(reply.status),
         reply.content_type,
@@ -205,6 +222,7 @@ pub async fn write<S: AsyncWrite + Unpin>(
 fn reason(status: u16) -> &'static str {
     match status {
         200 => "OK",
+        202 => "Accepted",
         400 => "Bad Request",
         401 => "Unauthorized",
         403 => "Forbidden",
@@ -214,6 +232,7 @@ fn reason(status: u16) -> &'static str {
         409 => "Conflict",
         411 => "Length Required",
         413 => "Content Too Large",
+        429 => "Too Many Requests",
         431 => "Request Header Fields Too Large",
         502 => "Bad Gateway",
         503 => "Service Unavailable",

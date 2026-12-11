@@ -10,6 +10,7 @@ mod batch_state;
 mod commands;
 mod control;
 mod control_compare;
+mod control_proposals;
 mod control_pull;
 mod control_pull_place;
 mod control_pull_reply;
@@ -33,6 +34,10 @@ mod peers;
 mod poll;
 mod progress;
 mod projects;
+mod proposed;
+mod proposed_decide;
+mod proposed_send;
+mod proposed_take;
 mod pull_files;
 mod reach;
 mod remote_allow;
@@ -138,6 +143,8 @@ struct Core {
     watcher: Arc<watch::Watcher>,
     /// Where the files that go with runs here wait.
     run_files: Arc<crate::run_files::Store>,
+    /// Proposed commands, both ways, and the app's sounds.
+    proposals: Arc<proposed::Desk>,
 }
 
 /// A panic in one task must not wedge every other user of the lock.

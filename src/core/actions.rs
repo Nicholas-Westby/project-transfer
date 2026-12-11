@@ -190,4 +190,13 @@ pub enum Action {
     },
     /// Stops this computer's run of that command on that computer.
     StopRemote(InstanceId, CommandId),
+    /// Accepts or rejects what a paired computer proposed (`proposals`).
+    Proposal(crate::proposals::Decide),
+    /// Whether paired computers may propose commands.
+    SetTakeProposals(bool),
+    /// Whether the app makes sounds: false mutes them all.
+    SetSounds(bool),
+    /// Plays the chime that says commands were proposed, unless the app's
+    /// sounds are muted.
+    Chime,
 }

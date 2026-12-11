@@ -241,7 +241,7 @@ pub(super) fn live_command(p: &mut Project, id: CommandId) -> Edit<&mut Command>
         .ok_or_else(|| GONE_COMMAND.to_string())
 }
 
-fn new_command(
+pub(super) fn new_command(
     text: &CommandText,
     created_on: Os,
     at_ms: i64,

@@ -169,6 +169,31 @@ async fn a_reply_says_what_it_is_how_long_and_that_it_is_the_last() {
     assert!(!head.to_lowercase().contains("access-control"), "{head}");
 }
 
+/// A client that keeps to HTTP waits as long as `Retry-After` says before
+/// it tries again, without reading the body.
+#[tokio::test]
+async fn a_reply_to_come_back_later_says_when_in_a_header_too() {
+    let (mut server, mut client) = tokio::io::duplex(4096);
+    let reply = Reply::json(429, &serde_json::json!({ "retry_after_seconds": 90 })).after(90);
+    write(&mut server, &reply, false).await.unwrap();
+    drop(server);
+    let mut got = String::new();
+    client.read_to_string(&mut got).await.unwrap();
+    let (head, _) = got.split_once("\r\n\r\n").unwrap();
+    let headers: Vec<&str> = head.lines().collect();
+    assert_eq!(headers[0], "HTTP/1.1 429 Too Many Requests");
+    assert!(headers.contains(&"Retry-After: 90"), "{head}");
+    // Only an answer that asks to wait says how long.
+    let (mut server, mut client) = tokio::io::duplex(4096);
+    write(&mut server, &Reply::error(400, "No."), false)
+        .await
+        .unwrap();
+    drop(server);
+    let mut got = String::new();
+    client.read_to_string(&mut got).await.unwrap();
+    assert!(!got.contains("Retry-After"), "{got}");
+}
+
 /// HEAD asks for the headers alone. A body after them would be read as
 /// the start of the next answer by a client that keeps to that.
 #[tokio::test]

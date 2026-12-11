@@ -237,3 +237,9 @@ pub(super) fn end(ctx: &Context) {
         ctx.memory_mut(|m| m.request_focus(opener));
     }
 }
+
+/// Whether a sheet other than `id` was drawn so far this frame, which one
+/// that nobody here asked for waits behind rather than covers.
+pub(super) fn others_drawn(ctx: &Context, id: Id) -> bool {
+    state(ctx, |s| s.drawn.iter().any(|d| *d != id))
+}

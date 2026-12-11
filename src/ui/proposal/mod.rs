@@ -1,0 +1,16 @@
+//! What paired computers propose, for this computer's user to accept or
+//! reject (`proposals`): one proposal at a time in a sheet nobody here
+//! asked for (`sheet`), each item in full (`item`, `parts`, `text`), and
+//! the Settings that go with it (`settings`).
+
+mod accept;
+mod item;
+mod parts;
+mod rows;
+mod seen;
+pub mod settings;
+mod sheet;
+mod text;
+mod words;
+
+pub use seen::Seen;

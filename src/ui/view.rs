@@ -100,4 +100,6 @@ pub struct View {
     pub(super) bar_end_from: f32,
     /// Whether the top bar took two rows last frame: too narrow for one.
     pub(super) bar_two_rows: bool,
+    /// Proposals put off, chimed for and replied to.
+    pub proposals: super::proposal::Seen,
 }

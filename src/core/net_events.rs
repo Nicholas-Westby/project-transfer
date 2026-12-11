@@ -53,6 +53,7 @@ impl Core {
             NetEvent::Unparked(id) => self.parked(id, None),
             NetEvent::RunRemote(ask) => self.run_for_peer(ask),
             NetEvent::RunFiles(ask) => self.files_for_peer(ask),
+            NetEvent::Proposal(asked) => self.proposal_asked(asked),
             _ => {}
         }
     }

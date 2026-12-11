@@ -1,0 +1,146 @@
+use super::*;
+use crate::control::proposal_body::ProposalBody;
+use crate::model::{Os, Permissions};
+use crate::proposals::Proposed;
+use serde_json::{Value, json};
+
+fn peer(n: u128, name: &str) -> Peer {
+    Peer {
+        id: Uuid::from_u128(n),
+        name: name.into(),
+        fingerprint: "ff".into(),
+        allows: Permissions::default(),
+        granted: Permissions::default(),
+        last_address: None,
+        via: None,
+    }
+}
+
+fn error(r: Reply) -> (u16, String) {
+    let body: Value = serde_json::from_slice(&r.body).unwrap();
+    (r.status, body["error"].as_str().unwrap().to_string())
+}
+
+#[test]
+fn the_computer_is_named_or_the_only_one() {
+    let one = [peer(1, "Desktop")];
+    assert_eq!(computer(&one, None).unwrap().name, "Desktop");
+    let two = [peer(1, "Desktop"), peer(2, "Laptop")];
+    assert_eq!(
+        computer(&two, Some("laptop")).unwrap().id,
+        Uuid::from_u128(2)
+    );
+    let id = Uuid::from_u128(1).to_string();
+    assert_eq!(computer(&two, Some(&id)).unwrap().name, "Desktop");
+    let (status, said) = error(computer(&two, None).unwrap_err());
+    assert_eq!(status, 400);
+    assert!(
+        said.contains("`Desktop` (00000000-0000-0000-0000-000000000001)"),
+        "{said}"
+    );
+    assert_eq!(error(computer(&two, Some("Studio")).unwrap_err()).0, 404);
+    let twins = [peer(1, "Desktop"), peer(2, "desktop")];
+    assert_eq!(error(computer(&twins, Some("Desktop")).unwrap_err()).0, 409);
+    assert_eq!(error(computer(&[], None).unwrap_err()).0, 404);
+}
+
+fn offered(n: u128, label: &str, project: u128, builtin: Option<&str>) -> RemoteCommand {
+    RemoteCommand {
+        project: Uuid::from_u128(project),
+        project_name: "garden-planner".into(),
+        id: Uuid::from_u128(n),
+        label: label.into(),
+        line: "./token.sh".into(),
+        description: String::new(),
+        input_types: Vec::new(),
+        os: Os::MacOs,
+        builtin: builtin.map(String::from),
+    }
+}
+
+fn there_find(items: Value) -> Result<Vec<(ProposedItem, SentItem)>, Vec<ItemProblem>> {
+    let body = ProposalBody::read(&serde_json::to_vec(&json!({ "items": items })).unwrap());
+    let body = body.unwrap_or_else(|r| panic!("{}", String::from_utf8_lossy(&r.body)));
+    let projects = [
+        ProjectSummary {
+            id: Uuid::from_u128(10),
+            name: "garden-planner".into(),
+        },
+        ProjectSummary {
+            id: Uuid::from_u128(11),
+            name: "Site".into(),
+        },
+    ];
+    let offered = [
+        offered(20, "API token", 10, None),
+        offered(21, "Pull files", 10, Some("pull_files")),
+        offered(22, "Deploy", 11, None),
+    ];
+    let there = There {
+        name: "Desktop",
+        projects: &projects,
+        offered: &offered,
+    };
+    find(&body.items, &there)
+}
+
+#[test]
+fn each_item_finds_its_project_and_the_command_it_changes() {
+    let found = there_find(json!([
+        {"project": "Garden-Planner", "name": "Tag release", "command": "git tag v1"},
+        {"project": "garden-planner", "change": "api token", "command": "./token.sh --ttl 15m",
+         "note": "Shorter tokens."},
+        {"project": "00000000-0000-0000-0000-00000000000b", "pull_files": true}
+    ]))
+    .unwrap();
+    let (wire, kept) = &found[1];
+    assert_eq!(wire.project, Uuid::from_u128(10));
+    let Proposed::Change { command, line, .. } = &wire.what else {
+        panic!("{:?}", wire.what)
+    };
+    assert_eq!(
+        (*command, line.as_deref()),
+        (Uuid::from_u128(20), Some("./token.sh --ttl 15m"))
+    );
+    assert_eq!((kept.kind, kept.name.as_str()), (Kind::Change, "API token"));
+    assert_eq!(kept.command, Some(Uuid::from_u128(20)));
+    assert_eq!(found[0].1.name, "Tag release");
+    assert_eq!(found[0].1.project_name, "garden-planner");
+    assert_eq!(
+        (found[2].1.kind, found[2].1.project_name.as_str()),
+        (Kind::PullFiles, "Site")
+    );
+}
+
+#[test]
+fn what_isnt_there_is_said_for_each_item() {
+    let problems = there_find(json!([
+        {"project": "Garden", "name": "Tag", "command": "git tag v1"},
+        {"project": "garden-planner", "change": "Pull files", "command": "x", "note": "n"},
+        {"project": "Site", "change": "Lint", "command": "x", "note": "n"}
+    ]))
+    .unwrap_err();
+    let said: Vec<&str> = problems.iter().map(|p| p.problem.as_str()).collect();
+    assert_eq!(
+        said[0],
+        "Desktop has no project named `Garden`. Its projects: `garden-planner`, `Site`."
+    );
+    assert!(
+        said[1].contains("It runs `API token` there for this computer."),
+        "{}",
+        said[1]
+    );
+    assert!(
+        said[2].contains("doesn't run a command named `Lint` in `Site`"),
+        "{}",
+        said[2]
+    );
+    let items =
+        ProposalBody::read(br#"{"items": [{"project": "x", "name": "Tag", "command": "c"}]}"#)
+            .unwrap()
+            .items;
+    let reply = problems_reply("Nothing was proposed:", &problems[..1], &items);
+    let (status, said) = error(reply);
+    assert_eq!(status, 400);
+    assert!(said.starts_with("Nothing was proposed: items[0] (`Tag`): Desktop has no project"));
+}

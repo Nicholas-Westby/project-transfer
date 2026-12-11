@@ -1,7 +1,7 @@
 //! What a screen reader is told beyond what egui says by itself: a button
 //! named after the thing it acts on, headings and their level, a spinner
-//! by the words beside it, texts that change by themselves, and an error
-//! tied to its field.
+//! by the words beside it, texts that change by themselves, an error tied
+//! to its field, markers and groups.
 
 use egui::accesskit::{Invalid, Live};
 use egui::{Response, Role, Spinner, Ui, WidgetInfo};
@@ -84,6 +84,25 @@ pub fn field(ui: &Ui, r: &Response, name: &str) {
 /// arrow), named by `text` alone.
 pub fn label(r: &Response, text: &str) {
     r.widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
+}
+
+/// `r`, a marker the app draws in what another computer wrote, such as
+/// "‹3 empty lines›": named `name`, and said to be a marker, which no text
+/// another computer writes can be.
+pub fn marker(ui: &Ui, r: &Response, name: &str) {
+    label(r, name);
+    ui.ctx()
+        .accesskit_node_builder(r.id, |n| n.set_role_description("marker"));
+}
+
+/// `ui`, a frame round words that belong together, such as another
+/// computer's note: a group named by `by`, the words that head it.
+pub fn group(ui: &Ui, by: &Response) {
+    let by = by.id.accesskit_id();
+    ui.ctx().accesskit_node_builder(ui.unique_id(), |n| {
+        n.set_role(Role::Group);
+        n.push_labelled_by(by);
+    });
 }
 
 /// `r`, a checkbox whose words repeat on every row, named `name`.

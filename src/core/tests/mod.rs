@@ -16,6 +16,7 @@ mod offers;
 mod pair_ran_out;
 mod paired;
 mod projects;
+mod proposals;
 mod pull_files;
 mod reach;
 mod remote;

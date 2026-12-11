@@ -62,6 +62,7 @@ pub mod project_order;
 mod project_rows;
 mod project_view;
 mod projects_list;
+pub mod proposal;
 pub mod pull_files;
 mod pull_offer;
 mod remote_box;
@@ -223,6 +224,7 @@ impl App {
         self.transfer_sheet(ui, &s);
         self.confirmations(ui, &s);
         self.pairing(ui, &s);
+        self.proposals(ui, &s);
         sheets::end(ui.ctx());
         // Once everything is laid out: where the keyboard is is known.
         theme::decor::finish(ui.ctx());

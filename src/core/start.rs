@@ -65,6 +65,7 @@ impl AppCore {
         state.peers = peers.iter().map(peers::offline_view).collect();
         state.ipv6 = ipv6;
         state.in_container = crate::address::in_container();
+        let window = ctx.is_some();
         let ui = StateHandle::new(state, ctx);
         let updates = match opts.updates {
             crate::update::Updates::On(o) => Some(Arc::new(update::Updater::new(
@@ -123,6 +124,7 @@ impl AppCore {
             updates,
             watcher: Default::default(),
             run_files: crate::run_files::Store::open(shared.store.root()),
+            proposals: Arc::new(super::proposed::Desk::open(shared.store.root(), window)),
         };
 
         for listener in listeners {
@@ -140,6 +142,7 @@ impl AppCore {
         runtime.spawn(core.clone().net_events(net_rx));
         runtime.spawn(core.clone().poll_loop());
         runtime.spawn(core.clone().watch_loop());
+        runtime.spawn(core.clone().proposals_start());
         if opts.hosts != HostSearch::Off {
             runtime.spawn(core.clone().search(opts.hosts));
         }

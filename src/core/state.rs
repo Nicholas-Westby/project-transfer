@@ -63,6 +63,10 @@ pub struct UiState {
     pub changes: super::Changes,
     /// Whether other programs on this computer can reach the control API.
     pub control: ControlState,
+    /// What paired computers proposed that waits for this computer's user, oldest first.
+    pub proposals: Vec<crate::proposals::Received>,
+    /// How the last few that waited stopped waiting (`proposals::ended`).
+    pub proposals_ended: Vec<crate::proposals::ended::Ended>,
 }
 
 /// The control API as it is right now.
@@ -107,6 +111,8 @@ impl UiState {
             update: super::UpdateState::Off,
             changes: Default::default(),
             control: ControlState::Off,
+            proposals: Vec::new(),
+            proposals_ended: Vec::new(),
         }
     }
 

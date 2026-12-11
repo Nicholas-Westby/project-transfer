@@ -21,6 +21,23 @@ pub fn cut(h: &Harness<'static, App>) -> Vec<String> {
     out
 }
 
+/// Every text the last frame painted, and where: what no screen reader
+/// is told, such as the numbers before a command's lines.
+pub fn painted(h: &Harness<'static, App>) -> Vec<(String, egui::Rect)> {
+    fn walk(shape: &Shape, out: &mut Vec<(String, egui::Rect)>) {
+        match shape {
+            Shape::Vec(shapes) => shapes.iter().for_each(|s| walk(s, out)),
+            Shape::Text(t) => out.push((t.galley.text().to_string(), t.visual_bounding_rect())),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for c in &h.output().shapes {
+        walk(&c.shape, &mut out);
+    }
+    out
+}
+
 /// The node labelled `label` nearest the window's left edge: a project's
 /// row in the list rather than its name in the main view.
 pub fn leftmost<'a>(h: &'a Harness<'static, App>, label: &'a str) -> Node<'a> {

@@ -32,6 +32,7 @@
 198.51.100.7
 2001:4860::8888
 2001:db8:0:0:0:0:0:1
+2Jxxx
 8.8.8.8
 ::1
 ::ffff:192
@@ -42,6 +43,7 @@ aBxQzK
 AccessKit
 AccessKitActionRequest
 AccessKitNode
+AcqRel
 ActionData
 ActionFn
 ActionRequest
@@ -62,6 +64,7 @@ AnswerPair
 AnyCert
 AnyClass
 AnyObject
+AnyThread
 AppCore
 AppData
 AppIcon
@@ -122,6 +125,7 @@ CFBundleVersion
 CFString
 CFStringCreateMutableCopy
 CFStringNormalize
+ChangeTag
 CheckBox
 CheckChanges
 CheckFailed
@@ -152,6 +156,7 @@ CommandText
 CommonName
 ComObject
 CompareBody
+ComputerMut
 ConfirmPairCode
 ControlApi
 ControlPort
@@ -170,13 +175,16 @@ CryptoProvider
 CStr
 CString
 CurDir
+CurrencySymbol
 CursorIcon
 CustomType
 DBus
 DefaultGuard
+DefaultHasher
 DeleteCommand
 DeleteProject
 DeleteSharedCommand
+DerivedCoreProperties
 DeserializeOwned
 DiffTag
 DigitallySignedStruct
@@ -201,6 +209,7 @@ dwForwardNextHop
 dwNumEntries
 EditCommand
 EditSharedCommand
+EnclosingMark
 endActivity
 EndEdit
 EndPull
@@ -255,10 +264,14 @@ FontFamily
 FontId
 FontProvider
 ForegroundColor
+FrameCache
+FromFriendsOnly
 FromIterator
 FullOutput
 FutureNeon
 GardenPlanner-web
+GeneralCategory
+GeneralCategoryGroup
 Get-ChildItem
 GetDiskFreeSpaceExW
 GetExitCodeProcess
@@ -294,6 +307,7 @@ IgnoreSpec
 ImageFormat
 IndexedRandom
 InitCheck
+initWithData
 initWithTitle
 InnerResponse
 InputType
@@ -316,6 +330,8 @@ Ipv6Addr
 isMiniaturized
 isRunning
 itemAtIndex
+ItemBody
+ItemProblem
 ItemState
 JetBrains
 JetBrainsMono
@@ -356,6 +372,7 @@ MakeDir
 makeKeyAndOrderFront
 MakeSymlink
 MapMode
+MathSymbol
 MaybeUninit
 mDNS
 MenuBar
@@ -365,6 +382,7 @@ MenuItem
 MenuItemRadio
 MetadataExt
 MiB
+ModifierSymbol
 MorePairTime
 MouseWheel
 MouseWheelSource
@@ -379,6 +397,7 @@ nCD
 nCD-
 NetEvent
 NetworkManagement
+NewCommand
 NewProject
 nFolder
 NodeId
@@ -388,6 +407,7 @@ nOn
 NoNap
 NonCapturing
 NonInteractive
+NonspacingMark
 NoPicker
 NoProfile
 NotADirectory
@@ -401,6 +421,7 @@ NSActivityOptions
 NSApplication
 NSArray
 NSBonjourServices
+NSData
 NSHighResolutionCapable
 NSLocalNetworkUsageDescription
 NSMenu
@@ -410,6 +431,7 @@ NSObjectProtocol
 NSPrincipalClass
 NSProcessInfo
 NSResponder
+NSSound
 NSString
 NSWindow
 nTo
@@ -438,6 +460,8 @@ OutputCommand
 OutputLine
 OwnedReadHalf
 OwnedWriteHalf
+PaDrain
+PaFree
 PageDown
 PageUp
 PairCommit
@@ -453,6 +477,7 @@ PairSlot
 PairStarted
 PairState
 PanelState
+PaNew
 ParentDir
 ParserBuilder
 PartError
@@ -461,6 +486,7 @@ PartialEq
 PartialOrd
 PathBuf
 PathShape
+PaWrite
 PCs
 PeerFolder
 PeerFolderDraft
@@ -468,12 +494,16 @@ PeerView
 PendingFile
 PermissionDenied
 PermissionsExt
+PipeWire
 PkgInfo
 pL
+PlaySound
+PlaySoundW
 PNGs
 PointerButton
 PointerMoved
 PointingHand
+PoisonError
 PollType
 PopupKind
 PowerShell
@@ -484,6 +514,7 @@ PrepareSync
 PretendWinitDelegate
 PrivateKeyDer
 PrivatePkcs8KeyDer
+PrivateUse
 processInfo
 ProgressBar
 ProgressIndicator
@@ -496,6 +527,10 @@ ProjectSummary
 projectTransferDockItem
 PromptState
 PropertyList-1
+ProposalBody
+ProposalId
+ProposalState
+ProposedItem
 ProtocolObject
 PSScriptRoot
 PulledHere
@@ -503,6 +538,8 @@ PullEnd
 PullFiles
 PullOrPush
 PullsFrom
+PulseAudio
+PulseAudio's
 PushedHere
 PushState
 PutFile
@@ -535,6 +572,7 @@ RendererOptions
 RenderPassColorAttachment
 RenderPassDescriptor
 RenderState
+RequestUserAttention
 ReservedOnWindows
 ResizeEast
 ResizeHorizontal
@@ -557,6 +595,7 @@ RunStatus
 rustupInit
 RwLock
 SameContent
+SampleSpec
 SaveEdit
 SaysOfProjects
 SCDynamicStoreCopyComputerName
@@ -576,6 +615,7 @@ SeekFrom
 SelectPeer
 SendEverything
 SentFile
+SentItem
 SentOut
 SeqCst
 SerializeStruct
@@ -601,12 +641,15 @@ SetInputTypes
 SetListWidth
 SetMtime
 SetName
+SetParams
 SetPeerFolderPath
 SetPrimary
 SetProjectOrder
 SetProjectsFolder
 SetProjectSort
+SetSounds
 setTag
+SetTakeProposals
 setTarget
 SetTextSize
 SetTheme
@@ -624,6 +667,7 @@ SilentlyContinue
 sk-proj-Xy7Qa9Lm
 SocketAddr
 SockRef
+SpaceSeparator
 sSf
 StartedBy
 StartOptions
@@ -644,6 +688,7 @@ SyncSender
 SystemFontProvider
 SystemTime
 TakeFiles
+TakeProposals
 TargetPath
 TCFType
 TcpKeepalive
@@ -656,6 +701,7 @@ TestServer
 TexelCopyBufferInfo
 TexelCopyBufferLayout
 TexelCopyTextureInfo
+TextDiff
 TextEdit
 TextFormat
 TextInput
@@ -693,6 +739,7 @@ TransferRecord
 TransferRequest
 TransferState
 TryLockError
+TurnedAway
 TypedInput
 TypeDraft
 TypeRef
@@ -703,12 +750,15 @@ UiState
 UnboundedReceiver
 UnboundedSender
 UnexpectedEof
+UnicodeGeneralCategory
+UnicodeNormalization
 UnixTime
 UnlinkCommand
 UpdateOptions
 UpdateState
 UpdateStep
 UseBasicParsing
+UserAttentionType
 UserDirs
 UserInitiatedAllowingIdleSystemSleep
 VecDeque
@@ -718,19 +768,23 @@ ViewportId
 VirtualBox
 VolumeSerialNumber
 WaitAnswer
+WAVEfmt
 WebPEncoder
 WebPkiSupportedAlgorithms
 WgpuTestRenderer
+WhatBody
 WhyStopped
 WidgetInfo
 WidgetRect
 WidgetText
 WindowsResource
 WinSock
+WithdrawProposal
 WorkerGuard
 WorkingDirectory
 WorldPeeps
 WouldBlock
+WriteI
 WritesTo
 WScript
 x0B
