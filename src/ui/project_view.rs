@@ -4,7 +4,8 @@
 
 use super::command_fields::named;
 use super::said;
-use super::theme::{Palette, SHEET_RADIUS, title_style};
+use super::theme::decor::{self, Part};
+use super::theme::{Palette, title_style};
 use super::tips::Tips as _;
 use super::widgets::{self, ago, plural};
 use super::{App, Confirm, changes, peer_name, rows};
@@ -31,29 +32,31 @@ impl App {
             .show(ui, |ui| {
                 Frame::new()
                     .fill(pal.surface)
-                    .corner_radius(SHEET_RADIUS)
+                    .corner_radius(super::theme::form(ui.ctx()).sheet_radius)
                     .inner_margin(Margin::symmetric(28, 20))
                     .show(ui, |ui| {
-                        ui.set_min_size(ui.available_size());
-                        let project = self.view.selected.and_then(|id| s.project(id)).cloned();
-                        if self.view.selection.is_some() {
-                            super::scroll::show(
-                                ui,
-                                ScrollArea::vertical().auto_shrink([false, false]),
-                                |ui| self.batch_panel(ui, s),
-                            );
-                            return;
-                        }
-                        match project {
-                            Some(p) => {
+                        decor::part(ui, Part::Main, Margin::symmetric(28, 20), |ui| {
+                            ui.set_min_size(ui.available_size());
+                            let project = self.view.selected.and_then(|id| s.project(id)).cloned();
+                            if self.view.selection.is_some() {
                                 super::scroll::show(
                                     ui,
                                     ScrollArea::vertical().auto_shrink([false, false]),
-                                    |ui| self.project_body(ui, s, &p),
+                                    |ui| self.batch_panel(ui, s),
                                 );
+                                return;
                             }
-                            None => self.no_projects(ui),
-                        }
+                            match project {
+                                Some(p) => {
+                                    super::scroll::show(
+                                        ui,
+                                        ScrollArea::vertical().auto_shrink([false, false]),
+                                        |ui| self.project_body(ui, s, &p),
+                                    );
+                                }
+                                None => self.no_projects(ui),
+                            }
+                        })
                     });
             });
     }

@@ -139,7 +139,10 @@ fn comparing(ui: &mut Ui, b: &Batch, peer: &str) -> bool {
     });
     ui.add_space(6.0);
     let done = compared as f32 / total.max(1) as f32;
-    let bar = ui.add(ProgressBar::new(done).desired_height(8.0));
+    // The accent, 3:1 against the track and the sheet; egui's own fill
+    // is a tint that stood out from neither.
+    let route = super::theme::Palette::of(ui.ctx()).route;
+    let bar = ui.add(ProgressBar::new(done).desired_height(8.0).fill(route));
     said::progress(ui, &bar, "Projects compared");
     cancel_row(ui, "Cancel")
 }

@@ -6,11 +6,9 @@
 //! the app; what sits beside a link keeps `gap` from it to stay clear.
 
 use super::focus;
-use super::theme::{CONTROL_RADIUS, Palette};
+use super::theme::{self, Palette};
 use super::tips::Tips as _;
-use egui::{
-    Button, Color32, CornerRadius, Rect, Response, RichText, Role, TextStyle, Ui, Vec2, WidgetInfo,
-};
+use egui::{Button, Color32, Rect, Response, RichText, Role, TextStyle, Ui, Vec2, WidgetInfo};
 
 /// A frameless text button for secondary row actions.
 pub fn quiet(ui: &mut Ui, text: &str, color: Option<Color32>) -> Response {
@@ -71,7 +69,7 @@ fn backdropped(
         let at = area(r.rect);
         ui.painter().set(
             backdrop,
-            egui::epaint::RectShape::filled(at, CornerRadius::same(CONTROL_RADIUS), fill),
+            egui::epaint::RectShape::filled(at, theme::form(ui.ctx()).radius, fill),
         );
         // The fill alone is too faint to say where the keyboard is.
         focus::ring(ui, &r, at);

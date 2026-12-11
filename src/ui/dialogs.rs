@@ -1,6 +1,7 @@
 //! Modal sheets and the one confirmation dialog every risky action uses.
 
-use super::theme::{Palette, SHEET_RADIUS};
+use super::theme::decor::{self, Part};
+use super::theme::{self, Palette};
 use super::widgets;
 use super::{rows, sheets};
 use egui::{Frame, Id, Margin, Modal, RichText, ScrollArea, Ui};
@@ -20,10 +21,12 @@ const LEAST_BODY: f32 = 48.0;
 
 pub fn sheet_frame(ui: &Ui) -> Frame {
     let pal = Palette::of(ui.ctx());
+    let form = theme::form(ui.ctx());
+    let edge = theme::visuals::edge(&form, ui.ctx().pixels_per_point());
     Frame::new()
         .fill(pal.surface)
-        .stroke(egui::Stroke::new(1.0, pal.border()))
-        .corner_radius(SHEET_RADIUS)
+        .stroke(egui::Stroke::new(edge, pal.sheet_edge))
+        .corner_radius(form.sheet_radius)
         .inner_margin(Margin::same(MARGIN))
         .shadow(ui.visuals().window_shadow)
 }
@@ -45,8 +48,7 @@ pub fn sheet<T>(
     dismissable: bool,
     content: impl FnOnce(&mut Ui) -> T,
 ) -> SheetResponse<T> {
-    let pal = Palette::of(ui.ctx());
-    let backdrop = egui::Color32::from_black_alpha(if pal.dark { 150 } else { 90 });
+    let backdrop = Palette::of(ui.ctx()).dim;
     let id = Id::unique(id);
     // Zoomed in, or in a narrow window, its content wraps rather than
     // running off the window's sides.
@@ -70,7 +72,7 @@ pub fn sheet<T>(
         .show(ui.ctx(), |ui| {
             sheets::node(ui);
             ui.set_width(width);
-            content(ui)
+            decor::part(ui, Part::Sheet, Margin::same(MARGIN), content)
         });
     sheets::leave(ui.ctx(), id, layer);
     let dismissed = dismissable && r.should_close();
@@ -85,7 +87,8 @@ pub fn sheet<T>(
 pub fn sheet_title(ui: &mut Ui, title: &str) {
     let r = widgets::heading(ui, title);
     sheets::named_by(ui.ctx(), r.id);
-    ui.add_space(8.0);
+    decor::title(ui, r.rect);
+    ui.add_space(8.0 + theme::form(ui.ctx()).title_room);
 }
 
 /// `sheet_title` for a sheet nobody at this computer asked for, such as
@@ -98,7 +101,8 @@ pub fn sheet_title_unasked(ui: &mut Ui, title: &str) {
     let r = ui.add(label);
     super::said::heading(ui, &r, title, 1);
     sheets::named_by(ui.ctx(), r.id);
-    ui.add_space(8.0);
+    decor::title(ui, r.rect);
+    ui.add_space(8.0 + theme::form(ui.ctx()).title_room);
 }
 
 /// A sheet's content between its title and its buttons. It scrolls once
@@ -153,7 +157,7 @@ pub fn button_row(
     enabled: bool,
 ) -> Option<bool> {
     let pal = Palette::of(ui.ctx());
-    let fill = if destructive { pal.removed } else { pal.route };
+    let fill = if destructive { pal.danger } else { pal.primary };
     ui.add_space(ROW_GAP);
     rows::at_right(ui, "buttons", right_row_height(ui), |ui| {
         if ui.button("Cancel").clicked() {

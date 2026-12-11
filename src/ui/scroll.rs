@@ -11,6 +11,7 @@ use super::scroll_reveal::{reveal, through};
 use egui::accesskit::Action;
 use egui::scroll_area::ScrollAreaOutput;
 use egui::style::ScrollAnimation;
+use egui::style::Widgets;
 use egui::{
     Event, EventFilter, Id, Key, Rect, Response, Role, ScrollArea, Sense, Ui, UiBuilder, Vec2,
     WidgetInfo, vec2,
@@ -50,6 +51,27 @@ fn note_width<R>(ui: &Ui, key: Id, out: &ScrollAreaOutput<R>) {
     }
 }
 
+/// Runs `show` with scroll bars whose handle stands out 3:1 from its
+/// track: egui draws a handle in a control's fill, which barely differs
+/// from the ground the track is. What is inside the area keeps the style
+/// it had (`inside`).
+fn handles<R>(ui: &mut Ui, show: impl FnOnce(&mut Ui, &Widgets) -> R) -> R {
+    let kept = ui.visuals().widgets.clone();
+    let pal = super::theme::Palette::of(ui.ctx());
+    let w = &mut ui.visuals_mut().widgets;
+    w.inactive.bg_fill = pal.outline;
+    w.hovered.bg_fill = super::theme::mix(pal.outline, pal.ink, 0.3);
+    w.active.bg_fill = pal.route;
+    let out = show(ui, &kept);
+    ui.visuals_mut().widgets = kept;
+    out
+}
+
+/// Gives what is inside a scrolling area the style it had outside.
+fn inside(ui: &mut Ui, kept: &Widgets) {
+    ui.visuals_mut().widgets = kept.clone();
+}
+
 /// Shows `area`, whose content is controls to stop at.
 #[allow(clippy::disallowed_methods)] // Where every scrolling area is made.
 pub fn show<R>(
@@ -59,11 +81,15 @@ pub fn show<R>(
 ) -> ScrollAreaOutput<R> {
     let mut within = None;
     let key = ui.next_auto_id().with("wider than its area");
-    let out = sideways(ui, key, prompt(area)).show(ui, |ui| {
-        let r = add(ui);
-        within = reveal(ui, None);
-        super::scroll_pages::keys(ui, within);
-        r
+    let area = sideways(ui, key, prompt(area));
+    let out = handles(ui, |ui, kept| {
+        area.show(ui, |ui| {
+            inside(ui, kept);
+            let r = add(ui);
+            within = reveal(ui, None);
+            super::scroll_pages::keys(ui, within);
+            r
+        })
     });
     note_width(ui, key, &out);
     through(ui, within, out.inner_rect);
@@ -84,13 +110,15 @@ pub fn text<R>(
     let stop = stop_id(ui, &salt);
     let mut within = None;
     let key = stop.with("wider than its area");
-    let out = sideways(ui, key, prompt(area))
-        .id_salt(salt)
-        .show(ui, |ui| {
+    let area = sideways(ui, key, prompt(area)).id_salt(salt);
+    let out = handles(ui, |ui, kept| {
+        area.show(ui, |ui| {
+            inside(ui, kept);
             let r = stop_at(ui, stop, name, LINE, add);
             within = reveal(ui, Some(stop));
             r
-        });
+        })
+    });
     note_width(ui, key, &out);
     after(ui, stop, &out);
     through(ui, within, out.inner_rect);
@@ -110,12 +138,15 @@ pub fn text_rows<R>(
 ) -> ScrollAreaOutput<R> {
     let stop = stop_id(ui, &salt);
     let area = prompt(area).id_salt(salt);
-    let out = area.show_rows(ui, row, rows, |ui, range| {
-        stop_at(ui, stop, name, row, |ui| {
-            // As egui does for the rows' own `Ui`: a row keeps its ids
-            // wherever the text is scrolled to.
-            ui.skip_ahead_auto_ids(range.start);
-            add(ui, range)
+    let out = handles(ui, |ui, kept| {
+        area.show_rows(ui, row, rows, |ui, range| {
+            inside(ui, kept);
+            stop_at(ui, stop, name, row, |ui| {
+                // As egui does for the rows' own `Ui`: a row keeps its ids
+                // wherever the text is scrolled to.
+                ui.skip_ahead_auto_ids(range.start);
+                add(ui, range)
+            })
         })
     });
     after(ui, stop, &out);

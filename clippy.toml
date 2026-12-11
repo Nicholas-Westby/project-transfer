@@ -25,6 +25,9 @@ disallowed-methods = [
     # reaches no screen reader.
     { path = "egui::response::Response::on_hover_text", reason = "use ui::tips::tip, which shows it with the keyboard too" },
     { path = "egui::response::Response::on_disabled_hover_text", reason = "use ui::tips::off, which says it to a screen reader too" },
+    # A look may fill a ticked box, which egui's own checkbox cannot.
+    { path = "egui::ui::Ui::checkbox", reason = "use ui::tick_mark::checkbox, which fills a ticked box where the look does" },
+    { path = "egui::widgets::checkbox::Checkbox::new", reason = "use ui::tick_mark::checkbox, or tick_mark::filled_if round it" },
 ]
 # Menu bars and menu buttons start from the same style. Submenus take the
 # style of the menu they open from, so they are fine inside ui::menu::under.

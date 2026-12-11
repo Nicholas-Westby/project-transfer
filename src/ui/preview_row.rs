@@ -5,7 +5,7 @@
 use super::preview::Tick;
 use super::preview_keys::{At, Press};
 use super::said;
-use super::theme::{CONTROL_RADIUS, Palette};
+use super::theme::{self, Palette};
 use super::tips::Tips as _;
 use super::{focus, tick_mark};
 use egui::style::ScrollAnimation;
@@ -139,16 +139,17 @@ pub(super) fn row(ui: &mut Ui, mut r: Row<'_>, id: Id, at: At) -> Option<Click> 
         open
     });
     let around = rect.expand2(vec2(4.0, 1.0));
+    let radius = theme::form(ui.ctx()).radius;
     let pointed = ui.rect_contains_pointer(rect);
     if pointed {
         let fill = ui.visuals().widgets.inactive.weak_bg_fill;
-        let shape = egui::epaint::RectShape::filled(around, CONTROL_RADIUS, fill);
+        let shape = egui::epaint::RectShape::filled(around, radius, fill);
         ui.painter().set(backdrop, shape);
     }
     if at.focused {
         let ring = focus::stroke(ui);
         ui.painter()
-            .rect_stroke(around, CONTROL_RADIUS, ring, StrokeKind::Inside);
+            .rect_stroke(around, radius, ring, StrokeKind::Inside);
     }
     if at.reveal {
         // At once: a held arrow key would outrun a glide.

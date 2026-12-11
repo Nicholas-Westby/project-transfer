@@ -118,8 +118,8 @@ fn sign_of(h: &H, label: &str) -> egui::Rect {
 
 #[test]
 fn a_changed_line_has_a_sign_that_stands_out_in_every_theme() {
-    use ui_support::pixels::{THEMES, grab};
-    for (tag, theme) in THEMES {
+    use ui_support::pixels::{grab, themes};
+    for (tag, theme) in themes() {
         let mut h = viewing_in(theme);
         let pix = grab(&mut h);
         let at = |label: &str| {

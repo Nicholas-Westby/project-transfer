@@ -3,7 +3,8 @@
 
 use super::help::Asked;
 use super::preview_view::{small_ticks, ticks};
-use super::theme::{CONTROL_RADIUS, Palette};
+use super::theme::{self, Palette};
+use super::tick_mark;
 use super::widgets::{self, display_path, mono};
 use crate::control::help::{Info, instructions};
 use crate::core::{ControlState, UiState};
@@ -79,8 +80,8 @@ pub(super) fn help(ui: &mut Ui, s: &UiState, copied: &mut bool) -> Option<Asked>
     });
     ui.add_space(8.0);
     Frame::new()
-        .fill(pal.ground)
-        .corner_radius(CONTROL_RADIUS)
+        .fill(pal.field)
+        .corner_radius(theme::form(ui.ctx()).radius)
         .inner_margin(Margin::same(12))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -100,7 +101,7 @@ pub(super) fn settings(ui: &mut Ui, s: &UiState, on: &mut bool, reveal: bool) {
     if reveal {
         title.scroll_to_me(Some(egui::Align::Min));
     }
-    let r = ui.checkbox(on, SETTING);
+    let r = tick_mark::checkbox(ui, on, SETTING);
     if reveal {
         r.request_focus();
     }

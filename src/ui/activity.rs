@@ -1,6 +1,7 @@
 //! The strip at the bottom: what the app has done this session.
 
 use super::theme::Palette;
+use super::theme::decor::{self, Part};
 use super::widgets::{self, ago};
 use super::{App, links, rows};
 use crate::core::{ActivityKind, ActivityLine, UiState};
@@ -39,77 +40,79 @@ impl App {
             ActivityKind::Error => pal.removed,
         };
         let was = height(ui);
+        // The look may keep room along the strip's foot to draw in.
+        let mut margin = Margin::symmetric(16, 8);
+        margin.bottom += super::theme::form(ui.ctx()).strip_room;
         Panel::bottom(PANEL)
             .resizable(false)
             .show_separator_line(false)
-            .frame(
-                Frame::new()
-                    .fill(pal.ground)
-                    .inner_margin(Margin::symmetric(16, 8)),
-            )
+            .frame(Frame::new().fill(pal.strip).inner_margin(margin))
             .show(ui, |ui| {
-                let now = now_ms();
-                ui.horizontal(|ui| {
-                    let r = widgets::frameless(
+                decor::part(ui, Part::Strip, margin, |ui| {
+                    let now = now_ms();
+                    ui.horizontal(|ui| {
+                        let r = widgets::frameless(
+                            ui,
+                            Button::new(RichText::new("     Activity").color(pal.muted())),
+                        );
+                        let at = egui::pos2(r.rect.left() + 9.0, r.rect.center().y);
+                        widgets::chevron(ui, at, self.view.activity_open, pal.muted());
+                        // The spaces make room for the chevron, which says
+                        // nothing to a screen reader: the node says it instead.
+                        let r = super::said::named(r, "Activity");
+                        super::said::expanded(ui, &r, self.view.activity_open);
+                        if r.clicked() {
+                            self.view.activity_open = !self.view.activity_open;
+                        }
+                        if !self.view.activity_open
+                            && let Some(last) = s.activity.last()
+                        {
+                            links::room(ui);
+                            let text = RichText::new(worded(last)).color(color(last.kind));
+                            let r = ui.add(egui::Label::new(text).truncate());
+                            super::said::polite(ui, &r);
+                        }
+                    });
+                    if !self.view.activity_open {
+                        return;
+                    }
+                    super::scroll::text(
                         ui,
-                        Button::new(RichText::new("     Activity").color(pal.muted())),
+                        "activity",
+                        "Activity list",
+                        ScrollArea::vertical()
+                            .max_height(170.0)
+                            .stick_to_bottom(true)
+                            .auto_shrink([false, true]),
+                        |ui| {
+                            if s.activity.is_empty() {
+                                widgets::small_muted(ui, "Nothing has happened yet this session.");
+                            }
+                            let start = s.activity.len().saturating_sub(SHOWN);
+                            for line in &s.activity[start..] {
+                                ui.horizontal(|ui| {
+                                    let (rect, _) = ui.allocate_exact_size(
+                                        egui::vec2(80.0, 16.0),
+                                        egui::Sense::hover(),
+                                    );
+                                    ui.painter().text(
+                                        rect.left_center(),
+                                        egui::Align2::LEFT_CENTER,
+                                        ago(now, line.at_ms),
+                                        egui::FontId::proportional(12.0),
+                                        pal.muted(),
+                                    );
+                                    let text = RichText::new(worded(line)).color(color(line.kind));
+                                    let r = ui.add(egui::Label::new(text).wrap());
+                                    // The time is painted: the line's name says it.
+                                    let said =
+                                        format!("{}: {}", ago(now, line.at_ms), worded(line));
+                                    r.widget_info(|| WidgetInfo::labeled(Role::Label, true, &said));
+                                });
+                            }
+                        },
                     );
-                    let at = egui::pos2(r.rect.left() + 9.0, r.rect.center().y);
-                    widgets::chevron(ui, at, self.view.activity_open, pal.muted());
-                    // The spaces make room for the chevron, which says
-                    // nothing to a screen reader: the node says it instead.
-                    let r = super::said::named(r, "Activity");
-                    super::said::expanded(ui, &r, self.view.activity_open);
-                    if r.clicked() {
-                        self.view.activity_open = !self.view.activity_open;
-                    }
-                    if !self.view.activity_open
-                        && let Some(last) = s.activity.last()
-                    {
-                        links::room(ui);
-                        let text = RichText::new(worded(last)).color(color(last.kind));
-                        let r = ui.add(egui::Label::new(text).truncate());
-                        super::said::polite(ui, &r);
-                    }
-                });
-                if !self.view.activity_open {
-                    return;
-                }
-                super::scroll::text(
-                    ui,
-                    "activity",
-                    "Activity list",
-                    ScrollArea::vertical()
-                        .max_height(170.0)
-                        .stick_to_bottom(true)
-                        .auto_shrink([false, true]),
-                    |ui| {
-                        if s.activity.is_empty() {
-                            widgets::small_muted(ui, "Nothing has happened yet this session.");
-                        }
-                        let start = s.activity.len().saturating_sub(SHOWN);
-                        for line in &s.activity[start..] {
-                            ui.horizontal(|ui| {
-                                let (rect, _) = ui.allocate_exact_size(
-                                    egui::vec2(80.0, 16.0),
-                                    egui::Sense::hover(),
-                                );
-                                ui.painter().text(
-                                    rect.left_center(),
-                                    egui::Align2::LEFT_CENTER,
-                                    ago(now, line.at_ms),
-                                    egui::FontId::proportional(12.0),
-                                    pal.muted(),
-                                );
-                                let text = RichText::new(worded(line)).color(color(line.kind));
-                                let r = ui.add(egui::Label::new(text).wrap());
-                                // The time is painted: the line's name says it.
-                                let said = format!("{}: {}", ago(now, line.at_ms), worded(line));
-                                r.widget_info(|| WidgetInfo::labeled(Role::Label, true, &said));
-                            });
-                        }
-                    },
-                );
+                })
             });
         if height(ui) != was {
             // What is above the strip was laid out by the height it had.

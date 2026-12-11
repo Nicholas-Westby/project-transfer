@@ -7,6 +7,7 @@
 use super::remote_box::same;
 use super::said;
 use super::theme::Palette;
+use super::tick_mark;
 use super::widgets;
 use super::{App, Confirm, Sheet, dialogs, links, rows};
 use crate::core::{Action, UiState, name_list};
@@ -73,7 +74,7 @@ pub(super) fn pull_box(ui: &mut Ui, s: &UiState, p: &Project, ticked: &mut Vec<I
     for p in &s.peers {
         let id = p.peer.id;
         let mut on = ticked.contains(&id);
-        if ui.checkbox(&mut on, &p.peer.name).changed() {
+        if tick_mark::checkbox(ui, &mut on, &p.peer.name).changed() {
             ticked.retain(|t| *t != id);
             if on {
                 ticked.push(id);

@@ -32,7 +32,10 @@ pub(super) fn body(
     } else {
         done as f32 / total as f32
     };
-    let bar = ui.add(ProgressBar::new(frac).desired_height(8.0));
+    // The accent, 3:1 against the track and the sheet; egui's own fill
+    // is a tint that stood out from neither.
+    let route = super::theme::Palette::of(ui.ctx()).route;
+    let bar = ui.add(ProgressBar::new(frac).desired_height(8.0).fill(route));
     super::said::progress(ui, &bar, "Transfer progress");
     ui.add_space(4.0);
     widgets::small_muted(

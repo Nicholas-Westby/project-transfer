@@ -7,6 +7,7 @@ pub mod batch;
 pub mod drawn;
 pub mod lint;
 pub mod list;
+pub mod parts;
 pub mod pixels;
 pub mod preview;
 pub mod remote;
@@ -65,12 +66,18 @@ pub fn build(
     let mut b = Harness::builder()
         .with_size(size)
         .with_pixels_per_point(ppp);
+    let mut kept = None;
     if wgpu {
-        // `wgpu` sets the renderer up at once, not at the first frame.
+        // The renderer is set up at once, not at the first frame.
         pixels::one_at_a_time();
-        b = b.wgpu();
+        let (renderer, state) = parts::renderer();
+        b = b.renderer(renderer);
+        kept = Some(state);
     }
     let mut h = b.build_eframe(move |_cc| App::new(backend, picker));
+    if let Some(state) = kept {
+        parts::keep(&h, state);
+    }
     // The first frame only loads fonts, and sheets settle their size over
     // a few more; clicks go by position, so let the layout come to rest.
     h.run_steps(6);

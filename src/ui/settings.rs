@@ -5,6 +5,7 @@
 use super::command_fields::named;
 use super::patterns::{self, pattern_list};
 use super::theme::Palette;
+use super::tick_mark;
 use super::types_settings::{self, Types};
 use super::widgets::{self, display_path};
 use super::{App, Sheet, control_api, dialogs, links};
@@ -172,7 +173,7 @@ impl App {
                 let shown = DEFAULT_IGNORES.iter().filter(|p| !p.ends_with(".pt-tmp"));
                 for (i, pat) in shown.enumerate() {
                     let mut on = !d.removed_defaults.iter().any(|r| r == pat);
-                    if ui.checkbox(&mut on, widgets::mono(*pat)).changed() {
+                    if tick_mark::checkbox(ui, &mut on, widgets::mono(*pat)).changed() {
                         if on {
                             d.removed_defaults.retain(|r| r != pat);
                         } else {
@@ -248,7 +249,7 @@ const EVERY: [(u32, &str); 4] = [(5, "5 min"), (15, "15 min"), (30, "30 min"), (
 fn checks_section(ui: &mut Ui, d: &mut Draft) {
     ui.add_space(16.0);
     widgets::section(ui, "Checks for changes");
-    ui.checkbox(&mut d.watch_on, "Check starred projects for changes");
+    tick_mark::checkbox(ui, &mut d.watch_on, "Check starred projects for changes");
     ui.add_enabled_ui(d.watch_on, |ui| {
         ui.horizontal(|ui| {
             widgets::muted(ui, "Every");

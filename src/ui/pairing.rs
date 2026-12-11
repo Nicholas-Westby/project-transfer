@@ -2,6 +2,7 @@
 //! another computer's request.
 
 use super::theme::{Palette, semibold};
+use super::tick_mark;
 use super::widgets;
 use super::{App, Sheet, dialogs};
 use super::{pair_time, said};
@@ -28,11 +29,13 @@ pub(super) fn code(ui: &mut Ui, code: &str) {
 }
 
 pub(super) fn allow_boxes(ui: &mut Ui, name: &str, p: &mut Permissions) {
-    ui.checkbox(
+    tick_mark::checkbox(
+        ui,
         &mut p.may_push_to_me,
         format!("Let {name} push to this computer (overwrite this computer's files)"),
     );
-    ui.checkbox(
+    tick_mark::checkbox(
+        ui,
         &mut p.may_pull_from_me,
         format!("Let {name} pull from this computer (read this computer's files)"),
     );
@@ -62,11 +65,13 @@ impl App {
             allow_boxes(ui, &name, &mut offered);
             ui.add_space(10.0);
             widgets::section(ui, &format!("What you ask {name} to allow"));
-            ui.checkbox(
+            tick_mark::checkbox(
+                ui,
                 &mut requested.may_push_to_me,
                 format!("Let this computer push to {name}"),
             );
-            ui.checkbox(
+            tick_mark::checkbox(
+                ui,
                 &mut requested.may_pull_from_me,
                 format!("Let this computer pull from {name}"),
             );

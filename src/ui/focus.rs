@@ -2,7 +2,6 @@
 //! own: links, icon buttons, the More button and list headers. Framed
 //! buttons draw the same ring themselves.
 
-use super::theme::CONTROL_RADIUS;
 use egui::{CollapsingHeader, CollapsingResponse, CornerRadius, Rect, Response, Stroke, Ui};
 
 /// The ring a focused control gets: the stroke framed buttons draw.
@@ -19,7 +18,7 @@ pub fn ring(ui: &Ui, r: &Response, rect: Rect) {
 
 /// Draws the ring round `rect`.
 pub fn around(ui: &Ui, rect: Rect) {
-    let radius = CornerRadius::same(CONTROL_RADIUS);
+    let radius = CornerRadius::same(super::theme::form(ui.ctx()).radius);
     ui.painter()
         .rect_stroke(rect, radius, stroke(ui), egui::StrokeKind::Inside);
 }

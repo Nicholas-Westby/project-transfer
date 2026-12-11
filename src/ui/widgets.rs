@@ -2,81 +2,27 @@
 //! same everywhere.
 
 pub use super::links::{frameless, frameless_if, icon_button, quiet};
-use super::theme::{CONTROL_RADIUS, FOCUS_RING, Palette, mix, semibold};
+use super::theme::decor;
+use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
 use egui::{
-    Button, Color32, CornerRadius, FontId, Margin, Response, RichText, Role, Sense, Stroke,
-    TextEdit, TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText,
+    Color32, CornerRadius, FontId, Margin, Response, RichText, Role, Sense, Stroke, TextEdit,
+    TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText,
 };
 use std::path::Path;
 
-/// A filled button in `fill` for the main action of a view or dialog.
-pub fn filled(ui: &mut Ui, enabled: bool, text: &str, fill: Color32, tall: bool) -> Response {
-    let pal = Palette::of(ui.ctx());
-    let mut b = Button::new(RichText::new(text).color(pal.on_fill()).strong())
-        .corner_radius(CornerRadius::same(CONTROL_RADIUS));
-    if tall {
-        b = b.min_size(Vec2::new(0.0, 36.0));
-    }
-    with_fill(ui, fill, |ui| ui.add_enabled(enabled, b))
-}
-
-/// Runs `add` with buttons filled in `rest`, a shade further from it under
-/// the pointer and further still while pressed. A fill set on a button
-/// itself stays the same in every state, so it never showed a hover.
-pub fn with_fill<R>(ui: &mut Ui, rest: Color32, add: impl FnOnce(&mut Ui) -> R) -> R {
-    let pal = Palette::of(ui.ctx());
-    let (hover, press) = if rest.a() == 0 {
-        let shade = |a| match pal.dark {
-            true => Color32::from_white_alpha(a),
-            false => Color32::from_black_alpha(a),
-        };
-        (shade(14), shade(26))
-    } else {
-        let toward = if pal.dark {
-            Color32::WHITE
-        } else {
-            Color32::BLACK
-        };
-        (mix(rest, toward, 0.14), mix(rest, toward, 0.24))
-    };
-    ui.scope(|ui| {
-        let w = &mut ui.visuals_mut().widgets;
-        // A disabled button draws with these too, faded.
-        for (state, fill) in [
-            (&mut w.noninteractive, rest),
-            (&mut w.inactive, rest),
-            (&mut w.hovered, hover),
-            (&mut w.active, press),
-        ] {
-            state.bg_fill = fill;
-            state.weak_bg_fill = fill;
-            state.bg_stroke = Stroke::NONE;
-        }
-        // Keyboard focus shares the pressed look; keep it visible.
-        w.active.bg_stroke = Stroke::new(FOCUS_RING, pal.ink);
-        add(ui)
-    })
-    .inner
-}
-
-pub fn primary(ui: &mut Ui, text: &str) -> Response {
-    let route = Palette::of(ui.ctx()).route;
-    filled(ui, true, text, route, false)
-}
-
-pub fn danger(ui: &mut Ui, text: &str) -> Response {
-    let removed = Palette::of(ui.ctx()).removed;
-    filled(ui, true, text, removed, false)
-}
+#[path = "fills.rs"]
+mod fills;
+pub use fills::{danger, filled, glowing, primary, with_fill};
 
 /// A quiet "more" button for a row's menu, drawn as three dots.
 pub fn more_button(ui: &mut Ui, label: &str) -> Response {
     let pal = Palette::of(ui.ctx());
     let (rect, r) = ui.allocate_exact_size(Vec2::new(28.0, 22.0), Sense::click());
     if r.hovered() || r.has_focus() {
+        let radius = super::theme::form(ui.ctx()).radius;
         ui.painter()
-            .rect_filled(rect, CornerRadius::same(CONTROL_RADIUS), pal.border());
+            .rect_filled(rect, CornerRadius::same(radius), pal.hover);
     }
     super::focus::ring(ui, &r, rect);
     let color = if r.hovered() { pal.ink } else { pal.muted() };
@@ -165,8 +111,10 @@ pub fn text_width(ui: &Ui, text: impl Into<WidgetText>) -> f32 {
 /// A section heading inside a view: body size, semibold, a heading of the
 /// second level to a screen reader.
 pub fn section(ui: &mut Ui, text: &str) -> Response {
+    let under = decor::reserve(ui);
     let r = ui.label(RichText::new(text).font(FontId::new(15.0, semibold())));
     super::said::heading(ui, &r, text, 2);
+    decor::heading(ui, under, r.rect);
     r
 }
 
@@ -235,12 +183,21 @@ pub const BADGE_PAD: i8 = 6;
 /// the editor of a shared command. One with more to say is `tips::badge`.
 pub fn badge(ui: &mut Ui, text: &str) -> Response {
     let pal = Palette::of(ui.ctx());
-    egui::Frame::new()
-        .fill(pal.route_tint())
-        .corner_radius(CornerRadius::same(CONTROL_RADIUS))
-        .inner_margin(egui::Margin::symmetric(BADGE_PAD, 1))
+    // Not the badge's fill: some looks tell a tag apart by its colour.
+    let badge = pal.tag;
+    let form = super::theme::form(ui.ctx());
+    let mut frame = egui::Frame::new()
+        .fill(badge.fill)
+        .corner_radius(CornerRadius::same(form.radius))
+        .inner_margin(egui::Margin::symmetric(BADGE_PAD, 1));
+    // Where every control is outlined, a badge is too.
+    if form.heavy {
+        let w = super::theme::visuals::widths(&form, ui.ctx().pixels_per_point())[0];
+        frame = frame.stroke(Stroke::new(w, pal.ink));
+    }
+    frame
         .show(ui, |ui| {
-            ui.label(RichText::new(text).small().color(pal.route))
+            ui.label(RichText::new(text).small().color(badge.text))
         })
         .inner
 }

@@ -13,9 +13,11 @@ use project_transfer::core::{
 };
 use project_transfer::model::ThemeChoice;
 use project_transfer::ui::App;
-use ui_support::pixels::{THEMES, grab};
+use std::sync::Arc;
+use ui_support::parts::grab_near;
+use ui_support::pixels::each_look;
 use ui_support::remote::DEPS;
-use ui_support::{FakeBackend, NoPicker, SIZE, build, ui_harness};
+use ui_support::{FakeBackend, NoPicker, build, ui_harness};
 
 type H = Harness<'static, App>;
 
@@ -53,53 +55,80 @@ fn edge(r: Rect) -> Rect {
 /// what most of the node is drawn on.
 fn marked(h: &mut H, label: &str) -> usize {
     let r = h.get_by_role_and_label(Role::Button, label).rect();
-    let pix = grab(h);
+    let pix = grab_near(h, r.expand(1.0));
     pix.standing_out(edge(r), 2.0, pix.commonest(r, 2.0))
 }
 
-fn drawn(theme: ThemeChoice, more: impl FnOnce(&mut UiState)) -> H {
+/// A window over the seed with `more`, to show in each look (`each_look`)
+/// and draw in part (`grab_near`): only what a check reads.
+fn drawn(more: impl FnOnce(&mut UiState)) -> (Arc<FakeBackend>, H) {
     let fake = FakeBackend::seeded();
-    fake.update(|s| {
-        s.me.theme = theme;
-        more(s);
-    });
-    let mut h = build(fake, Box::new(NoPicker), [1100.0, 1040.0], 2.0, true);
+    fake.update(more);
+    let mut h = build(
+        fake.clone(),
+        Box::new(NoPicker),
+        [1100.0, 1040.0],
+        2.0,
+        true,
+    );
     h.run_ok();
-    h
+    (fake, h)
+}
+
+/// How many pixels in the left margin of the theme card `name` stand out
+/// 3:1 from the sheet just left of it. Only the mark of the chosen card
+/// is drawn there, 4.5 to 6.5 points in from the edge of its place: the
+/// card draws its own edge and its theme's colours from 8 points in.
+fn card_marked(h: &mut H, name: &str) -> usize {
+    h.get_by_role_and_label(Role::RadioButton, name)
+        .scroll_to_me();
+    h.run_ok();
+    let r = h.get_by_role_and_label(Role::RadioButton, name).rect();
+    let near = Rect::from_min_max(
+        r.min - egui::vec2(5.0, 1.0),
+        r.left_bottom() + egui::vec2(8.0, 1.0),
+    );
+    let pix = grab_near(h, near);
+    let beside = Rect::from_min_max(
+        egui::pos2(r.left() - 4.0, r.top()),
+        egui::pos2(r.left() - 1.0, r.bottom()),
+    );
+    let margin = Rect::from_min_max(r.min, egui::pos2(r.left() + 7.0, r.bottom()));
+    pix.standing_out(
+        margin.shrink2(egui::vec2(0.0, 3.0)),
+        2.0,
+        pix.commonest(beside, 2.0),
+    )
 }
 
 #[test]
 fn the_chosen_theme_is_marked_by_more_than_its_fill() {
-    for (tag, theme) in THEMES {
-        let mut h = drawn(theme, |_| {});
-        h.get_by_label("Settings").click_accesskit();
-        h.run_ok();
-        let (chosen, other) = match theme {
-            ThemeChoice::Light => ("Light", "Dark"),
-            _ => ("Dark", "Light"),
+    let (fake, mut h) = drawn(|_| {});
+    h.get_by_label("Settings").click_accesskit();
+    h.run_ok();
+    each_look(&fake, &mut h, |tag, theme, h| {
+        let other = match theme {
+            ThemeChoice::Dark => "Light",
+            _ => "Dark",
         };
         assert!(
-            marked(&mut h, chosen) >= 10,
+            card_marked(h, theme.name()) >= 10,
             "{tag}: the chosen one has no mark"
         );
-        assert_eq!(marked(&mut h, other), 0, "{tag}: one not chosen is marked");
-    }
+        assert_eq!(card_marked(h, other), 0, "{tag}: one not chosen is marked");
+    });
 }
 
 #[test]
 fn the_shown_project_is_marked_by_more_than_its_tint() {
-    for (tag, theme) in THEMES {
-        let mut h = drawn(theme, |_| {});
+    let (fake, mut h) = drawn(|_| {});
+    each_look(&fake, &mut h, |tag, _, h| {
         assert!(
-            marked(&mut h, "garden-planner") >= 10,
+            marked(h, "garden-planner") >= 10,
             "{tag}: the shown row has no mark"
         );
-        assert_eq!(
-            marked(&mut h, "tide-tables"),
-            0,
-            "{tag}: another row is marked"
-        );
-    }
+        assert_eq!(marked(h, "tide-tables"), 0, "{tag}: another row is marked");
+    });
 }
 
 #[test]
@@ -121,13 +150,13 @@ fn a_line_a_command_wrote_as_an_error_is_marked_and_said() {
         };
         s.command_runs.insert(DEPS, run);
     };
-    for (tag, theme) in THEMES {
-        let mut h = drawn(theme, run);
+    let (fake, mut h) = drawn(run);
+    each_look(&fake, &mut h, |tag, _, h| {
         let said = "Error output: warning: lockfile is old";
         h.get_by_label(said);
         let err = h.get_by_label(said).rect();
         let ok = h.get_by_label("resolving packages").rect();
-        let pix = grab(&mut h);
+        let pix = grab_near(h, err.union(ok).expand(9.0));
         let gutter = |r: Rect| {
             Rect::from_min_max(
                 egui::pos2(r.left() - 8.0, r.top()),
@@ -144,6 +173,5 @@ fn a_line_a_command_wrote_as_an_error_is_marked_and_said() {
             0,
             "{tag}: a mark on output"
         );
-    }
-    let _ = SIZE;
+    });
 }

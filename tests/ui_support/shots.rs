@@ -5,21 +5,22 @@ mod commands;
 mod files;
 mod inputs;
 mod menus;
+mod pairing;
 mod preview;
 mod pull;
 mod remote;
 mod small;
+mod themes;
 mod types;
 mod update;
 mod viewer;
 
-use super::{FakeBackend, SIZE, sample_preview, with_pair_prompt};
+use super::{FakeBackend, SIZE, sample_preview};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use project_transfer::core::{Action, OutgoingPairView, PairState, PromptState, TransferState};
+use project_transfer::core::{Action, TransferState};
 use project_transfer::model::ThemeChoice;
 use project_transfer::net::Place;
-use project_transfer::transfer::projects::now_ms;
 use project_transfer::transfer::{Failure, Summary};
 use project_transfer::ui::{App, FolderPicker};
 use std::cell::RefCell;
@@ -91,14 +92,23 @@ pub fn lint_all() -> Vec<String> {
 
 /// A window for a screen, drawn only when pictures are wanted.
 fn window(fake: Arc<FakeBackend>, size: [f32; 2]) -> Harness<'static, App> {
-    super::build(fake, Box::new(FixedPicker), size, 2.0, !linting())
+    window_at(fake, size, 2.0)
 }
 
-/// Saves the picture of the screen `name`, or checks its tree.
+/// `window` at `ppp` pixels per point.
+fn window_at(fake: Arc<FakeBackend>, size: [f32; 2], ppp: f32) -> Harness<'static, App> {
+    super::build(fake, Box::new(FixedPicker), size, ppp, !linting())
+}
+
+/// Saves the picture of the screen `name`, or checks its tree. It asks
+/// about the name too, as some screens are laid out without asking.
 fn finish(dir: &Path, name: &str, h: &mut Harness<'static, App>) {
     if linting() {
         let found = super::lint::faults(h, name);
         LINT.with(|l| l.borrow_mut().as_mut().map(|all| all.extend(found)));
+        return;
+    }
+    if skipped(name) {
         return;
     }
     super::pixels::one_at_a_time();
@@ -178,46 +188,7 @@ pub fn all(dir: &Path) {
         super::open_computers(h);
         fixed_address(h);
     });
-    shot(dir, "10-pair-setup", FakeBackend::seeded(), |h| {
-        super::open_computers(h);
-        h.get_by_label("Pair Mini Brisk Lynx").click_accesskit();
-    });
-    let f = FakeBackend::seeded();
-    f.update(|s| {
-        s.pairing = Some(OutgoingPairView {
-            target_name: "Mini Brisk Lynx".into(),
-            code: Some("481 205".into()),
-            state: PairState::Confirm,
-            other_accepted: false,
-            answer_by_ms: Some(now_ms() + 101_500),
-        })
-    });
-    shot(dir, "11-pair-confirm", f, none);
-    let f = FakeBackend::seeded();
-    f.update(|s| {
-        s.pairing = Some(OutgoingPairView {
-            target_name: "Mini Brisk Lynx".into(),
-            code: Some("481 205".into()),
-            state: PairState::Waiting,
-            other_accepted: false,
-            answer_by_ms: None,
-        })
-    });
-    shot(dir, "11b-pair-waiting", f, none);
-    let f = FakeBackend::seeded();
-    f.update(|s| {
-        with_pair_prompt(s);
-        s.pair_prompt.as_mut().unwrap().answer_by_ms = Some(now_ms() + 20_500);
-    });
-    shot(dir, "12-pair-prompt", f, none);
-    let f = FakeBackend::seeded();
-    f.update(|s| {
-        with_pair_prompt(s);
-        if let Some(p) = &mut s.pair_prompt {
-            p.state = PromptState::Waiting;
-        }
-    });
-    shot(dir, "12b-pair-prompt-waiting", f, none);
+    pairing::all(dir);
     shot(dir, "13-settings", FakeBackend::seeded(), |h| {
         h.get_by_label("Settings").click_accesskit();
         h.run_ok();
@@ -255,6 +226,7 @@ pub fn all(dir: &Path) {
     remote::all(dir);
     pull::all(dir);
     small::all(dir);
+    themes::all(dir);
     shot(
         dir,
         "17-confirm-send-everything",

@@ -7,7 +7,7 @@
 use super::command_editor::{DESCRIPTION_HEIGHT, SCRIPT_HEIGHT};
 use super::commands_view::os_name;
 use super::input_values::{Judge, Values};
-use super::theme::{CONTROL_RADIUS, Palette};
+use super::theme::{self, Palette};
 use super::widgets::mono;
 use super::{App, Sheet, dialogs};
 use crate::command_inputs;
@@ -139,8 +139,8 @@ fn text_to_check(ui: &mut Ui, c: &Command) {
     );
     ui.add_space(6.0);
     Frame::new()
-        .fill(pal.ground)
-        .corner_radius(CONTROL_RADIUS)
+        .fill(pal.field)
+        .corner_radius(theme::form(ui.ctx()).radius)
         .inner_margin(Margin::same(12))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());

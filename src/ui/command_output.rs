@@ -2,7 +2,7 @@
 //! one run here, for this computer's user or for another computer, or one
 //! on another computer.
 
-use super::theme::{CONTROL_RADIUS, Palette};
+use super::theme::{self, Palette};
 use super::widgets::{self, mono};
 use super::{links, rows};
 use crate::core::{CommandRun, RunStatus};
@@ -24,8 +24,8 @@ pub(super) fn output_panel(
 ) -> bool {
     let pal = Palette::of(ui.ctx());
     Frame::new()
-        .fill(pal.ground)
-        .corner_radius(CONTROL_RADIUS)
+        .fill(pal.field)
+        .corner_radius(theme::form(ui.ctx()).radius)
         .inner_margin(Margin::symmetric(12, 10))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());

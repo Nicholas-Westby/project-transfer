@@ -3,9 +3,9 @@
 //! while the control has the keyboard, say why a control is off, and let a
 //! badge open what it means. clippy.toml holds the rest of the app to them.
 
-use super::theme::{CONTROL_RADIUS, Palette};
+use super::theme::{self, Palette};
 use super::widgets::BADGE_PAD;
-use egui::{Button, CornerRadius, Popup, PopupKind, Response, RichText, Ui, WidgetText, vec2};
+use egui::{Button, Popup, PopupKind, Response, RichText, Ui, WidgetText, vec2};
 
 /// `r` explained by `text`: under the pointer, beside `r` while it has the
 /// keyboard, and to a screen reader as its description (egui sets that).
@@ -57,10 +57,10 @@ pub fn reason(ui: &mut Ui, why: &str) -> Response {
 /// it), shows it under the pointer and says it to a screen reader.
 pub fn badge(ui: &mut Ui, text: &str, about: impl Into<String>) -> Response {
     let about = about.into();
-    let pal = Palette::of(ui.ctx());
-    let button = Button::new(RichText::new(text).small().color(pal.route))
-        .fill(pal.route_tint())
-        .corner_radius(CornerRadius::same(CONTROL_RADIUS));
+    let badge = Palette::of(ui.ctx()).badge;
+    let button = Button::new(RichText::new(text).small().color(badge.text))
+        .fill(badge.fill)
+        .corner_radius(theme::form(ui.ctx()).radius);
     let r = ui
         .scope(|ui| {
             ui.spacing_mut().button_padding = vec2(f32::from(BADGE_PAD), 1.0);

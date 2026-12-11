@@ -5,7 +5,6 @@
 
 use super::App;
 use super::list_width::{self, SMALL, Size};
-use super::theme::SHEET_RADIUS;
 use crate::core::UiState;
 use crate::model::ListWidth;
 use egui::accesskit::{Action as A11y, ActionData, Orientation};
@@ -181,7 +180,7 @@ impl App {
         } else {
             None
         };
-        let inset = CARD_INSET + f32::from(SHEET_RADIUS);
+        let inset = CARD_INSET + f32::from(super::theme::form(ui.ctx()).sheet_radius);
         Look {
             x,
             top: list.top() + inset,

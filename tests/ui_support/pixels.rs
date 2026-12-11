@@ -1,11 +1,13 @@
 //! Rendered frames compared pixel by pixel, for what only the screen tells.
 
-use egui::Rect;
+use super::FakeBackend;
+use egui::{Rect, ThemePreference};
 use egui_kittest::Harness;
 use project_transfer::model::ThemeChoice;
 use project_transfer::ui::App;
+use project_transfer::ui::theme::preference;
 use std::cell::RefCell;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{LazyLock, Mutex, MutexGuard};
 
 /// Taken by a test before it sets up a renderer or draws a frame. On
 /// Windows the harness renders through WARP, Microsoft's software
@@ -28,14 +30,48 @@ pub fn one_at_a_time() {
     });
 }
 
-/// Every theme a test of what is drawn has to hold for.
-pub const THEMES: [(&str, ThemeChoice); 2] =
-    [("dark", ThemeChoice::Dark), ("light", ThemeChoice::Light)];
+/// Every theme a test of what is drawn has to hold for, tagged by its
+/// name, from the one list of themes: Match system shows Dark or Light.
+static TAGGED: LazyLock<Vec<(String, ThemeChoice)>> = LazyLock::new(|| {
+    let tag = |t: ThemeChoice| t.name().to_lowercase().replace(' ', "-");
+    ThemeChoice::ALL
+        .into_iter()
+        .filter(|t| *t != ThemeChoice::System)
+        .map(|t| (tag(t), t))
+        .collect()
+});
+
+/// `TAGGED`, Dark first.
+pub fn themes() -> impl Iterator<Item = (&'static str, ThemeChoice)> {
+    TAGGED.iter().map(|(tag, t)| (tag.as_str(), *t))
+}
+
+/// Shows the window `h` over `fake` to `check` in each look in turn, as
+/// its user does from Settings: one window, as setting one up costs more
+/// than most checks. The dark looks first, then the light ones: egui lays
+/// all text out again when a look's own theme turns from one to the other.
+#[allow(dead_code)] // Not every test binary uses it.
+pub fn each_look(
+    fake: &FakeBackend,
+    h: &mut Harness<'static, App>,
+    mut check: impl FnMut(&str, ThemeChoice, &mut Harness<'static, App>),
+) {
+    let mut looks: Vec<_> = themes().collect();
+    looks.sort_by_key(|(_, t)| preference(*t) != ThemePreference::Dark);
+    for (tag, theme) in looks {
+        fake.update(|s| s.me.theme = theme);
+        h.run_ok();
+        check(tag, theme, h);
+    }
+}
 
 /// What sets a mark apart from what it is drawn on (WCAG 1.4.11).
 pub const MARK: f64 = 3.0;
 
+/// A picture of a window, or of the part of it that starts `at`, in
+/// pixels from its top left.
 pub struct Pix {
+    at: [u32; 2],
     w: u32,
     h: u32,
     data: Vec<u8>,
@@ -44,28 +80,39 @@ pub struct Pix {
 pub fn grab(h: &mut Harness<'static, App>) -> Pix {
     one_at_a_time();
     let img = h.render().expect("render");
-    Pix {
-        w: img.width(),
-        h: img.height(),
-        data: img.into_raw(),
-    }
+    Pix::new([0, 0], [img.width(), img.height()], img.into_raw())
 }
 
 impl Pix {
+    /// RGBA rows `size[0]` wide.
+    pub fn new(at: [u32; 2], size: [u32; 2], data: Vec<u8>) -> Pix {
+        let [w, h] = size;
+        assert_eq!(data.len(), (w * h * 4) as usize, "a whole picture");
+        Pix { at, w, h, data }
+    }
+
+    /// The colour of the window's pixel `x`, `y`, which the picture holds.
     fn at(&self, x: u32, y: u32) -> [u8; 3] {
-        let i = ((y * self.w + x) * 4) as usize;
+        let i = (((y - self.at[1]) * self.w + (x - self.at[0])) * 4) as usize;
         [self.data[i], self.data[i + 1], self.data[i + 2]]
     }
 
-    /// The pixels of `rect`, given in points, grown by `grow` points.
+    fn holds(&self, x: i64, y: i64) -> bool {
+        let [left, top] = self.at.map(i64::from);
+        (left..left + i64::from(self.w)).contains(&x) && (top..top + i64::from(self.h)).contains(&y)
+    }
+
+    /// The pixels of `rect`, given in points, grown by `grow` points, as
+    /// far as the picture goes.
     fn span(&self, rect: Rect, grow: f32, ppp: f32) -> (u32, u32, u32, u32) {
         let r = rect.expand(grow);
-        let px = |v: f32, most: u32| ((v * ppp).max(0.0) as u32).min(most);
+        let px = |v: f32, least: u32, most: u32| ((v * ppp).max(0.0) as u32).clamp(least, most);
+        let [left, top] = self.at;
         (
-            px(r.left(), self.w),
-            px(r.top(), self.h),
-            px(r.right(), self.w),
-            px(r.bottom(), self.h),
+            px(r.left(), left, left + self.w),
+            px(r.top(), top, top + self.h),
+            px(r.right(), left, left + self.w),
+            px(r.bottom(), top, top + self.h),
         )
     }
 
@@ -95,15 +142,55 @@ impl Pix {
     }
 }
 
-fn luminance(c: [u8; 3]) -> f64 {
-    let f = |v: u8| {
-        let v = f64::from(v) / 255.0;
+/// Each channel value's light, worked out once: a check compares tens of
+/// thousands of pixels.
+static LINEAR: LazyLock<[f64; 256]> = LazyLock::new(|| {
+    std::array::from_fn(|v| {
+        let v = v as f64 / 255.0;
         if v <= 0.04045 {
             v / 12.92
         } else {
             ((v + 0.055) / 1.055).powf(2.4)
         }
-    };
+    })
+});
+
+/// Whether every pixel of `part` is the same, alpha too, as that pixel
+/// in `whole`; else how many differ and the first that does.
+#[allow(dead_code)] // Not every test binary uses it.
+pub fn same(whole: &Pix, part: &Pix) -> Result<(), String> {
+    let mut differ = Vec::new();
+    for y in part.at[1]..part.at[1] + part.h {
+        for x in part.at[0]..part.at[0] + part.w {
+            let rgba = |p: &Pix| {
+                let i = (((y - p.at[1]) * p.w + (x - p.at[0])) * 4) as usize;
+                [p.data[i], p.data[i + 1], p.data[i + 2], p.data[i + 3]]
+            };
+            if !whole.holds(i64::from(x), i64::from(y)) {
+                differ.push((x, y, 255));
+                continue;
+            }
+            let (a, b) = (rgba(whole), rgba(part));
+            let most = (0..4).map(|k| a[k].abs_diff(b[k])).max().unwrap_or(0);
+            if most > 0 {
+                differ.push((x, y, most));
+            }
+        }
+    }
+    match differ.first() {
+        None => Ok(()),
+        Some(first) => {
+            let most = differ.iter().map(|d| d.2).max().unwrap_or(0);
+            let n = differ.len();
+            Err(format!(
+                "{n} pixels differ, by {most} at most, first at {first:?}"
+            ))
+        }
+    }
+}
+
+fn luminance(c: [u8; 3]) -> f64 {
+    let f = |v: u8| LINEAR[usize::from(v)];
     0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
 }
 
@@ -133,7 +220,7 @@ pub fn marked_at(before: &Pix, after: &Pix, was: Rect, now: Rect, ppp: f32) -> u
     for y in y0..y1 {
         for x in x0..x1 {
             let (ax, ay) = (i64::from(x) + dx, i64::from(y) + dy);
-            if ax < 0 || ay < 0 || ax >= i64::from(after.w) || ay >= i64::from(after.h) {
+            if !after.holds(ax, ay) {
                 continue;
             }
             let later = after.at(ax as u32, ay as u32);

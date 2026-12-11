@@ -59,6 +59,7 @@ mod preview_row;
 mod preview_view;
 mod project_drag;
 pub mod project_order;
+mod project_rows;
 mod project_view;
 mod projects_list;
 pub mod pull_files;
@@ -80,6 +81,7 @@ mod shared_list;
 mod sheets;
 mod text_size;
 pub mod theme;
+pub mod theme_picker;
 mod tick_mark;
 mod tips;
 mod transfer_bar;
@@ -177,9 +179,12 @@ impl App {
         }
         let s = self.backend.snapshot();
         self.backend.focused(ui.input(|i| i.focused));
-        if self.view.applied_theme != Some(s.me.theme) {
-            ui.ctx().set_theme(theme::preference(s.me.theme));
-            self.view.applied_theme = Some(s.me.theme);
+        // Again when the window moves to a screen of another density: some
+        // widths are worked out in whole pixels.
+        let applied = (s.me.theme, ui.ctx().pixels_per_point().to_bits());
+        if self.view.applied_theme != Some(applied) {
+            theme::apply(ui.ctx(), s.me.theme);
+            self.view.applied_theme = Some(applied);
         }
         self.keep_text_size(ui.ctx(), &s);
         if matches!(s.transfer, TransferState::Idle) {
@@ -219,6 +224,8 @@ impl App {
         self.confirmations(ui, &s);
         self.pairing(ui, &s);
         sheets::end(ui.ctx());
+        // Once everything is laid out: where the keyboard is is known.
+        theme::decor::finish(ui.ctx());
     }
 
     fn sheets(&mut self, ui: &mut egui::Ui, s: &UiState) {

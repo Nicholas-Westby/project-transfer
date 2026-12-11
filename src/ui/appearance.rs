@@ -1,17 +1,11 @@
 //! Settings' Appearance part: the theme, the text size and how wide the
 //! project list is. Each applies the moment it's picked, without Save.
 
-use super::{App, widgets};
+use super::{App, theme_picker, widgets};
 use crate::core::{Action, UiState};
-use crate::model::{ListWidth, TextSize, ThemeChoice};
+use crate::model::{ListWidth, TextSize};
 use egui::{Grid, Ui};
 use std::mem::discriminant;
-
-const THEMES: [(ThemeChoice, &str); 3] = [
-    (ThemeChoice::Dark, "Dark"),
-    (ThemeChoice::Light, "Light"),
-    (ThemeChoice::System, "Match system"),
-];
 
 /// The text sizes offered, in percent. The zoom keys reach the others.
 const SIZES: [u16; 4] = [100, 125, 150, 200];
@@ -28,21 +22,16 @@ impl App {
             (ListWidth::FitContent, "Fit content"),
             (ListWidth::Resizable(self.view.list_shown), "Resizable"),
         ];
+        // Across the whole sheet: the cards take all the room there is.
+        widgets::muted(ui, "Theme");
+        if let Some(choice) = theme_picker::show(ui, s.me.theme) {
+            self.act(Action::SetTheme(choice));
+        }
+        ui.add_space(8.0);
         Grid::new("appearance")
             .num_columns(2)
             .spacing([16.0, 8.0])
             .show(ui, |ui| {
-                widgets::muted(ui, "Theme");
-                ui.horizontal(|ui| {
-                    for (choice, label) in THEMES {
-                        if super::marks::choice(ui, s.me.theme == choice, label).clicked()
-                            && s.me.theme != choice
-                        {
-                            self.act(Action::SetTheme(choice));
-                        }
-                    }
-                });
-                ui.end_row();
                 widgets::muted(ui, "Text size");
                 ui.horizontal(|ui| {
                     for percent in SIZES {

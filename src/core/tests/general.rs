@@ -281,3 +281,18 @@ fn the_activity_line_for_a_finished_transfer_tells_the_time_in_minutes() {
     );
     assert_eq!(said(3_100), "Pushed 25731 files to Windows PC in 3.1 s.");
 }
+
+#[test]
+fn choosing_a_theme_says_which_and_keeps_it() {
+    let f = Fixture::new();
+    let mut said = Vec::new();
+    for choice in ThemeChoice::ALL {
+        f.act(Action::SetTheme(choice));
+        assert_eq!(f.store().load_or_create_instance().unwrap().theme, choice);
+        let line = f.last_activity().text;
+        assert!(line.ends_with('.') && !said.contains(&line), "{line}");
+        said.push(line);
+    }
+    assert_eq!(said[4], "Switched to the future neon theme.");
+    assert_eq!(said[3], "Switched to the high contrast theme.");
+}

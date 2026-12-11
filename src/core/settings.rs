@@ -106,11 +106,7 @@ impl Core {
 
     pub(super) async fn set_theme(&self, theme: ThemeChoice) -> anyhow::Result<()> {
         self.update_settings(|s| s.theme = theme).await?;
-        self.ui.info(match theme {
-            ThemeChoice::Dark => "Switched to the dark theme.",
-            ThemeChoice::Light => "Switched to the light theme.",
-            ThemeChoice::System => "The theme now follows the system setting.",
-        });
+        self.ui.info(theme_said(theme));
         Ok(())
     }
 
@@ -237,5 +233,13 @@ impl Core {
             let _ = child.wait();
         });
         Ok(())
+    }
+}
+
+/// What the activity strip says once `theme` is chosen.
+pub(super) fn theme_said(theme: ThemeChoice) -> String {
+    match theme {
+        ThemeChoice::System => "The theme now follows the system setting.".into(),
+        _ => format!("Switched to the {} theme.", theme.name().to_lowercase()),
     }
 }

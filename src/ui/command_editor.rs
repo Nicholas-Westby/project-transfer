@@ -6,6 +6,7 @@
 pub(super) use super::command_fields::{DESCRIPTION_HEIGHT, SCRIPT_HEIGHT, command_fields, named};
 use super::remote_box::{Blocked, remote_box, same};
 use super::theme::Palette;
+use super::tick_mark;
 use super::widgets;
 use super::{App, Sheet, dialogs};
 use crate::command_text::CommandText;
@@ -128,7 +129,7 @@ pub(super) fn share_box(ui: &mut Ui, share: &mut bool, why_not: Option<&str>) {
     ui.add_space(8.0);
     grouped(ui, |ui| {
         ui.add_enabled_ui(why_not.is_none(), |ui| {
-            ui.checkbox(share, "Share with other projects")
+            tick_mark::checkbox(ui, share, "Share with other projects")
         });
         let offered =
             "Other projects can then add it from Add command, linked or as a separate copy.";

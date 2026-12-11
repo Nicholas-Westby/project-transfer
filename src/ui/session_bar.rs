@@ -4,6 +4,7 @@
 
 use super::command_fields::named;
 use super::said;
+use super::theme::decor::{self, Part};
 use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
 use super::widgets::{self, ago, this_computer};
@@ -31,34 +32,37 @@ const PARTS: &str = "bar parts";
 impl App {
     pub(super) fn session_bar(&mut self, ui: &mut Ui, s: &UiState) {
         let pal = Palette::of(ui.ctx());
-        let frame = Frame::new()
-            .fill(pal.bar())
-            .inner_margin(Margin::symmetric(16, 10));
+        // The look may keep room along the bar's foot to draw in.
+        let mut margin = Margin::symmetric(16, 10);
+        margin.bottom += super::theme::form(ui.ctx()).bar_room;
+        let frame = Frame::new().fill(pal.bar()).inner_margin(margin);
         Panel::top("session_bar")
             .frame(frame)
             .resizable(false)
             .show_separator_line(false)
             .show(ui, |ui| {
-                // Zoomed in, or in a narrow window, the other computer goes
-                // on a second row, so nothing runs off the window's edge.
-                let two = self.two_rows(ui);
-                let mut wide = [0.0; 2];
-                ui.horizontal(|ui| {
-                    ui.set_min_height(30.0);
-                    wide[0] = ui.scope(|ui| self.my_name(ui, s)).response.rect.width();
-                    if !two {
-                        ui.add_space(14.0);
-                        wide[1] = self.peer_part(ui, s);
-                    }
-                    self.bar_end(ui, s);
-                });
-                if two {
+                decor::part(ui, Part::Bar, margin, |ui| {
+                    // Zoomed in, or in a narrow window, the other computer goes
+                    // on a second row, so nothing runs off the window's edge.
+                    let two = self.two_rows(ui);
+                    let mut wide = [0.0; 2];
                     ui.horizontal(|ui| {
                         ui.set_min_height(30.0);
-                        wide[1] = self.peer_part(ui, s);
+                        wide[0] = ui.scope(|ui| self.my_name(ui, s)).response.rect.width();
+                        if !two {
+                            ui.add_space(14.0);
+                            wide[1] = self.peer_part(ui, s);
+                        }
+                        self.bar_end(ui, s);
                     });
-                }
-                ui.data_mut(|d| d.insert_temp(Id::unique(PARTS), wide));
+                    if two {
+                        ui.horizontal(|ui| {
+                            ui.set_min_height(30.0);
+                            wide[1] = self.peer_part(ui, s);
+                        });
+                    }
+                    ui.data_mut(|d| d.insert_temp(Id::unique(PARTS), wide));
+                })
             });
     }
 

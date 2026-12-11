@@ -91,6 +91,7 @@ impl Menu<'_> {
         let mut back = false;
         if let Some(shown) = &shown {
             let layer = shown.response.layer_id;
+            super::theme::decor::menu(&ctx, layer, shown.response.rect);
             items(&ctx, layer);
             back = keys(&ctx, id, layer, (&button, was_open), &mut kept);
         }

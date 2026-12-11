@@ -9,6 +9,7 @@ use super::file_panes::{ROW, side_by_side, single};
 use super::preview::Tick;
 use super::said;
 use super::theme::Palette;
+use super::tick_mark;
 use super::tips::Tips as _;
 use super::widgets;
 use crate::core::Action;
@@ -80,9 +81,13 @@ fn include_box(ui: &mut Ui, tick: Tick, direction: Direction) -> Option<bool> {
     let mut on = tick == Tick::On;
     ui.add_space(8.0);
     let label = format!("Include this file in the {verb}");
-    let r = ui
-        .add_enabled(tick != Tick::Under, egui::Checkbox::new(&mut on, label))
-        .off("The folder it is in is unticked.");
+    let ticked = on;
+    // `tick_mark::checkbox` has no off state; this fills the box as it does.
+    #[allow(clippy::disallowed_methods)]
+    let r = tick_mark::filled_if(ui, ticked, |ui| {
+        ui.add_enabled(tick != Tick::Under, egui::Checkbox::new(&mut on, label))
+    })
+    .off("The folder it is in is unticked.");
     r.changed().then_some(on)
 }
 

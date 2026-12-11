@@ -90,7 +90,9 @@ pub struct View {
     pub(super) edge_held: Option<f32>,
     /// The list's width last frame, where a list made resizable starts.
     pub(super) list_shown: f32,
-    pub(super) applied_theme: Option<ThemeChoice>,
+    /// The theme last applied, and the pixels per point (as bits) it was
+    /// applied at.
+    pub(super) applied_theme: Option<(ThemeChoice, u32)>,
     /// The text size the settings had and the window has, as last seen.
     pub(super) text_size: Option<super::text_size::Sizes>,
     /// Where the top bar's right end began last frame: the version,

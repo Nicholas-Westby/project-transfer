@@ -4,7 +4,7 @@
 
 use super::App;
 use super::changes_words::{Mark, mark};
-use super::theme::{CONTROL_RADIUS, Palette};
+use super::theme::{self, Palette};
 use crate::core::UiState;
 use crate::model::ProjectId;
 use egui::style::ScrollAnimation;
@@ -167,9 +167,10 @@ fn lifted(ui: &Ui, name: &str, mark: Option<&Mark>, row: Rect, top: f32) {
     let rect = Rect::from_min_size(pos2(row.left(), top), row.size());
     let layer = LayerId::new(Order::Tooltip, Id::unique("dragged project"));
     let painter = ui.ctx().layer_painter(layer);
-    painter.add(ui.visuals().popup_shadow.as_shape(rect, CONTROL_RADIUS));
+    let radius = theme::form(ui.ctx()).radius;
+    painter.add(ui.visuals().popup_shadow.as_shape(rect, radius));
     let edge = Stroke::new(1.0, pal.border());
-    painter.rect(rect, CONTROL_RADIUS, pal.surface, edge, StrokeKind::Inside);
+    painter.rect(rect, radius, pal.surface, edge, StrokeKind::Inside);
     let pad = ui.spacing().button_padding.x;
     let mut right = rect.right() - pad;
     if let Some(m) = mark {

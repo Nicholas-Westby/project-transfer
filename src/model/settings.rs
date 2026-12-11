@@ -9,12 +9,92 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::path::PathBuf;
 
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
-pub enum ThemeChoice {
+/// Declares every theme once, in the order Settings offers them: the
+/// choice, its name there, and which of Dark, Light and Match system it is
+/// drawn from (`base`). The looks (`ui::theme::Look`), the picker, what the
+/// activity strip says and every test that goes through the themes come
+/// from `ThemeChoice::ALL`, so a theme added here is in all of them.
+macro_rules! themes {
+    ($($(#[$attr:meta])* $choice:ident: $name:literal from $base:ident,)+) => {
+        /// The theme Settings shows chosen. Kept in `instance.json` as two
+        /// keys (`theme_keys`), as copies from before the newer themes
+        /// can't read them.
+        #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
+        pub enum ThemeChoice {
+            $($(#[$attr])* $choice,)+
+        }
+
+        impl ThemeChoice {
+            /// Every choice, in the order Settings offers them.
+            pub const ALL: [ThemeChoice; [$(ThemeChoice::$choice),+].len()] =
+                [$(ThemeChoice::$choice),+];
+
+            /// Its name, as Settings shows it.
+            pub const fn name(self) -> &'static str {
+                match self {
+                    $(ThemeChoice::$choice => $name,)+
+                }
+            }
+
+            /// Dark, Light or System: the one a choice is drawn from, which
+            /// every copy of the app knows.
+            pub const fn base(self) -> ThemeChoice {
+                match self {
+                    $(ThemeChoice::$choice => ThemeChoice::$base,)+
+                }
+            }
+        }
+    };
+}
+
+themes! {
     #[default]
-    Dark,
-    Light,
-    System,
+    Dark: "Dark" from Dark,
+    Light: "Light" from Light,
+    System: "Match system" from System,
+    HighContrast: "High contrast" from Dark,
+    FutureNeon: "Future neon" from Dark,
+    LegalPad: "Legal pad" from Light,
+    Blueprint: "Blueprint" from Dark,
+    GreenScreen: "Green screen" from Dark,
+    Chalkboard: "Chalkboard" from Dark,
+    Cartoon: "Cartoon" from Light,
+    Whiteboard: "Whiteboard" from Light,
+    Anime: "Anime" from Light,
+    Denim: "Denim" from Dark,
+    Nature: "Nature" from Light,
+}
+
+/// A copy of the app from before the newer themes reads `"theme"`
+/// strictly, and one name it doesn't know would keep it from starting with
+/// this computer's settings. Development builds and installed copies can
+/// share a data home, so `"theme"` keeps a name every copy knows (the
+/// choice's base) and `"look"` beside it names the choice, read first and
+/// forgivingly: one this version doesn't know reads as `"theme"`.
+mod theme_keys {
+    use super::ThemeChoice;
+    use serde::ser::SerializeStruct as _;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(choice: &ThemeChoice, s: S) -> Result<S::Ok, S::Error> {
+        let mut keys = s.serialize_struct("ThemeKeys", 2)?;
+        keys.serialize_field("theme", &choice.base())?;
+        keys.serialize_field("look", choice)?;
+        keys.end()
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<ThemeChoice, D::Error> {
+        #[derive(Deserialize)]
+        struct Keys {
+            #[serde(default)]
+            theme: Option<serde_json::Value>,
+            #[serde(default)]
+            look: Option<serde_json::Value>,
+        }
+        let keys = Keys::deserialize(d)?;
+        let read = |v: Option<serde_json::Value>| v.and_then(|v| serde_json::from_value(v).ok());
+        Ok(read(keys.look).or(read(keys.theme)).unwrap_or_default())
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -30,7 +110,7 @@ pub struct InstanceSettings {
     pub removed_default_ignores: Vec<String>,
     #[serde(default)]
     pub last_peer: Option<InstanceId>,
-    #[serde(default)]
+    #[serde(flatten, with = "theme_keys")]
     pub theme: ThemeChoice,
     /// 0 means pick a free port at start-up.
     #[serde(default)]

@@ -4,6 +4,7 @@
 use super::said;
 use super::session_bar::peer_status;
 use super::theme::Palette;
+use super::tick_mark;
 use super::widgets::{self, dot};
 use super::{App, Confirm, Sheet, dialogs, rows};
 use crate::core::{Action, PeerView, UiState};
@@ -137,7 +138,7 @@ impl App {
                     "Can pull from this computer (reads files here)",
                 ),
             ] {
-                let r = ui.checkbox(allowed, words);
+                let r = tick_mark::checkbox(ui, allowed, words);
                 said::checkbox(&r, *allowed, &format!("{words}, {name}"));
             }
             let offer = super::pairing::offer_text(name, p.peer.granted);

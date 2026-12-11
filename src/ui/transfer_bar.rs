@@ -1,6 +1,7 @@
 //! Pull, Sync and Push, each with the one-line reason when it cannot run.
 
 use super::theme::Palette;
+use super::tick_mark;
 use super::tips::Tips as _;
 use super::widgets;
 use super::{App, Confirm, pull_offer};
@@ -151,10 +152,12 @@ pub(super) fn transfer_buttons(
         ui.vertical(|ui| {
             let r = ui
                 .add_enabled_ui(reason.is_none(), |ui| {
-                    widgets::with_fill(ui, pal.route, |ui| {
-                        let text = RichText::new(&labels[i]).color(pal.on_fill()).strong();
-                        let button = egui::Button::new(text).wrap_mode(TextWrapMode::Wrap);
-                        ui.add_sized([ui.available_width(), height], button)
+                    widgets::glowing(ui, |ui| {
+                        widgets::with_fill(ui, pal.primary, |ui| {
+                            let text = RichText::new(&labels[i]).color(pal.primary.text).strong();
+                            let button = egui::Button::new(text).wrap_mode(TextWrapMode::Wrap);
+                            ui.add_sized([ui.available_width(), height], button)
+                        })
                     })
                 })
                 .inner;
@@ -208,8 +211,7 @@ impl App {
     pub(super) fn send_everything_row(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
             let mut ticked = self.view.send_everything;
-            if ui
-                .checkbox(&mut ticked, "Send everything")
+            if tick_mark::checkbox(ui, &mut ticked, "Send everything")
                 .tip("Skip the ignore list for the next transfer only.")
                 .changed()
             {

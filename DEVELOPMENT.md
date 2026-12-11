@@ -80,6 +80,16 @@ and projects. Run it whenever the main window looks different, and commit the
 image. Render it on a Mac: elsewhere the computer's name is followed by "this
 PC" or "this computer" instead of "this Mac".
 
+`UI_SHOTS_DIR=<folder> cargo test --test ui screenshots` draws every screen
+of the UI tests to PNG files in that folder, and `UI_SHOTS_ONLY=<start>`
+keeps those whose names start so. The `t-` ones show each theme on the main
+window, a transfer preview, Settings and a sheet
+(`t-<theme>-<screen>-<density>`), and the themes that draw at more
+densities and text sizes as well. How long a frame takes in each theme
+against Dark is timed outside the suite, in release:
+`cargo test --release --test ui_frame_time -- --ignored --nocapture`. A
+theme whose frames take more than half as long again as Dark's fails it.
+
 `words.txt` lists every word in the files git tracks, one per line, and
 `word-changes.txt` lists the words a commit added (`+word`) or removed
 (`-word`). A word that mixes cases, such as `ActivityKind` or `macOS` (not

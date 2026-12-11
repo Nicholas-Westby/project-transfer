@@ -35,7 +35,7 @@ impl App {
                     return false;
                 };
                 let tip = format!("Version {v} is available. This computer has {ME}.");
-                let r = widgets::filled(ui, true, label, pal.route, false).tip(tip);
+                let r = widgets::filled(ui, true, label, pal.primary, false).tip(tip);
                 if r.clicked() {
                     self.view.confirm = Some(Confirm::Update(v.clone()));
                 }

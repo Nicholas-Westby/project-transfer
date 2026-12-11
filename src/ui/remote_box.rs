@@ -2,6 +2,7 @@
 //! command's sheet that says which paired computers may run it here, and
 //! the badge on its row that says who that is.
 
+use super::tick_mark;
 use super::widgets;
 use crate::core::{PeerView, UiState, name_list};
 use crate::model::{Command, InstanceId};
@@ -68,7 +69,7 @@ fn computer_boxes(ui: &mut Ui, s: &UiState, ticked: &mut Vec<InstanceId>, blocke
         for p in &s.peers {
             let id = p.peer.id;
             let mut on = ticked.contains(&id);
-            if ui.checkbox(&mut on, &p.peer.name).changed() {
+            if tick_mark::checkbox(ui, &mut on, &p.peer.name).changed() {
                 ticked.retain(|t| *t != id);
                 if on {
                     ticked.push(id);
@@ -95,7 +96,9 @@ fn computer_boxes(ui: &mut Ui, s: &UiState, ticked: &mut Vec<InstanceId>, blocke
 /// is asked for by name, never done for unticking or unpairing a computer.
 fn keep_box(ui: &mut Ui, keep: &mut bool, enabled: bool) {
     ui.add_space(6.0);
-    ui.add_enabled_ui(enabled, |ui| ui.checkbox(keep, "Keep it on this computer"));
+    ui.add_enabled_ui(enabled, |ui| {
+        tick_mark::checkbox(ui, keep, "Keep it on this computer")
+    });
     match *keep {
         true => widgets::small_muted(
             ui,

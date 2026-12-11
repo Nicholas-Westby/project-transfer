@@ -152,3 +152,76 @@ fn a_zoom_factor_is_a_whole_percent_within_what_egui_zooms() {
     assert_eq!(TextSize(150).factor(), 1.5);
     assert_eq!(TextSize(0).factor(), 0.2);
 }
+
+/// `"theme"` as copies before the newer themes read it: strictly, three
+/// names only.
+#[derive(serde::Deserialize)]
+#[allow(dead_code)] // Read only to see that it reads.
+enum OldTheme {
+    Dark,
+    Light,
+    System,
+}
+
+#[derive(serde::Deserialize)]
+#[allow(dead_code)]
+struct OldShape {
+    #[serde(default = "old_dark")]
+    theme: OldTheme,
+}
+
+fn old_dark() -> OldTheme {
+    OldTheme::Dark
+}
+
+#[test]
+fn every_theme_is_saved_so_a_copy_from_before_it_still_reads_the_file() {
+    let base = serde_json::json!({
+        "id": uuid::Uuid::nil(),
+        "name": "Desk",
+        "projects_folder": "/dev",
+    });
+    let mut s: InstanceSettings = serde_json::from_value(base).unwrap();
+    for choice in ThemeChoice::ALL {
+        s.theme = choice;
+        let saved = serde_json::to_value(&s).unwrap();
+        let old: Result<OldShape, _> = serde_json::from_value(saved.clone());
+        assert!(old.is_ok(), "{choice:?} saved as {}", saved["theme"]);
+        assert_eq!(saved["theme"], serde_json::to_value(choice.base()).unwrap());
+        let back: InstanceSettings = serde_json::from_value(saved).unwrap();
+        assert_eq!(back.theme, choice);
+    }
+}
+
+#[test]
+fn a_theme_from_an_older_or_a_newer_copy_reads_as_well_as_it_can() {
+    let with = |keys: serde_json::Value| -> InstanceSettings {
+        let mut v = serde_json::json!({
+            "id": uuid::Uuid::nil(),
+            "name": "Desk",
+            "projects_folder": "/dev",
+        });
+        for (k, val) in keys.as_object().unwrap() {
+            v[k] = val.clone();
+        }
+        serde_json::from_value(v).unwrap()
+    };
+    // From before themes were kept: the default.
+    assert_eq!(with(serde_json::json!({})).theme, ThemeChoice::Dark);
+    // From a copy that wrote "theme" alone: as before.
+    for (name, choice) in [
+        ("Dark", ThemeChoice::Dark),
+        ("Light", ThemeChoice::Light),
+        ("System", ThemeChoice::System),
+    ] {
+        assert_eq!(with(serde_json::json!({ "theme": name })).theme, choice);
+    }
+    // "look" names the choice; one this version doesn't know falls back
+    // to "theme", and a "theme" it doesn't know is not fatal either.
+    let both = serde_json::json!({ "theme": "Light", "look": "Cartoon" });
+    assert_eq!(with(both).theme, ThemeChoice::Cartoon);
+    let later = serde_json::json!({ "theme": "Light", "look": "Watercolour" });
+    assert_eq!(with(later).theme, ThemeChoice::Light);
+    let odd = serde_json::json!({ "theme": "Sepia" });
+    assert_eq!(with(odd).theme, ThemeChoice::Dark);
+}

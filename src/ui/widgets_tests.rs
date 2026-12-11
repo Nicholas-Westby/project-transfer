@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::theme::Paint;
 
 #[test]
 fn ages_read_like_speech() {
@@ -22,8 +23,13 @@ fn a_filled_button_changes_under_the_pointer_and_when_pressed() {
     let ctx = egui::Context::default();
     let mut seen = Vec::new();
     let mut out = ctx.run_ui(Default::default(), |ui| {
-        for rest in [Color32::from_rgb(90, 150, 230), Color32::TRANSPARENT] {
-            with_fill(ui, rest, |ui| {
+        let clear = Paint {
+            fill: Color32::TRANSPARENT,
+            text: Color32::GRAY,
+        };
+        let pal = Palette::of(ui.ctx());
+        for paint in [pal.primary, pal.row, clear] {
+            with_fill(ui, paint, |ui| {
                 let w = &ui.visuals().widgets;
                 seen.push([
                     w.inactive.weak_bg_fill,
@@ -73,4 +79,74 @@ fn a_button_keeps_its_size_with_the_keyboard_on_it() {
 fn plurals() {
     assert_eq!(plural(1, "file", "files"), "1 file");
     assert_eq!(plural(3, "file", "files"), "3 files");
+}
+
+/// How many of `shape`'s parts are blurred: glows.
+fn glows(shape: &egui::Shape) -> usize {
+    match shape {
+        egui::Shape::Vec(v) => v.iter().map(glows).sum(),
+        egui::Shape::Rect(r) => usize::from(r.blur_width > 0.0),
+        _ => 0,
+    }
+}
+
+/// A filled button that is off gets nothing of what its look draws under
+/// one: a glow would say it is lit.
+#[test]
+fn a_filled_button_that_is_off_has_no_glow() {
+    let ctx = egui::Context::default();
+    crate::ui::theme::apply(&ctx, crate::model::ThemeChoice::FutureNeon);
+    let drawn = |enabled: bool| {
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            glowing(ui, |ui| ui.add_enabled(enabled, egui::Button::new("Push")));
+        });
+        // No frame is drawn: its textures go nowhere.
+        out.textures_delta.clear();
+        out.shapes.iter().map(|c| glows(&c.shape)).sum::<usize>()
+    };
+    // A theme shows from the frame after it is applied.
+    drawn(true);
+    assert!(drawn(true) > 0, "a button that is on glows");
+    assert_eq!(drawn(false), 0, "a button that is off does not");
+}
+
+/// The fills of `shape`'s rectangles.
+fn fills(shape: &egui::Shape, out: &mut Vec<Color32>) {
+    match shape {
+        egui::Shape::Vec(v) => v.iter().for_each(|s| fills(s, out)),
+        egui::Shape::Rect(r) => out.push(r.fill),
+        _ => {}
+    }
+}
+
+/// Where a look colours tags apart from badges, as Cartoon has green
+/// beside lavender, a tag that only names takes the tag's fill and a badge
+/// that says more when opened keeps the badge's.
+#[test]
+fn a_tag_and_a_badge_each_take_their_own_fill() {
+    let ctx = egui::Context::default();
+    crate::ui::theme::apply(&ctx, crate::model::ThemeChoice::Cartoon);
+    let drawn = |add: &dyn Fn(&mut Ui)| {
+        let mut out = ctx.run_ui(Default::default(), |ui| add(ui));
+        // No frame is drawn: its textures go nowhere.
+        out.textures_delta.clear();
+        let mut all = Vec::new();
+        out.shapes.iter().for_each(|c| fills(&c.shape, &mut all));
+        all
+    };
+    // A theme shows from the frame after it is applied.
+    drawn(&|_| {});
+    let pal = Palette::of(&ctx);
+    assert_ne!(
+        pal.tag.fill, pal.badge.fill,
+        "Cartoon colours the two apart"
+    );
+    let tag = drawn(&|ui| {
+        badge(ui, "Shared");
+    });
+    assert!(tag.contains(&pal.tag.fill), "a tag is filled {tag:?}");
+    let more = drawn(&|ui| {
+        crate::ui::tips::badge(ui, "Primary", "Commands run in the primary folder.");
+    });
+    assert!(more.contains(&pal.badge.fill), "a badge is filled {more:?}");
 }

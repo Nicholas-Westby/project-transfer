@@ -2,7 +2,7 @@
 //! wrap, and both panes scroll as one. Each line has its number, and a
 //! sign where it differs from the other copy, so neither rests on colour.
 
-use super::theme::{Palette, mix};
+use super::theme::Palette;
 use crate::viewer::rows::Row;
 use crate::viewer::text::{Text, expand_tabs};
 use egui::{
@@ -182,8 +182,8 @@ fn glyph_width(ui: &Ui) -> f32 {
 fn tint(pal: &Palette, differs: bool, has_line: bool) -> Option<Color32> {
     match (differs, has_line) {
         (false, _) => None,
-        (true, true) => Some(mix(pal.surface, pal.changed, 0.22)),
-        (true, false) => Some(mix(pal.surface, pal.ink, 0.06)),
+        (true, true) => Some(pal.band_changed),
+        (true, false) => Some(pal.gap),
     }
 }
 
