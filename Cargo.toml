@@ -11,7 +11,7 @@ debug = false
 
 [package]
 name = "project-transfer"
-version = "0.1.140"
+version = "0.1.141"
 edition = "2024"
 description = "Mirror project folders between computers on a LAN"
 # Where installed copies look for updates (src/update).
@@ -117,6 +117,7 @@ windows-sys = { version = "0.101", features = [
     "Win32_NetworkManagement_IpHelper",
     "Win32_Networking_WinSock",
     "Win32_Security",
+    "Win32_Storage_FileSystem",
     "Win32_System_JobObjects",
     "Win32_System_Threading",
 ] }

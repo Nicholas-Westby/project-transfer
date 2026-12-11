@@ -109,6 +109,7 @@
 11b-pair-waiting
 12-pair-prompt
 127ca604-f3cd-4b96-b52e-71c8d06fabe3
+128-bit
 12b-pair-prompt-waiting
 13-settings
 13b-settings-patterns
@@ -212,6 +213,8 @@
 33-running
 34-finished
 37e
+3c2
+3c3
 40-remote-rows
 40b-remote-rows-running-light
 40c-remote-list
@@ -271,6 +274,7 @@
 61-preview
 62-settings
 63-preview-five-folders
+64-bit
 64-help-550x360
 64u32
 65-add-command-550x360
@@ -1490,6 +1494,7 @@ draws
 drew
 drift
 drive
+drive's
 driven
 driver
 drives
@@ -1838,6 +1843,7 @@ folded
 folder
 folder's
 folders
+folds
 follow
 followed
 following
@@ -2203,7 +2209,6 @@ identifier
 identity
 ideograph
 idle
-ids
 if
 if-addrs
 iface
@@ -2694,6 +2699,7 @@ measure
 measured
 measures
 media
+medial
 medium
 meet
 meeting
@@ -3604,7 +3610,6 @@ reflows
 refresh
 refreshes
 refreshing
-refs
 refusal
 refusals
 refuse
@@ -3671,6 +3676,7 @@ repainting
 repairing
 repairs
 repark
+reparse
 repeat
 repeated
 repeats
@@ -3967,6 +3973,7 @@ self
 self-signed
 sell
 selves
+semantics
 semaphore
 semi
 semibold
@@ -3990,6 +3997,7 @@ separators
 seq
 sequence
 serde
+serial
 serialize
 serializer
 serializing
@@ -4080,6 +4088,8 @@ sideways
 sight
 sightings
 sigkill
+sigma
+sigmas
 sign
 signal
 signalling
@@ -4284,6 +4294,7 @@ stop
 stopped
 stopping
 stops
+storage
 store
 stored
 stores

@@ -1,4 +1,7 @@
-+FallbackRequest
-+FontProvider
-+MorePairTime
-+SystemFontProvider
++FileId
++FileIdInfo
++FileSystem
++GetFileInformationByHandleEx
++IDs
++ReFS
++VolumeSerialNumber

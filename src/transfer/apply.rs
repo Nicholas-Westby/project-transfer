@@ -284,6 +284,9 @@ impl Drop for PendingFile {
 }
 
 #[cfg(test)]
+#[path = "apply_fold_tests.rs"]
+mod fold_tests;
+#[cfg(test)]
 #[path = "apply_kept_tests.rs"]
 mod kept_tests;
 #[cfg(test)]

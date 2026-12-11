@@ -222,7 +222,10 @@ FileChooser
 FileCounts
 FileDialog
 FileHeader
+FileId
+FileIdInfo
 FilePart
+FileSystem
 FileView
 FilterType
 FitContent
@@ -245,6 +248,7 @@ GardenPlanner-web
 Get-ChildItem
 GetExitCodeProcess
 GetFile
+GetFileInformationByHandleEx
 GetIpForwardTable
 GitHub
 GitHub's
@@ -264,6 +268,7 @@ IcoEncoder
 IcoFrame
 IdleDisplaySleepDisabled
 IdleSystemSleepDisabled
+IDs
 IdSalt
 IfKind
 IgnoredAny
@@ -475,6 +480,7 @@ ReadSomethingNew
 RectShape
 RefCell
 RefCnt
+ReFS
 RemoteAsk
 RemoteCommand
 RemoteCommands
@@ -643,6 +649,7 @@ VecDeque
 ViewportBuilder
 ViewportCommand
 VirtualBox
+VolumeSerialNumber
 WaitAnswer
 WebPEncoder
 WebPkiSupportedAlgorithms
