@@ -69,15 +69,27 @@ pub fn computer_name() -> Option<String> {
 }
 
 pub fn windows_problem(component: &str) -> Option<NameProblem> {
-    // Windows reserves these even with an extension ("nul.txt").
+    // Windows has long taken these for devices even with an extension
+    // ("nul.txt") or with spaces before it ("nul .txt"), which it leaves
+    // off. Recent Windows 11 keeps only NUL in a folder, but a project
+    // travels to older Windows too. `CONIN$` and `CONOUT$` are the
+    // console's own. `COM0` and `LPT0`, which Microsoft lists too, name
+    // no device and work as names.
     let stem = component.split('.').next().unwrap_or(component);
-    let upper = stem.to_ascii_uppercase();
-    let reserved = matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || ["COM", "LPT"].iter().any(|p| {
-            upper
-                .strip_prefix(p)
-                .is_some_and(|n| matches!(n.as_bytes(), [b'1'..=b'9']))
-        });
+    let upper = stem.trim_end_matches(' ').to_ascii_uppercase();
+    let reserved = matches!(
+        upper.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || ["COM", "LPT"].iter().any(|p| {
+        upper.strip_prefix(p).is_some_and(|n| {
+            // The superscript digits are ports too, as Microsoft lists.
+            let mut digit = n.chars();
+            matches!(
+                (digit.next(), digit.next()),
+                (Some('1'..='9' | '¹' | '²' | '³'), None)
+            )
+        })
+    });
     if reserved {
         return Some(NameProblem::ReservedOnWindows);
     }
@@ -226,6 +238,13 @@ mod tests {
             "lpt9",
             "nul.txt",
             "COM3.tar.gz",
+            "COM¹",
+            "com².txt",
+            "LPT³.png",
+            "nul .txt",
+            "CON  ",
+            "CONIN$",
+            "conout$.log",
         ] {
             assert_eq!(
                 windows_problem(n),
@@ -233,7 +252,17 @@ mod tests {
                 "{n}"
             );
         }
-        for n in ["COM0", "CONSOLE", "COM10", "aux1", "readme.md"] {
+        for n in [
+            "COM0",
+            "LPT0",
+            "CONSOLE",
+            "COM10",
+            "COM¹¹",
+            "aux1",
+            "readme.md",
+            "con x",
+            "conin",
+        ] {
             assert_eq!(windows_problem(n), None, "{n}");
         }
     }

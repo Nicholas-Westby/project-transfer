@@ -1130,6 +1130,7 @@ confirmed
 confirming
 confirms
 conflict
+conin
 conn
 connect
 connected
@@ -1139,8 +1140,10 @@ connection's
 connections
 connector
 connects
+conout
 consequential
 console
+console's
 const
 constraints
 consume
@@ -1379,6 +1382,7 @@ developer
 developing
 development
 device
+devices
 dg
 dh
 dial
@@ -2656,6 +2660,7 @@ lowercased
 lowercases
 lowest
 lpt
+lpt0
 lpt1
 lpt9
 ls
@@ -4414,6 +4419,7 @@ summer
 sunny
 super
 superpowers
+superscript
 support
 supported
 supports
