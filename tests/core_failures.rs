@@ -5,8 +5,11 @@
 mod core_support;
 
 use core_support::*;
-use project_transfer::core::{Action, ActivityKind, AppCore, Stopped, TransferState};
+#[cfg(unix)]
+use project_transfer::core::Stopped;
+use project_transfer::core::{Action, ActivityKind, AppCore, TransferState};
 use project_transfer::model::Direction;
+#[cfg(unix)]
 use project_transfer::net::Place;
 use project_transfer::transfer::TransferRequest;
 use std::fs::File;
