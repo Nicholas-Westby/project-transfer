@@ -59,7 +59,10 @@ impl App {
             }
         }
         if r.has_focus() {
-            widgets::small_muted(ui, "Saved when you click away. Esc undoes your changes.");
+            widgets::small_muted(
+                ui,
+                "Saved when you click or Tab away. Esc undoes your changes.",
+            );
         }
     }
 

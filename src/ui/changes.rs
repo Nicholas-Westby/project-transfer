@@ -31,7 +31,9 @@ pub(super) fn star(ui: &mut Ui, s: &UiState, p: &Project) -> bool {
         (
             "★",
             pal.changed,
-            format!("Starred: checked for changes {often}. Click to stop checking it."),
+            format!(
+                "Starred: checked for changes {often}. Click or press Enter to stop checking it."
+            ),
         )
     } else {
         (

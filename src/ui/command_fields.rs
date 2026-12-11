@@ -88,7 +88,7 @@ pub(super) fn command_fields(
     };
     let place = match for_others {
         true => " on this computer, also when a computer ticked below asks for it",
-        false => ", only on the computer where you click it",
+        false => ", only on the computer where you run it",
     };
     widgets::small_muted(
         ui,

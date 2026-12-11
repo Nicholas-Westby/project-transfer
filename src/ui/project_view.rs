@@ -145,7 +145,7 @@ impl App {
                             .sense(Sense::click()),
                         )
                         .on_hover_cursor(egui::CursorIcon::Text)
-                        .tip("Click to rename");
+                        .tip("Click or press Enter to rename this project");
                     let r = said::named(r, &format!("{}, rename project", p.name));
                     if r.clicked() {
                         self.view.rename_project = Some((p.id, p.name.clone()));

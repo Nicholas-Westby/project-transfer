@@ -22,7 +22,7 @@ fn a_description_is_saved_when_its_box_loses_focus() {
     field.focus();
     field.type_text("Plans the beds.\n");
     h.run();
-    h.get_by_label("Saved when you click away. Esc undoes your changes.");
+    h.get_by_label("Saved when you click or Tab away. Esc undoes your changes.");
     assert!(fake.actions().is_empty(), "nothing saved while typing");
     h.get_by_label("Add folder").click();
     h.run();

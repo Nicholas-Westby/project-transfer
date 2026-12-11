@@ -174,7 +174,7 @@ impl App {
                     .sense(Sense::click()),
             )
             .on_hover_cursor(egui::CursorIcon::Text)
-            .tip("Click to rename this computer");
+            .tip("Click or press Enter to rename this computer");
         // A button to the keyboard and a screen reader, which a label is not.
         let r = said::named(r, &format!("{}, rename this computer", s.me.name));
         if r.clicked() {
