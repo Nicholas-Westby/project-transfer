@@ -101,6 +101,7 @@ fn finish(dir: &Path, name: &str, h: &mut Harness<'static, App>) {
         LINT.with(|l| l.borrow_mut().as_mut().map(|all| all.extend(found)));
         return;
     }
+    super::pixels::one_at_a_time();
     let img = h.render().expect("render");
     img.save(dir.join(format!("{name}.png"))).expect("save png");
 }

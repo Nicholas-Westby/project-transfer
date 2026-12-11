@@ -66,6 +66,8 @@ pub fn build(
         .with_size(size)
         .with_pixels_per_point(ppp);
     if wgpu {
+        // `wgpu` sets the renderer up at once, not at the first frame.
+        pixels::one_at_a_time();
         b = b.wgpu();
     }
     let mut h = b.build_eframe(move |_cc| App::new(backend, picker));

@@ -1214,6 +1214,7 @@ coyote
 cp
 cr
 crash
+crashes
 crate
 crate's
 crates
@@ -2775,6 +2776,7 @@ methods
 metric
 metric1
 microsoft
+microsoft's
 mid
 mid-file
 mid-run
@@ -3712,6 +3714,8 @@ renames
 renaming
 render
 rendered
+renderer
+rendering
 renders
 reopen
 reopened
@@ -4519,6 +4523,7 @@ terminating
 termination
 terms
 test
+test's
 test-install
 test-rust
 test-util
@@ -4993,6 +4998,7 @@ warned
 warning
 warnings
 warns
+warp
 warranties
 warranty
 was

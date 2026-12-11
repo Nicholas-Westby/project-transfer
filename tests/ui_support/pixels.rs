@@ -4,6 +4,29 @@ use egui::Rect;
 use egui_kittest::Harness;
 use project_transfer::model::ThemeChoice;
 use project_transfer::ui::App;
+use std::cell::RefCell;
+use std::sync::{Mutex, MutexGuard};
+
+/// Taken by a test before it sets up a renderer or draws a frame. On
+/// Windows the harness renders through WARP, Microsoft's software
+/// renderer, which crashes when several tests set it up and draw at once.
+static RENDERING: Mutex<()> = Mutex::new(());
+
+thread_local! {
+    static HELD: RefCell<Option<MutexGuard<'static, ()>>> = const { RefCell::new(None) };
+}
+
+/// Waits until no other test renders, then keeps the rest waiting until
+/// this test's thread ends: the harness also sends textures to its
+/// renderer at every step, and drops it last.
+pub fn one_at_a_time() {
+    HELD.with(|held| {
+        let mut held = held.borrow_mut();
+        if held.is_none() {
+            *held = Some(RENDERING.lock().unwrap_or_else(|e| e.into_inner()));
+        }
+    });
+}
 
 /// Every theme a test of what is drawn has to hold for.
 pub const THEMES: [(&str, ThemeChoice); 2] =
@@ -19,6 +42,7 @@ pub struct Pix {
 }
 
 pub fn grab(h: &mut Harness<'static, App>) -> Pix {
+    one_at_a_time();
     let img = h.render().expect("render");
     Pix {
         w: img.width(),
