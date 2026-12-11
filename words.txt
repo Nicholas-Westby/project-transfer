@@ -1698,6 +1698,7 @@ covers
 cow
 coyote
 cp
+cpu
 cr
 crash
 crashes
@@ -2389,6 +2390,7 @@ fe00
 fe0f
 fe20
 fe2f
+fearless
 feathered
 feature
 features
@@ -2552,6 +2554,7 @@ following
 follows
 font
 font's
+font-types
 fontconfig
 fonts
 foo
@@ -2834,6 +2837,7 @@ hard-edged
 harden
 hardest
 hardly
+harfrust
 harmless
 harness
 harness's
@@ -3954,7 +3958,9 @@ opposite
 opposites
 ops
 opt
+opt-level
 opted
+optimising
 option
 optional
 options
@@ -4542,6 +4548,7 @@ reached
 reaches
 reaching
 read
+read-fonts
 read-host
 read-only
 readable
@@ -5167,6 +5174,7 @@ silent
 silently
 silicon
 silver
+simd
 similar
 simple
 simpler
@@ -5197,6 +5205,7 @@ sketches
 skip
 skipped
 skips
+skrifa
 sky
 sky's
 sky-blue
@@ -6079,6 +6088,7 @@ ve
 vec
 vec2
 vegetables
+vello
 velvet
 vendor
 verb
