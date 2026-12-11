@@ -84,8 +84,14 @@ impl Store {
         self.write_json("instance.json", s)
     }
 
+    /// Each peer's name made plain, as one kept from before is not.
     pub fn load_peers(&self) -> anyhow::Result<Vec<Peer>> {
-        Ok(self.read_json("peers.json")?.unwrap_or_default())
+        let peers: Vec<Peer> = self.read_json("peers.json")?.unwrap_or_default();
+        let plain = |p: Peer| Peer {
+            name: crate::plain::computer(&p.name, p.id),
+            ..p
+        };
+        Ok(peers.into_iter().map(plain).collect())
     }
 
     pub fn save_peers(&self, p: &[Peer]) -> anyhow::Result<()> {

@@ -104,6 +104,7 @@ BufWriter
 BumpVersion
 CalledBack
 CallSync
+caM
 CancellationToken
 CancelTransfer
 cargoBin
@@ -439,6 +440,7 @@ numberOfItems
 NumericValue
 NumExt
 objectAtIndex
+oidutS
 OldShape
 OldTheme
 OnceLock
@@ -679,6 +681,7 @@ StopCommand
 StopRemote
 StoreOp
 StrokeKind
+StudiocaM
 SubscriberExt
 SubscriberInitExt
 SyncChoice

@@ -126,7 +126,7 @@ pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
         port,
         addrs,
         via,
-    } = first
+    } = first.made_plain()
     else {
         let reason = "Say hello first. Update Project Transfer on the other computer.";
         refuse(shared, stream, &remote.to_string(), &Refusal::same(reason)).await?;
@@ -180,7 +180,7 @@ pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
             }
         };
         let req = match req {
-            Ok(r) => r,
+            Ok(r) => r.made_plain(),
             Err(e) if is_eof(&e) => return Ok(None),
             Err(e) => return Err(e),
         };

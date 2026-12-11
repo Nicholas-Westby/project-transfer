@@ -44,7 +44,7 @@ pub fn parse_txt(
     if id == me {
         return None;
     }
-    let name = get("name")?;
+    let name = crate::plain::computer(&get("name")?, id);
     let version: u32 = get("v")?.parse().ok()?;
     // Anything on the multicast segment can claim to be a peer; only keep
     // addresses we would be willing to connect to. A link-local IPv6 address
@@ -156,6 +156,10 @@ impl Discovery {
         let _ = self.daemon.shutdown();
     }
 }
+
+#[cfg(test)]
+#[path = "discovery_names_tests.rs"]
+mod names_tests;
 
 #[cfg(test)]
 mod tests {

@@ -80,6 +80,23 @@ fn an_ambiguous_name_stays_two_projects() {
     assert_eq!(counterpart(&clash, &mine, &[summary(&one)]), None);
 }
 
+/// A name kept from before this computer made the other's names plain
+/// still matches the same name made plain.
+#[test]
+fn names_match_whatever_shows_nothing_in_them() {
+    let mine = project("Garden\u{200B}", &["app\u{2060}"]);
+    let theirs = project("garden", &["App"]);
+    let local = [mine.clone()];
+    let found = counterpart(&local, &mine, &[summary(&theirs)]);
+    assert_eq!(found, Some(theirs.id));
+    let map = folder_map(&mine, &info(&theirs));
+    assert_eq!(map[&mine.folders[0].id], theirs.folders[0].id);
+    // Names that show nothing match nothing.
+    let (blank, other) = (project("\u{200B}", &["a"]), project("\u{200B}", &["b"]));
+    let found = counterpart(std::slice::from_ref(&blank), &blank, &[summary(&other)]);
+    assert_eq!(found, None);
+}
+
 #[test]
 fn folders_match_by_name_only_and_each_of_theirs_once() {
     let mine = project("Garden", &["app", "docs", "extra"]);

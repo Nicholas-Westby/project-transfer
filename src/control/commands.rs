@@ -112,14 +112,14 @@ pub fn listed(o: &Offered) -> Value {
 }
 
 /// Whether `given` names the thing called `name` with id `id`: by the id,
-/// or by the name whatever its case. What reads as an id is taken as one
-/// and nothing else, so a command another computer names after this
-/// one's id never answers to it.
+/// or by the name as it reads, whatever its case (`plain::same`). What
+/// reads as an id is taken as one and nothing else, so a command another
+/// computer names after this one's id never answers to it.
 pub fn names(given: &str, name: &str, id: uuid::Uuid) -> bool {
     let given = given.trim();
     match uuid::Uuid::parse_str(given) {
         Ok(asked) => asked == id,
-        Err(_) => given.to_lowercase() == name.to_lowercase(),
+        Err(_) => crate::plain::same(given, name),
     }
 }
 

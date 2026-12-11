@@ -15,6 +15,8 @@ pub use framing::{TooLong, read_msg, read_msg_limited, write_msg};
 
 #[path = "protocol_kind.rs"]
 mod kind;
+#[path = "protocol_plain.rs"]
+mod plain;
 #[path = "protocol_response.rs"]
 mod response;
 #[path = "protocol_types.rs"]

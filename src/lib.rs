@@ -24,6 +24,7 @@ pub mod model;
 pub mod naming;
 pub mod nap;
 pub mod net;
+pub mod plain;
 pub mod proposals;
 pub mod protocol;
 pub mod remote_commands;

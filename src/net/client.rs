@@ -245,7 +245,8 @@ impl Connection {
 
     pub async fn request(&mut self, req: &Request) -> anyhow::Result<Response> {
         write_msg(&mut self.stream, req).await.map_err(lost)?;
-        read_msg(&mut self.stream).await.map_err(lost)
+        let answer: Response = read_msg(&mut self.stream).await.map_err(lost)?;
+        Ok(answer.made_plain(Some(req)))
     }
 
     /// Sends without waiting, for a request followed by raw bytes.
@@ -254,7 +255,8 @@ impl Connection {
     }
 
     pub async fn recv(&mut self) -> anyhow::Result<Response> {
-        read_msg(&mut self.stream).await.map_err(lost)
+        let answer: Response = read_msg(&mut self.stream).await.map_err(lost)?;
+        Ok(answer.made_plain(None))
     }
 
     /// Reads up to `buf.len()` raw bytes; 0 means the peer closed.

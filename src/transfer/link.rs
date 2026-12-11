@@ -10,9 +10,10 @@ use crate::protocol::{ProjectSummary, RemoteProject, Request, Response};
 use std::collections::HashMap;
 use tracing::info;
 
-/// Names match the way a person reads them: case and outer spaces aside.
+/// Names match the way a person reads them: case, outer spaces and what
+/// shows nothing aside (`plain::same`).
 pub fn same_name(a: &str, b: &str) -> bool {
-    a.trim().to_lowercase() == b.trim().to_lowercase()
+    crate::plain::same(a, b)
 }
 
 /// The id the other computer has for `project` when it differs from ours:

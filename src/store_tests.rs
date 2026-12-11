@@ -194,6 +194,26 @@ fn peers_saved_before_relays_existed_load_as_reached_directly() {
     );
 }
 
+/// Names kept from before peers' names were made plain on the way in.
+#[test]
+fn a_peers_name_kept_from_before_loads_plain() {
+    let (_d, s) = store();
+    let old = r#"[{"id":"7d8b6c1e-2f4a-4b5c-9d6e-0f1a2b3c4d5e","name":"De\u202esk\u200b",
+        "fingerprint":"ff","allows":{"may_push_to_me":true,"may_pull_from_me":false},
+        "granted":{"may_push_to_me":false,"may_pull_from_me":true},"last_address":null},
+        {"id":"0a1b2c3d-2f4a-4b5c-9d6e-0f1a2b3c4d5e","name":"\u2066","fingerprint":"ee",
+        "allows":{"may_push_to_me":false,"may_pull_from_me":false},
+        "granted":{"may_push_to_me":false,"may_pull_from_me":false},"last_address":null}]"#;
+    std::fs::write(s.root().join("peers.json"), old).unwrap();
+    let names: Vec<String> = s
+        .load_peers()
+        .unwrap()
+        .into_iter()
+        .map(|p| p.name)
+        .collect();
+    assert_eq!(names, ["Desk", "Unnamed computer 0a1b2c3d"]);
+}
+
 #[test]
 fn projects_round_trip_and_missing_is_empty() {
     let (_d, s) = store();

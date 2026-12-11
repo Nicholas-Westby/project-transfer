@@ -84,7 +84,7 @@ pub(super) async fn handshake<IO: Io + 'static>(
     .await
     .map_err(|_| late())?
     .with_context(failed)?;
-    let (peer_id, peer_name) = match reply {
+    let (peer_id, peer_name) = match reply.made_plain(None) {
         Response::Hello { id, name, version } if version == PROTOCOL_VERSION => (id, name),
         Response::Hello { version, .. } => bail!(
             "{lead} runs a different version of Project Transfer (protocol {version}). Update \

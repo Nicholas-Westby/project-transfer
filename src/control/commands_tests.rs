@@ -258,3 +258,14 @@ fn a_value_too_long_to_send_is_said_before_anything_runs() {
         "The value for INPUT_ENV is over 16 KiB, the most an input takes. Send a shorter one."
     );
 }
+
+/// A program names a computer, project or command as it reads: what
+/// shows nothing in either name aside.
+#[test]
+fn a_name_given_matches_whatever_shows_nothing_in_either() {
+    let it = id(7);
+    assert!(names("desk", "De\u{200B}sk", it));
+    assert!(names("De\u{202E}sk", "Desk", it));
+    assert!(!names("\u{200B}", "\u{200B}", it));
+    assert!(names(&it.to_string(), "Desk", it));
+}
