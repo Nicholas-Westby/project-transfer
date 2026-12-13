@@ -230,6 +230,7 @@ impl App {
         self.proposals(ui, &s);
         sheets::end(ui.ctx());
         // Once everything is laid out: where the keyboard is is known.
+        self.view.boards.paint(ui.ctx(), self.view.selected);
         theme::decor::finish(ui.ctx());
     }
 

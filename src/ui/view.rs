@@ -46,6 +46,7 @@ pub enum Sheet {
 #[derive(Default)]
 pub struct View {
     pub selected: Option<ProjectId>,
+    pub(super) boards: super::theme::decor::Boards,
     pub sheet: Sheet,
     pub confirm: Option<Confirm>,
     pub rename_me: Option<String>,

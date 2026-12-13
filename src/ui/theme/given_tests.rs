@@ -118,9 +118,9 @@ const PINNED: [(Look, &str); Look::ALL.len()] = [
     ),
     (
         Look::Whiteboard,
-        "light, ground D6DFEA, surface FFFFFF, ink 18273B, accent 154AAC, added 0A603C, \
-         changed 8C4000, removed AE2539, control EFF6FC, bar E1E8F0, list FFFFFF, \
-         strip E1E8F0, field FFFFFF",
+        "light, ground EDF0FA, surface FFFFFF, ink 1D2443, accent 4937B6, added 00634F, \
+         changed 894000, removed AB2545, control F3F3FF, bar E4E6FF, list F0FBF9, \
+         strip F8FAFF, field FFFFFF, shown row DCD9FF/282067",
     ),
     (
         Look::Anime,

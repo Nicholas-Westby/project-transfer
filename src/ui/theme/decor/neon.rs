@@ -1,14 +1,14 @@
 //! Future neon: a perspective grid floor in the project list and the
 //! project view, fading to a horizon; a magenta-to-cyan line glowing
-//! under the session bar and along the top of the project view; cyan
+//! under the session bar, cyan
 //! halos under filled buttons, round the shown project and round the
 //! control the keyboard is on. Sheets and menus glow rather than cast a
 //! grey shadow (`visuals::form`).
 //!
 //! What lies under text is faint by rule: the grid and the halos are
 //! held to the strongest colours `strongest` names, which the contrast
-//! test checks every text colour against. Where no text can be (the
-//! bar's own room, the view's top margin) the light is full.
+//! test checks every text colour against. Only the session bar's
+//! reserved space takes the full glow.
 
 use super::super::Palette;
 use super::brush::{glow, line, quad};
@@ -61,10 +61,13 @@ pub fn part(part: Part, rect: Rect, painter: &Painter, content_end: f32) -> Vec<
             scene.extend(sunset::sky(ctx, rect, content_end));
             scene
         }
-        Part::Main => vec![
-            cache::placed(ctx, Look::FutureNeon, "main floor", rect, floor),
-            cache::placed(ctx, Look::FutureNeon, "main trim", rect, trim),
-        ],
+        Part::Main => vec![cache::placed(
+            ctx,
+            Look::FutureNeon,
+            "main floor",
+            rect,
+            floor,
+        )],
         Part::Strip | Part::Sheet => Vec::new(),
     }
 }
@@ -95,47 +98,6 @@ fn bar_line(rect: Rect, ppp: f32) -> Mesh {
     band(&mut mesh, rect.bottom() - room, top, [0.0, 0.45]);
     band(&mut mesh, top, bottom, [1.0, 1.0]);
     band(&mut mesh, bottom, rect.bottom(), [0.45, 0.0]);
-    mesh
-}
-
-/// The same line, shorter, along the top of the project view inside its
-/// margin, where no text is.
-fn trim(rect: Rect, ppp: f32) -> Mesh {
-    let mut mesh = Mesh::default();
-    let y = pixels::snap(rect.top() + 6.0, ppp);
-    let w = pixels::whole(1.5, ppp);
-    let (l, r) = (rect.left() + 24.0, rect.right() - 24.0);
-    let fade = |c: Color32, a: f32| faded(c, a);
-    quad(
-        &mut mesh,
-        [pos2(l, y - 4.0), pos2(r, y - 4.0), pos2(r, y), pos2(l, y)],
-        [
-            Color32::TRANSPARENT,
-            Color32::TRANSPARENT,
-            fade(CYAN, 0.35),
-            fade(MAGENTA, 0.35),
-        ],
-    );
-    quad(
-        &mut mesh,
-        [pos2(l, y), pos2(r, y), pos2(r, y + w), pos2(l, y + w)],
-        [MAGENTA, CYAN, CYAN, MAGENTA],
-    );
-    quad(
-        &mut mesh,
-        [
-            pos2(l, y + w),
-            pos2(r, y + w),
-            pos2(r, y + w + 5.0),
-            pos2(l, y + w + 5.0),
-        ],
-        [
-            fade(MAGENTA, 0.35),
-            fade(CYAN, 0.35),
-            Color32::TRANSPARENT,
-            Color32::TRANSPARENT,
-        ],
-    );
     mesh
 }
 

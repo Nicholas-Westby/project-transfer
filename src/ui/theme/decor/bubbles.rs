@@ -70,11 +70,11 @@ fn paint_film(image: &mut ColorImage, start: usize, side: usize, width: f32) {
     }
 }
 
-fn texture(painter: &Painter) -> TextureId {
+pub(super) fn texture(painter: &Painter) -> TextureId {
     cache::soft_texture(painter.ctx(), LOOK, "soap film", film).0
 }
 
-fn bubble(mesh: &mut Mesh, at: Pos2, radius: f32, tint: Color32) {
+pub(super) fn bubble(mesh: &mut Mesh, at: Pos2, radius: f32, tint: Color32) {
     let rect = Rect::from_center_size(at, Vec2::splat(2.0 * radius));
     let split = SIDE as f32 / WIDTH as f32;
     let uv = if radius < 26.0 {

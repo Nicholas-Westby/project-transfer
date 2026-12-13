@@ -25,6 +25,8 @@ pub mod cache;
 mod cartoon;
 mod chalk;
 mod denim;
+mod doodles;
+pub(crate) use doodles::Boards;
 mod hooks;
 mod legal;
 mod nature;
@@ -48,7 +50,6 @@ pub use denim::TITLE_ROOM as DENIM_TITLE;
 pub use legal::BAR_ROOM as LEGAL_BAR;
 pub use nature::BAR_ROOM as NATURE_BAR;
 pub use neon::BAR_ROOM as NEON_BAR;
-pub use whiteboard::BAR_ROOM as WHITEBOARD_BAR;
 
 use hooks::{Around, put};
 pub use hooks::{card, heading, reserve, shown_row, title, under_button};
@@ -98,6 +99,8 @@ struct Frame {
     menus: Vec<(LayerId, Rect)>,
     foot: Option<(Slot, Rect)>,
     list: Option<Rect>,
+    boards: [Option<Slot>; 2],
+    sheet: bool,
 }
 
 fn frame_id() -> Id {
@@ -122,6 +125,9 @@ pub fn part<R>(ui: &mut Ui, part: Part, margin: Margin, add: impl FnOnce(&mut Ui
         return add(ui);
     }
     let backdrop = ui.painter().add(Shape::Noop);
+    let drawing = (matches!(look, Look::Chalkboard | Look::Whiteboard | Look::Bubbles)
+        && matches!(part, Part::List | Part::Main))
+    .then(|| ui.painter().add(Shape::Noop));
     let glow = ui.painter().add(Shape::Noop);
     let r = add(ui);
     // A sheet is only as tall as what it holds; a panel fills its room.
@@ -139,6 +145,10 @@ pub fn part<R>(ui: &mut Ui, part: Part, margin: Margin, add: impl FnOnce(&mut Ui
     let ctx = ui.ctx().clone();
     this_frame(&ctx, |f| {
         f.glows.push(slot(glow));
+        f.sheet |= part == Part::Sheet;
+        if let Some(at) = drawing {
+            f.boards[usize::from(part == Part::Main)] = Some(slot(at));
+        }
         match part {
             Part::List => f.list = Some(rect),
             Part::Bar if look == Look::Cartoon => f.foot = Some((slot(backdrop), rect)),
@@ -160,7 +170,7 @@ pub fn part<R>(ui: &mut Ui, part: Part, margin: Margin, add: impl FnOnce(&mut Ui
         Look::GreenScreen => phosphor::part(part, rect, &painter, p),
         Look::Chalkboard => chalk::part(part, rect, &painter),
         Look::Cartoon => cartoon::part(part, rect, &painter, p, title),
-        Look::Whiteboard => whiteboard::part(part, rect, &painter, p),
+        Look::Whiteboard => whiteboard::part(part, rect, &painter),
         Look::Anime => anime::part(part, rect, &painter, p, title),
         Look::Denim => denim::part(part, rect, &painter, p, title),
         Look::Nature => nature::part(part, rect, &painter, p, title),
@@ -266,7 +276,7 @@ pub fn strongest_on(look: Look, p: &Palette) -> Vec<(&'static str, Color32)> {
         Look::GreenScreen => phosphor::strongest(p),
         Look::Chalkboard => chalk::strongest(p),
         Look::Cartoon => cartoon::strongest(),
-        Look::Whiteboard => whiteboard::strongest(p),
+        Look::Whiteboard => whiteboard::strongest(),
         Look::Anime => anime::strongest(p),
         Look::Denim => denim::strongest(p),
         Look::Nature => nature::strongest(p),

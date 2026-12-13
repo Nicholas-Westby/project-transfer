@@ -95,7 +95,6 @@ pub fn shadows(look: Look, dark: bool, route: Color32, ink: Color32) -> [Shadow;
         Look::GreenScreen => [glow(ink, 0.22, 36), glow(ink, MENU_GLOW, 16)],
         // A flat black shadow, set off, as a drawing's would be.
         Look::Cartoon => [flat(6, ink), flat(3, ink)],
-        // Paper held flat to the board by magnets: a short, close shadow.
         Look::Whiteboard => [shadow(4, 14, 46), shadow(2, 8, 34)],
         // A cel's shadow: hard-edged, set off, in the ink but faint.
         Look::Anime => [
@@ -188,8 +187,8 @@ pub fn form(look: Look) -> Form {
             ..plain
         },
         Look::Whiteboard => Form {
-            bar_room: decor::WHITEBOARD_BAR,
-            row_room: decor::ROW_ROOM,
+            radius: 9,
+            sheet_radius: 15,
             ..plain
         },
         // Round, soft cels in a bold line: sheets and menus are edged in

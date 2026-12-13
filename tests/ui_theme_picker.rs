@@ -149,7 +149,7 @@ const GROUNDS: [(ThemeChoice, u32); 14] = [
     (ThemeChoice::GreenScreen, 0x020D0B),
     (ThemeChoice::Chalkboard, 0x132C29),
     (ThemeChoice::Cartoon, 0xFFF4DE),
-    (ThemeChoice::Whiteboard, 0xD6DFEA),
+    (ThemeChoice::Whiteboard, 0xEDF0FA),
     (ThemeChoice::Anime, 0xE8E4FF),
     (ThemeChoice::Denim, 0x101E34),
     (ThemeChoice::Nature, 0xE3EEDC),

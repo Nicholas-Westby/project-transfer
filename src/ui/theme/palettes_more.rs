@@ -4,23 +4,22 @@ use super::super::{Paint, hex};
 use super::{Base, Given, base, with};
 use egui::Color32;
 
-/// White boards on a pale grey wall, written on in marker: black for
-/// text, blue for the accent, green, orange and red for what changed. The
-/// project list is a board as the project view is; the session bar and
-/// the activity strip are aluminium rails.
+/// White canvas, a mint sidebar and indigo highlights.
 pub fn whiteboard() -> Base {
-    let rail = Some(hex(0xE1E8F0));
-    let board = Some(Color32::WHITE);
     with(
         base(
-            false, 0xD6DFEA, 0xFFFFFF, 0x18273B, 0x154AAC, 0x0A603C, 0x8C4000, 0xAE2539,
+            false, 0xEDF0FA, 0xFFFFFF, 0x1D2443, 0x4937B6, 0x00634F, 0x894000, 0xAB2545,
         ),
         Given {
-            bar: rail,
-            strip: rail,
-            list: board,
-            field: board,
-            control: Some(hex(0xEFF6FC)),
+            bar: Some(hex(0xE4E6FF)),
+            strip: Some(hex(0xF8FAFF)),
+            list: Some(hex(0xF0FBF9)),
+            field: Some(Color32::WHITE),
+            control: Some(hex(0xF3F3FF)),
+            shown: Some(Paint {
+                fill: hex(0xDCD9FF),
+                text: hex(0x282067),
+            }),
             ..Given::default()
         },
     )

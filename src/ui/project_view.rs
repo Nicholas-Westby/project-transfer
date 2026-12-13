@@ -37,7 +37,7 @@ impl App {
                     .show(ui, |ui| {
                         decor::part(ui, Part::Main, Margin::symmetric(28, 20), |ui| {
                             ui.set_min_size(ui.available_size());
-                            let project = self.view.selected.and_then(|id| s.project(id)).cloned();
+                            let project = self.view.selected.and_then(|id| s.project(id));
                             if self.view.selection.is_some() {
                                 super::scroll::show(
                                     ui,
@@ -51,7 +51,7 @@ impl App {
                                     super::scroll::show(
                                         ui,
                                         ScrollArea::vertical().auto_shrink([false, false]),
-                                        |ui| self.project_body(ui, s, &p),
+                                        |ui| self.project_body(ui, s, p),
                                     );
                                 }
                                 None => self.no_projects(ui),
