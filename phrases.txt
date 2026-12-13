@@ -224,7 +224,6 @@ ErrorAction
 ErrorKind
 EventFilter
 ExchangeCommands
-ExecutionPolicy
 ExtendedColorType
 FakeBackend
 FallbackRequest

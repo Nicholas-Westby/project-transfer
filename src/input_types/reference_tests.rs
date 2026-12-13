@@ -1,4 +1,4 @@
-//! The README's table of types, held to the types themselves: a value it
+//! The input reference is tested against the types. A value it
 //! says fits has to fit, and one it says doesn't must not.
 
 use super::{BUILTINS, InputType};
@@ -9,9 +9,9 @@ fn examples(cell: &str) -> Vec<&str> {
 }
 
 #[test]
-fn the_readme_lists_every_type_with_examples_that_do_what_it_says() {
-    let readme = include_str!("../../README.md");
-    let rows: Vec<Vec<&str>> = readme
+fn the_reference_lists_every_type_with_examples_that_do_what_it_says() {
+    let reference = include_str!("../../docs/inputs.md");
+    let rows: Vec<Vec<&str>> = reference
         .lines()
         .skip_while(|l| !l.starts_with("| Type | Takes |"))
         .skip(2)

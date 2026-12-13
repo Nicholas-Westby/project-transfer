@@ -299,6 +299,6 @@ mod carried_tests;
 #[cfg(test)]
 mod newer_tests;
 #[cfg(test)]
-mod readme_tests;
+mod reference_tests;
 #[cfg(test)]
 mod tests;

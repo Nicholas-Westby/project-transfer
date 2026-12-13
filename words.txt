@@ -836,6 +836,7 @@ adj
 adjacent
 adjective
 adjectives
+adjust
 admit
 adopt
 adopted
@@ -1019,7 +1020,6 @@ arriving
 arrow
 arrows
 art
-artwork
 as
 ascii
 aside
@@ -1075,6 +1075,8 @@ auto
 auto-answer
 automata
 automatic
+automatically
+automation
 autorelease
 autoreleasepool
 aux
@@ -1147,6 +1149,7 @@ barely
 bars
 base
 base64
+based
 baseline
 baselines
 bash
@@ -1346,7 +1349,6 @@ button's
 buttons
 by
 bye
-bypass
 byte
 byte-order
 bytes
@@ -1594,7 +1596,6 @@ cluster
 clutter
 cmake
 cmd
-cmd-click
 cmds
 cmp
 cnt
@@ -1705,6 +1706,7 @@ config
 configs
 configuration
 configure
+configured
 confirm
 confirmation
 confirmations
@@ -1942,6 +1944,7 @@ default
 default-features
 default-ignorable
 defaults
+define
 definitions
 delay
 delegate
@@ -2084,7 +2087,6 @@ dirs
 disable
 disabled
 disables
-disagrees
 disallowed
 disallowed-methods
 disallowed-types
@@ -2407,7 +2409,6 @@ executable
 executables
 execute
 executed
-execution
 executor
 exercises
 exist
@@ -2646,7 +2647,6 @@ finish
 finished
 finishes
 finite
-firewall
 first
 first's
 fish
@@ -3059,7 +3059,6 @@ history
 hit
 hits
 hm
-hoc
 hold
 holdable
 holder
@@ -3208,6 +3207,7 @@ inherits
 init
 initializers
 initiated
+initiating
 initiator
 initiator's
 initiator-then-responder
@@ -3231,6 +3231,7 @@ install
 installed
 installer
 installer's
+installers
 installing
 installs
 instance
@@ -4438,7 +4439,6 @@ points
 poison
 poisoned
 pole
-policy
 polite
 poll
 polls
@@ -4452,7 +4452,6 @@ popup
 port
 port's
 portal
-portal's
 porting
 portions
 ports
@@ -4784,7 +4783,6 @@ refuse
 refused
 refuses
 refusing
-regenerated
 regex
 regex-automata
 regex-syntax
@@ -4793,7 +4791,6 @@ registering
 registration
 registry
 regular
-reinstall
 reinstalled
 reject
 rejected
@@ -4886,6 +4883,7 @@ requests
 require
 required
 requirement
+requirements
 requires
 requoted
 rerun-if-changed
@@ -4980,7 +4978,6 @@ ridges
 riff
 right
 right-aligned
-right-click
 right-hand
 right-to-left
 rightly
@@ -5285,7 +5282,6 @@ shell's
 shift
 shift-click
 shift-click's
-shift-tab
 shifts
 shine
 ship
@@ -5617,7 +5613,6 @@ streams
 strength
 stretch
 strict
-stricter
 strictly
 strike
 string
@@ -5668,6 +5663,7 @@ suffixes
 suggested
 suggestion
 suggestions
+suggests
 suite
 suits
 sum
@@ -5837,7 +5833,6 @@ therefore
 these
 they
 they're
-they've
 thick
 thickness
 thief
@@ -5972,6 +5967,7 @@ track
 tracked
 tracks
 trademark
+traffic
 trail
 trailing
 trait
@@ -6073,7 +6069,6 @@ u8
 ubuntu
 ubuntu-ports
 udp
-ufw
 ui
 ui's
 uid
@@ -6260,6 +6255,7 @@ val
 valid
 validate
 validated
+validation
 valign
 value
 value's
@@ -6534,7 +6530,6 @@ x86
 xcode
 xcode-select
 xdg
-xdg-desktop-portal
 xdg-open
 xfce
 xkbcommon-dl

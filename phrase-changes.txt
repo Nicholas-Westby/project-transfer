@@ -1,5 +1,1 @@
-+AllPassed
-+AnyFailed
-+EditChain
-+RunChain
-+SaveChain
+-ExecutionPolicy
