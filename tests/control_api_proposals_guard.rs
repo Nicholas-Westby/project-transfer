@@ -205,3 +205,58 @@ fn an_accepted_pull_files_lets_the_program_pull_that_project() {
     let answer = pull(&api);
     assert_eq!(read(pulled_to(&answer).join("plan.txt")), "beds");
 }
+
+#[test]
+fn deletion_needs_consent_to_the_current_offered_command() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired_with_api(dh.path(), ds.path());
+    let garden = project(&pair.host, dh.path(), "garden");
+    let deploy = pair.offered(garden, "Deploy", "echo before");
+    let api = api(&pair.sandbox);
+    let delete = json!({"project": "garden", "delete": "Deploy", "note": "Retired."});
+    for bad in [
+        json!({"items":[delete, delete]}),
+        json!({"items":[{"project":"garden","delete":"Deploy"}]}),
+        json!({"items":[{"project":"garden","delete":"Deploy","command":"oops","note":"Retired."}]}),
+        json!({"items":[{"project":"garden","delete":"Unknown","note":"Retired."}]}),
+        json!({"items":[delete,{"project":"garden","change":"Deploy","command":"new","note":"Changed."}]}),
+    ] {
+        let (status, body) = propose(&api, bad);
+        assert_eq!(status, 400, "{body}");
+    }
+    let request = json!({"items":[delete]});
+    let id = proposed(&api, request.clone());
+    let r = waiting(&pair.host);
+    decide(&pair.host, &r, &[], "");
+    assert_eq!(asked(&api, &id)["items"][0]["state"], "rejected");
+    assert_eq!(named(&pair.host, garden, "Deploy"), Some(deploy));
+    let id = proposed(&api, request);
+    let r = waiting(&pair.host);
+    let then = pair.host.state();
+    let hash = shown(&r.items[0], &then.projects, &[]).unwrap().hash;
+    drop(then);
+    pair.host.act(Action::EditCommand(
+        garden,
+        deploy,
+        CommandText::new("Deploy", "echo edited"),
+    ));
+    pair.host.settle();
+    accept_as(&pair.host, &r, &hash);
+    assert!(problem(&pair.host).unwrap().contains("changed"));
+    assert_eq!(line_of(&pair.host, garden, "Deploy"), "echo edited");
+    decide(&pair.host, &r, &[0], "");
+    let now = asked(&api, &id);
+    assert_eq!(now["items"][0]["kind"], "delete");
+    assert_eq!(now["items"][0]["command_id"], json!(deploy));
+    assert_eq!(now["items"][0]["state"], "accepted");
+    assert_eq!(named(&pair.host, garden, "Deploy"), None);
+    let s = pair.host.state();
+    let gone = s
+        .project(garden)
+        .unwrap()
+        .commands
+        .iter()
+        .find(|c| c.id == deploy)
+        .unwrap();
+    assert!(gone.deleted && gone.remote.is_none() && gone.line.is_empty());
+}

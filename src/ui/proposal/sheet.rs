@@ -145,7 +145,10 @@ impl App {
                     seen.focus = None;
                     reply_field(ui, &p.from_name, &mut reply);
                     ui.add_space(12.0);
-                    (picked, accept_all(ui, &stops))
+                    let deleting = p.items.iter().any(|i| {
+                        i.state.waiting() && matches!(i.what, crate::proposals::What::Delete { .. })
+                    });
+                    (picked, accept_all(ui, &stops, deleting))
                 });
                 ui.add_space(12.0);
                 let bottom = dialogs::right_row(ui, |ui| bottom_row(ui, waiting)).inner;
@@ -205,16 +208,20 @@ fn in_front(ui: &Ui) -> bool {
 /// After every item and the reply, so that the pointer and the keyboard
 /// pass every item on the way to it: Accept, for the one item that waits,
 /// or Accept all. Whether it was pressed.
-fn accept_all(ui: &mut Ui, stops: &[Option<Stop>]) -> bool {
+fn accept_all(ui: &mut Ui, stops: &[Option<Stop>], deleting: bool) -> bool {
     let cannot = stops.iter().flatten().find_map(|s| match s {
         Stop::Cannot(why) => Some(why.clone()),
         Stop::Settling => None,
     });
     let settling = stops.contains(&Some(Stop::Settling));
     let (words, cannot) = match stops.len() {
-        1 => ("Accept", cannot),
+        1 => (if deleting { "Delete command" } else { "Accept" }, cannot),
         _ => (
-            "Accept all",
+            if deleting {
+                "Accept all including deletions"
+            } else {
+                "Accept all"
+            },
             cannot.map(|_| {
                 "Some of these can't be accepted as they are. Decide each on its own.".to_string()
             }),

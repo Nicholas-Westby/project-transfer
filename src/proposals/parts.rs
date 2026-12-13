@@ -220,13 +220,14 @@ fn named(item: &Item) -> Option<&str> {
     match &item.what {
         What::New(n) => Some(&n.label),
         What::Change(c) => c.label.as_deref(),
-        What::PullFiles => None,
+        What::PullFiles | What::Delete { .. } => None,
     }
 }
 
 pub(super) fn changes(item: &Item) -> Option<CommandId> {
     match &item.what {
         What::Change(c) => Some(c.command),
+        What::Delete { command, .. } => Some(*command),
         _ => None,
     }
 }

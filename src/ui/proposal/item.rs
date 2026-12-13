@@ -56,6 +56,7 @@ pub fn about(s: &UiState, item: &Item) -> String {
     let (name, project) = names(s, item);
     match &item.what {
         What::New(_) => format!("{name} in {project}"),
+        What::Delete { .. } => format!("the deletion of {name} in {project}"),
         What::Change(_) => format!("the change to {name} in {project}"),
         What::PullFiles => format!("{PULL_FILES_LABEL} for {project}"),
     }
@@ -67,6 +68,7 @@ fn heading_of(s: &UiState, item: &Item) -> String {
     let (name, project) = names(s, item);
     match &item.what {
         What::New(_) => format!("New command: {name} in {project}"),
+        What::Delete { .. } => format!("Delete {name} from {project}"),
         What::Change(_) => format!("Change to {name} in {project}"),
         What::PullFiles => format!("{PULL_FILES_LABEL} for {project}"),
     }
@@ -93,6 +95,16 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
     let shown = shown(item, &s.projects, &s.me.input_types);
     let mut cannot = match (project, &item.what, &shown) {
         (None, _, _) => Some("Its project is gone from this computer. Reject it.".to_string()),
+        (Some(_), What::Delete { command: id, .. }, _)
+            if item.state.waiting()
+                && !command(&s.projects, item, *id)
+                    .is_some_and(|c| crate::remote_commands::allowed(c, a.from)) =>
+        {
+            Some(
+                "This command is gone or no longer offered to that computer. Reject the deletion."
+                    .into(),
+            )
+        }
         (Some(_), What::Change(_), None) => {
             Some("The command it changes is gone from this computer. Reject it.".to_string())
         }
@@ -102,6 +114,11 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
     match (project, &item.what, &shown) {
         (Some(p), What::New(n), Some(sh)) => new(ui, a, p, n, sh),
         (Some(p), What::Change(c), Some(sh)) => change(ui, a, p, item, c, sh),
+        (Some(p), What::Delete { command: id, .. }, Some(sh)) => {
+            if let Some(c) = command(&s.projects, item, *id) {
+                super::parts::deletion(ui, s, p, c, &sh.after);
+            }
+        }
         (Some(p), What::PullFiles, _) => pull_files(ui, a.from_name, p),
         _ => {}
     }
@@ -260,7 +277,14 @@ fn buttons(
         if reject.clicked() {
             return Some(Decision::Reject);
         }
-        if accept(ui, "Accept", &format!("Accept {name}"), false, stop) {
+        let delete = matches!(item.what, What::Delete { .. });
+        let words = if delete { "Delete command" } else { "Accept" };
+        let label = if delete {
+            format!("{words} {}", command_name(item, &s.projects))
+        } else {
+            format!("Accept {name}")
+        };
+        if accept(ui, words, &label, false, stop) {
             let shown = shown(item, &s.projects, &s.me.input_types);
             let shown = shown.map(|s| s.hash).unwrap_or_default();
             return Some(Decision::Accept { shown });

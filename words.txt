@@ -666,6 +666,7 @@
 4d5f78
 4x
 4xx
+50-delete-command
 50-proposal-new
 50b-proposal-change
 50c-proposal-ten
@@ -1726,6 +1727,7 @@ connections
 connector
 connects
 conout
+consent
 consequential
 console
 console's
@@ -3127,6 +3129,7 @@ ident
 identical
 identifier
 identifiers
+identifies
 identity
 ideograph
 idle
@@ -4910,6 +4913,7 @@ resynchronised
 retain
 retained
 retina
+retired
 retried
 retry
 retry-after

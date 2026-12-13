@@ -37,6 +37,20 @@ pub fn all(dir: &Path) {
     let none = settled;
     super::shot(dir, "50-proposal-new", with(new_one), none);
     super::shot(dir, "50b-proposal-change", with(change_one), none);
+    super::shot(
+        dir,
+        "50-delete-command",
+        with(|s| {
+            change_one(s);
+            let item = &mut s.proposals[0].items[0];
+            item.what = project_transfer::proposals::What::Delete {
+                command: crate::ui_support::proposals::DEPLOY,
+                label: "Deploy preview".into(),
+            };
+            item.note = "The preview server has been retired.".into();
+        }),
+        none,
+    );
     super::shot(dir, "50c-proposal-ten", with(ten), none);
     super::shot(dir, "50d-proposal-ten-end", with(ten), |h| {
         settled(h);

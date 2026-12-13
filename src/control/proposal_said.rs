@@ -60,7 +60,12 @@ impl Parts {
     fn of(s: &Sent) -> Parts {
         let named = |state: fn(&State) -> bool| -> Vec<String> {
             let picked = s.items.iter().filter(|i| state(&i.state));
-            picked.map(|i| format!("`{}`", i.name)).collect()
+            picked
+                .map(|i| match i.kind {
+                    crate::proposals::Kind::Delete => format!("deleting `{}`", i.name),
+                    _ => format!("`{}`", i.name),
+                })
+                .collect()
         };
         Parts {
             accepted: named(|st| matches!(st, State::Accepted { .. })),
@@ -124,7 +129,11 @@ pub fn stdout(s: &Sent) -> String {
             "Ask again in a while; once every {ASK_AGAIN_SECS} seconds is plenty."
         ));
     }
-    if !p.accepted.is_empty() {
+    if s.items.iter().any(|i| {
+        i.kind == crate::proposals::Kind::Delete && matches!(i.state, State::Accepted { .. })
+    }) {
+        said.push("Deleted commands no longer appear in GET /v1/commands.".into());
+    } else if !p.accepted.is_empty() {
         said.push(
             "What was accepted is in GET /v1/commands now, and runs like any other command.".into(),
         );
@@ -138,6 +147,15 @@ pub fn taken(s: &Sent) -> String {
         1 => ("what was proposed".to_string(), "accepts or rejects it"),
         n => (format!("the {n} proposed items"), "accepts or rejects each"),
     };
+    if s.items
+        .iter()
+        .any(|i| i.kind == crate::proposals::Kind::Delete)
+    {
+        return format!(
+            "{}'s user now sees {what} and {each}. Nothing changes until they accept. Check GET /v1/proposals/{} in {ASK_AGAIN_SECS} seconds. Accepting a deletion removes the command for everyone.",
+            s.to_name, s.id
+        );
+    }
     format!(
         "{}'s user now sees {what} and {each}. Nothing changes there until they do, and they \
          may take a while. GET /v1/proposals/{} says what they decided; once every \

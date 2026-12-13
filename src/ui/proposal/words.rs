@@ -28,6 +28,7 @@ pub fn decided(state: State, kind: Kind, name: &str, project: &str, from: &str) 
         (State::Accepted { .. }, Kind::Change) => {
             format!("Accepted: {name} in {project} is changed.")
         }
+        (State::Accepted { .. }, Kind::Delete) => format!("Deleted {name} from {project}."),
         (State::Accepted { .. }, Kind::PullFiles) => {
             format!("Accepted: {from} may pull the files of {project}.")
         }
@@ -48,6 +49,10 @@ pub fn title(p: &Received, s: &UiState) -> String {
                 let name = command_name(one, &s.projects);
                 format!("{from} proposes a change to {name}")
             }
+            What::Delete { .. } => format!(
+                "{from} proposes deleting {}",
+                command_name(one, &s.projects)
+            ),
             What::PullFiles => {
                 let project = s.projects.iter().find(|x| x.id == one.project);
                 let name = project.map_or("a project", |x| x.name.as_str());
@@ -74,7 +79,10 @@ pub fn intro(ui: &mut Ui, s: &UiState, p: &Received) {
     // Said once for every command it proposes: what one does is only as
     // fixed as the files it uses.
     let pushes = s.peer(p.from).is_some_and(|v| v.peer.allows.may_push_to_me);
-    let commands = p.items.iter().any(|i| !matches!(i.what, What::PullFiles));
+    let commands = p
+        .items
+        .iter()
+        .any(|i| matches!(i.what, What::New(_) | What::Change(_)));
     if pushes && commands {
         widgets::caution(
             ui,

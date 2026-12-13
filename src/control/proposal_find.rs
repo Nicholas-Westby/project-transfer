@@ -129,8 +129,12 @@ fn one(item: &ItemBody, there: &There) -> Result<(ProposedItem, SentItem), Strin
     let (kind, label, command) = match &item.what {
         WhatBody::New { name, .. } => (Kind::New, name.trim().to_string(), None),
         WhatBody::Change { change, .. } => {
-            let c = changed(change, p, there)?;
+            let c = changed(change, p, there, false)?;
             (Kind::Change, c.label.clone(), Some(c.id))
+        }
+        WhatBody::Delete(delete) => {
+            let c = changed(delete, p, there, true)?;
+            (Kind::Delete, c.label.clone(), Some(c.id))
         }
         WhatBody::PullFiles => (Kind::PullFiles, PULL_FILES_LABEL.to_string(), None),
     };
@@ -151,9 +155,10 @@ fn changed<'a>(
     given: &str,
     p: &ProjectSummary,
     there: &'a There,
+    delete: bool,
 ) -> Result<&'a RemoteCommand, String> {
     let (name, given) = (there.name, given.trim());
-    let in_project = |c: &&RemoteCommand| c.project == p.id && c.builtin.is_none();
+    let in_project = |c: &&RemoteCommand| c.project == p.id && (delete || c.builtin.is_none());
     let runs: Vec<&RemoteCommand> = there.offered.iter().filter(in_project).collect();
     let found: Vec<&&RemoteCommand> = runs
         .iter()
@@ -161,6 +166,10 @@ fn changed<'a>(
         .collect();
     match found[..] {
         [one] => Ok(one),
+        [] if delete => Err(format!(
+            "{name} doesn't offer `{given}` in `{}` for deletion. Check GET /v1/commands.",
+            p.name
+        )),
         [] => {
             let all: Vec<String> = runs.iter().map(|c| format!("`{}`", c.label)).collect();
             let runs = match all.is_empty() {
@@ -207,7 +216,7 @@ pub fn problems_reply(lead: &str, problems: &[ItemProblem], items: &[ItemBody]) 
 fn item_name(item: &ItemBody) -> String {
     let name = match &item.what {
         WhatBody::New { name, .. } => name.trim(),
-        WhatBody::Change { change, .. } => change.trim(),
+        WhatBody::Change { change, .. } | WhatBody::Delete(change) => change.trim(),
         WhatBody::PullFiles => PULL_FILES_LABEL,
     };
     let short: String = name.chars().take(60).collect();

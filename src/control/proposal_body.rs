@@ -43,6 +43,7 @@ pub enum WhatBody {
         description: Option<String>,
         inputs: Vec<(String, String)>,
     },
+    Delete(String),
     PullFiles,
 }
 
@@ -71,6 +72,8 @@ struct SentItem {
     inputs: Map<String, Value>,
     #[serde(default)]
     change: Option<String>,
+    #[serde(default)]
+    delete: Option<String>,
     #[serde(default)]
     pull_files: Option<bool>,
 }
@@ -105,57 +108,72 @@ fn read_item(item: Value) -> Result<ItemBody, String> {
     if !item.is_object() {
         return Err("An item is an object, such as {\"project\": ..., \"name\": ...}.".into());
     }
+    if item.get("delete").is_some()
+        && item.as_object().is_some_and(|m| {
+            m.keys()
+                .any(|k| !matches!(k.as_str(), "delete" | "project" | "note"))
+        })
+    {
+        return Err("A deletion takes only project, delete and note.".into());
+    }
     let sent: SentItem =
         serde_json::from_value(item).map_err(|e| format!("It isn't what an item takes: {e}."))?;
     if sent.project.trim().is_empty() {
         return Err("Say which project, by name or id, in \"project\".".into());
     }
     let inputs = inputs(&sent.inputs)?;
-    let what = match (sent.change, sent.pull_files) {
-        (Some(_), Some(_)) => {
-            return Err(
-                "An item either changes a command or asks for Pull files, not both. \
-                        Propose them as two items."
-                    .into(),
-            );
+    let what = if let Some(delete) = sent.delete {
+        if delete.trim().is_empty() {
+            return Err("Give the name or id of the command to delete.".into());
         }
-        (None, Some(false)) => {
-            return Err("\"pull_files\" is true or left out.".into());
-        }
-        (None, Some(true)) => {
-            let given = [sent.name.is_some(), sent.command.is_some()];
-            if given.contains(&true) || sent.description.is_some() || !inputs.is_empty() {
-                return Err("Pull files is built in: give it no \"name\", \"command\", \
-                            \"description\" or \"inputs\"."
-                    .into());
-            }
-            WhatBody::PullFiles
-        }
-        (Some(change), None) => {
-            if change.trim().is_empty() {
-                return Err("Say which command to change, by name or id, in \"change\".".into());
-            }
-            WhatBody::Change {
-                change,
-                name: sent.name,
-                command: sent.command,
-                description: sent.description,
-                inputs,
-            }
-        }
-        (None, None) => {
-            let (Some(name), Some(command)) = (sent.name, sent.command) else {
+        WhatBody::Delete(delete)
+    } else {
+        match (sent.change, sent.pull_files) {
+            (Some(_), Some(_)) => {
                 return Err(
-                    "A new command needs a \"name\" and a \"command\" to run. To change \
-                            one there, say which in \"change\"."
+                    "An item either changes a command or asks for Pull files, not both. \
+                        Propose them as two items."
                         .into(),
                 );
-            };
-            WhatBody::New {
-                name,
-                command,
-                description: sent.description.unwrap_or_default(),
-                inputs,
+            }
+            (None, Some(false)) => {
+                return Err("\"pull_files\" is true or left out.".into());
+            }
+            (None, Some(true)) => {
+                let given = [sent.name.is_some(), sent.command.is_some()];
+                if given.contains(&true) || sent.description.is_some() || !inputs.is_empty() {
+                    return Err("Pull files is built in: give it no \"name\", \"command\", \
+                            \"description\" or \"inputs\"."
+                        .into());
+                }
+                WhatBody::PullFiles
+            }
+            (Some(change), None) => {
+                if change.trim().is_empty() {
+                    return Err("Say which command to change, by name or id, in \"change\".".into());
+                }
+                WhatBody::Change {
+                    change,
+                    name: sent.name,
+                    command: sent.command,
+                    description: sent.description,
+                    inputs,
+                }
+            }
+            (None, None) => {
+                let (Some(name), Some(command)) = (sent.name, sent.command) else {
+                    return Err(
+                        "A new command needs a \"name\" and a \"command\" to run. To change \
+                            one there, say which in \"change\"."
+                            .into(),
+                    );
+                };
+                WhatBody::New {
+                    name,
+                    command,
+                    description: sent.description.unwrap_or_default(),
+                    inputs,
+                }
             }
         }
     };
@@ -238,6 +256,7 @@ impl ItemBody {
                 description: description.clone(),
                 inputs: inputs.clone(),
             },
+            WhatBody::Delete(_) => Proposed::Delete { command },
             WhatBody::PullFiles => Proposed::PullFiles,
         };
         ProposedItem {

@@ -225,3 +225,45 @@ pub fn runs_in(ui: &mut Ui, p: &Project) {
         }
     }
 }
+
+pub fn deletion(
+    ui: &mut Ui,
+    s: &crate::core::UiState,
+    p: &Project,
+    c: &crate::model::Command,
+    current: &CommandText,
+) {
+    fact(ui, "Project", &p.name, false);
+    part(ui, "Command to delete", None, &current.label);
+    if !current.description.is_empty() {
+        theirs(ui, "Current description", |ui| {
+            ui.label(&current.description);
+        });
+    }
+    if crate::remote_commands::builtin(c).is_none() {
+        widgets::muted(ui, "Current command text");
+        text::script(ui, &text::folded(ui, &current.line, Reader::Shell));
+        inputs(ui, None, current, &[]);
+    } else {
+        widgets::muted(ui, "Built-in file transfer");
+    }
+    if let Some(remote) = &c.remote {
+        let names: Vec<_> = remote
+            .computers
+            .iter()
+            .map(|id| {
+                s.peer(*id).map_or_else(
+                    || "a computer no longer paired".into(),
+                    |p| p.peer.name.clone(),
+                )
+            })
+            .collect();
+        if !names.is_empty() {
+            fact(ui, "Loses access", &crate::core::name_list(&names), false);
+        }
+    }
+    widgets::caution(
+        ui,
+        "This deletes the command from this project for everyone. Project files stay on disk.",
+    );
+}

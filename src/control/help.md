@@ -343,7 +343,7 @@ Values are checked as they are sent: a space or a line break at either end is pa
 
 ## Propose commands
 
-A program can propose commands to a paired computer: new ones for its projects, and changes to the commands it runs for this computer. Nothing changes there until its user accepts. They see each item in full, with your note beside it, accept or reject each, and may reply. What they accept runs for this computer like any command they set up, and shows in `GET /v1/commands`. They can turn proposals off in Project Transfer's Settings there.
+A program can propose commands to a paired computer: new ones for its projects, and edits or deletions of commands it offers this computer. Nothing changes there until its user accepts. They see each item in full, with your note beside it, accept or reject each, and may reply. A command they add or edit runs for this computer and shows in `GET /v1/commands`. They can turn proposals off in Project Transfer's Settings there.
 
 `POST /v1/proposals` sends one. A proposal is easier to write to a file first, and send with `-d @` and its path:
 
@@ -356,9 +356,10 @@ The file holds the proposal, such as this one, of a new command and a change to 
 - `computer` (optional): the paired computer's name or id. Leave it out only when this computer is paired with no other.
 - `items`: 1 to 10. Each names its `project` on that computer, by name or id, and is one of these:
   - A new command: its `name` and `command`, and if you like a `description` and `inputs`. No other command of the project may have its name, or one that reads like it: names that differ only in case, in the spaces between words, in accents, or in a letter of another alphabet or form that looks the same, such as a Cyrillic е for an e or the small capital U+1D05 for a D, count as one. The name is kept with one space between its words. Nor may it be `Pull files`, the name of a command the app has built in.
+  - To propose deleting a command, use `{"project":"garden-planner","delete":"Old build","note":"The new build replaces it."}`. Give the name or id of a command offered to this computer. Acceptance removes it for everyone on that project. Project files stay on disk. Use a separate item for each command.
   - A change to a command that computer runs for this one: `change`, the command's name or id as `GET /v1/commands` lists it, and any of `name`, `command`, `description` and `inputs`. What you leave out stays as it is.
   - `"pull_files": true`, with nothing else but `note`: asks that computer to add `Pull files` to the project, for this computer alone, which may then pull the project's files as "Pull a project's files" describes.
-- `note`: what the item is for, or for a change, what you changed and why. The user sees it beside the item as this computer's words. One line of at most 120 characters. A change needs one.
+- `note`: what the item is for, or for a change, what you changed and why. The user sees it beside the item as this computer's words. One line of at most 120 characters. Changes and deletions need one.
 - `command`: the text that would run on that computer, in the project's primary folder there, with its user's login shell (PowerShell on Windows), whenever this computer asks. Write it for the system that `runs_on` names for the computer's other commands. At most 16 KiB.
 - `name`: one line of at most 100 characters. `description`: at most 500.
 - `inputs`: a type for each input the command names, by its variable, such as `{"INPUT_VERSION": "line"}`: a `type` from "Input types" above, or the name of a type made on that computer, as `type_name` shows it. An input given no type takes any text. For a change, an input you name takes the type you give, and the others keep theirs.
@@ -383,7 +384,7 @@ The answer comes once the other computer has the proposal, with the status 202. 
       "ask_again_seconds": 30
     }
 
-- `id` names the proposal from then on. `items` are in the order you gave them, each with its `kind` (`new`, `change` or `pull_files`) and its `state`.
+- `id` names the proposal from then on. `items` are in the order you gave them, each with its `kind` (`new`, `change`, `delete` or `pull_files`) and its `state`.
 - 400: the body is wrong, or an item is, and nothing was proposed. `problems` names each item's problem, by its place in `items`, and `error` says them all:
 
       {"error": "Nothing was proposed, as not every item names what is there. items[1] (`API tokens`): Desktop Swift Heron doesn't run a command named `API tokens` in `garden-planner` for this computer, so it takes no change to it. It runs `API token` there for this computer. To propose a new command, leave out \"change\".", "problems": [{"item": 1, "problem": "Desktop Swift Heron doesn't run a command named `API tokens` in `garden-planner` for this computer, so it takes no change to it. It runs `API token` there for this computer. To propose a new command, leave out \"change\"."}]}
@@ -399,7 +400,7 @@ The answer comes once the other computer has the proposal, with the status 202. 
 
     printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/proposals/3c6f9a42-8d1e-4b7a-a5f0-2e9d7c1b8a64"
 
-- The answer is the one above, as things stand: each item `waiting`, `accepted`, `rejected`, `withdrawn` or `turned_away`, and the user's `reply`. An accepted item's `command_id` is the command it made or changed: run it by that id. An item is `turned_away` when that computer's user turned proposals off while it waited. `state` is `waiting` while any item waits, then `decided`, or `withdrawn` or `turned_away` when every item was, and `gone` once that computer no longer knows the proposal: it forgets one a day after it is decided, and every one of this computer's once the two are no longer paired. Once it is `gone`, this computer stops asking, and `stdout` says why.
+- The answer is the one above, as things stand: each item `waiting`, `accepted`, `rejected`, `withdrawn` or `turned_away`, and the user's `reply`. An accepted item's `command_id` identifies the command it added, changed or deleted. An item is `turned_away` when that computer's user turned proposals off while it waited. `state` is `waiting` while any item waits, then `decided`, or `withdrawn` or `turned_away` when every item was, and `gone` once that computer no longer knows the proposal: it forgets one a day after it is decided, and every one of this computer's once the two are no longer paired. Once it is `gone`, this computer stops asking, and `stdout` says why.
 - Nobody may be at that computer for hours. Ask again no more than once every 30 seconds, as `ask_again_seconds` says while it waits. This computer's window also says when the user decides.
 - When that computer can't be asked just now, the answer is what it said last, with `asked_now` false and the reason in `unreachable`.
 - Once its user decided, with the example values, `stdout` reads:

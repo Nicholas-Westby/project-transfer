@@ -36,7 +36,7 @@ pub fn count(count: usize) -> Option<String> {
 /// What is wrong with an item's own words, which the computer that
 /// proposes it can tell as well as the one it goes to.
 pub fn words(item: &ProposedItem) -> Option<String> {
-    let change = matches!(item.what, Proposed::Change { .. });
+    let change = matches!(item.what, Proposed::Change { .. } | Proposed::Delete { .. });
     if let Some(why) = text::note(&item.note, change) {
         return Some(why);
     }
@@ -76,7 +76,7 @@ pub fn words(item: &ProposedItem) -> Option<String> {
                 .or(line)
                 .or_else(|| description.as_deref().and_then(text::description))
         }
-        Proposed::PullFiles => None,
+        Proposed::PullFiles | Proposed::Delete { .. } => None,
     }
 }
 
@@ -137,6 +137,26 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
                 inputs,
             };
             What::Change(change(p, c, &wanted, here, earlier)?)
+        }
+        Proposed::Delete { command } => {
+            let Some(c) = p
+                .commands
+                .iter()
+                .find(|c| c.id == *command && crate::remote_commands::allowed(c, here.from))
+            else {
+                return Err(format!(
+                    "{me} no longer offers that command to this computer. Ask for the list again."
+                ));
+            };
+            if earlier.iter().any(|e| changes(e) == Some(c.id)) {
+                return Err(
+                    "Another item already changes or deletes this command. Keep only one.".into(),
+                );
+            }
+            What::Delete {
+                command: *command,
+                label: c.label.clone(),
+            }
         }
         Proposed::PullFiles => {
             pull_files(p, me, earlier)?;

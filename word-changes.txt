@@ -1,3 +1,4 @@
-+affect
-+distinct
-+intentionally
++50-delete-command
++consent
++identifies
++retired

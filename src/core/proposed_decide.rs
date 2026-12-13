@@ -76,9 +76,16 @@ impl Core {
                 }
             }
         }
+        let deleted = r.items.iter().any(|i| {
+            matches!(i.what, What::Delete { .. }) && matches!(i.state, State::Accepted { .. })
+        });
         r.finish(now_ms());
         self.keep_or_log(&book);
         self.show_proposals(&book);
+        drop(book);
+        if deleted {
+            self.stop_runs_taken_back().await;
+        }
         if !rejected.is_empty() {
             self.ui.info(format!(
                 "Rejected {}, as proposed by {from_name}.",
@@ -190,7 +197,22 @@ fn apply(
                 format!("Changed command `{was}` in `{name}`, as {from_name} proposed.{others}"),
             ))
         }
-        (What::New(_) | What::Change(_), None) => {
+        (What::Delete { command, .. }, Some(_)) => {
+            let c = live_command(p, *command)?;
+            if !remote_commands::allowed(c, from) {
+                return Err(format!(
+                    "This command no longer runs for {from_name}. Reject the deletion."
+                ));
+            }
+            let label = c.label.clone();
+            remote_commands::deleted_here(c);
+            c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms());
+            Ok((
+                *command,
+                format!("Deleted command `{label}` from `{name}` as {from_name} proposed."),
+            ))
+        }
+        (What::New(_) | What::Change(_) | What::Delete { .. }, None) => {
             Err("The command this change is to is gone from this computer. Reject it.".into())
         }
         (What::PullFiles, _) => {

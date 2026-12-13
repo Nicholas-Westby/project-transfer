@@ -44,6 +44,9 @@ pub enum Proposed {
         #[serde(default)]
         inputs: Vec<(String, String)>,
     },
+    Delete {
+        command: CommandId,
+    },
     /// The built-in Pull files for the project, for the proposing computer.
     PullFiles,
 }

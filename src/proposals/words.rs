@@ -13,6 +13,7 @@ pub fn item_name(item: &Item, projects: &[Project]) -> String {
             Some(c) => format!("the change to `{}`", c.label),
             None => "a change to a command that is gone".into(),
         },
+        What::Delete { .. } => format!("the deletion of `{}`", command_name(item, projects)),
         What::PullFiles => {
             let p = projects.iter().find(|p| p.id == item.project);
             match p {
@@ -30,6 +31,9 @@ pub fn command_name(item: &Item, projects: &[Project]) -> String {
         What::New(n) => n.label.clone(),
         What::Change(change) => command(projects, item, change.command)
             .map_or_else(|| "A command that is gone".into(), |c| c.label.clone()),
+        What::Delete { command: id, label } => {
+            command(projects, item, *id).map_or_else(|| label.clone(), |c| c.label.clone())
+        }
         What::PullFiles => PULL_FILES_LABEL.into(),
     }
 }
@@ -41,6 +45,7 @@ pub fn kinds_said(kinds: &[Kind]) -> String {
         return match one {
             Kind::New => "a new command",
             Kind::Change => "a change to a command",
+            Kind::Delete => "a command deletion",
             Kind::PullFiles => "Pull files for a project",
         }
         .into();
@@ -56,6 +61,11 @@ pub fn kinds_said(kinds: &[Kind]) -> String {
         0 => {}
         1 => parts.push("1 change".to_string()),
         k => parts.push(format!("{k} changes")),
+    }
+    match n(Kind::Delete) {
+        0 => {}
+        1 => parts.push("1 deletion".to_string()),
+        k => parts.push(format!("{k} deletions")),
     }
     match n(Kind::PullFiles) {
         0 => {}

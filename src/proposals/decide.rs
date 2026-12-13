@@ -84,6 +84,23 @@ pub fn shown(item: &Item, projects: &[Project], custom: &[CustomType]) -> Option
             let made = after(&before, &change);
             Some(of(Some(before), made, gone))
         }
+        What::Delete { command: id, .. } => {
+            let c = command(projects, item, *id)?;
+            // Bind consent to the exact target and everyone losing access,
+            // including a permission change between drawing and clicking.
+            let mut s = of(None, c.text(), Vec::new());
+            let bytes = serde_json::to_vec(&(
+                "delete",
+                item.project,
+                id,
+                &s.hash,
+                &c.remote,
+                c.updated_at_ms,
+            ))
+            .ok()?;
+            s.hash = blake3::hash(&bytes).to_hex().to_string();
+            Some(s)
+        }
         What::PullFiles => None,
     }
 }

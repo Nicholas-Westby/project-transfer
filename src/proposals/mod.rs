@@ -134,6 +134,10 @@ pub struct Change {
 pub enum What {
     New(NewCommand),
     Change(Change),
+    Delete {
+        command: CommandId,
+        label: String,
+    },
     /// Pull files for the project, for the computer that proposes it alone.
     PullFiles,
 }
@@ -157,6 +161,7 @@ impl Item {
         match self.what {
             What::New(_) => Kind::New,
             What::Change(_) => Kind::Change,
+            What::Delete { .. } => Kind::Delete,
             What::PullFiles => Kind::PullFiles,
         }
     }
@@ -208,11 +213,13 @@ impl Received {
                     Some(_) => "A command that no longer runs for this computer".into(),
                     None => "A command that is gone".into(),
                 },
+                What::Delete { label, .. } => label.clone(),
                 _ => command_name(i, projects),
             },
             command: match (&i.what, i.state) {
                 (_, State::Accepted { command }) => Some(command),
                 (What::Change(c), _) => Some(c.command),
+                (What::Delete { command, .. }, _) => Some(*command),
                 _ => None,
             },
             state: i.state,
@@ -244,7 +251,7 @@ impl Received {
                     (c.line, c.description) = (None, None);
                     c.types.clear();
                 }
-                What::PullFiles => {}
+                What::PullFiles | What::Delete { .. } => {}
             }
         }
     }
