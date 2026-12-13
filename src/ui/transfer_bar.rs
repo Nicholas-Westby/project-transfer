@@ -21,7 +21,10 @@ const SYNC_TRANSFER_HELP: &str = "Pushes or pulls, whichever way has more files 
 /// Why a push or pull can't start right now, or None when it can.
 pub fn blocked(s: &UiState, p: &Project, dir: Direction) -> Option<String> {
     // Pull files stands in for leave to pull, for this project alone.
-    let offered = dir == Direction::Pull && pull_offer::for_local(s, p.id);
+    let offered = match dir {
+        Direction::Pull => pull_offer::for_local(s, p.id),
+        Direction::Push => pull_offer::may_push(s, p.id),
+    };
     peer_stops(s, dir, "", offered).or_else(|| {
         let none_here = p.folders.iter().all(|f| f.local_path.is_none());
         (dir == Direction::Push && none_here)
@@ -95,7 +98,7 @@ pub(super) fn peer_stops(
         return Some("Another transfer is open. Finish it first.".into());
     }
     match dir {
-        Direction::Push if !peer.peer.granted.may_push_to_me => Some(format!(
+        Direction::Push if !peer.peer.granted.may_push_to_me && !offered => Some(format!(
             "{name} doesn't allow pushes from this computer{needs}. Allow it on {name}."
         )),
         Direction::Pull if !peer.peer.granted.may_pull_from_me && !offered => Some(format!(

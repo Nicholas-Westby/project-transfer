@@ -63,6 +63,7 @@ pub(super) struct PullsFrom {
     projects: Vec<ProjectSummary>,
     /// The projects it lets this computer pull through `Pull files`.
     offers: Vec<ProjectId>,
+    pushes: Vec<ProjectId>,
     /// Each such project by its id there, or why that computer didn't
     /// say what it has of it.
     infos: HashMap<ProjectId, Result<RemoteProject, String>>,
@@ -87,6 +88,7 @@ impl Asked {
             allows: from.allows,
             projects: &from.projects,
             pull_offers: &from.offers,
+            push_offers: &from.pushes,
         })
         .collect()
     }
@@ -188,6 +190,7 @@ impl Core {
         };
         let pulled = pull_offers(offered.as_deref().unwrap_or_default());
         let offers = pulled.clone();
+        let pushes = crate::remote_commands::push_offers(offered.as_deref().unwrap_or_default());
         // Kept as soon as it is said. What follows only tells where a
         // pull would write, and must not cost what the computer runs.
         self.offers(peer, offered);
@@ -204,6 +207,7 @@ impl Core {
             allows,
             projects,
             offers,
+            pushes,
             infos,
         })
     }

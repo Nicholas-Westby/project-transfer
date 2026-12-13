@@ -135,11 +135,21 @@ impl Run<'_> {
         for fp in &preview.folders {
             let side = match req.direction {
                 Direction::Push => {
+                    let mut send = wire_project(&project);
+                    if preview.files_only {
+                        send.commands.clear();
+                        send.description = Default::default();
+                        send.folders.retain(|f| f.id == fp.folder);
+                    }
                     let begin = Request::BeginPush {
-                        project: wire_project(&project),
+                        project: send,
                         folder: fp.folder,
                         expected_path: fp.dest_path.clone(),
-                        home_hints: hints.clone(),
+                        home_hints: if preview.files_only {
+                            HashMap::new()
+                        } else {
+                            hints.clone()
+                        },
                     };
                     self.expect_ok(&begin, "the start of the push").await?;
                     Side::Push(PathBuf::from(&fp.source_path))
@@ -172,13 +182,12 @@ impl Run<'_> {
             let failed = failed.map(|f| f.rel.as_str()).collect();
             both.insert(fp.folder, baseline::settled(fp, &failed));
         }
-        // Commands are not files: a computer that only lets this one pull
-        // a project's files would turn the exchange away. Asked again, as
-        // its user may have taken the wider leave back since the preview,
-        // which is no reason to fail a pull whose files are all here.
-        let pull = req.direction == Direction::Pull;
+        // General permission may have been withdrawn since the preview.
+        // A scoped grant alone never permits exchanging commands.
         let files_only = preview.files_only
-            || (pull && theirs::status(self.conn).await?.files_only(req.project));
+            || theirs::status(self.conn)
+                .await?
+                .files_only(req.project, req.direction);
         if !files_only {
             swap_commands(self.conn, shared, req.project).await?;
         }

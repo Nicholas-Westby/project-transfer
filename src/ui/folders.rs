@@ -29,7 +29,7 @@ impl App {
             .and_then(|id| s.peer(id))
             .is_some_and(|v| may_ask(&Request::ProjectInfo { project: p.id }, v.peer.granted))
             // Ticked for the project's Pull files, it is told as well.
-            || pull_offer::for_local(s, p.id);
+            || pull_offer::for_local(s, p.id) || pull_offer::may_push(s,p.id);
         let head = |t: &str| RichText::new(t).small().color(pal.muted());
         let muted = |t: &str| RichText::new(t).color(pal.muted());
         let there_head = match &peer {

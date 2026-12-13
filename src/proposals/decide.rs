@@ -101,6 +101,18 @@ pub fn shown(item: &Item, projects: &[Project], custom: &[CustomType]) -> Option
             s.hash = blake3::hash(&bytes).to_hex().to_string();
             Some(s)
         }
+        What::PushFiles => {
+            // Write permission covers the folders shown on this computer.
+            // Moving or adding one invalidates a decision still in flight.
+            let p = projects.iter().find(|p| p.id == item.project)?;
+            let bytes = serde_json::to_vec(&("push_files", p.id, &p.name, &p.folders)).ok()?;
+            Some(Shown {
+                before: None,
+                after: CommandText::new(crate::remote_commands::PUSH_FILES_LABEL, ""),
+                hash: blake3::hash(&bytes).to_hex().to_string(),
+                gone: Vec::new(),
+            })
+        }
         What::PullFiles => None,
     }
 }

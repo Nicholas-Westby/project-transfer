@@ -1,8 +1,5 @@
-//! Pull files, the built-in remote command, on the computer that keeps
-//! it: the box that says which paired computers may pull a project's
-//! files, in the Add command sheet and in the command's own sheet, and
-//! its row among the project's commands. The other computer's side is in
-//! `pull_offer`.
+//! Built-in transfers on the host. Its user picks the paired computers
+//! that can push or pull files separately for each project.
 
 use super::remote_box::same;
 use super::said;
@@ -12,8 +9,11 @@ use super::widgets;
 use super::{App, Confirm, Sheet, dialogs, links, rows};
 use crate::core::{Action, UiState, name_list};
 use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
-use crate::remote_commands::{PULL_FILES, builtin};
+use crate::remote_commands::{PULL_FILES, PUSH_FILES, builtin};
 use egui::{RichText, Ui};
+
+const PUSH_DOES: &str = "A ticked computer or a program on it can push files into the folders below, even without general push permission. Only you can add or move these folders.";
+const PUSH_GIVES: &str = "A push can replace or delete any file in these folders without asking you, including files used by commands or other projects. Only tick computers you trust.";
 
 const WHAT_IT_DOES: &str = "A built-in command that runs nothing on this computer. A computer \
     ticked for it can copy this project's files from this computer to itself, whenever it or a \
@@ -30,7 +30,7 @@ pub(super) const NEWER: &str = "Built in to a newer version of Project Transfer 
 pub struct Draft {
     pub project: ProjectId,
     pub id: CommandId,
-    /// The paired computers ticked to pull the project's files.
+    /// The paired computers granted this direction of transfer.
     pub ticked: Vec<InstanceId>,
 }
 
@@ -39,36 +39,50 @@ impl Draft {
         Draft {
             project,
             id: c.id,
-            ticked: may_pull(c),
+            ticked: granted(c),
         }
     }
 }
 
-fn may_pull(c: &Command) -> Vec<InstanceId> {
+fn granted(c: &Command) -> Vec<InstanceId> {
     c.remote
         .as_ref()
         .map(|r| r.computers.clone())
         .unwrap_or_default()
 }
 
-/// The Pull files command `p` has, if it has one.
-pub(super) fn of(p: &Project) -> Option<&Command> {
-    let pulls = |c: &&Command| !c.deleted && builtin(c) == Some(PULL_FILES);
+/// The transfer command in this direction, if the project has one.
+pub(super) fn of(p: &Project, push: bool) -> Option<&Command> {
+    let kind = if push { PUSH_FILES } else { PULL_FILES };
+    let pulls = |c: &&Command| !c.deleted && builtin(c) == Some(kind);
     p.commands.iter().find(pulls)
 }
 
 /// What the command is and which folders it covers, then one box per
 /// paired computer, ticked for the ones in `ticked`.
-pub(super) fn pull_box(ui: &mut Ui, s: &UiState, p: &Project, ticked: &mut Vec<InstanceId>) {
-    widgets::small_muted(ui, WHAT_IT_DOES);
+pub(super) fn file_box(
+    ui: &mut Ui,
+    s: &UiState,
+    p: &Project,
+    ticked: &mut Vec<InstanceId>,
+    push: bool,
+) {
+    widgets::small_muted(ui, if push { PUSH_DOES } else { WHAT_IT_DOES });
     ui.add_space(10.0);
     covered(ui, p);
     ui.add_space(10.0);
-    widgets::muted(ui, "May pull");
+    widgets::muted(ui, if push { "May push" } else { "May pull" });
     // One unpaired while the sheet was open is no longer there to tick.
     ticked.retain(|id| s.peer(*id).is_some());
     if s.peers.is_empty() {
-        widgets::small_muted(ui, "Pair a computer to let it pull this project's files.");
+        widgets::small_muted(
+            ui,
+            if push {
+                "Pair a computer to let it push files here."
+            } else {
+                "Pair a computer to let it pull this project's files."
+            },
+        );
         return;
     }
     for p in &s.peers {
@@ -82,7 +96,7 @@ pub(super) fn pull_box(ui: &mut Ui, s: &UiState, p: &Project, ticked: &mut Vec<I
         }
     }
     if !ticked.is_empty() {
-        widgets::caution(ui, WHAT_IT_GIVES);
+        widgets::caution(ui, if push { PUSH_GIVES } else { WHAT_IT_GIVES });
     }
 }
 
@@ -118,21 +132,38 @@ impl App {
     pub(super) fn pull_files_sheet(&mut self, ui: &mut Ui, s: &UiState, mut d: Draft) {
         // Deleted meanwhile: nothing is left to change.
         let live = s.project(d.project).into_iter().flat_map(|p| &p.commands);
-        let was = live.filter(|c| c.id == d.id && !c.deleted).map(may_pull);
+        let was = live.filter(|c| c.id == d.id && !c.deleted).map(granted);
         let (Some(was), Some(p)) = (was.clone().next(), s.project(d.project)) else {
             self.view.sheet = Sheet::None;
             return;
         };
+        let push = p
+            .commands
+            .iter()
+            .any(|c| c.id == d.id && builtin(c) == Some(PUSH_FILES));
         let r = dialogs::sheet(ui, "pull_files", 520.0, true, |ui| {
-            dialogs::sheet_title(ui, "Pull files");
-            dialogs::sheet_body(ui, |ui| pull_box(ui, s, p, &mut d.ticked));
-            dialogs::button_row(ui, "Save who may pull", false, true)
+            dialogs::sheet_title(ui, if push { "Push files" } else { "Pull files" });
+            dialogs::sheet_body(ui, |ui| file_box(ui, s, p, &mut d.ticked, push));
+            dialogs::button_row(
+                ui,
+                if push {
+                    "Save who may push"
+                } else {
+                    "Save who may pull"
+                },
+                false,
+                true,
+            )
         });
         match (r.dismissed, r.inner) {
             (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
             (_, Some(true)) => {
                 if !same(&d.ticked, &was) {
-                    self.act(Action::LetPullFiles(d.project, d.ticked.clone()));
+                    self.act(if push {
+                        Action::LetPushFiles(d.project, d.ticked)
+                    } else {
+                        Action::LetPullFiles(d.project, d.ticked)
+                    });
                 }
                 self.view.sheet = Sheet::None;
             }
@@ -144,7 +175,8 @@ impl App {
     /// here and no text to edit.
     pub(super) fn builtin_row(&mut self, ui: &mut Ui, s: &UiState, p: &Project, c: &Command) {
         let pal = Palette::of(ui.ctx());
-        let known = builtin(c) == Some(PULL_FILES);
+        let push = builtin(c) == Some(PUSH_FILES);
+        let known = push || builtin(c) == Some(PULL_FILES);
         let (_, (edit, delete)) = rows::Ends::new(ui, ("command", c.id))
             .truncate()
             .spacing(links::gap(ui))
@@ -156,6 +188,7 @@ impl App {
                         ui,
                         "Built in",
                         match known {
+                            true if push => PUSH_DOES,
                             true => WHAT_IT_DOES,
                             false => NEWER,
                         },
@@ -185,13 +218,26 @@ impl App {
     }
 }
 
-/// Who may pull through `c`, on its row, and what that lets them do.
+/// Show who has the grant and what it lets them do.
 fn who_badge(ui: &mut Ui, s: &UiState, c: &Command) -> &'static str {
-    let names: Vec<String> = may_pull(c)
+    let names: Vec<String> = granted(c)
         .iter()
         .filter_map(|id| s.peer(*id))
         .map(|v| v.peer.name.clone())
         .collect();
+    if builtin(c) == Some(PUSH_FILES) {
+        let who = match names.as_slice() {
+            [] => "No computer".into(),
+            [one] => one.clone(),
+            _ => format!("{} computers", names.len()),
+        };
+        super::tips::badge(
+            ui,
+            &format!("{who} may push"),
+            format!("{} {PUSH_GIVES}", name_list(&names)),
+        );
+        return "Receives files here.";
+    }
     let (text, ask, what) = match names.as_slice() {
         [] => {
             super::tips::badge(

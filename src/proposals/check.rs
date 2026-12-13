@@ -3,7 +3,7 @@
 //! computer that proposes it checks what it can first, to say so sooner;
 //! only these checks decide.
 
-use super::parts::{Wanted, change, changes, new, pull_files, ran_for};
+use super::parts::{Wanted, change, changes, file_offer, new, ran_for};
 use super::text::{self, tidy_line};
 use super::wire::{ItemProblem, Proposed, ProposedItem};
 use super::{Item, MAX_ITEMS, State, What};
@@ -76,7 +76,7 @@ pub fn words(item: &ProposedItem) -> Option<String> {
                 .or(line)
                 .or_else(|| description.as_deref().and_then(text::description))
         }
-        Proposed::PullFiles | Proposed::Delete { .. } => None,
+        Proposed::PullFiles | Proposed::PushFiles | Proposed::Delete { .. } => None,
     }
 }
 
@@ -158,10 +158,8 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
                 label: c.label.clone(),
             }
         }
-        Proposed::PullFiles => {
-            pull_files(p, me, earlier)?;
-            What::PullFiles
-        }
+        Proposed::PushFiles => file_offer(p, me, earlier, true)?,
+        Proposed::PullFiles => file_offer(p, me, earlier, false)?,
     };
     Ok(Item {
         project: p.id,

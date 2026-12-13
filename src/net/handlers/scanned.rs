@@ -34,6 +34,18 @@ pub async fn hashes(
     folder: FolderId,
     paths: Vec<String>,
 ) -> Response {
+    // A push-only grant lets the sender see the listing, but even a
+    // digest can reveal a short file's contents. A missing hash makes
+    // the sender copy the file when the timestamps differ.
+    if ctx.by_offer
+        && !crate::remote_commands::may_pull(
+            &ctx.shared.projects.read().await,
+            project,
+            ctx.peer.id,
+        )
+    {
+        return Response::Hashes(HashMap::new());
+    }
     let Some(root) = read_root(ctx, state, project, folder).await else {
         return Response::Hashes(HashMap::new());
     };

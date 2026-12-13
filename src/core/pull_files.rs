@@ -1,26 +1,41 @@
-//! Pull files, the built-in remote command, on the computer that keeps
-//! it: adding it to a project, changing who may pull, and the things its
-//! user can do with a command of their own and not with this one.
+//! Built-in transfers on the host. Its user picks the paired computers
+//! that can push or pull files separately for each project.
 
 use super::projects::project;
 use super::{Core, name_list};
 use crate::model::{Command, InstanceId, ProjectId};
-use crate::remote_commands::{self, PULL_FILES, PULL_FILES_LABEL};
+use crate::remote_commands::{self, PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL};
 use crate::transfer::projects::now_ms;
 
 impl Core {
     /// Which paired computers may copy the project's files from this one.
     /// A project has the command once: ticking others changes that one.
-    pub(super) async fn let_pull_files(
+    pub(super) async fn let_files(
         &self,
         id: ProjectId,
         computers: Vec<InstanceId>,
+        push: bool,
     ) -> anyhow::Result<()> {
         let paired = self.paired_among(&computers).await;
         self.edit_commands(|all, _| {
             let p = project(all, id)?;
             let (ids, names): (Vec<InstanceId>, Vec<String>) = paired.into_iter().unzip();
             let name = p.name.clone();
+            if push {
+                let has = |c: &&mut Command| !c.deleted && remote_commands::builtin(c) == Some(PUSH_FILES);
+                if let Some(c) = p.commands.iter_mut().find(has) {
+                    remote_commands::allow(c, &ids, now_ms());
+                } else if ids.is_empty() {
+                    return Err("Tick a paired computer to let it push files here.".into());
+                } else {
+                    p.commands.push(remote_commands::push_files(&ids, now_ms()));
+                }
+                return Ok(if names.is_empty() {
+                    format!("No computer may use `{PUSH_FILES_LABEL}` for `{name}` now.")
+                } else {
+                    format!("Allowed {} to replace and remove files in `{name}` through `{PUSH_FILES_LABEL}`.", name_list(&names))
+                });
+            }
             let has = |c: &&mut Command| !c.deleted && is_pull_files(c);
             let Some(c) = p.commands.iter_mut().find(has) else {
                 if ids.is_empty() {
@@ -70,6 +85,11 @@ pub(super) fn is_pull_files(c: &Command) -> bool {
 pub(super) fn not_for(c: &Command, what: Not) -> Option<String> {
     remote_commands::builtin(c)?;
     let label = &c.label;
+    if remote_commands::builtin(c) == Some(PUSH_FILES) {
+        return Some(format!(
+            "`{label}` is built in. Edit it to choose who may push, or delete it to stop accepting files."
+        ));
+    }
     Some(match what {
         Not::Edited => {
             format!("`{label}` is built in and has no text to change. Its Edit says who may pull.")

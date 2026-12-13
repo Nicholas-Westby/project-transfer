@@ -1,7 +1,5 @@
-//! Pull files on the computer ticked for it: the row of the offer, which
-//! opens the pull's preview, and what the offer lets a project's own Pull
-//! button do. The side of the computer that keeps the files is in
-//! `pull_files`.
+//! Built-in transfers on the computer granted access. Both the offered
+//! command and the matching project button open a transfer preview.
 
 use super::pull_files::NEWER;
 use super::remote_rows::{for_project, offered};
@@ -15,7 +13,7 @@ use super::{App, Sheet, links, rows};
 use crate::core::{PeerView, TransferState, UiState, name_list};
 use crate::model::{Direction, ProjectId, TransferKind};
 use crate::protocol::RemoteCommand;
-use crate::remote_commands::PULL_FILES;
+use crate::remote_commands::{PULL_FILES, PUSH_FILES};
 use egui::{Button, RichText, Ui};
 
 fn pulls(c: &RemoteCommand) -> bool {
@@ -26,6 +24,13 @@ fn pulls(c: &RemoteCommand) -> bool {
 /// project `id` here, whatever it allows otherwise.
 pub(super) fn for_local(s: &UiState, id: ProjectId) -> bool {
     for_project(s, id).is_some_and(|(_, list)| list.into_iter().any(pulls))
+}
+
+pub(super) fn may_push(s: &UiState, id: ProjectId) -> bool {
+    for_project(s, id).is_some_and(|(_, list)| {
+        list.iter()
+            .any(|c| c.builtin.as_deref() == Some(PUSH_FILES))
+    })
 }
 
 /// The same for `theirs`, a project of that computer's that isn't here.
@@ -117,8 +122,14 @@ impl App {
     ) {
         let pal = Palette::of(ui.ctx());
         let name = &peer.peer.name;
+        let push = c.builtin.as_deref() == Some(PUSH_FILES);
         let why_not = match () {
-            _ if !pulls(c) => Some("Update Project Transfer on this computer to use it.".into()),
+            _ if push && s.project(here_for(s, c)).is_none() => {
+                Some("Set up the matching project on this computer first.".into())
+            }
+            _ if !push && !pulls(c) => {
+                Some("Update Project Transfer on this computer to use it.".into())
+            }
             _ if !peer.online => Some(format!("{name} is offline.")),
             _ if !matches!(s.transfer, TransferState::Idle) => {
                 Some("Another transfer is open. Finish it first.".to_string())
@@ -151,6 +162,7 @@ impl App {
                                 "{name} lets this computer copy this project's files from it, \
                              whatever else is allowed there. It runs nothing on {name}."
                             ),
+                            false if push => format!("Preview a push to this project on {name}. It can replace or delete files there."),
                             false => NEWER.to_string(),
                         },
                     );
@@ -161,6 +173,7 @@ impl App {
                         // The sheet's title names the computer already.
                         true if in_list => "Copies this project's files to this computer".into(),
                         true => format!("Copies this project's files from {name} to this computer"),
+                        false if push => format!("Copies files from this computer to {name}"),
                         false => "Update Project Transfer on this computer to use it.".to_string(),
                     };
                     ui.label(RichText::new(what).color(pal.muted()));
@@ -176,7 +189,15 @@ impl App {
             }
             // The list gives way to the pull's preview.
             self.view.sheet = Sheet::None;
-            self.start_transfer(s, project, TransferKind::Pull);
+            self.start_transfer(
+                s,
+                project,
+                if push {
+                    TransferKind::Push
+                } else {
+                    TransferKind::Pull
+                },
+            );
         }
     }
 }

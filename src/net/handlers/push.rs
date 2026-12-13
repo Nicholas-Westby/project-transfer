@@ -2,7 +2,7 @@
 
 use super::{Ctx, SessionState, refused};
 use crate::logging::one_line;
-use crate::model::{Direction, FolderId, Os, Project, ProjectId};
+use crate::model::{Direction, FolderId, Project, ProjectId};
 use crate::net::{NetEvent, Writing};
 use crate::protocol::{Request, Response};
 use crate::transfer::home::resolve_all;
@@ -11,25 +11,25 @@ use crate::transfer::{Applier, Op, clear_leftovers, validate_name, validate_rel}
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Instant;
-use tokio::io::{AsyncRead, AsyncReadExt};
 use tracing::{info, warn};
 
-const CHUNK: usize = 256 * 1024;
-const NO_PUSH: &str = "No push is in progress on this connection. Start the push again.";
+pub(super) const NO_PUSH: &str = "No push is in progress on this connection. Start the push again.";
 /// The computer that pushed began another push of the project, which took
 /// this one's place; this one's connection outlived it a moment.
-const TAKEN: &str = "A newer push of this project from the same computer took this one's place.";
+pub(super) const TAKEN: &str =
+    "A newer push of this project from the same computer took this one's place.";
 
 pub struct PushState {
-    project: ProjectId,
-    applier: Applier,
+    pub(super) project: ProjectId,
+    pub(super) folder: FolderId,
+    pub(super) applier: Applier,
     /// Holds the project from the push's first folder to its end, so that
     /// no pull here writes into it meanwhile.
-    writing: Writing,
+    pub(super) writing: Writing,
     /// Files written in this push, across its folders.
-    files: u64,
+    pub(super) files: u64,
     /// Their content bytes, for the log.
-    bytes: u64,
+    pub(super) bytes: u64,
     /// Entries refused in this push, across its folders.
     failed: u64,
     /// Since the first folder of this push began.
@@ -90,7 +90,12 @@ fn apply(ctx: &Ctx<'_>, state: &mut SessionState, rel: &str, op: Op<'_>) -> Resp
 
 /// The computer that pushed lists a refusal only until its summary closes,
 /// so each one is counted and logged here as well.
-fn refuse(ctx: &Ctx<'_>, state: &mut SessionState, rel: &str, reason: String) -> Response {
+pub(super) fn refuse(
+    ctx: &Ctx<'_>,
+    state: &mut SessionState,
+    rel: &str,
+    reason: String,
+) -> Response {
     let (peer, why) = (&ctx.peer.name, one_line(&reason));
     match &mut state.push {
         Some(push) => {
@@ -149,6 +154,24 @@ async fn begin(
         }
     };
     let adopted = update_projects(ctx.shared, |all| {
+        if ctx.by_offer {
+            // Ignore the sender's paths and metadata. Recheck permission
+            // inside the same lock as the destination.
+            if !crate::remote_commands::may_push(all, project.id, ctx.peer.id) {
+                return Err(
+                    "Push files is no longer allowed. Ask the other computer's user.".into(),
+                );
+            }
+            let root = all
+                .iter()
+                .find(|p| p.id == project.id)
+                .and_then(|p| p.folders.iter().find(|f| f.id == folder))
+                .and_then(|f| f.local_path.clone())
+                .filter(|r| r.display().to_string() == expected_path)
+                .ok_or_else(|| moved(&me))?;
+            writing.reserve(&root).map_err(|e| e.to_string())?;
+            return Ok(root);
+        }
         if let Some(why) = super::folders::placed_here_only(all, &project, &me) {
             return Err(why);
         }
@@ -212,6 +235,7 @@ async fn begin(
     );
     state.push = Some(PushState {
         project: project.id,
+        folder,
         applier,
         writing,
         files,
@@ -267,56 +291,4 @@ async fn end(ctx: &Ctx<'_>, state: &mut SessionState) -> Response {
         failed,
     });
     Response::Ok
-}
-
-/// Always reads all `size` bytes so the connection stays in step, even when
-/// the file is refused. A connection that ends early drops the temp file.
-pub async fn put_file<S: AsyncRead + Unpin>(
-    ctx: &Ctx<'_>,
-    state: &mut SessionState,
-    stream: &mut S,
-    file: Incoming<'_>,
-) -> anyhow::Result<Response> {
-    let mut problem: Option<String> = validate_rel(file.rel).err();
-    let mut pending = None;
-    if problem.is_none() {
-        match &state.push {
-            None => problem = Some(NO_PUSH.into()),
-            Some(p) if !p.writing.held() => problem = Some(TAKEN.into()),
-            Some(p) => match p.applier.begin_file(file.rel) {
-                Ok(f) => pending = Some(f),
-                Err(e) => problem = Some(format!("Could not write it: {e}")),
-            },
-        }
-    }
-    let mut buf = vec![0u8; CHUNK];
-    let mut left = file.size;
-    while left > 0 {
-        let n = left.min(CHUNK as u64) as usize;
-        stream.read_exact(&mut buf[..n]).await?;
-        left -= n as u64;
-        if let Some(p) = &mut pending
-            && let Err(e) = p.write(&buf[..n])
-        {
-            problem = Some(format!("Could not write it: {e}"));
-            pending = None;
-        }
-    }
-    if let Some(p) = pending {
-        // Windows keeps no executable bit, so a file from it keeps the one
-        // the copy here has.
-        let exec = (state.peer_os != Some(Os::Windows)).then_some(file.exec);
-        match p.finish(file.mtime_ms, exec) {
-            Ok(()) => {
-                if let Some(push) = &mut state.push {
-                    push.files += 1;
-                    push.bytes += file.size;
-                }
-                return Ok(Response::Ok);
-            }
-            Err(e) => problem = Some(format!("Could not write it: {e}")),
-        }
-    }
-    let reason = problem.unwrap_or_else(|| NO_PUSH.into());
-    Ok(refuse(ctx, state, file.rel, reason))
 }

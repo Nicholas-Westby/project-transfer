@@ -45,6 +45,7 @@ pub enum WhatBody {
     },
     Delete(String),
     PullFiles,
+    PushFiles,
 }
 
 /// Unknown fields are refused, so a misspelt one is said, not ignored.
@@ -76,6 +77,8 @@ struct SentItem {
     delete: Option<String>,
     #[serde(default)]
     pull_files: Option<bool>,
+    #[serde(default)]
+    push_files: Option<bool>,
 }
 
 /// Says what is wrong, and where the help shows it right.
@@ -116,13 +119,24 @@ fn read_item(item: Value) -> Result<ItemBody, String> {
     {
         return Err("A deletion takes only project, delete and note.".into());
     }
+    if let Some(push) = item.get("push_files")
+        && (push != true
+            || item.as_object().is_some_and(|m| {
+                m.keys()
+                    .any(|k| !matches!(k.as_str(), "push_files" | "project" | "note"))
+            }))
+    {
+        return Err("To propose Push files, give only project, push_files set to true and an optional note.".into());
+    }
     let sent: SentItem =
         serde_json::from_value(item).map_err(|e| format!("It isn't what an item takes: {e}."))?;
     if sent.project.trim().is_empty() {
         return Err("Say which project, by name or id, in \"project\".".into());
     }
     let inputs = inputs(&sent.inputs)?;
-    let what = if let Some(delete) = sent.delete {
+    let what = if sent.push_files == Some(true) {
+        WhatBody::PushFiles
+    } else if let Some(delete) = sent.delete {
         if delete.trim().is_empty() {
             return Err("Give the name or id of the command to delete.".into());
         }
@@ -258,6 +272,7 @@ impl ItemBody {
             },
             WhatBody::Delete(_) => Proposed::Delete { command },
             WhatBody::PullFiles => Proposed::PullFiles,
+            WhatBody::PushFiles => Proposed::PushFiles,
         };
         ProposedItem {
             project,

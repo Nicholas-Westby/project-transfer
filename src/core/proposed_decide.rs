@@ -215,6 +215,25 @@ fn apply(
         (What::New(_) | What::Change(_) | What::Delete { .. }, None) => {
             Err("The command this change is to is gone from this computer. Reject it.".into())
         }
+        (What::PushFiles, None) => Err(CHANGED.into()),
+        (What::PushFiles, Some(_)) => {
+            if p.commands.iter().any(|c| {
+                !c.deleted && remote_commands::builtin(c) == Some(remote_commands::PUSH_FILES)
+            }) {
+                return Err(format!(
+                    "`{name}` has Push files now. Review its permissions in the project and reject this proposal."
+                ));
+            }
+            let c = remote_commands::push_files(&[from], now_ms());
+            let id = c.id;
+            p.commands.push(c);
+            Ok((
+                id,
+                format!(
+                    "Added Push files to `{name}`. {from_name} can now replace and delete project files."
+                ),
+            ))
+        }
         (What::PullFiles, _) => {
             let has = |c: &Command| !c.deleted && remote_commands::builtin(c) == Some(PULL_FILES);
             if p.commands.iter().any(has) {

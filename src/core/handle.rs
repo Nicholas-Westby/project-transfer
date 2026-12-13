@@ -149,7 +149,8 @@ impl Core {
                 self.allow_remote_runs(p, c, computers).await
             }
             Action::LetCommandTravel(p, c) => self.let_command_travel(p, c).await,
-            Action::LetPullFiles(p, computers) => self.let_pull_files(p, computers).await,
+            Action::LetPullFiles(p, computers) => self.let_files(p, computers, false).await,
+            Action::LetPushFiles(p, computers) => self.let_files(p, computers, true).await,
             Action::RunRemote {
                 peer,
                 project,

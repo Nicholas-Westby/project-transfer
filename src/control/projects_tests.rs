@@ -41,6 +41,7 @@ fn desktop<'a>(
         allows,
         projects,
         pull_offers: offers,
+        push_offers: &[],
     }
 }
 

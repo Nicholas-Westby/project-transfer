@@ -27,7 +27,7 @@ const TIME: Duration = Duration::from_secs(90);
 
 /// The pull `cmd` runs as.
 pub(in crate::core) fn job() -> Job {
-    Job::of_pull_files(&cmd())
+    Job::of_builtin(&cmd())
 }
 
 pub(super) fn failed(rel: &str) -> Failure {

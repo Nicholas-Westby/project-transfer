@@ -142,6 +142,9 @@ impl Ctx<'_> {
             return Ok(h);
         }
         let remote = self.remote_hashes(folder, paths).await?;
+        if remote.is_empty() {
+            return Ok(Hashes::default());
+        }
         let local = local_hashes(local_root, paths.to_vec()).await;
         Ok((local, remote))
     }

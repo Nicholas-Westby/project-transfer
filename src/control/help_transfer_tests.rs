@@ -45,6 +45,7 @@ fn the_list_of_projects_is_what_the_api_lists() {
         },
         projects: &theirs,
         pull_offers: &[id],
+        push_offers: &[],
     };
     let real = listed(&[mine], &[desk], vec![], Path::new("/home/me/Dev"));
     assert_eq!(keys(shown), keys(&real));
@@ -102,7 +103,10 @@ fn the_example_of_a_transfer_is_one_and_its_answer_is_what_a_push_gets() {
 #[test]
 fn the_example_of_a_compare_is_one_and_its_answer_is_what_a_compare_gets() {
     let text = text();
-    let line = text.lines().find(|l| l.contains("/v1/compare")).unwrap();
+    let line = text
+        .lines()
+        .find(|l| l.contains("$URL/v1/compare"))
+        .unwrap();
     let sent = text.lines().skip_while(|l| *l != line).nth(1).unwrap();
     let body = sent.split("-d '").nth(1).unwrap().trim_end_matches('\'');
     let ask = CompareBody::read(body.as_bytes()).unwrap();

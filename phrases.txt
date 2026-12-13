@@ -356,6 +356,7 @@ LeftOut
 LegalPad
 LetCommandTravel
 LetPullFiles
+LetPushFiles
 LineEnd
 LineSegment
 LinkSharedCommand
@@ -543,6 +544,7 @@ PullsFrom
 PulseAudio
 PulseAudio's
 PushedHere
+PushFiles
 PushState
 PutFile
 RadioButton

@@ -148,7 +148,10 @@ impl App {
                     let deleting = p.items.iter().any(|i| {
                         i.state.waiting() && matches!(i.what, crate::proposals::What::Delete { .. })
                     });
-                    (picked, accept_all(ui, &stops, deleting))
+                    let push = p.items.iter().any(|i| {
+                        i.state.waiting() && matches!(i.what, crate::proposals::What::PushFiles)
+                    });
+                    (picked, accept_all(ui, &stops, deleting, push))
                 });
                 ui.add_space(12.0);
                 let bottom = dialogs::right_row(ui, |ui| bottom_row(ui, waiting)).inner;
@@ -208,16 +211,21 @@ fn in_front(ui: &Ui) -> bool {
 /// After every item and the reply, so that the pointer and the keyboard
 /// pass every item on the way to it: Accept, for the one item that waits,
 /// or Accept all. Whether it was pressed.
-fn accept_all(ui: &mut Ui, stops: &[Option<Stop>], deleting: bool) -> bool {
+fn accept_all(ui: &mut Ui, stops: &[Option<Stop>], deleting: bool, push: bool) -> bool {
     let cannot = stops.iter().flatten().find_map(|s| match s {
         Stop::Cannot(why) => Some(why.clone()),
         Stop::Settling => None,
     });
     let settling = stops.contains(&Some(Stop::Settling));
     let (words, cannot) = match stops.len() {
+        1 if push => ("Allow Push files", cannot),
         1 => (if deleting { "Delete command" } else { "Accept" }, cannot),
         _ => (
-            if deleting {
+            if deleting && push {
+                "Accept all including deletions and Push files"
+            } else if push {
+                "Accept all including Push files"
+            } else if deleting {
                 "Accept all including deletions"
             } else {
                 "Accept all"

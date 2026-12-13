@@ -99,6 +99,7 @@ fn a_push_names_a_project_here_and_needs_the_other_computer_to_let_this_one_push
         allows,
         projects: &none,
         pull_offers: &[],
+        push_offers: &[],
     };
     let (status, why) = said(
         super::project(
@@ -157,6 +158,7 @@ fn a_project_matched_by_name_answers_to_either_id_and_takes_the_other_computers(
         allows: BOTH,
         projects: &theirs,
         pull_offers: &[],
+        push_offers: &[],
     };
     for given in [id(10), id(50)] {
         let push = ask(Direction::Push, &given.to_string());
@@ -178,6 +180,7 @@ fn a_pull_names_a_project_there_and_needs_pulling_or_pull_files_for_it() {
         allows: Permissions::default(),
         projects: &theirs,
         pull_offers: &offers,
+        push_offers: &[],
     };
     let (status, why) =
         said(super::project(&ask(Direction::Pull, "garden"), &desk, &[], &there).unwrap_err());

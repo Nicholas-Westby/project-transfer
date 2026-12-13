@@ -260,3 +260,45 @@ fn deletion_needs_consent_to_the_current_offered_command() {
         .unwrap();
     assert!(gone.deleted && gone.remote.is_none() && gone.line.is_empty());
 }
+
+#[test]
+fn a_push_grant_requires_the_hosts_approval_and_is_project_specific() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired_with_api(dh.path(), ds.path());
+    let garden = project(&pair.host, dh.path(), "garden");
+    project(&pair.sandbox, ds.path(), "garden");
+    std::fs::write(ds.path().join("src/garden/report"), "report").unwrap();
+    let api = api(&pair.sandbox);
+    let ask = json!({"project":"garden", "push_files":true,"note":"Send a report."});
+    for bad in [
+        json!({"items":[ask,ask]}),
+        json!({"items":[{"project":"garden","push_files":true,"pull_files":true}]}),
+        json!({"items":[{"project":"garden","name":"push FILES","command":"echo spoof"}]}),
+    ] {
+        assert_eq!(propose(&api, bad).0, 400);
+    }
+    let id = proposed(&api, json!({"items":[ask]}));
+    let r = waiting(&pair.host);
+    let run = || api.run(json!({"command":"Push files"}));
+    assert_eq!(run().0, 404);
+    let mut changed = pair.host.state().projects.clone();
+    changed[0].folders[0].local_path = None;
+    let old = shown(&r.items[0], &changed, &[]).unwrap().hash;
+    send(
+        &pair.host,
+        &r,
+        vec![(0, Decision::Accept { shown: old })],
+        "",
+    );
+    assert!(named(&pair.host, garden, "Push files").is_none());
+    decide(&pair.host, &r, &[0], "");
+    let made = named(&pair.host, garden, "Push files").unwrap();
+    assert_eq!(runs_for(&pair.host, garden, made), vec![pair.sandbox_id]);
+    assert_eq!(asked(&api, &id)["items"][0]["kind"], "push_files");
+    let (status, answer) = run();
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(
+        std::fs::read_to_string(dh.path().join("src/garden/report")).unwrap(),
+        "report"
+    );
+}

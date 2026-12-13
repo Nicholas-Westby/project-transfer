@@ -10,8 +10,8 @@ use super::{App, Confirm, Sheet, dialogs, pull_files, widgets};
 use crate::command_text::CommandText;
 use crate::core::{Action, UiState};
 use crate::model::{InstanceId, Project, ProjectId, SharedCommandId};
-use crate::remote_commands::PULL_FILES_LABEL;
-use egui::{RichText, Ui};
+use crate::remote_commands::{PULL_FILES_LABEL, PUSH_FILES_LABEL};
+use egui::Ui;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
@@ -26,6 +26,8 @@ pub struct Draft {
     pub built_in: bool,
     /// The paired computers ticked to pull the project's files.
     pub pulls: Vec<InstanceId>,
+    pub push: bool,
+    pub pushes: Vec<InstanceId>,
     pub picked: Option<SharedCommandId>,
     /// Add the picked one linked rather than as a separate copy.
     pub linked: bool,
@@ -49,6 +51,8 @@ impl Draft {
             from_shared: false,
             built_in: false,
             pulls: Vec::new(),
+            pushes: Vec::new(),
+            push: false,
             picked: None,
             linked: true,
             editing: None,
@@ -146,6 +150,9 @@ impl App {
 /// The action the Add button sends, if the sheet holds enough for one.
 fn adding(d: &Draft) -> Option<Action> {
     if d.built_in {
+        if d.push {
+            return Some(Action::LetPushFiles(d.project, d.pushes.clone()));
+        }
         return Some(Action::LetPullFiles(d.project, d.pulls.clone()));
     }
     if !d.from_shared {
@@ -172,30 +179,47 @@ fn new_command(ui: &mut Ui, s: &UiState, d: &mut Draft) -> Option<Asked> {
             true => Blocked::Sharing,
             false => Blocked::No,
         };
-        remote_box(ui, s, &mut d.remote, None, blocked);
+        remote_box(ui, s, d.project, &mut d.remote, None, blocked);
     });
     dialogs::button_row(ui, "Add command", false, d.text.filled()).map(added)
 }
 
-/// Pull files, the one command the app has built in, and who may use it.
+/// Keep separate ticks so switching the direction never grants write
+/// permission to a computer selected for a pull.
 fn built_in(ui: &mut Ui, s: &UiState, p: &Project, d: &mut Draft) -> Option<Asked> {
-    let has = pull_files::of(p).is_some();
+    super::arrows::row(ui, |ui| {
+        if super::marks::choice(ui, !d.push, PULL_FILES_LABEL).clicked() {
+            d.push = false;
+        }
+        if super::marks::choice(ui, d.push, PUSH_FILES_LABEL).clicked() {
+            d.push = true;
+        }
+    });
+    let (label, ticked) = if d.push {
+        (PUSH_FILES_LABEL, &mut d.pushes)
+    } else {
+        (PULL_FILES_LABEL, &mut d.pulls)
+    };
+    let has = pull_files::of(p, d.push).is_some();
     dialogs::sheet_body(ui, |ui| {
-        ui.label(RichText::new(PULL_FILES_LABEL).strong());
         if has {
             widgets::muted(
                 ui,
                 format!(
-                    "This project has {PULL_FILES_LABEL} already. Choose Edit on its row to \
-                     change who may pull."
+                    "This project has {label} already. Choose Edit on its row to change who can use it."
                 ),
             );
         } else {
-            pull_files::pull_box(ui, s, p, &mut d.pulls);
+            pull_files::file_box(ui, s, p, ticked, d.push);
         }
     });
-    let label = format!("Add {PULL_FILES_LABEL}");
-    dialogs::button_row(ui, &label, false, !has && !d.pulls.is_empty()).map(added)
+    dialogs::button_row(
+        ui,
+        &format!("Add {label}"),
+        false,
+        !has && !ticked.is_empty(),
+    )
+    .map(added)
 }
 
 fn edit_shared(ui: &mut Ui, s: &UiState, e: &mut SharedEdit) -> Option<Asked> {

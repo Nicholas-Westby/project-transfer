@@ -1,36 +1,61 @@
-//! What a computer ticked for a project's Pull files
-//! (`remote_commands::PULL_FILES`) is answered when the permissions it was
-//! given would turn it away: the reads a pull of that one project takes,
-//! and the note that the pull ended. Nothing that writes a file, changes a
-//! project or reads another one.
+//! Project-scoped rights when a peer has no general transfer permission.
+//! Rechecked on each request, including writes inside a push.
 
-use super::Shared;
-use crate::model::{Peer, ProjectId};
+use super::{Shared, handlers::SessionState};
+use crate::model::Peer;
 use crate::protocol::Request;
-use crate::remote_commands;
+use crate::remote_commands::{may_pull, may_push};
 
-/// The project `req` reads for a pull, if that is all it does.
-/// `CountFiles` is not among them: only a push preview asks it, of the
-/// computer whose files a push would remove.
-fn read_for_a_pull(req: &Request) -> Option<ProjectId> {
+pub(super) async fn covers(
+    shared: &Shared,
+    state: &SessionState,
+    req: &Request,
+    peer: Option<&Peer>,
+) -> bool {
     use Request as R;
+    let Some(peer) = peer else { return false };
+    let projects = shared.projects.read().await;
+    let pulls = |id| may_pull(&projects, id, peer.id);
+    let pushes = |id| may_push(&projects, id, peer.id);
     match req {
-        R::ProjectInfo { project }
-        | R::Manifest { project, .. }
-        | R::Hashes { project, .. }
-        | R::GetFile { project, .. }
-        | R::ReadFile { project, .. }
-        | R::EndPull { project, .. } => Some(*project),
-        _ => None,
+        R::ProjectInfo { project } | R::Manifest { project, .. } | R::Hashes { project, .. } => {
+            pulls(*project) || pushes(*project)
+        }
+        R::GetFile { project, .. } | R::ReadFile { project, .. } | R::EndPull { project, .. } => {
+            pulls(*project)
+        }
+        R::CountFiles { project, .. } => pushes(*project),
+        R::BeginPush { project, .. } => pushes(project.id),
+        // The file handler checks the live grant and drains a refused body.
+        // An ended push must release its claim even after the grant is gone.
+        R::PutFile { .. } | R::EndPush => state.destination().is_some(),
+        R::MakeDir { .. } | R::MakeSymlink { .. } | R::SetMtime { .. } | R::Remove { .. } => {
+            writable(&projects, state, peer.id)
+        }
+        _ => false,
     }
 }
 
-/// Whether `peer` is answered `req` for being ticked. Asked again for
-/// every request, so unticking it, deleting the command or unpairing
-/// ends a pull that is under way.
-pub(super) async fn covers(shared: &Shared, req: &Request, peer: Option<&Peer>) -> bool {
-    let (Some(peer), Some(project)) = (peer, read_for_a_pull(req)) else {
+pub(super) async fn can_write(
+    shared: &Shared,
+    state: &SessionState,
+    peer: crate::model::InstanceId,
+) -> bool {
+    writable(&shared.projects.read().await, state, peer)
+}
+
+fn writable(
+    projects: &[crate::model::Project],
+    state: &SessionState,
+    peer: crate::model::InstanceId,
+) -> bool {
+    let Some((project, folder, path)) = state.destination() else {
         return false;
     };
-    remote_commands::may_pull(&shared.projects.read().await, project, peer.id)
+    may_push(projects, project, peer)
+        && projects.iter().find(|p| p.id == project).is_some_and(|p| {
+            p.folders
+                .iter()
+                .any(|f| f.id == folder && f.local_path.as_deref() == Some(path))
+        })
 }

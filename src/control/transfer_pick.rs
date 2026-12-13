@@ -74,6 +74,7 @@ pub struct There<'a> {
     /// The projects it lets this computer pull through `Pull files`,
     /// whatever `allows` says.
     pub pull_offers: &'a [ProjectId],
+    pub push_offers: &'a [ProjectId],
 }
 
 /// The transfer `ask` names with `peer`, and how its answer names it, or
@@ -100,7 +101,9 @@ pub fn project(
                     format!("This computer has more than one project named `{given}`."),
                 )
             })?;
-            if !there.allows.may_push_to_me {
+            if !there.allows.may_push_to_me
+                && !there.push_offers.contains(&theirs_for(p).unwrap_or(p.id))
+            {
                 return Err(refused(format!(
                     "{name} doesn't let this computer push to it, so nothing was pushed. Ask its \
                      user to tick \"Can push to this computer\" for this computer in Project \

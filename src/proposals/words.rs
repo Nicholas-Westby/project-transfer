@@ -2,7 +2,7 @@
 
 use super::{Item, Kind, What, command};
 use crate::model::Project;
-use crate::remote_commands::PULL_FILES_LABEL;
+use crate::remote_commands::{PULL_FILES_LABEL, PUSH_FILES_LABEL};
 
 /// "`Tag release`", "the change to `API token`", "`Pull files` for
 /// `Site`".
@@ -14,11 +14,12 @@ pub fn item_name(item: &Item, projects: &[Project]) -> String {
             None => "a change to a command that is gone".into(),
         },
         What::Delete { .. } => format!("the deletion of `{}`", command_name(item, projects)),
-        What::PullFiles => {
+        What::PullFiles | What::PushFiles => {
+            let label = command_name(item, projects);
             let p = projects.iter().find(|p| p.id == item.project);
             match p {
-                Some(p) => format!("`{PULL_FILES_LABEL}` for `{}`", p.name),
-                None => format!("`{PULL_FILES_LABEL}`"),
+                Some(p) => format!("`{label}` for `{}`", p.name),
+                None => format!("`{label}`"),
             }
         }
     }
@@ -35,6 +36,7 @@ pub fn command_name(item: &Item, projects: &[Project]) -> String {
             command(projects, item, *id).map_or_else(|| label.clone(), |c| c.label.clone())
         }
         What::PullFiles => PULL_FILES_LABEL.into(),
+        What::PushFiles => PUSH_FILES_LABEL.into(),
     }
 }
 
@@ -47,6 +49,7 @@ pub fn kinds_said(kinds: &[Kind]) -> String {
             Kind::Change => "a change to a command",
             Kind::Delete => "a command deletion",
             Kind::PullFiles => "Pull files for a project",
+            Kind::PushFiles => "Push files for a project",
         }
         .into();
     }
@@ -66,6 +69,11 @@ pub fn kinds_said(kinds: &[Kind]) -> String {
         0 => {}
         1 => parts.push("1 deletion".to_string()),
         k => parts.push(format!("{k} deletions")),
+    }
+    match n(Kind::PushFiles) {
+        0 => {}
+        1 => parts.push(PUSH_FILES_LABEL.to_string()),
+        k => parts.push(format!("{PUSH_FILES_LABEL} for {k} projects")),
     }
     match n(Kind::PullFiles) {
         0 => {}

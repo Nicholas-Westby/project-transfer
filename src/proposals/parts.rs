@@ -11,7 +11,7 @@ use crate::command_inputs;
 use crate::command_text::CommandText;
 use crate::input_types::{self, TypedInput};
 use crate::model::{Command, CommandId, Project};
-use crate::remote_commands::{self, PULL_FILES, PULL_FILES_LABEL};
+use crate::remote_commands::{self, PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL};
 
 pub(super) fn new(
     p: &Project,
@@ -173,11 +173,12 @@ fn free_name(
     here: &Here,
     earlier: &[Item],
 ) -> Result<(), String> {
-    if alike(label, PULL_FILES_LABEL) {
-        return Err(format!(
-            "`{PULL_FILES_LABEL}` is the name of a command the app has built in. Choose another \
-             name."
-        ));
+    for builtin in [PULL_FILES_LABEL, PUSH_FILES_LABEL] {
+        if alike(label, builtin) {
+            return Err(format!(
+                "`{builtin}` is the name of a command the app has built in. Choose another name."
+            ));
+        }
     }
     let taken = p
         .commands
@@ -220,7 +221,7 @@ fn named(item: &Item) -> Option<&str> {
     match &item.what {
         What::New(n) => Some(&n.label),
         What::Change(c) => c.label.as_deref(),
-        What::PullFiles | What::Delete { .. } => None,
+        What::PullFiles | What::PushFiles | What::Delete { .. } => None,
     }
 }
 
@@ -232,25 +233,30 @@ pub(super) fn changes(item: &Item) -> Option<CommandId> {
     }
 }
 
-pub(super) fn pull_files(p: &Project, me: &str, earlier: &[Item]) -> Result<(), String> {
-    let has = p
-        .commands
+pub(super) fn file_offer(
+    p: &Project,
+    me: &str,
+    earlier: &[Item],
+    push: bool,
+) -> Result<What, String> {
+    let (kind, label, verb, what) = if push {
+        (PUSH_FILES, PUSH_FILES_LABEL, "push", What::PushFiles)
+    } else {
+        (PULL_FILES, PULL_FILES_LABEL, "pull", What::PullFiles)
+    };
+    if p.commands
         .iter()
-        .any(|c| !c.deleted && remote_commands::builtin(c) == Some(PULL_FILES));
-    if has {
+        .any(|c| !c.deleted && remote_commands::builtin(c) == Some(kind))
+    {
         return Err(format!(
-            "`{}` has Pull files on {me} already, and who may pull is its user's to say. \
-             Ask them to tick this computer for it.",
+            "`{}` has {label} on {me} already, and who may {verb} is its user's to say. Ask them to tick this computer for it.",
             p.name
         ));
     }
-    let twice = |e: &Item| e.project == p.id && e.what == What::PullFiles;
-    if earlier.iter().any(twice) {
-        return Err(
-            "Another item of the proposal asks for Pull files for that project \
-                    already."
-                .into(),
-        );
+    if earlier.iter().any(|e| e.project == p.id && e.what == what) {
+        return Err(format!(
+            "Another item of the proposal asks for {label} for that project already."
+        ));
     }
-    Ok(())
+    Ok(what)
 }

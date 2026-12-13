@@ -190,7 +190,7 @@ pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
         let my_name = shared.settings.read().await.name.clone();
         let by_offer = match gate::check(&req, peer.as_ref(), &my_name) {
             Ok(()) => false,
-            Err(_) if offer::covers(shared, &req, peer.as_ref()).await => true,
+            Err(_) if offer::covers(shared, &state, &req, peer.as_ref()).await => true,
             Err(refusal) => {
                 info!(
                     "{peer_name} sent {}, which needs {:?}",

@@ -1,6 +1,5 @@
-//! `Pull files` run for a program through the control API: the command
-//! is found and the pull asked for here, and run as any transfer for a
-//! program is (`control_unattended.rs`).
+//! Built-in transfers invoked through the control API. Resolve the
+//! current offer before handing off to `control_unattended.rs`.
 
 use super::Core;
 use super::control_unattended::Asked;
@@ -11,14 +10,13 @@ use crate::control::run::{Reached, RunBody, never_started};
 use crate::model::Direction;
 use crate::net::Connection;
 use crate::protocol::{ProjectSummary, Request, Response};
-use crate::remote_commands::PULL_FILES;
+use crate::remote_commands::{PULL_FILES, PUSH_FILES};
 use crate::transfer::{TransferRequest, link};
 use anyhow::bail;
 use std::time::Instant;
 
 impl Core {
-    /// The answer to a program that ran a built-in command: Pull files,
-    /// the only one there is.
+    /// The answer to a program that ran a built-in command: Pull files or Push files.
     pub(super) async fn builtin_reply(
         &self,
         ask: &RunBody,
@@ -27,7 +25,10 @@ impl Core {
         by: tokio::time::Instant,
     ) -> Reply {
         let (label, name) = (&cmd.command.label, &cmd.computer_name);
-        if cmd.command.builtin.as_deref() != Some(PULL_FILES) {
+        if !matches!(
+            cmd.command.builtin.as_deref(),
+            Some(PULL_FILES | PUSH_FILES)
+        ) {
             return Reply::error(
                 501,
                 format!(
@@ -43,13 +44,13 @@ impl Core {
         if let Some(off) = self.transfers_off().await {
             return off;
         }
-        let reached = tokio::time::timeout_at(by, self.reach_for_pull(ask, &mut cmd)).await;
+        let reached = tokio::time::timeout_at(by, self.reach_for_files(ask, &mut cmd)).await;
         let (conn, req, theirs) = match reached {
             Ok(Ok(found)) => found,
             Ok(Err(reply)) => return reply,
             Err(_) => return never_started(&cmd, Reached::Nothing, ask.timeout),
         };
-        let job = Job::of_pull_files(&cmd);
+        let job = Job::of_builtin(&cmd);
         let asked = Asked {
             req,
             theirs,
@@ -64,9 +65,8 @@ impl Core {
 impl Core {
     /// Connects to the computer that keeps `cmd` and hears what it offers
     /// now, as `run_found` does: `cmd` becomes the command as it is then.
-    /// With it, the pull to ask for: into the project here that a transfer
-    /// matches with that computer's, and that computer's projects.
-    async fn reach_for_pull(
+    /// Both directions match the same project across computers.
+    async fn reach_for_files(
         &self,
         ask: &RunBody,
         cmd: &mut Offered,
@@ -97,7 +97,11 @@ impl Core {
         let (conn, theirs, offered) = reached.await.map_err(|e| failed(cmd, e))?;
         self.offers(cmd.computer, offered);
         let now = pick(&self.known_offers(), &ask.want)?.clone();
-        if now.computer != cmd.computer || now.command.builtin != cmd.command.builtin {
+        if now.computer != cmd.computer
+            || now.command.builtin != cmd.command.builtin
+            || now.command.id != cmd.command.id
+            || now.command.project != cmd.command.project
+        {
             return Err(Reply::error(
                 503,
                 format!(
@@ -108,10 +112,22 @@ impl Core {
         }
         *cmd = now;
         let local = self.shared.projects.read().await;
+        let project = link::here_for(&local, &theirs, cmd.command.project);
+        let push = cmd.command.builtin.as_deref() == Some(PUSH_FILES);
+        if push && !local.iter().any(|p| p.id == project) {
+            return Err(Reply::error(
+                404,
+                "No matching project on this computer. Set up the source project before pushing files.",
+            ));
+        }
         let req = TransferRequest {
             peer: cmd.computer,
-            project: link::here_for(&local, &theirs, cmd.command.project),
-            direction: Direction::Pull,
+            project,
+            direction: if push {
+                Direction::Push
+            } else {
+                Direction::Pull
+            },
             send_everything: false,
         };
         drop(local);

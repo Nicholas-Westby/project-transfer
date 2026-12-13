@@ -19,7 +19,6 @@ use crate::proposals::{
     Change, Decision, Item, NewCommand, ProposalId, Shown, State, What, command, command_name,
     shown,
 };
-use crate::remote_commands::PULL_FILES_LABEL;
 use egui::{FontId, Label, RichText, Sense, Stroke, Ui};
 
 /// What every item of a proposal shares.
@@ -58,7 +57,7 @@ pub fn about(s: &UiState, item: &Item) -> String {
         What::New(_) => format!("{name} in {project}"),
         What::Delete { .. } => format!("the deletion of {name} in {project}"),
         What::Change(_) => format!("the change to {name} in {project}"),
-        What::PullFiles => format!("{PULL_FILES_LABEL} for {project}"),
+        What::PullFiles | What::PushFiles => format!("{name} for {project}"),
     }
 }
 
@@ -70,7 +69,7 @@ fn heading_of(s: &UiState, item: &Item) -> String {
         What::New(_) => format!("New command: {name} in {project}"),
         What::Delete { .. } => format!("Delete {name} from {project}"),
         What::Change(_) => format!("Change to {name} in {project}"),
-        What::PullFiles => format!("{PULL_FILES_LABEL} for {project}"),
+        What::PullFiles | What::PushFiles => format!("{name} for {project}"),
     }
 }
 
@@ -120,6 +119,7 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
             }
         }
         (Some(p), What::PullFiles, _) => pull_files(ui, a.from_name, p),
+        (Some(p), What::PushFiles, _) => super::parts::push_files(ui, a.from_name, p),
         _ => {}
     }
     if let Some(why) = &cannot {
@@ -277,12 +277,13 @@ fn buttons(
         if reject.clicked() {
             return Some(Decision::Reject);
         }
-        let delete = matches!(item.what, What::Delete { .. });
-        let words = if delete { "Delete command" } else { "Accept" };
-        let label = if delete {
-            format!("{words} {}", command_name(item, &s.projects))
-        } else {
-            format!("Accept {name}")
+        let (words, label) = match item.what {
+            What::Delete { .. } => (
+                "Delete command",
+                format!("Delete command {}", command_name(item, &s.projects)),
+            ),
+            What::PushFiles => ("Allow Push files", format!("Allow {name}")),
+            _ => ("Accept", format!("Accept {name}")),
         };
         if accept(ui, words, &label, false, stop) {
             let shown = shown(item, &s.projects, &s.me.input_types);

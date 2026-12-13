@@ -13,6 +13,7 @@ pub enum Kind {
     Change,
     Delete,
     PullFiles,
+    PushFiles,
 }
 
 impl Kind {
@@ -23,6 +24,7 @@ impl Kind {
             Kind::Change => "change",
             Kind::Delete => "delete",
             Kind::PullFiles => "pull_files",
+            Kind::PushFiles => "push_files",
         }
     }
 }

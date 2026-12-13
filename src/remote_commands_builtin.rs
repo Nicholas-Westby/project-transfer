@@ -1,11 +1,6 @@
-//! The remote command that is built in: Pull files. It runs nothing. The
-//! computers ticked for it may copy its project's files from this
-//! computer, as a pull does, whatever else they may do here: a computer
-//! that may not pull otherwise gets this one project and no other.
-//!
-//! What they read is the folders this computer's user set up for the
-//! project. So that it stays those, no other computer adds a folder to
-//! such a project or moves one (`net/handlers/folders.rs`).
+//! The built-in transfers grant one direction for one project. Neither
+//! runs a script. Only this computer's user can place its folders while
+//! a grant is active (`net/handlers/folders.rs`).
 
 use super::{allowed, runs_for_others};
 use crate::commands::command_hash;
@@ -13,6 +8,8 @@ use crate::model::{Command, CommandId, InstanceId, Os, Project, ProjectId, Remot
 use crate::protocol::RemoteCommand;
 
 /// What `RemoteRuns::builtin` and `RemoteCommand::builtin` call it.
+pub const PUSH_FILES: &str = "push_files";
+pub const PUSH_FILES_LABEL: &str = "Push files";
 pub const PULL_FILES: &str = "pull_files";
 pub const PULL_FILES_LABEL: &str = "Pull files";
 
@@ -28,6 +25,14 @@ pub fn builtin(c: &Command) -> Option<&str> {
 
 /// A new Pull files command for `computers`.
 pub fn pull_files(computers: &[InstanceId], now_ms: i64) -> Command {
+    file_command(computers, now_ms, PULL_FILES, PULL_FILES_LABEL)
+}
+
+pub fn push_files(computers: &[InstanceId], now_ms: i64) -> Command {
+    file_command(computers, now_ms, PUSH_FILES, PUSH_FILES_LABEL)
+}
+
+fn file_command(computers: &[InstanceId], now_ms: i64, kind: &str, label: &str) -> Command {
     let mut ticked: Vec<InstanceId> = Vec::new();
     for id in computers {
         if !ticked.contains(id) {
@@ -36,7 +41,7 @@ pub fn pull_files(computers: &[InstanceId], now_ms: i64) -> Command {
     }
     let mut c = Command {
         id: CommandId::new_v4(),
-        label: PULL_FILES_LABEL.into(),
+        label: label.into(),
         line: String::new(),
         description: String::new(),
         input_types: Vec::new(),
@@ -50,7 +55,7 @@ pub fn pull_files(computers: &[InstanceId], now_ms: i64) -> Command {
     c.remote = Some(RemoteRuns {
         computers: ticked,
         allowed_hash: command_hash(&c),
-        builtin: Some(PULL_FILES.into()),
+        builtin: Some(kind.into()),
     });
     c
 }
@@ -76,4 +81,26 @@ pub fn pull_offers(offered: &[RemoteCommand]) -> Vec<ProjectId> {
 pub fn pulled_by_others(p: &Project) -> bool {
     let mut all = p.commands.iter();
     all.any(|c| builtin(c) == Some(PULL_FILES) && runs_for_others(c))
+}
+
+pub fn may_push(projects: &[Project], project: ProjectId, computer: InstanceId) -> bool {
+    projects.iter().find(|p| p.id == project).is_some_and(|p| {
+        p.commands
+            .iter()
+            .any(|c| builtin(c) == Some(PUSH_FILES) && allowed(c, computer))
+    })
+}
+
+pub fn push_offers(offered: &[RemoteCommand]) -> Vec<ProjectId> {
+    offered
+        .iter()
+        .filter(|c| c.builtin.as_deref() == Some(PUSH_FILES))
+        .map(|c| c.project)
+        .collect()
+}
+
+pub fn pushed_by_others(p: &Project) -> bool {
+    p.commands
+        .iter()
+        .any(|c| builtin(c) == Some(PUSH_FILES) && runs_for_others(c))
 }

@@ -29,6 +29,9 @@ pub fn decided(state: State, kind: Kind, name: &str, project: &str, from: &str) 
             format!("Accepted: {name} in {project} is changed.")
         }
         (State::Accepted { .. }, Kind::Delete) => format!("Deleted {name} from {project}."),
+        (State::Accepted { .. }, Kind::PushFiles) => {
+            format!("{from} may now push files to {project}.")
+        }
         (State::Accepted { .. }, Kind::PullFiles) => {
             format!("Accepted: {from} may pull the files of {project}.")
         }
@@ -53,10 +56,13 @@ pub fn title(p: &Received, s: &UiState) -> String {
                 "{from} proposes deleting {}",
                 command_name(one, &s.projects)
             ),
-            What::PullFiles => {
+            What::PullFiles | What::PushFiles => {
                 let project = s.projects.iter().find(|x| x.id == one.project);
                 let name = project.map_or("a project", |x| x.name.as_str());
-                format!("{from} proposes Pull files for {name}")
+                format!(
+                    "{from} proposes {} for {name}",
+                    command_name(one, &s.projects)
+                )
             }
         },
         _ => format!("{from} proposes {}", kinds(p)),
@@ -91,6 +97,16 @@ pub fn intro(ui: &mut Ui, s: &UiState, p: &Received) {
                  through them, what a command that uses them does. To rule that out, turn off \
                  its pushes under Manage paired computers."
             ),
+        );
+    }
+    if commands
+        && p.items
+            .iter()
+            .any(|i| crate::remote_commands::may_push(&s.projects, i.project, p.from))
+    {
+        widgets::caution(
+            ui,
+            "This computer can also use Push files for a project here. It can replace scripts that commands run. Review Push files to remove that permission.",
         );
     }
     let more = s.proposals.len() - 1;

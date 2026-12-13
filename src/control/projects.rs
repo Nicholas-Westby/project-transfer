@@ -16,6 +16,7 @@ pub struct Computer<'a> {
     pub projects: &'a [ProjectSummary],
     /// The projects it lets this computer pull through `Pull files`.
     pub pull_offers: &'a [ProjectId],
+    pub push_offers: &'a [ProjectId],
 }
 
 /// The list's answer. `unreachable` names the computers that didn't
@@ -90,7 +91,7 @@ fn computer(here: &[Project], c: &Computer) -> Value {
 
 /// Whether `c` lets this computer push `p` to it, and pull it from it.
 pub fn ways(p: &Paired, c: &Computer) -> (bool, bool) {
-    let push = p.mine.is_some() && c.allows.may_push_to_me;
+    let push = p.mine.is_some() && (c.allows.may_push_to_me || c.push_offers.contains(&p.id));
     let by_command = c.pull_offers.contains(&p.id);
     let pull = p.there && (c.allows.may_pull_from_me || by_command);
     (push, pull)
@@ -109,6 +110,9 @@ fn entry(p: &Paired, c: &Computer) -> Value {
         "push": push,
         "pull": pull,
     });
+    if push && !c.allows.may_push_to_me {
+        entry["push_files_only"] = json!(true);
+    }
     if pull && !c.allows.may_pull_from_me {
         entry["pull_files_only"] = json!(true);
     }

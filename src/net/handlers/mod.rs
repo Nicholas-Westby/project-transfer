@@ -25,6 +25,7 @@ mod peek;
 pub mod proposals;
 mod pull;
 mod push;
+mod push_file;
 pub mod remote_run;
 mod scanned;
 
@@ -35,8 +36,8 @@ pub struct Ctx<'a> {
     #[allow(dead_code)]
     pub remote: SocketAddr,
     /// The request is answered only because the peer is ticked for the
-    /// project's Pull files (`net::offer`). It then reads the folders
-    /// this computer's user set up for the project and no other place.
+    /// project's Pull files or Push files (`net::offer`). Only the
+    /// folders chosen on this computer are in scope.
     pub by_offer: bool,
 }
 
@@ -54,6 +55,14 @@ pub struct SessionState {
     /// scan; older versions don't say.
     peer_os: Option<Os>,
     push: Option<push::PushState>,
+}
+
+impl SessionState {
+    /// A write without a project id is scoped by this connection's BeginPush.
+    pub(super) fn destination(&self) -> Option<(ProjectId, FolderId, &std::path::Path)> {
+        let push = self.push.as_ref()?;
+        Some((push.project, push.folder, push.applier.root()))
+    }
 }
 
 /// Writes its own reply, so a handler can follow a header with raw bytes.
@@ -160,7 +169,7 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
                 mtime_ms,
                 exec,
             };
-            push::put_file(ctx, state, stream, file).await?
+            push_file::put_file(ctx, state, stream, file).await?
         }
         other => push::handle(ctx, state, other).await,
     };

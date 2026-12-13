@@ -75,7 +75,7 @@ impl App {
                     (None, false) => Blocked::No,
                 };
                 let keep = kept.as_ref().map(|_| &mut d.keep);
-                remote_box(ui, s, &mut d.remote, keep, blocked);
+                remote_box(ui, s, d.project, &mut d.remote, keep, blocked);
             });
             let confirm = match linked {
                 Some(_) => "Save shared command",

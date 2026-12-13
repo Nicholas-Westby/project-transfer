@@ -152,3 +152,26 @@ fn with_nobody_ticked_its_row_says_so_and_deleting_it_says_what_ends() {
         vec![Action::DeleteCommand(garden(&fake), PULLS)]
     );
 }
+
+#[test]
+fn switching_to_push_never_carries_over_read_permission() {
+    let fake = FakeBackend::seeded();
+    let mut h = ui_harness(fake.clone());
+    for label in ["Add command", "Built-in commands"] {
+        h.get_by_label(label).click();
+        h.run();
+    }
+    tick(&mut h, "Desktop Swift Heron");
+    h.get_by_label("Push files").click();
+    h.run();
+    assert!(!enabled(&h, "Add Push files"));
+    assert!(!ticked(&h, "Desktop Swift Heron"));
+    tick(&mut h, "Laptop Quiet Finch");
+    assert!(says(&h, "replace or delete any file"));
+    h.get_by_label("Add Push files").click();
+    h.run();
+    assert_eq!(
+        fake.actions(),
+        vec![Action::LetPushFiles(garden(&fake), vec![LAPTOP])]
+    );
+}

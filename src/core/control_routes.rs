@@ -108,10 +108,16 @@ impl Core {
             }
             _ => listed(o),
         };
-        // Pull files can't run while programs may not transfer, so it
-        // isn't offered then: asked for, it says why.
+        // Hide both built-ins while transfers are disabled. A direct
+        // request for one still explains why it cannot run.
         let off = self.transfers_off().await.is_some();
-        let runs = |o: &&Offered| !(off && o.command.builtin.as_deref() == Some(PULL_FILES));
+        let runs = |o: &&Offered| {
+            !(off
+                && matches!(
+                    o.command.builtin.as_deref(),
+                    Some(PULL_FILES | crate::remote_commands::PUSH_FILES)
+                ))
+        };
         let all = known.iter().filter(answered).filter(runs);
         let commands: Vec<Value> = all.map(entry).collect();
         let unreachable: Vec<Value> = asked

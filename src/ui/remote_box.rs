@@ -35,6 +35,7 @@ const NOT_SHARED: &str =
 pub(super) fn remote_box(
     ui: &mut Ui,
     s: &UiState,
+    project: crate::model::ProjectId,
     ticked: &mut Vec<InstanceId>,
     keep: Option<&mut bool>,
     blocked: Blocked,
@@ -55,6 +56,16 @@ pub(super) fn remote_box(
         widgets::small_muted(ui, "Pair a computer to let it run this command here.");
     } else {
         computer_boxes(ui, s, ticked, blocked);
+        if blocked == Blocked::No
+            && ticked
+                .iter()
+                .any(|id| crate::remote_commands::may_push(&s.projects, project, *id))
+        {
+            widgets::caution(
+                ui,
+                "A ticked computer can also use Push files here. It can change scripts this command runs. Review Push files to remove that permission.",
+            );
+        }
     }
     match keep {
         // Unticked again later, it stays unless its user says otherwise.

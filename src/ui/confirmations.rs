@@ -102,6 +102,7 @@ impl App {
                     None => "",
                 };
                 let what = match crate::remote_commands::builtin(c) {
+                    Some(crate::remote_commands::PUSH_FILES) => "The computers ticked for it lose this permission to push. Existing files stay on disk.".to_string(),
                     // It was never anywhere else.
                     Some(_) => "The computers ticked for it can no longer pull this project's \
                                 files through it. You can add it again from Add command."

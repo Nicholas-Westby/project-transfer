@@ -98,7 +98,12 @@ pub fn listed(o: &Offered) -> Value {
         entry["builtin"] = json!(builtin);
         // What it sends as its description is for a version that doesn't
         // know the command.
-        if builtin == PULL_FILES {
+        if builtin == crate::remote_commands::PUSH_FILES {
+            entry["description"] = json!(format!(
+                "Pushes files from the matching local project to `{}` on {}. Replaces changed files and removes files missing here, without a preview. Takes no inputs.",
+                c.project_name, o.computer_name
+            ));
+        } else if builtin == PULL_FILES {
             entry["description"] = json!(format!(
                 "Pulls the files of `{}` from {} into the project's folders on this \
                  computer, which end up like the ones there: what differs here is replaced, \

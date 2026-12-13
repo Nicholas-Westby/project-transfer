@@ -3,7 +3,7 @@
 
 use super::selection::{self, for_kind, kind_words, name_of};
 use super::theme::{Palette, title_style};
-use super::transfer_bar::{KINDS, peer_blocked, sync_transfer_blocked, transfer_buttons};
+use super::transfer_bar::{KINDS, sync_transfer_blocked, transfer_buttons};
 use super::widgets;
 use super::{App, Sheet, links, pull_offer, rows};
 use crate::core::{Action, Batch, TransferState, UiState};
@@ -161,7 +161,11 @@ pub(super) fn links(b: &Batch) -> Vec<(ProjectId, ProjectId)> {
 /// with `chosen` ticked.
 fn peer_reason(s: &UiState, chosen: &[ProjectId], kind: TransferKind) -> Option<String> {
     match kind {
-        TransferKind::Push => peer_blocked(s, Direction::Push, ""),
+        TransferKind::Push => {
+            let (ids, _) = for_kind(s, chosen, kind);
+            let all = !ids.is_empty() && ids.iter().all(|id| pull_offer::may_push(s, *id));
+            super::transfer_bar::peer_stops(s, Direction::Push, "", all)
+        }
         TransferKind::Pull => pull_offer::several_blocked(s, &for_kind(s, chosen, kind).0),
         TransferKind::Sync => sync_transfer_blocked(s),
     }

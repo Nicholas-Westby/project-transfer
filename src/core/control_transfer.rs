@@ -1,6 +1,6 @@
 //! A pull or push a program asks for as a transfer through the control
 //! API (`POST /v1/transfer`), and the list of what it can ask for (`GET
-//! /v1/projects`). Both, and `Pull files`, are refused while this
+//! /v1/projects`). Both, and both built-ins, are refused while this
 //! computer's user has turned such transfers off.
 
 use super::Core;
@@ -39,6 +39,7 @@ pub(super) struct Reached {
     pub(super) projects: Vec<ProjectSummary>,
     /// The projects it lets this computer pull through `Pull files`.
     pub(super) pull_offers: Vec<ProjectId>,
+    pub(super) push_offers: Vec<ProjectId>,
 }
 
 impl Core {
@@ -110,6 +111,8 @@ impl Core {
                  Transfer on both computers."
             ),
         };
+        let push_offers =
+            crate::remote_commands::push_offers(offered.as_deref().unwrap_or_default());
         let pull_offers = pull_offers(offered.as_deref().unwrap_or_default());
         // Kept, as for a run: the list of commands goes by it too.
         self.offers(peer.id, offered);
@@ -118,6 +121,7 @@ impl Core {
             allows,
             projects,
             pull_offers,
+            push_offers,
         })
     }
 
@@ -133,6 +137,7 @@ impl Core {
             allows: reached.allows,
             projects: &reached.projects,
             pull_offers: &reached.pull_offers,
+            push_offers: &reached.push_offers,
         };
         let here = self.shared.projects.read().await;
         let (job, req) = project(ask, peer, &here, &there)?;

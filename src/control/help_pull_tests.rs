@@ -103,7 +103,7 @@ fn the_examples_of_pull_files_are_what_the_api_lists_and_answers() {
     };
     let took = std::time::Duration::from_millis(2140);
     let answer = pull_result(
-        &Job::of_pull_files(&cmd),
+        &Job::of_builtin(&cmd),
         &plan,
         &PullEnd::Done(done),
         Default::default(),

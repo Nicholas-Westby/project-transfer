@@ -59,7 +59,10 @@ impl Core {
             };
             // The projects whose files it lets this computer pull whatever
             // it allows otherwise, which it answers about too.
-            let pulled = pull_offers(offered.as_deref().unwrap_or_default());
+            let mut pulled = pull_offers(offered.as_deref().unwrap_or_default());
+            pulled.extend(crate::remote_commands::push_offers(
+                offered.as_deref().unwrap_or_default(),
+            ));
             let mut remote = HashMap::new();
             for p in &list {
                 let ask = Request::ProjectInfo { project: p.id };

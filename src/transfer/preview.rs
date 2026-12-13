@@ -30,9 +30,8 @@ pub struct Preview {
     /// Why a sync chose this direction; None for a push or pull asked for
     /// as such.
     pub sync: Option<SyncChoice>,
-    /// A pull the other computer answers only because it ticked this one
-    /// for the project's Pull files (`remote_commands`): its files come,
-    /// and no commands are exchanged, which it would refuse.
+    /// A transfer allowed only by a built-in file command skips command
+    /// exchange. A scoped push writes only to existing project folders.
     pub files_only: bool,
     /// Nobody looks this over before it runs (`unattended`), so where the
     /// other computer keeps a folder places none here.

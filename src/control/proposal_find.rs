@@ -9,7 +9,7 @@ use super::proposal_body::{ItemBody, WhatBody};
 use crate::model::Peer;
 use crate::proposals::{ItemProblem, Kind, ProposedItem, SentItem, State};
 use crate::protocol::{ProjectSummary, RemoteCommand};
-use crate::remote_commands::PULL_FILES_LABEL;
+use crate::remote_commands::{PULL_FILES_LABEL, PUSH_FILES_LABEL};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -136,6 +136,7 @@ fn one(item: &ItemBody, there: &There) -> Result<(ProposedItem, SentItem), Strin
             let c = changed(delete, p, there, true)?;
             (Kind::Delete, c.label.clone(), Some(c.id))
         }
+        WhatBody::PushFiles => (Kind::PushFiles, PUSH_FILES_LABEL.to_string(), None),
         WhatBody::PullFiles => (Kind::PullFiles, PULL_FILES_LABEL.to_string(), None),
     };
     let sent = SentItem {
@@ -218,6 +219,7 @@ fn item_name(item: &ItemBody) -> String {
         WhatBody::New { name, .. } => name.trim(),
         WhatBody::Change { change, .. } | WhatBody::Delete(change) => change.trim(),
         WhatBody::PullFiles => PULL_FILES_LABEL,
+        WhatBody::PushFiles => PUSH_FILES_LABEL,
     };
     let short: String = name.chars().take(60).collect();
     format!(" (`{short}`)")

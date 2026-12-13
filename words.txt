@@ -638,6 +638,7 @@
 42e-settings-from-help
 42f-help-keys
 43-pull-add
+43-push-add
 43b-pull-add-ticked
 43c-pull-add-has-it
 43d-pull-row
@@ -668,6 +669,7 @@
 4xx
 50-delete-command
 50-proposal-new
+50-push-files
 50b-proposal-change
 50c-proposal-ten
 50d-proposal-ten-end
@@ -988,6 +990,8 @@ applies
 apply
 applying
 appropriate
+approval
+approves
 apps
 april
 apt
@@ -1332,6 +1336,7 @@ building
 builds
 built
 built-in
+built-ins
 builtin
 builtins
 bullets
@@ -1737,6 +1742,7 @@ constraints
 construction
 consts
 consume
+consumes
 contacted
 contain
 container
@@ -2095,6 +2101,7 @@ discard
 discards
 disclaimer
 disclosure
+disconnect
 disconnected
 discovered
 discovery
@@ -2178,6 +2185,7 @@ dragged
 dragging
 drags
 drain
+drains
 draw
 drawing
 drawing's
@@ -2389,6 +2397,7 @@ excepts
 exchange
 exchanged
 exchanges
+exchanging
 excluded
 exe
 exec
@@ -3262,9 +3271,11 @@ into
 intrinsic
 intro
 invalid
+invalidates
 invisible
 invites
 invoke
+invoked
 involved
 inward
 inwards
@@ -4139,6 +4150,7 @@ outer
 outermost
 outgoing
 outgrow
+outlast
 outline
 outline's
 outlined
@@ -4479,6 +4491,7 @@ present
 presented
 presents
 preserved
+preserves
 press
 pressed
 presses
@@ -4533,6 +4546,7 @@ project
 project's
 project-0
 project-29
+project-scoped
 project-transfer
 project-transfer-evil
 project-transfer-main
@@ -4609,6 +4623,7 @@ purpose
 push
 push's
 push-location
+push-only
 pushed
 pusher
 pushes
@@ -4727,6 +4742,8 @@ receives
 receiving
 recent
 recently
+recheck
+rechecked
 reckoning
 reconcile
 reconciling
@@ -4865,6 +4882,7 @@ request's
 requested
 requester
 requests
+require
 required
 requirement
 requires
@@ -5481,6 +5499,7 @@ split
 splits
 splitter
 spoken
+spoof
 spot
 spotting
 spread
@@ -5688,6 +5707,7 @@ swift
 switch
 switched
 switches
+switching
 sx
 sy
 symbol
@@ -5873,6 +5893,7 @@ timer's
 timers
 times
 timestamp
+timestamps
 timing
 tint
 tinted
@@ -5889,6 +5910,7 @@ tlsv1
 tmp
 tmpdir
 to
+today
 todo
 together
 toggle

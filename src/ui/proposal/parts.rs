@@ -192,6 +192,23 @@ pub fn pull_files(ui: &mut Ui, from: &str, p: &Project) {
         ),
     );
     widgets::muted(ui, "Folders it could copy");
+    folders(ui, p);
+}
+
+pub fn push_files(ui: &mut Ui, from: &str, p: &Project) {
+    fact(ui, "Project", &p.name, false);
+    fact(ui, "May push", from, false);
+    widgets::caution(
+        ui,
+        &format!(
+            "If you accept, {from} or a program on it can replace and delete files here without asking again. This includes scripts run by commands and files shared by other projects. Only allow computers you trust."
+        ),
+    );
+    widgets::muted(ui, "Folders it could change");
+    folders(ui, p);
+}
+
+fn folders(ui: &mut Ui, p: &Project) {
     for f in &p.folders {
         match &f.local_path {
             Some(path) => {

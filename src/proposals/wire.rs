@@ -49,6 +49,7 @@ pub enum Proposed {
     },
     /// The built-in Pull files for the project, for the proposing computer.
     PullFiles,
+    PushFiles,
 }
 
 /// What the receiving computer says to a proposal.

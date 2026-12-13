@@ -16,12 +16,12 @@ pub struct Job {
     /// transfer has matched the two.
     pub project: ProjectId,
     pub project_name: String,
-    /// The `Pull files` a program ran, which its answer names: none for a
+    /// The built-in command a program ran, which its answer names: none for a
     /// transfer asked for as one.
     pub command: Option<RanAs>,
 }
 
-/// The built-in command a pull ran as.
+/// The built-in command a transfer ran as.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RanAs {
     pub id: CommandId,
@@ -30,11 +30,15 @@ pub struct RanAs {
 }
 
 impl Job {
-    /// The pull a program asked for by running `Pull files`.
-    pub fn of_pull_files(cmd: &Offered) -> Job {
+    /// The transfer a program asked for by running a built-in command.
+    pub fn of_builtin(cmd: &Offered) -> Job {
         let c = &cmd.command;
         Job {
-            direction: Direction::Pull,
+            direction: if c.builtin.as_deref() == Some(crate::remote_commands::PUSH_FILES) {
+                Direction::Push
+            } else {
+                Direction::Pull
+            },
             computer: cmd.computer,
             computer_name: cmd.computer_name.clone(),
             project: c.project,

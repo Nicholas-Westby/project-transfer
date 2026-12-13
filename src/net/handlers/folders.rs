@@ -9,12 +9,17 @@
 
 use crate::model::{Folder, Os, Project};
 use crate::protocol::FolderScan;
-use crate::remote_commands::{pulled_by_others, runs_for_others};
+use crate::remote_commands::{pulled_by_others, pushed_by_others, runs_for_others};
 
 /// Why another computer can't move `folder` of `p`, if it can't. `me` is
 /// this computer's name: the asker shows the words.
 pub(super) fn kept_in_place(p: &Project, folder: &Folder, me: &str) -> Option<String> {
     let name = &p.name;
+    if pushed_by_others(p) {
+        return Some(format!(
+            "{me} lets computers push files to `{name}`. Only its user can move its folders. Change it on {me}."
+        ));
+    }
     if pulled_by_others(p) {
         return Some(format!(
             "{me} lets other computers pull the files of `{name}`, so only its user can move \
@@ -41,6 +46,14 @@ pub(super) fn placed_here_only(all: &[Project], incoming: &Project, me: &str) ->
     let known = |f: &&Folder| local.folders.iter().any(|x| x.id == f.id);
     let unplaced = |f: &&Folder| f.local_path.is_none();
     let name = &local.name;
+    if pushed_by_others(local)
+        && (incoming.folders.iter().any(|f| !known(&f))
+            || local.folders.iter().any(|f| unplaced(&f)))
+    {
+        return Some(format!(
+            "{me} lets computers push files to `{name}`. Only its user can add or place folders. Set them up on {me}."
+        ));
+    }
     if pulled_by_others(local) {
         let added = incoming.folders.iter().any(|f| !known(&f));
         let anything = added || local.folders.iter().any(|f| unplaced(&f));

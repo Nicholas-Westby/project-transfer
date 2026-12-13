@@ -140,6 +140,7 @@ pub enum What {
     },
     /// Pull files for the project, for the computer that proposes it alone.
     PullFiles,
+    PushFiles,
 }
 
 /// One item of a proposal this computer took in.
@@ -163,6 +164,7 @@ impl Item {
             What::Change(_) => Kind::Change,
             What::Delete { .. } => Kind::Delete,
             What::PullFiles => Kind::PullFiles,
+            What::PushFiles => Kind::PushFiles,
         }
     }
 }
@@ -251,7 +253,7 @@ impl Received {
                     (c.line, c.description) = (None, None);
                     c.types.clear();
                 }
-                What::PullFiles | What::Delete { .. } => {}
+                What::PullFiles | What::PushFiles | What::Delete { .. } => {}
             }
         }
     }

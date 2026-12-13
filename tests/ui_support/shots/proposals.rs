@@ -51,6 +51,17 @@ pub fn all(dir: &Path) {
         }),
         none,
     );
+    super::shot(
+        dir,
+        "50-push-files",
+        with(|s| {
+            new_one(s);
+            let item = &mut s.proposals[0].items[0];
+            item.what = project_transfer::proposals::What::PushFiles;
+            item.note = "Send the generated site to the preview server.".into();
+        }),
+        none,
+    );
     super::shot(dir, "50c-proposal-ten", with(ten), none);
     super::shot(dir, "50d-proposal-ten-end", with(ten), |h| {
         settled(h);

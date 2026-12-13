@@ -61,6 +61,7 @@ impl Core {
             allows: reached.allows,
             projects: &reached.projects,
             pull_offers: &reached.pull_offers,
+            push_offers: &reached.push_offers,
         };
         let picked = match pick(&ask.project, &here, &c) {
             Ok(picked) => picked,

@@ -308,3 +308,6 @@ async fn a_computer_that_may_pull_anyway_is_answered_as_before() {
         Response::FileHeader { .. }
     ));
 }
+
+#[path = "offer_push_tests.rs"]
+mod push;

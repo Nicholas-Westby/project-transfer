@@ -163,7 +163,7 @@ fn a_built_in_command_this_version_does_not_know_waits_for_an_update() {
     let fake = offered();
     fake.update(|s| {
         let p = &s.projects[0];
-        let c = offer(p.id, &p.name, "push_files");
+        let c = offer(p.id, &p.name, "future_files");
         s.remote_commands.insert(DESKTOP, vec![c]);
     });
     let h = ui_harness(fake.clone());
@@ -209,4 +209,30 @@ fn a_pull_a_program_asked_for_shows_as_such() {
         "Scanning garden-planner here and on Desktop Swift Heron"
     ));
     assert!(says(&h, "A program on this computer asked for this pull"));
+}
+
+#[test]
+fn a_push_offer_opens_a_push_preview_and_leaves_pulls_off() {
+    let fake = offered();
+    let project = garden(&fake);
+    fake.update(|s| {
+        let p = &s.projects[0];
+        let mut c = offer(p.id, &p.name, "push_files");
+        c.label = "Push files".into();
+        s.remote_commands.insert(DESKTOP, vec![c]);
+    });
+    let mut h = ui_harness(fake.clone());
+    assert!(!enabled(&h, "Pull from Desktop Swift Heron"));
+    assert!(enabled(&h, "Push to Desktop Swift Heron"));
+    h.get_by_label("Run Push files").click();
+    h.run();
+    assert_eq!(
+        fake.actions(),
+        vec![Action::Prepare(TransferRequest {
+            peer: DESKTOP,
+            project,
+            direction: Direction::Push,
+            send_everything: false,
+        })]
+    );
 }

@@ -48,6 +48,12 @@ fn add_built_in(h: &mut Window) {
 
 pub fn all(dir: &Path) {
     let none = |_: &mut Window| {};
+    tall(dir, "43-push-add", FakeBackend::seeded(), |h| {
+        add_built_in(h);
+        h.get_by_label("Push files").click_accesskit();
+        h.run_ok();
+        h.get_by_label("Desktop Swift Heron").click_accesskit();
+    });
     tall(dir, "43-pull-add", FakeBackend::seeded(), add_built_in);
     tall(dir, "43b-pull-add-ticked", FakeBackend::seeded(), |h| {
         add_built_in(h);
@@ -84,7 +90,7 @@ pub fn all(dir: &Path) {
     let newer = asking();
     newer.update(|s| {
         let p = &s.projects[0];
-        let c = pull_offer(p.id, &p.name, "push_files");
+        let c = pull_offer(p.id, &p.name, "future_files");
         s.remote_commands.insert(DESKTOP, vec![c]);
     });
     tall(dir, "44d-offer-row-newer", newer, none);

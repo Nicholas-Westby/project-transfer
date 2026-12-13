@@ -78,7 +78,7 @@ pub(super) async fn prepare_with(
     let there = mine.and_then(|p| link::counterpart(&projects, p, &status.projects));
     let there = there.unwrap_or(req.project);
     status.check(&peer, req.direction, there)?;
-    let files_only = req.direction == Direction::Pull && status.files_only(there);
+    let files_only = status.files_only(there, req.direction);
     let theirs = status.projects;
     let link = link::plan(conn, &projects, req.project, &theirs).await?;
     if let Some(l) = &link {
@@ -116,9 +116,9 @@ pub(super) async fn prepare_with(
             let with_you = info.as_ref().is_some_and(|i| i.last_with_you);
             let kept_by = KeptBy::find(shared, Some(&p), req.peer, with_you).await;
             ctx.want_baseline = matches!(kept_by, KeptBy::There);
-            description = p
-                .description
-                .replaces(&info.map(|i| i.description).unwrap_or_default());
+            description = !files_only
+                && p.description
+                    .replaces(&info.map(|i| i.description).unwrap_or_default());
             let multi = p.folders.len() > 1;
             let home = shared.home.as_deref();
             for f in &p.folders {
@@ -141,6 +141,10 @@ pub(super) async fn prepare_with(
                     hint,
                 };
                 let remote = ctx.remote_scan(ask).await?;
+                if files_only && !remote.set_up {
+                    ctx.leave_out(&f.name, format!("Push files needs a matching folder set up on {peer}. Choose one there first."));
+                    continue;
+                }
                 let names: Vec<&str> = p.folders.iter().map(|f| f.name.as_str()).collect();
                 check_names_for(&names, remote.os, &peer)?;
                 let claims = !remote.set_up && remote.exists && !remote.manifest.entries.is_empty();

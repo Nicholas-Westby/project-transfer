@@ -19,7 +19,8 @@ use crate::shared_commands::stamp_after;
 mod built_in;
 use crate::model::FolderId;
 pub use built_in::{
-    PULL_FILES, PULL_FILES_LABEL, builtin, may_pull, pull_files, pull_offers, pulled_by_others,
+    PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL, builtin, may_pull, may_push,
+    pull_files, pull_offers, pulled_by_others, push_files, push_offers, pushed_by_others,
 };
 
 /// The longest value taken for one input. Values become environment
@@ -42,6 +43,9 @@ pub fn runs_for_others(c: &Command) -> bool {
 /// another computer names, as it does for a folder it sends or hints at
 /// for one it is asked about, could be any folder under home.
 pub fn placed_by_user(p: &Project, folder: FolderId) -> Option<&'static str> {
+    if pushed_by_others(p) {
+        return Some("other computers push files to this project");
+    }
     if pulled_by_others(p) {
         return Some("other computers pull this project's files from this computer");
     }
@@ -79,6 +83,7 @@ pub fn offered(projects: &[Project], computer: InstanceId) -> Vec<RemoteCommand>
         for c in p.commands.iter().filter(|c| allowed(c, computer)) {
             let description = match builtin(c) {
                 None => c.description.clone(),
+                Some(PUSH_FILES) => "Copies this project's files to this computer. Update Project Transfer to use it.".into(),
                 Some(PULL_FILES) => built_in::FOR_AN_OLDER_VERSION.to_string(),
                 // One a newer version wrote, which this one can't do.
                 Some(_) => continue,
