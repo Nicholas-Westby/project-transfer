@@ -54,6 +54,14 @@ impl Core {
             NetEvent::RunRemote(ask) => self.run_for_peer(ask),
             NetEvent::RunFiles(ask) => self.files_for_peer(ask),
             NetEvent::Proposal(asked) => self.proposal_asked(asked),
+            NetEvent::Notification {
+                peer,
+                fingerprint,
+                note,
+                reply,
+            } => {
+                let _ = reply.send(self.receive_notification(peer, &fingerprint, note).await);
+            }
             _ => {}
         }
     }

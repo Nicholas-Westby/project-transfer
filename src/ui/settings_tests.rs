@@ -22,6 +22,7 @@ fn me() -> InstanceSettings {
         control_transfers: Default::default(),
         proposals: Default::default(),
         sounds: Default::default(),
+        notifications: Default::default(),
         input_types: Vec::new(),
     }
 }

@@ -38,6 +38,7 @@ pub(super) fn shared(
         control_transfers: Default::default(),
         proposals: Default::default(),
         sounds: Default::default(),
+        notifications: Default::default(),
         input_types: Vec::new(),
     };
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();

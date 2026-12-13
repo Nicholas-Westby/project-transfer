@@ -25,6 +25,7 @@ pub mod model;
 pub mod naming;
 pub mod nap;
 pub mod net;
+pub mod notifications;
 pub mod plain;
 pub mod proposals;
 pub mod protocol;

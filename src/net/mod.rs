@@ -151,6 +151,12 @@ pub enum NetEvent {
     RunFiles(RunFilesRequest),
     /// It proposes commands, or asks about a proposal it made.
     Proposal(Asked),
+    Notification {
+        peer: InstanceId,
+        fingerprint: String,
+        note: crate::notifications::Notification,
+        reply: tokio::sync::oneshot::Sender<crate::protocol::Response>,
+    },
 }
 
 /// Adds or replaces the peer by id, saving before the in-memory list changes

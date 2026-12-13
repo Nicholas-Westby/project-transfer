@@ -196,6 +196,7 @@ DirBuilderExt
 DirEntry
 DisclosureTriangle
 DiscoveryEvent
+DismissNotifications
 DismissPairing
 DismissPairPrompt
 DismissTransfer
@@ -517,6 +518,7 @@ PreCommit
 PrepareBatch
 PrepareSync
 PretendWinitDelegate
+PreviewNotification
 PrivateKeyDer
 PrivatePkcs8KeyDer
 PrivateUse
@@ -649,6 +651,7 @@ SetInputTypes
 SetListWidth
 SetMtime
 SetName
+SetNotifications
 SetParams
 SetPeerFolderPath
 SetPrimary

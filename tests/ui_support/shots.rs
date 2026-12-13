@@ -6,6 +6,7 @@ mod commands;
 mod files;
 mod inputs;
 mod menus;
+mod notifications;
 mod pairing;
 mod preview;
 mod proposals;
@@ -219,6 +220,7 @@ pub fn all(dir: &Path) {
         h.get_by_label("Add command").click_accesskit();
     });
     chains::all(dir);
+    notifications::all(dir);
     commands::all(dir);
     inputs::all(dir);
     types::all(dir);

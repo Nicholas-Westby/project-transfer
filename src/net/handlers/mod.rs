@@ -154,6 +154,19 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             inputs,
             files,
         } => return remote_run::run(ctx, stream, project, command, inputs, files).await,
+        Request::Notify(note) => {
+            let (reply, answer) = tokio::sync::oneshot::channel();
+            let request = super::NetEvent::Notification {
+                peer: ctx.peer.id,
+                fingerprint: ctx.peer.fingerprint.clone(),
+                note,
+                reply,
+            };
+            let _ = ctx.shared.events.send(request);
+            answer.await.unwrap_or_else(|_| {
+                refused("This computer couldn't take the notification. Try again.")
+            })
+        }
         req @ (Request::Propose { .. }
         | Request::ProposalState { .. }
         | Request::WithdrawProposal { .. }) => proposals::answer(ctx, req).await,

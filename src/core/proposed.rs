@@ -6,7 +6,6 @@
 use super::{AppCore, Core};
 use crate::model::{InstanceId, Sounds, TakeProposals};
 use crate::proposals::{Book, Quiet, State, ended};
-use crate::sound::Speaker;
 use crate::transfer::projects::now_ms;
 use anyhow::Context;
 use std::path::Path;
@@ -15,8 +14,6 @@ use tracing::warn;
 
 pub(super) struct Desk {
     pub book: Mutex<Book>,
-    /// The app's sounds, which only a copy with a window plays aloud.
-    pub speaker: Speaker,
     /// Wakes the watch over the proposals this computer's programs sent.
     pub sent_one: Notify,
     /// How often the log says a proposal was turned away.
@@ -24,14 +21,9 @@ pub(super) struct Desk {
 }
 
 impl Desk {
-    /// `window`: whether this copy of the app has one, and so is heard.
-    pub fn open(root: &Path, window: bool) -> Desk {
+    pub fn open(root: &Path) -> Desk {
         Desk {
             book: Mutex::new(Book::load(root)),
-            speaker: match window {
-                true => Speaker::real(),
-                false => Speaker::silent(),
-            },
             sent_one: Notify::new(),
             quiet: std::sync::Mutex::new(Quiet::default()),
         }
@@ -157,7 +149,7 @@ impl Core {
         if self.shared.settings.read().await.sounds == Sounds::Muted {
             return;
         }
-        self.proposals.speaker.chime();
+        self.speaker.chime();
     }
 
     pub(super) async fn set_sounds(&self, on: bool) -> anyhow::Result<()> {
@@ -177,6 +169,6 @@ impl Core {
 impl AppCore {
     /// How many sounds this copy played, or would have with a window.
     pub fn sounds_played(&self) -> usize {
-        self.core.proposals.speaker.played()
+        self.core.speaker.played()
     }
 }

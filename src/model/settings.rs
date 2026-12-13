@@ -146,6 +146,9 @@ pub struct InstanceSettings {
     /// Whether the app makes sounds at all.
     #[serde(default, deserialize_with = "forgiving")]
     pub sounds: super::Sounds,
+    /// What notifications this computer accepts and how they sound.
+    #[serde(default)]
+    pub notifications: crate::notifications::Preferences,
     /// The types of input this computer's user made, which any command's
     /// input can be held to (`input_types`).
     #[serde(default, deserialize_with = "each_that_reads")]

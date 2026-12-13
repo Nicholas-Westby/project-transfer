@@ -41,6 +41,11 @@ impl Core {
             (_, path) if super::control_proposals::routed(path) => {
                 self.proposals_reply(method, req).await
             }
+            ("POST", "/v1/notify") if req.header("content-length").is_none() => Reply::error(
+                411,
+                "Send the notification as JSON with a Content-Length header. See GET /v1/help.",
+            ),
+            ("POST", "/v1/notify") => self.notify_reply(&req.body).await,
             ("GET", "/v1/commands") => self.list_reply().await,
             // Without one the body is taken to be empty, and the program
             // told its run names no command.
@@ -66,7 +71,7 @@ impl Core {
             (_, "/" | "/v1/help" | "/v1/commands" | "/v1/projects") => {
                 Reply::error(405, format!("Use GET for {}.", req.path))
             }
-            (_, "/v1/run" | "/v1/transfer" | "/v1/compare") => {
+            (_, "/v1/run" | "/v1/transfer" | "/v1/compare" | "/v1/notify") => {
                 Reply::error(405, format!("Use POST for {}.", req.path))
             }
             _ => Reply::error(

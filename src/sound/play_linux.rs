@@ -89,7 +89,7 @@ fn pulse(pcm: &[u8]) -> Result<(), String> {
             c"Project Transfer".as_ptr(),
             PA_STREAM_PLAYBACK,
             null(),
-            c"Proposed commands".as_ptr(),
+            c"Project Transfer sounds".as_ptr(),
             &spec,
             null(),
             null(),

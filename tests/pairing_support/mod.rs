@@ -62,6 +62,7 @@ async fn start(answer: Option<Option<Permissions>>) -> Instance {
         control_transfers: Default::default(),
         proposals: Default::default(),
         sounds: Default::default(),
+        notifications: Default::default(),
         input_types: Vec::new(),
     };
     let (tx, mut rx) = mpsc::unbounded_channel();

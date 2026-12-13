@@ -22,6 +22,7 @@ pub enum Sheet {
         folder: PathBuf,
     },
     Computers,
+    Notifications,
     PairSetup {
         target: Discovered,
         requested: Permissions,

@@ -149,12 +149,15 @@ fn a_status_from_an_older_version_offers_no_commands_to_run() {
     let old = r#"{"Status":{"allows":{"may_push_to_me":false,"may_pull_from_me":true},
         "projects":[]}}"#;
     let Response::Status {
-        remote_commands, ..
+        remote_commands,
+        notifications,
+        ..
     } = serde_json::from_str(old).unwrap()
     else {
         panic!("not a status");
     };
     // None, not an empty list: the computer can't run any, whoever asks.
+    assert!(!notifications);
     assert_eq!(remote_commands, None);
 }
 

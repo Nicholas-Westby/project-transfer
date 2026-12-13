@@ -65,7 +65,9 @@ impl App {
                             self.view.activity_open = !self.view.activity_open;
                         }
                         self.proposals_button(ui, s);
+                        let showing_note = self.notification_button(ui, s);
                         if !self.view.activity_open
+                            && !showing_note
                             && let Some(last) = s.activity.last()
                         {
                             links::room(ui);

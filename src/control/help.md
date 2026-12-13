@@ -1,6 +1,6 @@
 # Project Transfer control API
 
-Project Transfer runs on this computer, where it is called "{computer}". Other computers paired with it can let this one run chosen commands on them, and push projects to them or pull projects from them. With this API a program on this computer lists those commands, runs one and reads what it printed, pushes and pulls projects, and proposes commands to the other computer's user.
+Project Transfer runs on this computer, where it is called "{computer}". Other computers paired with it can let this one run chosen commands on them, and push projects to them or pull projects from them. With this API a program on this computer lists those commands, runs one and reads what it printed, pushes and pulls projects, proposes commands and sends notifications to the other computer's user.
 
 Only commands that the other computer's user set up for this computer can run. You can't run a command of your own there or change one, unless that user accepts it when you propose it. You can give values for the inputs a command names, and files from this computer for an input that takes files.
 
@@ -332,6 +332,20 @@ The answer:
 - `stdout` says it all in words. Each list, there and in the JSON, stops at 200 entries; `stdout` then says how many more there are, `truncated` is true, and `count` is still all of them.
 - A push or a pull through `POST /v1/transfer` is the whole transfer, and undoes what changed on the computer it goes to. To keep what changed on both, transfer in Project Transfer's window, where each line can be looked over and unticked first.
 - 400: the body is wrong, or `computer` is left out where this computer is paired with more than one. 403: the other computer lets this one transfer the project neither way, or this computer's user turned programs' transfers off; the error says which, and what to ask for. 404: no paired computer, or no project, of that name or id. 409: a name fits more than one, or a folder of the project isn't where this computer keeps it. 502: the other computer can't be reached, or refused. 504: the time ran out.
+
+## Send a notification
+
+`POST /v1/notify` sends plain text to one paired computer. Both copies of Project Transfer must be running. Save the following JSON as `notification.json` and use the token and address from Connecting.
+
+    {"computer": "Desktop Swift Heron", "type": "success", "subject": "Build passed", "message": "All 83 tests passed. The preview is ready."}
+
+    printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/notify" -H 'Content-Type: application/json' -d @notification.json
+
+- Give `computer` by name or id. Omit it if exactly one computer is paired.
+- Choose `info` (the default), `success` or `urgent` for `type`. The receiver chooses chimes, spoken labels or silence in Settings. Only the type can be spoken. An urgent message also asks the window manager for attention if the app is in the background.
+- Both `subject` and `message` are required. Keep the subject to one line of up to 120 characters and the message to 2,000 characters and 32 lines. Use plain text without hidden or control characters. Line breaks are allowed in the message.
+- A 200 reply with `delivered: true` includes the notification `id`, `computer`, `computer_id`, `type` and a summary in `stdout`. It confirms arrival in the app. The person may still be away. The latest 50 messages appear beside Activity until dismissed, unpaired or the app quits.
+- A 403 means the receiver has turned off notifications. The receiver accepts up to 10 messages per paired computer and 50 total in a rolling minute. A 429 includes `Retry-After` and `retry_after_seconds`. After a timeout or lost connection the message may already have arrived. Retrying can send a duplicate.
 
 ## Input types
 

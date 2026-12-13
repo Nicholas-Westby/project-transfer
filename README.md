@@ -55,6 +55,8 @@ in the preview. The initiating computer's rules apply to both sides.
 - The **Control API** lets local programs run offered commands, compare and
   transfer projects, or propose adding, editing or deleting a command.
   Proposals require approval on the host. **API transfers skip the preview.**
+  Send notifications with `POST /v1/notify`. Choose chimes, spoken labels
+  or silence under **Settings → Notifications** on the receiving computer.
   Open **Help** or see the [API reference](src/control/help.md).
 
 Project traffic stays on private networks. Allow TCP 47820 for transfers

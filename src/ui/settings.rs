@@ -38,6 +38,7 @@ pub struct Draft {
     pub reveal_control_api: bool,
     /// Whether paired computers may propose commands, and sounds are muted.
     pub proposals: super::proposal::settings::Choices,
+    pub notifications: crate::notifications::Preferences,
 }
 
 impl From<&InstanceSettings> for Draft {
@@ -57,6 +58,7 @@ impl From<&InstanceSettings> for Draft {
             types: Types::of(&s.input_types),
             reveal_control_api: false,
             proposals: super::proposal::settings::Choices::of(s),
+            notifications: s.notifications,
         }
     }
 }
@@ -98,6 +100,9 @@ impl Draft {
             out.push(Action::SetInputTypes(self.types.list.clone()));
         }
         out.extend(self.proposals.actions(me));
+        if self.notifications != me.notifications {
+            out.push(Action::SetNotifications(self.notifications));
+        }
         out
     }
 }
@@ -166,6 +171,7 @@ impl App {
         self.updates_section(ui, s);
         checks_section(ui, d);
         super::proposal::settings::section(ui, &mut d.proposals);
+        self.notification_settings(ui, &mut d.notifications, d.proposals.muted, s.me.sounds);
 
         ui.add_space(16.0);
         widgets::section(ui, "Ignore list");

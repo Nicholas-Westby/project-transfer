@@ -32,6 +32,7 @@ impl Request {
             Request::SetFolderPath { .. } => "SetFolderPath",
             Request::RunRemote { .. } => "RunRemote",
             Request::Propose { .. } => "Propose",
+            Request::Notify(_) => "Notify",
             Request::ProposalState { .. } => "ProposalState",
             Request::WithdrawProposal { .. } => "WithdrawProposal",
         }

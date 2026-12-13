@@ -115,6 +115,7 @@ fn a_status_names_projects_computers_and_commands_plainly() {
             builtin: None,
         }]),
         proposals: true,
+        notifications: true,
     };
     let Response::Status {
         projects,

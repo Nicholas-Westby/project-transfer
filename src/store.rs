@@ -74,6 +74,7 @@ impl Store {
             control_transfers: Default::default(),
             proposals: Default::default(),
             sounds: Default::default(),
+            notifications: Default::default(),
             input_types: Vec::new(),
         };
         self.save_instance(&settings)?;

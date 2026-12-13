@@ -39,6 +39,8 @@ pub enum Response {
         /// `ProposalState` or `WithdrawProposal`.
         #[serde(default)]
         proposals: bool,
+        #[serde(default)]
+        notifications: bool,
     },
     ProjectInfo(Option<RemoteProject>),
     Manifest(FolderScan),
@@ -84,6 +86,7 @@ pub enum Response {
     },
     /// What became of `Propose`.
     Proposal(Answer),
+    Notification(crate::notifications::Delivery),
     /// Where a proposal stands: None when the answering computer knows of
     /// no such proposal from the asker, or forgot it a day after it was
     /// decided.

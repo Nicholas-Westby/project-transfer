@@ -13,6 +13,7 @@ mod ignore;
 mod inputs;
 mod last_started;
 mod listed;
+mod notifications;
 mod offers;
 mod pair_ran_out;
 mod paired;

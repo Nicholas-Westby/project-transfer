@@ -69,6 +69,14 @@ fn all_requests() -> Vec<(Request, Need)> {
             },
             Need::Paired,
         ),
+        (
+            R::Notify(crate::notifications::Notification {
+                kind: crate::notifications::Kind::Info,
+                subject: "Status".into(),
+                message: "Ready".into(),
+            }),
+            Need::Paired,
+        ),
         (R::Propose { items: vec![] }, Need::Paired),
         (R::ProposalState { id: u() }, Need::Paired),
         (R::WithdrawProposal { id: u() }, Need::Paired),

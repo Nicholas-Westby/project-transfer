@@ -233,6 +233,8 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         files: Vec<SentFile>,
     },
+    /// Sent only to a peer advertising notifications in its Status.
+    Notify(crate::notifications::Notification),
     /// Proposes new remote commands, or changes to ones the receiver runs
     /// for the asker, to the receiver's user, who accepts or rejects each
     /// (`proposals`). Answered with `Proposal`. Only for a receiver whose

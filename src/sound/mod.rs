@@ -1,12 +1,12 @@
-//! The sounds the app makes. There is one, the chime that says a paired
-//! computer proposed commands, and every sound goes through a `Speaker`,
-//! so that muting them all is one switch and tests make none.
+//! The proposal chime and fixed notification sounds share a speaker.
+//! The app never synthesizes speech or reads a sender's text aloud.
 //!
 //! The app plays sounds itself, in its own process, and never starts one
 //! to play them. Playing is best effort: a computer without sound, or
 //! without the library it plays through, logs why and stays quiet.
 
 pub mod chime;
+mod notifications;
 mod play;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -39,6 +39,19 @@ impl Speaker {
         self.played.fetch_add(1, Ordering::Relaxed);
         if self.heard {
             play::wav(chime::wav());
+        }
+    }
+
+    pub fn notification(
+        &self,
+        style: crate::notifications::Sound,
+        kind: crate::notifications::Kind,
+    ) {
+        if let Some(wav) = notifications::clip(style, kind) {
+            self.played.fetch_add(1, Ordering::Relaxed);
+            if self.heard {
+                play::wav(wav);
+            }
         }
     }
 

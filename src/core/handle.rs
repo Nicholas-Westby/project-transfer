@@ -176,6 +176,22 @@ impl Core {
             Action::Proposal(d) => self.decide_proposal(d).await,
             Action::SetTakeProposals(on) => self.set_take_proposals(on).await,
             Action::SetSounds(on) => self.set_sounds(on).await,
+            Action::SetNotifications(prefs) => self
+                .update_settings(|s| s.notifications = prefs)
+                .await
+                .map(|_| ()),
+            Action::PreviewNotification(style, kind) => {
+                if self.shared.settings.read().await.sounds != crate::model::Sounds::Muted {
+                    self.speaker.notification(style, kind);
+                }
+                Ok(())
+            }
+            Action::DismissNotifications(ids) => {
+                self.ui.update(|s| {
+                    std::sync::Arc::make_mut(&mut s.notifications).retain(|n| !ids.contains(&n.id));
+                });
+                Ok(())
+            }
             Action::Chime => {
                 self.chime().await;
                 Ok(())

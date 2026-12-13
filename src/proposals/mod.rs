@@ -29,6 +29,7 @@ mod words;
 pub use after::{Mark, after, line_marks, shown_hash};
 pub use book::{Book, FILE};
 pub use chars::{MAX_MARKS, alike, hides};
+pub(crate) use chars::{shows_nothing, stacked};
 pub use check::{Here, count, take_in, words as item_words};
 pub use decide::{Decide, Decision, Shown, command, shown};
 pub use limits::{Later, room};

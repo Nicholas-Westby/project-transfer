@@ -46,6 +46,7 @@ mod list_width;
 mod marks;
 mod menu;
 mod new_project;
+mod notifications;
 mod pair_prompt;
 mod pair_time;
 mod pairing;
@@ -247,6 +248,7 @@ impl App {
             Sheet::None => {}
             Sheet::NewProject { name, folder } => self.new_project_sheet(ui, s, name, folder),
             Sheet::Computers => self.computers_sheet(ui, s),
+            Sheet::Notifications => self.notifications_sheet(ui, s),
             Sheet::PairSetup {
                 target,
                 requested,

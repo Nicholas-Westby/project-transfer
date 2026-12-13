@@ -40,6 +40,7 @@ pub(super) async fn status(shared: &Shared, allows: Permissions, caller: Instanc
         reachable,
         remote_commands: Some(offered),
         proposals: true,
+        notifications: true,
     }
 }
 

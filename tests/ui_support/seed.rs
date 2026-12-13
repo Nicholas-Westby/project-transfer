@@ -58,6 +58,7 @@ pub fn seeded_state() -> UiState {
         control_transfers: Default::default(),
         proposals: Default::default(),
         sounds: Default::default(),
+        notifications: Default::default(),
         input_types: Vec::new(),
     };
     let mut s = UiState::new(me, 47820);

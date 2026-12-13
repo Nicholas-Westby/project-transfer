@@ -65,6 +65,8 @@ pub struct UiState {
     pub control: ControlState,
     /// What paired computers proposed that waits for this computer's user, oldest first.
     pub proposals: Vec<crate::proposals::Received>,
+    /// Share the inbox across frames. Only arrivals and dismissals change it.
+    pub notifications: Arc<Vec<crate::notifications::Received>>,
     /// How the last few that waited stopped waiting (`proposals::ended`).
     pub proposals_ended: Vec<crate::proposals::ended::Ended>,
 }
@@ -112,6 +114,7 @@ impl UiState {
             changes: Default::default(),
             control: ControlState::Off,
             proposals: Vec::new(),
+            notifications: Default::default(),
             proposals_ended: Vec::new(),
         }
     }
@@ -258,6 +261,18 @@ impl StateHandle {
             ctx.request_repaint();
         }
         out
+    }
+
+    /// Ask the window manager once on arrival, even for a minimized
+    /// window that isn't drawing. Never bring it to the front.
+    pub(crate) fn attention_if_away(&self) {
+        if let Some(ctx) = &self.ctx
+            && !ctx.input(|i| i.focused)
+        {
+            ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
+                egui::UserAttentionType::Informational,
+            ));
+        }
     }
 
     pub(crate) fn info(&self, text: impl Into<String>) {

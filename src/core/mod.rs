@@ -28,6 +28,7 @@ mod installing;
 mod library;
 mod listen;
 mod net_events;
+mod notifications;
 mod options;
 mod pair_time;
 mod pairing;
@@ -144,8 +145,9 @@ struct Core {
     watcher: Arc<watch::Watcher>,
     /// Where the files that go with runs here wait.
     run_files: Arc<crate::run_files::Store>,
-    /// Proposed commands, both ways, and the app's sounds.
     proposals: Arc<proposed::Desk>,
+    notification_limits: Arc<Mutex<notifications::Limits>>,
+    speaker: Arc<crate::sound::Speaker>,
 }
 
 /// A panic in one task must not wedge every other user of the lock.
