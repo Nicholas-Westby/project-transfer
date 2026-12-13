@@ -170,6 +170,19 @@ impl Core {
         &self,
         cmd: CommandId,
         rx: Receiver<CommandOutput>,
+        each: impl FnMut(&CommandOutput) + Send + 'static,
+        ended: impl FnOnce(&StateHandle, &RunStatus) + Send + 'static,
+    ) {
+        self.follow_into(cmd, cmd, rx, each, ended);
+    }
+
+    /// A chain shares one output panel across all of its steps. Only
+    /// the chain itself finishes that panel.
+    pub(super) fn follow_into(
+        &self,
+        cmd: CommandId,
+        panel: CommandId,
+        rx: Receiver<CommandOutput>,
         mut each: impl FnMut(&CommandOutput) + Send + 'static,
         ended: impl FnOnce(&StateHandle, &RunStatus) + Send + 'static,
     ) {
@@ -180,7 +193,7 @@ impl Core {
                 let status = match out {
                     CommandOutput::Line { stderr, text, .. } => {
                         ui.update(|s| {
-                            if let Some(r) = s.command_runs.get_mut(&cmd) {
+                            if let Some(r) = s.command_runs.get_mut(&panel) {
                                 r.push(OutputLine { stderr, text });
                             }
                         });
@@ -191,6 +204,9 @@ impl Core {
                 };
                 runs.remove(cmd);
                 ended(&ui, &status);
+                if cmd != panel {
+                    break;
+                }
                 ui.update(|s| {
                     if let Some(r) = s.command_runs.get_mut(&cmd) {
                         r.status = status;

@@ -1,2 +1,5 @@
-+LetPushFiles
-+PushFiles
++AllPassed
++AnyFailed
++EditChain
++RunChain
++SaveChain

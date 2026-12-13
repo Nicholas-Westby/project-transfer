@@ -1,6 +1,7 @@
 //! Renders each screen and dialog to PNG files for a person to look at.
 
 mod batch;
+mod chains;
 mod commands;
 mod files;
 mod inputs;
@@ -217,6 +218,7 @@ pub fn all(dir: &Path) {
     shot(dir, "16-command-editor", FakeBackend::seeded(), |h| {
         h.get_by_label("Add command").click_accesskit();
     });
+    chains::all(dir);
     commands::all(dir);
     inputs::all(dir);
     types::all(dir);

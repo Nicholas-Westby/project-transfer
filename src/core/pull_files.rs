@@ -83,6 +83,9 @@ pub(super) fn is_pull_files(c: &Command) -> bool {
 /// Why a built-in command isn't `what`: changed, shared, sent out or run
 /// as a command with text is. None for any other command.
 pub(super) fn not_for(c: &Command, what: Not) -> Option<String> {
+    if c.chain.is_some() {
+        return Some("A chain runs locally. Use its own editor and run sheet.".into());
+    }
     remote_commands::builtin(c)?;
     let label = &c.label;
     if remote_commands::builtin(c) == Some(PUSH_FILES) {

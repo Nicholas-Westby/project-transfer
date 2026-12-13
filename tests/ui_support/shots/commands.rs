@@ -44,6 +44,7 @@ fn with_shared_commands() -> Arc<FakeBackend> {
                 created_on: release.created_on,
                 updated_at_ms: release.updated_at_ms,
                 deleted: false,
+                chain: None,
                 last_run_hash: None,
                 linked_to: Some(release.id),
                 remote: None,

@@ -27,10 +27,10 @@ pub use built_in::{
 /// variables, which every system limits in size.
 pub const MAX_INPUT_BYTES: usize = 16 * 1024;
 
-/// Whether `c` stays on this computer rather than travel with its project:
-/// it runs for other computers, or did and wasn't let travel since.
+/// Local chains stay here, as do remote commands until the owner
+/// explicitly lets them travel again.
 pub fn kept_here(c: &Command) -> bool {
-    c.remote.is_some()
+    c.chain.is_some() || c.remote.is_some()
 }
 
 /// Whether `c` is some paired computer's to run here, paused or not.
@@ -55,7 +55,7 @@ pub fn placed_by_user(p: &Project, folder: FolderId) -> Option<&'static str> {
 
 /// Whether `computer` may run `c` here.
 pub fn allowed(c: &Command, computer: InstanceId) -> bool {
-    !paused(c) && ticked(c, computer)
+    c.chain.is_none() && !paused(c) && ticked(c, computer)
 }
 
 /// Whether this computer's user lets `computer` run `c`, be it paused
@@ -185,6 +185,7 @@ pub fn deleted_here(c: &mut Command) {
         c.description.clear();
         c.input_types.clear();
     }
+    c.chain = None;
     c.deleted = true;
     c.remote = None;
 }
@@ -193,6 +194,7 @@ pub fn deleted_here(c: &mut Command) {
 /// and one kept here as a deletion with nothing of its text.
 pub fn as_sent(c: &Command) -> Command {
     let plain = Command {
+        chain: None,
         last_run_hash: None,
         remote: None,
         ..c.clone()
@@ -216,6 +218,7 @@ pub fn as_sent(c: &Command) -> Command {
 /// right to run anything on this computer.
 pub fn from_peer(c: &Command) -> Command {
     Command {
+        chain: None,
         last_run_hash: None,
         remote: None,
         ..c.clone()

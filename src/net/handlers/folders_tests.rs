@@ -37,6 +37,7 @@ fn token() -> Command {
         created_on: Os::current(),
         updated_at_ms: 1,
         deleted: false,
+        chain: None,
         last_run_hash: None,
         linked_to: None,
         remote: None,

@@ -16,6 +16,8 @@ use egui::Ui;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
     pub project: ProjectId,
+    pub chain: Box<super::chain_editor::Draft>,
+    pub composing: bool,
     pub text: CommandText,
     pub share: bool,
     /// The paired computers ticked to run a new command here.
@@ -45,6 +47,8 @@ impl Draft {
     pub fn new(project: ProjectId) -> Draft {
         Draft {
             project,
+            chain: Box::new(super::chain_editor::Draft::new(project)),
+            composing: false,
             text: CommandText::default(),
             share: false,
             remote: Vec::new(),
@@ -85,26 +89,37 @@ impl App {
             d.editing = None;
         }
         d.from_shared &= !list.is_empty();
-        let r = dialogs::sheet(ui, "add_command", 560.0, true, |ui| {
+        let clean =
+            d.chain.name.is_empty() && *d.chain == super::chain_editor::Draft::new(d.project);
+        let r = dialogs::sheet(ui, "add_command", 560.0, clean, |ui| {
             if let Some(e) = &mut d.editing {
                 return edit_shared(ui, s, e);
             }
             dialogs::sheet_title(ui, "Add command");
-            super::arrows::row(ui, |ui| {
-                let new = !d.from_shared && !d.built_in;
-                if super::marks::choice(ui, new, "New command").clicked() {
-                    (d.from_shared, d.built_in) = (false, false);
-                }
-                let shared = d.from_shared && !d.built_in;
-                if !list.is_empty() && super::marks::choice(ui, shared, "Shared commands").clicked()
-                {
-                    (d.from_shared, d.built_in) = (true, false);
-                }
-                if super::marks::choice(ui, d.built_in, "Built-in commands").clicked() {
-                    d.built_in = true;
-                }
+            super::arrows::group(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    let new = !d.from_shared && !d.built_in && !d.composing;
+                    if super::marks::choice(ui, new, "New command").clicked() {
+                        (d.from_shared, d.built_in, d.composing) = (false, false, false);
+                    }
+                    let shared = d.from_shared && !d.built_in && !d.composing;
+                    if !list.is_empty()
+                        && super::marks::choice(ui, shared, "Shared commands").clicked()
+                    {
+                        (d.from_shared, d.built_in, d.composing) = (true, false, false);
+                    }
+                    if super::marks::choice(ui, d.built_in, "Built-in commands").clicked() {
+                        (d.built_in, d.composing) = (true, false);
+                    }
+                    if super::marks::choice(ui, d.composing, "Chain").clicked() {
+                        (d.composing, d.built_in) = (true, false);
+                    }
+                })
             });
             ui.add_space(10.0);
+            if d.composing {
+                return super::chain_editor::body(ui, p, &mut d.chain, "Add chain").map(added);
+            }
             match (d.built_in, d.from_shared) {
                 (true, _) => built_in(ui, s, p, &mut d),
                 (false, true) => pick_shared(ui, s, p, &list, &mut d),
@@ -149,6 +164,9 @@ impl App {
 
 /// The action the Add button sends, if the sheet holds enough for one.
 fn adding(d: &Draft) -> Option<Action> {
+    if d.composing {
+        return Some(d.chain.save());
+    }
     if d.built_in {
         if d.push {
             return Some(Action::LetPushFiles(d.project, d.pushes.clone()));

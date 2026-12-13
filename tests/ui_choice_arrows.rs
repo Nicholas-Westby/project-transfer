@@ -178,7 +178,15 @@ fn the_arrows_stay_among_help_topics_and_kinds_of_command() {
     fake.update(|s| s.shared_commands = vec![shared(40, "Release"), shared(41, "Lint")]);
     let mut h = app(fake);
     click(&mut h, "Add command");
-    let kinds = named(&h, &["New command", "Shared commands", "Built-in commands"]);
+    let kinds = named(
+        &h,
+        &[
+            "New command",
+            "Shared commands",
+            "Built-in commands",
+            "Chain",
+        ],
+    );
     keeps(&mut h, "kinds of command", &kinds);
 }
 

@@ -48,6 +48,7 @@ fn file_command(computers: &[InstanceId], now_ms: i64, kind: &str, label: &str) 
         created_on: Os::current(),
         updated_at_ms: now_ms,
         deleted: false,
+        chain: None,
         last_run_hash: None,
         linked_to: None,
         remote: None,

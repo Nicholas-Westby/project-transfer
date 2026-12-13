@@ -30,6 +30,8 @@ pub enum Sheet {
     Settings(settings::Draft),
     AddCommand(add_command::Draft),
     EditCommand(command_editor::Draft),
+    EditChain(super::chain_editor::Draft),
+    RunChain(super::chain_review::Draft),
     /// Who may pull a project's files through its Pull files command.
     PullFiles(pull_files::Draft),
     RunCommand(run_sheet::Draft),

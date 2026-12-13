@@ -41,6 +41,7 @@ pub fn with_deploy(s: &mut UiState) {
         created_on: Os::current(),
         updated_at_ms: 0,
         deleted: false,
+        chain: None,
         last_run_hash: None,
         linked_to: None,
         remote: None,

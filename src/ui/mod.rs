@@ -9,6 +9,8 @@ mod arrows;
 mod batch_panel;
 pub mod batch_preview;
 mod batch_sheet;
+pub mod chain_editor;
+pub mod chain_review;
 mod changes;
 mod changes_words;
 pub mod command_editor;
@@ -251,6 +253,8 @@ impl App {
             } => self.pair_setup_sheet(ui, s, target, requested, offered),
             Sheet::Settings(draft) => self.settings_sheet(ui, s, draft),
             Sheet::AddCommand(draft) => self.add_command_sheet(ui, s, draft),
+            Sheet::EditChain(draft) => self.edit_chain_sheet(ui, s, draft),
+            Sheet::RunChain(draft) => self.chain_review_sheet(ui, s, draft),
             Sheet::EditCommand(draft) => self.edit_command_sheet(ui, s, draft),
             Sheet::PullFiles(draft) => self.pull_files_sheet(ui, s, draft),
             Sheet::RunCommand(draft) => self.run_command_sheet(ui, s, draft),

@@ -75,6 +75,7 @@ fn the_folder_others_run_commands_in_gets_no_place_from_another_computer() {
         created_on: crate::model::Os::current(),
         updated_at_ms: 1,
         deleted: false,
+        chain: None,
         last_run_hash: None,
         linked_to: None,
         remote: None,

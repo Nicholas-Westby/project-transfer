@@ -109,6 +109,9 @@ impl Os {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Command {
     pub id: CommandId,
+    /// Local orchestration only. Transfers strip this in both directions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chain: Option<crate::chain::Chain>,
     pub label: String,
     pub line: String,
     /// What it is for, or nothing. An older version of the app keeps

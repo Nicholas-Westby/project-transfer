@@ -72,7 +72,15 @@ impl App {
                          it.",
                     );
                     }
-                    remote_box::kept_badge(ui, s, c);
+                    if c.chain.is_some() {
+                        super::tips::badge(
+                            ui,
+                            "Chain",
+                            "Review the steps and run them on this computer. Each group runs in order.",
+                        );
+                    } else {
+                        remote_box::kept_badge(ui, s, c);
+                    }
                     let note = (c.created_on != Os::current()).then(|| {
                         let text = format!("Made on {}", os_name(c.created_on));
                         RichText::new(text).small().color(pal.muted())
@@ -82,7 +90,12 @@ impl App {
                     });
                     ui.scope(|ui| {
                         ui.set_max_width((ui.available_width() - room).max(0.0));
-                        ui.label(mono(&c.line).color(pal.muted()));
+                        if let Some(chain) = &c.chain {
+                            let summary = super::chain_editor::summary(chain);
+                            ui.label(RichText::new(summary).color(pal.muted()));
+                        } else {
+                            ui.label(mono(&c.line).color(pal.muted()));
+                        }
                     });
                     if let Some(n) = note {
                         ui.label(n);
@@ -108,13 +121,21 @@ impl App {
             ui.add(Label::new(text).wrap());
         }
         if start {
-            self.request_run(p.id, c);
+            if let Some(chain) = &c.chain {
+                self.view.sheet = Sheet::RunChain(super::chain_review::Draft::new(p, c.id, chain));
+            } else {
+                self.request_run(p.id, c);
+            }
         }
         if delete {
             self.view.confirm = Some(Confirm::DeleteCommand(p.id, c.id));
         }
         if edit {
-            self.view.sheet = Sheet::EditCommand(command_editor::Draft::of(p.id, c));
+            self.view.sheet = if let Some(chain) = &c.chain {
+                Sheet::EditChain(super::chain_editor::Draft::edit(p.id, c, chain))
+            } else {
+                Sheet::EditCommand(command_editor::Draft::of(p.id, c))
+            };
         }
         if unlink {
             self.act(Action::UnlinkCommand(p.id, c.id));

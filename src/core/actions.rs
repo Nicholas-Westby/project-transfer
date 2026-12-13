@@ -140,6 +140,8 @@ pub enum Action {
     /// linked to it.
     EditCommand(ProjectId, CommandId, CommandText),
     DeleteCommand(ProjectId, CommandId),
+    SaveChain(ProjectId, Option<CommandId>, String, crate::chain::Chain),
+    RunChain(ProjectId, CommandId, String, Vec<crate::chain::Args>),
     /// Adds the command to the shared commands and links it.
     ShareCommand(ProjectId, CommandId),
     /// Stops the command following its shared command; it keeps its text.

@@ -43,6 +43,7 @@ fn sample_project() -> Project {
             created_on: Os::current(),
             updated_at_ms: 5,
             deleted: false,
+            chain: None,
             last_run_hash: Some("abc".into()),
             linked_to: Some(Uuid::new_v4()),
             remote: None,

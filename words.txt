@@ -684,6 +684,9 @@
 50m-proposal-too-late
 50n-proposal-lookalikes
 50t
+51-chain-add
+51-chain-editor
+51-chain-review
 512x512
 51h8
 550x360
@@ -795,6 +798,7 @@ abcdef12
 able
 abort
 aborting
+aborts
 about
 above
 abs
@@ -829,6 +833,7 @@ activate
 active
 activity
 acts
+actual
 ad
 ada
 add
@@ -1042,6 +1047,7 @@ askers
 asking
 asks
 asleep
+assembled
 assert
 assertion
 assertions
@@ -1485,6 +1491,7 @@ cf
 cfg
 ch
 chain
+chains
 chalk
 chalkboard
 chance
@@ -1560,6 +1567,7 @@ classes
 claude
 clean
 cleans
+cleanup
 clear
 cleared
 clearer
@@ -1693,6 +1701,7 @@ components
 compose
 composed
 composes
+composing
 composition
 compress
 compressed
@@ -1983,11 +1992,13 @@ deny
 dep
 depend
 dependencies
+dependent
 depends
 deploy
 deployapp
 deployed
 deploying
+deployment
 deploys
 deprecated
 deps
@@ -2137,6 +2148,7 @@ dn
 dnf
 dns
 do
+doc
 dock
 docker
 docker's
@@ -2201,6 +2213,7 @@ driver
 drives
 drop
 dropbox
+dropdown
 dropped
 dropping
 drops
@@ -2292,6 +2305,7 @@ elapsed
 elem
 eleven
 elided
+eligible
 ellipsis
 else
 else's
@@ -2355,6 +2369,7 @@ equivalent
 er
 erange
 eraser
+erasing
 err
 error
 error's
@@ -2404,6 +2419,7 @@ exec
 executable
 executables
 execute
+executed
 execution
 executor
 exist
@@ -2429,6 +2445,7 @@ explained
 explains
 explanations
 explicit
+explicitly
 explorer
 explorer's
 exports
@@ -3271,6 +3288,7 @@ into
 intrinsic
 intro
 invalid
+invalidated
 invalidates
 invisible
 invites
@@ -3285,6 +3303,7 @@ ipforwardrow
 ipforwardtable
 ips
 ir
+irrelevant
 irtt
 is
 isize
@@ -3405,6 +3424,7 @@ large
 larger
 largest
 last
+last-run
 lasted
 lastexitcode
 lasts
@@ -4053,6 +4073,8 @@ objects
 obtaining
 occluded
 occupied
+occur
+occurrence
 ocs
 ocsp
 octave
@@ -4121,6 +4143,7 @@ opts
 or
 orange
 orchard
+orchestration
 ord
 order
 ordered
@@ -4752,6 +4775,8 @@ recorded
 recording
 records
 recover
+recovered
+recovery
 rect
 rectangle
 rectangles
@@ -4767,6 +4792,7 @@ redraws
 reduce
 reentrant
 ref
+refer
 reference
 refers
 reflected
@@ -4891,6 +4917,7 @@ rerun-if-changed
 reruns
 res
 reschedule
+reservation
 reserve
 reserved
 reserves
@@ -4950,6 +4977,7 @@ rev-parse
 reveal
 reverse
 review
+reviewed
 reviewer
 revoke
 revoked
@@ -5378,6 +5406,7 @@ skeleton
 sketches
 skip
 skipped
+skipping
 skips
 skrifa
 sky
@@ -5657,8 +5686,10 @@ substantial
 substituting
 subsystem
 subtle
+succeeds
 success
 successful
+successfully
 such
 sudo
 suffix

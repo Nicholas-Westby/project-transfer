@@ -21,6 +21,7 @@ fn command(id: Uuid, label: &str, line: &str, for_whom: &[InstanceId]) -> Comman
         created_on: Os::current(),
         updated_at_ms: 10,
         deleted: false,
+        chain: None,
         last_run_hash: None,
         linked_to: None,
         remote: None,

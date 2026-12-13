@@ -380,6 +380,7 @@ pub fn command(label: &str, at: i64, hash: Option<&str>) -> Command {
         created_on: Os::current(),
         updated_at_ms: at,
         deleted: false,
+        chain: None,
         last_run_hash: hash.map(str::to_string),
         linked_to: None,
         remote: None,

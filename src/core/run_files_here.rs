@@ -39,7 +39,13 @@ impl Core {
         // Nothing to wait for when no file has a byte in it.
         if total > 0 {
             self.ui.update(|s| {
-                s.command_runs.insert(cmd, CommandRun::copying(total));
+                if cmd != command.id
+                    && let Some(r) = s.command_runs.get_mut(&cmd)
+                {
+                    r.sending = Some((0, total));
+                } else {
+                    s.command_runs.insert(cmd, CommandRun::copying(total));
+                }
             });
         }
         let (ui, going) = (self.ui.clone(), stop.clone());

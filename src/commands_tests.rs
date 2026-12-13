@@ -13,6 +13,7 @@ fn cmd(line: &str, last: Option<String>) -> Command {
         created_on: Os::MacOs,
         updated_at_ms: 0,
         deleted: false,
+        chain: None,
         last_run_hash: last,
         linked_to: None,
         remote: None,

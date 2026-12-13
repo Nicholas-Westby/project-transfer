@@ -127,6 +127,8 @@ impl Core {
                 Ok(())
             }
 
+            Action::SaveChain(p, id, name, chain) => self.save_chain(p, id, name, chain).await,
+            Action::RunChain(p, id, hash, args) => self.run_chain(p, id, hash, args).await,
             Action::AddCommand(p, text) => self.add_command(p, text, Vec::new()).await,
             Action::AddCommandFor(p, text, computers) => self.add_command(p, text, computers).await,
             Action::AddSharedCommand(p, text) => self.add_shared_command(p, text).await,

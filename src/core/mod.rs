@@ -7,6 +7,7 @@ mod actions;
 mod batch;
 mod batch_run;
 mod batch_state;
+mod chain_run;
 mod commands;
 mod control;
 mod control_compare;

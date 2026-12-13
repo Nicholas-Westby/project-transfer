@@ -107,6 +107,8 @@ impl App {
                     Some(_) => "The computers ticked for it can no longer pull this project's \
                                 files through it. You can add it again from Add command."
                         .to_string(),
+                    None if c.chain.is_some() => "This stops and deletes the chain. Its commands stay in this project.".into(),
+                    None if crate::remote_commands::kept_here(c) => "The command is deleted here and stops being available to paired computers.".into(),
                     None => {
                         format!("The deletion reaches other computers on the next transfer.{stays}")
                     }

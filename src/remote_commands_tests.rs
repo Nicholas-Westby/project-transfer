@@ -20,6 +20,7 @@ fn command(n: u128, label: &str, line: &str) -> Command {
         created_on: Os::current(),
         updated_at_ms: 10,
         deleted: false,
+        chain: None,
         last_run_hash: None,
         linked_to: None,
         remote: None,
@@ -215,6 +216,7 @@ fn a_command_kept_here_goes_out_as_a_bare_deletion() {
     assert_eq!(
         sent,
         Command {
+            chain: None,
             last_run_hash: None,
             ..build
         }

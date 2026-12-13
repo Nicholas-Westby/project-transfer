@@ -26,6 +26,7 @@ fn linked(id: Uuid, to: Uuid, line: &str, at: i64) -> Command {
         created_on: Os::MacOs,
         updated_at_ms: at,
         deleted: false,
+        chain: None,
         last_run_hash: None,
         linked_to: Some(to),
         remote: None,

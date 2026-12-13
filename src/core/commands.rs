@@ -106,8 +106,10 @@ impl Core {
     }
 
     pub(super) async fn delete_command(&self, id: ProjectId, cmd: CommandId) -> anyhow::Result<()> {
+        let mut chain = false;
         self.edit_commands(|all, _| {
             let c = live_command(project(all, id)?, cmd)?;
+            chain = c.chain.is_some();
             let said = match remote_commands::kept_here(c) {
                 // The other computers never had it.
                 true => format!("Deleted command `{}`.", c.label),
@@ -121,6 +123,9 @@ impl Core {
             Ok(said)
         })
         .await?;
+        if chain {
+            self.runs.stop(cmd);
+        }
         self.stop_runs_taken_back().await;
         Ok(())
     }
@@ -256,6 +261,7 @@ pub(super) fn new_command(
         created_on,
         updated_at_ms: at_ms,
         deleted: false,
+        chain: None,
         last_run_hash: None,
         linked_to,
         remote: None,

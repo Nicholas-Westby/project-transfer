@@ -76,14 +76,25 @@ impl Core {
     }
 
     pub(super) async fn delete_project(&self, id: ProjectId) -> anyhow::Result<()> {
+        let mut chains = Vec::new();
         self.edit(|all| {
-            let name = project(all, id)?.name.clone();
+            let p = project(all, id)?;
+            let name = p.name.clone();
+            chains.extend(
+                p.commands
+                    .iter()
+                    .filter(|c| c.chain.is_some())
+                    .map(|c| c.id),
+            );
             all.retain(|p| p.id != id);
             Ok(format!(
                 "Removed project `{name}` from this computer. Its files are still on disk."
             ))
         })
         .await?;
+        for cmd in chains {
+            self.runs.stop(cmd);
+        }
         // What both computers held after its last transfer; nothing reads
         // it now.
         if let Err(e) = self.shared.store.remove_baselines(id) {

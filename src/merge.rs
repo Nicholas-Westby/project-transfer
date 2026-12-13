@@ -93,6 +93,7 @@ mod tests {
             created_on: Os::MacOs,
             updated_at_ms: at,
             deleted: false,
+            chain: None,
             last_run_hash: None,
             linked_to: None,
             remote: None,
