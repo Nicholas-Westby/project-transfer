@@ -106,7 +106,11 @@ impl Run<'_> {
             Direction::Pull => {
                 let name = local_project(shared, req.project).await.map(|p| p.name);
                 let (writers, from) = (&shared.writers, self.conn.peer_name());
-                Some(writers.claim_pull(req.project, req.peer, from, name.as_deref())?)
+                let claim = writers.claim_pull(req.project, req.peer, from, name.as_deref())?;
+                for folder in &preview.folders {
+                    claim.reserve(std::path::Path::new(&folder.dest_path))?;
+                }
+                Some(claim)
             }
             Direction::Push => None,
         };

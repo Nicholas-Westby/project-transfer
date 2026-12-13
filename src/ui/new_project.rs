@@ -15,7 +15,13 @@ impl App {
         }
     }
 
-    pub(super) fn new_project_sheet(&mut self, ui: &mut Ui, mut name: String, mut folder: PathBuf) {
+    pub(super) fn new_project_sheet(
+        &mut self,
+        ui: &mut Ui,
+        s: &crate::core::UiState,
+        mut name: String,
+        mut folder: PathBuf,
+    ) {
         let r = dialogs::sheet(ui, "new_project", 460.0, true, |ui| {
             dialogs::sheet_title(ui, "New project");
             widgets::muted(ui, "Folder on this computer");
@@ -29,6 +35,19 @@ impl App {
                     name = folder_name(&f);
                 }
                 folder = f;
+            }
+            if let Some(other) = s.projects.iter().find(|p| {
+                p.folders
+                    .iter()
+                    .any(|f| f.local_path.as_ref() == Some(&folder))
+            }) {
+                widgets::small_muted(
+                    ui,
+                    format!(
+                        "Also used by {}. Changes and deletions here affect both projects.",
+                        other.name
+                    ),
+                );
             }
             ui.add_space(10.0);
             widgets::muted(ui, "Name");
@@ -59,6 +78,9 @@ impl App {
         match (r.dismissed, r.inner) {
             (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
             (_, Some(true)) => {
+                let existing = s.projects.iter().map(|p| p.id).collect();
+                self.view.creating = Some((name.trim().to_owned(), folder.clone(), existing));
+                self.view.select_when_added = None;
                 self.act(Action::CreateProject {
                     name: name.trim().to_string(),
                     folder,
@@ -66,7 +88,6 @@ impl App {
                 self.view.sheet = Sheet::None;
                 // Shown once added, which needs the panel back.
                 self.view.selection = None;
-                self.view.select_when_added = Some(name.trim().to_string());
             }
             _ => self.view.sheet = Sheet::NewProject { name, folder },
         }

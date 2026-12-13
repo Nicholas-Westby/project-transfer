@@ -269,3 +269,40 @@ fn a_description_is_saved_without_trailing_blank_lines() {
     assert!(d.at_ms > 0);
     assert_eq!(f.store().load_projects().unwrap()[0].description, d);
 }
+
+#[test]
+fn locally_chosen_paths_can_be_reused_across_projects_only() {
+    let f = Fixture::new();
+    let first = f.create("Garden", "app");
+    f.act(Action::AddFolder(first.id, f.folder("docs")));
+    f.act(Action::CreateProject {
+        name: "Garden".into(),
+        folder: f.folder("app"),
+    });
+    let second = f.core.state().projects[1].clone();
+    assert_ne!(first.id, second.id);
+    assert_ne!(first.primary, second.primary);
+    f.act(Action::AddFolder(second.id, f.folder("docs")));
+    f.act(Action::AddFolder(second.id, f.folder("app")));
+    assert_eq!(f.last_activity().kind, ActivityKind::Error);
+    f.act(Action::SetFolderPath(
+        second.id,
+        second.primary,
+        f.folder("other"),
+    ));
+    f.act(Action::SetFolderPath(
+        second.id,
+        second.primary,
+        f.folder("app"),
+    ));
+    let saved = f.store().load_projects().unwrap();
+    assert_eq!(saved[1].folders.len(), 2);
+    for i in 0..2 {
+        assert_eq!(
+            saved[0].folders[i].local_path,
+            saved[1].folders[i].local_path
+        );
+    }
+    f.act(Action::DeleteProject(first.id));
+    assert_eq!(f.project().id, second.id);
+}

@@ -147,10 +147,22 @@ impl App {
             }
             self.view.follow = None;
         }
-        if let Some(name) = &self.view.select_when_added
-            && let Some(p) = s.projects.iter().rev().find(|p| &p.name == name)
+        if let Some((name, path, known)) = &self.view.creating
+            && let Some(p) = s.projects.iter().find(|p| {
+                &p.name == name
+                    && !known.contains(&p.id)
+                    && p.folders
+                        .iter()
+                        .any(|f| f.local_path.as_ref() == Some(path))
+            })
         {
             self.view.selected = Some(p.id);
+            self.view.creating = None;
+        }
+        if let Some(id) = self.view.select_when_added
+            && s.project(id).is_some()
+        {
+            self.view.selected = Some(id);
             self.view.select_when_added = None;
         }
         let valid = self.view.selected.is_some_and(|id| s.project(id).is_some());

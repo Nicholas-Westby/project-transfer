@@ -31,7 +31,7 @@ impl Core {
     pub(super) async fn create_project(&self, name: String, folder: PathBuf) -> anyhow::Result<()> {
         self.edit(|all| {
             let name = project_name(&name)?;
-            check_folder(all, &folder, None)?;
+            check_folder(all, &folder, None, None)?;
             let f = Folder {
                 id: FolderId::new_v4(),
                 name: usable_folder_name(&folder)?,
@@ -110,7 +110,7 @@ impl Core {
 
     pub(super) async fn add_folder(&self, id: ProjectId, path: PathBuf) -> anyhow::Result<()> {
         self.edit(|all| {
-            check_folder(all, &path, None)?;
+            check_folder(all, &path, Some(id), None)?;
             let base = usable_folder_name(&path)?;
             let p = project(all, id)?;
             let mut name = base.clone();
@@ -171,7 +171,7 @@ impl Core {
         path: PathBuf,
     ) -> anyhow::Result<()> {
         self.edit(|all| {
-            check_folder(all, &path, Some(folder))?;
+            check_folder(all, &path, Some(id), Some(folder))?;
             let p = project(all, id)?;
             let f = p
                 .folders
@@ -248,9 +248,13 @@ fn folder_name(path: &Path) -> String {
         .unwrap_or_else(|| "folder".to_string())
 }
 
-/// A folder must exist, and must not be, contain or sit inside a folder that
-/// is already in a project: a transfer to one would rewrite the other.
-fn check_folder(all: &[Project], path: &Path, except: Option<FolderId>) -> Edit<()> {
+/// Only a local choice can share a folder between projects.
+fn check_folder(
+    all: &[Project],
+    path: &Path,
+    project: Option<ProjectId>,
+    except: Option<FolderId>,
+) -> Edit<()> {
     if !path.is_dir() {
         return Err(format!(
             "{} is not a folder on this computer. Choose another folder.",
@@ -260,5 +264,5 @@ fn check_folder(all: &[Project], path: &Path, except: Option<FolderId>) -> Edit<
     if let Some(why) = home::too_broad(path, home::real_home().as_deref()) {
         return Err(why);
     }
-    home::check_overlap(all, path, except)
+    home::check_overlap(all, path, project, except, true)
 }

@@ -172,7 +172,7 @@ impl App {
             let project = here_for(s, c);
             if s.project(project).is_none() {
                 // Selected once the pull has made it here.
-                self.view.select_when_added = Some(c.project_name.clone());
+                self.view.select_when_added = Some(project);
             }
             // The list gives way to the pull's preview.
             self.view.sheet = Sheet::None;

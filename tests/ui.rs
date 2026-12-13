@@ -40,6 +40,30 @@ fn a_created_project_shows_its_folders() {
 }
 
 #[test]
+fn creating_another_project_at_the_same_path_selects_the_new_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let garden = dir.path().join("garden");
+    std::fs::create_dir_all(&garden).unwrap();
+    let (core, mut h) = live(dir.path());
+    let mut create = || {
+        h.state_mut().view.sheet = project_transfer::ui::Sheet::NewProject {
+            name: "garden".into(),
+            folder: garden.clone(),
+        };
+        h.run();
+        h.get_by_label("Create project").click();
+        h.run();
+        core.settle();
+        h.run();
+        h.state().view.selected.unwrap()
+    };
+    let first = create();
+    let second = create();
+    assert_ne!(first, second);
+    assert_eq!(core.state().projects.len(), 2);
+}
+
+#[test]
 fn deleting_a_project_asks_first_and_cancel_keeps_it() {
     let dir = tempfile::tempdir().unwrap();
     let garden = dir.path().join("garden");

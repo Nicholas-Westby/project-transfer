@@ -61,7 +61,8 @@ pub struct View {
     /// wording after the preview is gone.
     pub last_request: Option<TransferRequest>,
     /// A project just asked for, selected once the core adds it.
-    pub select_when_added: Option<String>,
+    pub select_when_added: Option<ProjectId>,
+    pub creating: Option<(String, PathBuf, Vec<ProjectId>)>,
     /// A project that takes the other computer's id when its transfer runs:
     /// (old, new), so the selection stays on it.
     pub follow: Option<(ProjectId, ProjectId)>,

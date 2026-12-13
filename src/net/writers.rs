@@ -5,6 +5,7 @@
 
 use crate::model::{InstanceId, ProjectId};
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 /// Which transfer writes into which project here just now.
@@ -16,6 +17,7 @@ struct Held {
     /// Each project's writer, and the number its claim was given.
     by: HashMap<ProjectId, (Writer, u64)>,
     last: u64,
+    paths: HashMap<PathBuf, (ProjectId, u64)>,
 }
 
 /// A transfer that writes into a project here.
@@ -138,6 +140,32 @@ impl Writers {
 }
 
 impl Writing {
+    /// Distinct projects can intentionally share a destination. Keep the
+    /// claim until the whole transfer ends, including between folders.
+    pub fn reserve(&self, path: &Path) -> Result<(), Busy> {
+        let path = path.canonicalize().unwrap_or_else(|_| path.to_owned());
+        let mut held = self.writers.lock();
+        if held
+            .by
+            .get(&self.project)
+            .is_none_or(|(_, n)| *n != self.number)
+        {
+            return Err(Busy("A newer transfer took this one's place.".into()));
+        }
+        if held
+            .paths
+            .get(&path)
+            .is_some_and(|(p, _)| *p != self.project)
+        {
+            return Err(Busy(format!(
+                "Another project is writing to {}. Try again once that transfer ends.",
+                path.display()
+            )));
+        }
+        held.paths.insert(path, (self.project, self.number));
+        Ok(())
+    }
+
     /// Whether this transfer still holds its project, which a newer push
     /// from the same computer takes over.
     pub fn held(&self) -> bool {
@@ -151,6 +179,7 @@ impl Writing {
 impl Drop for Writing {
     fn drop(&mut self) {
         let mut held = self.writers.lock();
+        held.paths.retain(|_, (_, n)| *n != self.number);
         if held
             .by
             .get(&self.project)

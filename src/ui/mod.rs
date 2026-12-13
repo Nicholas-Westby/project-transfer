@@ -242,7 +242,7 @@ impl App {
         self.backend.looking(looking);
         match self.view.sheet.clone() {
             Sheet::None => {}
-            Sheet::NewProject { name, folder } => self.new_project_sheet(ui, name, folder),
+            Sheet::NewProject { name, folder } => self.new_project_sheet(ui, s, name, folder),
             Sheet::Computers => self.computers_sheet(ui, s),
             Sheet::PairSetup {
                 target,

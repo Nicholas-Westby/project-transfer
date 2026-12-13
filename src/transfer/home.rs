@@ -5,7 +5,7 @@
 //! must pass, wherever it was chosen.
 
 use super::validate_rel;
-use crate::model::{FolderId, Project};
+use crate::model::{FolderId, Project, ProjectId};
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 
@@ -132,16 +132,25 @@ pub fn too_broad(path: &Path, home: Option<&Path>) -> Option<String> {
     None
 }
 
-/// Fails when `path` is, contains or sits inside a folder already in a
-/// project, other than `except`: a transfer to one would rewrite the other.
-pub fn check_overlap(all: &[Project], path: &Path, except: Option<FolderId>) -> Result<(), String> {
+/// Exact reuse across projects is a local choice. A remote path change
+/// must never silently give one project access to another's files.
+pub fn check_overlap(
+    all: &[Project],
+    path: &Path,
+    project: Option<ProjectId>,
+    except: Option<FolderId>,
+    local: bool,
+) -> Result<(), String> {
     for p in all {
-        for f in p.folders.iter().filter(|f| Some(f.id) != except) {
+        let same = Some(p.id) == project;
+        for f in &p.folders {
             let Some(other) = &f.local_path else { continue };
+            if (same && Some(f.id) == except) || (local && !same && path == other) {
+                continue;
+            }
             if path.starts_with(other) || other.starts_with(path) {
                 return Err(format!(
-                    "{} overlaps {}, folder `{}` of project `{}`. Choose a folder that is not \
-                     part of another project.",
+                    "{} overlaps {}, folder `{}` of project `{}`. Choose a separate folder.",
                     path.display(),
                     other.display(),
                     f.name,

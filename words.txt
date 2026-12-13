@@ -852,6 +852,7 @@ adä
 ae2539
 af
 aff0d5
+affect
 afresh
 after
 afterwards
@@ -2110,6 +2111,7 @@ display
 displays
 dist
 distance
+distinct
 distinguished
 distinguishes
 distribute
@@ -3233,6 +3235,7 @@ intact
 integer
 integers
 intel
+intentionally
 inter
 inter-regular
 interact

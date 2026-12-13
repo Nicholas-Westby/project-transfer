@@ -130,10 +130,7 @@ impl App {
         }
         if let Some(project) = pull {
             // Selected once the pull has created it here.
-            self.view.select_when_added = list
-                .iter()
-                .find(|(id, _)| *id == project)
-                .map(|(_, n)| n.clone());
+            self.view.select_when_added = Some(project);
             let req = TransferRequest {
                 peer: peer.peer.id,
                 project,

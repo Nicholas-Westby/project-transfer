@@ -171,6 +171,7 @@ async fn begin(
         if root.display().to_string() != expected_path {
             return Err(moved(&me));
         }
+        writing.reserve(&root).map_err(|e| e.to_string())?;
         Ok(root)
     })
     .await;

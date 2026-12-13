@@ -122,3 +122,20 @@ fn a_pull_of_a_project_new_here_is_told_by_the_name_pushed() {
     );
     drop(held);
 }
+
+#[test]
+fn distinct_projects_sharing_a_destination_cannot_write_together() {
+    let writers = Writers::default();
+    let first = writers
+        .claim(id(1), writer(Way::PushedHere, "Desk"))
+        .unwrap();
+    let next = writers
+        .claim(id(2), writer(Way::PulledHere, "Laptop"))
+        .unwrap();
+    let shared = Path::new("shared");
+    first.reserve(shared).unwrap();
+    next.reserve(Path::new("other")).unwrap();
+    assert!(next.reserve(shared).is_err());
+    drop(first);
+    next.reserve(shared).unwrap();
+}
