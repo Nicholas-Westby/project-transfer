@@ -164,6 +164,26 @@ fn a_step_or_a_group_runs_again_within_limits() {
     assert_eq!(saved(&fake).steps, want);
 }
 
+#[test]
+fn a_bad_repeat_never_becomes_a_different_number_of_runs() {
+    let (fake, mut h) = new_chain("Prepare");
+    add(&mut h, "the chain", "Fetch dependencies");
+    click(&mut h, "Runs once for step 1");
+    click(&mut h, "Several times");
+    let off = |h: &Window| h.get_by_label("Add chain").accesskit_node().is_disabled();
+    for wrong in ["1.5", "-5", "10000", "two"] {
+        enter(&mut h, "Times for step 1", wrong);
+        assert!(off(&h), "accepted {wrong}");
+    }
+    enter(&mut h, "Times for step 1", "5");
+    enter(&mut h, "Seconds apart for step 1", "-1");
+    assert!(off(&h));
+    enter(&mut h, "Seconds apart for step 1", "2");
+    click(&mut h, "Add chain");
+    let repeat = saved(&fake).steps.steps[0].repeat().unwrap();
+    assert_eq!((repeat.times, repeat.wait_s), (5, 2));
+}
+
 /// Up and down go into a group and out of it, and the keyboard goes along,
 /// so the same key takes a step as far as it can go.
 #[test]
@@ -229,6 +249,28 @@ fn a_chain_that_cant_run_says_why_and_is_not_saved() {
     fake.update(|s| s.projects[0].commands[1].deleted = true);
     h.run_ok();
     assert!(off(&h) && shows(&h, "Missing command"));
+    assert!(fake.actions().is_empty());
+}
+
+#[test]
+fn a_chain_without_a_folder_offers_to_choose_one() {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| {
+        crate::ui_support::chains::with_plain(s);
+        s.projects[0].folders[0].local_path = None;
+    });
+    let mut h = ui_harness(fake.clone());
+    h.get_by_label("Choose folder for app");
+    h.get_by_label("Choose folder for docs");
+    click(&mut h, "Run Prepare workspace");
+    assert!(shows(&h, "Set the primary folder"));
+    click(&mut h, "Choose primary folder…");
+    assert!(shows(&h, "Set the primary folder"), "cancelled the picker");
+    assert!(fake.actions().is_empty());
+    fake.update(|s| s.projects[0].folders[0].local_path = Some("chosen".into()));
+    h.run_ok();
+    assert!(shows(&h, "make deps"));
+    assert!(shows(&h, "Run chain"));
     assert!(fake.actions().is_empty());
 }
 

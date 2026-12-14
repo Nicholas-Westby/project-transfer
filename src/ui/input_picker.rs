@@ -73,8 +73,17 @@ fn picker(
     button.widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, &label));
 
     let mut picked = None;
-    let menu = format!("Type of {}", input.label);
-    menu::under(&button, &menu).width(280.0).show(|ui| {
+    let chosen = match current {
+        InputType::Builtin(id) => BUILTINS.iter().position(|b| b.id == id),
+        InputType::Custom(own) => custom
+            .iter()
+            .position(|c| c == own)
+            .map(|i| BUILTINS.len() + i),
+        InputType::Newer(_) => None,
+    };
+    let start = chosen.unwrap_or(BUILTINS.len() + custom.len());
+    let menu = menu::under(&button, &format!("Type of {}", input.label)).width(280.0);
+    menu.start(start).show(|ui| {
         let mut item = |ui: &mut Ui, kind: InputType, shown: String| {
             let about = kind.described();
             let r = super::marks::choice(ui, kind == *current, shown).on_hover_ui(|ui| {
@@ -95,12 +104,7 @@ fn picker(
         // What the command has that the menu above doesn't: a type made on
         // another computer, one since changed or removed in Settings, or
         // one from a newer version.
-        let listed = match current {
-            InputType::Custom(own) => custom.contains(own),
-            InputType::Builtin(_) => current.builtin_kind().is_some(),
-            InputType::Newer(_) => false,
-        };
-        if !listed {
+        if chosen.is_none() {
             item(ui, current.clone(), format!("{name} (this command's copy)"));
         }
         menu::note(

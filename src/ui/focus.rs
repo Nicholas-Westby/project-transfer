@@ -31,6 +31,17 @@ pub fn collapsing<R>(
     body: impl FnOnce(&mut Ui) -> R,
 ) -> CollapsingResponse<R> {
     let r = header.show(ui, body);
-    ring(ui, &r.header_response, r.header_response.rect);
+    let button = &r.header_response;
+    // The header makes its id inside its own Ui. Use that actual id for
+    // both the request and the state, then let egui draw the change.
+    if button.enabled()
+        && let Some(open) = super::said::expansion(ui.ctx(), button.id)
+        && let Some(mut state) = egui::collapsing_header::CollapsingState::load(ui.ctx(), button.id)
+        && state.is_open() != open
+    {
+        state.toggle(ui);
+        state.store(ui.ctx());
+    }
+    ring(ui, button, button.rect);
     r
 }

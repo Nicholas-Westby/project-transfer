@@ -102,6 +102,13 @@ pub fn mono(text: impl Into<String>) -> RichText {
     RichText::new(text.into()).monospace()
 }
 
+/// `mono` as small as small text. With `small()` after it, `mono` would be
+/// in the body's font: each of them sets the whole style.
+pub fn small_mono(text: impl Into<String>) -> RichText {
+    let small = RichText::new(text.into()).small();
+    small.family(egui::FontFamily::Monospace)
+}
+
 /// How wide `text` is on one line, to make room for it before it is drawn.
 pub fn text_width(ui: &Ui, text: impl Into<WidgetText>) -> f32 {
     text.into()

@@ -36,6 +36,29 @@ impl StepValues {
             .any(|f| !f.is_empty())
     }
 
+    /// Local steps copy their files separately. A remote chain sends
+    /// them all together, even for steps that may end up skipped.
+    pub(super) fn combined_problem(&self) -> Option<String> {
+        use crate::run_files::{MAX_BYTES, MAX_FILES};
+        let steps = self.0.iter().filter(|v| v.file_sizes().next().is_some());
+        if steps.clone().take(2).count() < 2 {
+            return None;
+        }
+        let sizes = steps.flat_map(Values::file_sizes);
+        let (count, bytes) = sizes.fold((0usize, 0u64), |(n, sum), size| {
+            (n + 1, sum.saturating_add(size))
+        });
+        if count > MAX_FILES {
+            return Some(format!(
+                "This chain would send {count} files. Remove files to stay within {MAX_FILES} across all steps."
+            ));
+        }
+        (bytes > MAX_BYTES).then(|| format!(
+            "This chain would send {}. Choose smaller files to stay within {} across all steps.",
+            crate::units::size(bytes), crate::units::size(MAX_BYTES)
+        ))
+    }
+
     /// What each step runs with, or nothing while a value doesn't fit:
     /// every box with such a value then says so.
     pub fn args(&mut self, chain: &Chain<Shown>, judge: Judge) -> Option<Vec<Args>> {
@@ -56,17 +79,10 @@ impl StepValues {
 
     /// The boxes of the step at `n` among all of them.
     fn boxes(&mut self, ui: &mut Ui, n: usize, c: &Shown, judge: Judge, picker: &dyn FolderPicker) {
-        let Some((values, later)) = self.0.get_mut(n..).and_then(|v| v.split_first_mut()) else {
+        let Some((values, earlier)) = self.0.get_mut(..=n).and_then(|v| v.split_last_mut()) else {
             return;
         };
-        let was = values.clone();
-        values.boxes(ui, &c.line, &c.input_types, judge, picker);
-        for v in later {
-            v.follow(&was, values);
-        }
-        if let Some((next, done)) = self.0.get_mut(..n + 2).and_then(|v| v.split_last_mut()) {
-            next.goes_along(done);
-        }
+        values.boxes(ui, &c.line, &c.input_types, judge, picker, earlier);
     }
 }
 

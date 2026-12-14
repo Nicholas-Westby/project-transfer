@@ -161,15 +161,35 @@ pub fn button_row(
     let fill = if destructive { pal.danger } else { pal.primary };
     ui.add_space(ROW_GAP);
     rows::at_right(ui, "buttons", right_row_height(ui), |ui| {
-        if ui.button("Cancel").clicked() {
-            return Some(false);
-        }
-        if widgets::filled(ui, enabled, confirm_label, fill, false).clicked() {
-            return Some(true);
-        }
-        None
+        buttons(ui, enabled, confirm_label, fill)
     })
     .inner
+}
+
+/// Keep a short status beside Save, in sight even when its form scrolls.
+pub(super) fn save_row(
+    ui: &mut Ui,
+    save: &str,
+    enabled: bool,
+    status: impl FnOnce(&mut Ui),
+) -> Option<bool> {
+    let fill = Palette::of(ui.ctx()).primary;
+    ui.add_space(ROW_GAP);
+    rows::Ends::new(ui, "buttons")
+        .height(right_row_height(ui))
+        .truncate()
+        .show(ui, status, |ui| buttons(ui, enabled, save, fill))
+        .1
+}
+
+fn buttons(ui: &mut Ui, enabled: bool, label: &str, fill: theme::Paint) -> Option<bool> {
+    if ui.button("Cancel").clicked() {
+        return Some(false);
+    }
+    if widgets::filled(ui, enabled, label, fill, false).clicked() {
+        return Some(true);
+    }
+    None
 }
 
 /// Asks before a risky action. Some(true) once confirmed, Some(false) on

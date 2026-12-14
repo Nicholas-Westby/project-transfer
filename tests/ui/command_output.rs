@@ -1,0 +1,134 @@
+//! The project has three folders above its commands. At the default
+//! window size there isn't room to see a run without moving the page.
+
+use crate::ui_support::chains::{RELEASE, with_plain};
+use crate::ui_support::remote::{self, DESKTOP, HOOKS};
+use crate::ui_support::{FakeBackend, NoPicker, SIZE, build};
+use egui::accesskit::Role;
+use egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, TouchPhase, vec2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use project_transfer::core::{CommandRun, OutputLine, RunStatus};
+use project_transfer::ui::App;
+use std::sync::Arc;
+
+type Window = Harness<'static, App>;
+const BUTTON: &str = "Run Install git hooks";
+
+fn window(fake: &Arc<FakeBackend>) -> Window {
+    fake.update(|s| s.command_runs.clear());
+    build(fake.clone(), Box::new(NoPicker), SIZE, 1.0, false)
+}
+
+fn click(h: &mut Window, label: &str) {
+    h.get_by_role_and_label(Role::Button, label)
+        .click_accesskit();
+    h.run_ok();
+}
+
+fn visible(h: &Window, button: &str, status: &str) {
+    let row = h.get_by_label(button).rect();
+    let end = h.get_by_label(status).rect();
+    let strip = h.get_by_role_and_label(Role::Button, "Activity").rect();
+    assert!(
+        row.top() > 50.0 && row.bottom() <= end.top() && end.bottom() < strip.top() - 8.0,
+        "{row:?} through {end:?} should show above {strip:?}"
+    );
+}
+
+fn lines() -> Vec<OutputLine> {
+    (0..24)
+        .map(|i| OutputLine {
+            stderr: false,
+            text: format!("line {i}"),
+        })
+        .collect()
+}
+
+#[test]
+fn the_status_stays_in_sight_as_output_grows_and_the_run_finishes() {
+    let fake = FakeBackend::seeded();
+    let mut h = window(&fake);
+    click(&mut h, BUTTON);
+    fake.update(|s| {
+        s.command_runs.insert(HOOKS, CommandRun::started(None));
+    });
+    h.run_ok();
+    visible(&h, BUTTON, "Running…");
+    fake.update(|s| s.command_runs.get_mut(&HOOKS).unwrap().lines = lines());
+    h.run_ok();
+    visible(&h, BUTTON, "Running…");
+    fake.update(|s| s.command_runs.get_mut(&HOOKS).unwrap().status = RunStatus::Exited(Some(0)));
+    h.run_ok();
+    visible(&h, BUTTON, "Finished with exit code 0");
+}
+
+#[test]
+fn chains_and_commands_asked_of_a_peer_bring_their_own_output_into_view() {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| {
+        with_plain(s);
+        remote::offered(s, "./token");
+    });
+    let mut h = window(&fake);
+    let chain = "Run Prepare workspace";
+    click(&mut h, chain);
+    click(&mut h, "Run chain");
+    fake.update(|s| {
+        let mut run = CommandRun::started(None);
+        run.at = Some("Waiting to try again".into());
+        run.lines = lines();
+        s.command_runs.insert(RELEASE, run);
+    });
+    h.run_ok();
+    visible(&h, chain, "Waiting to try again…");
+    click(&mut h, "Run API token");
+    fake.update(|s| {
+        let mut run = CommandRun::asked();
+        run.lines = lines();
+        run.status = RunStatus::Exited(Some(0));
+        s.remote_runs.insert((DESKTOP, remote::TOKEN), run);
+    });
+    h.run_ok();
+    visible(&h, "Run API token", "Finished with exit code 0");
+}
+
+#[test]
+fn scrolling_away_while_a_command_runs_stops_following_it() {
+    let fake = FakeBackend::seeded();
+    let mut h = window(&fake);
+    click(&mut h, BUTTON);
+    fake.update(|s| {
+        s.command_runs.insert(HOOKS, CommandRun::started(None));
+    });
+    h.run_ok();
+    let showing = h.get_by_label(BUTTON).rect();
+    h.hover_at(showing.center());
+    h.event(Event::MouseWheel {
+        unit: MouseWheelUnit::Point,
+        delta: vec2(0.0, 300.0),
+        phase: TouchPhase::Move,
+        source: MouseWheelSource::Unknown,
+        modifiers: Modifiers::NONE,
+    });
+    h.run_ok();
+    let away = h.get_by_label(BUTTON).rect().top();
+    assert!(away > showing.top());
+    fake.update(|s| s.command_runs.get_mut(&HOOKS).unwrap().lines = lines());
+    h.run_ok();
+    assert_eq!(h.get_by_label(BUTTON).rect().top(), away);
+}
+
+#[test]
+fn a_run_for_someone_else_does_not_move_the_page() {
+    let fake = FakeBackend::seeded();
+    let mut h = window(&fake);
+    let before = h.get_by_label(BUTTON).rect();
+    fake.update(|s| {
+        let mut run = CommandRun::started(Some("Laptop".into()));
+        run.lines = lines();
+        s.command_runs.insert(HOOKS, run);
+    });
+    h.run_ok();
+    assert_eq!(h.get_by_label(BUTTON).rect().top(), before.top());
+}

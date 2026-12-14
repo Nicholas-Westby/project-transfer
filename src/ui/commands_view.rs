@@ -4,6 +4,7 @@
 
 use super::command_output::output_panel;
 use super::input_values::Chosen;
+use super::output_reveal::Panel;
 use super::said;
 use super::theme::Palette;
 use super::widgets::{self, mono};
@@ -148,7 +149,7 @@ impl App {
         }
         if let Some(run) = run
             && !self.view.hidden_output.contains(&c.id)
-            && output_panel(ui, c.id, &c.label, run, None)
+            && output_panel(ui, &mut self.view, Panel::Here(c.id), &c.label, run, None)
         {
             self.view.hidden_output.insert(c.id);
         }
@@ -175,7 +176,7 @@ impl App {
         values: Vec<(String, String)>,
         files: Chosen,
     ) {
-        self.view.hidden_output.remove(&id);
+        self.view.show_output(Panel::Here(id));
         self.act(Action::RunCommand(project, id, shown, values, files));
     }
 }

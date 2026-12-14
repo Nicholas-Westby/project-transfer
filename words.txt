@@ -71,6 +71,7 @@
 0u32
 0u64
 0u8
+0usize
 0x
 0x00
 0x0000
@@ -716,6 +717,7 @@
 51e-chain-repeat-menu
 51f-chain-add-step
 51g-chain-editor-smallest
+51g2-chain-deep
 51h-chain-shared
 51h8
 51i-chain-shared-new-step
@@ -723,6 +725,7 @@
 51k-command-of-a-chain
 51l-delete-command-of-a-chain
 51m-chain-run
+51m2-chain-primary-folder
 51n-chain-run-inputs
 51o-remote-chain-row
 51p-remote-chain-run
@@ -875,6 +878,7 @@ activate
 active
 activity
 acts
+actual
 ad
 ada
 add
@@ -1701,6 +1705,7 @@ codename
 codes
 codesign
 cog
+coincide
 col
 collaborative
 collapse
@@ -1883,6 +1888,7 @@ core-foundation
 cores
 corner
 corners
+corrected
 corresponding
 corrupt
 cos
@@ -2104,6 +2110,7 @@ derive
 derived
 descend
 descendant
+descendants
 descends
 describe
 described
@@ -2530,6 +2537,7 @@ executables
 execute
 execution
 executor
+exercise
 exercises
 exist
 existed
@@ -3098,6 +3106,7 @@ handled
 handler
 handlers
 handles
+handling
 handover
 hands
 handshake
@@ -3321,6 +3330,7 @@ includes
 including
 incoming
 incompatible
+incomplete
 incorrect
 increment
 incremental
@@ -4649,6 +4659,7 @@ pool
 pop
 pop-location
 popup
+popup's
 port
 port's
 portal
@@ -4994,6 +5005,7 @@ reflections
 reflects
 reflows
 refresh
+refreshed
 refreshes
 refreshing
 refusal
@@ -5031,6 +5043,7 @@ releases
 reliably
 relies
 reload
+relocate
 rels
 rem
 remain
@@ -6504,6 +6517,7 @@ usages
 usb
 use
 used
+useful
 useless
 user
 user's

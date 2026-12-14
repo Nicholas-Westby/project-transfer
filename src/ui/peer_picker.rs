@@ -67,7 +67,12 @@ impl App {
         links::room(ui);
         widgets::muted(ui, status);
 
-        menu::under(&button, &called).width(300.0).show(|ui| {
+        let start = s
+            .peers
+            .iter()
+            .position(|p| Some(p.peer.id) == s.selected_peer);
+        let menu = menu::under(&button, &called).width(300.0);
+        menu.start(start.unwrap_or_default()).show(|ui| {
             ui.set_min_width(280.0);
             if s.peers.is_empty() {
                 menu::note(ui, "No paired computers yet.");

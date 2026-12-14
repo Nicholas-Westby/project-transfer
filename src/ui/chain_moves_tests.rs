@@ -88,3 +88,14 @@ fn the_first_step_has_no_condition_and_gets_the_safe_one_when_it_moves() {
     assert_eq!(said(&c.steps), "1 3");
     assert_eq!(c.steps[0].when(), When::Always);
 }
+
+#[test]
+fn what_is_next_to_a_removed_step_is_named() {
+    let mut c = chain(vec![step(1), group(vec![step(2)]), step(3)]);
+    let mut removed = |path: &[usize]| apply(&mut c, &Edit::Remove(path.to_vec()));
+    assert_eq!(removed(&[0]), Some(vec![0]), "the group comes up");
+    assert_eq!(removed(&[1]), Some(vec![0]), "nothing came after it");
+    assert_eq!(removed(&[0, 0]), None, "the group is empty");
+    assert_eq!(removed(&[0]), None);
+    assert_eq!(c.steps, []);
+}

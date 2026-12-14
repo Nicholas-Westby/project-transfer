@@ -49,7 +49,12 @@ impl App {
         let here = primary.and_then(|f| f.local_path.as_deref());
         let judge = Judge::Here(here);
         let shown = chain.outline(p).map(|o| o.chain);
+        let needs_folder = primary.filter(|_| here.is_none() && shown.is_ok());
         let now = chain.review(p);
+        // There was no review or input to discard while the folder was missing.
+        if d.hash.is_err() && now.is_ok() {
+            d = Draft::new(p, c.id, chain);
+        }
         let changed = now != d.hash;
         let blank = d.values.blank();
         let picker = &*self.picker;
@@ -84,6 +89,7 @@ impl App {
                 steps_with_boxes(ui, shown, &mut d.values, on, picker);
             });
             let label = match (&now, changed) {
+                (Err(_), _) if needs_folder.is_some() => "Choose primary folder…",
                 (Err(_), _) => "Edit chain",
                 (Ok(_), true) => "Review changes",
                 (Ok(_), false) => "Run chain",
@@ -92,13 +98,20 @@ impl App {
         });
         self.view.sheet = match (r.dismissed, r.inner, now) {
             (true, ..) | (_, Some(false), _) => Sheet::None,
-            (_, Some(true), Err(_)) => Sheet::EditChain(chain_editor::Draft::edit(p, c, chain)),
+            (_, Some(true), Err(_)) => match needs_folder {
+                Some(folder) => {
+                    self.pick_path(p, folder);
+                    Sheet::RunChain(d)
+                }
+                None => Sheet::EditChain(chain_editor::Draft::edit(p, c, chain)),
+            },
             (_, Some(true), _) if changed => Sheet::RunChain(Draft::new(p, c.id, chain)),
             (_, Some(true), Ok(hash)) => {
                 let args = shown.ok().and_then(|s| d.values.args(&s, judge));
                 match args {
                     Some(args) => {
-                        self.view.hidden_output.remove(&c.id);
+                        self.view
+                            .show_output(super::output_reveal::Panel::Here(c.id));
                         self.act(Action::RunChain(p.id, c.id, hash, args));
                         Sheet::None
                     }

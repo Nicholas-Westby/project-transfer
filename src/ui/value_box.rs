@@ -27,7 +27,7 @@ pub(super) struct Shown<'a> {
 }
 
 /// One input's box with what it takes under it, or what is wrong with
-/// what it holds. Whether the keyboard is in it.
+/// what it holds. Its response distinguishes edits from values filled in.
 pub(super) fn value_box(
     ui: &mut Ui,
     input: &Input,
@@ -35,7 +35,7 @@ pub(super) fn value_box(
     value: &mut String,
     judge: Judge,
     shown: Shown,
-) -> bool {
+) -> Response {
     ui.add_space(8.0);
     widgets::muted(ui, &input.label);
     // Named by its variable, not its place, so a notice appearing above
@@ -60,7 +60,7 @@ pub(super) fn value_box(
     }
     let has_keyboard = r.has_focus();
     if *kind == InputType::builtin(TEXT) {
-        return has_keyboard;
+        return r;
     }
     let pal = Palette::of(ui.ctx());
     let sent = as_sent(kind, value);
@@ -77,6 +77,7 @@ pub(super) fn value_box(
     match wrong {
         Some(why) => {
             let said = small(ui, &why, pal.removed);
+            super::said::error_of(ui, &r, &said);
             if std::mem::take(shown.jump) {
                 said.scroll_to_me(Some(Align::Center));
                 r.request_focus();
@@ -96,7 +97,7 @@ pub(super) fn value_box(
                 });
         }
     }
-    has_keyboard
+    r
 }
 
 pub(super) fn small(ui: &mut Ui, text: &str, color: egui::Color32) -> Response {
@@ -116,17 +117,23 @@ fn capitalized(s: &str) -> String {
 fn true_or_false(ui: &mut Ui, name: &str, value: &mut String) -> Response {
     super::arrows::row(ui, |ui| {
         let mut first = None;
+        let mut picked = false;
         for (word, shown) in [("true", "True"), ("false", "False")] {
             let chosen = value.as_str() == word;
             let r = ui.radio(chosen, shown);
             if r.clicked() {
                 *value = word.to_string();
+                picked = true;
             }
             // Two inputs of this type would have two of each otherwise.
             let name = format!("{name}: {word}");
             r.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, chosen, &name));
             first.get_or_insert(r);
         }
-        first.expect("two were drawn")
+        let mut r = first.expect("two were drawn");
+        if picked {
+            r.mark_changed();
+        }
+        r
     })
 }

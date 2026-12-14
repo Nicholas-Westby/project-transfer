@@ -52,6 +52,7 @@ mod marks;
 mod menu;
 mod new_project;
 mod notifications;
+mod output_reveal;
 mod pair_again;
 mod pair_prompt;
 mod pair_time;
@@ -189,6 +190,7 @@ impl App {
             return;
         }
         let s = self.backend.snapshot();
+        self.view.follow_output(ui);
         self.backend.focused(ui.input(|i| i.focused));
         // Again when the window moves to a screen of another density: some
         // widths are worked out in whole pixels.

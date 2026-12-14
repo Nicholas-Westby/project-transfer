@@ -158,6 +158,7 @@ CloseFile
 CloseHandle
 CollapsingHeader
 CollapsingResponse
+CollapsingState
 Color32Image
 ColorImage
 ColorMode
@@ -419,6 +420,7 @@ MorePairTime
 MouseWheel
 MouseWheelSource
 MouseWheelUnit
+MultilineTextInput
 MutexGuard
 nA
 NamedGroup

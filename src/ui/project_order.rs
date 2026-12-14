@@ -152,7 +152,9 @@ impl App {
         let mut picked = None;
         let shown = self.view.selected.and_then(|id| s.project(id));
         let mut step = None;
-        menu::under(&button, "Sort").width(220.0).show(|ui| {
+        let start = SORTS.iter().position(|(sort, _)| *sort == current);
+        let menu = menu::under(&button, "Sort").width(220.0);
+        menu.start(start.unwrap_or_default()).show(|ui| {
             for (sort, name) in SORTS {
                 if super::marks::choice(ui, sort == current, name).clicked() {
                     picked = Some(sort);

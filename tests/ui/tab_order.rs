@@ -88,7 +88,7 @@ fn tab_goes_through_the_main_window_in_reading_order() {
     let folders = [
         "More for app",
         "More for plant-data",
-        "Choose folder",
+        "Choose folder for docs",
         "More for docs",
     ];
     let commands = [

@@ -77,7 +77,7 @@ impl App {
         if let UpdateState::Updating { detail, .. } = &s.update
             && !detail.is_empty()
         {
-            ui.label(widgets::mono(detail).small().color(pal.muted()));
+            ui.label(widgets::small_mono(detail).color(pal.muted()));
         }
         let offer = match &s.update {
             UpdateState::Available(v) | UpdateState::Failed { version: v, .. } => Some(v.clone()),

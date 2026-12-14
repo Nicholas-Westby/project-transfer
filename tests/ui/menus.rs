@@ -1,5 +1,5 @@
 //! Menus from the keyboard and for screen readers: opening one puts the
-//! keyboard on its first item, choosing or Escape closes it and gives the
+//! keyboard on its chosen or first item, choosing or Escape closes it and gives the
 //! keyboard back to what opened it, and Tab cannot leave it open behind.
 
 use crate::ui_support::a11y::{dialogs, focused, focused_name, inside, name, nodes, takes_focus};
@@ -64,6 +64,29 @@ fn opening_a_menu_puts_the_keyboard_on_its_first_item() {
         let mut h = app(FakeBackend::seeded());
         open(&mut h, opener);
         assert_eq!(focused_name(&h), first, "{opener}");
+    }
+}
+
+#[test]
+fn pressing_enter_twice_keeps_the_chosen_computer_and_sort() {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| {
+        s.selected_peer = Some(s.peers[1].peer.id);
+        s.me.project_sort = ProjectSort::Name;
+    });
+    let mut h = app(fake.clone());
+    for (button, choice) in [
+        (
+            "Laptop Quiet Finch, choose a computer",
+            "Laptop Quiet Finch",
+        ),
+        ("Sort", "Alphabetical"),
+    ] {
+        open(&mut h, button);
+        assert_eq!(focused_name(&h), choice);
+        press(&mut h, Key::Enter);
+        assert!(opener(&h, button).is_focused());
+        assert!(fake.actions().is_empty(), "{:?}", fake.actions());
     }
 }
 
@@ -161,7 +184,9 @@ fn a_menu_opened_while_the_keyboard_is_elsewhere_stays_open() {
     opener(&h, "Type of Count: Whole number").click_accesskit();
     h.run_ok();
     assert!(shows(&h, "Any text"), "the menu is open");
-    assert_eq!(focused_name(&h), "Any text");
+    assert_eq!(focused_name(&h), "Whole number");
+    press(&mut h, Key::Enter);
+    assert!(opener(&h, "Type of Count: Whole number").is_focused());
 }
 
 #[test]
@@ -177,7 +202,7 @@ fn escape_in_a_sheets_menu_closes_the_menu_and_leaves_the_sheet() {
     press(&mut h, Key::Enter);
     let kind = "Type of Count: Whole number";
     open(&mut h, kind);
-    assert_eq!(focused_name(&h), "Any text");
+    assert_eq!(focused_name(&h), "Whole number");
     assert!(inside(&focused(&h).unwrap(), Role::Menu));
     press(&mut h, Key::Escape);
     assert!(!shows(&h, "Any text"), "the menu closes");

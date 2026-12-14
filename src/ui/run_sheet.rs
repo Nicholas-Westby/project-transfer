@@ -91,7 +91,8 @@ impl App {
                 }
                 // Drawn from the text as it is now, which is the text that
                 // runs, and held to the types it has now.
-                d.values.boxes(ui, &c.line, &c.input_types, judge, picker);
+                d.values
+                    .boxes(ui, &c.line, &c.input_types, judge, picker, &[]);
             });
             dialogs::button_row(ui, &format!("Run {}", c.label), false, true)
         });

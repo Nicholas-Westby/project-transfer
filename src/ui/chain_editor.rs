@@ -7,15 +7,21 @@ use super::chain_outline::outline;
 use super::chain_remote::{chain_box, newly_run, paused_note};
 use super::command_fields::{description_box, named};
 use super::remote_box::same;
+use super::theme::Palette;
+use super::tips::Tips as _;
 use super::{App, Sheet, dialogs, widgets};
 use crate::chain::{AllowedText, Chain, eligible};
 use crate::core::{Action, ChainEdit, UiState};
 use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
-use egui::{TextEdit, Ui};
+use egui::{RichText, TextEdit, Ui};
 
 /// Where a step stands: its place in the chain, then in each group down to
 /// it, from 0.
 pub(super) type Path = Vec<usize>;
+
+/// Repeat fields keep exactly what was typed, even when a number is
+/// incomplete and even when the step moves in or out of a group.
+pub(super) type Limits = std::collections::HashMap<Path, [String; 2]>;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
@@ -25,6 +31,7 @@ pub struct Draft {
     pub name: String,
     pub description: String,
     pub steps: Chain,
+    limits: Limits,
     /// The paired computers ticked to run it here.
     pub remote: Vec<InstanceId>,
     /// The text each of its commands had when this sheet first showed it.
@@ -41,6 +48,7 @@ impl Draft {
             name: String::new(),
             description: String::new(),
             steps: Chain::default(),
+            limits: Limits::new(),
             remote: Vec::new(),
             seen: Vec::new(),
         }
@@ -53,6 +61,7 @@ impl Draft {
             name: c.label.clone(),
             description: c.description.clone(),
             steps: chain.clone(),
+            limits: Limits::new(),
             remote: computers(c).to_vec(),
             seen: chain.texts(p),
         }
@@ -141,6 +150,7 @@ pub(super) fn body(
     save: &str,
 ) -> Option<bool> {
     let saved = d.id.and_then(|id| live(p, id));
+    let has_commands = p.commands.iter().any(eligible);
     dialogs::sheet_body(ui, |ui| {
         if let Some((c, _)) = saved
             && !d.remote.is_empty()
@@ -157,7 +167,7 @@ pub(super) fn body(
         description_box(ui, &mut d.description, "Builds the app, then publishes it");
         ui.add_space(8.0);
         widgets::muted(ui, "Steps");
-        if !p.commands.iter().any(eligible) {
+        if !has_commands {
             widgets::small_muted(
                 ui,
                 "A chain runs commands of this project, and it has none yet. Add one first.",
@@ -166,28 +176,42 @@ pub(super) fn body(
         }
         widgets::small_muted(
             ui,
-            "They run from top to bottom, one at a time. The line above a step says when it \
-             runs, and you can change it there. A group counts as one step, which fails if any \
-             step in it does.",
+            "Steps run in order. The menu above a step sets when it runs. The arrows move steps \
+             into or out of groups. A group fails if any step in it fails.",
         );
         ui.add_space(4.0);
         // Only what the chain lets a computer run that it didn't before.
         let (already, ticked) = (saved.map(|(_, chain)| chain.commands()), d.remote.clone());
-        outline(ui, p, &mut d.steps, &|c| {
-            let new = already.as_ref().is_some_and(|all| !all.contains(&c.id));
+        outline(ui, p, &mut d.steps, &mut d.limits, &|c| {
+            let new = already.as_ref().is_none_or(|all| !all.contains(&c.id));
             new.then(|| newly_run(s, p, c, &ticked)).flatten()
         });
         d.note_shown(p);
-        if !d.steps.steps.is_empty() {
-            ui.add_space(4.0);
-            let r = widgets::small_muted(ui, summary(&d.steps));
-            super::said::polite(ui, &r);
-        }
-        if let Err(why) = d.steps.check(p) {
-            widgets::small_muted(ui, why);
-        }
         chain_box(ui, s, p, &d.steps, &mut d.remote);
     });
-    let ready = !d.name.trim().is_empty() && d.steps.check(p).is_ok();
-    dialogs::button_row(ui, save, false, ready)
+    let problem = if !has_commands {
+        Some("Add a command to this project first.".into())
+    } else if let Err(why) = d.steps.check(p) {
+        Some(why)
+    } else {
+        d.name
+            .trim()
+            .is_empty()
+            .then(|| "Give the chain a name.".into())
+    };
+    dialogs::save_row(ui, save, problem.is_none(), |ui| {
+        let pal = Palette::of(ui.ctx());
+        let r = match problem {
+            Some(why) => {
+                let color = if d.steps.steps.is_empty() {
+                    pal.muted()
+                } else {
+                    pal.changed
+                };
+                ui.label(RichText::new(&why).small().color(color)).tip(why)
+            }
+            None => widgets::small_muted(ui, summary(&d.steps)),
+        };
+        super::said::polite(ui, &r);
+    })
 }

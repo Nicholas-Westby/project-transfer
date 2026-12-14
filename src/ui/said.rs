@@ -3,8 +3,8 @@
 //! by the words beside it, texts that change by themselves, an error tied
 //! to its field, markers and groups.
 
-use egui::accesskit::{Invalid, Live};
-use egui::{Response, Role, Spinner, Ui, WidgetInfo};
+use egui::accesskit::{Action, Invalid, Live};
+use egui::{Context, Id, Popup, Response, Role, Spinner, Ui, WidgetInfo};
 
 /// `r`, a button whose words ("Delete") repeat on every row, named after
 /// what it acts on ("Delete Fetch dependencies"). The name starts with the
@@ -23,10 +23,42 @@ pub fn heading(ui: &Ui, r: &Response, text: &str, level: usize) {
         .accesskit_node_builder(r.id, |n| n.set_level(level));
 }
 
+/// Windows UI Automation asks for a particular state where egui only
+/// handles a click. Asking twice for the same state must keep it there.
+pub fn expansion(ctx: &Context, id: Id) -> Option<bool> {
+    ctx.input(|i| {
+        if i.has_accesskit_action_request(id, Action::Expand) {
+            Some(true)
+        } else if i.has_accesskit_action_request(id, Action::Collapse) {
+            Some(false)
+        } else {
+            None
+        }
+    })
+}
+
+/// Keep the popup's usual click handling unless a reader asked it to open or shut.
+pub fn popup<'a>(r: &Response, popup: Popup<'a>) -> Popup<'a> {
+    if r.enabled()
+        && let Some(open) = expansion(&r.ctx, r.id)
+    {
+        return popup.open_memory(Some(open.into()));
+    }
+    popup
+}
+
 /// Whether `r` shows what it opens, for a button that opens or shuts it.
-pub fn expanded(ui: &Ui, r: &Response, open: bool) {
-    ui.ctx()
-        .accesskit_node_builder(r.id, |n| n.set_expanded(open));
+pub fn expanded(r: &Response, open: bool) {
+    r.ctx.accesskit_node_builder(r.id, |n| {
+        n.set_expanded(open);
+        if r.enabled() {
+            n.add_action(if open {
+                Action::Collapse
+            } else {
+                Action::Expand
+            });
+        }
+    });
 }
 
 /// A spinner beside the words that say what it waits for: its name is

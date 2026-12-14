@@ -132,9 +132,10 @@ impl App {
                                     .wrap(),
                                 );
                                 ui.horizontal(|ui| {
-                                    if widgets::quiet(ui, "Choose folder", Some(pal.route))
-                                        .clicked()
-                                    {
+                                    let choose =
+                                        widgets::quiet(ui, "Choose folder", Some(pal.route));
+                                    let name = format!("Choose folder for {}", f.name);
+                                    if said::named(choose, &name).clicked() {
                                         self.pick_path(p, f);
                                     }
                                     if primary {
@@ -197,7 +198,7 @@ impl App {
         });
     }
 
-    fn pick_path(&mut self, p: &Project, f: &Folder) {
+    pub(super) fn pick_path(&mut self, p: &Project, f: &Folder) {
         if let Some(path) = self.pick_folder(&format!("Choose where {} lives", f.name)) {
             self.act(Action::SetFolderPath(p.id, f.id, path));
         }

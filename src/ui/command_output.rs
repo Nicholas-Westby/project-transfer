@@ -2,13 +2,12 @@
 //! one run here, for this computer's user or for another computer, or one
 //! on another computer.
 
+use super::output_reveal::Panel;
 use super::theme::{self, Palette};
 use super::widgets::{self, mono};
 use super::{links, rows};
 use crate::core::{CommandRun, RunStatus};
 use egui::{Frame, Margin, RichText, ScrollArea, Ui};
-use std::fmt::Debug;
-use std::hash::Hash;
 
 /// Room left of each output line for the mark of error output.
 const GUTTER: i8 = 10;
@@ -17,22 +16,23 @@ const GUTTER: i8 = 10;
 /// named `on` when it isn't this one. True when Hide output was clicked.
 pub(super) fn output_panel(
     ui: &mut Ui,
-    salt: impl Hash + Debug,
+    view: &mut super::View,
+    panel: Panel,
     label: &str,
     run: &CommandRun,
     on: Option<&str>,
 ) -> bool {
     let pal = Palette::of(ui.ctx());
-    Frame::new()
+    let output = Frame::new()
         .fill(pal.field)
         .corner_radius(theme::form(ui.ctx()).radius)
         .inner_margin(Margin::symmetric(12, 10))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            let ends = rows::Ends::new(ui, ("output", &salt));
+            let ends = rows::Ends::new(ui, ("output", panel));
             super::scroll::text(
                 ui,
-                ("output", salt),
+                ("output", panel),
                 &format!("Output of {label}"),
                 ScrollArea::vertical()
                     .max_height(120.0)
@@ -76,8 +76,9 @@ pub(super) fn output_panel(
                 },
             );
             hide
-        })
-        .inner
+        });
+    view.reveal_panel(ui, panel, run, output.response.rect);
+    output.inner
 }
 
 /// "Running…", "Copying files (4.2 MB)…", "Running for Laptop…",

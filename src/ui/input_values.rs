@@ -7,12 +7,13 @@ use super::input_files::{self, files_box};
 use super::picker::FolderPicker;
 use super::theme::Palette;
 use super::value_box::{Shown, small, value_box};
+use super::widgets;
 use crate::command_inputs;
 use crate::input_types::{self, InputType, TypedInput};
 use crate::model::Os;
 use crate::run_files::{self, FileInput, Problem};
 use egui::{Align, Ui};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// The files chosen for each input that takes them, by variable.
@@ -39,9 +40,8 @@ pub struct Values {
     step: Option<String>,
     /// The input whose box has the keyboard, by variable.
     at: Option<String>,
-    /// The input that is being typed for an earlier step of the chain, and
-    /// for this one with it.
-    along: Option<String>,
+    /// An explicit choice stays independent even when two values match again.
+    own: BTreeSet<String>,
 }
 
 /// Whose word a sheet's check is.
@@ -99,36 +99,16 @@ impl Values {
         self.typed.values().all(|v| v.trim().is_empty()) && self.files.values().all(Vec::is_empty)
     }
 
-    /// The value an earlier step's box is at, if it is this step's too. Its
-    /// box here says nothing of it yet, as half a value is no mistake.
-    pub(super) fn goes_along(&mut self, earlier: &[Values]) {
-        self.along = earlier.iter().find_map(|v| {
-            let var = v.at.as_ref()?;
-            let mine = self.typed.get(var);
-            let same = mine.is_some() && mine == v.typed.get(var);
-            same.then(|| var.clone())
-        });
-    }
-
-    /// Answers as an earlier step does, whose answers were `was` and are
-    /// `now`: for each input that had the same one. Most chains want one
-    /// value throughout, and every box can still take its own.
-    pub(super) fn follow(&mut self, was: &Values, now: &Values) {
-        fn take<T: Clone + PartialEq>(
-            mine: &mut BTreeMap<String, T>,
-            was: &BTreeMap<String, T>,
-            now: &BTreeMap<String, T>,
-        ) {
-            for (var, value) in mine {
-                if let (Some(was), Some(now)) = (was.get(var), now.get(var))
-                    && value == was
-                {
-                    value.clone_from(now);
-                }
-            }
-        }
-        take(&mut self.typed, &was.typed, &now.typed);
-        take(&mut self.files, &was.files, &now.files);
+    /// Cached while the sheet is open and refreshed on Run. Missing
+    /// files get their own errors and still count towards the limit.
+    pub(super) fn file_sizes(&self) -> impl Iterator<Item = u64> {
+        self.files.values().flatten().map(|path| {
+            self.looked
+                .as_ref()
+                .and_then(|l| l.sizes.get(path))
+                .copied()
+                .unwrap_or(0)
+        })
     }
 
     /// Looks at the files chosen, once for each choice.
@@ -166,6 +146,7 @@ impl Values {
         types: &[TypedInput],
         judge: Judge,
         picker: &dyn FolderPicker,
+        earlier: &[Values],
     ) {
         // What no value gets past, said once above them all. Another
         // computer says so itself when it is the one that runs this.
@@ -178,8 +159,19 @@ impl Values {
         }
         let types = read(types);
         let file_inputs = run_files::file_inputs(line, types);
+        // Inherited files must be in place before checking their sizes.
+        for input in &file_inputs {
+            if !self.own.contains(&input.var)
+                && let Some(files) = earlier.iter().find_map(|v| v.files.get(&input.var))
+            {
+                let chosen = self.files.entry(input.var.clone()).or_default();
+                if chosen != files {
+                    chosen.clone_from(files);
+                }
+            }
+        }
         self.look(&file_inputs, judge.os());
-        let looked = self.looked.clone().expect("just looked");
+        let looked = self.looked.as_ref().expect("just looked");
         let sizes = |p: &Path| looked.sizes.get(p).copied();
         self.at = None;
         for (n, input) in command_inputs::inputs(line).iter().enumerate() {
@@ -188,7 +180,14 @@ impl Values {
                 Some(step) => format!("{} of step {step}", input.label),
                 None => input.label.clone(),
             };
-            if let Some(takes) = kind.files() {
+            let first = earlier.iter().find(|v| {
+                !self.own.contains(&input.var)
+                    && match kind.files() {
+                        Some(_) => v.files.contains_key(&input.var),
+                        None => v.typed.contains_key(&input.var),
+                    }
+            });
+            let changed = if let Some(takes) = kind.files() {
                 let problems = looked.problems.iter();
                 let shown = input_files::Shown {
                     name: &name,
@@ -201,19 +200,37 @@ impl Values {
                     sizes: &sizes,
                 };
                 let chosen = self.files.entry(input.var.clone()).or_default();
-                files_box(ui, input, takes, chosen, picker, shown);
-                continue;
-            }
-            let value = self.typed.entry(input.var.clone()).or_default();
-            let state = Shown {
-                name: &name,
-                focus: n == 0 && !self.focused,
-                tried: self.tried,
-                typing: self.along.as_ref() == Some(&input.var),
-                jump: &mut self.jump,
+                files_box(ui, input, takes, chosen, picker, shown)
+            } else {
+                let value = self.typed.entry(input.var.clone()).or_default();
+                if let Some(first) = first
+                    && *value != first.typed[&input.var]
+                {
+                    value.clone_from(&first.typed[&input.var]);
+                }
+                let state = Shown {
+                    name: &name,
+                    focus: n == 0 && !self.focused,
+                    tried: self.tried,
+                    typing: first.is_some_and(|v| v.at.as_ref() == Some(&input.var)),
+                    jump: &mut self.jump,
+                };
+                let response = value_box(ui, input, &kind, value, judge, state);
+                if response.has_focus() {
+                    self.at = Some(input.var.clone());
+                }
+                response.changed()
             };
-            if value_box(ui, input, &kind, value, judge, state) {
-                self.at = Some(input.var.clone());
+            if changed && first.is_some() {
+                self.own.insert(input.var.clone());
+            } else if let Some(step) = first.and_then(|v| v.step.as_deref()) {
+                widgets::small_muted(
+                    ui,
+                    format!(
+                        "{} follows step {step} until you change it here.",
+                        input.label
+                    ),
+                );
             }
         }
         let whole: Vec<&Problem> = looked.problems.iter().filter(|p| p.var.is_none()).collect();

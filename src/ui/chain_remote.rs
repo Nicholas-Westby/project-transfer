@@ -190,8 +190,8 @@ pub(super) fn paused_note(ui: &mut Ui, p: &Project, saved: &Command) {
     widgets::caution(
         ui,
         &format!(
-            "No other computer can run this chain now: {} changed since you last saved it. Read \
-             the new text below. Saving the chain lets the ticked computers run it.",
+            "Other computers can't run this chain because {} changed since you last saved it. \
+             Review the scripts and inputs below. Saving lets the ticked computers run it.",
             name_list(&names)
         ),
     );
@@ -201,6 +201,11 @@ pub(super) fn paused_note(ui: &mut Ui, p: &Project, saved: &Command) {
         for c in changed {
             widgets::small_muted(ui, &c.label);
             ui.add(Label::new(widgets::mono(&c.line).color(ink)).wrap());
+            for input in crate::command_inputs::inputs(&c.line) {
+                let kind = crate::input_types::type_of(&c.input_types, &input.var);
+                let rule = format!("{}: {}. {}", input.var, kind.name(), kind.accepts());
+                widgets::small_muted(ui, rule);
+            }
         }
     });
     ui.add_space(8.0);

@@ -67,7 +67,13 @@ impl Draft {
     /// them doesn't fit.
     fn given(&mut self, c: &RemoteCommand, judge: Judge) -> Option<Sent> {
         match &c.chain {
-            Some(o) => Some(o.chain.sent(self.steps.args(&o.chain, judge)?)),
+            Some(o) => {
+                let args = self.steps.args(&o.chain, judge)?;
+                self.steps
+                    .combined_problem()
+                    .is_none()
+                    .then(|| o.chain.sent(args))
+            }
             None => self.values.to_run(&c.line, &c.input_types, judge),
         }
     }
@@ -175,20 +181,30 @@ impl App {
                     }
                     None => {
                         script(ui, &c.line, Palette::of(ui.ctx()).muted());
-                        d.values.boxes(ui, &c.line, &c.input_types, judge, picker);
+                        d.values
+                            .boxes(ui, &c.line, &c.input_types, judge, picker, &[]);
                     }
                 }
                 ui.add_space(6.0);
                 widgets::small_muted(ui, goes(name, c, &d));
             });
-            dialogs::button_row(ui, &format!("Run {}", c.label), false, peer.online)
+            let problem = d.steps.combined_problem();
+            if let Some(why) = &problem {
+                widgets::error_text(ui, why);
+            }
+            dialogs::button_row(
+                ui,
+                &format!("Run {}", c.label),
+                false,
+                peer.online && problem.is_none(),
+            )
         });
         match (r.dismissed, r.inner) {
             (true, _) | (_, Some(false)) => self.view.sheet = back,
             (_, Some(true)) => match d.given(c, judge) {
                 Some((values, files)) => {
                     self.view.sheet = back;
-                    self.run_remote_now(d.peer, c, values, files);
+                    self.run_remote_now(d.peer, c, d.in_list, values, files);
                 }
                 // A value doesn't fit: the sheet stays open and says which.
                 None => self.view.sheet = Sheet::RunRemote(d),

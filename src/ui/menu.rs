@@ -6,10 +6,10 @@
 //!
 //! They also see to the keyboard and to screen readers, where egui stops
 //! at the arrow keys: a menu opened without the pointer puts the keyboard
-//! on its first item, choosing an item with a key closes it as a click
-//! does, closing gives the keyboard back to the button, and a menu closes
-//! when Tab leaves it. The button says that it has a menu and whether it
-//! is open, and what is in it are menu items.
+//! on its first item (or where `start` says), choosing an item with a key
+//! closes it as a click does, closing gives the keyboard back to the
+//! button, and a menu closes when Tab leaves it. The button says that it
+//! has a menu and whether it is open, and what is in it are menu items.
 
 use super::widgets;
 use egui::accesskit::{Action, HasPopup, Role};
@@ -20,6 +20,7 @@ use egui::{Context, Frame, Id, InnerResponse, Key, LayerId, Margin, Popup, Respo
 pub struct Menu<'a> {
     popup: Popup<'a>,
     button: Response,
+    start: usize,
 }
 
 /// A menu under `button`, which screen readers hear as `name`. Its items
@@ -42,6 +43,7 @@ pub fn under<'a>(button: &Response, name: &str) -> Menu<'a> {
     Menu {
         popup,
         button: button.clone(),
+        start: 0,
     }
 }
 
@@ -65,6 +67,13 @@ impl Menu<'_> {
         self
     }
 
+    /// Has the keyboard start on the item at `start` instead of the first:
+    /// on what is chosen, so that choosing at once changes nothing.
+    pub fn start(mut self, start: usize) -> Self {
+        self.start = start;
+        self
+    }
+
     /// Open whatever was clicked, for a test.
     #[cfg(test)]
     pub fn open(mut self, open: bool) -> Self {
@@ -74,10 +83,14 @@ impl Menu<'_> {
 
     /// Shows the menu while it is open.
     pub fn show<R>(self, content: impl FnOnce(&mut Ui) -> R) -> Option<InnerResponse<R>> {
-        let Menu { popup, button } = self;
+        let Menu {
+            popup,
+            button,
+            start,
+        } = self;
         let (ctx, id) = (button.ctx.clone(), popup.get_id());
         let was_open = Popup::is_id_open(&ctx, id);
-        let shown = popup.show(content);
+        let shown = super::said::popup(&button, popup).show(content);
         let mut kept: Kept = ctx.data(|d| d.get_temp(id)).unwrap_or_default();
         if !was_open && Popup::is_id_open(&ctx, id) {
             // Only a key or a screen reader presses a button with no click.
@@ -88,19 +101,20 @@ impl Menu<'_> {
                 reached: false,
             };
         }
-        let mut back = false;
+        let mut back = was_open
+            && kept.keyboard
+            && shown.is_none()
+            && super::said::expansion(&ctx, button.id) == Some(false);
         if let Some(shown) = &shown {
             let layer = shown.response.layer_id;
             super::theme::decor::menu(&ctx, layer, shown.response.rect);
             items(&ctx, layer);
-            back = keys(&ctx, id, layer, (&button, was_open), &mut kept);
+            back = keys(&ctx, id, (layer, start), (&button, was_open), &mut kept);
         }
         let open = Popup::is_id_open(&ctx, id);
         if ctx.has_accesskit_node(button.id) {
-            ctx.accesskit_node_builder(button.id, |n| {
-                n.set_has_popup(HasPopup::Menu);
-                n.set_expanded(open);
-            });
+            ctx.accesskit_node_builder(button.id, |n| n.set_has_popup(HasPopup::Menu));
+            super::said::expanded(&button, open);
         }
         if open {
             ctx.data_mut(|d| d.insert_temp(id, kept));
@@ -140,7 +154,7 @@ fn items(ctx: &Context, layer: LayerId) {
 fn keys(
     ctx: &Context,
     id: Id,
-    layer: LayerId,
+    (layer, start): (LayerId, usize),
     (button, was_open): (&Response, bool),
     kept: &mut Kept,
 ) -> bool {
@@ -154,7 +168,7 @@ fn keys(
     // A menu is laid out unseen in the frame it opens, with nothing in it
     // to focus yet.
     if kept.enter && was_open {
-        if let Some(first) = stops.first() {
+        if let Some(first) = stops.get(start).or(stops.first()) {
             ctx.memory_mut(|m| m.request_focus(*first));
         }
         kept.enter = false;

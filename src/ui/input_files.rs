@@ -28,7 +28,7 @@ pub(super) struct Shown<'a> {
 }
 
 /// The files chosen for `input`, which takes `takes`, and the button that
-/// chooses more.
+/// chooses more. True on a choice or removal, even of a file filled in.
 pub(super) fn files_box(
     ui: &mut Ui,
     input: &Input,
@@ -36,7 +36,7 @@ pub(super) fn files_box(
     chosen: &mut Vec<PathBuf>,
     picker: &dyn FolderPicker,
     shown: Shown,
-) {
+) -> bool {
     let pal = Palette::of(ui.ctx());
     ui.add_space(8.0);
     widgets::muted(ui, &input.label);
@@ -52,8 +52,10 @@ pub(super) fn files_box(
     if shown.focus {
         button.request_focus();
     }
+    let mut changed = false;
     if button.clicked() {
         let picked = picker.pick_files(&title, takes == Files::Any);
+        changed = !picked.is_empty();
         match takes {
             Files::One if !picked.is_empty() => *chosen = picked.into_iter().take(1).collect(),
             Files::One => {}
@@ -91,6 +93,7 @@ pub(super) fn files_box(
     }
     if let Some(i) = remove {
         chosen.remove(i);
+        changed = true;
     }
     let lacking = takes == Files::One && chosen.is_empty();
     let wrong: Vec<String> = match lacking {
@@ -105,7 +108,7 @@ pub(super) fn files_box(
     if wrong.is_empty() {
         let about = about(takes, chosen.len(), &chosen_bytes(chosen, shown.sizes));
         ui.add(Label::new(RichText::new(about).small().color(pal.muted())).wrap());
-        return;
+        return changed;
     }
     for why in wrong {
         let said = ui.add(Label::new(RichText::new(why).small().color(pal.removed)).wrap());
@@ -115,6 +118,7 @@ pub(super) fn files_box(
             button.request_focus();
         }
     }
+    changed
 }
 
 /// Where each file is, for those whose names clash, which is what renaming

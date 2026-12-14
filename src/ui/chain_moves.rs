@@ -27,6 +27,36 @@ pub(super) enum Edit {
     Remove(Path),
 }
 
+impl Edit {
+    /// Where an unfinished field went after this edit. The moved step
+    /// takes its descendants along. Its old and new neighbours shift
+    /// when the step is taken out and put back.
+    pub(super) fn relocate(&self, mut path: Path, now: Option<&Path>) -> Option<Path> {
+        let (from, to) = match self {
+            Edit::Remove(from) => (from, None),
+            Edit::Move(from, _) => (from, now),
+        };
+        if let Some(rest) = path.strip_prefix(from.as_slice()) {
+            return Some([to?.as_slice(), rest].concat());
+        }
+        let (&old, parent) = from.split_last()?;
+        if path.starts_with(parent)
+            && let Some(at) = path.get_mut(parent.len())
+            && *at > old
+        {
+            *at -= 1;
+        }
+        if let Some((&new, parent)) = to.and_then(|p| p.split_last())
+            && path.starts_with(parent)
+            && let Some(at) = path.get_mut(parent.len())
+            && *at >= new
+        {
+            *at += 1;
+        }
+        Some(path)
+    }
+}
+
 /// The steps of the group at `path`, or of the chain itself for an empty
 /// one.
 fn list<'a>(chain: &'a Chain, path: &[usize]) -> Option<&'a [Item]> {
@@ -77,20 +107,27 @@ pub(super) fn target(chain: &Chain, path: &[usize], way: Way) -> Option<Path> {
     Some(to)
 }
 
-/// Does `edit`, and says where a step that moved is now.
+/// Does `edit`, and says where a step that moved is now, or what is next to
+/// the place of one that was removed: what came after it, or else before.
 pub(super) fn apply(chain: &mut Chain, edit: &Edit) -> Option<Path> {
     // The first step of a list shows no condition, as it always runs. One
     // that gets steps before it starts with the safe choice.
     firsts(&mut chain.steps, When::AllPassed);
-    let moved = match edit {
+    let now = match edit {
         Edit::Move(path, way) => moved(chain, path, *way),
         Edit::Remove(path) => {
             take(chain, path);
-            None
+            beside(chain, path)
         }
     };
     firsts(&mut chain.steps, When::Always);
-    moved
+    now
+}
+
+fn beside(chain: &Chain, path: &[usize]) -> Option<Path> {
+    let (n, within) = path.split_last()?;
+    let last = list(chain, within)?.len().checked_sub(1)?;
+    Some([within, &[last.min(*n)]].concat())
 }
 
 fn moved(chain: &mut Chain, path: &[usize], way: Way) -> Option<Path> {

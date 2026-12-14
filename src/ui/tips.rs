@@ -67,13 +67,14 @@ pub fn badge(ui: &mut Ui, text: &str, about: impl Into<String>) -> Response {
             ui.add(button)
         })
         .inner;
-    let open = Popup::from_toggle_button_response(&r)
+    let popup = Popup::from_toggle_button_response(&r);
+    let open = super::said::popup(&r, popup)
         .show(|ui| {
             ui.set_max_width(320.0);
             ui.label(&about);
         })
         .is_some();
-    super::said::expanded(ui, &r, open);
+    super::said::expanded(&r, open);
     if !open {
         return tip(r, about);
     }

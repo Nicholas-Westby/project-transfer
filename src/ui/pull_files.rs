@@ -113,7 +113,7 @@ fn covered(ui: &mut Ui, p: &Project) {
         match &f.local_path {
             Some(path) => {
                 let at = widgets::display_path(path);
-                ui.label(widgets::mono(at).small());
+                ui.label(widgets::small_mono(at));
             }
             None => {
                 let none = format!(

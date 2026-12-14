@@ -60,10 +60,14 @@ impl App {
                         // The spaces make room for the chevron, which says
                         // nothing to a screen reader: the node says it instead.
                         let r = super::said::named(r, "Activity");
-                        super::said::expanded(ui, &r, self.view.activity_open);
-                        if r.clicked() {
+                        if r.enabled()
+                            && let Some(open) = super::said::expansion(ui.ctx(), r.id)
+                        {
+                            self.view.activity_open = open;
+                        } else if r.clicked() {
                             self.view.activity_open = !self.view.activity_open;
                         }
+                        super::said::expanded(&r, self.view.activity_open);
                         self.proposals_button(ui, s);
                         let showing_note = self.notification_button(ui, s);
                         if !self.view.activity_open

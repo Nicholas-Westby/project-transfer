@@ -69,6 +69,55 @@ fn publish() -> Vec<project_transfer::input_types::TypedInput> {
 }
 
 #[test]
+fn a_remote_chain_counts_the_files_of_all_its_steps_before_closing() {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| {
+        crate::ui_support::chains::offered(s);
+        let c = &mut s.remote_commands.get_mut(&DESKTOP).unwrap()[0];
+        let outline = c.chain.as_mut().unwrap();
+        outline.chain = outline
+            .chain
+            .map(|_, step| {
+                let mut step = step.clone();
+                if !step.input_types.is_empty() {
+                    step.input_types = vec![typed("INPUT_ENV", "files")];
+                }
+                Ok::<_, ()>(step)
+            })
+            .unwrap();
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let files: Vec<_> = (0..51)
+        .map(|n| dir.path().join(format!("{n}.txt")))
+        .collect();
+    for path in &files {
+        std::fs::write(path, "").unwrap();
+    }
+    let picker = Picker::default();
+    picker.queue(&files.iter().map(|p| p.as_path()).collect::<Vec<_>>());
+    let mut h = app(fake.clone(), &picker);
+    let click = super::chains::click;
+    click(&mut h, "Run Release");
+    click(&mut h, "Add files… for Env of step 2.2");
+    h.get_by_label_contains("This chain would send 102 files");
+    assert!(
+        h.get_all_by_label("Run Release")
+            .last()
+            .unwrap()
+            .accesskit_node()
+            .is_disabled()
+    );
+    assert!(fake.actions().is_empty());
+    click(&mut h, "Remove 0.txt from Env of step 3");
+    click(&mut h, "Remove 1.txt from Env of step 3");
+    click(&mut h, "Run Release");
+    assert!(matches!(
+        fake.actions().as_slice(),
+        [Action::RunRemote { .. }]
+    ));
+}
+
+#[test]
 fn files_are_chosen_listed_and_taken_off_before_the_run() {
     let dir = tempfile::tempdir().unwrap();
     let [notes, a, b] = prepared(dir.path());

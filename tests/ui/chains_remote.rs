@@ -203,6 +203,34 @@ fn a_chain_asks_for_each_steps_values_and_fills_in_the_same_one() {
     assert_eq!(fake.actions().last(), Some(&want));
 }
 
+#[test]
+fn an_override_stays_independent_when_the_values_coincide_again() {
+    let (_, mut h) = with(offered);
+    click(&mut h, "Run Release");
+    let (deploy, back) = ("Env of step 2.2", "Env of step 3");
+    enter(&mut h, deploy, "dev");
+    let link = "Env follows step 2.2 until you change it here.";
+    assert!(shows(&h, link));
+    enter(&mut h, back, "backup");
+    assert!(!shows(&h, link));
+    enter(&mut h, deploy, "backup");
+    enter(&mut h, deploy, "staging");
+    assert_eq!(holds(&h, back), "backup");
+}
+
+#[test]
+fn a_paused_chain_shows_the_input_rule_that_changed() {
+    let (_, mut h) = with(|s| {
+        with_release(s, &[LAPTOP]);
+        let all = &mut s.projects[0].commands;
+        let deploy = all.iter_mut().find(|c| c.id == DEPLOY).unwrap();
+        deploy.input_types.clear();
+    });
+    click(&mut h, "Edit Release");
+    assert!(shows(&h, "Deploy changed since you last saved it"));
+    assert!(shows(&h, "INPUT_ENV: Any text"));
+}
+
 /// What is typed is for the steps as they were.
 #[test]
 fn a_chain_that_changes_while_its_values_are_typed_asks_again() {

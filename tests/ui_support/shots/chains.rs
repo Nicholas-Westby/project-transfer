@@ -4,7 +4,7 @@
 //! way. `UI_SHOTS_ONLY=51` renders only these.
 
 use super::{FakeBackend, shot, shot_at};
-use crate::ui_support::chains::{BUILD, RELEASE, offered, with_plain, with_release};
+use crate::ui_support::chains::{BUILD, DEPLOY, RELEASE, offered, with_plain, with_release};
 use crate::ui_support::remote::{DESKTOP, LAPTOP};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -65,6 +65,17 @@ fn editor(dir: &Path) {
     h.run_ok();
     edit(&mut h);
     super::finish(dir, "51g-chain-editor-smallest", &mut h);
+    // Even the innermost command and group name need room beside the controls.
+    let deep = with(|s| {
+        use crate::chain_support::{chain, group, step};
+        with_release(s, &[]);
+        let mut nested = step(DEPLOY);
+        for depth in (1..=project_transfer::chain::MAX_DEPTH).rev() {
+            nested = group(&format!("Group at depth {depth}"), [nested]);
+        }
+        s.projects[0].commands[0].chain = Some(chain([nested]));
+    });
+    tall(dir, "51g2-chain-deep", deep, edit);
 }
 
 fn sharing(dir: &Path) {
@@ -92,6 +103,8 @@ fn sharing(dir: &Path) {
         let all = &mut s.projects[0].commands;
         let build = all.iter_mut().find(|c| c.id == BUILD).unwrap();
         build.line = "cargo build --release --features beta".into();
+        let deploy = all.iter_mut().find(|c| c.id == DEPLOY).unwrap();
+        deploy.input_types.clear();
     });
     tall(dir, "51j-chain-held-back", paused, edit);
     let used = || with(|s| with_release(s, &[LAPTOP]));
@@ -105,6 +118,13 @@ fn sharing(dir: &Path) {
 }
 
 fn runs(dir: &Path) {
+    let missing = with(|s| {
+        with_plain(s);
+        s.projects[0].folders[0].local_path = None;
+    });
+    shot(dir, "51m2-chain-primary-folder", missing, |h| {
+        click(h, "Run Prepare workspace");
+    });
     let plain = with(|s| {
         with_plain(s);
     });

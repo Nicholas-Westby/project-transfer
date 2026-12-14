@@ -63,6 +63,7 @@ pub struct View {
     /// The same for runs on another computer, which may keep a command
     /// with the id of one here.
     pub hidden_remote: HashSet<(InstanceId, CommandId)>,
+    pub(super) reveal_output: Option<super::output_reveal::Reveal>,
     /// The request behind the current transfer, for the running sheet's
     /// wording after the preview is gone.
     pub last_request: Option<TransferRequest>,

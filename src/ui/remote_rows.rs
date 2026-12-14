@@ -7,6 +7,7 @@ use super::chain_editor::summary;
 use super::chain_view::outlined;
 use super::command_output::output_panel;
 use super::input_values::Chosen;
+use super::output_reveal::Panel;
 use super::said;
 use super::theme::Palette;
 use super::tips::Tips as _;
@@ -140,7 +141,14 @@ impl App {
         }
         if let Some(run) = run
             && !self.view.hidden_remote.contains(&key)
-            && output_panel(ui, key, &format!("{} on {name}", c.label), run, Some(name))
+            && output_panel(
+                ui,
+                &mut self.view,
+                Panel::There(key.0, key.1, in_list),
+                &format!("{} on {name}", c.label),
+                run,
+                Some(name),
+            )
         {
             self.view.hidden_remote.insert(key);
         }
@@ -154,7 +162,7 @@ impl App {
             None => !command_inputs::inputs(&c.line).is_empty(),
         };
         if !asks {
-            self.run_remote_now(peer.peer.id, c, Vec::new(), Vec::new());
+            self.run_remote_now(peer.peer.id, c, in_list, Vec::new(), Vec::new());
         } else {
             self.view.sheet = Sheet::RunRemote(remote_sheet::Draft::of(peer.peer.id, c, in_list));
         }
@@ -164,10 +172,11 @@ impl App {
         &mut self,
         peer: crate::model::InstanceId,
         c: &RemoteCommand,
+        in_list: bool,
         inputs: Vec<(String, String)>,
         files: Chosen,
     ) {
-        self.view.hidden_remote.remove(&(peer, c.id));
+        self.view.show_output(Panel::There(peer, c.id, in_list));
         self.act(Action::RunRemote {
             peer,
             run: RunOf {

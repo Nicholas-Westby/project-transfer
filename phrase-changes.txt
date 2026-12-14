@@ -1,14 +1,2 @@
-+AllowedText
-+ChainChange
-+ChainEdit
-+ChainRun
-+ChangeChain
-+NewChain
-+RemoteAt
-+RunOf
-+SentRepeat
-+SentStep
-+ShownChain
-+StepInput
-+StepValues
-+WriteLine
++CollapsingState
++MultilineTextInput
