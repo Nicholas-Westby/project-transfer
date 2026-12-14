@@ -222,9 +222,11 @@ EndPush
 EntryType
 EnvFilter
 ErrorAction
+ErrorActionPreference
 ErrorKind
 EventFilter
 ExchangeCommands
+ExecutionPolicy
 ExtendedColorType
 FakeBackend
 FallbackRequest
@@ -271,6 +273,7 @@ ForegroundColor
 FrameCache
 FromFriendsOnly
 FromIterator
+FromRawHandle
 FullOutput
 FutureNeon
 GardenPlanner-web
@@ -464,10 +467,12 @@ OpenSettings
 OsStr
 OsStrExt
 OsString
+OsStringExt
 OutFile
 OutgoingPairView
 OutputCommand
 OutputLine
+OwnedHandle
 OwnedReadHalf
 OwnedWriteHalf
 PaDrain
@@ -556,6 +561,7 @@ PushedHere
 PushFiles
 PushState
 PutFile
+QueryFullProcessImageNameW
 RadioButton
 RadioGroup
 RanAs
@@ -713,6 +719,7 @@ TcpListener
 TcpStream
 TempDir
 TerminateJobObject
+TerminateProcess
 TessellationOptions
 TestServer
 TexelCopyBufferInfo
@@ -786,6 +793,7 @@ ViewportId
 VirtualBox
 VolumeSerialNumber
 WaitAnswer
+WaitForSingleObject
 WAVEfmt
 WebPEncoder
 WebPkiSupportedAlgorithms

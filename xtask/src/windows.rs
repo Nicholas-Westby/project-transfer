@@ -4,7 +4,9 @@ use crate::{build_release, open_again, run};
 use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::{Duration, Instant};
+
+#[cfg(windows)]
+mod running;
 
 const EXE_NAME: &str = "Project Transfer.exe";
 
@@ -12,14 +14,34 @@ pub fn default_destination(local_app_data: &Path) -> PathBuf {
     local_app_data.join("Programs").join("Project Transfer")
 }
 
-/// PowerShell that creates the shortcut through the WScript.Shell COM object.
+/// A second install or an update must leave a shortcut to a working
+/// copy alone. An unreadable shortcut may be one too.
 pub fn shortcut_script(lnk: &Path, target: &Path) -> String {
     let q = |p: &Path| ps_quote(&p.to_string_lossy());
     format!(
-        "$s = (New-Object -ComObject WScript.Shell).CreateShortcut('{}'); $s.TargetPath = '{}'; $s.WorkingDirectory = '{}'; $s.Save()",
-        q(lnk),
-        q(target),
-        q(target.parent().unwrap_or(Path::new(".")))
+        r#"$ErrorActionPreference = 'Stop'
+$link = '{link}'
+$target = '{target}'
+$shell = New-Object -ComObject WScript.Shell
+if (Test-Path -LiteralPath $link) {{
+    try {{
+        $was = $shell.CreateShortcut($link).TargetPath
+        if (!$was -or ($was -ne $target -and (Test-Path -LiteralPath $was))) {{
+            Write-Host 'Keeping the existing Start menu shortcut.' $was
+            exit 0
+        }}
+    }} catch {{
+        Write-Host 'Could not check the Start menu shortcut. Leaving it unchanged.'
+        exit 0
+    }}
+}}
+$s = $shell.CreateShortcut($link)
+$s.TargetPath = $target
+$s.WorkingDirectory = '{folder}'
+$s.Save()"#,
+        link = q(lnk),
+        target = q(target),
+        folder = q(target.parent().unwrap_or(Path::new(".")))
     )
 }
 
@@ -34,35 +56,6 @@ fn ps_quote(text: &str) -> String {
         out.push(c);
     }
     out
-}
-
-fn is_running() -> bool {
-    Command::new("tasklist")
-        .args(["/FI", &format!("IMAGENAME eq {EXE_NAME}"), "/NH"])
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).contains(EXE_NAME))
-        .unwrap_or(false)
-}
-
-/// Asks a running copy to close, then force-stops it after ten seconds.
-/// Says whether one was running.
-fn stop_running() -> bool {
-    if !is_running() {
-        return false;
-    }
-    println!("Quitting the running Project Transfer");
-    let _ = Command::new("taskkill").args(["/IM", EXE_NAME]).status();
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while is_running() && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(200));
-    }
-    if is_running() {
-        let _ = Command::new("taskkill")
-            .args(["/F", "/IM", EXE_NAME])
-            .status();
-        std::thread::sleep(Duration::from_millis(500));
-    }
-    true
 }
 
 /// Old copy aside, new copy in, old copy deleted. On failure the old copy is
@@ -98,6 +91,7 @@ pub fn install(root: &Path, dest: Option<PathBuf>, reopen: bool) -> Result<()> {
             std::env::var("LOCALAPPDATA").context("LOCALAPPDATA is not set")?,
         )),
     };
+    let dest = std::path::absolute(dest)?;
     let exe = build_release(root)?;
     std::fs::create_dir_all(&dest)?;
 
@@ -107,7 +101,10 @@ pub fn install(root: &Path, dest: Option<PathBuf>, reopen: bool) -> Result<()> {
     let old = dest.join("Project Transfer.exe.old");
     std::fs::copy(&exe, &staged).context("could not copy the new build")?;
 
-    let closed = stop_running();
+    #[cfg(windows)]
+    let closed = running::stop_running(&target);
+    #[cfg(not(windows))]
+    let closed = false;
     let swapped = swap_in(&staged, &target, &old);
     // After a failed swap too, which put the old copy back.
     if reopen && closed {
@@ -173,7 +170,38 @@ mod tests {
             Path::new("C:/p/Project Transfer.exe"),
         );
         assert!(s.contains("It''s.lnk"));
-        assert!(s.contains("TargetPath = 'C:/p/Project Transfer.exe'"));
+        assert!(s.contains("$target = 'C:/p/Project Transfer.exe'"));
+        assert!(s.contains("$s.TargetPath = $target"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_second_install_keeps_a_working_shortcut_and_repairs_a_broken_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let link = dir.path().join("Test's shortcut.lnk");
+        let first = file(dir.path(), "first.exe", "first");
+        let second = file(dir.path(), "second.exe", "second");
+        let install = |target: &Path, expected: &Path| {
+            let check = format!(
+                "$s = (New-Object -ComObject WScript.Shell).CreateShortcut('{}'); \
+                 if ($s.TargetPath -ne '{}') {{ throw $s.TargetPath }}",
+                ps_quote(&link.to_string_lossy()),
+                ps_quote(&expected.to_string_lossy())
+            );
+            for script in [shortcut_script(&link, target), check] {
+                run(Command::new("powershell").args([
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Command",
+                    &script,
+                ]))
+                .unwrap();
+            }
+        };
+        install(&first, &first);
+        install(&second, &first);
+        std::fs::remove_file(first).unwrap();
+        install(&second, &second);
     }
 
     #[test]

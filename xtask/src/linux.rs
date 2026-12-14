@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+mod launcher;
+
 /// The app's own check for libxkbcommon-x11, so that the installer names
 /// the command the app shows when it can't open.
 #[path = "../../src/missing_library/package.rs"]
@@ -188,8 +190,15 @@ fn put_in_place(root: &Path, layout: &Layout, staged: &Path, target: &Path) -> R
         let _ = std::fs::remove_file(staged);
         bail!("could not move the new copy into place: {e}; the old copy is unchanged");
     }
-    install_icons(root, &layout.icons)?;
     let launcher = layout.applications.join(format!("{APP_ID}.desktop"));
+    if !launcher::replace(&launcher, target) {
+        println!(
+            "Keeping the existing app menu entry at {}",
+            launcher.display()
+        );
+        return Ok(());
+    }
+    install_icons(root, &layout.icons)?;
     write_replacing(&launcher, desktop_entry(target)?.as_bytes())
 }
 

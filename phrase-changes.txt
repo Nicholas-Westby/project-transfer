@@ -1,3 +1,8 @@
--AcqRel
-+isPlaying
-+NSSound's
++ErrorActionPreference
++ExecutionPolicy
++FromRawHandle
++OsStringExt
++OwnedHandle
++QueryFullProcessImageNameW
++TerminateProcess
++WaitForSingleObject

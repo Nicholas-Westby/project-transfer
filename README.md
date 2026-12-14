@@ -16,11 +16,15 @@ cd project-transfer
 | System | Run | Build requirements |
 | --- | --- | --- |
 | macOS | `./install` | Apple command line tools (`xcode-select --install`) |
-| Windows | `.\install.ps1` in PowerShell | Rust build tools |
+| Windows | `powershell -ExecutionPolicy Bypass -File .\install.ps1` | Visual Studio C++ Build Tools |
 | Linux | `./install` | A C compiler, such as GCC |
 
 The installers offer to install Rust if needed. Installed copies check
 GitHub for updates and build them locally. Keep the build tools installed.
+
+Pass `--dest <folder>` to install a separate copy. Installing or updating
+one copy leaves other copies running. On Windows and Linux, a menu shortcut
+that still opens another copy stays with it.
 
 ## Transfer a project
 

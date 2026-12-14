@@ -67,6 +67,7 @@
 0o755
 0o775
 0o777
+0u16
 0u32
 0u64
 0u8
@@ -1261,6 +1262,7 @@ blurred
 board
 boards
 bob
+bob's
 bodies
 body
 body's
@@ -1365,6 +1367,7 @@ button's
 buttons
 by
 bye
+bypass
 byte
 byte-order
 bytes
@@ -1411,6 +1414,7 @@ cancelled
 cancelling
 cancels
 candidate
+candidates
 cannot
 canonical
 canonicalize
@@ -2441,6 +2445,7 @@ executable
 executables
 execute
 executed
+execution
 executor
 exercises
 exist
@@ -2716,6 +2721,7 @@ flushing
 fmt
 fn
 fname
+fo
 focus
 focusable
 focused
@@ -2740,7 +2746,7 @@ for
 forbidden
 forbids
 force
-force-stops
+forced
 foreground
 foreign
 forest
@@ -3187,7 +3193,6 @@ ignores
 ignoring
 ild
 illustrated
-im
 image
 image's
 imagename
@@ -3301,6 +3306,7 @@ intermediates
 intern
 internal
 internet
+interpret
 interpreter
 interrupted
 interrupting
@@ -4251,6 +4257,7 @@ own
 owned
 owner
 owner-only
+ownership
 owns
 p
 p-384
@@ -4503,6 +4510,7 @@ points
 poison
 poisoned
 pole
+policy
 polite
 poll
 polls
@@ -4734,6 +4742,7 @@ quokka
 quote
 quoted
 quotes
+quoting
 r
 ra
 race
@@ -5097,6 +5106,7 @@ rotated
 rotation
 rougher
 round
+round-trips
 rounded
 rounding
 rounds
@@ -5808,6 +5818,7 @@ symmetric
 sync
 sync's
 synced
+synchronize
 syncing
 syncs
 syncthing
@@ -5893,6 +5904,7 @@ test-abc
 test-install
 test-integration-test
 test-integration-test-old
+test-path
 test-rust
 test-util
 tested
@@ -6209,6 +6221,7 @@ unescaped
 unevenness
 unexpected
 unexpectedly
+unfamiliar
 unfinished
 unfit
 unfound

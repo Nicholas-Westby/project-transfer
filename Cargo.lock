@@ -3170,7 +3170,7 @@ checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
 
 [[package]]
 name = "project-transfer"
-version = "0.1.184"
+version = "0.1.185"
 dependencies = [
  "anyhow",
  "blake3",
@@ -5393,6 +5393,7 @@ dependencies = [
  "libc",
  "serde_json",
  "tempfile",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

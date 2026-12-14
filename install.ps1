@@ -1,6 +1,8 @@
 # Builds Project Transfer and installs it for this Windows user, offering to
 # install Rust first if it's missing. Any arguments go to the installer, for
 # example: .\install.ps1 --dest C:\Apps\Test
+# Windows runs no scripts until told to, so README.md gives a command that
+# allows this one for that run alone.
 
 # Where rustup puts cargo. A terminal opened before Rust was installed doesn't
 # have it on its PATH yet. It stays on this session's PATH afterwards, so cargo
@@ -23,7 +25,7 @@ if (-not (Test-Rust)) {
     $answer = Read-Host "Install Rust now from https://rustup.rs? [Y/n]"
     # No answer at all, as when nobody is there to type one, counts as no.
     if ($null -eq $answer -or $answer -notmatch '^\s*(y|$)') {
-        Write-Host "To install Rust yourself, download and run rustup-init.exe from https://rustup.rs, then run .\install.ps1 again." -ForegroundColor Red
+        Write-Host "To install Rust yourself, download and run rustup-init.exe from https://rustup.rs, then run the same command again." -ForegroundColor Red
         exit 1
     }
     $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'aarch64' } else { 'x86_64' }
@@ -45,7 +47,7 @@ if (-not (Test-Rust)) {
         Remove-Item -LiteralPath $rustupInit -ErrorAction SilentlyContinue
     }
     if (-not (Test-Rust)) {
-        Write-Host "Rust didn't install. Run .\install.ps1 to try again, or install Rust yourself from https://rustup.rs." -ForegroundColor Red
+        Write-Host "Rust didn't install. Run the same command to try again, or install Rust yourself from https://rustup.rs." -ForegroundColor Red
         exit 1
     }
 }
