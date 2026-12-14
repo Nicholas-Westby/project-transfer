@@ -1,3 +1,5 @@
-+DismissNotifications
-+PreviewNotification
-+SetNotifications
++additionalContext
++hookEventName
++hookSpecificOutput
++PostToolUse
++TidyReminder

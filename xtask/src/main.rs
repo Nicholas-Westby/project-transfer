@@ -1,4 +1,4 @@
-//! Project tooling: `cargo xtask install`, `icon`, `screenshot`,
+//! Project tooling: `cargo xtask install`, `icon`, `screenshot`, `tidy`,
 //! `bump-version`, `words`, `pre-commit` and `hooks`.
 
 mod addresses;
@@ -7,6 +7,7 @@ mod linux;
 mod mac;
 mod phrases;
 mod screenshot;
+mod tidy;
 mod toolchain;
 mod version;
 mod windows;
@@ -17,7 +18,7 @@ use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const USAGE: &str = "usage: cargo xtask <command>\n\n  install [--dest <folder>]   build the app and install it\n          [--all-users]       on Linux, for everyone, under /usr/local (as root)\n          [--reopen]          open the app again if the install closed it (updates do)\n  icon                        render assets/icon.png (and icon.ico)\n  screenshot                  render the README screenshot from mock data\n  bump-version                count the version up and stage it\n  words                       rewrite the word and phrase lists and stage them\n  pre-commit                  bump-version, then words (the pre-commit hook runs this)\n  hooks                       turn on the pre-commit hook for this clone";
+const USAGE: &str = "usage: cargo xtask <command>\n\n  install [--dest <folder>]   build the app and install it\n          [--all-users]       on Linux, for everyone, under /usr/local (as root)\n          [--reopen]          open the app again if the install closed it (updates do)\n  icon                        render assets/icon.png (and icon.ico)\n  screenshot                  render the README screenshot from mock data\n  tidy                        clear this project's own old builds out of target/\n  tidy-reminder               what Claude Code's hook runs: says when target/ is big\n  bump-version                count the version up and stage it\n  words                       rewrite the word and phrase lists and stage them\n  pre-commit                  bump-version, then words (the pre-commit hook runs this)\n  hooks                       turn on the pre-commit hook for this clone";
 
 #[derive(Debug, PartialEq)]
 enum Task {
@@ -29,6 +30,8 @@ enum Task {
     },
     Icon,
     Screenshot,
+    Tidy,
+    TidyReminder,
     BumpVersion,
     Words,
     PreCommit,
@@ -39,6 +42,8 @@ fn parse_args(args: &[String]) -> Result<Task> {
     match args.first().map(String::as_str) {
         Some("icon") if args.len() == 1 => Ok(Task::Icon),
         Some("screenshot") if args.len() == 1 => Ok(Task::Screenshot),
+        Some("tidy") if args.len() == 1 => Ok(Task::Tidy),
+        Some("tidy-reminder") if args.len() == 1 => Ok(Task::TidyReminder),
         Some("bump-version") if args.len() == 1 => Ok(Task::BumpVersion),
         Some("words") if args.len() == 1 => Ok(Task::Words),
         Some("pre-commit") if args.len() == 1 => Ok(Task::PreCommit),
@@ -72,6 +77,11 @@ fn main() -> Result<()> {
     match parse_args(&args)? {
         Task::Icon => icon::render_files(&repo_root()),
         Task::Screenshot => screenshot::render(&repo_root()),
+        Task::Tidy => tidy::run(&repo_root()),
+        Task::TidyReminder => {
+            tidy::reminder::run(&repo_root().join("target"));
+            Ok(())
+        }
         Task::BumpVersion => bump_version(),
         Task::Words => refresh_words(),
         Task::PreCommit => bump_version().and_then(|()| refresh_words()),
@@ -252,6 +262,7 @@ mod tests {
             parse_args(&args(&["bump-version"])).unwrap(),
             Task::BumpVersion
         );
+        assert_eq!(parse_args(&args(&["tidy"])).unwrap(), Task::Tidy);
         assert_eq!(parse_args(&args(&["hooks"])).unwrap(), Task::Hooks);
         assert_eq!(parse_args(&args(&["words"])).unwrap(), Task::Words);
         assert_eq!(parse_args(&args(&["pre-commit"])).unwrap(), Task::PreCommit);

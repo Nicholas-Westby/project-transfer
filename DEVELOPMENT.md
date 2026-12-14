@@ -17,6 +17,17 @@ thread, and `peek_log.rs` and `transfer_failures.rs`, which read the log.
 Tests that need multicast are ignored by default. Run them with
 `cargo test discovery -- --ignored`.
 
+Each commit counts the version up, and Cargo builds every version anew beside
+the one before, so `target/` grows by about 5 GB with each version that is
+tested. `cargo xtask tidy` clears this project's own old builds, incremental
+ones included, and keeps the compiled dependencies. In a custom or linked
+target directory, it leaves the incremental builds of renamed tests alone
+because another workspace may use the same names. It clears nothing while
+something is building or running from `target/`. For sessions in Claude Code, a
+hook in `.claude/settings.json` measures `target/` after a terminal command,
+at most every 10 minutes, and above 18 GB tells Claude about `tidy`. The hook
+itself clears nothing.
+
 On Linux, building needs a C compiler (`build-essential` on Debian and
 Ubuntu). Neither the app nor the tests need a GPU; without one, wgpu draws
 with Mesa's software Vulkan driver (`mesa-vulkan-drivers` on Ubuntu).

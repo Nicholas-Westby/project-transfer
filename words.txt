@@ -47,6 +47,7 @@
 09b-computers-through
 0a1b2c3d
 0a1b2c3d-2f4a-4b5c-9d6e-0f1a2b3c4d5e
+0abc
 0b
 0b2d7c1e
 0b3057
@@ -482,6 +483,7 @@
 1d2443
 1d41a
 1dc0
+1def
 1dff
 1e-2
 1e-3
@@ -699,6 +701,7 @@
 63-preview-five-folders
 64-bit
 64-help-550x360
+64-pc-windows-msvc
 64u32
 65-add-command-550x360
 65e5
@@ -831,6 +834,7 @@ ada
 add
 added
 adding
+additional
 addr
 address
 addressed
@@ -1177,6 +1181,7 @@ bbbb
 bbbbbb
 bc
 be
+bear
 bearer
 bears
 beat
@@ -1222,6 +1227,7 @@ big-endian
 bigger
 biggest
 bin
+bin-xtask
 binaries
 binary
 binary-arm64
@@ -1429,6 +1435,7 @@ cards
 careful
 cargo
 cargo's
+cargo-lock
 cargo-ran-with
 cargos
 carriage
@@ -1565,6 +1572,7 @@ claude
 clean
 cleans
 cleanup
+cleanups
 clear
 cleared
 clearer
@@ -1613,6 +1621,7 @@ cnt
 co
 coarsely
 code
+code's
 code-page
 codecs
 coded
@@ -1685,7 +1694,9 @@ comparison's
 compat
 compatibility
 compile
+compiled
 compiler
+compiles
 compiling
 complaint
 completed
@@ -1990,6 +2001,8 @@ deny
 dep
 depend
 dependencies
+dependency
+dependency-00000000000000b2
 dependent
 depends
 deploy
@@ -3201,6 +3214,7 @@ includes
 including
 incoming
 increment
+incremental
 indefinitely
 indent
 indented
@@ -3393,6 +3407,7 @@ kinds
 kinetic
 kit
 kit's
+kit-00000000000000b1
 kittest
 kittest's
 kiwi
@@ -3503,16 +3518,20 @@ liability
 liable
 lib
 lib's
+lib-project
+lib-some
 libasound
 libc
 libgio-2
 libgtk-3
 libloading
 libno-such-library
+libproject
 libpulse-simple
 libraries
 library
 library's
+libsome
 libxkbcommon
 libxkbcommon-x11
 libxkbcommon-x11-0
@@ -3572,6 +3591,7 @@ linuxmint
 lip
 list
 list's
+listallpids
 listed
 listen
 listener
@@ -3608,6 +3628,7 @@ location
 lock
 locked
 lockfile
+locks
 log
 log2
 logged
@@ -3725,6 +3746,7 @@ matter
 matters
 max
 maxima
+maxsize
 may
 maybe
 mb
@@ -3759,6 +3781,7 @@ member
 members
 memory
 men
+mentioned
 menu
 menu's
 menus
@@ -3909,6 +3932,7 @@ n59
 nagle
 name
 name's
+name-00000000000000a2
 name-only
 named
 names
@@ -3964,6 +3988,7 @@ new-here
 new-object
 new-there
 newer
+newer-001
 newest
 newline
 news
@@ -3988,6 +4013,7 @@ no
 no-break
 no-deps
 no-op
+no-run
 no-store
 noble
 nobody
@@ -4112,6 +4138,7 @@ old-notes
 old-sketches
 olddir
 older
+older-ab12
 oldest
 omit
 on
@@ -4173,6 +4200,8 @@ os
 os-release
 other
 other's
+other-00000000000000a2
+other-123
 others
 otherwise
 otter
@@ -4386,6 +4415,8 @@ picks
 picture
 pictures
 pid
+pidpath
+pidpathinfo
 piece
 pieces
 piled
@@ -4571,6 +4602,7 @@ procs
 prod
 production
 profile
+profile's
 program
 program's
 programmer
@@ -4582,7 +4614,11 @@ project-0
 project-29
 project-scoped
 project-transfer
+project-transfer-00000000000000a1
+project-transfer-00000000000000a2
+project-transfer-00000000000000a3
 project-transfer-evil
+project-transfer-kit-00000000000000b1
 project-transfer-main
 projects
 projtransfer
@@ -4733,6 +4769,7 @@ raw
 rb
 rc
 rcgen
+rcgu
 rd
 re
 re-read
@@ -4861,6 +4898,7 @@ remaining
 remember
 remembered
 remembers
+reminder
 reminds
 remote
 removal
@@ -5035,6 +5073,7 @@ rising
 risky
 rivet
 rivets
+rlib
 rm
 rmatch
 rmd
@@ -5088,6 +5127,7 @@ ruler
 rules
 run
 run's
+run-build-script-build-script-build
 run-files
 run-wide
 runnable
@@ -5480,6 +5520,9 @@ sold
 soldu
 solid
 some
+some-dependency
+some-dependency-00000000000000b2
+some-dependency-00000000000000b4
 someone
 someone's
 something
@@ -5844,7 +5887,11 @@ tessellation
 tessellator
 test
 test's
+test-0123456789abcdef
+test-abc
 test-install
+test-integration-test
+test-integration-test-old
 test-rust
 test-util
 tested
@@ -5918,6 +5965,7 @@ tide-tables
 tides
 tidied
 tidy
+tidy-reminder
 tidying
 tie
 tied
@@ -6022,6 +6070,7 @@ trailing
 trait
 transfer
 transfer's
+transfer-00000000000000a1
 transfer-encoding
 transferred
 transferring
@@ -6186,6 +6235,7 @@ unlinked
 unlinking
 unlinks
 unloaded
+unlock
 unmarked
 unmeant
 unmodified
@@ -6213,6 +6263,7 @@ unreadable
 unrecorded
 unref
 unrelated
+unrelated-00a1
 unsafe
 unsaid
 unsaved
@@ -6590,6 +6641,8 @@ xlib's
 xml
 xs
 xtask
+xtask-00000000000000b3
+xtask-abc
 xy-0000
 xé
 y
