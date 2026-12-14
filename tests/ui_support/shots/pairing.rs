@@ -1,8 +1,8 @@
 //! Pairing: asking another computer, the code both show, waiting for its
 //! answer, and the prompt that answers one.
 
-use super::super::with_pair_prompt;
-use super::{FakeBackend, shot};
+use super::super::{with_older_pairing, with_pair_again_prompt, with_pair_prompt};
+use super::{FakeBackend, shot, shot_at};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::{OutgoingPairView, PairState, PromptState};
@@ -52,4 +52,36 @@ pub fn all(dir: &Path) {
         }
     });
     shot(dir, "12b-pair-prompt-waiting", f, none);
+    again(dir);
+}
+
+/// With a computer whose pairing is from before the present keys.
+fn again(dir: &Path) {
+    let older = || {
+        let f = FakeBackend::seeded();
+        f.update(with_older_pairing);
+        f
+    };
+    shot(dir, "12c-pair-again-main", older(), |_| {});
+    shot(dir, "12d-pair-again-menu", older(), |h| {
+        h.get_by_role(egui::accesskit::Role::ComboBox).click();
+    });
+    shot(dir, "12e-pair-again-computers", older(), |h| {
+        super::super::open_computers(h);
+        super::fixed_address(h);
+    });
+    shot(dir, "12f-pair-again-setup", older(), |h| {
+        h.get_by_label("Pair again").click_accesskit();
+    });
+    let f = FakeBackend::seeded();
+    f.update(with_pair_again_prompt);
+    shot(dir, "12g-pair-again-prompt", f, |_| {});
+    // The bar runs out of room for the link here, which leaves the menu.
+    let small = [550.0, 360.0];
+    shot_at(dir, "12h-pair-again-main-550x360", older(), small, |_| {});
+    shot_at(dir, "12i-pair-again-setup-550x360", older(), small, |h| {
+        h.get_by_role(egui::accesskit::Role::ComboBox).click();
+        h.run_ok();
+        h.get_by_label("Pair Desktop Swift Heron again…").click();
+    });
 }

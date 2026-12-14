@@ -85,12 +85,12 @@ pub(crate) fn archive(files: &[(&str, &[u8], u32)]) -> Vec<u8> {
 pub(crate) fn fake_installer(code: i32) -> Installer {
     #[cfg(unix)]
     let script = format!(
-        "echo '   Compiling ring v0.17.14'; echo 'error: could not compile' >&2; \
+        "echo '   Compiling graviola v0.4.6'; echo 'error: could not compile' >&2; \
          echo \"$PATH\"; : > made-here; exit {code}"
     );
     #[cfg(windows)]
     let script = format!(
-        "echo    Compiling ring v0.17.14& echo error: could not compile 1>&2& \
+        "echo    Compiling graviola v0.4.6& echo error: could not compile 1>&2& \
          echo %PATH%& type nul > made-here& exit {code}"
     );
     Installer {

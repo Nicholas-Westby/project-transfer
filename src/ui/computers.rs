@@ -6,7 +6,7 @@ use super::session_bar::peer_status;
 use super::theme::Palette;
 use super::tick_mark;
 use super::widgets::{self, dot};
-use super::{App, Confirm, Sheet, dialogs, rows};
+use super::{App, Confirm, Sheet, dialogs, pair_again, rows};
 use crate::core::{Action, PeerView, UiState};
 use crate::model::{InstanceId, Permissions};
 use crate::transfer::projects::now_ms;
@@ -84,6 +84,7 @@ impl App {
                             target: d.clone(),
                             requested: PULL_ONLY,
                             offered: PULL_ONLY,
+                            listed: true,
                         };
                     }
                 });
@@ -110,11 +111,19 @@ impl App {
     fn paired_row(&mut self, ui: &mut Ui, s: &UiState, p: &PeerView) {
         let pal = Palette::of(ui.ctx());
         let name = &p.peer.name;
+        let again = p.peer.must_pair_again();
         ui.horizontal(|ui| {
             dot(ui, if p.online { pal.added } else { pal.muted() });
             ui.label(RichText::new(name).strong().color(pal.ink));
             widgets::small_muted(ui, peer_status(p, now_ms()));
             rows::at_end(ui, ("unpair", p.peer.id), 0.0, |ui| {
+                if again {
+                    let pair = widgets::primary(ui, pair_again::BUTTON);
+                    let called = format!("{} with {name}", pair_again::BUTTON);
+                    if said::named(pair, &called).clicked() {
+                        self.view.sheet = pair_again::sheet(s, p, true);
+                    }
+                }
                 let unpair = widgets::quiet(ui, "Unpair", Some(pal.removed));
                 if said::named(unpair, &format!("Unpair {name}")).clicked() {
                     self.view.confirm = Some(Confirm::Unpair(p.peer.id));
@@ -124,6 +133,9 @@ impl App {
         let old = p.peer.allows;
         let mut new = old;
         ui.indent(("allows", p.peer.id), |ui| {
+            if again {
+                widgets::small_muted(ui, pair_again::update_first(name));
+            }
             if let Some(relay) = p.peer.via {
                 let line = format!("Reached through {}.", relay_name(s, relay));
                 widgets::small_muted(ui, line);
@@ -141,9 +153,12 @@ impl App {
                 let r = tick_mark::checkbox(ui, allowed, words);
                 said::checkbox(&r, *allowed, &format!("{words}, {name}"));
             }
-            let offer = super::pairing::offer_text(name, p.peer.granted);
-            widgets::small_muted(ui, offer.trim_start_matches("In return, "));
-            if let Some(caution) = super::remote_box::pusher_caution(s, p) {
+            // What it allowed before counts for nothing until then.
+            if !again {
+                let offer = super::pairing::offer_text(name, p.peer.granted);
+                widgets::small_muted(ui, offer.trim_start_matches("In return, "));
+            }
+            if let Some(caution) = super::remote_box::pusher_caution(s, p, old) {
                 widgets::caution(ui, &caution);
             }
         });

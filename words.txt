@@ -72,19 +72,29 @@
 0u64
 0u8
 0x
+0x00
 0x0000
 0x000000
 0x0000ff
 0x005f59
 0x00634f
+0x01
+0x02
 0x020d0b
+0x03
+0x04
+0x05
+0x06
 0x061e15
+0x07
+0x08
 0x0800
 0x09091d
 0x090f27
 0x09233d
 0x092419
 0x092645
+0x0a
 0x0b3057
 0x0e5a42
 0x1
@@ -135,9 +145,11 @@
 0x213858
 0x2148a2
 0x216246
+0x22
 0x222d4a
 0x22365b
 0x225c32
+0x23
 0x23603d
 0x241c46
 0x25
@@ -149,6 +161,7 @@
 0x282067
 0x294b42
 0x2a63a0
+0x2b
 0x2d
 0x2de2ff
 0x2e
@@ -187,11 +200,13 @@
 0x5a
 0x5e
 0x5f
+0x60
 0x61dfab
 0x6a6a6a
 0x6f
 0x6f1c2a9e
 0x6fa8e6
+0x71
 0x73
 0x74dda0
 0x74ffbe
@@ -205,6 +220,8 @@
 0x7c
 0x7e
 0x80
+0x81
+0x82
 0x8241ff
 0x82e9ff
 0x86
@@ -327,6 +344,7 @@
 0xfdc16b
 0xfe
 0xfe00
+0xfe2e
 0xfe80
 0xff
 0xff0000
@@ -379,6 +397,7 @@
 0xffffff
 10-pair-setup
 100-continue
+10073's
 101b36
 101e34
 103f70
@@ -395,6 +414,13 @@
 127ca604-f3cd-4b96-b52e-71c8d06fabe3
 128-bit
 12b-pair-prompt-waiting
+12c-pair-again-main
+12d-pair-again-menu
+12e-pair-again-computers
+12f-pair-again-setup
+12g-pair-again-prompt
+12h-pair-again-main-550x360
+12i-pair-again-setup-550x360
 13-settings
 132c29
 13b-settings-patterns
@@ -559,6 +585,7 @@
 24k-update-crowded
 24l-update-no-room
 255-byte
+256-bit
 25x
 26a
 27e8
@@ -599,6 +626,7 @@
 34f
 36f
 37e
+38b060a751ac96384cd9327eb1b1e36a21fdb71114be0743
 3bf
 3c2
 3c3
@@ -655,6 +683,7 @@
 4a
 4b7a
 4b96
+4c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b
 4c3a
 4d5f78
 4x
@@ -689,6 +718,7 @@
 585a
 5a
 5b7d
+5c
 5e3
 5x
 5xx
@@ -855,7 +885,11 @@ advertises
 advertising
 advice
 advised
+adx
 adä
+aes
+aes-128
+aes-256
 af
 aff0d5
 affect
@@ -870,6 +904,7 @@ agents
 ages
 ago
 agree
+agreed
 agreeing
 agrees
 ahead
@@ -880,7 +915,6 @@ air
 alert
 algorithm
 algorithms
-algs
 alias
 align
 align2
@@ -925,6 +959,7 @@ always
 am
 amber
 ambiguous
+amd
 among
 amp
 an
@@ -962,6 +997,7 @@ anti-aliasing
 any
 anyhow
 anyone
+anyone's
 anything
 anyway
 anywhere
@@ -981,6 +1017,7 @@ appears
 append
 appender
 appending
+appendix
 appl
 apple
 apple's
@@ -1019,6 +1056,7 @@ argument
 arguments
 arising
 arithmetic
+arm
 arm64
 armed
 arms
@@ -1046,7 +1084,9 @@ askers
 asking
 asks
 asleep
+asn1
 assembled
+assembly
 assert
 assertion
 assertions
@@ -1081,6 +1121,7 @@ au
 audio
 audio's
 audit
+audited
 auth
 authenticated
 author
@@ -1101,6 +1142,8 @@ average
 averages
 avoid
 avoids
+avx
+avx2
 await
 awaited
 awaiting
@@ -1109,7 +1152,6 @@ awake
 aware
 away
 aws-lc
-aws-lc-rs
 ax
 axis
 ay
@@ -1240,6 +1282,7 @@ bit
 bits
 black
 blake3
+blake3's
 blamed
 blank
 blanks
@@ -1259,6 +1302,7 @@ blue-black
 blueprint
 blur
 blurred
+bmi1
 board
 boards
 bob
@@ -1324,6 +1368,7 @@ broke
 broken
 broken-pipe
 brought
+brown
 browse
 browser
 browsers
@@ -1491,9 +1536,9 @@ centres
 cert
 certain
 certificate
+certificate's
 certificates
 certified
-certs
 cf
 cfg
 ch
@@ -1555,6 +1600,7 @@ chunked
 chunks
 ci
 cid
+cipher
 circle
 circle's
 circles
@@ -1571,6 +1617,7 @@ clashes
 clashing
 class
 classes
+classical
 claude
 clean
 cleans
@@ -1666,6 +1713,7 @@ com1
 com10
 com3
 com9
+combined
 combining
 combo
 come
@@ -1702,6 +1750,7 @@ compiler
 compiles
 compiling
 complaint
+complete
 completed
 completes
 complex
@@ -1711,10 +1760,12 @@ compose
 composed
 composes
 composing
+composite
 composition
 compress
 compressed
 compression
+compsig-mldsa65-ecdsa-p384-sha512
 compute
 computer
 computer's
@@ -1878,6 +1929,8 @@ curly
 currency
 current
 cursor
+curve
+curves
 curving
 custom
 cut
@@ -1937,6 +1990,8 @@ dealings
 debian
 debug
 debugging
+decades
+december
 decide
 decided
 decides
@@ -2160,7 +2215,6 @@ dlclose
 dlopen
 dlsym
 dm
-dn
 dnf
 dns
 do
@@ -2179,6 +2233,7 @@ does
 doesn
 doesn't
 doesnt
+dog
 doing
 dolphin
 domain
@@ -2207,6 +2262,7 @@ downloads
 dozen
 draft
 draft-2
+draft-ietf-tls-composite-mldsa
 drafts
 drag
 drag's
@@ -2238,6 +2294,8 @@ drops
 dry
 dry-run
 ds
+dsa
+dsa65
 dss
 dst
 dt
@@ -2268,7 +2326,6 @@ e0425
 e0fff
 e1
 e1c0
-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 e3eedc
 e4e6ff
 e4ecf8
@@ -2286,6 +2343,7 @@ easily
 east
 easter
 easy
+ec
 ecdsa
 echo
 echo's
@@ -2346,7 +2404,9 @@ enclosing
 encode
 encoder
 encoding
+encrypt
 encrypted
+encryption
 end
 ended
 ending
@@ -2366,7 +2426,6 @@ entered
 entering
 entire
 entirely
-entity
 entries
 entry
 entry's
@@ -2476,6 +2535,7 @@ explorer
 explorer's
 exports
 exposed
+exposes
 express
 expression
 ext
@@ -2752,7 +2812,12 @@ foreign
 forest
 forest-dark
 forever
+forge
 forged
+forger
+forger's
+forgeries
+forgery
 forget
 forgets
 forgiving
@@ -2855,6 +2920,7 @@ gathers
 gave
 gb
 gcc
+gcm
 gdk
 gecko
 general
@@ -2926,6 +2992,8 @@ granted
 grants
 grapheme
 graphics
+graviola
+graviola's
 gray
 great
 greater
@@ -2933,6 +3001,7 @@ greek
 green
 greenhouse
 greet
+greeted
 greets
 grep
 grew
@@ -3003,6 +3072,7 @@ handles
 handover
 hands
 handshake
+handshakes
 hang
 hang-up
 hanging
@@ -3170,6 +3240,7 @@ iconset
 iconutil
 id
 id's
+id-mldsa65-ecdsa-p384-sha512
 idea
 ideal
 idempotent
@@ -3219,6 +3290,8 @@ included
 includes
 including
 incoming
+incompatible
+incorrect
 increment
 incremental
 indefinitely
@@ -3376,6 +3449,7 @@ json
 judge
 judged
 jump
+jumps
 jungseong
 junk
 just
@@ -3385,6 +3459,7 @@ ka
 kale
 kb
 kde
+keccak
 keen
 keep
 keepalive
@@ -3392,6 +3467,7 @@ keeper
 keeping
 keeps
 kelvin
+kem
 kept
 kernel
 key
@@ -3498,6 +3574,7 @@ leather
 leave
 leaves
 leaving
+led
 ledge
 left
 leftmost
@@ -3801,6 +3878,7 @@ mesa-vulkan-drivers
 mesh
 meshes
 message
+message's
 messages
 met
 meta
@@ -3845,10 +3923,10 @@ mirror
 mirrored
 mirroring
 mirrors
+misbehaved
 misfit
 misfits
 mislead
-mismatched
 misnamed
 misread
 miss
@@ -3865,6 +3943,14 @@ mixed-case
 mixes
 mixing
 mkdir
+ml
+ml-dsa
+ml-dsa's
+ml-dsa-65
+ml-kem
+ml-kem-768
+mldsa65-ecdsa-p384-sha512
+mldsa65-p384
 mock
 mod
 modal
@@ -3876,6 +3962,7 @@ modifier
 modifiers
 modify
 module
+module-lattice
 modules
 moire
 moment
@@ -3974,6 +4061,7 @@ needle
 needn't
 needs
 negative
+negotiated
 neighbour
 neighbouring
 neighbours
@@ -4011,6 +4099,7 @@ night
 nightly's
 nil
 nimble
+nistp384
 nlast
 nlines
 nm
@@ -4145,6 +4234,8 @@ old-sketches
 olddir
 older
 older-ab12
+older-cert
+older-key
 oldest
 omit
 on
@@ -4181,6 +4272,7 @@ ops
 opt
 opt-level
 opted
+optimised
 optimising
 option
 optional
@@ -4260,10 +4352,13 @@ owner-only
 ownership
 owns
 p
+p-256
 p-384
+p-384's
 p1
 p2
 p256
+p384
 pa
 pace
 package
@@ -4362,6 +4457,7 @@ paused
 pax
 payload
 pc
+pclmulqdq
 pcm
 pct
 peak
@@ -4373,7 +4469,6 @@ peer
 peer's
 peers
 pelican
-pem
 pen
 pending
 people
@@ -4495,6 +4590,7 @@ plurals
 plus
 plutil
 pm
+pmull
 pn
 png
 podman
@@ -4529,6 +4625,7 @@ portions
 ports
 pos
 pos2
+posing
 position
 positive
 post
@@ -4562,7 +4659,6 @@ prepares
 preparing
 present
 presented
-presents
 preserved
 preserves
 press
@@ -4606,6 +4702,7 @@ process
 process's
 processes
 processor
+processors
 procs
 prod
 production
@@ -4655,6 +4752,7 @@ protect
 proto
 protocol
 proud
+prove
 proved
 proven
 proves
@@ -4721,6 +4819,7 @@ qa-0042
 qemu
 quad
 quads
+quantum
 quarter
 query
 queryable
@@ -4761,6 +4860,7 @@ ran-with
 rand
 random
 random-looking
+randomized
 randomness
 range
 rangef
@@ -4777,7 +4877,6 @@ raven
 raw
 rb
 rc
-rcgen
 rcgu
 rd
 re
@@ -5017,6 +5116,7 @@ rests
 result
 results
 resume
+resuming
 resynchronised
 retain
 retained
@@ -5053,6 +5153,11 @@ rewrites
 rewritten
 rewrote
 rf
+rfc
+rfc10073-private
+rfc10073-public
+rfc10073-signature
+rfcs
 rfd
 rfind
 rgb
@@ -5153,6 +5258,7 @@ rustc
 rustc's
 rustic
 rustls
+rustls-graviola
 rustls-no-provider
 rustls-webpki-roots
 rustup
@@ -5240,11 +5346,10 @@ seam
 search
 searched
 season
+sec1
 second
 secondary
 seconds
-secp256r1
-secp384r1
 secret
 secrets
 secretword
@@ -5282,7 +5387,6 @@ selector
 selectors
 selects
 self
-self-signed
 sell
 selves
 semantics
@@ -5323,6 +5427,7 @@ serve
 served
 server
 server's
+servers
 serves
 service
 services
@@ -5345,15 +5450,20 @@ seventh
 several
 sewn
 sh
+sha-2
 sha-256
+sha-384
 sha2
 sha256
+sha384
+sha512
 shade
 shaded
 shading
 shadow
 shadows
 shaft
+shake
 shaky
 shall
 shallow
@@ -5415,6 +5525,7 @@ side-by-side
 sidebar
 sides
 sideways
+sig
 sight
 sightings
 sigkill
@@ -5426,7 +5537,9 @@ signalling
 signals
 signature
 signatures
+signatures2025
 signed
+signer
 signing
 signs
 signum
@@ -5683,6 +5796,7 @@ stitches
 stitching
 stoat
 stock
+stolen
 stood
 stop
 stopped
@@ -5766,6 +5880,7 @@ suggestion
 suggestions
 suggests
 suite
+suites
 suits
 sum
 summary
@@ -5793,6 +5908,7 @@ survived
 survives
 surviving
 suse
+suspected
 suspended
 svg
 sw
@@ -5907,6 +6023,7 @@ test-integration-test-old
 test-path
 test-rust
 test-util
+testdata
 tested
 tester
 testing
@@ -5956,6 +6073,7 @@ this
 thiserror
 those
 though
+thought
 thousand
 thousands
 thread
@@ -5971,6 +6089,7 @@ thumbs
 tick
 ticked
 ticket
+tickets
 ticking
 ticks
 tide
@@ -6188,6 +6307,7 @@ ulong
 umask
 unable
 unacceptable
+unadvertised
 unambiguous
 uname
 unanswered
@@ -6203,6 +6323,7 @@ unchanged
 unclaimed
 unclear
 unclosed
+uncompressed
 uncovered
 under
 underneath
@@ -6210,6 +6331,7 @@ underrun
 underscore
 underscores
 underside
+understand
 underway
 undescribed
 undo
@@ -6391,6 +6513,7 @@ vault
 ve
 vec
 vec2
+vector
 vegetables
 veil
 vello
@@ -6402,6 +6525,7 @@ verification
 verified
 verifier
 verify
+verifying
 version
 version's
 versions
@@ -6413,6 +6537,7 @@ vi
 via
 vibraphone's
 victim
+victim's
 video
 vie
 vietnamese
@@ -6578,6 +6703,8 @@ withdraws
 withdrew
 within
 without
+withstand
+withstands
 witty
 wlan0
 wm
@@ -6643,8 +6770,10 @@ x1
 x11
 x20
 x25519
+x25519mlkem768
 x41
 x86
+x962
 xcode
 xcode-select
 xdg
@@ -6671,6 +6800,7 @@ yet
 yield
 yml
 you
+young
 younger
 your
 yours
@@ -6685,6 +6815,7 @@ zenity
 zero
 zero-width
 zeroed
+zeroize
 zeros
 zesty
 zigzag

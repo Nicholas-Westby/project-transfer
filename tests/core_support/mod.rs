@@ -62,6 +62,26 @@ pub fn wait(core: &AppCore, what: &str, f: impl Fn(&UiState) -> bool) {
     );
 }
 
+/// Makes of the files in `dir`, whose core is closed, what a version of the
+/// app from before protocol 6 would have left: a P-256 identity, and the
+/// paired computers by the SHA-256 of theirs.
+pub fn left_by_an_older_version(dir: &Path) {
+    let identity = dir.join("home/identity");
+    std::fs::remove_dir_all(&identity).unwrap();
+    std::fs::create_dir(&identity).unwrap();
+    let cert = include_bytes!("../../src/identity/testdata/older-cert.der");
+    let key = include_bytes!("../../src/identity/testdata/older-key.der");
+    std::fs::write(identity.join("cert.der"), cert).unwrap();
+    std::fs::write(identity.join("key.der"), key).unwrap();
+    let file = dir.join("home/peers.json");
+    let peers = std::fs::read_to_string(&file).unwrap();
+    let mut peers: serde_json::Value = serde_json::from_str(&peers).unwrap();
+    for p in peers.as_array_mut().unwrap() {
+        p["fingerprint"] = "5c".repeat(32).into();
+    }
+    std::fs::write(&file, peers.to_string()).unwrap();
+}
+
 /// A and B found each other; A has started pairing and B shows the prompt.
 pub fn start_pairing(da: &Path, db: &Path) -> (AppCore, AppCore) {
     start_pairing_offering(da, db, ALL)

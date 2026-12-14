@@ -5,8 +5,8 @@ use crate::model::Peer;
 use crate::net::test_support::{laptop, listen_as, shared};
 use tokio::net::TcpListener;
 
-/// The certificate is known before the hello, so a computer that isn't the
-/// paired one never learns this one's id, name or addresses.
+/// Its keys are known before the hello, so a computer that isn't the paired
+/// one never learns this one's id, name or addresses.
 #[tokio::test]
 async fn a_computer_answering_in_place_of_a_paired_one_hears_nothing_from_this_one() {
     let (d1, d2) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -29,10 +29,10 @@ async fn a_computer_answering_in_place_of_a_paired_one_hears_nothing_from_this_o
     assert!(heard.is_none(), "the other computer heard {heard:?}");
 }
 
-/// Holding the paired computer's certificate isn't enough: its id, known
-/// after the hello, has to match too.
+/// Holding the paired computer's keys isn't enough: its id, known after the
+/// hello, has to match too.
 #[tokio::test]
-async fn a_computer_with_the_paired_certificate_but_another_id_is_not_the_paired_one() {
+async fn a_computer_with_the_paired_keys_but_another_id_is_not_the_paired_one() {
     let (d1, d2) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (s, _rx) = shared(d1.path());
     let (other, _rx2) = shared(d2.path());

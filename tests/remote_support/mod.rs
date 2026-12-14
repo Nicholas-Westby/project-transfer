@@ -26,7 +26,7 @@ pub fn paired_with_api(dh: &Path, ds: &Path) -> Pair {
     paired_cores(start(dh), start_with_api(ds))
 }
 
-fn paired_cores(host: AppCore, sandbox: AppCore) -> Pair {
+pub fn paired_cores(host: AppCore, sandbox: AppCore) -> Pair {
     let (sandbox, host) = pairing_between(sandbox, host, NONE);
     host.act(Action::AnswerPair(Some(NONE)));
     sandbox.act(Action::ConfirmPairCode(true));

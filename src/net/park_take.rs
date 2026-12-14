@@ -17,7 +17,7 @@ const REPARK_WAIT: Duration = Duration::from_secs(2);
 impl Parking {
     /// Takes the newest connection `id` keeps here, and returns it once the
     /// guest has answered the call, with where it came from. With
-    /// `fingerprint`, only one from that certificate.
+    /// `fingerprint`, only one from whoever holds those keys.
     pub(in crate::net) async fn take(
         &self,
         shared: &Shared,

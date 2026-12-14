@@ -17,6 +17,7 @@ mod gate;
 mod handlers;
 mod handshake;
 mod offer;
+mod older;
 mod pair_client;
 mod pair_deadline;
 mod pair_server;
@@ -36,13 +37,17 @@ mod hello_tests;
 #[cfg(test)]
 mod offer_tests;
 #[cfg(test)]
+pub(crate) mod older_support;
+#[cfg(test)]
+mod pair_again_tests;
+#[cfg(test)]
 mod pair_wait_tests;
 #[cfg(test)]
 mod park_tests;
 #[cfg(test)]
 mod parked_tests;
 #[cfg(test)]
-mod test_support;
+pub(crate) mod test_support;
 #[cfg(test)]
 mod through_tests;
 
@@ -51,6 +56,7 @@ pub use fault::{Disconnected, OnPeer, Place, lost, on_peer};
 pub use gate::{Refusal, UNPAIRED, may_ask};
 pub use handlers::proposals::{Ask, Asked};
 pub use handlers::remote_run::{RemoteRun, RemoteRunRequest, RunFilesRequest};
+pub use older::OlderVersion;
 pub use pair_client::{CANCELLED, PairStarted, pair_finish, pair_start};
 pub use pair_deadline::{Deadline, OTHER_WAIT, PAIR_WAIT};
 pub use pair_server::PairSlot;
@@ -59,7 +65,6 @@ pub use parker::Parker;
 pub use peek::{FilePart, PartError};
 pub use remote_call::{Printed, RunEvent};
 pub use server::serve;
-pub use tls::ring_provider;
 pub use writers::{Busy, Way, Writer, Writers, Writing};
 
 /// What the server needs, shared with the app core.
@@ -192,7 +197,16 @@ async fn update_peer(
     Ok(())
 }
 
-/// The paired peer with both this id and this certificate.
+/// Whether `id` is paired here with other keys than the ones `fingerprint`
+/// is of: someone else uses that id, or that computer was set up again. One
+/// that has to pair again anyway passes for a stranger, so that it can.
+async fn other_keys(shared: &Shared, id: InstanceId, fingerprint: &str) -> bool {
+    let peers = shared.peers.read().await;
+    let other = |p: &Peer| p.id == id && p.fingerprint != fingerprint && !p.must_pair_again();
+    peers.iter().any(other)
+}
+
+/// The paired peer with both this id and these keys.
 async fn stored_peer(shared: &Shared, id: InstanceId, fingerprint: &str) -> Option<Peer> {
     shared
         .peers

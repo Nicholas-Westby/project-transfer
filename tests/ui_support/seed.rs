@@ -70,7 +70,7 @@ pub fn seeded_state() -> UiState {
         peer: Peer {
             id: id(n),
             name: name.into(),
-            fingerprint: "ab".repeat(32),
+            fingerprint: "ab".repeat(48),
             allows: ALL,
             granted: ALL,
             last_address: None,

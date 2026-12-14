@@ -23,7 +23,6 @@ impl AppCore {
         ctx: Option<egui::Context>,
         opts: StartOptions,
     ) -> anyhow::Result<AppCore> {
-        let _ = crate::net::ring_provider().install_default();
         let mut settings = store.load_or_create_instance()?;
         let identity = Identity::load_or_create(&store.identity_dir())?;
         let peers = store.load_peers()?;
@@ -168,6 +167,7 @@ impl AppCore {
                  Paired computers find it again once discovery sees it."
             ));
         }
+        core.name_those_to_pair_again();
         info!("{} listening on port {port}", settings.name);
         if opts.discovery {
             core.start_discovery(&settings.name, settings.id, port, ipv6);

@@ -2,10 +2,11 @@
 //! with.
 
 use super::Core;
+use super::pair_again::PairAgain;
 use super::peers::NOT_PAIRED;
 use crate::discovery::Discovered;
 use crate::model::{InstanceId, Peer};
-use crate::net::Connection;
+use crate::net::{Connection, OlderVersion};
 use anyhow::{Context, anyhow};
 use std::net::SocketAddr;
 use tracing::{debug, info};
@@ -19,8 +20,14 @@ impl Core {
         let peer = self.stored(id).await.context(NOT_PAIRED)?;
         let mut failure = match self.connect_direct(&peer).await {
             Ok(conn) => return Ok(conn),
+            // A relay doesn't change who could prove to be it: nobody.
+            Err(error) if error.is::<PairAgain>() => return Err(error),
             Err(error) => Failure {
-                rank: Failure::DIRECT,
+                // No relay can tell this: it only finds the peer unreachable.
+                rank: match error.is::<OlderVersion>() {
+                    true => Failure::OLDER_VERSION,
+                    false => Failure::DIRECT,
+                },
                 error,
             },
         };
@@ -123,6 +130,9 @@ impl Core {
     /// through a connection it keeps parked here, as one behind NAT has no
     /// address this computer can reach.
     async fn connect_direct(&self, peer: &Peer) -> anyhow::Result<Connection> {
+        if peer.must_pair_again() {
+            return Err(PairAgain::of(peer).into());
+        }
         let id = peer.id;
         let mut last_err = None;
         let mut addrs: Vec<SocketAddr> = self
@@ -159,7 +169,7 @@ impl Core {
                 }
                 Err(e) => {
                     debug!("could not reach {} at {addr}: {e:#}", peer.name);
-                    last_err = Some(e);
+                    note(&mut last_err, e);
                 }
             }
         }
@@ -184,38 +194,30 @@ impl Core {
             None => {}
         }
         Err(last_err.unwrap_or_else(|| {
-            NoKnownAddress(format!(
-                "{} has no known address. Wait for it to appear on the network, or add it by \
-                 address.",
-                peer.name
-            ))
-            .into()
+            NoKnownAddress(format!("{} has no known address. {FIND_IT}", peer.name)).into()
         }))
     }
 }
 
-/// For pairing: whoever answers may be a stranger. A computer listed through
-/// a paired one is asked for through that one, reached directly; one that
-/// parks connections here, through one of those if its addresses fail.
+/// For pairing: whoever answers may be a stranger, though not another
+/// computer than the one listed. Its addresses come first: anyone can park
+/// here under its id, while an address the user typed should decide who is
+/// asked. Then one of the connections it parks here, then the paired
+/// computer it was listed through.
 pub(super) async fn open_any(core: &Core, target: &Discovered) -> anyhow::Result<Connection> {
-    if let Some(r) = target.via {
-        let relay = core.stored(r).await.with_context(|| {
-            format!(
-                "{} was listed by a computer this one is no longer paired with. Pair with that \
-                 computer again first.",
-                target.name
-            )
-        })?;
-        let conn = core.reach_relay(&relay).await?;
-        return Connection::through(conn, target.id, &core.shared).await;
-    }
-    // Its addresses first: anyone can park here under its id, while an
-    // address the user typed should decide who is asked.
     let mut last = None;
     for addr in &target.addrs {
         match Connection::open(*addr, &core.shared).await {
-            Ok(c) => return Ok(c),
-            Err(e) => last = Some(e),
+            Ok(c) if c.peer_id() == target.id => return Ok(c),
+            // One paired long ago may have left its address to another.
+            Ok(_) => {
+                let why = anyhow!(
+                    "{} isn't at {addr} any more: another computer answers there. {FIND_IT}",
+                    target.name
+                );
+                note(&mut last, why);
+            }
+            Err(e) => note(&mut last, e),
         }
     }
     match Connection::call_back(&core.shared, target.id, &target.name).await {
@@ -223,7 +225,38 @@ pub(super) async fn open_any(core: &Core, target: &Discovered) -> anyhow::Result
         Some(Err(e)) => last = Some(e),
         None => {}
     }
-    Err(last.unwrap_or_else(|| anyhow!("{} has no address to connect to.", target.name)))
+    if let Some(r) = target.via {
+        match through(core, r, target).await {
+            Ok(conn) => return Ok(conn),
+            // Why its own address failed says more.
+            Err(e) => last = last.or(Some(e)),
+        }
+    }
+    Err(last.unwrap_or_else(|| anyhow!("{} has no known address. {FIND_IT}", target.name)))
+}
+
+/// Through the paired computer `relay`, reached directly.
+async fn through(core: &Core, relay: InstanceId, to: &Discovered) -> anyhow::Result<Connection> {
+    let relay = core.stored(relay).await.with_context(|| {
+        format!(
+            "{} was listed by a computer this one is no longer paired with. Pair with that \
+             computer again first.",
+            to.name
+        )
+    })?;
+    let conn = core.reach_relay(&relay).await?;
+    Connection::through(conn, to.id, &core.shared).await
+}
+
+const FIND_IT: &str = "Wait for it to appear on the network, or add it by address.";
+
+/// Keeps why the last address tried failed, or that one before it led to an
+/// older version of the app: that says more than another of the computer's
+/// addresses staying silent.
+fn note(last: &mut Option<anyhow::Error>, e: anyhow::Error) {
+    if !last.as_ref().is_some_and(|e| e.is::<OlderVersion>()) {
+        *last = Some(e);
+    }
 }
 
 /// Nowhere to try a computer directly: discovery doesn't see it, and it
@@ -240,10 +273,11 @@ impl std::fmt::Display for NoKnownAddress {
 impl std::error::Error for NoKnownAddress {}
 
 /// Why a paired computer could not be reached, from the attempt that got
-/// furthest: a relay's own answer names the reason, which says more than the
-/// usual relay failing before it answers, which says more than a failed
-/// direct attempt. A relay only listed failing that early says least. Of two
-/// that got as far, the later one wins.
+/// furthest. That it runs an older version, found by calling it, says most.
+/// A relay's own answer names the reason, which says more than the usual
+/// relay failing before it answers, which says more than a failed direct
+/// attempt. A relay only listed failing that early says least. Of two that
+/// got as far, the later one wins.
 struct Failure {
     rank: u8,
     error: anyhow::Error,
@@ -254,6 +288,7 @@ impl Failure {
     const DIRECT: u8 = 1;
     const RELAY_UNREACHED: u8 = 2;
     const RELAY_ANSWERED: u8 = 3;
+    const OLDER_VERSION: u8 = 4;
 
     fn note(&mut self, rank: u8, error: anyhow::Error) {
         if rank >= self.rank {

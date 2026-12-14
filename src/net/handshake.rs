@@ -4,7 +4,7 @@
 
 use super::client::{Connection, Io, NotThePairedComputer};
 use super::gate::IDENTITY_CHANGED_THERE;
-use super::{Shared, tls};
+use super::{OlderVersion, Shared, older, other_keys, tls};
 use crate::address::own_ips;
 use crate::model::{InstanceId, Peer};
 use crate::protocol::{PROTOCOL_VERSION, Request, Response, read_msg, write_msg};
@@ -38,8 +38,8 @@ pub(super) enum Route<'a> {
 
 /// TLS, then the hello exchange, over a TCP stream, a relay's connection or
 /// a parked one, so every way in is checked like a direct one. With
-/// `expected`, whoever answers must hold that paired computer's certificate
-/// before it hears anything about this one.
+/// `expected`, whoever answers must hold that paired computer's keys before
+/// it hears anything about this one.
 pub(super) async fn handshake<IO: Io + 'static>(
     io: IO,
     route: Route<'_>,
@@ -64,11 +64,16 @@ pub(super) async fn handshake<IO: Io + 'static>(
     let connector = TlsConnector::from(Arc::new(tls::client_config(&shared.identity)?));
     let name = ServerName::try_from(tls::SERVER_NAME)?;
     let deadline = Instant::now() + HANDSHAKE_WAIT;
-    let mut stream = timeout_at(deadline, connector.connect(name, io))
-        .await
-        .map_err(|_| late())?
-        .with_context(failed)?;
-    // Boxing the stream hides the TLS session, so read the certificate first.
+    let mut stream = match timeout_at(deadline, connector.connect(name, io)).await {
+        Ok(Err(e)) if older::answered(&e) => {
+            debug!("{place} knows no way to connect with this version: {e}");
+            let who = expected.map_or(lead.as_str(), |p| &p.name);
+            return Err(OlderVersion::of(who).into());
+        }
+        Ok(connected) => connected.with_context(failed)?,
+        Err(_) => return Err(late()),
+    };
+    // Boxing the stream hides the TLS session, so read the keys first.
     let peer_fingerprint = tls::peer_fingerprint(stream.get_ref().1.peer_certificates())?;
     if let Some(p) = expected
         && p.fingerprint != peer_fingerprint
@@ -93,14 +98,8 @@ pub(super) async fn handshake<IO: Io + 'static>(
         Response::Refused { reason } => bail!("{reason}"),
         other => bail!("{lead} answered hello with {other:?}"),
     };
-    let changed = shared
-        .peers
-        .read()
-        .await
-        .iter()
-        .any(|p| p.id == peer_id && p.fingerprint != peer_fingerprint);
-    if changed {
-        debug!("{peer_name} at {place} has another certificate than the paired one");
+    if other_keys(shared, peer_id, &peer_fingerprint).await {
+        debug!("{peer_name} at {place} has other keys than the paired one");
         let why = format!("{peer_name}: {IDENTITY_CHANGED_THERE}");
         return Err(NotThePairedComputer(why).into());
     }

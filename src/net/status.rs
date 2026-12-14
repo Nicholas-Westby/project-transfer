@@ -27,6 +27,8 @@ pub(super) async fn status(shared: &Shared, allows: Permissions, caller: Instanc
         .await
         .iter()
         .filter(|p| p.id != caller)
+        // Nothing can check that it is the one who answers.
+        .filter(|p| !p.must_pair_again())
         .filter(|p| seen.contains(&p.id) || shared.parked.holds(p.id, &p.fingerprint))
         .map(|p| Reachable {
             id: p.id,

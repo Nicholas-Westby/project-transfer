@@ -4,7 +4,7 @@
 use super::Core;
 use super::peers::can_do;
 use crate::model::{InstanceId, Permissions};
-use crate::net::{NotThePairedComputer, may_ask};
+use crate::net::{NotThePairedComputer, OlderVersion, may_ask};
 use crate::protocol::{Request, Response};
 use crate::remote_commands::pull_offers;
 use crate::transfer::link::as_seen_here;
@@ -146,8 +146,9 @@ impl Core {
 
 /// What the user hears about a failed poll, if anything: that a peer which
 /// was online stopped answering, or, once, that another computer answers at
-/// a paired one's address. Plain unreachability while offline stays quiet;
-/// the dot already says it, and a poll runs every few seconds.
+/// a paired one's address or that it runs an older version of the app. Plain
+/// unreachability while offline stays quiet; the dot already says it, and a
+/// poll runs every few seconds.
 fn poll_warning(
     name: &str,
     was_online: bool,
@@ -162,7 +163,7 @@ fn poll_warning(
         return Some(format!("{name} stopped answering: {text}"));
     }
     e.chain()
-        .any(|c| c.is::<NotThePairedComputer>())
+        .any(|c| c.is::<NotThePairedComputer>() || c.is::<OlderVersion>())
         .then_some(text)
 }
 
@@ -206,6 +207,10 @@ mod tests {
             poll_warning("Desk", false, &other, Some("Desk isn't at 10.0.0.2")),
             None
         );
+        let older = anyhow::Error::new(OlderVersion::of("Desk"));
+        let said = poll_warning("Desk", false, &older, None).unwrap();
+        assert!(said.contains("Update Project Transfer"), "{said}");
+        assert_eq!(poll_warning("Desk", false, &older, Some(&said)), None);
     }
 
     #[test]

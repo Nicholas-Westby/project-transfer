@@ -29,8 +29,49 @@ at most every 10 minutes, and above 18 GB tells Claude about `tidy`. The hook
 itself clears nothing.
 
 On Linux, building needs a C compiler (`build-essential` on Debian and
-Ubuntu). Neither the app nor the tests need a GPU; without one, wgpu draws
-with Mesa's software Vulkan driver (`mesa-vulkan-drivers` on Ubuntu).
+Ubuntu), though only to link with, as Apple's tools do on a Mac and the
+Visual Studio C++ Build Tools on Windows, whose `rc.exe` also gives the app
+its icon. No C goes into the app: TLS uses Graviola, whose assembly rustc
+builds, and BLAKE3 its `pure` feature. On Intel and AMD, BLAKE3's build still
+tries the C compiler on an empty program, and carries on without one.
+`CC=false cargo build` fails when a new dependency needs C, as linking
+doesn't read `CC`. `cc` and `ring` are still in `Cargo.lock`, for features
+that are off.
+
+Computers agree on a connection's keys with X25519MLKEM768 and nothing else
+(`src/net/tls.rs`), so a recording of it stays private even from a quantum
+computer. Versions from before protocol 6 can't connect, which
+`src/net/older.rs` puts into words.
+
+A computer proves who it is with two signatures, ML-DSA-65 and ECDSA P-384,
+and both have to be right (`src/identity/keys.rs`), so a forger has to break
+both:
+
+- ML-DSA is there because a quantum computer could forge any ECDSA signature.
+- P-384 is there because the `ml-dsa` crate has had no independent audit. It
+  is P-384 and not P-256 because 256-bit curves are suspected of being weaker
+  than thought, even without a quantum computer. As of December 2026, that is
+  not confirmed.
+
+They are combined as RFC 10073 does it (MLDSA65-ECDSA-P384-SHA512), whose test
+vector `keys_tests.rs` checks. TLS has no number for that yet, so the app uses
+one kept for private use, and it sends the public keys without a certificate
+around them (RFC 7250). Paired computers know each other by the SHA-384 of
+both public keys.
+
+A pairing from before protocol 6 holds the SHA-256 of a P-256 certificate
+instead (`Peer::must_pair_again`). That computer gets nothing until it is
+paired again, which `src/core/pair_again.rs` and `src/ui/pair_again.rs` put
+into words. What it was allowed, its commands and its projects then go on as
+they were. The old `cert.der` and `key.der` stay in the identity folder, for a
+return to an older version.
+
+Graviola panics on a processor without the instructions it needs, so the app
+and the installer look first (`src/processor/needs.rs`). In debug builds,
+`GRAVIOLA_CPU_DISABLE_aes=1` stands in for such a processor.
+
+Neither the app nor the tests need a GPU; without one, wgpu draws with Mesa's
+software Vulkan driver (`mesa-vulkan-drivers` on Ubuntu).
 On X11 without `libxkbcommon-x11`, the app opens a GTK dialog with the
 command that installs it instead of its window (`src/missing_library.rs`).
 The installer prints the same command: it includes

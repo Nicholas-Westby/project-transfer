@@ -2,8 +2,9 @@
 
 use super::paired::*;
 use super::*;
-use crate::discovery::DiscoveryEvent;
-use crate::protocol::Reachable;
+use crate::discovery::{Discovered, DiscoveryEvent};
+use crate::net::older_support::Older;
+use crate::protocol::{PROTOCOL_VERSION, Reachable};
 
 #[test]
 fn pairing_never_goes_through_a_computer_this_one_is_no_longer_paired_with() {
@@ -192,4 +193,42 @@ fn a_new_name_heard_through_a_relay_is_kept() {
     assert_eq!(on_w.name, name(&v));
     assert_eq!(on_w.last_address, None);
     assert_eq!(saved(&w, id(&v)), on_w);
+}
+
+/// Only a call can tell, and what comes after it must not hide it: another
+/// of the computer's addresses that stays silent, or a relay that doesn't
+/// reach it either.
+#[test]
+fn an_older_version_is_the_reason_given_whatever_else_fails() {
+    let [w, m, v] = trio();
+    forget(&m, id(&v));
+    let runtime = w.core.runtime.as_ref().unwrap();
+    let older = runtime.block_on(Older::Classical.listens());
+    w.core
+        .core
+        .discovery_event(DiscoveryEvent::Found(Discovered {
+            id: id(&v),
+            name: name(&v),
+            addrs: vec![older, closed_port()],
+            version: PROTOCOL_VERSION - 1,
+            via: None,
+        }));
+    pair(&w, &v, Some(closed_port()), Some(id(&m)));
+    let err = connect(&w, id(&v)).unwrap_err();
+    assert!(err.is::<crate::net::OlderVersion>(), "{err:#}");
+
+    // Pairing with it says so too.
+    forget(&w, id(&v));
+    w.act(Action::Pair {
+        target: w.core.state().discovered[0].clone(),
+        requested: ALL,
+        offered: ALL,
+    });
+    wait_until(&w.core, "pairing to fail", |s| {
+        s.pairing
+            .as_ref()
+            .is_some_and(|p| matches!(p.state, PairState::Failed(_)))
+    });
+    let why = format!("{:?}", w.core.state().pairing.clone().unwrap().state);
+    assert!(why.contains("older version of Project Transfer"), "{why}");
 }

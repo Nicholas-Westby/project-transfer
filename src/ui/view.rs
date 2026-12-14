@@ -27,6 +27,8 @@ pub enum Sheet {
         target: Discovered,
         requested: Permissions,
         offered: Permissions,
+        /// Opened from the list of computers, which Cancel goes back to.
+        listed: bool,
     },
     Settings(settings::Draft),
     AddCommand(add_command::Draft),

@@ -6,12 +6,15 @@
 
 use crate::ui_support::a11y::{dialogs, focused, focused_name, name, nodes};
 use crate::ui_support::batch::{id, push_batch};
-use crate::ui_support::{FakeBackend, NoPicker, build, sample_preview};
+use crate::ui_support::{
+    FakeBackend, NoPicker, build, sample_preview, with_older_pairing, with_pair_again_prompt,
+};
 use egui::accesskit::Role;
 use egui::{Id, Key, LayerId, Order, Pos2, Rect, WidgetRect};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::{Harness, Node};
-use project_transfer::core::{TransferState, UiState};
+use project_transfer::core::{OutgoingPairView, PairState, TransferState, UiState};
+use project_transfer::transfer::projects::now_ms;
 use project_transfer::ui::App;
 use project_transfer::viewer::{Copies, FileAsk, FileView, Shown};
 use std::sync::Arc;
@@ -73,6 +76,23 @@ fn viewer(s: &mut UiState) {
     });
 }
 
+/// With time running out, which is when its answer matters most.
+fn code_check(s: &mut UiState) {
+    s.pairing = Some(OutgoingPairView {
+        target_name: "Desktop Swift Heron".into(),
+        code: Some("481 205".into()),
+        state: PairState::Confirm,
+        other_accepted: false,
+        answer_by_ms: Some(now_ms() + 20_500),
+    });
+}
+
+/// The longest request to pair there is, in a hurry too.
+fn pair_again_prompt(s: &mut UiState) {
+    with_pair_again_prompt(s);
+    s.pair_prompt.as_mut().unwrap().answer_by_ms = Some(now_ms() + 20_500);
+}
+
 const SCREENS: &[Screen] = &[
     Screen {
         name: "main window",
@@ -106,6 +126,24 @@ const SCREENS: &[Screen] = &[
             "Desktop Swift Heron, choose a computer",
             "Manage paired computers…",
         ],
+    },
+    Screen {
+        name: "pair again",
+        set: with_older_pairing,
+        open: &[
+            "Desktop Swift Heron, choose a computer",
+            "Pair Desktop Swift Heron again…",
+        ],
+    },
+    Screen {
+        name: "code check",
+        set: code_check,
+        open: &[],
+    },
+    Screen {
+        name: "request to pair again",
+        set: pair_again_prompt,
+        open: &[],
     },
     Screen {
         name: "preview",
@@ -160,10 +198,11 @@ fn faults(h: &H, size: [f32; 2]) -> Vec<String> {
     let window = Rect::from_min_size(Pos2::ZERO, size.into());
     let mut out = Vec::new();
     let top = dialogs(h).pop();
-    if let Some(d) = top.as_ref().and_then(rect)
-        && !window.expand(0.5).contains_rect(d)
-    {
-        out.push(format!("the sheet is at {d:?}"));
+    // Its node doesn't say where a sheet is, but egui does.
+    let sheet = h.ctx.memory(|m| m.area_rect(m.top_modal_layer()?.id));
+    assert_eq!(sheet.is_some(), top.is_some(), "{sheet:?}");
+    if let Some(r) = sheet.filter(|r| !window.expand(0.5).contains_rect(*r)) {
+        out.push(format!("the sheet is at {r:?}"));
     }
     let shown: Vec<_> = nodes(h)
         .into_iter()

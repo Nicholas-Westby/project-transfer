@@ -89,7 +89,7 @@ pub fn need(req: &Request) -> Need {
     }
 }
 
-/// `peer` is the stored peer matching both the Hello id and the certificate.
+/// `peer` is the stored peer matching both the Hello id and the keys.
 /// `me` is this instance's name, for the refusal text the peer will show.
 pub fn check(req: &Request, peer: Option<&Peer>, me: &str) -> Result<(), Refusal> {
     let n = need(req);

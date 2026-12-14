@@ -6,11 +6,12 @@
 use super::App;
 use super::changes_words::{advice, next_check, summary};
 use super::links;
+use super::pair_again;
 use super::said;
 use super::theme::Palette;
 use super::tips::Tips as _;
 use super::widgets::{self, ago};
-use crate::core::{Action, Checked, UiState, how_often};
+use crate::core::{Action, Checked, PeerView, UiState, how_often};
 use crate::model::Project;
 use crate::transfer::check::Found;
 use crate::transfer::projects::now_ms;
@@ -111,7 +112,7 @@ impl App {
             if checking {
                 said::spinner(ui, SPINNER, "Working");
                 ui.add(Label::new(small_muted(CHECKING, &pal)).extend());
-            } else if check_now(ui, online, name).clicked() {
+            } else if check_now(ui, peer).clicked() {
                 self.act(Action::CheckChanges(Some(p.id)));
             }
         });
@@ -147,7 +148,7 @@ impl App {
             .tip(format!(
                 "Check the starred projects for changes with {name} now."
             ))
-            .off(offline(name));
+            .off(pair_again::out_of_reach(peer, CHECKED_AGAIN));
         let online = peer.online;
         r.widget_info(|| WidgetInfo::labeled(Role::Button, online, "Check starred projects now"));
         if r.clicked() {
@@ -205,19 +206,17 @@ fn make_room(ui: &mut Ui, pal: &Palette) {
     }
 }
 
-fn check_now(ui: &mut Ui, online: bool, peer: &str) -> Response {
+fn check_now(ui: &mut Ui, peer: &PeerView) -> Response {
     links::room(ui);
     let pal = Palette::of(ui.ctx());
     let text = RichText::new(CHECK_NOW).color(pal.route);
     let button = Button::new(text).wrap_mode(TextWrapMode::Extend);
-    widgets::frameless_if(ui, online, button).off(offline(peer))
+    let why = pair_again::out_of_reach(peer, CHECKED_AGAIN);
+    widgets::frameless_if(ui, peer.online, button).off(why)
 }
 
-fn offline(peer: &str) -> String {
-    format!(
-        "{peer} is offline. Once Project Transfer is open there, starred projects are checked again."
-    )
-}
+const CHECKED_AGAIN: &str =
+    "Once Project Transfer is open there, starred projects are checked again.";
 
 fn small_muted(text: &str, pal: &Palette) -> RichText {
     RichText::new(text).small().color(pal.muted())

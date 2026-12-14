@@ -172,7 +172,7 @@ fn a_failed_install_says_why_and_cleans_up() {
     );
     let home = u.dir.path().join("home");
     let log = std::fs::read_to_string(home.join("logs").join("update.log")).unwrap();
-    assert!(log.contains("Compiling ring"), "{log}");
+    assert!(log.contains("Compiling graviola"), "{log}");
     assert!(!home.join("update.json").exists());
     assert_eq!(u.leftovers(), Vec::<PathBuf>::new());
 }

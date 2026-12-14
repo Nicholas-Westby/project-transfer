@@ -8,10 +8,10 @@ set -e
 # Double-clicking this in Finder starts it in the home folder.
 cd "$(dirname "$0")"
 
-# Linking needs a C compiler, and so does the ring crate, but rustup brings
-# none. Without one cargo stops at "linker `cc` not found", and the installer
-# can't explain, since it can't be built either. A Mac's cc offers to install
-# Apple's tools itself.
+# No C goes into the app, but Rust links with the C compiler, and rustup
+# brings none. Without one cargo stops at "linker `cc` not found", and the
+# installer can't explain, since it can't be built either. A Mac's cc offers
+# to install Apple's tools itself.
 if [ "$(uname -s)" != Darwin ] && ! command -v cc >/dev/null 2>&1; then
     echo "Project Transfer needs a C compiler to build, and none was found." >&2
     echo "Install one with your package manager, then run ./install again:" >&2

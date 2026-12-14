@@ -15,7 +15,7 @@ fn studio(stream: DuplexStream) -> Connection {
         called_back: false,
         peer_id: uuid::Uuid::new_v4(),
         peer_name: "Studio".into(),
-        peer_fingerprint: "ab".repeat(32),
+        peer_fingerprint: "ab".repeat(48),
         peer_os: None,
     }
 }

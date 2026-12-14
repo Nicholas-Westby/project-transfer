@@ -72,10 +72,12 @@ pub(super) fn download_with(source: &Source, into: &Path, caps: Caps) -> anyhow:
 
 fn get(url: &str, accept: &str, total: Duration) -> anyhow::Result<ureq::Body> {
     let host = host(url);
-    // ureq no longer falls back to ring by itself: without a provider handed
-    // to it, a request made before the core starts would panic.
+    // ureq has no crypto of its own here and panics unless it is handed some.
+    // This asks for the post-quantum key exchange first, as computers do of
+    // each other (`net::tls`), but takes a classical one too: GitHub's
+    // servers know no other yet.
     let tls = ureq::tls::TlsConfig::builder()
-        .unversioned_rustls_crypto_provider(Arc::new(crate::net::ring_provider()))
+        .unversioned_rustls_crypto_provider(Arc::new(rustls_graviola::default_provider()))
         .build();
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .tls_config(tls)

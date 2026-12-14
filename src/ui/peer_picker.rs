@@ -4,7 +4,7 @@
 use super::session_bar::peer_status;
 use super::theme::{Palette, semibold};
 use super::widgets::{self, dot};
-use super::{App, Sheet, links, menu, remote_rows};
+use super::{App, Sheet, links, menu, pair_again, remote_rows};
 use crate::core::{Action, UiState};
 use crate::transfer::projects::now_ms;
 use egui::{Atom, Button, FontId, IdSalt, RichText, Role, Ui, Vec2, WidgetInfo};
@@ -91,12 +91,17 @@ impl App {
                 }
             }
             ui.separator();
-            // Here too: the bar's own link gives way when it is crowded.
+            // Here too: the bar's own links give way when it is crowded.
             if let Some((peer, _)) = remote_rows::offered(s) {
                 let item = format!("Remote commands on {}…", peer.peer.name);
                 if ui.button(item).clicked() {
                     self.view.sheet = Sheet::RemoteCommands;
                 }
+            }
+            if let Some(p) = selected.filter(|p| p.peer.must_pair_again())
+                && ui.button(format!("Pair {} again…", p.peer.name)).clicked()
+            {
+                self.view.sheet = pair_again::sheet(s, p, false);
             }
             if ui.button("Pair another computer…").clicked() {
                 self.view.sheet = Sheet::Computers;

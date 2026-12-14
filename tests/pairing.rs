@@ -137,7 +137,7 @@ const CHANGED: &str = "This computer's identity changed. Unpair it and pair agai
 const CHANGED_THERE: &str = "its identity changed since you paired";
 
 #[tokio::test]
-async fn impostor_with_paired_id_and_other_cert_is_refused() {
+async fn impostor_with_paired_id_and_other_keys_is_refused() {
     let (a, b) = paired(perms(true, true)).await;
     let c = instance(None).await;
     c.shared.settings.write().await.id = id_of(&a).await;
@@ -154,7 +154,7 @@ async fn impostor_with_paired_id_and_other_cert_is_refused() {
 }
 
 #[tokio::test]
-async fn client_refuses_server_whose_cert_changed() {
+async fn client_refuses_server_whose_keys_changed() {
     let (a, b) = paired(perms(true, true)).await;
     let impostor = instance(None).await;
     impostor.shared.settings.write().await.id = id_of(&b).await;
@@ -189,7 +189,7 @@ async fn open_peer_accepts_the_paired_computer() {
 async fn open_peer_refuses_a_stranger_at_the_peers_address() {
     let (a, _b) = paired(perms(true, true)).await;
     let stored = a.shared.peers.read().await[0].clone();
-    // A fresh instance with its own id and cert answering where the peer was.
+    // A fresh instance with its own id and keys answering where the peer was.
     let stranger = instance(Some(perms(true, true))).await;
     let err = Connection::open_peer(stranger.addr, &a.shared, &stored)
         .await
@@ -203,9 +203,9 @@ async fn open_peer_refuses_a_stranger_at_the_peers_address() {
     );
     // Declining to talk to the wrong computer is not turning someone away.
     assert!(a.refusals.lock().unwrap().is_empty());
-    // The id matches but the cert does not: still not the paired computer.
+    // The id matches but the keys do not: still not the paired computer.
     let mut same_id = stored.clone();
-    same_id.fingerprint = "00".repeat(32);
+    same_id.fingerprint = "00".repeat(48);
     let err = Connection::open_peer(stranger.addr, &a.shared, &same_id).await;
     assert!(err.is_err());
 }

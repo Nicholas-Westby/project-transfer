@@ -1,13 +1,14 @@
 //! GTK 3, looked up as the app runs rather than linked, so building needs no
 //! GTK and the app runs without it. Desktops built on GTK, such as Xfce,
-//! have it, and can lack what the app otherwise counts on: the library the
-//! window needs (missing_library.rs) and the portal that shows file
-//! choosers (folder.rs). Every `unsafe` GTK takes lives in those files and
-//! this one.
+//! have it, and can lack what the app otherwise counts on: what the window
+//! needs to open, which GTK's dialog then says (dialog.rs), and the portal
+//! that shows file choosers (folder.rs). Every `unsafe` GTK takes lives in
+//! those files and this one.
 
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::ptr::null_mut;
 
+pub(crate) mod dialog;
 pub(crate) mod folder;
 
 /// A library loaded as the app runs: GTK, or the GIO it is built on.

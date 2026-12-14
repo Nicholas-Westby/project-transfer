@@ -164,6 +164,27 @@ pub fn with_relay(s: &mut UiState) {
     s.peers[1].peer.via = Some(desktop);
 }
 
+/// Desktop Swift Heron's pairing is from before computers had their present
+/// keys, so it has to be paired again. It runs a command here.
+pub fn with_older_pairing(s: &mut UiState) {
+    let p = &mut s.peers[0];
+    p.peer.fingerprint = "ab".repeat(32);
+    p.peer.last_address = Some("192.168.1.30:47820".parse().unwrap());
+    p.online = false;
+    p.last_seen_ms = None;
+    s.remote_projects.clear();
+    remote::kept_for(s, &[remote::DESKTOP]);
+}
+
+/// And it asks to.
+pub fn with_pair_again_prompt(s: &mut UiState) {
+    with_older_pairing(s);
+    with_pair_prompt(s);
+    let prompt = s.pair_prompt.as_mut().unwrap();
+    prompt.from_id = remote::DESKTOP;
+    prompt.from_name = "Desktop Swift Heron".into();
+}
+
 pub fn open_computers(h: &mut Harness<'static, App>) {
     h.get_by_role(egui::accesskit::Role::ComboBox).click();
     h.run();

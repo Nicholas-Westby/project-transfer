@@ -159,29 +159,32 @@ impl App {
     }
 
     /// In the session bar: how many commands the selected computer runs
-    /// for this one, which opens the list of them. It gives way when the
-    /// bar has no room; the computer's menu has the list too.
+    /// for this one, which opens the list of them.
     pub(super) fn remote_link(&mut self, ui: &mut Ui, s: &UiState) {
         let Some((peer, list)) = offered(s) else {
             return;
         };
-        let pal = Palette::of(ui.ctx());
         let text = plural(list.len() as u64, "remote command", "remote commands");
+        let tip = format!("Commands {} runs for this computer.", peer.peer.name);
+        if self.bar_link(ui, s, &text, tip) {
+            self.view.sheet = Sheet::RemoteCommands;
+        }
+    }
+
+    /// A link after the selected computer in the session bar, and whether
+    /// it was clicked. It gives way when the bar has no room; the
+    /// computer's menu has the same.
+    pub(super) fn bar_link(&self, ui: &mut Ui, s: &UiState, text: &str, tip: String) -> bool {
         // The gap before it, its text, and its backdrop past the text.
         let wide = links::gap(ui)
-            + widgets::text_width(ui, RichText::new(&text))
+            + widgets::text_width(ui, RichText::new(text))
             + ui.spacing().button_padding.x;
         let room = self.view.bar_end_from - ui.cursor().left() - update::wanted(ui, s);
         if wide > room {
-            return;
+            return false;
         }
         links::room(ui);
-        let link = widgets::quiet(ui, &text, Some(pal.route)).tip(format!(
-            "Commands {} runs for this computer.",
-            peer.peer.name
-        ));
-        if link.clicked() {
-            self.view.sheet = Sheet::RemoteCommands;
-        }
+        let route = Palette::of(ui.ctx()).route;
+        widgets::quiet(ui, text, Some(route)).tip(tip).clicked()
     }
 }

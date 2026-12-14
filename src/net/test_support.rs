@@ -63,13 +63,13 @@ pub(super) fn addr(s: &str) -> SocketAddr {
     s.parse().unwrap()
 }
 
-/// A paired computer called Laptop, as this computer stored it, whose
-/// certificate nobody in these tests has.
+/// A paired computer called Laptop, as this computer stored it, whose keys
+/// nobody in these tests has.
 pub(super) fn laptop() -> Peer {
     Peer {
         id: uuid::Uuid::new_v4(),
         name: "Laptop".into(),
-        fingerprint: "cd".repeat(32),
+        fingerprint: "cd".repeat(48),
         allows: Permissions::default(),
         granted: Permissions::default(),
         last_address: None,

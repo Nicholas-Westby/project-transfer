@@ -26,6 +26,12 @@ Pass `--dest <folder>` to install a separate copy. Installing or updating
 one copy leaves other copies running. On Windows and Linux, a menu shortcut
 that still opens another copy stays with it.
 
+The installer checks that your processor supports the instructions used
+for encryption. On 64-bit Intel and AMD processors, it checks for AES,
+PCLMULQDQ, BMI1, ADX, AVX and AVX2. On 64-bit ARM processors, including
+Apple silicon, it checks for NEON, AES, PMULL and SHA-2. If you use a
+virtual machine, make sure it exposes those instructions to the guest.
+
 ## Transfer a project
 
 1. Open the app on both computers. Choose the other computer and pair it.
@@ -63,6 +69,10 @@ in the preview. The initiating computer's rules apply to both sides.
   or silence under **Settings → Notifications** on the receiving computer.
   Open **Help** or see the [API reference](src/control/help.md).
 
-Project traffic stays on private networks. Allow TCP 47820 for transfers
-and UDP 5353 for discovery. See [Development](DEVELOPMENT.md) for builds,
-tests and screenshots.
+Project traffic stays on private networks, over TLS 1.3 with post-quantum
+keys: X25519MLKEM768 to encrypt, and ML-DSA-65 together with P-384 to prove
+who is who. Version 0.1.166 and earlier can't connect to later ones. Update
+both computers, then choose **Pair again** on one of them. Permissions,
+commands and projects stay as they were. Allow TCP 47820 for transfers and
+UDP 5353 for discovery. See [Development](DEVELOPMENT.md) for builds, tests
+and screenshots.

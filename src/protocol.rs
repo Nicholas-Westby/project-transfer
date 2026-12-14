@@ -27,9 +27,11 @@ pub use types::{
     RemoteProject, SentFile,
 };
 
-/// 5 added `Request::Park`. 4 added `Os::Linux`, which version 3 can't read
-/// in a scan or a command.
-pub const PROTOCOL_VERSION: u32 = 5;
+/// 6 made the key exchange post-quantum, and what computers prove who they are
+/// with, so version 5 can't connect at all and never compares numbers
+/// (`net::older`). 5 added `Request::Park`. 4 added `Os::Linux`, which version 3
+/// can't read in a scan or a command.
+pub const PROTOCOL_VERSION: u32 = 6;
 const MAX_MSG: u32 = 64 * 1024 * 1024;
 /// The most of a file one `ReadFile` answer carries, and so the most the
 /// file viewer shows of each copy.

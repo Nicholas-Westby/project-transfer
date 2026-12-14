@@ -175,7 +175,7 @@ fn studio() -> Peer {
     Peer {
         id: uuid::Uuid::new_v4(),
         name: "Studio".into(),
-        fingerprint: "ab".repeat(32),
+        fingerprint: "ab".repeat(48),
         allows: Permissions::default(),
         granted: Permissions::default(),
         last_address: Some(addr("10.20.30.1:47820")),

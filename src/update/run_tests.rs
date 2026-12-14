@@ -48,7 +48,7 @@ fn a_started_installer_writes_its_log_where_it_runs() {
     assert_eq!(status.code(), Some(3));
     let text = std::fs::read_to_string(&log).unwrap();
     assert!(text.starts_with("built\n"), "{text}");
-    assert!(text.contains("Compiling ring"), "{text}");
+    assert!(text.contains("Compiling graviola"), "{text}");
     assert!(text.contains("error: could not compile"), "{text}");
     assert!(text.contains(&extra.display().to_string()), "{text}");
     assert!(t.path().join("made-here").exists());
@@ -56,7 +56,7 @@ fn a_started_installer_writes_its_log_where_it_runs() {
 
 #[test]
 fn failure_line_prefers_the_last_error() {
-    let build = "   Compiling ring v0.17.14\nerror[E0425]: cannot find value `x`\n  --> src/lib.rs:1:1\n\
+    let build = "   Compiling graviola v0.4.6\nerror[E0425]: cannot find value `x`\n  --> src/lib.rs:1:1\n\
                  error: could not compile `project-transfer` (lib) due to 1 previous error\n\n";
     assert_eq!(
         failure_line(build).as_deref(),

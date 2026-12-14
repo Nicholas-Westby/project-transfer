@@ -80,7 +80,7 @@ pub struct Connection {
 
 impl Connection {
     /// Connects, completes TLS and the hello exchange. Fails if the address is
-    /// not private or the peer's id is stored with a different certificate.
+    /// not private or the peer's id is stored with different keys.
     /// Whoever answers may be a stranger, so this is only for pairing; use
     /// `open_peer` to talk to a computer that is already paired.
     pub async fn open(addr: SocketAddr, shared: &Shared) -> anyhow::Result<Connection> {
@@ -163,7 +163,7 @@ impl Connection {
     }
 
     /// Opens a connection to a paired computer, failing unless whoever answers
-    /// has both its id and its certificate. Use this for every transfer.
+    /// has both its id and its keys. Use this for every transfer.
     pub async fn open_peer(
         addr: SocketAddr,
         shared: &Shared,
@@ -182,7 +182,7 @@ impl Connection {
     }
 
     /// `through` to a paired computer, failing unless whoever answers has both
-    /// its id and its certificate. Use this for every transfer through a relay.
+    /// its id and its keys. Use this for every transfer through a relay.
     pub async fn open_peer_through(
         relay: Connection,
         shared: &Shared,

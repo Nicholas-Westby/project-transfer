@@ -73,7 +73,7 @@ fn a_paired_computer_replaced_at_its_address_is_reported_not_turned_away() {
     let peers = da.path().join("home/peers.json");
     let mut stored: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&peers).unwrap()).unwrap();
-    stored[0]["fingerprint"] = "00".repeat(32).into();
+    stored[0]["fingerprint"] = "00".repeat(48).into();
     std::fs::write(&peers, stored.to_string()).unwrap();
 
     let a = start(da.path());
@@ -82,7 +82,7 @@ fn a_paired_computer_replaced_at_its_address_is_reported_not_turned_away() {
     // can beat, so select B again.
     a.act(Action::SelectPeer(b_id));
     // B still polls A and is rightly turned away there, so only A's own
-    // words about B are counted. A compares certificates before the hello,
+    // words about B are counted. A compares the keys before the hello,
     // so it can't tell B set up again from another computer at B's address.
     let said = |s: &UiState| {
         s.activity

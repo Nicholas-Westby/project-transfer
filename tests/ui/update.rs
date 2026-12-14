@@ -186,7 +186,7 @@ fn a_running_update_shows_its_progress() {
     let updating = UpdateState::Updating {
         version: "0.1.95".into(),
         step: UpdateStep::Building,
-        detail: "Compiling ring v0.17.14".into(),
+        detail: "Compiling graviola v0.4.6".into(),
     };
     let fake = with(updating);
     let mut h = ui_harness(fake.clone());
@@ -197,13 +197,13 @@ fn a_running_update_shows_its_progress() {
     // as egui names a widget that has no name by its hover text.
     let building = "Building version 0.1.95, which takes a few minutes.";
     h.get(By::new().role(Role::Label).label_contains(building));
-    h.get_by_label("Compiling ring v0.17.14");
+    h.get_by_label("Compiling graviola v0.4.6");
     assert!(h.query_by_label("Check for updates").is_none());
 }
 
 #[test]
 fn a_failed_update_offers_to_try_again() {
-    let reason = "The installer stopped (error: could not compile `ring`). Its output is in \
+    let reason = "The installer stopped (error: could not compile `graviola`). Its output is in \
                   update.log in the log folder.";
     let failed = UpdateState::Failed {
         version: "0.1.95".into(),

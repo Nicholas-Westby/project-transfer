@@ -8,5 +8,6 @@ mod core_support;
 
 mod actions;
 mod failures;
+mod pair_again;
 mod relay;
 mod watch;

@@ -252,7 +252,11 @@ impl Core {
                 lock(&self.incoming).take();
                 self.sync_peers().await;
                 self.ui.info(format!("Paired with {}.", peer.name));
-                if self.ui.lock().selected_peer.is_none()
+                let selected = self.ui.lock().selected_peer;
+                if selected == Some(peer.id) {
+                    // Paired again, it shows as online without a wait.
+                    self.poll_now.notify_one();
+                } else if selected.is_none()
                     && let Err(e) = self.select_peer(peer.id).await
                 {
                     self.ui.error(format!("{e:#}"));

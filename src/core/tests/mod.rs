@@ -15,6 +15,7 @@ mod last_started;
 mod listed;
 mod notifications;
 mod offers;
+mod pair_again;
 mod pair_ran_out;
 mod paired;
 mod projects;

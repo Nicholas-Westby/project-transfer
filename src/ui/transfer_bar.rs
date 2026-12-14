@@ -4,7 +4,7 @@ use super::theme::Palette;
 use super::tick_mark;
 use super::tips::Tips as _;
 use super::widgets;
-use super::{App, Confirm, pull_offer};
+use super::{App, Confirm, pair_again, pull_offer};
 use crate::core::{Action, TransferState, UiState};
 use crate::model::{Direction, Project, ProjectId, TransferKind};
 use crate::transfer::TransferRequest;
@@ -90,9 +90,8 @@ pub(super) fn peer_stops(
     };
     let name = &peer.peer.name;
     if !peer.online {
-        return Some(format!(
-            "{name} is offline. Open Project Transfer there to continue."
-        ));
+        let then = "Open Project Transfer there to continue.";
+        return Some(pair_again::out_of_reach(peer, then));
     }
     if !matches!(s.transfer, TransferState::Idle) {
         return Some("Another transfer is open. Finish it first.".into());

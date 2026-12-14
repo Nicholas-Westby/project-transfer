@@ -15,6 +15,7 @@ mod support;
 mod commands;
 mod files;
 mod keep;
+mod pair_again;
 mod revoke;
 mod stall;
 mod sync;

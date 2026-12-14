@@ -4,12 +4,13 @@ use super::client::Io;
 use super::gate::{self, Refusal};
 use super::handlers::{self, Ctx, SessionState};
 use super::offer;
+use super::older::OlderCallers;
 use super::pair_server::{self, After, Caller};
 use super::park::{self, Guest};
 use super::relay;
 use super::routes::{callback, refresh_address, refresh_via, relay_of};
 use super::status::{project_info, status};
-use super::{NetEvent, Shared, stored_peer, tls};
+use super::{NetEvent, Shared, other_keys, stored_peer, tls};
 use crate::address::is_local;
 use crate::protocol::{PROTOCOL_VERSION, Request, Response, read_msg, read_msg_limited, write_msg};
 use anyhow::Context;
@@ -30,6 +31,7 @@ pub(super) const UNPAIRED_MAX: u32 = 64 * 1024;
 
 pub async fn serve(shared: Shared, listener: tokio::net::TcpListener) -> anyhow::Result<()> {
     let acceptor = TlsAcceptor::from(Arc::new(tls::server_config(&shared.identity)?));
+    let older = OlderCallers::default();
     loop {
         let (tcp, remote) = match listener.accept().await {
             Ok(x) => x,
@@ -48,10 +50,11 @@ pub async fn serve(shared: Shared, listener: tokio::net::TcpListener) -> anyhow:
         }
         let _ = tcp.set_nodelay(true);
         keep_alive(&tcp);
-        let (shared, acceptor) = (shared.clone(), acceptor.clone());
+        let (shared, acceptor, older) = (shared.clone(), acceptor.clone(), older.clone());
         tokio::spawn(async move {
             match connection(&shared, acceptor, tcp, remote, Side::Direct).await {
                 Ok(()) => debug!("connection from {remote} closed"),
+                Err(e) if older.heard(&shared, remote, &e).await => {}
                 Err(e) => info!("connection from {remote} ended: {e:#}"),
             }
         });
@@ -140,14 +143,7 @@ pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
         refuse(shared, stream, &name, &Refusal::same(reason)).await?;
         return Ok(None);
     }
-    // A known id with another certificate is someone else using that id.
-    let changed = shared
-        .peers
-        .read()
-        .await
-        .iter()
-        .any(|p| p.id == id && p.fingerprint != fingerprint);
-    if changed {
+    if other_keys(shared, id, &fingerprint).await {
         refuse(shared, stream, &name, &Refusal::identity_changed()).await?;
         return Ok(None);
     }

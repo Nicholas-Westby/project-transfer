@@ -47,6 +47,7 @@ mod marks;
 mod menu;
 mod new_project;
 mod notifications;
+mod pair_again;
 mod pair_prompt;
 mod pair_time;
 mod pairing;
@@ -253,7 +254,8 @@ impl App {
                 target,
                 requested,
                 offered,
-            } => self.pair_setup_sheet(ui, s, target, requested, offered),
+                listed,
+            } => self.pair_setup_sheet(ui, s, target, requested, offered, listed),
             Sheet::Settings(draft) => self.settings_sheet(ui, s, draft),
             Sheet::AddCommand(draft) => self.add_command_sheet(ui, s, draft),
             Sheet::EditChain(draft) => self.edit_chain_sheet(ui, s, draft),

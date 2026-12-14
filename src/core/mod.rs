@@ -30,6 +30,7 @@ mod listen;
 mod net_events;
 mod notifications;
 mod options;
+mod pair_again;
 mod pair_time;
 mod pairing;
 mod peers;
@@ -74,6 +75,7 @@ pub use actions::Action;
 pub use batch_state::{Batch, BatchItem, BatchStep, ItemState, Underway};
 pub use control::ControlPort;
 pub use options::{HostSearch, StartOptions};
+pub use pair_again::NEW_KEYS;
 pub use remote_calls::RemoteAsk;
 pub use state::{
     ACTIVITY_CAP, ActivityKind, ActivityLine, CommandRun, ControlState, OUTPUT_CAP,

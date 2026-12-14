@@ -26,7 +26,7 @@ async fn the_relay_lists_the_other_paired_computers_it_sees() {
     t.m.shared.peers.write().await.push(Peer {
         id: InstanceId::new_v4(),
         name: "Mini Brisk Lynx".into(),
-        fingerprint: "ab".repeat(32),
+        fingerprint: "ab".repeat(48),
         allows: perms(true, true),
         granted: perms(true, true),
         last_address: Some("127.0.0.1:9".parse().unwrap()),
@@ -61,7 +61,7 @@ async fn a_computer_pairs_with_another_through_one_both_are_paired_with() {
     let mut conn = Connection::through(relay, b_id, &t.a.shared).await.unwrap();
     assert_eq!(conn.peer_id(), b_id);
     assert_eq!(conn.via(), Some(m_id));
-    // B's own certificate: the session runs end to end and M only copies it.
+    // B's own keys: the session runs end to end and M only copies it.
     assert_eq!(conn.peer_fingerprint(), t.b.shared.identity.fingerprint());
 
     let peer = pair_over(&mut conn, &t.a).await;

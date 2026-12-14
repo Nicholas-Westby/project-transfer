@@ -101,14 +101,14 @@ async fn strangers_park_only_so_many_and_make_way_for_paired_guests() {
 }
 
 #[tokio::test]
-async fn holding_one_takes_the_guests_certificate_too() {
+async fn holding_one_takes_the_guests_keys_too() {
     let dir = tempfile::tempdir().unwrap();
     let (s, _events) = shared(dir.path());
     let g = guest(true);
     let _far = park(&s.parked, &s, &g);
     wait_for("it", || s.parked.count(g.id) == 1).await;
     assert!(s.parked.holds(g.id, &g.fingerprint));
-    assert!(!s.parked.holds(g.id, &"ab".repeat(32)));
+    assert!(!s.parked.holds(g.id, &"ab".repeat(48)));
     assert!(!s.parked.holds(InstanceId::new_v4(), &g.fingerprint));
 }
 
@@ -150,7 +150,7 @@ async fn a_guest_that_closes_its_end_is_let_go_at_once() {
 }
 
 #[tokio::test]
-async fn a_strangers_certificate_parks_only_so_many_whatever_ids_it_claims() {
+async fn a_strangers_keys_park_only_so_many_whatever_ids_it_claims() {
     let dir = tempfile::tempdir().unwrap();
     let (s, _events) = shared(dir.path());
     let first = guest(false);

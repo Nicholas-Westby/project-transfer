@@ -52,7 +52,7 @@ pub fn all(dir: &Path) {
     );
     let failed = UpdateState::Failed {
         version: "0.1.95".into(),
-        reason: "The installer stopped (error: could not compile `ring` (lib) due to 2 \
+        reason: "The installer stopped (error: could not compile `graviola` (lib) due to 2 \
                  previous errors). Its output is in update.log in the log folder."
             .into(),
     };

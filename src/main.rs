@@ -43,7 +43,8 @@ fn main() -> anyhow::Result<()> {
     // Kept here, not in the window's closure, so it lasts as long as the app.
     let only = &only;
     // After the claim, so a second click on the launcher brings up no
-    // second dialog.
+    // second dialog, and before anything uses the crypto.
+    project_transfer::processor::check()?;
     project_transfer::missing_library::check()?;
     // Other computers call at any time, also while the window is hidden.
     let _no_nap = NoNap::hold();

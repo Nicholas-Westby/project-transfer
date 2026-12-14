@@ -27,6 +27,7 @@
 192.168.1.40
 192.168.1.41
 192.168.1.5
+192.168.1.77
 192.168.127.254
 192.168.65.254
 198.51.100.7
@@ -58,13 +59,18 @@ addItem
 additionalContext
 addMethod
 AddSharedCommand
+AlertDescription
+AlertReceived
 AllowRemoteRuns
 AllPassed
 AlreadyExists
+AlwaysResolvesClientRawPublicKeys
+AlwaysResolvesServerRawPublicKeys
 AnswerPair
 AnyCert
 AnyClass
 AnyFailed
+AnyKeys
 AnyObject
 AnyThread
 AppCore
@@ -90,6 +96,7 @@ AtomicU64
 AtomicU8
 AtomicUsize
 BadCharOnWindows
+BadSignature
 BaseDirs
 BatchItem
 BatchRequest
@@ -115,7 +122,8 @@ CaseCollision
 CaseInsensitive
 CentralPanel
 CertificateDer
-CertificateParams
+CertificateError
+CertificateWithMlKem
 CertifiedKey
 CFBundleDisplayName
 CFBundleExecutable
@@ -133,12 +141,12 @@ CheckBox
 CheckChanges
 CheckFailed
 CheckForUpdate
+CipherSuite
 ClassBuilder
 ClassType
 ClientCertVerified
 ClientCertVerifier
 ClientConfig
-ClientHello
 ClippedPrimitive
 ClippedShape
 CloseFile
@@ -156,9 +164,9 @@ CommandOutput
 CommandRun
 CommandsWithShared
 CommandText
-CommonName
 ComObject
 CompareBody
+CompositeAlgorithmSignatures2025
 ComputerMut
 ConfirmPairCode
 ControlApi
@@ -201,7 +209,6 @@ DismissPairing
 DismissPairPrompt
 DismissTransfer
 DistinguishedName
-DnType
 DockItem
 DropGuard
 DTDs
@@ -211,6 +218,7 @@ dwForwardMask
 dwForwardMetric1
 dwForwardNextHop
 dwNumEntries
+ECPrivateKey
 EditChain
 EditCommand
 EditSharedCommand
@@ -228,6 +236,7 @@ EventFilter
 ExchangeCommands
 ExecutionPolicy
 ExtendedColorType
+FailedToGetRandomBytes
 FakeBackend
 FallbackRequest
 fc00::
@@ -295,6 +304,8 @@ GroupKind
 GuiRounding
 GzDecoder
 GzEncoder
+HandshakeFailure
+HandshakeKind
 HandshakeSignatureValid
 HashMap
 HashSet
@@ -314,6 +325,7 @@ IfKind
 IgnoredAny
 IgnoreSpec
 ImageFormat
+IncorrectCertificateTypeExtension
 IndexedRandom
 InitCheck
 initWithData
@@ -353,7 +365,6 @@ kCFStringNormalizationFormC
 KeepOpen
 KeptBy
 keyEquivalent
-KeyPair
 KiB
 LastStarted
 LaunchAgents
@@ -391,8 +402,13 @@ MenuButton
 MenuFn
 MenuItem
 MenuItemRadio
+MessageDialog
+MessageLevel
 MetadataExt
 MiB
+MlDsa65
+MlDsaKey
+MlDsaPublic
 ModifierSymbol
 MorePairTime
 MouseWheel
@@ -400,6 +416,7 @@ MouseWheelSource
 MouseWheelUnit
 MutexGuard
 nA
+NamedGroup
 NameProblem
 NativeOptions
 NativePicker
@@ -414,6 +431,7 @@ nFolder
 NodeId
 NodeT
 NoKnownAddress
+NoKxGroupsInCommon
 nOn
 NoNap
 NonCapturing
@@ -452,6 +470,8 @@ NumericValue
 NumExt
 objectAtIndex
 oidutS
+OlderCallers
+OlderVersion
 OldShape
 OldTheme
 OnceLock
@@ -475,10 +495,13 @@ OutputLine
 OwnedHandle
 OwnedReadHalf
 OwnedWriteHalf
+P384Key
+P384Public
 PaDrain
 PaFree
 PageDown
 PageUp
+PairAgain
 PairCommit
 PairEnded
 PairFinal
@@ -505,6 +528,8 @@ PaWrite
 PCs
 PeerFolder
 PeerFolderDraft
+PeerIncompatible
+PeerMisbehaved
 PeerView
 PendingFile
 PermissionDenied
@@ -530,7 +555,6 @@ PrepareSync
 PretendWinitDelegate
 PreviewNotification
 PrivateKeyDer
-PrivatePkcs8KeyDer
 PrivateUse
 processInfo
 ProgressBar
@@ -596,8 +620,6 @@ ReservedOnWindows
 ResizeEast
 ResizeHorizontal
 ResizeWest
-ResolvesClientCert
-ResolvesServerCert
 respondsToSelector
 RgbaImage
 RichText
@@ -684,7 +706,10 @@ SharedCommand
 SharedCommandId
 SharedEdit
 SheetResponse
+SignatureAlgorithm
 SignatureScheme
+SignedHandshakeWithUnadvertisedSigScheme
+SigningKey
 SilentlyContinue
 sk-proj-Xy7Qa9Lm
 SocketAddr
@@ -702,12 +727,14 @@ StopRemote
 StoreOp
 StrokeKind
 StudiocaM
+SubjectPublicKeyInfo
 SubscriberExt
 SubscriberInitExt
 SyncChoice
 SyncDetails
 SyncProject
 SyncSender
+SysRng
 SystemFontProvider
 SystemTime
 TakeFiles
@@ -750,10 +777,12 @@ ThisComputer
 TidyReminder
 TimedOut
 TimestampOnly
+Tls12NotOfferedOrEnabled
 TlsAcceptor
 TLSConfig
 TlsConfig
 TlsConnector
+TlsStream
 TooLong
 TooMuch
 TouchPhase
@@ -787,6 +816,7 @@ UserAttentionType
 UserDirs
 UserInitiatedAllowingIdleSystemSleep
 VecDeque
+VerifyingKey
 ViewportBuilder
 ViewportCommand
 ViewportId
@@ -796,7 +826,6 @@ WaitAnswer
 WaitForSingleObject
 WAVEfmt
 WebPEncoder
-WebPkiSupportedAlgorithms
 WgpuTestRenderer
 WhatBody
 WhyStopped

@@ -6,6 +6,7 @@ mod icon;
 mod linux;
 mod mac;
 mod phrases;
+mod processor;
 mod screenshot;
 mod tidy;
 mod toolchain;
@@ -97,6 +98,7 @@ fn main() -> Result<()> {
             all_users,
             reopen,
         } => {
+            processor::check()?;
             // Resolve now: the installer changes nothing about the working
             // directory, but a relative path should mean the caller's.
             let dest = dest.map(|d| std::path::absolute(&d)).transpose()?;

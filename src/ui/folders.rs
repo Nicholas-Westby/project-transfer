@@ -18,15 +18,15 @@ impl App {
         let pal = Palette::of(ui.ctx());
         let peer = peer_name(s);
         let remote = s.remote_projects.get(&p.id);
-        let online = s
-            .selected_peer
-            .and_then(|id| s.peer(id))
-            .is_some_and(|v| v.online);
+        let selected = s.selected_peer.and_then(|id| s.peer(id));
+        let online = selected.is_some_and(|v| v.online);
+        let unknown = match selected.is_some_and(|v| v.peer.must_pair_again()) {
+            true => "Unknown until paired again",
+            false => "Unknown while offline",
+        };
         // The status poll only asks for what the peer will share, so a
         // missing path may be one it keeps to itself rather than one it lacks.
-        let shares = s
-            .selected_peer
-            .and_then(|id| s.peer(id))
+        let shares = selected
             .is_some_and(|v| may_ask(&Request::ProjectInfo { project: p.id }, v.peer.granted))
             // Ticked for the project's Pull files, it is told as well.
             || pull_offer::for_local(s, p.id) || pull_offer::may_push(s,p.id);
@@ -53,7 +53,7 @@ impl App {
                 match (path, peer.is_some(), online || remote.is_some()) {
                     (Some(path), _, _) => Ok(path),
                     (None, false, _) => Err(("No computer selected", None)),
-                    (None, true, false) => Err(("Unknown while offline", None)),
+                    (None, true, false) => Err((unknown, None)),
                     (None, true, true) if !shares => {
                         let name = peer.as_deref().unwrap_or_default();
                         let why = format!(

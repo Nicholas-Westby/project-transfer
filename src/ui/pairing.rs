@@ -5,7 +5,7 @@ use super::theme::{Palette, semibold};
 use super::tick_mark;
 use super::widgets;
 use super::{App, Sheet, dialogs};
-use super::{pair_time, said};
+use super::{pair_again, pair_time, remote_box, said};
 use crate::core::{Action, OutgoingPairView, PairState, UiState};
 use crate::discovery::Discovered;
 use crate::model::Permissions;
@@ -45,44 +45,66 @@ impl App {
     pub(super) fn pair_setup_sheet(
         &mut self,
         ui: &mut Ui,
-        _s: &UiState,
+        s: &UiState,
         target: Discovered,
         mut requested: Permissions,
         mut offered: Permissions,
+        listed: bool,
     ) {
         let name = target.name.clone();
+        let again = pair_again::due(s, target.id);
         let r = dialogs::sheet(ui, "pair_setup", 520.0, true, |ui| {
-            dialogs::sheet_title(ui, &format!("Pair with {name}"));
-            widgets::muted(
-                ui,
-                format!(
-                    "Both computers will show the same 6-digit code. Check it here and on \
-                     {name}. Nothing is saved until both of you confirm."
-                ),
-            );
-            ui.add_space(12.0);
-            widgets::section(ui, "What this computer allows");
-            allow_boxes(ui, &name, &mut offered);
-            ui.add_space(10.0);
-            widgets::section(ui, &format!("What you ask {name} to allow"));
-            tick_mark::checkbox(
-                ui,
-                &mut requested.may_push_to_me,
-                format!("Let this computer push to {name}"),
-            );
-            tick_mark::checkbox(
-                ui,
-                &mut requested.may_pull_from_me,
-                format!("Let this computer pull from {name}"),
-            );
-            widgets::small_muted(
-                ui,
-                format!("{name} can change what it allows before accepting."),
-            );
+            let title = match again {
+                Some(_) => format!("Pair with {name} again"),
+                None => format!("Pair with {name}"),
+            };
+            dialogs::sheet_title(ui, &title);
+            dialogs::sheet_body(ui, |ui| {
+                if let Some(p) = again {
+                    let first = pair_again::update_first(&p.peer.name);
+                    widgets::muted(ui, format!("{first} {}", pair_again::AS_BEFORE));
+                    ui.add_space(6.0);
+                }
+                widgets::muted(
+                    ui,
+                    format!(
+                        "Both computers will show the same 6-digit code. Check it here and on \
+                         {name}. Nothing is saved until both of you confirm."
+                    ),
+                );
+                ui.add_space(12.0);
+                widgets::section(ui, "What this computer allows");
+                allow_boxes(ui, &name, &mut offered);
+                if let Some(caution) = again.and_then(|p| remote_box::pusher_caution(s, p, offered))
+                {
+                    widgets::caution(ui, &caution);
+                }
+                ui.add_space(10.0);
+                widgets::section(ui, &format!("What you ask {name} to allow"));
+                tick_mark::checkbox(
+                    ui,
+                    &mut requested.may_push_to_me,
+                    format!("Let this computer push to {name}"),
+                );
+                tick_mark::checkbox(
+                    ui,
+                    &mut requested.may_pull_from_me,
+                    format!("Let this computer pull from {name}"),
+                );
+                widgets::small_muted(
+                    ui,
+                    format!("{name} can change what it allows before accepting."),
+                );
+            });
             dialogs::button_row(ui, "Pair", false, true)
         });
         match (r.dismissed, r.inner) {
-            (true, _) | (_, Some(false)) => self.view.sheet = Sheet::Computers,
+            (true, _) | (_, Some(false)) => {
+                self.view.sheet = match listed {
+                    true => Sheet::Computers,
+                    false => Sheet::None,
+                }
+            }
             (_, Some(true)) => {
                 self.act(Action::Pair {
                     target,
@@ -96,6 +118,7 @@ impl App {
                     target,
                     requested,
                     offered,
+                    listed,
                 }
             }
         }
@@ -103,7 +126,7 @@ impl App {
 
     pub(super) fn pairing(&mut self, ui: &mut Ui, s: &UiState) {
         if let Some(prompt) = &s.pair_prompt {
-            self.pair_prompt(ui, prompt);
+            self.pair_prompt(ui, s, prompt);
         } else {
             self.view.prompt_allows = None;
             if let Some(out) = &s.pairing {
@@ -117,58 +140,23 @@ impl App {
         let finished = matches!(out.state, PairState::Done | PairState::Failed(_));
         let mut more = None;
         let r = dialogs::sheet(ui, "pair_wait", 460.0, finished, |ui| {
-            let pal = Palette::of(ui.ctx());
-            match &out.state {
-                PairState::Connecting => {
-                    dialogs::sheet_title(ui, &format!("Pairing with {name}"));
-                    ui.horizontal(|ui| {
-                        said::busy(ui);
-                        widgets::muted(ui, "Connecting…");
-                    });
-                }
-                PairState::Confirm => {
-                    dialogs::sheet_title(ui, &format!("Does {name} show this code?"));
-                    if let Some(c) = &out.code {
-                        code(ui, c);
-                    }
-                    widgets::muted(ui, accepted_text(name, out.other_accepted));
-                    more = pair_time::line(ui, "Pairing", out.answer_by_ms);
-                    ui.add_space(12.0);
-                    return dialogs::right_row(ui, |ui| {
-                        if ui.button("Cancel").clicked() {
-                            return Some(WaitAnswer::Confirm(false));
-                        }
-                        if widgets::primary(ui, "Codes match").clicked() {
-                            return Some(WaitAnswer::Confirm(true));
-                        }
-                        None
-                    })
-                    .inner;
-                }
-                PairState::Waiting => {
-                    dialogs::sheet_title(ui, &format!("Pairing with {name}"));
-                    if let Some(c) = &out.code {
-                        code(ui, c);
-                    }
-                    ui.horizontal(|ui| {
-                        said::busy(ui);
-                        widgets::muted(ui, format!("Waiting for someone to accept on {name}."));
-                    });
-                }
-                PairState::Done => {
-                    dialogs::sheet_title(ui, &format!("Paired with {name}"));
-                    ui.label(
-                        RichText::new("You can push and pull as soon as it shows online.")
-                            .color(pal.ink),
-                    );
-                }
-                PairState::Failed(why) => {
-                    dialogs::sheet_title(ui, "Pairing didn't finish");
-                    widgets::error_text(ui, why);
-                }
-            }
+            let title = match out.state {
+                PairState::Connecting | PairState::Waiting => format!("Pairing with {name}"),
+                PairState::Confirm => format!("Does {name} show this code?"),
+                PairState::Done => format!("Paired with {name}"),
+                PairState::Failed(_) => "Pairing didn't finish".to_string(),
+            };
+            dialogs::sheet_title(ui, &title);
+            more = dialogs::sheet_body(ui, |ui| wait_body(ui, out));
             ui.add_space(12.0);
             dialogs::right_row(ui, |ui| {
+                if out.state == PairState::Confirm {
+                    if ui.button("Cancel").clicked() {
+                        return Some(WaitAnswer::Confirm(false));
+                    }
+                    let same = widgets::primary(ui, "Codes match").clicked();
+                    return same.then_some(WaitAnswer::Confirm(true));
+                }
                 let clicked = if finished {
                     widgets::primary(ui, "Done").clicked()
                 } else {
@@ -193,6 +181,45 @@ impl App {
 enum WaitAnswer {
     Confirm(bool),
     Close,
+}
+
+/// What shows between the title and the buttons while this computer pairs
+/// with another. Returns what its user asks for there: more time.
+fn wait_body(ui: &mut Ui, out: &OutgoingPairView) -> Option<Action> {
+    let name = &out.target_name;
+    match &out.state {
+        PairState::Connecting => {
+            ui.horizontal(|ui| {
+                said::busy(ui);
+                widgets::muted(ui, "Connecting…");
+            });
+        }
+        PairState::Confirm => {
+            if let Some(c) = &out.code {
+                code(ui, c);
+            }
+            widgets::muted(ui, accepted_text(name, out.other_accepted));
+            return pair_time::line(ui, "Pairing", out.answer_by_ms);
+        }
+        PairState::Waiting => {
+            if let Some(c) = &out.code {
+                code(ui, c);
+            }
+            ui.horizontal(|ui| {
+                said::busy(ui);
+                widgets::muted(ui, format!("Waiting for someone to accept on {name}."));
+            });
+        }
+        PairState::Done => {
+            let ink = Palette::of(ui.ctx()).ink;
+            let next = "You can push and pull as soon as it shows online.";
+            ui.label(RichText::new(next).color(ink));
+        }
+        PairState::Failed(why) => {
+            widgets::error_text(ui, why);
+        }
+    }
+    None
 }
 
 fn accepted_text(name: &str, accepted: bool) -> String {

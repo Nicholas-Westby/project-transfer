@@ -115,7 +115,7 @@ fn a_computer_found_through_a_relay_is_logged_once_by_the_relays_name() {
     let desktop = crate::model::Peer {
         id: uuid::Uuid::new_v4(),
         name: "Desktop Swift Heron".into(),
-        fingerprint: "ab".repeat(32),
+        fingerprint: "ab".repeat(48),
         allows: Default::default(),
         granted: Default::default(),
         last_address: None,

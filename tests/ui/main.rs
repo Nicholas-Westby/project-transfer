@@ -38,6 +38,7 @@ mod menus;
 mod notifications;
 mod order;
 mod page_keys;
+mod pair_again;
 mod pair_time;
 mod pairing;
 mod parts;

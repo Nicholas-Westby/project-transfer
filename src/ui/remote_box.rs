@@ -5,7 +5,7 @@
 use super::tick_mark;
 use super::widgets;
 use crate::core::{PeerView, UiState, name_list};
-use crate::model::{Command, InstanceId};
+use crate::model::{Command, InstanceId, Permissions};
 use crate::remote_commands::{offered, paused, runs_for_others};
 use egui::Ui;
 
@@ -146,21 +146,27 @@ fn name_of(p: &PeerView) -> String {
     p.peer.name.clone()
 }
 
-/// Under a computer in the Computers sheet: that letting it push reaches
-/// the commands it runs here. None when it may not push or runs none.
-pub(super) fn pusher_caution(s: &UiState, p: &PeerView) -> Option<String> {
-    if !p.peer.allows.may_push_to_me {
-        return None;
-    }
+/// Where a computer is allowed things: that letting it push reaches the
+/// commands it runs here, as `allows` has it ticked. Of one to pair again,
+/// also that it gets those commands back. None when it runs none.
+pub(super) fn pusher_caution(s: &UiState, p: &PeerView, allows: Permissions) -> Option<String> {
     let (count, those, they) = match offered(&s.projects, p.peer.id).len() {
         0 => return None,
         1 => ("1 command".to_string(), "that command uses", "it does"),
         n => (format!("{n} commands"), "those commands use", "they do"),
     };
-    Some(format!(
-        "It runs {count} on this computer. Because it may push, it can change the files {those} \
-         and, through them, what {they}."
-    ))
+    let runs = match p.peer.must_pair_again() {
+        true => format!("Once paired, it can run {count} on this computer again, as you allowed."),
+        false if allows.may_push_to_me => format!("It runs {count} on this computer."),
+        false => return None,
+    };
+    let pushes = format!(
+        "Because it may push, it can change the files {those} and, through them, what {they}."
+    );
+    Some(match allows.may_push_to_me {
+        true => format!("{runs} {pushes}"),
+        false => runs,
+    })
 }
 
 /// Whether the two list the same computers, in any order.

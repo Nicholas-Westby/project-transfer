@@ -100,14 +100,14 @@ async fn open_through(t: &Trio, expected: &Peer) -> anyhow::Error {
     }
 }
 
-/// M checks B's certificate as M stored it; A checks it against its own.
+/// M checks B's keys as M stored them; A checks them against its own.
 #[tokio::test]
-async fn a_certificate_other_than_the_paired_one_through_the_relay_is_refused() {
+async fn other_keys_than_the_paired_ones_through_the_relay_are_refused() {
     let t = trio().await;
     let b = pair_through(&t).await;
-    let mut other_certificate = b.clone();
-    other_certificate.fingerprint = "00".repeat(32);
-    let err = open_through(&t, &other_certificate).await;
+    let mut other_keys = b.clone();
+    other_keys.fingerprint = "00".repeat(48);
+    let err = open_through(&t, &other_keys).await;
     assert!(err.is::<NotThePairedComputer>(), "{err:#}");
     assert!(err.to_string().contains(&b.name), "{err}");
 }

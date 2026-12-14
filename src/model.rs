@@ -47,7 +47,7 @@ pub struct Permissions {
 pub struct Peer {
     pub id: InstanceId,
     pub name: String,
-    /// Hex sha256 of the peer's certificate DER.
+    /// What `identity::fingerprint_of` makes of the peer's two public keys.
     pub fingerprint: String,
     /// What this instance allows the peer to do.
     pub allows: Permissions,
@@ -58,6 +58,16 @@ pub struct Peer {
     /// a peer this computer can't reach directly.
     #[serde(default)]
     pub via: Option<InstanceId>,
+}
+
+impl Peer {
+    /// Paired by a version of the app that knew other keys, which nobody
+    /// can prove to hold any more. Pairing again puts the new ones in their
+    /// place; what goes by its id, such as the commands it may run here,
+    /// stays.
+    pub fn must_pair_again(&self) -> bool {
+        crate::identity::is_older(&self.fingerprint)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

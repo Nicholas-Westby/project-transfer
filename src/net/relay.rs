@@ -50,6 +50,11 @@ pub(super) async fn relay<S: AsyncRead + AsyncWrite + Unpin + Send>(
             format!("{me} isn't paired with that computer, so it can't pass the connection along.");
         return write_msg(stream, &Response::Refused { reason }).await;
     };
+    if target.must_pair_again() {
+        // Nothing can check that it is the one who answers.
+        let reason = format!("{} has to be paired with {me} again first.", target.name);
+        return write_msg(stream, &Response::Refused { reason }).await;
+    }
     let mut addrs = shared
         .found
         .read()
@@ -59,8 +64,8 @@ pub(super) async fn relay<S: AsyncRead + AsyncWrite + Unpin + Send>(
         .unwrap_or_default();
     addrs.extend(target.last_address.filter(|a| !addrs.contains(a)));
     // A connection the target keeps parked here is the one way known to
-    // work. Its certificate was checked when it parked, and the caller
-    // checks it again inside.
+    // work. Its keys were checked when it parked, and the caller checks
+    // them again inside.
     let fingerprint = Some(target.fingerprint.as_str());
     let reached = match shared.parked.take(shared, to, fingerprint).await {
         Some((parked, _)) => Some(parked),

@@ -21,7 +21,7 @@ fn relay_over(stream: DuplexStream) -> Connection {
         called_back: false,
         peer_id: uuid::Uuid::new_v4(),
         peer_name: "Studio".into(),
-        peer_fingerprint: "ab".repeat(32),
+        peer_fingerprint: "ab".repeat(48),
         peer_os: None,
     }
 }
@@ -66,8 +66,8 @@ async fn a_relayed_handshake_that_fails_names_the_relay_not_its_address() {
     assert!(!err.contains("10.20.30.1"), "{err}");
 }
 
-/// The stranger even holds Laptop's certificate here, so only its id, known
-/// after the hello, gives it away.
+/// The stranger even holds Laptop's keys here, so only its id, known after
+/// the hello, gives it away.
 #[tokio::test]
 async fn a_relay_handing_the_caller_to_another_computer_is_caught() {
     let (d1, d2) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -93,7 +93,7 @@ async fn a_relay_handing_the_caller_to_another_computer_is_caught() {
     );
 }
 
-/// As with a direct connection: the certificate is checked before the hello.
+/// As with a direct connection: the keys are checked before the hello.
 #[tokio::test]
 async fn a_computer_passed_off_as_a_paired_one_hears_nothing_from_this_one() {
     let (d1, d2) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());

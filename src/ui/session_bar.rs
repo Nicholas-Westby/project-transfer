@@ -8,13 +8,15 @@ use super::theme::decor::{self, Part};
 use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
 use super::widgets::{self, ago, this_computer};
-use super::{App, Sheet, help, rows, settings, update};
+use super::{App, Sheet, help, pair_again, rows, settings, update};
 use crate::core::{Action, PeerView, UiState};
 use egui::{FontId, Frame, Id, Key, Margin, NumExt as _, Panel, RichText, Sense, TextEdit, Ui};
 
 /// "Online", "Offline, last seen 3 min ago" and so on.
 pub fn peer_status(p: &PeerView, now: i64) -> String {
-    if p.online {
+    if p.peer.must_pair_again() {
+        pair_again::STATUS.into()
+    } else if p.online {
         "Online".into()
     } else if let Some(seen) = p.last_seen_ms {
         format!("Offline, last seen {}", ago(now, seen))
@@ -76,6 +78,7 @@ impl App {
                 ui.add_space(14.0);
                 self.peer_picker(ui, s);
                 self.remote_link(ui, s);
+                self.pair_again_link(ui, s);
             });
         });
         part.response.rect.width()

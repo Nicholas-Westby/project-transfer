@@ -91,7 +91,7 @@ async fn sent_after_change(before: &[u8], after: &[u8]) -> (String, Option<Optio
         called_back: false,
         peer_id: uuid::Uuid::new_v4(),
         peer_name: "Desk".into(),
-        peer_fingerprint: "ab".repeat(32),
+        peer_fingerprint: "ab".repeat(48),
         peer_os: None,
     };
     let id = uuid::Uuid::from_u128(1);

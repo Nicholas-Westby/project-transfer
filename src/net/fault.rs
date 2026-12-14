@@ -4,6 +4,7 @@
 //! read with the same words on either.
 
 use super::client::NotThePairedComputer;
+use super::older::OlderVersion;
 use std::fmt;
 
 /// Where an error happened.
@@ -21,7 +22,7 @@ impl Place {
     /// Where `e` happened. An error marked neither on the other computer
     /// nor in the connection happened here.
     pub fn of(e: &anyhow::Error) -> Place {
-        if e.downcast_ref::<OnPeer>().is_some() {
+        if e.downcast_ref::<OnPeer>().is_some() || e.downcast_ref::<OlderVersion>().is_some() {
             Place::Peer
         } else if e.downcast_ref::<Disconnected>().is_some()
             || e.downcast_ref::<NotThePairedComputer>().is_some()

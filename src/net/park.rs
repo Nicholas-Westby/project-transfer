@@ -39,7 +39,7 @@ const GONE_AFTER: Duration = Duration::from_secs(10);
 /// Signals are a few bytes.
 pub(super) const SIGNAL_MAX: u32 = 1024;
 
-/// Who parked a connection, as its hello and certificate said.
+/// Who parked a connection, as its hello and keys said.
 #[derive(Clone, Debug)]
 pub(super) struct Guest {
     pub id: InstanceId,
@@ -80,7 +80,7 @@ impl Pool {
     /// once it has as many as it may, or a stranger's when all are taken and
     /// `guest` is paired. Err when there is no room for it.
     fn evictee(&self, guest: &Guest) -> Result<Option<usize>, ()> {
-        // A stranger can claim any id, so its certificate is what counts.
+        // A stranger can claim any id, so its keys are what counts.
         let stranger = |s: &Slot| !guest.paired && !s.guest.paired;
         let own =
             |s: &Slot| s.guest.is(guest) || stranger(s) && s.guest.fingerprint == guest.fingerprint;

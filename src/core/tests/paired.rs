@@ -51,7 +51,7 @@ pub(super) fn pair(
 
 /// The window lists what memory holds, as after a real pairing; a poll only
 /// reports on a computer it lists.
-fn sync(on: &Fixture) {
+pub(super) fn sync(on: &Fixture) {
     let core = on.core.core.clone();
     let runtime = on.core.runtime.as_ref().unwrap();
     runtime.block_on(async move { core.sync_peers().await });
