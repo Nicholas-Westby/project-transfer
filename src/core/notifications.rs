@@ -3,7 +3,7 @@
 use super::{Core, lock};
 use crate::control::{http::Reply, transfer_pick::computer};
 use crate::model::{InstanceId, Peer, Sounds};
-use crate::notifications::{Delivery, Kind, Notification, Received};
+use crate::notifications::{Delivery, Kind, Notification, Preferences, Received, Sound};
 use crate::protocol::{Request, Response};
 use crate::transfer::projects::now_ms;
 use serde::Deserialize;
@@ -24,6 +24,14 @@ struct Body {
 }
 
 impl Core {
+    pub(super) async fn set_notifications(&self, prefs: Preferences) -> anyhow::Result<()> {
+        self.update_settings(|s| s.notifications = prefs).await?;
+        if !prefs.enabled || prefs.sound == Sound::Silent {
+            self.speaker.hush_notifications();
+        }
+        Ok(())
+    }
+
     pub(super) async fn notify_reply(&self, bytes: &[u8]) -> Reply {
         let body: Body = match serde_json::from_slice(bytes) {
             Ok(b) => b,

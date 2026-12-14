@@ -2,43 +2,15 @@
 //! or else through ALSA itself. Both libraries are loaded when a sound
 //! plays, not linked, so the app builds and starts without them and a
 //! computer that has neither is only quiet.
-//!
-//! Both calls wait for the sound to end, so it plays on a thread of its
-//! own, one sound at a time.
 
 use super::super::chime::RATE;
+use super::HEADER;
 use libloading::{Library, Symbol};
 use std::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void};
 use std::ptr::{null, null_mut};
-use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Whether a sound is playing: another one meanwhile would say nothing new.
-static PLAYING: AtomicBool = AtomicBool::new(false);
-
-/// How long a WAV's header is, before its samples.
-const HEADER: usize = 44;
-
-pub fn play(wav: &'static [u8]) -> Result<(), String> {
-    if PLAYING.swap(true, Ordering::AcqRel) {
-        return Ok(());
-    }
-    let started = std::thread::Builder::new()
-        .name("sound".into())
-        .spawn(move || {
-            if let Err(e) = play_here(wav) {
-                tracing::warn!("could not play a sound: {e}");
-            }
-            PLAYING.store(false, Ordering::Release);
-        });
-    started.map(drop).map_err(|e| {
-        PLAYING.store(false, Ordering::Release);
-        format!("could not start the thread that plays it: {e}")
-    })
-}
-
-/// Plays `wav` on this thread and returns once it ends: through
-/// PulseAudio, or else through ALSA.
-pub fn play_here(wav: &[u8]) -> Result<(), String> {
+/// Either library's `drain` waits for the sound to end.
+pub fn play(wav: &[u8]) -> Result<(), String> {
     let pcm = wav.get(HEADER..).unwrap_or_default();
     pulse(pcm).or_else(|pulse| alsa(pcm).map_err(|alsa| format!("{pulse}; {alsa}")))
 }
@@ -144,24 +116,46 @@ fn alsa(pcm: &[u8]) -> Result<(), String> {
         let format = SND_PCM_FORMAT_S16_LE;
         let access = SND_PCM_ACCESS_RW_INTERLEAVED;
         let set = set_params(device, format, access, 1, RATE, 1, LATENCY_US);
-        let mut problem = (set < 0).then(|| format!("ALSA would not play it (error {set})"));
-        let frames = pcm.len() / 2;
-        let mut written = 0;
-        while problem.is_none() && written < frames {
-            let rest = pcm[written * 2..].as_ptr().cast();
-            let wrote = writei(device, rest, (frames - written) as c_ulong);
-            if wrote >= 0 {
-                written += wrote as usize;
-            } else if recover(device, wrote as c_int, 1) < 0 {
-                problem = Some(format!("ALSA stopped playing (error {wrote})"));
+        let mut result = if set < 0 {
+            Err(format!("ALSA would not play it (error {set})"))
+        } else {
+            write_frames(
+                pcm,
+                |rest| writei(device, rest.as_ptr().cast(), (rest.len() / 2) as c_ulong),
+                |error| recover(device, error, 1) >= 0,
+            )
+        };
+        if result.is_ok() {
+            let drained = drain(device);
+            if drained < 0 {
+                result = Err(format!("ALSA stopped playing (error {drained})"));
             }
         }
-        if problem.is_none() {
-            drain(device);
-        }
         close(device);
-        problem.map_or(Ok(()), Err)
+        result
     }
+}
+
+/// Each mono frame takes two bytes. Allow recovery after an underrun,
+/// but a stuck device mustn't hold up all the sounds waiting behind it.
+fn write_frames(
+    mut pcm: &[u8],
+    mut write: impl FnMut(&[u8]) -> c_long,
+    mut recover: impl FnMut(c_int) -> bool,
+) -> Result<(), String> {
+    let mut retried = false;
+    while pcm.len() >= 2 {
+        let n = write(pcm);
+        if n > 0 && n as usize <= pcm.len() / 2 {
+            pcm = &pcm[n as usize * 2..];
+            retried = false;
+        } else if n < 0 && !retried && recover(n as c_int) {
+            retried = true;
+        } else {
+            return Err(format!("ALSA stopped playing (wrote {n} frames)"));
+        }
+    }
+    Ok(())
 }
 
 /// The function `name` of `lib`, or why it isn't there.
@@ -171,4 +165,42 @@ fn alsa(pcm: &[u8]) -> Result<(), String> {
 unsafe fn found<'l, T>(lib: &'l Library, name: &[u8]) -> Result<Symbol<'l, T>, String> {
     // SAFETY: the caller gives the function's type.
     unsafe { lib.get(name) }.map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_device_that_makes_no_progress_gives_way_to_the_next_sound() {
+        for n in [0, -32] {
+            let mut tries = 0;
+            let result = write_frames(
+                &[0, 0],
+                |_| {
+                    tries += 1;
+                    assert!(tries <= 2);
+                    n
+                },
+                |_| true,
+            );
+            assert!(result.is_err());
+        }
+    }
+
+    #[test]
+    fn partial_writes_resume_at_the_right_frame_after_recovery() {
+        let mut writes = [-32, 1, -32, 2].into_iter();
+        let mut left = Vec::new();
+        write_frames(
+            &[1, 0, 2, 0, 3, 0],
+            |rest| {
+                left.push(rest[0]);
+                writes.next().unwrap()
+            },
+            |code| code == -32,
+        )
+        .unwrap();
+        assert_eq!(left, [1, 1, 2, 2]);
+    }
 }

@@ -1,6 +1,7 @@
 use super::*;
-use crate::notifications::{Delivery, Kind, Notification};
+use crate::notifications::{Delivery, Kind, Notification, Preferences, Sound};
 use crate::protocol::Response;
+use crate::sound::{Speaker, chime, testing::held};
 
 #[test]
 fn raw_requests_still_need_a_paired_peer_and_valid_text() {
@@ -69,5 +70,36 @@ fn attention_is_informational_and_only_when_the_window_is_in_the_background() {
             })
             .count();
         assert_eq!(count, usize::from(!focused));
+    }
+}
+
+/// A sound can wait seconds for its turn: one heard after its user muted
+/// them would say the choice hadn't taken.
+#[test]
+fn a_choice_of_quiet_drops_the_sounds_still_waiting() {
+    let f = Fixture::new();
+    let runtime = f.core.runtime.as_ref().unwrap();
+    let notifications = |enabled, sound| {
+        let prefs = Preferences { enabled, sound };
+        Action::SetNotifications(prefs)
+    };
+    for (choice, chimes) in [
+        (Action::SetSounds(false), false),
+        (notifications(true, Sound::Silent), true),
+        (notifications(false, Sound::Chimes), true),
+    ] {
+        let (play, p) = held();
+        let mut core = f.core.core.clone();
+        core.speaker = std::sync::Arc::new(Speaker::through(play));
+        core.speaker.notification(Sound::Chimes, Kind::Info);
+        p.next();
+        core.speaker.notification(Sound::Chimes, Kind::Urgent);
+        core.speaker.chime();
+        runtime.block_on(core.handle(choice)).unwrap();
+        if chimes {
+            p.end();
+            assert_eq!(p.next(), chime::wav(), "the proposal's is no notification");
+        }
+        p.end_last();
     }
 }

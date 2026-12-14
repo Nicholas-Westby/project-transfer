@@ -816,7 +816,6 @@ accidental
 accommodate
 acd6ff
 acknowledge
-acq
 acquire
 across
 act
@@ -2211,6 +2210,7 @@ dragged
 dragging
 drags
 drain
+drained
 drains
 draw
 drawing
@@ -3141,6 +3141,7 @@ hung
 hunter2
 hurries
 hurry
+hush
 hyperlink
 hyphen
 hyphenated
@@ -3586,7 +3587,6 @@ lint2
 linting
 lints
 linux
-linux's
 linuxmint
 lip
 list
@@ -5534,6 +5534,7 @@ sort-object
 sorted
 sorts
 sound
+sound's
 sounds
 soup
 source
@@ -6193,6 +6194,7 @@ unclosed
 uncovered
 under
 underneath
+underrun
 underscore
 underscores
 underside
@@ -6469,7 +6471,6 @@ water
 watercolour
 waters
 wav
-wav's
 wave
 waves
 waving

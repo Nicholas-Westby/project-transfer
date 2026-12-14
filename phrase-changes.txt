@@ -1,5 +1,3 @@
-+additionalContext
-+hookEventName
-+hookSpecificOutput
-+PostToolUse
-+TidyReminder
+-AcqRel
++isPlaying
++NSSound's

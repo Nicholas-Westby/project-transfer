@@ -43,7 +43,6 @@ aBxQzK
 AccessKit
 AccessKitActionRequest
 AccessKitNode
-AcqRel
 ActionData
 ActionFn
 ActionRequest
@@ -335,6 +334,7 @@ Ipv4Addr
 IPv6
 Ipv6Addr
 isMiniaturized
+isPlaying
 isRunning
 itemAtIndex
 ItemBody
@@ -440,6 +440,7 @@ NSPrincipalClass
 NSProcessInfo
 NSResponder
 NSSound
+NSSound's
 NSString
 NSWindow
 nTo

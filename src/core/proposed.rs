@@ -158,6 +158,9 @@ impl Core {
             false => Sounds::Muted,
         };
         self.update_settings(|s| s.sounds = choice).await?;
+        if !on {
+            self.speaker.hush();
+        }
         self.ui.info(match on {
             true => "Project Transfer makes sounds again.",
             false => "Muted all sounds. Project Transfer makes none.",
@@ -167,7 +170,8 @@ impl Core {
 }
 
 impl AppCore {
-    /// How many sounds this copy played, or would have with a window.
+    /// How many sounds this copy asked its speaker for, which plays several
+    /// of one kind that wait as one, and none without a window.
     pub fn sounds_played(&self) -> usize {
         self.core.speaker.played()
     }

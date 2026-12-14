@@ -8,8 +8,9 @@ use objc2_foundation::NSData;
 use std::cell::RefCell;
 
 thread_local! {
-    /// The sound last started. A sound let go of may stop mid-way, so it
-    /// is kept until the next one.
+    /// The sound last started. A sound let go of may stop mid-way, and a
+    /// speaker that was asleep ends it late, so it is kept until the next
+    /// one.
     static PLAYING: RefCell<Option<Retained<NSSound>>> = const { RefCell::new(None) };
 }
 
@@ -21,5 +22,8 @@ pub fn play(wav: &'static [u8]) -> Result<(), String> {
         return Err("AppKit did not start the sound".into());
     }
     PLAYING.with(|playing| *playing.borrow_mut() = Some(sound));
+    // Its length says when it ends: NSSound's `isPlaying` goes on saying
+    // yes on a thread without a run loop, such as this one.
+    std::thread::sleep(super::length(wav));
     Ok(())
 }

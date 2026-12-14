@@ -176,10 +176,7 @@ impl Core {
             Action::Proposal(d) => self.decide_proposal(d).await,
             Action::SetTakeProposals(on) => self.set_take_proposals(on).await,
             Action::SetSounds(on) => self.set_sounds(on).await,
-            Action::SetNotifications(prefs) => self
-                .update_settings(|s| s.notifications = prefs)
-                .await
-                .map(|_| ()),
+            Action::SetNotifications(prefs) => self.set_notifications(prefs).await,
             Action::PreviewNotification(style, kind) => {
                 if self.shared.settings.read().await.sounds != crate::model::Sounds::Muted {
                     self.speaker.notification(style, kind);
