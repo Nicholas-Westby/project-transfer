@@ -1,6 +1,7 @@
 //! Who may run what here: ticking paired computers for a command, and
 //! taking a command back from one, which ends what it has under way.
 
+use super::chain_save::not_a_command;
 use super::commands::live_command;
 use super::projects::project;
 use super::pull_files::{Not, not_for};
@@ -21,9 +22,7 @@ impl Core {
         let paired = self.paired_among(&computers).await;
         self.edit_commands(|all, _| {
             let c = live_command(project(all, id)?, cmd)?;
-            if c.chain.is_some() {
-                return Err("A chain runs only on this computer.".into());
-            }
+            not_a_command(c)?;
             if c.linked_to.is_some() && !paired.is_empty() {
                 return Err(format!(
                     "`{}` follows a shared command, which any computer can change, so it \

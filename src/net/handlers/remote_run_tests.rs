@@ -6,7 +6,7 @@ use crate::model::{Peer, Permissions};
 use crate::net::server::{Side, session};
 use crate::net::test_support::{addr, shared};
 use crate::net::{NetEvent, RemoteRun};
-use crate::protocol::{PROTOCOL_VERSION, Request, Response, read_msg, write_msg};
+use crate::protocol::{PROTOCOL_VERSION, Request, Response, RunOf, read_msg, write_msg};
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
@@ -56,9 +56,12 @@ async fn a_run_nobody_reads() -> Asked {
     let _: Response = read_msg(&mut to).await.unwrap();
     let id = uuid::Uuid::from_u128(1);
     let run = Request::RunRemote {
-        project: id,
-        command: id,
-        inputs: vec![],
+        run: RunOf {
+            project: id,
+            command: id,
+            chain: None,
+            inputs: vec![],
+        },
         files: vec![],
     };
     write_msg(&mut to, &run).await.unwrap();

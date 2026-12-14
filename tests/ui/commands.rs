@@ -213,7 +213,7 @@ fn a_linked_command_says_shared_and_unlinks_in_one_click() {
     let fake = with_release();
     let c = link_release(&fake, 0, 41);
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("Shared");
+    h.get_by_label("Shared, Release");
     crate::ui_support::buttons(&h, "Unlink")
         .next()
         .unwrap()

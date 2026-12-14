@@ -120,7 +120,8 @@ impl Collected {
         match event {
             RunEvent::Asked => self.reached = Reached::Asked,
             RunEvent::Sending { done, total } => self.reached = Reached::Sending { done, total },
-            RunEvent::Started => self.reached = Reached::Started,
+            // The steps of a chain are in what it prints too.
+            RunEvent::Started | RunEvent::At(_) => self.reached = Reached::Started,
             RunEvent::Printed(piece) => {
                 // Only a command that started prints.
                 self.reached = Reached::Started;

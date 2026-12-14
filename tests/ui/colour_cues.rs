@@ -145,6 +145,7 @@ fn a_line_a_command_wrote_as_an_error_is_marked_and_said() {
             asked_by: None,
             waiting: false,
             sending: None,
+            at: None,
         };
         s.command_runs.insert(DEPS, run);
     };

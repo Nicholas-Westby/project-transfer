@@ -235,6 +235,7 @@ pub fn seeded_state() -> UiState {
             asked_by: None,
             waiting: false,
             sending: None,
+            at: None,
         },
     );
     let line = |ago: i64, text: &str, kind| ActivityLine {

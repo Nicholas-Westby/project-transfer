@@ -2,9 +2,11 @@
 //! the projects and computers it tells about. And the signals on a parked
 //! connection.
 
+use crate::chain::Outline;
 use crate::input_types::TypedInput;
 use crate::manifest::Manifest;
 use crate::model::{CommandId, Description, FolderId, InstanceId, Os, ProjectId};
+use crate::run_files::{self, FileInput};
 use serde::{Deserialize, Serialize};
 
 /// A folder as the responder sees it.
@@ -89,6 +91,34 @@ pub struct RemoteCommand {
     /// version drops this and shows a command with nothing in it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub builtin: Option<String>,
+    /// Set for a chain of commands, whose own `line` is empty: all that a
+    /// run of it would do. `RunRemote` names its stamp.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chain: Option<Outline>,
+}
+
+impl RemoteCommand {
+    /// Its inputs that take files, or those of every step of a chain.
+    pub fn file_inputs(&self) -> Vec<FileInput> {
+        match &self.chain {
+            Some(outline) => outline.chain.file_inputs(),
+            None => run_files::file_inputs(&self.line, &self.input_types),
+        }
+    }
+}
+
+/// What one computer asks another to run.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct RunOf {
+    pub project: ProjectId,
+    pub command: CommandId,
+    /// For a chain, the stamp of its outline as whoever asks saw it. The
+    /// receiver runs it only while that is still the chain it has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chain: Option<String>,
+    /// The value for each input, by variable, or for one of a chain by
+    /// `chain::key`; "" for one that takes files.
+    pub inputs: Vec<(String, String)>,
 }
 
 /// A file that goes with a run, as `RunRemote` announces it. Its bytes

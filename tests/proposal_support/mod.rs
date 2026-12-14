@@ -61,7 +61,7 @@ pub fn waiting(core: &AppCore) -> Received {
 pub fn decide(core: &AppCore, r: &Received, accept: &[usize], reply: &str) {
     let state = core.state();
     let as_shown = |at: usize| {
-        let hash = shown(&r.items[at], &state.projects, &state.me.input_types).map(|s| s.hash);
+        let hash = shown(r, at, &state.projects, &state.me.input_types).map(|s| s.hash);
         Decision::Accept {
             shown: hash.unwrap_or_default(),
         }
@@ -80,7 +80,7 @@ pub fn decide(core: &AppCore, r: &Received, accept: &[usize], reply: &str) {
 /// still wait.
 pub fn accept_only(core: &AppCore, r: &Received, at: usize) {
     let state = core.state();
-    let hash = shown(&r.items[at], &state.projects, &state.me.input_types).map(|s| s.hash);
+    let hash = shown(r, at, &state.projects, &state.me.input_types).map(|s| s.hash);
     drop(state);
     let shown = hash.unwrap_or_default();
     send(core, r, vec![(at, Decision::Accept { shown })], "");

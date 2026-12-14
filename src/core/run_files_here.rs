@@ -7,9 +7,9 @@ use super::Core;
 use super::remote_checks::{Allowed, Asker};
 use super::state::CommandRun;
 use crate::input_types::Files;
-use crate::model::{Command, CommandId, InstanceId, Os, ProjectId};
+use crate::model::{Command, CommandId, InstanceId, Os};
 use crate::net::{Refusal, RunFilesRequest};
-use crate::protocol::SentFile;
+use crate::protocol::{RunOf, SentFile};
 use crate::run_files::{self, Copied, FileInput, Local, Problem, RunFolder};
 use crate::units;
 use anyhow::{anyhow, bail};
@@ -103,8 +103,7 @@ impl Core {
                 self.peer_name(peer)
             );
         };
-        let inputs = run_files::file_inputs(&c.line, &c.input_types);
-        run_files::gather(&inputs, chosen, c.os)
+        run_files::gather(&c.file_inputs(), chosen, c.os)
             .map_err(|p| anyhow!("`{}` did not run. {}", c.label, run_files::said(&p)))
     }
 
@@ -117,9 +116,7 @@ impl Core {
                 id: ask.peer,
                 name: &ask.peer_name,
             };
-            let room = core
-                .room_for(&who, ask.project, ask.command, &ask.inputs, &ask.files)
-                .await;
+            let room = core.room_for(&who, &ask.run, &ask.files).await;
             if let Err(refusal) = &room {
                 let ours = &refusal.ours;
                 core.ui
@@ -134,47 +131,39 @@ impl Core {
     async fn room_for(
         &self,
         who: &Asker<'_>,
-        project: ProjectId,
-        cmd: CommandId,
-        inputs: &[(String, String)],
+        run: &RunOf,
         sent: &[SentFile],
     ) -> Result<RunFolder, Refusal> {
-        let Allowed {
-            command,
-            cwd,
-            me,
-            project,
-        } = self.allowed(who, project, cmd).await?;
-        let wanted = run_files::file_inputs(&command.line, &command.input_types);
+        let allowed = self.allowed(who, run).await?;
+        let label = &allowed.command.label;
         let folder = self
             .run_files
-            .room(&wanted, sent, &me)
-            .map_err(|p| unfit(&command.label, &p))?;
-        self.values_for_run(&command, inputs, Some(&folder), &cwd)?;
+            .room(&allowed.file_inputs(), sent, &allowed.me)
+            .map_err(|p| unfit(label, &p))?;
+        allowed.values(&run.inputs, Some(&folder))?;
         // They can take a while, and room on the disk: how many and how
         // much, never their names, which can say as much as a value can.
         let (n, bytes) = (folder.files().len() as u64, folder.bytes());
         self.ui.info(format!(
-            "{} is sending {} ({}) for `{}` in `{project}`.",
+            "{} is sending {} ({}) for `{label}` in `{}`.",
             who.name,
             super::net_events::files_word(n),
             units::size(bytes),
-            command.label
+            allowed.project.name
         ));
         Ok(folder)
     }
 
-    /// Sees that `files`, the folder the files for a run of `command` came
-    /// in, still suits it, or makes an empty one when none came.
+    /// Sees that `files`, the folder the files for a run came in, still
+    /// suits what it is a run of, or makes an empty one when none came.
     pub(super) fn folder_for(
         &self,
-        command: &Command,
+        allowed: &Allowed,
         inputs: &[(String, String)],
         files: &mut Option<RunFolder>,
-        me: &str,
     ) -> Result<(), Refusal> {
-        let wanted = run_files::file_inputs(&command.line, &command.input_types);
-        let label = &command.label;
+        let wanted = allowed.file_inputs();
+        let (label, me) = (&allowed.command.label, &allowed.me);
         match files {
             Some(folder) if folder.inputs() == wanted => Ok(()),
             Some(_) => Err(Refusal::same(format!(

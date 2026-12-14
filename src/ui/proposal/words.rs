@@ -22,10 +22,10 @@ pub fn kinds(p: &Received) -> String {
 pub fn decided(state: State, kind: Kind, name: &str, project: &str, from: &str) -> Option<String> {
     Some(match (state, kind) {
         (State::Waiting, _) => return None,
-        (State::Accepted { .. }, Kind::New) => {
+        (State::Accepted { .. }, Kind::New | Kind::NewChain) => {
             format!("Accepted: {name} is saved in {project} and runs for {from}.")
         }
-        (State::Accepted { .. }, Kind::Change) => {
+        (State::Accepted { .. }, Kind::Change | Kind::ChangeChain) => {
             format!("Accepted: {name} in {project} is changed.")
         }
         (State::Accepted { .. }, Kind::Delete) => format!("Deleted {name} from {project}."),
@@ -48,7 +48,8 @@ pub fn title(p: &Received, s: &UiState) -> String {
     match &p.items[..] {
         [one] => match &one.what {
             What::New(n) => format!("{from} proposes a new command: {}", n.label),
-            What::Change(_) => {
+            What::NewChain(n) => format!("{from} proposes a new chain: {}", n.label),
+            What::Change(_) | What::ChangeChain(_) => {
                 let name = command_name(one, &s.projects);
                 format!("{from} proposes a change to {name}")
             }
@@ -85,10 +86,12 @@ pub fn intro(ui: &mut Ui, s: &UiState, p: &Received) {
     // Said once for every command it proposes: what one does is only as
     // fixed as the files it uses.
     let pushes = s.peer(p.from).is_some_and(|v| v.peer.allows.may_push_to_me);
-    let commands = p
-        .items
-        .iter()
-        .any(|i| matches!(i.what, What::New(_) | What::Change(_)));
+    let commands = p.items.iter().any(|i| {
+        !matches!(
+            i.what,
+            What::Delete { .. } | What::PullFiles | What::PushFiles
+        )
+    });
     if pushes && commands {
         widgets::caution(
             ui,

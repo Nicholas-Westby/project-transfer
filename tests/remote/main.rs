@@ -5,6 +5,8 @@
 
 #[path = "../api_support/mod.rs"]
 mod api_support;
+#[path = "../chain_support/mod.rs"]
+mod chain_support;
 #[path = "../core_support/mod.rs"]
 mod core_support;
 #[path = "../remote_support/mod.rs"]
@@ -12,6 +14,8 @@ mod remote_support;
 #[path = "../support/mod.rs"]
 mod support;
 
+mod chains;
+mod chains_held;
 mod commands;
 mod files;
 mod keep;

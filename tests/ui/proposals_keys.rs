@@ -113,7 +113,7 @@ fn accepting_by_keyboard_saves_what_the_sheet_showed() {
     settle(&mut h);
     press(&mut h, Key::Enter);
     let s = fake.snapshot();
-    let want = shown(&s.proposals[0].items[0], &s.projects, &s.me.input_types);
+    let want = shown(&s.proposals[0], 0, &s.projects, &s.me.input_types);
     let d = decided(&fake);
     assert_eq!(
         (d.id, d.items),

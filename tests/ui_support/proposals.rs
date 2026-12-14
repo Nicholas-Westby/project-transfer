@@ -81,12 +81,23 @@ pub fn deploy_change() -> Item {
     }
 }
 
+/// `what` for garden-planner, waiting, with the note `why`.
+pub fn waits(what: What, why: &str) -> Item {
+    Item {
+        project: garden(),
+        note: why.into(),
+        what,
+        state: State::Waiting,
+        problem: None,
+    }
+}
+
 /// The seed's garden-planner.
 fn garden() -> Uuid {
     Uuid::from_u128(10)
 }
 
-fn proposal(id: Uuid, items: Vec<Item>) -> Received {
+pub fn proposal(id: Uuid, items: Vec<Item>) -> Received {
     Received {
         id,
         from: DESKTOP,

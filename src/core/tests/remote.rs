@@ -61,7 +61,7 @@ fn ticking_a_computer_lets_it_run_the_command_and_keeps_the_command_here() {
     let before = h.token().updated_at_ms;
     h.allow();
     let c = h.token();
-    assert!(allowed(&c, id(&h.sandbox)));
+    assert!(allowed(&h.me.project(), &c, id(&h.sandbox)));
     assert!(kept_here(&c));
     assert!(c.updated_at_ms > before, "its deletion elsewhere must win");
     let sandbox = name(&h.sandbox);
@@ -75,7 +75,10 @@ fn ticking_a_computer_lets_it_run_the_command_and_keeps_the_command_here() {
     // Unticking it is not asking for the command to be sent out.
     h.me.act(Action::AllowRemoteRuns(h.project, h.token, vec![]));
     let c = h.token();
-    assert!(kept_here(&c) && !allowed(&c, id(&h.sandbox)), "{c:?}");
+    assert!(
+        kept_here(&c) && !allowed(&h.me.project(), &c, id(&h.sandbox)),
+        "{c:?}"
+    );
     assert_eq!(
         h.said(),
         "`Token` no longer runs for other computers. It still stays on this computer."
@@ -115,8 +118,8 @@ fn its_own_users_edit_is_what_other_computers_run_next() {
     ));
     let c = h.token();
     assert_eq!(c.line, "gh auth token --hostname example.com");
-    assert!(allowed(&c, id(&h.sandbox)), "{c:?}");
-    assert!(!paused(&c));
+    assert!(allowed(&h.me.project(), &c, id(&h.sandbox)), "{c:?}");
+    assert!(!paused(&h.me.project(), &c));
 }
 
 #[test]
@@ -187,7 +190,7 @@ fn a_command_can_be_added_already_running_for_a_computer() {
     ));
     let p = h.me.project();
     let c = p.commands.iter().find(|c| c.label == "Status").unwrap();
-    assert!(allowed(c, id(&h.sandbox)));
+    assert!(allowed(&h.me.project(), c, id(&h.sandbox)));
     // Only paired computers: nothing could ask as another.
     assert_eq!(c.remote.as_ref().unwrap().computers, vec![id(&h.sandbox)]);
     let sandbox = name(&h.sandbox);

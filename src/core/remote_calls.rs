@@ -4,9 +4,9 @@
 
 use super::state::{CommandRun, RunStatus};
 use super::{Core, lock};
-use crate::model::{CommandId, InstanceId, ProjectId};
+use crate::model::{CommandId, InstanceId};
 use crate::net::{Connection, RunEvent};
-use crate::protocol::{Request, Response};
+use crate::protocol::{Request, Response, RunOf};
 use crate::run_files::Local;
 use anyhow::bail;
 use std::collections::HashMap;
@@ -31,10 +31,8 @@ pub(super) struct Calls {
 #[derive(Clone, Debug, PartialEq)]
 pub struct RemoteAsk {
     pub peer: InstanceId,
-    pub project: ProjectId,
-    pub command: CommandId,
     /// An input that takes files has "" here, and its files in `files`.
-    pub inputs: Vec<(String, String)>,
+    pub run: RunOf,
     /// Looked at, for the system that runs the command (`run_files::gather`).
     pub files: Vec<Local>,
 }
@@ -85,7 +83,7 @@ impl Core {
         tell: impl FnMut(RunEvent),
     ) -> anyhow::Result<Option<i32>> {
         let name = self.peer_name(ask.peer);
-        let run = conn.follow_run(ask.project, ask.command, &ask.inputs, &ask.files, tell);
+        let run = conn.follow_run(&ask.run, &ask.files, tell);
         tokio::select! {
             ended = run => ended,
             // Leaving the call hangs up, which stops the command there.
@@ -121,7 +119,7 @@ impl Core {
 
     /// Starts the run the user asked for and shows it as it goes.
     pub(super) fn run_remote(&self, ask: RemoteAsk) -> anyhow::Result<()> {
-        let key = (ask.peer, ask.command);
+        let key = (ask.peer, ask.run.command);
         let stop = CancellationToken::new();
         {
             let mut calls = lock(&self.remote_calls.by_user);
@@ -132,7 +130,7 @@ impl Core {
         }
         let (name, label) = (
             self.peer_name(ask.peer),
-            self.remote_label(ask.peer, ask.command),
+            self.remote_label(ask.peer, ask.run.command),
         );
         self.ui.update(|s| {
             s.remote_runs.insert(key, CommandRun::asked());

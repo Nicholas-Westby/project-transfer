@@ -16,14 +16,18 @@ const NOT_HERE: &str = "This version of Project Transfer can't tell what fits th
 
 /// What a box shows besides its value this frame.
 pub(super) struct Shown<'a> {
+    /// What it goes by, which starts with the caption over it.
+    pub(super) name: &'a str,
     /// Give it the keyboard.
     pub(super) focus: bool,
     pub(super) tried: bool,
+    /// What it holds is being typed in another box.
+    pub(super) typing: bool,
     pub(super) jump: &'a mut bool,
 }
 
 /// One input's box with what it takes under it, or what is wrong with
-/// what it holds.
+/// what it holds. Whether the keyboard is in it.
 pub(super) fn value_box(
     ui: &mut Ui,
     input: &Input,
@@ -31,36 +35,37 @@ pub(super) fn value_box(
     value: &mut String,
     judge: Judge,
     shown: Shown,
-) {
+) -> bool {
     ui.add_space(8.0);
     widgets::muted(ui, &input.label);
     // Named by its variable, not its place, so a notice appearing above
     // it doesn't take away the keyboard mid-sentence.
     let id = ("run input", &input.var);
     let (r, leaving_says) = if kind.builtin_kind() == Some(Kind::Boolean) {
-        (true_or_false(ui, &input.label, value), false)
+        (true_or_false(ui, shown.name, value), false)
     } else if kind.several_lines() {
         // A few lines high, for text such as release notes.
         let edit = TextEdit::multiline(value).id_salt(id).desired_rows(2);
         let r = widgets::field(ui, edit.desired_width(f32::INFINITY));
-        named(&r, &input.label, value);
+        named(&r, shown.name, value);
         (r, true)
     } else {
         let edit = TextEdit::singleline(value).id_salt(id);
         let r = widgets::field(ui, edit.desired_width(f32::INFINITY));
-        named(&r, &input.label, value);
+        named(&r, shown.name, value);
         (r, true)
     };
     if shown.focus {
         r.request_focus();
     }
+    let has_keyboard = r.has_focus();
     if *kind == InputType::builtin(TEXT) {
-        return;
+        return has_keyboard;
     }
     let pal = Palette::of(ui.ctx());
     let sent = as_sent(kind, value);
     // Not while it is being typed: half a date is not a mistake yet.
-    let left = leaving_says && !r.has_focus() && !sent.is_empty();
+    let left = leaving_says && !has_keyboard && !shown.typing && !sent.is_empty();
     let wrong = match judge.check(kind, sent) {
         Ok(()) => None,
         // No value would fit, so there is no waiting for one.
@@ -91,6 +96,7 @@ pub(super) fn value_box(
                 });
         }
     }
+    has_keyboard
 }
 
 pub(super) fn small(ui: &mut Ui, text: &str, color: egui::Color32) -> Response {
@@ -107,7 +113,7 @@ fn capitalized(s: &str) -> String {
 
 /// The two values a true-or-false input takes, to click rather than type.
 /// Neither is chosen at first: which one runs is for its user to say.
-fn true_or_false(ui: &mut Ui, label: &str, value: &mut String) -> Response {
+fn true_or_false(ui: &mut Ui, name: &str, value: &mut String) -> Response {
     super::arrows::row(ui, |ui| {
         let mut first = None;
         for (word, shown) in [("true", "True"), ("false", "False")] {
@@ -117,7 +123,7 @@ fn true_or_false(ui: &mut Ui, label: &str, value: &mut String) -> Response {
                 *value = word.to_string();
             }
             // Two inputs of this type would have two of each otherwise.
-            let name = format!("{label}: {word}");
+            let name = format!("{name}: {word}");
             r.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, chosen, &name));
             first.get_or_insert(r);
         }

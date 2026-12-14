@@ -1,11 +1,13 @@
 //! What this computer's user decides about a proposal, and what the sheet
 //! showed them, which is what accepting saves.
 
+use super::chains::placed_now;
+use super::shown_chain::{ShownChain, now as steps_now, shown_chain};
 use super::types::current;
-use super::{Change, Item, ProposalId, What, after, shown_hash};
+use super::{Change, Item, ProposalId, Received, What, after, shown_hash};
 use crate::command_text::CommandText;
 use crate::input_types::CustomType;
-use crate::model::{Command, InstanceId, Project};
+use crate::model::{Command, CommandId, InstanceId, Project};
 
 /// Accepts or rejects items of a waiting proposal, with the user's reply.
 #[derive(Clone, Debug, PartialEq)]
@@ -39,11 +41,16 @@ pub struct Shown {
     /// The names of the types this computer's user made that it gives an
     /// input and that are gone from their Settings since it came.
     pub gone: Vec<String>,
+    /// The steps, when it is a chain.
+    pub chain: Option<ShownChain>,
 }
 
 impl Shown {
     /// Why accepting it can't save what it shows, if it can't.
     pub fn unacceptable(&self) -> Option<String> {
+        if let Some(why) = self.chain.as_ref().and_then(|c| c.broken.clone()) {
+            return Some(why);
+        }
         let names: Vec<String> = self.gone.iter().map(|n| format!("`{n}`")).collect();
         let (types, are) = match names.len() {
             0 => return None,
@@ -57,18 +64,25 @@ impl Shown {
     }
 }
 
-/// What accepting `item` would save, as `projects` are now and with the
-/// types this computer's user made as `custom`, their Settings, has them:
-/// None for Pull files, which saves no text, and for a change to a command
-/// that is gone.
-pub fn shown(item: &Item, projects: &[Project], custom: &[CustomType]) -> Option<Shown> {
+/// What accepting the item of `r` at `at` would save, as `projects` are
+/// now and with the types this computer's user made as `custom`, their
+/// Settings, has them: None for Pull files, which saves no text, and for a
+/// change to a command that is gone.
+pub fn shown(
+    r: &Received,
+    at: usize,
+    projects: &[Project],
+    custom: &[CustomType],
+) -> Option<Shown> {
+    let item = r.items.get(at)?;
     let of = |before: Option<CommandText>, after: CommandText, gone: Vec<String>| Shown {
         hash: shown_hash(&after),
         before,
         after,
         gone,
+        chain: None,
     };
-    match &item.what {
+    let mut shown = match &item.what {
         What::New(n) => {
             let (types, gone) = current(&n.types, custom);
             Some(of(None, CommandText { types, ..n.text() }, gone))
@@ -84,47 +98,121 @@ pub fn shown(item: &Item, projects: &[Project], custom: &[CustomType]) -> Option
             let made = after(&before, &change);
             Some(of(Some(before), made, gone))
         }
+        What::NewChain(n) => {
+            let p = project(projects, item)?;
+            let text = CommandText::new(&n.label, "").described(&n.description);
+            let chain = shown_chain(r, p, &n.steps, (&[r.from], &[]), custom);
+            Some(Shown {
+                chain: Some(chain),
+                ..of(None, text, Vec::new())
+            })
+        }
+        What::ChangeChain(change) => {
+            let p = project(projects, item)?;
+            let c = command(projects, item, change.command)?;
+            let is = c.chain.as_ref()?;
+            let before = c.text();
+            let mut text = before.clone();
+            if let Some(label) = &change.label {
+                text.label.clone_from(label);
+            }
+            if let Some(description) = &change.description {
+                text.description.clone_from(description);
+            }
+            let steps = change.steps.clone().unwrap_or_else(|| placed_now(is));
+            let computers = c.remote.as_ref().map(|r| r.computers.as_slice());
+            let who = (computers.unwrap_or_default(), &is.commands()[..]);
+            let mut chain = shown_chain(r, p, &steps, who, custom);
+            chain.before = Some(steps_now(r, p, is));
+            Some(Shown {
+                chain: Some(chain),
+                ..of(Some(before), text, Vec::new())
+            })
+        }
         What::Delete { command: id, .. } => {
             let c = command(projects, item, *id)?;
-            // Bind consent to the exact target and everyone losing access,
-            // including a permission change between drawing and clicking.
             let mut s = of(None, c.text(), Vec::new());
-            let bytes = serde_json::to_vec(&(
-                "delete",
-                item.project,
-                id,
-                &s.hash,
-                &c.remote,
-                c.updated_at_ms,
-            ))
-            .ok()?;
-            s.hash = blake3::hash(&bytes).to_hex().to_string();
+            let p = project(projects, item)?;
+            s.chain = c
+                .chain
+                .as_ref()
+                .map(|is| shown_chain(r, p, &placed_now(is), (&[], &[]), custom));
             Some(s)
         }
         What::PushFiles => {
             // Write permission covers the folders shown on this computer.
             // Moving or adding one invalidates a decision still in flight.
-            let p = projects.iter().find(|p| p.id == item.project)?;
+            let p = project(projects, item)?;
             let bytes = serde_json::to_vec(&("push_files", p.id, &p.name, &p.folders)).ok()?;
             Some(Shown {
                 before: None,
                 after: CommandText::new(crate::remote_commands::PUSH_FILES_LABEL, ""),
                 hash: blake3::hash(&bytes).to_hex().to_string(),
                 gone: Vec::new(),
+                chain: None,
             })
         }
         What::PullFiles => None,
+    }?;
+    if let Some(p) = project(projects, item)
+        && !matches!(item.what, What::PushFiles)
+    {
+        let target = super::parts::changes(item).and_then(|id| command(projects, item, id));
+        let deletion = matches!(item.what, What::Delete { .. });
+        shown.hash = reviewed(p, target, deletion, &shown)?;
     }
+    Some(shown)
+}
+
+/// The same script can have a different effect in another folder or
+/// when another computer can run it through a chain. Recheck the facts
+/// shown beside it under the same lock as the edit.
+fn reviewed(p: &Project, target: Option<&Command>, deletion: bool, s: &Shown) -> Option<String> {
+    let folder = p
+        .folders
+        .iter()
+        .find(|f| f.id == p.primary)
+        .and_then(|f| f.local_path.as_deref())
+        .map(|path| path.as_os_str().as_encoded_bytes());
+    let project = (p.id, &p.name, p.primary, folder);
+    let affected = target.map(|c| {
+        let related = match deletion {
+            true => crate::chain::with_command(p, c.id),
+            false => crate::chain::run_by_others(p, c.id),
+        };
+        let chains: Vec<_> = related
+            .into_iter()
+            .map(|x| (x.id, &x.label, &x.remote))
+            .collect();
+        (c.id, &c.remote, deletion.then_some(c.updated_at_ms), chains)
+    });
+    let before = s.before.as_ref().map(shown_hash);
+    let steps = s.chain.as_ref().map(|c| (&c.before, &c.after, &c.lets));
+    let parts = (project, affected, deletion, before, &s.hash, steps);
+    let mut hash = blake3::Hasher::new();
+    serde_json::to_writer(&mut hash, &parts).ok()?;
+    Some(hash.finalize().to_hex().to_string())
+}
+
+fn project<'p>(projects: &'p [Project], item: &Item) -> Option<&'p Project> {
+    projects.iter().find(|p| p.id == item.project)
 }
 
 /// The live command `id` of the item's project.
-pub fn command<'p>(
+pub fn command<'p>(projects: &'p [Project], item: &Item, id: CommandId) -> Option<&'p Command> {
+    let p = project(projects, item)?;
+    p.commands.iter().find(|c| c.id == id && !c.deleted)
+}
+
+/// The same, if it runs here for the computer `from` now.
+pub fn offered<'p>(
     projects: &'p [Project],
     item: &Item,
-    id: crate::model::CommandId,
+    id: CommandId,
+    from: InstanceId,
 ) -> Option<&'p Command> {
-    let p = projects.iter().find(|p| p.id == item.project)?;
-    p.commands.iter().find(|c| c.id == id && !c.deleted)
+    let p = project(projects, item)?;
+    command(projects, item, id).filter(|c| crate::remote_commands::allowed(p, c, from))
 }
 
 #[cfg(test)]

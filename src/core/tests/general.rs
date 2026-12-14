@@ -100,6 +100,7 @@ fn output_keeps_only_the_newest_lines() {
         asked_by: None,
         waiting: false,
         sending: None,
+        at: None,
     };
     for i in 0..OUTPUT_CAP + 5 {
         run.push(OutputLine {

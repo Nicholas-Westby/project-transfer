@@ -3,7 +3,7 @@
 //! item has shown as it is, and where the keyboard goes after a decision.
 
 use crate::model::{InstanceId, Project};
-use crate::proposals::{Item, ProposalId, Received, Shown, What};
+use crate::proposals::{ProposalId, Received, Shown};
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -130,24 +130,15 @@ impl Seen {
 
 /// A hash of what an item shows that can change while it waits: the
 /// command as it is and would be, and where it runs and for whom.
-pub fn looks(item: &Item, shown: Option<&Shown>, project: Option<&Project>) -> u64 {
+pub fn looks(shown: Option<&Shown>, project: Option<&Project>) -> u64 {
     let mut h = DefaultHasher::new();
     if let Some(s) = shown {
         s.hash.hash(&mut h);
-        if let Some(b) = &s.before {
-            (&b.label, &b.line, &b.description).hash(&mut h);
-        }
     }
     if let Some(p) = project {
         p.name.hash(&mut h);
         p.primary.hash(&mut h);
         p.folders.iter().for_each(|f| f.local_path.hash(&mut h));
-        if let What::Change(c) = &item.what {
-            let now = p.commands.iter().find(|x| x.id == c.command);
-            now.and_then(|x| x.remote.as_ref())
-                .map(|r| r.computers.clone())
-                .hash(&mut h);
-        }
     }
     h.finish()
 }

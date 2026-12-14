@@ -16,9 +16,9 @@ use tokio_util::sync::CancellationToken;
 #[derive(Clone, Default)]
 pub(super) struct Runs {
     live: Arc<Mutex<HashMap<CommandId, Live>>>,
-    /// Runs here whose files are still being copied in, each with what
-    /// stops it: none of them has started yet.
-    copying: Arc<Mutex<HashMap<CommandId, Arc<CancellationToken>>>>,
+    /// Runs here with no process of their own: those whose files are still
+    /// being copied in, and the chains, whose steps run one at a time.
+    reserved: Arc<Mutex<HashMap<CommandId, Reserved>>>,
     /// Held from finding a command free to listing its run, so that two
     /// requests for it never both start it.
     pub(super) starting: Arc<tokio::sync::Mutex<()>>,
@@ -34,7 +34,14 @@ struct Live {
     _files: Option<RunFolder>,
 }
 
+#[derive(Clone)]
+struct Reserved {
+    stop: Arc<CancellationToken>,
+    asker: Option<Asker>,
+}
+
 /// The paired computer a run is for.
+#[derive(Clone)]
 pub(super) struct Asker {
     pub(super) id: InstanceId,
     /// Cancelled when this computer stops the run, so that handing its
@@ -44,16 +51,20 @@ pub(super) struct Asker {
 
 impl Runs {
     pub(super) fn running(&self, cmd: CommandId) -> bool {
-        lock(&self.live).contains_key(&cmd) || lock(&self.copying).contains_key(&cmd)
+        lock(&self.live).contains_key(&cmd) || lock(&self.reserved).contains_key(&cmd)
     }
 
-    /// A run here starts copying its files in. It counts as running until
-    /// what this gives back is dropped or the run starts, and Stop cancels
-    /// its `stop`.
-    pub(super) fn copying(&self, cmd: CommandId) -> Copying {
+    /// A run here starts copying its files in, or a chain starts, for
+    /// `asker` unless it is for this computer's user. It counts as running
+    /// until what this gives back is dropped, and Stop cancels its `stop`.
+    pub(super) fn reserve(&self, cmd: CommandId, asker: Option<Asker>) -> Reservation {
         let stop = Arc::new(CancellationToken::new());
-        lock(&self.copying).insert(cmd, stop.clone());
-        Copying {
+        let reserved = Reserved {
+            stop: stop.clone(),
+            asker,
+        };
+        lock(&self.reserved).insert(cmd, reserved);
+        Reservation {
             runs: self.clone(),
             cmd,
             stop,
@@ -61,13 +72,13 @@ impl Runs {
     }
 
     /// A run whose files were copied in starts. Stop finds it in `live`
-    /// before it leaves `copying`, and a Stop that came meanwhile stops it.
+    /// before it leaves `reserved`, and a Stop that came meanwhile stops it.
     pub(super) fn add_copied(
         &self,
         cmd: CommandId,
         run: Running,
         files: RunFolder,
-        copying: Copying,
+        copying: Reservation,
     ) -> Arc<Running> {
         let run = self.add(cmd, run, None, Some(files));
         if copying.stop.is_cancelled() {
@@ -104,8 +115,8 @@ impl Runs {
         if let Some(l) = lock(&self.live).get(&cmd) {
             l.stop();
         }
-        if let Some(copying) = lock(&self.copying).get(&cmd) {
-            copying.cancel();
+        if let Some(r) = lock(&self.reserved).get(&cmd) {
+            r.stop();
         }
     }
 
@@ -114,43 +125,57 @@ impl Runs {
         for l in all {
             l.stop();
         }
-        for copying in lock(&self.copying).values() {
-            copying.cancel();
+        for r in lock(&self.reserved).values() {
+            r.stop();
         }
     }
 
     /// The commands running for other computers, each with who asked.
     pub(super) fn asked(&self) -> Vec<(CommandId, InstanceId)> {
+        let asker = |a: &Option<Asker>| a.as_ref().map(|a| a.id);
         let live = lock(&self.live);
-        let asked = live
-            .iter()
-            .filter_map(|(cmd, l)| Some((*cmd, l.asker.as_ref()?.id)));
-        asked.collect()
+        let live = live.iter().map(|(cmd, l)| (*cmd, asker(&l.asker)));
+        let mut asked: Vec<_> = live.collect();
+        let reserved = lock(&self.reserved);
+        asked.extend(reserved.iter().map(|(cmd, r)| (*cmd, asker(&r.asker))));
+        asked
+            .into_iter()
+            .filter_map(|(cmd, who)| Some((cmd, who?)))
+            .collect()
     }
 }
 
-/// A run here while its files are copied in.
-pub(super) struct Copying {
+/// A run here with no process of its own, for as long as this is kept.
+pub(super) struct Reservation {
     runs: Runs,
     cmd: CommandId,
     pub(super) stop: Arc<CancellationToken>,
 }
 
-impl Drop for Copying {
+impl Drop for Reservation {
     fn drop(&mut self) {
         // Its own entry only: another run of the command may have begun
         // copying since this one started.
         {
-            let mut copying = lock(&self.runs.copying);
-            if copying
+            let mut reserved = lock(&self.runs.reserved);
+            if reserved
                 .get(&self.cmd)
-                .is_some_and(|s| Arc::ptr_eq(s, &self.stop))
+                .is_some_and(|r| Arc::ptr_eq(&r.stop, &self.stop))
             {
-                copying.remove(&self.cmd);
+                reserved.remove(&self.cmd);
             }
         }
         // A run that waits its turn looks again.
         self.runs.ended.notify_waiters();
+    }
+}
+
+impl Reserved {
+    fn stop(&self) {
+        if let Some(asker) = &self.asker {
+            asker.stopped_here.cancel();
+        }
+        self.stop.cancel();
     }
 }
 
@@ -199,6 +224,7 @@ impl Core {
                         });
                         continue;
                     }
+                    CommandOutput::At(_) => continue,
                     CommandOutput::Exited(code) => RunStatus::Exited(code),
                     CommandOutput::Failed(e) => RunStatus::Failed(e),
                 };

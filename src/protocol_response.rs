@@ -80,6 +80,11 @@ pub enum Response {
         text: String,
         open: bool,
     },
+    /// What a chain run by `RunRemote` is at now, for as long as that
+    /// lasts: the step it runs, and which time that is.
+    RemoteAt {
+        at: String,
+    },
     /// That command ended. None when something stopped it.
     RemoteExit {
         code: Option<i32>,

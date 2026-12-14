@@ -47,6 +47,18 @@ pub fn same(a: &str, b: &str) -> bool {
     !a.is_empty() && a.to_lowercase() == b.to_lowercase()
 }
 
+/// Whether `given` names the thing called `name` with id `id`: by the id,
+/// or by the name as it reads, whatever its case. What reads as an id is
+/// taken as one and nothing else, so a command another computer names
+/// after this one's id never answers to it.
+pub fn names(given: &str, name: &str, id: Uuid) -> bool {
+    let given = given.trim();
+    match Uuid::parse_str(given) {
+        Ok(asked) => asked == id,
+        Err(_) => same(given, name),
+    }
+}
+
 /// `raw` made plain, or when nothing of it shows, what it names and the
 /// start of its id, which keeps two such apart.
 fn or_unnamed(raw: &str, what: &str, id: Uuid) -> String {

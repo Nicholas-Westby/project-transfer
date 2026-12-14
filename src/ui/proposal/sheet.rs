@@ -123,6 +123,7 @@ impl App {
                     ui.separator();
                     let asked = Asked {
                         s,
+                        of: p,
                         id: p.id,
                         from: p.from,
                         from_name: &p.from_name,
@@ -145,12 +146,9 @@ impl App {
                     seen.focus = None;
                     reply_field(ui, &p.from_name, &mut reply);
                     ui.add_space(12.0);
-                    let deleting = p.items.iter().any(|i| {
-                        i.state.waiting() && matches!(i.what, crate::proposals::What::Delete { .. })
-                    });
-                    let push = p.items.iter().any(|i| {
-                        i.state.waiting() && matches!(i.what, crate::proposals::What::PushFiles)
-                    });
+                    let waits = p.items.iter().filter(|i| i.state.waiting());
+                    let deleting = waits.clone().find_map(|i| item::deletes(s, i));
+                    let push = { waits }.any(|i| i.what == crate::proposals::What::PushFiles);
                     (picked, accept_all(ui, &stops, deleting, push))
                 });
                 ui.add_space(12.0);
@@ -211,21 +209,27 @@ fn in_front(ui: &Ui) -> bool {
 /// After every item and the reply, so that the pointer and the keyboard
 /// pass every item on the way to it: Accept, for the one item that waits,
 /// or Accept all. Whether it was pressed.
-fn accept_all(ui: &mut Ui, stops: &[Option<Stop>], deleting: bool, push: bool) -> bool {
+/// `deleting` is what it says when that one item deletes something.
+fn accept_all(
+    ui: &mut Ui,
+    stops: &[Option<Stop>],
+    deleting: Option<&'static str>,
+    push: bool,
+) -> bool {
     let cannot = stops.iter().flatten().find_map(|s| match s {
         Stop::Cannot(why) => Some(why.clone()),
-        Stop::Settling => None,
+        Stop::Settling | Stop::Later(_) => None,
     });
     let settling = stops.contains(&Some(Stop::Settling));
     let (words, cannot) = match stops.len() {
         1 if push => ("Allow Push files", cannot),
-        1 => (if deleting { "Delete command" } else { "Accept" }, cannot),
+        1 => (deleting.unwrap_or("Accept"), cannot),
         _ => (
-            if deleting && push {
+            if deleting.is_some() && push {
                 "Accept all including deletions and Push files"
             } else if push {
                 "Accept all including Push files"
-            } else if deleting {
+            } else if deleting.is_some() {
                 "Accept all including deletions"
             } else {
                 "Accept all"
@@ -272,10 +276,10 @@ fn everything(p: &Received, s: &UiState, accept: bool) -> Vec<(usize, Decision)>
         .iter()
         .enumerate()
         .filter(|(_, i)| i.state.waiting());
-    let decide = |(at, item)| {
+    let decide = |(at, _)| {
         let d = match accept {
             true => {
-                let shown = shown(item, &s.projects, &s.me.input_types);
+                let shown = shown(p, at, &s.projects, &s.me.input_types);
                 Decision::Accept {
                     shown: shown.map(|s| s.hash).unwrap_or_default(),
                 }

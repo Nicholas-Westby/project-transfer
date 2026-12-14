@@ -142,7 +142,7 @@ fn typed(
     Ok(all)
 }
 
-/// The command a change is to: one `here.from` may run, with text.
+/// The command or the chain a change is to: one `here.from` may run.
 pub(super) fn ran_for<'p>(
     p: &'p Project,
     id: CommandId,
@@ -150,7 +150,7 @@ pub(super) fn ran_for<'p>(
 ) -> Result<&'p Command, String> {
     let found = p.commands.iter().find(|c| c.id == id && !c.deleted);
     let runs = found.filter(|c| {
-        remote_commands::allowed(c, here.from) && remote_commands::builtin(c).is_none()
+        remote_commands::allowed(p, c, here.from) && remote_commands::builtin(c).is_none()
     });
     runs.ok_or_else(|| {
         format!(
@@ -166,7 +166,7 @@ pub(super) fn ran_for<'p>(
 /// name, and a person tells commands apart by theirs, so no two of one
 /// project may read alike. Nor may one read like Pull files, which the app
 /// has built in.
-fn free_name(
+pub(super) fn free_name(
     p: &Project,
     label: &str,
     itself: Option<&Command>,
@@ -191,7 +191,8 @@ fn free_name(
         .find_map(|e| named(e).filter(|n| alike(n, label)));
     if let Some(c) = taken {
         // Only a command that runs for it is the other computer's to change.
-        let its = remote_commands::allowed(c, here.from) && remote_commands::builtin(c).is_none();
+        let its =
+            remote_commands::allowed(p, c, here.from) && remote_commands::builtin(c).is_none();
         let or = if its {
             ", or propose a change to that command"
         } else {
@@ -220,7 +221,9 @@ fn free_name(
 fn named(item: &Item) -> Option<&str> {
     match &item.what {
         What::New(n) => Some(&n.label),
+        What::NewChain(n) => Some(&n.label),
         What::Change(c) => c.label.as_deref(),
+        What::ChangeChain(c) => c.label.as_deref(),
         What::PullFiles | What::PushFiles | What::Delete { .. } => None,
     }
 }
@@ -228,6 +231,7 @@ fn named(item: &Item) -> Option<&str> {
 pub(super) fn changes(item: &Item) -> Option<CommandId> {
     match &item.what {
         What::Change(c) => Some(c.command),
+        What::ChangeChain(c) => Some(c.command),
         What::Delete { command, .. } => Some(*command),
         _ => None,
     }

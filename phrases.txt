@@ -61,6 +61,7 @@ addMethod
 AddSharedCommand
 AlertDescription
 AlertReceived
+AllowedText
 AllowRemoteRuns
 AllPassed
 AlreadyExists
@@ -136,6 +137,10 @@ CFBundleVersion
 CFString
 CFStringCreateMutableCopy
 CFStringNormalize
+ChainChange
+ChainEdit
+ChainRun
+ChangeChain
 ChangeTag
 CheckBox
 CheckChanges
@@ -425,6 +430,7 @@ nCD
 nCD-
 NetEvent
 NetworkManagement
+NewChain
 NewCommand
 NewProject
 nFolder
@@ -597,6 +603,7 @@ RefCell
 RefCnt
 ReFS
 RemoteAsk
+RemoteAt
 RemoteCommand
 RemoteCommands
 RemoteExit
@@ -632,6 +639,7 @@ RunEvent
 RunFiles
 RunFilesRequest
 RunFolder
+RunOf
 RunRemote
 RunStatus
 rustupInit
@@ -660,6 +668,8 @@ SendEverything
 SentFile
 SentItem
 SentOut
+SentRepeat
+SentStep
 SeqCst
 SerializeStruct
 ServerCertVerified
@@ -706,6 +716,7 @@ SharedCommand
 SharedCommandId
 SharedEdit
 SheetResponse
+ShownChain
 SignatureAlgorithm
 SignatureScheme
 SignedHandshakeWithUnadvertisedSigScheme
@@ -722,6 +733,8 @@ StartupNotify
 StartupWMClass
 StateHandle
 StdRng
+StepInput
+StepValues
 StopCommand
 StopRemote
 StoreOp
@@ -840,6 +853,7 @@ WorkingDirectory
 WorldPeeps
 WouldBlock
 WriteI
+WriteLine
 WritesTo
 WScript
 x0B

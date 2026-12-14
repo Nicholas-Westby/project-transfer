@@ -42,6 +42,7 @@ fn report() -> Offered {
             ],
             os: Os::Linux,
             builtin: None,
+            chain: None,
         },
     }
 }

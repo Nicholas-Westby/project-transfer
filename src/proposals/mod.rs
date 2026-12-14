@@ -12,6 +12,7 @@
 
 mod after;
 mod book;
+mod chains;
 mod chars;
 mod check;
 mod decide;
@@ -21,6 +22,7 @@ mod limits;
 mod parts;
 mod quiet;
 mod sent;
+mod shown_chain;
 pub(crate) mod text;
 mod types;
 mod wire;
@@ -28,13 +30,15 @@ mod words;
 
 pub use after::{Mark, after, line_marks, shown_hash};
 pub use book::{Book, FILE};
+pub use chains::{ChainChange, NewChain, Runs};
 pub use chars::{MAX_MARKS, alike, hides};
 pub(crate) use chars::{shows_nothing, stacked};
 pub use check::{Here, count, take_in, words as item_words};
-pub use decide::{Decide, Decision, Shown, command, shown};
+pub use decide::{Decide, Decision, Shown, command, offered, shown};
 pub use limits::{Later, room};
 pub use quiet::Quiet;
 pub use sent::{Kind, Sent, SentItem};
+pub use shown_chain::{Lets, ShownChain, placed};
 pub use text::{
     MAX_LABEL_CHARS, MAX_NOTE_CHARS, MAX_REPLY_CHARS, MAX_TEXT_BYTES, tidy, tidy_reply,
 };
@@ -135,6 +139,8 @@ pub struct Change {
 pub enum What {
     New(NewCommand),
     Change(Change),
+    NewChain(NewChain),
+    ChangeChain(ChainChange),
     Delete {
         command: CommandId,
         label: String,
@@ -163,6 +169,8 @@ impl Item {
         match self.what {
             What::New(_) => Kind::New,
             What::Change(_) => Kind::Change,
+            What::NewChain(_) => Kind::NewChain,
+            What::ChangeChain(_) => Kind::ChangeChain,
             What::Delete { .. } => Kind::Delete,
             What::PullFiles => Kind::PullFiles,
             What::PushFiles => Kind::PushFiles,
@@ -209,19 +217,23 @@ impl Received {
             name: match &i.what {
                 // The name a command has now is that computer's to know
                 // only while the command runs for it.
-                What::Change(c) => match command(projects, i, c.command) {
-                    Some(cmd) if crate::remote_commands::allowed(cmd, self.from) => {
-                        cmd.label.clone()
+                What::Change(Change { command: id, .. })
+                | What::ChangeChain(ChainChange { command: id, .. }) => {
+                    match offered(projects, i, *id, self.from) {
+                        Some(cmd) => cmd.label.clone(),
+                        None if command(projects, i, *id).is_some() => {
+                            "A command that no longer runs for this computer".into()
+                        }
+                        None => "A command that is gone".into(),
                     }
-                    Some(_) => "A command that no longer runs for this computer".into(),
-                    None => "A command that is gone".into(),
-                },
+                }
                 What::Delete { label, .. } => label.clone(),
                 _ => command_name(i, projects),
             },
             command: match (&i.what, i.state) {
                 (_, State::Accepted { command }) => Some(command),
                 (What::Change(c), _) => Some(c.command),
+                (What::ChangeChain(c), _) => Some(c.command),
                 (What::Delete { command, .. }, _) => Some(*command),
                 _ => None,
             },
@@ -254,6 +266,11 @@ impl Received {
                     (c.line, c.description) = (None, None);
                     c.types.clear();
                 }
+                What::NewChain(n) => {
+                    n.description.clear();
+                    n.steps = Default::default();
+                }
+                What::ChangeChain(c) => (c.description, c.steps) = (None, None),
                 What::PullFiles | What::PushFiles | What::Delete { .. } => {}
             }
         }

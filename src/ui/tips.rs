@@ -83,6 +83,13 @@ pub fn badge(ui: &mut Ui, text: &str, about: impl Into<String>) -> Response {
     r
 }
 
+/// `badge` on the row of `row`, named after it, as other rows have one
+/// with the same words.
+pub fn row_badge(ui: &mut Ui, text: &str, row: &str, about: impl Into<String>) -> Response {
+    let r = badge(ui, text, about);
+    super::said::named(r, &format!("{text}, {row}"))
+}
+
 /// `tip` and `off` as methods, to read in a chain as egui's own did.
 pub trait Tips {
     fn tip(self, text: impl Into<WidgetText>) -> Response;

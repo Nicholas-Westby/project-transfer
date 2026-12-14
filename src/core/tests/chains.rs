@@ -1,9 +1,15 @@
-use super::*;
-use crate::chain::{Args, Chain, Group, Step, When};
-use crate::command_text::CommandText;
-use crate::model::{Command, Project};
+//! Chains on the computer they are saved on, for its user. What paired
+//! computers may run of them is in `chains_shared`. The commands print what
+//! they do, in words that the shell of every system takes.
 
-fn setup(lines: &[&str]) -> (Fixture, Project) {
+use super::*;
+use crate::chain::testing::{chain, fails_when, group, step};
+use crate::chain::{Args, Chain, Until, When};
+use crate::command_text::CommandText;
+use crate::core::ChainEdit;
+use crate::model::{Command, CommandId, Project};
+
+pub(super) fn setup(lines: &[&str]) -> (Fixture, Project) {
     let f = Fixture::new();
     let p = f.create("Garden", "app");
     for (i, line) in lines.iter().enumerate() {
@@ -16,39 +22,32 @@ fn setup(lines: &[&str]) -> (Fixture, Project) {
     (f, p)
 }
 
-fn group(p: &Project, when: When, steps: &[(usize, When)]) -> Group {
-    Group {
-        name: "Stage".into(),
-        when,
-        steps: steps
-            .iter()
-            .map(|(i, w)| Step {
-                command: p.commands[*i].id,
-                when: *w,
-            })
-            .collect(),
+pub(super) fn edit_of(p: &Project, id: Option<CommandId>, steps: Chain) -> ChainEdit {
+    ChainEdit {
+        project: p.id,
+        id,
+        name: "Test chain".into(),
+        description: String::new(),
+        seen: steps.texts(p),
+        steps,
+        computers: Vec::new(),
     }
 }
 
-fn save(f: &Fixture, p: &Project, groups: Vec<Group>) -> Command {
-    f.act(Action::SaveChain(
-        p.id,
-        None,
-        "Test chain".into(),
-        Chain { groups },
-    ));
+pub(super) fn save(f: &Fixture, p: &Project, steps: Chain) -> Command {
+    f.act(Action::SaveChain(edit_of(p, None, steps).into()));
     let saved = f.store().load_projects().unwrap();
     let c = saved[0].commands.last().unwrap().clone();
-    assert!(c.chain.is_some());
+    assert!(c.chain.is_some(), "{}", f.last_activity().text);
     c
 }
 
-fn run(p: &Project, c: &Command, args: Vec<Args>) -> Action {
+pub(super) fn run(p: &Project, c: &Command, args: Vec<Args>) -> Action {
     let hash = c.chain.as_ref().unwrap().review(p).unwrap();
     Action::RunChain(p.id, c.id, hash, args)
 }
 
-fn done(f: &Fixture, id: crate::model::CommandId) -> RunStatus {
+pub(super) fn done(f: &Fixture, id: CommandId) -> RunStatus {
     wait_until(&f.core, "chain to finish", |s| {
         s.command_runs
             .get(&id)
@@ -57,68 +56,170 @@ fn done(f: &Fixture, id: crate::model::CommandId) -> RunStatus {
     f.core.state().command_runs[&id].status.clone()
 }
 
-#[cfg(unix)]
+fn printed(f: &Fixture, id: CommandId) -> Vec<String> {
+    let s = f.core.state();
+    let lines = s.command_runs[&id].lines.iter();
+    lines.map(|l| l.text.clone()).collect()
+}
+
+/// What the commands of the chain `id` printed, without its own lines.
+pub(super) fn did(f: &Fixture, id: CommandId) -> String {
+    let lines = printed(f, id);
+    let marked = lines.iter().filter_map(|l| l.strip_prefix("> "));
+    marked.collect::<Vec<_>>().join(" ")
+}
+
 #[test]
-fn conditions_follow_executed_steps_and_every_group_remembers_failures() {
+fn conditions_follow_what_ran_and_every_group_remembers_failures() {
     use When::*;
     let (f, p) = setup(&[
-        "echo a >> trace",
-        "echo b >> trace; exit 3",
-        "echo wrong >> trace",
-        "echo $INPUT_NOTE >> trace",
-        "echo finish >> trace",
+        "echo '> a'",
+        "echo '> b'; exit 3",
+        "echo '> wrong'",
+        "echo \"> $INPUT_NOTE\"",
+        "echo '> finish'",
     ]);
-    let c = save(
-        &f,
-        &p,
-        vec![
-            group(
-                &p,
-                Always,
-                &[
-                    (0, Always),
-                    (1, Success),
-                    (2, Success),
-                    (3, Failure),
-                    (4, Always),
-                ],
-            ),
-            group(&p, Success, &[(2, Always)]),
-            group(&p, Failure, &[(3, Always)]),
-        ],
-    );
+    let id = |n: usize| p.commands[n].id;
+    let steps = chain([
+        group(
+            "Stage",
+            [
+                step(id(0)),
+                step(id(1)).on(Success),
+                step(id(2)).on(Success),
+                step(id(3)).on(Failure),
+                step(id(4)).on(Always),
+            ],
+        ),
+        group("", [step(id(2))]).on(Success),
+        group("", [step(id(3))]).on(Failure),
+    ]);
+    let c = save(&f, &p, steps);
     let mut args = vec![Args::default(); 7];
     for (at, note) in [(3, "handled"), (6, "recovered")] {
         args[at].values = vec![("INPUT_NOTE".into(), note.into())];
     }
     f.act(run(&p, &c, args));
+    // It ends as the first step that failed did.
     assert_eq!(done(&f, c.id), RunStatus::Exited(Some(3)));
+    assert_eq!(did(&f, c.id), "a b handled finish recovered");
+    let lines = printed(&f, c.id);
+    for said in [
+        "Group 1, Stage",
+        "1.1 Task 0",
+        "Task 0 passed.",
+        "Task 1 failed with exit code 3.",
+        "Skipped 1.3 Task 2: it runs only if the last step passed.",
+        "Skipped group 2: it runs only if the last group passed.",
+    ] {
+        assert!(lines.iter().any(|l| l == said), "{said}: {lines:#?}");
+    }
+}
+
+/// A group holds steps and groups, and counts as one step where it stands.
+#[test]
+fn a_group_inside_a_group_passes_or_fails_as_one_step() {
+    let (f, p) = setup(&["echo '> a'", "exit 2", "echo '> fixed'", "echo '> wrong'"]);
+    let id = |n: usize| p.commands[n].id;
+    let steps = chain([
+        group(
+            "Outer",
+            [
+                step(id(0)),
+                group("Inner", [step(id(1)), step(id(3))]),
+                step(id(2)).on(When::Failure),
+                step(id(3)),
+            ],
+        ),
+        step(id(3)),
+        step(id(0)).on(When::Always),
+    ]);
+    let c = save(&f, &p, steps);
+    f.act(run(&p, &c, vec![Args::default(); 7]));
+    assert_eq!(done(&f, c.id), RunStatus::Exited(Some(2)));
+    assert_eq!(did(&f, c.id), "a fixed a");
+}
+
+/// Fix, then check again: what the last time did counts, and each time
+/// starts afresh.
+#[test]
+fn a_group_repeats_until_it_passes_and_then_counts_as_passed() {
+    let (f, p) = setup(&[
+        &format!("echo '> check'; {}", fails_when("-lt", 3)),
+        "echo '> fix'",
+        "echo '> ship'",
+    ]);
+    let id = |n: usize| p.commands[n].id;
+    let retry = group("Until green", [step(id(0)), step(id(1)).on(When::Failure)]);
+    let c = save(&f, &p, chain([retry.times(Until::Passes, 5), step(id(2))]));
+    f.act(run(&p, &c, vec![Args::default(); 3]));
+    assert_eq!(done(&f, c.id), RunStatus::Exited(Some(0)));
+    assert_eq!(did(&f, c.id), "check fix check fix check ship");
+    let lines = printed(&f, c.id);
+    let tries: Vec<&String> = lines.iter().filter(|l| l.contains(" · try ")).collect();
     assert_eq!(
-        std::fs::read_to_string(f.folder("app").join("trace")).unwrap(),
-        "a\nb\nhandled\nfinish\nrecovered\n"
-    );
-    let s = f.core.state();
-    assert!(
-        s.command_runs[&c.id]
-            .lines
-            .iter()
-            .any(|l| l.text.contains("Skipped group 2"))
+        tries,
+        [
+            "Group 1, Until green · try 1 of at most 5",
+            "Group 1, Until green · try 2 of at most 5",
+            "Group 1, Until green · try 3 of at most 5",
+        ]
     );
 }
 
-#[cfg(unix)]
+#[test]
+fn a_step_that_never_passes_stops_at_its_limit_and_has_failed() {
+    let (f, p) = setup(&["echo '> try'; exit 4", "echo '> wrong'"]);
+    let id = |n: usize| p.commands[n].id;
+    let steps = chain([step(id(0)).times(Until::Passes, 3), step(id(1))]);
+    let c = save(&f, &p, steps);
+    f.act(run(&p, &c, vec![Args::default(); 2]));
+    assert_eq!(done(&f, c.id), RunStatus::Exited(Some(4)));
+    assert_eq!(did(&f, c.id), "try try try");
+    let lines = printed(&f, c.id);
+    assert!(
+        lines
+            .iter()
+            .any(|l| l == "1 Task 0 didn't pass in 3 tries."),
+        "{lines:#?}"
+    );
+}
+
+/// Each of a set number of times runs, whatever the one before did, and a
+/// failure in any is one of the step.
+#[test]
+fn a_step_that_runs_a_number_of_times_runs_them_all() {
+    let (f, p) = setup(&[
+        &format!("echo '> run'; {}", fails_when("-eq", 2)),
+        "echo '> report'",
+    ]);
+    let id = |n: usize| p.commands[n].id;
+    let steps = chain([
+        step(id(0)).times(Until::Count, 3),
+        step(id(1)).on(When::Failure),
+    ]);
+    let c = save(&f, &p, steps);
+    f.act(run(&p, &c, vec![Args::default(); 2]));
+    assert_eq!(done(&f, c.id), RunStatus::Exited(Some(1)));
+    assert_eq!(did(&f, c.id), "run run run report");
+}
+
+/// Until it fails, such as to find a test that fails now and then.
+#[test]
+fn a_step_that_runs_until_it_fails_has_then_failed() {
+    let (f, p) = setup(&[&format!("echo '> run'; {}", fails_when("-ge", 3))]);
+    let steps = chain([step(p.commands[0].id).times(Until::Fails, 10)]);
+    let c = save(&f, &p, steps);
+    f.act(run(&p, &c, vec![Args::default()]));
+    assert_eq!(done(&f, c.id), RunStatus::Exited(Some(1)));
+    assert_eq!(did(&f, c.id), "run run run");
+}
+
 #[test]
 fn stopping_a_chain_stops_the_active_step_and_skips_even_always() {
-    let (f, p) = setup(&["echo ready; sleep 30", "touch wrong"]);
-    let c = save(
-        &f,
-        &p,
-        vec![group(
-            &p,
-            When::Always,
-            &[(0, When::Always), (1, When::Always)],
-        )],
-    );
+    let (f, p) = setup(&["echo ready; sleep 30", "echo '> wrong'"]);
+    let id = |n: usize| p.commands[n].id;
+    let c = save(&f, &p, chain([step(id(0)), step(id(1)).on(When::Always)]));
     f.act(run(&p, &c, vec![Args::default(); 2]));
     wait_until(&f.core, "first step", |s| {
         s.command_runs[&c.id]
@@ -126,139 +227,28 @@ fn stopping_a_chain_stops_the_active_step_and_skips_even_always() {
             .iter()
             .any(|l| l.text == "ready")
     });
+    let at = f.core.state().command_runs[&c.id].at.clone();
+    assert_eq!(at.as_deref(), Some("Running 1 Task 0"));
     f.act(Action::StopCommand(c.id));
     assert_eq!(done(&f, c.id), RunStatus::Exited(None));
-    assert!(!f.folder("app").join("wrong").exists());
+    assert_eq!(f.core.state().command_runs[&c.id].at, None);
+    assert_eq!(did(&f, c.id), "");
 }
 
+/// Stop works while nothing runs either: here between two tries that are
+/// an hour apart.
 #[test]
-fn an_edited_or_missing_step_cannot_run_an_old_review() {
-    let (f, p) = setup(&["echo old"]);
-    let c = save(&f, &p, vec![group(&p, When::Always, &[(0, When::Always)])]);
-    let before = run(&p, &c, vec![Args::default()]);
-    let child = p.commands[0].id;
-    f.act(Action::EditCommand(
-        p.id,
-        child,
-        CommandText::new("updated", "echo changed"),
-    ));
-    f.act(before);
-    assert!(f.last_activity().text.contains("changed"));
-    assert!(!f.core.state().command_runs.contains_key(&c.id));
-    f.act(Action::DeleteCommand(p.id, child));
-    assert!(c.chain.unwrap().check(&f.project()).is_err());
-}
-
-#[test]
-fn chains_stay_local_and_cannot_contain_chains_or_builtins() {
-    let (f, p) = setup(&["echo hello"]);
-    let c = save(&f, &p, vec![group(&p, When::Always, &[(0, When::Always)])]);
-    let mut p = f.project();
-    let wire = crate::remote_commands::as_sent(&c);
-    assert!(wire.deleted && wire.chain.is_none() && wire.label.is_empty());
-    assert!(crate::remote_commands::from_peer(&c).chain.is_none());
-    p.commands.push(crate::remote_commands::push_files(&[], 1));
-    for i in [1, 2] {
-        let chain = Chain {
-            groups: vec![group(&p, When::Always, &[(i, When::Always)])],
-        };
-        assert!(chain.check(&p).is_err());
-    }
-    f.act(Action::SaveChain(
-        p.id,
-        Some(c.id),
-        "Renamed".into(),
-        c.chain.unwrap(),
-    ));
-    assert_eq!(f.project().commands[1].label, "Renamed");
-    f.act(Action::DeleteCommand(p.id, c.id));
-    assert!(!f.project().commands[0].deleted);
-}
-
-#[cfg(unix)]
-#[test]
-fn a_failed_start_allows_recovery_without_erasing_earlier_failures() {
-    use When::*;
-    let (f, p) = setup(&[
-        "echo $INPUT_MISSING > wrong",
-        "echo notified >> trace",
-        "echo recovered >> trace",
-        "echo wrong >> trace",
-        "echo cleanup >> trace",
-    ]);
-    let c = save(
-        &f,
-        &p,
-        vec![
-            group(
-                &p,
-                Always,
-                &[
-                    (0, Always),
-                    (1, Failure),
-                    (2, Success),
-                    (3, AllPassed),
-                    (4, AnyFailed),
-                ],
-            ),
-            group(&p, Failure, &[(2, Always)]),
-            group(&p, AllPassed, &[(3, Always)]),
-            group(&p, AnyFailed, &[(4, Always)]),
-        ],
-    );
-    f.act(run(&p, &c, vec![Args::default(); 8]));
-    assert!(matches!(done(&f, c.id), RunStatus::Failed(_)));
-    assert_eq!(
-        std::fs::read_to_string(f.folder("app").join("trace")).unwrap(),
-        "notified\nrecovered\ncleanup\nrecovered\ncleanup\n"
-    );
-    assert!(!f.folder("app").join("wrong").exists());
-}
-
-#[test]
-fn repeated_steps_keep_file_inputs_and_output_separate() {
-    use crate::input_types::{InputType, TypedInput};
-    let f = Fixture::new();
-    let p = f.create("Garden", "app");
-    let line = if cfg!(windows) {
-        r#"Get-Content -LiteralPath "$INPUT_DOC""#
-    } else {
-        r#"cat "$INPUT_DOC""#
-    };
-    let text = CommandText::new("Print", line).typed(vec![TypedInput {
-        var: "INPUT_DOC".into(),
-        kind: InputType::builtin("file"),
-    }]);
-    f.act(Action::AddCommand(p.id, text));
-    let p = f.project();
-    let c = save(
-        &f,
-        &p,
-        vec![group(
-            &p,
-            When::Always,
-            &[(0, When::Always), (0, When::AllPassed)],
-        )],
-    );
-    let args = ["first", "second"]
-        .into_iter()
-        .map(|name| {
-            let path = f.dir.path().join(name);
-            std::fs::write(&path, format!("{name}\n")).unwrap();
-            Args {
-                files: vec![("INPUT_DOC".into(), vec![path])],
-                ..Default::default()
-            }
-        })
-        .collect();
-    f.act(run(&p, &c, args));
-    assert_eq!(done(&f, c.id), RunStatus::Exited(Some(0)));
-    let state = f.core.state();
-    let output: Vec<_> = state.command_runs[&c.id]
-        .lines
-        .iter()
-        .map(|l| l.text.as_str())
-        .filter(|l| matches!(*l, "first" | "second"))
-        .collect();
-    assert_eq!(output, ["first", "second"]);
+fn stopping_a_chain_ends_the_wait_before_the_next_try() {
+    let (f, p) = setup(&["echo '> try'; exit 1"]);
+    let mut again = step(p.commands[0].id).times(Until::Passes, 5);
+    again.repeat_mut().as_mut().unwrap().wait_s = 3_600;
+    let c = save(&f, &p, chain([again]));
+    f.act(run(&p, &c, vec![Args::default()]));
+    wait_until(&f.core, "the wait", |s| {
+        let at = s.command_runs[&c.id].at.as_deref();
+        at == Some("Waiting 3,600 seconds to run 1 Task 0 again")
+    });
+    f.act(Action::StopCommand(c.id));
+    assert_eq!(done(&f, c.id), RunStatus::Exited(None));
+    assert_eq!(did(&f, c.id), "try");
 }

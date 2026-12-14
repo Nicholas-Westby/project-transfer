@@ -67,20 +67,23 @@ impl App {
                     let r = super::held::button(ui, !running, button);
                     let r = said::named(r, &format!("Run {}", c.label));
                     if linked {
-                        super::tips::badge(ui, "Shared", 
-                        "Linked to a shared command: editing it changes every project that uses \
-                         it.",
-                    );
+                        super::tips::row_badge(
+                            ui,
+                            "Shared",
+                            &c.label,
+                            "Linked to a shared command: editing it changes every project that \
+                             uses it.",
+                        );
                     }
                     if c.chain.is_some() {
-                        super::tips::badge(
+                        super::tips::row_badge(
                             ui,
                             "Chain",
-                            "Review the steps and run them on this computer. Each group runs in order.",
+                            &c.label,
+                            "Runs commands of this project, one after another.",
                         );
-                    } else {
-                        remote_box::kept_badge(ui, s, c);
                     }
+                    remote_box::kept_badge(ui, s, p, c);
                     let note = (c.created_on != Os::current()).then(|| {
                         let text = format!("Made on {}", os_name(c.created_on));
                         RichText::new(text).small().color(pal.muted())
@@ -132,7 +135,7 @@ impl App {
         }
         if edit {
             self.view.sheet = if let Some(chain) = &c.chain {
-                Sheet::EditChain(super::chain_editor::Draft::edit(p.id, c, chain))
+                Sheet::EditChain(super::chain_editor::Draft::edit(p, c, chain))
             } else {
                 Sheet::EditCommand(command_editor::Draft::of(p.id, c))
             };

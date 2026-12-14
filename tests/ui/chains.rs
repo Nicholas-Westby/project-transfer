@@ -1,83 +1,267 @@
-//! Build a chain through the window, then review it before it runs.
+//! Chains in the window: one made in the editor, with steps in and out of
+//! groups, conditions that say what they mean and steps that run again,
+//! then looked over before it runs.
 
+use crate::chain_support::{again, chain, group, on, step};
+use crate::ui_support::remote::{DEPS, HOOKS};
 use crate::ui_support::{FakeBackend, ui_harness};
 use egui::accesskit::Role;
-use egui_kittest::kittest::Queryable;
-use project_transfer::chain::{Args, When};
-use project_transfer::core::Action;
-use project_transfer::ui::Backend;
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use project_transfer::chain::{Args, Chain, Until, When};
+use project_transfer::core::{Action, ChainEdit};
+use project_transfer::ui::{App, Backend};
+use std::sync::Arc;
 
-#[test]
-fn compose_groups_choose_conditions_and_review_the_actual_scripts() {
+type Window = Harness<'static, App>;
+
+/// The last one called `name`: what a sheet over the window shows.
+pub fn click(h: &mut Window, name: &str) {
+    h.get_all_by_label(name)
+        .last()
+        .unwrap_or_else(|| panic!("missing {name}"))
+        .click_accesskit();
+    h.run_ok();
+}
+
+fn shows(h: &Window, text: &str) -> bool {
+    h.query_all_by_label_contains(text).next().is_some()
+}
+
+/// Types `text` into `field`, in place of what it holds.
+pub fn enter(h: &mut Window, field: &str, text: &str) {
+    let f = h.get_by_role_and_label(Role::TextInput, field);
+    f.focus();
+    h.run_ok();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    let f = h.get_by_role_and_label(Role::TextInput, field);
+    f.type_text(text);
+    h.run_ok();
+}
+
+/// The window with the sheet for a new chain, named `name`.
+fn new_chain(name: &str) -> (Arc<FakeBackend>, Window) {
     let fake = FakeBackend::seeded();
     let mut h = ui_harness(fake.clone());
-    let click = |h: &mut egui_kittest::Harness<'static, project_transfer::ui::App>, name: &str| {
-        h.get_all_by_label(name)
-            .last()
-            .unwrap_or_else(|| panic!("missing {name}"))
-            .click_accesskit();
-        h.run_ok();
-    };
     click(&mut h, "Add command");
     click(&mut h, "Chain");
-    let field = h.get_by_role_and_label(Role::TextInput, "Chain name");
-    field.focus();
-    field.type_text("Prepare workspace");
-    h.run_ok();
-    h.key_press(egui::Key::Escape);
-    h.run_ok();
-    h.get_by_label("Add chain");
-    for cmd in ["Fetch dependencies", "Install git hooks"] {
-        click(&mut h, "+ Add step for group 1");
-        click(&mut h, cmd);
-    }
-    click(&mut h, "Move up step 1.2");
-    click(&mut h, "All passed for step 1.2");
-    click(&mut h, "On failure");
-    click(&mut h, "+ Add group");
-    click(&mut h, "+ Add step for group 2");
-    click(&mut h, "Fetch dependencies");
-    click(&mut h, "All passed for group 2");
-    click(&mut h, "Always");
-    click(&mut h, "+ Add step for group 2");
-    click(&mut h, "Fetch dependencies");
-    click(&mut h, "Remove step 2.1");
-    click(&mut h, "Add chain");
+    enter(&mut h, "Chain name", name);
+    (fake, h)
+}
+
+fn add(h: &mut Window, place: &str, command: &str) {
+    click(h, &format!("+ Add step for {place}"));
+    click(h, command);
+}
+
+/// What Add chain asked to save.
+fn saved(fake: &FakeBackend) -> ChainEdit {
     let actions = fake.actions();
-    let [Action::SaveChain(pid, None, name, chain)] = &actions[..] else {
+    let [Action::SaveChain(edit)] = &actions[..] else {
         panic!("{actions:?}")
     };
-    let p = &fake.snapshot().projects[0];
-    assert_eq!(name, "Prepare workspace");
-    assert_eq!(*pid, p.id);
-    assert_eq!(chain.groups.len(), 2);
-    assert_eq!(chain.groups[0].steps[0].command, p.commands[0].id);
-    assert_eq!(chain.groups[0].steps[1].when, When::Failure);
-    assert_eq!(chain.groups[1].when, When::Always);
-    assert_eq!(chain.groups[0].steps[0].when, When::Always);
-    assert_eq!(chain.groups[1].steps[0].when, When::Always);
-    let mut c = p.commands[0].clone();
-    c.id = uuid::Uuid::new_v4();
-    c.label = name.clone();
-    c.line.clear();
-    c.chain = Some(chain.clone());
-    let id = c.id;
-    fake.update(|s| s.projects[0].commands.insert(0, c));
+    (**edit).clone()
+}
+
+#[test]
+fn a_chain_is_made_of_steps_groups_and_groups_in_them() {
+    let (fake, mut h) = new_chain("Prepare workspace");
+    // Escape with something typed closes nothing.
+    h.key_press(egui::Key::Escape);
     h.run_ok();
-    click(&mut h, "Run Prepare workspace");
-    h.get_all_by_label("git config core.hooksPath .githooks")
-        .next()
-        .unwrap();
-    assert!(h.get_all_by_label("make deps").count() >= 2);
-    assert_eq!(fake.actions().len(), 1);
-    click(&mut h, "Run chain");
+    add(&mut h, "the chain", "Install git hooks");
+    click(&mut h, "+ Add group for the chain");
+    enter(&mut h, "Name of group 2", "Dependencies");
+    add(&mut h, "group 2", "Fetch dependencies");
+    click(&mut h, "+ Add group for group 2");
+    add(&mut h, "group 2.2", "Fetch dependencies");
+    add(&mut h, "the chain", "Install git hooks");
+    assert!(shows(&h, "4 steps  ·  2 groups"));
+    click(&mut h, "Add chain");
+    let edit = saved(&fake);
+    let p = &fake.snapshot().projects[0];
     assert_eq!(
-        fake.actions().last(),
-        Some(&Action::RunChain(
-            *pid,
-            id,
-            chain.review(p).unwrap(),
-            vec![Args::default(); 3]
-        ))
+        (edit.project, edit.id, edit.name.as_str()),
+        (p.id, None, "Prepare workspace")
+    );
+    let want = chain([
+        on(When::Always, step(HOOKS)),
+        group(
+            "Dependencies",
+            [
+                on(When::Always, step(DEPS)),
+                group("", [on(When::Always, step(DEPS))]),
+            ],
+        ),
+        step(HOOKS),
+    ]);
+    assert_eq!(edit.steps, want);
+    assert!(edit.computers.is_empty());
+    assert_eq!(
+        edit.seen,
+        want.texts(p),
+        "what the sheet showed of each command"
+    );
+}
+
+/// Each says what it looks at, so nobody has to work out which steps
+/// "all passed" meant; the menu says what each of the others would do.
+#[test]
+fn a_condition_reads_as_a_sentence_and_its_menu_explains_each() {
+    let (fake, mut h) = new_chain("Prepare");
+    for _ in 0..3 {
+        add(&mut h, "the chain", "Fetch dependencies");
+    }
+    assert!(shows(&h, "If all earlier steps passed for step 2"));
+    click(&mut h, "If all earlier steps passed for step 3");
+    for (option, note) in [
+        (
+            "If the last step passed",
+            "also runs after a failure that was put right",
+        ),
+        ("If the last step failed", "Runs right after a failure"),
+        ("If any earlier step failed", "such as to clean up"),
+        ("Always", "Runs whatever happened before it."),
+    ] {
+        assert!(shows(&h, option), "{option}");
+        assert!(shows(&h, note), "{note}");
+    }
+    click(&mut h, "If any earlier step failed");
+    click(&mut h, "Add chain");
+    let steps = saved(&fake).steps;
+    let whens: Vec<When> = steps.steps.iter().map(|i| i.when()).collect();
+    assert_eq!(whens, [When::Always, When::AllPassed, When::AnyFailed]);
+}
+
+#[test]
+fn a_step_or_a_group_runs_again_within_limits() {
+    let (fake, mut h) = new_chain("Prepare");
+    add(&mut h, "the chain", "Fetch dependencies");
+    click(&mut h, "Runs once for step 1");
+    assert!(shows(&h, "Only the last try counts."));
+    click(&mut h, "Until it passes");
+    enter(&mut h, "Seconds apart for step 1", "15");
+    enter(&mut h, "Times for step 1", "1");
+    assert!(shows(&h, "Choose from 2 to 1,000 times."));
+    assert!(h.get_by_label("Add chain").accesskit_node().is_disabled());
+    enter(&mut h, "Times for step 1", "4");
+    assert!(!shows(&h, "Choose from"));
+    click(&mut h, "+ Add group for the chain");
+    add(&mut h, "group 2", "Install git hooks");
+    click(&mut h, "Runs once for group 2");
+    click(&mut h, "Several times");
+    enter(&mut h, "Times for group 2", "3");
+    click(&mut h, "Add chain");
+    let want = chain([
+        on(When::Always, again(Until::Passes, 4, 15, step(DEPS))),
+        again(
+            Until::Count,
+            3,
+            0,
+            group("", [on(When::Always, step(HOOKS))]),
+        ),
+    ]);
+    assert_eq!(saved(&fake).steps, want);
+}
+
+/// Up and down go into a group and out of it, and the keyboard goes along,
+/// so the same key takes a step as far as it can go.
+#[test]
+fn steps_walk_through_groups_with_the_keyboard_on_them() {
+    let (_, mut h) = new_chain("Prepare");
+    add(&mut h, "the chain", "Install git hooks");
+    click(&mut h, "+ Add group for the chain");
+    add(&mut h, "group 2", "Fetch dependencies");
+    h.get_by_label("Move down step 1").focus();
+    h.run_ok();
+    let on_it = |h: &Window, name: &str| {
+        let n = h.get_by_role_and_label(Role::Button, name);
+        n.accesskit_node().is_focused()
+    };
+    for (after, down) in [("step 1.1", true), ("step 1.2", true), ("step 2", false)] {
+        h.key_press(egui::Key::Space);
+        h.run_ok();
+        let way = match down {
+            true => "Move down",
+            // It is last now: the key that took it there would do nothing.
+            false => "Move up",
+        };
+        assert!(on_it(&h, &format!("{way} {after}")), "at {after}");
+    }
+    for after in ["step 1.2", "step 1.1", "step 1"] {
+        h.key_press(egui::Key::Space);
+        h.run_ok();
+        let way = if after == "step 1" {
+            "Move down"
+        } else {
+            "Move up"
+        };
+        assert!(on_it(&h, &format!("{way} {after}")), "back at {after}");
+    }
+    assert!(shows(&h, "Install git hooks for step 1"));
+}
+
+/// What was first has no condition to show: put somewhere else, it gets
+/// the careful one rather than one that runs whatever happened.
+#[test]
+fn a_step_moved_off_the_top_runs_only_if_those_before_it_passed() {
+    let (fake, mut h) = new_chain("Prepare");
+    add(&mut h, "the chain", "Fetch dependencies");
+    add(&mut h, "the chain", "Install git hooks");
+    click(&mut h, "Move down step 1");
+    click(&mut h, "Add chain");
+    let want = chain([on(When::Always, step(HOOKS)), step(DEPS)]);
+    assert_eq!(saved(&fake).steps, want);
+}
+
+#[test]
+fn a_chain_that_cant_run_says_why_and_is_not_saved() {
+    let (fake, mut h) = new_chain("Prepare");
+    let off = |h: &Window| h.get_by_label("Add chain").accesskit_node().is_disabled();
+    assert!(off(&h) && shows(&h, "Add a step to the chain."));
+    add(&mut h, "the chain", "Fetch dependencies");
+    assert!(!off(&h));
+    click(&mut h, "+ Add group for the chain");
+    assert!(off(&h) && shows(&h, "Add a step to group 2, or remove it."));
+    click(&mut h, "Remove group 2");
+    assert!(!off(&h));
+    // Its command went while the sheet was open.
+    fake.update(|s| s.projects[0].commands[1].deleted = true);
+    h.run_ok();
+    assert!(off(&h) && shows(&h, "Missing command"));
+    assert!(fake.actions().is_empty());
+}
+
+#[test]
+fn a_chain_shows_every_command_before_it_runs() {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| {
+        crate::ui_support::chains::with_plain(s);
+    });
+    let mut h = ui_harness(fake.clone());
+    click(&mut h, "Run Prepare workspace");
+    for text in [
+        "git config core.hooksPath .githooks",
+        "make deps",
+        "If all earlier steps passed",
+        "Until it passes, up to 5 times",
+    ] {
+        assert!(shows(&h, text), "{text}");
+    }
+    assert!(
+        fake.actions().is_empty(),
+        "nothing runs before it is looked over"
+    );
+    click(&mut h, "Run chain");
+    let p = &fake.snapshot().projects[0];
+    let steps: &Chain = p.commands[0].chain.as_ref().unwrap();
+    assert_eq!(
+        fake.actions(),
+        [Action::RunChain(
+            p.id,
+            p.commands[0].id,
+            steps.review(p).unwrap(),
+            vec![Args::default(); 2]
+        )]
     );
 }

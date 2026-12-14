@@ -22,6 +22,16 @@ fn studio(stream: DuplexStream) -> Connection {
 
 type Lines = Vec<(bool, String)>;
 
+fn a_run() -> RunOf {
+    let id = uuid::Uuid::from_u128(1);
+    RunOf {
+        project: id,
+        command: id,
+        chain: None,
+        inputs: vec![],
+    }
+}
+
 /// Asks Studio, which answers with `answers`, for a run.
 async fn told(answers: Vec<Response>) -> (anyhow::Result<Option<i32>>, Vec<RunEvent>) {
     let (ours, mut theirs) = duplex(64 * 1024);
@@ -35,10 +45,9 @@ async fn told(answers: Vec<Response>) -> (anyhow::Result<Option<i32>>, Vec<RunEv
         // to send.
         std::future::pending::<()>().await;
     });
-    let id = uuid::Uuid::from_u128(1);
     let mut events = Vec::new();
     let ended = studio(ours)
-        .follow_run(id, id, &[], &[], |e| events.push(e))
+        .follow_run(&a_run(), &[], |e| events.push(e))
         .await;
     (ended, events)
 }
@@ -150,11 +159,10 @@ async fn more_at_once_than_a_line_can_be_is_not_read() {
         theirs.write_all(&len.to_be_bytes()).await.unwrap();
         let _ = theirs.write_all(&vec![b'x'; len as usize]).await;
     });
-    let id = uuid::Uuid::from_u128(1);
     let mut lines = 0;
     let mut conn = studio(ours);
     let printed = |e| lines += usize::from(matches!(e, RunEvent::Printed(_)));
-    let ended = conn.follow_run(id, id, &[], &[], printed).await;
+    let ended = conn.follow_run(&a_run(), &[], printed).await;
     let err = ended.unwrap_err();
     assert_eq!(
         err.to_string(),

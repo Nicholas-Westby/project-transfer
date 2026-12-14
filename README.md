@@ -55,19 +55,22 @@ in the preview. The initiating computer's rules apply to both sides.
   Share it across projects or link to an existing shared command.
 - **Inputs** such as `$INPUT_VERSION` prompt at run time. Choose an
   [input type](docs/inputs.md) for validation or to pass files.
-- **Chain** runs existing scripts on this computer in named groups. Run a
-  step or group always, based on the last result, or based on all earlier
-  results. Review scripts and inputs together. **Stop** cancels the chain.
-- **Remote runs** lets selected paired computers run a script on its host.
-  Review scripts and grant access only to computers you trust.
+- **Chain** runs a project's commands one after another. Put steps in groups,
+  and groups in groups. The line above each says when it runs, such as **If
+  all earlier steps passed**. A step or a group can repeat until it passes,
+  until it fails or several times, always with a limit. **Stop** ends it all.
+- **Remote runs** lets selected paired computers run a command or a chain on
+  its host. A chain runs its commands for them even if you haven't shared
+  those by themselves, and the app names the ones it adds. Review scripts and
+  grant access only to computers you trust.
 - **Built-in commands** grant **Pull files** or **Push files** for one project.
   A push can replace or delete files in the host's configured folders.
 - The **Control API** lets local programs run offered commands, compare and
-  transfer projects, or propose adding, editing or deleting a command.
-  Proposals require approval on the host. **API transfers skip the preview.**
-  Send notifications with `POST /v1/notify`. Choose chimes, spoken labels
-  or silence under **Settings → Notifications** on the receiving computer.
-  Open **Help** or see the [API reference](src/control/help.md).
+  transfer projects, or propose adding, editing or deleting commands and
+  chains. Proposals require approval on the host. **API transfers skip the
+  preview.** Send notifications with `POST /v1/notify`. Choose chimes, spoken
+  labels or silence under **Settings → Notifications** on the receiving
+  computer. Open **Help** or see the [API reference](src/control/help.md).
 
 Project traffic stays on private networks, over TLS 1.3 with post-quantum
 keys: X25519MLKEM768 to encrypt, and ML-DSA-65 together with P-384 to prove

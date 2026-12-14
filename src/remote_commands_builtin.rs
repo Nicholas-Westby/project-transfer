@@ -57,6 +57,7 @@ fn file_command(computers: &[InstanceId], now_ms: i64, kind: &str, label: &str) 
         computers: ticked,
         allowed_hash: command_hash(&c),
         builtin: Some(kind.into()),
+        texts: Vec::new(),
     });
     c
 }
@@ -67,7 +68,7 @@ pub fn may_pull(projects: &[Project], project: ProjectId, computer: InstanceId) 
     let p = projects.iter().find(|p| p.id == project);
     p.is_some_and(|p| {
         let mut all = p.commands.iter();
-        all.any(|c| builtin(c) == Some(PULL_FILES) && allowed(c, computer))
+        all.any(|c| builtin(c) == Some(PULL_FILES) && allowed(p, c, computer))
     })
 }
 
@@ -88,7 +89,7 @@ pub fn may_push(projects: &[Project], project: ProjectId, computer: InstanceId) 
     projects.iter().find(|p| p.id == project).is_some_and(|p| {
         p.commands
             .iter()
-            .any(|c| builtin(c) == Some(PUSH_FILES) && allowed(c, computer))
+            .any(|c| builtin(c) == Some(PUSH_FILES) && allowed(p, c, computer))
     })
 }
 

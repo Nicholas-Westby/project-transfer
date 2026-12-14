@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 pub enum Kind {
     New,
     Change,
+    NewChain,
+    ChangeChain,
     Delete,
     PullFiles,
     PushFiles,
@@ -22,6 +24,8 @@ impl Kind {
         match self {
             Kind::New => "new",
             Kind::Change => "change",
+            Kind::NewChain => "new_chain",
+            Kind::ChangeChain => "change_chain",
             Kind::Delete => "delete",
             Kind::PullFiles => "pull_files",
             Kind::PushFiles => "push_files",

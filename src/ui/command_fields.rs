@@ -38,27 +38,11 @@ pub(super) fn command_fields(
     );
     named(&r, "Label", &text.label);
     ui.add_space(8.0);
-    // Not "Description", which names the project's own box behind the sheet.
-    widgets::muted(ui, DESCRIBE);
-    let r = super::scroll::show(
+    description_box(
         ui,
-        ScrollArea::vertical()
-            .id_salt("description box")
-            .max_height(DESCRIPTION_HEIGHT)
-            .auto_shrink([false, true]),
-        |ui| {
-            widgets::field(
-                ui,
-                TextEdit::multiline(&mut text.description)
-                    .hint_text(widgets::hint("Installs the packages, then builds the app"))
-                    .char_limit(MAX_COMMAND_DESCRIPTION_CHARS)
-                    .desired_rows(1)
-                    .desired_width(f32::INFINITY),
-            )
-        },
-    )
-    .inner;
-    named(&r, DESCRIBE, &text.description);
+        &mut text.description,
+        "Installs the packages, then builds the app",
+    );
     ui.add_space(8.0);
     widgets::muted(ui, "Command");
     let r = super::scroll::show(
@@ -106,6 +90,31 @@ pub(super) fn command_fields(
     );
     ui.add(Label::new(small_ticks(&help, muted)).wrap());
     typed_inputs(ui, text, custom);
+}
+
+/// The box for what a command or a chain is for, with an example of it.
+pub(super) fn description_box(ui: &mut Ui, text: &mut String, example: &str) {
+    // Not "Description", which names the project's own box behind the sheet.
+    widgets::muted(ui, DESCRIBE);
+    let r = super::scroll::show(
+        ui,
+        ScrollArea::vertical()
+            .id_salt("description box")
+            .max_height(DESCRIPTION_HEIGHT)
+            .auto_shrink([false, true]),
+        |ui| {
+            widgets::field(
+                ui,
+                TextEdit::multiline(text)
+                    .hint_text(widgets::hint(example))
+                    .char_limit(MAX_COMMAND_DESCRIPTION_CHARS)
+                    .desired_rows(1)
+                    .desired_width(f32::INFINITY),
+            )
+        },
+    )
+    .inner;
+    named(&r, DESCRIBE, text);
 }
 
 /// Screen readers, and the tests, find a box by the caption over it.

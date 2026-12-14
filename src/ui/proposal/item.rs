@@ -5,25 +5,23 @@
 //! and nothing else, so the keyboard can be put on it after a decision.
 
 use super::super::preview_view::ticks;
+use super::super::said;
 use super::super::theme::{Palette, decor, semibold};
-use super::super::{said, widgets};
 use super::accept::{Stop, accept};
-use super::parts::{changed, description, fact, inputs, part, pull_files, runs_in, theirs};
+use super::parts::{pull_files, theirs};
 use super::seen::{Seen, looks};
-use super::text::{self, lines_said};
 use super::words;
-use crate::core::{UiState, name_list};
-use crate::model::{InstanceId, Project};
-use crate::proposals::fold::{Reader, lines};
+use crate::core::UiState;
+use crate::model::InstanceId;
 use crate::proposals::{
-    Change, Decision, Item, NewCommand, ProposalId, Shown, State, What, command, command_name,
-    shown,
+    Decision, Item, ProposalId, Received, State, What, command, command_name, offered, shown,
 };
 use egui::{FontId, Label, RichText, Sense, Stroke, Ui};
 
 /// What every item of a proposal shares.
 pub struct Asked<'a> {
     pub s: &'a UiState,
+    pub of: &'a Received,
     pub id: ProposalId,
     pub from: InstanceId,
     pub from_name: &'a str,
@@ -54,9 +52,9 @@ fn names(s: &UiState, item: &Item) -> (String, String) {
 pub fn about(s: &UiState, item: &Item) -> String {
     let (name, project) = names(s, item);
     match &item.what {
-        What::New(_) => format!("{name} in {project}"),
+        What::New(_) | What::NewChain(_) => format!("{name} in {project}"),
         What::Delete { .. } => format!("the deletion of {name} in {project}"),
-        What::Change(_) => format!("the change to {name} in {project}"),
+        What::Change(_) | What::ChangeChain(_) => format!("the change to {name} in {project}"),
         What::PullFiles | What::PushFiles => format!("{name} for {project}"),
     }
 }
@@ -67,8 +65,9 @@ fn heading_of(s: &UiState, item: &Item) -> String {
     let (name, project) = names(s, item);
     match &item.what {
         What::New(_) => format!("New command: {name} in {project}"),
+        What::NewChain(_) => format!("New chain: {name} in {project}"),
         What::Delete { .. } => format!("Delete {name} from {project}"),
-        What::Change(_) => format!("Change to {name} in {project}"),
+        What::Change(_) | What::ChangeChain(_) => format!("Change to {name} in {project}"),
         What::PullFiles | What::PushFiles => format!("{name} for {project}"),
     }
 }
@@ -91,31 +90,45 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
         let r = ui.add(Label::new(ticks(problem, Palette::of(ui.ctx()).removed)).wrap());
         said::error(ui, &r);
     }
-    let shown = shown(item, &s.projects, &s.me.input_types);
+    let shown = shown(a.of, at, &s.projects, &s.me.input_types);
+    let change = match &item.what {
+        What::Change(c) => Some(c.command),
+        What::ChangeChain(c) => Some(c.command),
+        _ => None,
+    };
     let mut cannot = match (project, &item.what, &shown) {
         (None, _, _) => Some("Its project is gone from this computer. Reject it.".to_string()),
         (Some(_), What::Delete { command: id, .. }, _)
-            if item.state.waiting()
-                && !command(&s.projects, item, *id)
-                    .is_some_and(|c| crate::remote_commands::allowed(c, a.from)) =>
+            if item.state.waiting() && offered(&s.projects, item, *id, a.from).is_none() =>
         {
             Some(
                 "This command is gone or no longer offered to that computer. Reject the deletion."
                     .into(),
             )
         }
-        (Some(_), What::Change(_), None) => {
+        (Some(_), What::Change(_) | What::ChangeChain(_), None) => {
             Some("The command it changes is gone from this computer. Reject it.".to_string())
+        }
+        (_, _, Some(_))
+            if item.state.waiting()
+                && change.is_some_and(|id| offered(&s.projects, item, id, a.from).is_none()) =>
+        {
+            Some("This command is no longer offered to that computer. Reject the change.".into())
         }
         (_, _, Some(sh)) => sh.unacceptable(),
         _ => None,
     };
     match (project, &item.what, &shown) {
-        (Some(p), What::New(n), Some(sh)) => new(ui, a, p, n, sh),
-        (Some(p), What::Change(c), Some(sh)) => change(ui, a, p, item, c, sh),
+        (Some(p), What::New(n), Some(sh)) => super::command::new(ui, a, p, n, sh),
+        (Some(p), What::Change(c), Some(sh)) => super::command::change(ui, a, p, item, c, sh),
+        (Some(p), What::NewChain(_) | What::ChangeChain(_), Some(sh)) => {
+            if let Some(steps) = &sh.chain {
+                super::chain::chain(ui, a, p, sh, steps);
+            }
+        }
         (Some(p), What::Delete { command: id, .. }, Some(sh)) => {
             if let Some(c) = command(&s.projects, item, *id) {
-                super::parts::deletion(ui, s, p, c, &sh.after);
+                super::command::deletion(ui, s, p, c, sh);
             }
         }
         (Some(p), What::PullFiles, _) => pull_files(ui, a.from_name, p),
@@ -126,11 +139,20 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
         let r = ui.add(Label::new(ticks(why, Palette::of(ui.ctx()).removed)).wrap());
         said::label(&r, why);
     }
-    let mut stop = cannot.take().map(Stop::Cannot);
-    if stop.is_none() && item.state.waiting() {
+    let first = shown.as_ref().and_then(|s| s.chain.as_ref()?.first.clone());
+    let first = first.map(|name| format!("This chain runs `{name}`. Accept that one first."));
+    let mut stop = match (cannot.take(), first) {
+        (Some(why), _) => Some(Stop::Cannot(why)),
+        (None, Some(why)) if a.own_buttons => {
+            ui.add(Label::new(ticks(&why, Palette::of(ui.ctx()).muted())).wrap());
+            Some(Stop::Later(why))
+        }
+        _ => None,
+    };
+    if !matches!(stop, Some(Stop::Cannot(_))) && item.state.waiting() {
         // Its second starts once someone can see it: not before the window
         // comes to the front.
-        let looks = looks(item, shown.as_ref(), project);
+        let looks = looks(shown.as_ref(), project);
         match a.in_front {
             false => stop = Some(Stop::Settling),
             true => {
@@ -143,7 +165,7 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
         }
     }
     let decided = match a.own_buttons && item.state.waiting() {
-        true => buttons(ui, s, item, &about, stop.as_ref()),
+        true => buttons(ui, a, at, item, &about, stop.as_ref()),
         false => None,
     };
     ui.add_space(6.0);
@@ -188,105 +210,44 @@ fn decided(ui: &mut Ui, a: &Asked, item: &Item) {
     ui.add(Label::new(RichText::new(text).strong().color(color)).wrap());
 }
 
-fn new(ui: &mut Ui, a: &Asked, p: &Project, n: &NewCommand, shown: &Shown) {
-    fact(ui, "Project", &p.name, false);
-    part(ui, "Name", None, &n.label);
-    description(ui, a.from_name, None, &n.description);
-    let lines_now = lines_said(lines(&n.line));
-    widgets::muted(ui, format!("Command text, {lines_now}"));
-    text::script(ui, &text::folded(ui, &n.line, Reader::Shell));
-    inputs(ui, None, &shown.after, &shown.gone);
-    runs_in(ui, p);
-    fact(ui, "Runs for", a.from_name, false);
-    widgets::caution(
-        ui,
-        &format!(
-            "If you accept, this command runs on this computer whenever {} or a program on it \
-             asks. It stays on this computer: transfers don't send it.",
-            a.from_name
-        ),
-    );
-}
-
-fn change(ui: &mut Ui, a: &Asked, p: &Project, item: &Item, c: &Change, shown: &Shown) {
-    let Some(now) = command(&a.s.projects, item, c.command) else {
-        return;
+/// What the button that accepts `item` says, when that deletes something.
+pub fn deletes(s: &UiState, item: &Item) -> Option<&'static str> {
+    let What::Delete { command: id, .. } = &item.what else {
+        return None;
     };
-    let before = shown.before.clone().unwrap_or_else(|| now.text());
-    let after = &shown.after;
-    fact(ui, "Project", &p.name, false);
-    part(ui, "Name", Some(&before.label), &after.label);
-    let (was, will) = (&before.description, &after.description);
-    description(ui, a.from_name, Some(was), will);
-    let (n, m) = (lines(&before.line), lines(&after.line));
-    match before.line == after.line {
-        true => {
-            widgets::muted(ui, format!("Command text, unchanged, {}", lines_said(n)));
-            text::script(ui, &text::folded(ui, &after.line, Reader::Shell));
-        }
-        false => {
-            let more = format!(", {} before and {} after", lines_said(n), lines_said(m));
-            changed(ui, "Command text", &more);
-            text::diff(ui, &text::diffed(ui, &before.line, &after.line));
-        }
-    }
-    inputs(ui, Some(&before), after, &shown.gone);
-    runs_in(ui, p);
-    let ticked = now
-        .remote
-        .as_ref()
-        .map(|r| r.computers.clone())
-        .unwrap_or_default();
-    let named = |id: &InstanceId| match a.s.peer(*id) {
-        Some(peer) => peer.peer.name.clone(),
-        None => "a computer no longer paired".into(),
-    };
-    let names: Vec<String> = ticked.iter().map(named).collect();
-    fact(ui, "Runs for", &name_list(&names), false);
-    let others: Vec<String> = ticked
-        .iter()
-        .filter(|id| **id != a.from)
-        .map(named)
-        .collect();
-    if !others.is_empty() {
-        let it = match others.len() {
-            1 => "that computer",
-            _ => "those computers",
-        };
-        widgets::caution(
-            ui,
-            &format!(
-                "It also runs for {}. If you accept, it runs as changed for {it} too.",
-                name_list(&others)
-            ),
-        );
-    }
+    let chain = command(&s.projects, item, *id).is_some_and(|c| c.chain.is_some());
+    Some(match chain {
+        true => "Delete chain",
+        false => "Delete command",
+    })
 }
 
 /// Reject and Accept for this item alone, named after it.
 fn buttons(
     ui: &mut Ui,
-    s: &UiState,
+    a: &Asked,
+    at: usize,
     item: &Item,
     name: &str,
     stop: Option<&Stop>,
 ) -> Option<Decision> {
+    let s = a.s;
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         let reject = said::named(ui.button("Reject"), &format!("Reject {name}"));
         if reject.clicked() {
             return Some(Decision::Reject);
         }
-        let (words, label) = match item.what {
-            What::Delete { .. } => (
-                "Delete command",
-                format!("Delete command {}", command_name(item, &s.projects)),
+        let (words, label) = match (&item.what, deletes(s, item)) {
+            (_, Some(delete)) => (
+                delete,
+                format!("{delete} {}", command_name(item, &s.projects)),
             ),
-            What::PushFiles => ("Allow Push files", format!("Allow {name}")),
+            (What::PushFiles, _) => ("Allow Push files", format!("Allow {name}")),
             _ => ("Accept", format!("Accept {name}")),
         };
         if accept(ui, words, &label, false, stop) {
-            let shown = shown(item, &s.projects, &s.me.input_types);
+            let shown = shown(a.of, at, &s.projects, &s.me.input_types);
             let shown = shown.map(|s| s.hash).unwrap_or_default();
             return Some(Decision::Accept { shown });
         }

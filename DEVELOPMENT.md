@@ -103,14 +103,15 @@ real thing, run a copy in a container with no published port and one on the
 computer it runs on, both with `RUST_LOG=debug`: the guest logs each address
 it tries, and the host each connection the guest parks.
 
-In `tests/remote`, `commands.rs` runs remote commands between two cores,
-`revoke.rs` takes them back mid-run, `keep.rs` checks that a kept command's
-text stays put, and `stall.rs` puts a wire that can go silent between the
-two. `tests/pull_files.rs` pulls a project's files through Pull files between
-two computers that may neither push nor pull. The files in `tests/control`
-call the control API of one of them over real HTTP. Other tests start without
-the API (`ControlPort::Never`), so no test listens on port 47821. To try it by hand, pair two copies as above, tick
-one of them under Remote runs in a command of the other, and read the address
+In `tests/remote`, `commands.rs` runs remote commands between two cores and
+`chains.rs` chains, `revoke.rs` takes them back mid-run, `keep.rs` checks that
+a kept command's text stays put, and `stall.rs` puts a wire that can go silent
+between the two. `tests/pull_files.rs` pulls a project's files through Pull
+files between two computers that may neither push nor pull. The files in
+`tests/control` call the control API of one of them over real HTTP. Other
+tests start without the API (`ControlPort::Never`), so no test listens on port
+47821. To try it by hand, pair two copies as above, tick one of them under
+Remote runs in a command of the other, and read the address
 and token from `control-api.json` in the first one's home: with both copies
 on one computer, the second to start takes another port. `RUST_LOG=info`
 logs each request with its path, status and time, never its body or the

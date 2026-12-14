@@ -82,7 +82,7 @@ pub(super) fn output_panel(
 
 /// "Running…", "Copying files (4.2 MB)…", "Running for Laptop…",
 /// "Waiting to start on Desktop…", "Finished with exit code 0 · asked by
-/// Laptop" and so on.
+/// Laptop" and so on. A chain says which step it is at, and which time.
 pub(super) fn status(run: &CommandRun, on: Option<&str>) -> String {
     let asked = run.asked_by.as_deref();
     let ended = match &run.status {
@@ -99,6 +99,7 @@ pub(super) fn status(run: &CommandRun, on: Option<&str>) -> String {
                     )
                 }
                 (Some(name), _) if run.waiting => format!("Waiting to start on {name}…"),
+                (Some(name), _) if let Some(at) = &run.at => format!("{at} · on {name}…"),
                 (Some(name), _) => format!("Running on {name}…"),
                 // A run here whose files are being copied in. The count
                 // moves a file at a time, so none is shown before the first.
@@ -110,7 +111,9 @@ pub(super) fn status(run: &CommandRun, on: Option<&str>) -> String {
                         crate::units::size(total)
                     ),
                 },
+                (None, Some(name)) if let Some(at) = &run.at => format!("{at} · for {name}…"),
                 (None, Some(name)) => format!("Running for {name}…"),
+                (None, None) if let Some(at) = &run.at => format!("{at}…"),
                 (None, None) => "Running…".into(),
             };
         }
@@ -136,6 +139,7 @@ mod tests {
             asked_by: asked_by.map(str::to_string),
             waiting: false,
             sending: None,
+            at: None,
         }
     }
 
@@ -190,5 +194,35 @@ mod tests {
         );
         let failed = run(Failed("It could not start.".into()), laptop);
         assert_eq!(status(&failed, None), "It could not start.");
+    }
+
+    #[test]
+    fn a_chain_says_which_step_it_is_at_until_it_ends() {
+        let mut chain = CommandRun {
+            at: Some("Running 2.1 Build · try 3 of at most 5".into()),
+            ..run(RunStatus::Running, None)
+        };
+        assert_eq!(
+            status(&chain, None),
+            "Running 2.1 Build · try 3 of at most 5…"
+        );
+        assert_eq!(
+            status(&chain, Some("Desktop")),
+            "Running 2.1 Build · try 3 of at most 5 · on Desktop…"
+        );
+        chain.asked_by = Some("Laptop".into());
+        assert_eq!(
+            status(&chain, None),
+            "Running 2.1 Build · try 3 of at most 5 · for Laptop…"
+        );
+        // The files a step takes are copied in before it starts.
+        chain.sending = Some((0, 4_200_000));
+        assert_eq!(status(&chain, None), "Copying files (4.2 MB)…");
+        chain.sending = None;
+        chain.status = RunStatus::Exited(Some(0));
+        assert_eq!(
+            status(&chain, None),
+            "Finished with exit code 0 · asked by Laptop"
+        );
     }
 }

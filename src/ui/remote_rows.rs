@@ -3,6 +3,8 @@
 //! project as a row with nothing to edit, and `remote_sheet` lists them
 //! all, with the ones whose project isn't on this computer.
 
+use super::chain_editor::summary;
+use super::chain_view::outlined;
 use super::command_output::output_panel;
 use super::input_values::Chosen;
 use super::said;
@@ -13,9 +15,11 @@ use super::{App, Sheet, links, remote_sheet, rows, update};
 use crate::command_inputs;
 use crate::core::{Action, PeerView, RunStatus, UiState};
 use crate::model::ProjectId;
-use crate::protocol::RemoteCommand;
+use crate::protocol::{RemoteCommand, RunOf};
 use crate::transfer::link::same_name;
 use egui::{Button, Label, RichText, Ui};
+
+const CHAIN: &str = "Runs several commands there, one after another.";
 
 /// The selected computer and what it runs for this one, if anything.
 pub(super) fn offered(s: &UiState) -> Option<(&PeerView, &[RemoteCommand])> {
@@ -77,24 +81,26 @@ impl App {
                     let button = Button::new(format!("▶ {}", c.label));
                     let r = super::held::button(ui, peer.online && !running, button);
                     // A list of a computer's commands has one of each project's.
-                    let run = match in_list {
-                        true => format!("Run {} in {}", c.label, c.project_name),
-                        false => format!("Run {}", c.label),
+                    let row = match in_list {
+                        true => format!("{} in {}", c.label, c.project_name),
+                        false => c.label.clone(),
                     };
-                    let r = said::named(r, &run).off(match (peer.online, waiting) {
-                        (false, _) => format!("{name} is offline."),
-                        (true, true) => format!("It is waiting to start on {name}."),
-                        (true, false) => format!("It is running on {name}."),
-                    });
+                    let r =
+                        said::named(r, &format!("Run {row}")).off(match (peer.online, waiting) {
+                            (false, _) => format!("{name} is offline."),
+                            (true, true) => format!("It is waiting to start on {name}."),
+                            (true, false) => format!("It is running on {name}."),
+                        });
                     // An off button takes no focus: its reason in words.
                     if !peer.online {
                         super::tips::reason(ui, &format!("{name} is offline."));
                     }
                     // The list is of one computer's commands, and says so.
                     if !in_list {
-                        super::tips::badge(
+                        super::tips::row_badge(
                             ui,
                             &format!("Runs on {name}"),
+                            &row,
                             format!(
                                 "{name} keeps this command and runs it there. It can only be \
                              changed on {name}."
@@ -102,8 +108,17 @@ impl App {
                         );
                     }
                     // In full on hover: there is no editor to read it in.
-                    ui.label(mono(&c.line).color(pal.muted()))
-                        .tip(mono(&c.line));
+                    match &c.chain {
+                        Some(outline) => {
+                            super::tips::row_badge(ui, "Chain", &row, CHAIN);
+                            let text = RichText::new(summary(&outline.chain)).color(pal.muted());
+                            ui.label(text).tip(outlined(&outline.chain));
+                        }
+                        None => {
+                            ui.label(mono(&c.line).color(pal.muted()))
+                                .tip(mono(&c.line));
+                        }
+                    }
                     r.clicked()
                 },
                 |ui| {
@@ -134,7 +149,11 @@ impl App {
     /// Runs at once, or asks for the values of its inputs first. Its text
     /// needs no check here: it runs on the computer whose user wrote it.
     fn request_remote(&mut self, peer: &PeerView, c: &RemoteCommand, in_list: bool) {
-        if command_inputs::inputs(&c.line).is_empty() {
+        let asks = match &c.chain {
+            Some(outline) => !outline.chain.inputs().is_empty(),
+            None => !command_inputs::inputs(&c.line).is_empty(),
+        };
+        if !asks {
             self.run_remote_now(peer.peer.id, c, Vec::new(), Vec::new());
         } else {
             self.view.sheet = Sheet::RunRemote(remote_sheet::Draft::of(peer.peer.id, c, in_list));
@@ -151,9 +170,12 @@ impl App {
         self.view.hidden_remote.remove(&(peer, c.id));
         self.act(Action::RunRemote {
             peer,
-            project: c.project,
-            command: c.id,
-            inputs,
+            run: RunOf {
+                project: c.project,
+                command: c.id,
+                chain: c.chain.as_ref().map(|o| o.stamp.clone()),
+                inputs,
+            },
             files,
         });
     }

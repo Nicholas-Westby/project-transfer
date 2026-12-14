@@ -140,3 +140,74 @@ fn an_input_is_named_as_the_command_names_it() {
     let said = read(item(json!({"TAG": "line", "INPUT_TAG": "name"}))).unwrap_err();
     assert!(said.contains("a type twice"), "{said}");
 }
+
+/// A chain's steps name the commands they run, which the other computer
+/// looks up.
+#[test]
+fn a_chain_is_proposed_with_its_steps_in_place_of_a_text() {
+    let body = read(json!({"items": [{
+        "project": "garden-planner",
+        "name": "Release",
+        "chain": [{"run": "Build"}, {"group": "Ship", "steps": [{"run": "Deploy"}]}],
+        "note": "One run for all of it."
+    }, {
+        "project": "garden-planner",
+        "change": "Nightly",
+        "chain": [{"run": "Build"}],
+        "note": "Builds only."
+    }]}))
+    .unwrap();
+    let WhatBody::NewChain { name, chain, .. } = &body.items[0].what else {
+        panic!("{:?}", body.items[0])
+    };
+    let steps = chain.numbered().into_iter();
+    let steps: Vec<(String, &str)> = steps.map(|(n, s)| (n, s.command.as_str())).collect();
+    assert_eq!(name, "Release");
+    assert_eq!(steps, [("1".into(), "Build"), ("2.1".into(), "Deploy")]);
+    let WhatBody::Change {
+        chain: Some(chain),
+        command: None,
+        ..
+    } = &body.items[1].what
+    else {
+        panic!("{:?}", body.items[1])
+    };
+    assert_eq!(chain.len_steps(), 1);
+}
+
+#[test]
+fn a_chain_past_what_one_may_be_is_said_with_its_item() {
+    let why = |item: Value| read(json!({ "items": [item] })).unwrap_err();
+    let chain = |steps: Value| json!({"project": "p", "name": "Release", "chain": steps});
+    let said = why(chain(json!([])));
+    assert!(
+        said.starts_with("items[0]: Add a step to the chain."),
+        "{said}"
+    );
+    let said = why(chain(
+        json!([{"run": "Build", "repeat": {"until": "passes", "times": 0}}]),
+    ));
+    assert!(
+        said.contains("Choose from 2 to 1,000 times for step 1, not 0."),
+        "{said}"
+    );
+    let said = why(chain(
+        json!([{"group": "a\nb", "steps": [{"run": "Build"}]}]),
+    ));
+    assert!(said.contains("The name of group 1"), "{said}");
+    // It has no text or inputs of its own.
+    for more in [
+        json!({"command": "make"}),
+        json!({"inputs": {"TAG": "line"}}),
+    ] {
+        let mut item = chain(json!([{"run": "Build"}]));
+        item.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        let said = why(item);
+        assert!(
+            said.contains("give either \"chain\", or \"command\""),
+            "{said}"
+        );
+    }
+}

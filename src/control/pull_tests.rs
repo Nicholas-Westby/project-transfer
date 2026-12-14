@@ -20,6 +20,7 @@ pub(in crate::control) fn pull_files() -> Offered {
             project_name: "Garden".into(),
             os: Os::current(),
             builtin: Some(PULL_FILES.into()),
+            chain: None,
         },
     }
 }

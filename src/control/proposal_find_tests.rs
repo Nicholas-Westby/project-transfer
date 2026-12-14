@@ -55,6 +55,7 @@ fn offered(n: u128, label: &str, project: u128, builtin: Option<&str>) -> Remote
         input_types: Vec::new(),
         os: Os::MacOs,
         builtin: builtin.map(String::from),
+        chain: None,
     }
 }
 
@@ -71,10 +72,16 @@ fn there_find(items: Value) -> Result<Vec<(ProposedItem, SentItem)>, Vec<ItemPro
             name: "Site".into(),
         },
     ];
+    let mut release = offered(23, "Release", 11, None);
+    release.chain = Some(crate::chain::Outline {
+        stamp: "ff".into(),
+        chain: crate::chain::Chain::default(),
+    });
     let offered = [
         offered(20, "API token", 10, None),
         offered(21, "Pull files", 10, Some("pull_files")),
         offered(22, "Deploy", 11, None),
+        release,
     ];
     let there = There {
         name: "Desktop",
@@ -143,4 +150,57 @@ fn what_isnt_there_is_said_for_each_item() {
     let (status, said) = error(reply);
     assert_eq!(status, 400);
     assert!(said.starts_with("Nothing was proposed: items[0] (`Tag`): Desktop has no project"));
+}
+
+/// Whether a change is to a command or to a chain shows once it is found,
+/// also when it gives only a new name.
+#[test]
+fn a_change_is_to_a_chain_where_that_is_what_it_names() {
+    let found = there_find(json!([
+        {"project": "Site", "change": "Release", "chain": [{"run": "Deploy"}], "note": "n"},
+        {"project": "Site", "change": "Release", "name": "Ship", "note": "n"},
+        {"project": "Site", "change": "Deploy", "name": "Ship it", "note": "n"},
+        {"project": "Site", "name": "Nightly", "chain": [{"run": "Deploy"}]}
+    ]))
+    .unwrap();
+    let kinds: Vec<Kind> = found.iter().map(|(_, kept)| kept.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            Kind::ChangeChain,
+            Kind::ChangeChain,
+            Kind::Change,
+            Kind::NewChain
+        ]
+    );
+    let Proposed::ChangeChain {
+        command,
+        label,
+        steps,
+        ..
+    } = &found[1].0.what
+    else {
+        panic!("{:?}", found[1].0)
+    };
+    assert_eq!(*command, Uuid::from_u128(23));
+    assert_eq!((label.as_deref(), steps), (Some("Ship"), &None));
+}
+
+#[test]
+fn a_command_takes_no_steps_and_a_chain_no_text() {
+    let problems = there_find(json!([
+        {"project": "Site", "change": "Release", "command": "make", "note": "n"},
+        {"project": "Site", "change": "Release", "inputs": {"TAG": "line"}, "note": "n"},
+        {"project": "Site", "change": "Deploy", "chain": [{"run": "Deploy"}], "note": "n"}
+    ]))
+    .unwrap_err();
+    let said: Vec<&str> = problems.iter().map(|p| p.problem.as_str()).collect();
+    let no_text = "`Release` is a chain on Desktop, with no text or inputs of its own. Give its \
+                   steps in \"chain\", or change the command that one of them runs.";
+    assert_eq!(said[..2], [no_text; 2]);
+    assert_eq!(
+        said[2],
+        "`Deploy` is a command on Desktop, not a chain. Give its text in \"command\", or \
+         propose a new chain with a \"name\" and without \"change\"."
+    );
 }

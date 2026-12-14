@@ -1,6 +1,7 @@
 //! A paired computer without general transfer rights can mirror only
 //! into the project the other user chose.
 mod api_support;
+mod chain_support;
 mod core_support;
 mod remote_support;
 

@@ -6,9 +6,9 @@
 use super::parts::{Wanted, change, changes, file_offer, new, ran_for};
 use super::text::{self, tidy_line};
 use super::wire::{ItemProblem, Proposed, ProposedItem};
-use super::{Item, MAX_ITEMS, State, What};
+use super::{Item, MAX_ITEMS, State, What, chains};
 use crate::input_types::CustomType;
-use crate::model::{InstanceId, Project};
+use crate::model::{Command, CommandId, InstanceId, Project};
 
 /// What a proposal is checked against on the computer it goes to.
 pub struct Here<'a> {
@@ -36,23 +36,22 @@ pub fn count(count: usize) -> Option<String> {
 /// What is wrong with an item's own words, which the computer that
 /// proposes it can tell as well as the one it goes to.
 pub fn words(item: &ProposedItem) -> Option<String> {
-    let change = matches!(item.what, Proposed::Change { .. } | Proposed::Delete { .. });
-    if let Some(why) = text::note(&item.note, change) {
+    let changes = matches!(
+        item.what,
+        Proposed::Change { .. } | Proposed::ChangeChain { .. } | Proposed::Delete { .. }
+    );
+    if let Some(why) = text::note(&item.note, changes) {
         return Some(why);
     }
-    let (Proposed::New { inputs, .. } | Proposed::Change { inputs, .. }) = &item.what else {
-        return None;
-    };
-    if let Some(why) = text::inputs(inputs) {
-        return Some(why);
-    }
+    let described = |d: &Option<String>| d.as_deref().and_then(text::description);
     match &item.what {
         Proposed::New {
             label,
             line,
             description,
-            ..
-        } => text::label(label)
+            inputs,
+        } => text::inputs(inputs)
+            .or_else(|| text::label(label))
             .or_else(|| text::line(&tidy_line(line)))
             .or_else(|| text::description(description)),
         Proposed::Change {
@@ -70,11 +69,36 @@ pub fn words(item: &ProposedItem) -> Option<String> {
                         .into(),
                 );
             }
+            let line = || line.as_deref().and_then(|l| text::line(&tidy_line(l)));
+            text::inputs(inputs)
+                .or_else(|| label.as_deref().and_then(text::label))
+                .or_else(line)
+                .or_else(|| described(description))
+        }
+        Proposed::NewChain {
+            label,
+            description,
+            steps,
+        } => text::label(label)
+            .or_else(|| text::description(description))
+            .or_else(|| chains::words(steps)),
+        Proposed::ChangeChain {
+            label,
+            description,
+            steps,
+            ..
+        } => {
+            if label.is_none() && description.is_none() && steps.is_none() {
+                return Some(
+                    "It changes nothing. Give the chain's new \"name\", \"chain\" or \
+                     \"description\"."
+                        .into(),
+                );
+            }
             let label = label.as_deref().and_then(text::label);
-            let line = line.as_deref().and_then(|l| text::line(&tidy_line(l)));
             label
-                .or(line)
-                .or_else(|| description.as_deref().and_then(text::description))
+                .or_else(|| described(description))
+                .or_else(|| steps.as_ref().and_then(chains::words))
         }
         Proposed::PullFiles | Proposed::PushFiles | Proposed::Delete { .. } => None,
     }
@@ -122,13 +146,12 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
             description,
             inputs,
         } => {
-            let c = ran_for(p, *command, here)?;
-            if earlier.iter().any(|e| changes(e) == Some(c.id)) {
-                return Err(
-                    "Another item of the proposal changes that command already. Put \
-                            both changes in one item."
-                        .into(),
-                );
+            let c = to_change(p, *command, here, earlier)?;
+            if c.chain.is_some() {
+                return Err(format!(
+                    "`{}` is a chain on {me}, not a command. Give its steps in \"chain\".",
+                    c.label
+                ));
             }
             let wanted = Wanted {
                 label: label.as_deref(),
@@ -138,11 +161,36 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
             };
             What::Change(change(p, c, &wanted, here, earlier)?)
         }
+        Proposed::NewChain {
+            label,
+            description,
+            steps,
+        } => What::NewChain(chains::new(p, (label, description), steps, here, earlier)?),
+        Proposed::ChangeChain {
+            command,
+            label,
+            description,
+            steps,
+        } => {
+            let c = to_change(p, *command, here, earlier)?;
+            if c.chain.is_none() {
+                return Err(format!(
+                    "`{}` is a command on {me}, not a chain. Give its text in \"command\".",
+                    c.label
+                ));
+            }
+            let wanted = chains::Wanted {
+                label: label.as_deref(),
+                description: description.as_deref(),
+                steps: steps.as_ref(),
+            };
+            What::ChangeChain(chains::change(p, c, &wanted, here, earlier)?)
+        }
         Proposed::Delete { command } => {
             let Some(c) = p
                 .commands
                 .iter()
-                .find(|c| c.id == *command && crate::remote_commands::allowed(c, here.from))
+                .find(|c| c.id == *command && crate::remote_commands::allowed(p, c, here.from))
             else {
                 return Err(format!(
                     "{me} no longer offers that command to this computer. Ask for the list again."
@@ -161,6 +209,9 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
         Proposed::PushFiles => file_offer(p, me, earlier, true)?,
         Proposed::PullFiles => file_offer(p, me, earlier, false)?,
     };
+    for other in earlier.iter().filter(|e| e.project == p.id) {
+        chains::check_deletion(p, &what, &other.what)?;
+    }
     Ok(Item {
         project: p.id,
         note: item.note.trim().to_string(),
@@ -170,9 +221,27 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
     })
 }
 
+/// The command or the chain an item changes, which no earlier one does.
+fn to_change<'p>(
+    p: &'p Project,
+    id: CommandId,
+    here: &Here,
+    earlier: &[Item],
+) -> Result<&'p Command, String> {
+    let c = ran_for(p, id, here)?;
+    if earlier.iter().any(|e| changes(e) == Some(c.id)) {
+        return Err(
+            "Another item of the proposal changes that command already. Put both changes in one \
+             item."
+                .into(),
+        );
+    }
+    Ok(c)
+}
+
 #[cfg(test)]
 #[path = "check_names_tests.rs"]
 mod names_tests;
 #[cfg(test)]
 #[path = "check_tests.rs"]
-mod tests;
+pub(super) mod tests;

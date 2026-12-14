@@ -148,12 +148,9 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             folder,
             path,
         } => details::set_path(ctx, project, folder, &path).await,
-        Request::RunRemote {
-            project,
-            command,
-            inputs,
-            files,
-        } => return remote_run::run(ctx, stream, project, command, inputs, files).await,
+        Request::RunRemote { run, files } => {
+            return remote_run::run(ctx, stream, run, files).await;
+        }
         Request::Notify(note) => {
             let (reply, answer) = tokio::sync::oneshot::channel();
             let request = super::NetEvent::Notification {

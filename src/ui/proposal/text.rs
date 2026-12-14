@@ -280,7 +280,7 @@ pub fn diff(ui: &mut Ui, lines: &[Line]) {
 pub fn lines_said(n: usize) -> String {
     match n {
         1 => "1 line".into(),
-        n => format!("{} lines", fold::count(n)),
+        n => format!("{} lines", crate::units::count(n)),
     }
 }
 

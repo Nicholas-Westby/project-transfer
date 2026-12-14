@@ -65,7 +65,7 @@ pub fn all(dir: &Path) {
     // Tall enough that the linked row, last in the list, is on screen.
     let mut h = super::window(with_shared_commands(), [1100.0, 1000.0]);
     h.run_ok();
-    h.get_by_label("Shared").hover();
+    h.get_by_label_contains("Shared, ").hover();
     h.run_ok();
     super::finish(dir, "16b-command-rows-shared", &mut h);
     shot(dir, "16c-add-from-shared", with_shared_commands(), |h| {

@@ -187,7 +187,9 @@ pub fn note(ui: &mut Ui, text: &str) {
     let x = ui.spacing().button_padding.x.round() as i8;
     Frame::new()
         .inner_margin(Margin::symmetric(x, 0))
-        .show(ui, |ui| widgets::small_muted(ui, text));
+        // A menu's items fill its width, and a wrapped note would have its
+        // words spread out to do the same.
+        .show(ui, |ui| ui.vertical(|ui| widgets::small_muted(ui, text)));
 }
 
 #[cfg(test)]

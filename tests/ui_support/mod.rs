@@ -4,6 +4,7 @@
 
 pub mod a11y;
 pub mod batch;
+pub mod chains;
 pub mod drawn;
 pub mod lint;
 pub mod list;

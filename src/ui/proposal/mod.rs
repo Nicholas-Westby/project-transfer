@@ -4,6 +4,8 @@
 //! the Settings that go with it (`settings`).
 
 mod accept;
+mod chain;
+mod command;
 mod item;
 mod parts;
 mod rows;

@@ -1,6 +1,19 @@
-//! Sizes, speeds and durations as people read them.
+//! Counts, sizes, speeds and durations as people read them.
 
 use std::time::Duration;
+
+/// `n` with its thousands marked: "14,998".
+pub fn count(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, d) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(d);
+    }
+    out
+}
 
 pub fn size(n: u64) -> String {
     const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
@@ -68,6 +81,14 @@ mod tests {
 
     fn s(secs: u64) -> Duration {
         Duration::from_secs(secs)
+    }
+
+    #[test]
+    fn counts_are_said_with_thousands_marked() {
+        assert_eq!(count(7), "7");
+        assert_eq!(count(999), "999");
+        assert_eq!(count(14_998), "14,998");
+        assert_eq!(count(1_000_000), "1,000,000");
     }
 
     #[test]

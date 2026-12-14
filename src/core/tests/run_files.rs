@@ -4,8 +4,20 @@
 use super::*;
 use crate::command_text::CommandText;
 use crate::commands::command_hash;
+use crate::core::remote_checks::Allowed;
 use crate::input_types::{InputType, TypedInput};
 use crate::model::{Command, ProjectId};
+
+/// `c` as a paired computer that may run it on Desk.
+fn allowed(f: &Fixture, c: &Command) -> Allowed {
+    Allowed {
+        command: c.clone(),
+        steps: None,
+        project: f.project(),
+        cwd: f.folder("app"),
+        me: "Desk".into(),
+    }
+}
 
 fn typed(var: &str, id: &str) -> TypedInput {
     TypedInput {
@@ -101,10 +113,14 @@ fn a_run_that_brought_no_files_gets_an_empty_folder_or_is_turned_away() {
                          Update Project Transfer on this computer if it is older than the one \
                          on Desk, then run the command again with the files.";
     let inputs = [blank("INPUT_NOTES"), blank("INPUT_SHOTS")];
-    let refused = core.folder_for(&c, &inputs, &mut None, "Desk").unwrap_err();
+    let refused = core
+        .folder_for(&allowed(&f, &c), &inputs, &mut None)
+        .unwrap_err();
     assert_eq!(refused.theirs, OLDER);
     let typed = [("INPUT_NOTES".to_string(), "/etc/hosts".to_string())];
-    let refused = core.folder_for(&c, &typed, &mut None, "Desk").unwrap_err();
+    let refused = core
+        .folder_for(&allowed(&f, &c), &typed, &mut None)
+        .unwrap_err();
     assert_eq!(refused.theirs, OLDER);
 
     // An input that takes any number may get none.
@@ -113,8 +129,12 @@ fn a_run_that_brought_no_files_gets_an_empty_folder_or_is_turned_away() {
         ..c.clone()
     };
     let mut files = None;
-    core.folder_for(&only_shots, &[blank("INPUT_SHOTS")], &mut files, "Desk")
-        .unwrap();
+    core.folder_for(
+        &allowed(&f, &only_shots),
+        &[blank("INPUT_SHOTS")],
+        &mut files,
+    )
+    .unwrap();
     let folder = files.expect("an empty folder");
     let values = folder.values();
     assert_eq!(values[0].0, "INPUT_SHOTS");

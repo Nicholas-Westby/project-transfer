@@ -7,8 +7,8 @@
 use super::client::Connection;
 use super::fault::{lost, on_peer};
 use crate::commands::MAX_LINE;
-use crate::model::{CommandId, ProjectId};
-use crate::protocol::{FILES_END, Request, Response, SentFile, TooLong, read_msg_limited};
+use crate::proposals::tidy;
+use crate::protocol::{FILES_END, Request, Response, RunOf, SentFile, TooLong, read_msg_limited};
 use crate::run_files::{self, Local};
 use anyhow::{anyhow, bail};
 use std::time::{Duration, Instant};
@@ -26,6 +26,10 @@ pub const LINE_ROOM: usize = MAX_LINE * 3;
 /// The longest message of a run: a line of characters JSON spells out
 /// with six bytes each, and the little around it.
 const FRAME_ROOM: u32 = (MAX_LINE * 6 + 1024) as u32;
+
+/// The most characters kept of what a chain says it is at: a step's name
+/// and the numbers around it.
+const AT_ROOM: usize = 300;
 
 /// Some text a command printed on another computer.
 #[derive(Clone, Debug, PartialEq)]
@@ -51,19 +55,19 @@ pub enum RunEvent {
     },
     /// The command started.
     Started,
+    /// What a chain is at now: the step it runs, and which time that is.
+    At(String),
     Printed(Printed),
 }
 
 impl Connection {
-    /// Has the other computer run `command` with copies of `files`, and
-    /// tells `tell` how the run goes, each piece of what it prints
-    /// included. The exit code at the end is None when something stopped
-    /// the command. Dropping this hangs up, which stops the command there.
+    /// Has the other computer do `run` with copies of `files`, and tells
+    /// `tell` how the run goes, each piece of what it prints included. The
+    /// exit code at the end is None when something stopped the command.
+    /// Dropping this hangs up, which stops the command there.
     pub async fn follow_run(
         &mut self,
-        project: ProjectId,
-        command: CommandId,
-        inputs: &[(String, String)],
+        run: &RunOf,
         files: &[Local],
         mut tell: impl FnMut(RunEvent),
     ) -> anyhow::Result<Option<i32>> {
@@ -72,13 +76,11 @@ impl Connection {
             name: f.name.clone(),
             size: f.size,
         });
-        let run = Request::RunRemote {
-            project,
-            command,
-            inputs: inputs.to_vec(),
+        let ask = Request::RunRemote {
+            run: run.clone(),
             files: announced.collect(),
         };
-        self.send(&run).await?;
+        self.send(&ask).await?;
         tell(RunEvent::Asked);
         let name = self.peer_name.clone();
         if !files.is_empty() {
@@ -102,6 +104,8 @@ impl Connection {
                     cut(&mut text, LINE_ROOM);
                     tell(RunEvent::Printed(Printed { stderr, text, open }));
                 }
+                // It stands beside this computer's own words.
+                Response::RemoteAt { at } => tell(RunEvent::At(tidy(&at, AT_ROOM))),
                 Response::RemoteExit { code } => {
                     self.close().await;
                     return Ok(code);

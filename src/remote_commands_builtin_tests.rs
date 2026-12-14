@@ -1,7 +1,7 @@
 //! The built-in command that runs nothing and lets the computers ticked
 //! for it pull its project's files.
 
-use super::{LAPTOP, SANDBOX, command, id, project, run_for};
+use super::{LAPTOP, SANDBOX, command, id, paused, project, run_for};
 use crate::remote_commands::*;
 
 fn pulled_by(computers: &[u128]) -> Command {

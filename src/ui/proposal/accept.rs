@@ -17,6 +17,9 @@ pub enum Stop {
     Settling,
     /// It can't be accepted as it is, for this reason.
     Cannot(String),
+    /// Not before another item, for this reason. Accepting all of them
+    /// accepts that one first.
+    Later(String),
 }
 
 /// An Accept that shows `words`, named `name`, the main button's fill if
@@ -31,7 +34,7 @@ pub fn accept(ui: &mut Ui, words: &str, name: &str, filled: bool, stop: Option<&
     let add = |ui: &mut Ui| -> Response {
         match stop {
             None => ui.add(button),
-            Some(Stop::Cannot(_)) => ui.add_enabled(false, button),
+            Some(Stop::Cannot(_) | Stop::Later(_)) => ui.add_enabled(false, button),
             Some(Stop::Settling) => {
                 // As `Ui::disable` draws it, for this one control.
                 let opacity = ui.opacity();
@@ -51,7 +54,7 @@ pub fn accept(ui: &mut Ui, words: &str, name: &str, filled: bool, stop: Option<&
     let r = match stop {
         None => r,
         Some(Stop::Settling) => tips::off(r, SETTLING),
-        Some(Stop::Cannot(why)) => tips::off(r, why.as_str()),
+        Some(Stop::Cannot(why) | Stop::Later(why)) => tips::off(r, why.as_str()),
     };
     r.clicked()
 }

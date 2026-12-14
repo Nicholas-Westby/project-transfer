@@ -62,9 +62,12 @@ fn all_requests() -> Vec<(Request, Need)> {
         (R::Relay { to: u() }, Need::Paired),
         (
             R::RunRemote {
-                project: u(),
-                command: u(),
-                inputs: vec![],
+                run: crate::protocol::RunOf {
+                    project: u(),
+                    command: u(),
+                    chain: None,
+                    inputs: vec![],
+                },
                 files: vec![],
             },
             Need::Paired,

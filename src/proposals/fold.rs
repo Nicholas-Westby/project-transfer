@@ -11,6 +11,7 @@
 
 use super::Mark;
 use super::chars::{MAX_MARKS, hides, is_mark, mimics};
+use crate::units::count;
 
 /// The fewest empty lines in a row shown as how many there are.
 pub const EMPTY_LINES: usize = 3;
@@ -213,19 +214,6 @@ fn spaces(run: &[char]) -> String {
 /// How many lines `text` has.
 pub fn lines(text: &str) -> usize {
     text.split('\n').count()
-}
-
-/// `n` with its thousands marked: "14,998".
-pub fn count(n: usize) -> String {
-    let digits = n.to_string();
-    let mut out = String::new();
-    for (i, d) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(d);
-    }
-    out
 }
 
 #[cfg(test)]

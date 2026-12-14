@@ -2,7 +2,7 @@
 
 use crate::ignore_rules::IgnoreSpec;
 use crate::model::{
-    Command, CommandId, FolderId, InstanceId, Os, Permissions, Project, ProjectId, SharedCommand,
+    Command, FolderId, InstanceId, Os, Permissions, Project, ProjectId, SharedCommand,
 };
 use crate::proposals::{ProposalId, ProposedItem};
 use serde::{Deserialize, Serialize};
@@ -24,13 +24,14 @@ mod types;
 pub use response::Response;
 pub use types::{
     FILES_END, FolderScan, Parked, ProjectSummary, Reachable, RemoteCommand, RemoteFolder,
-    RemoteProject, SentFile,
+    RemoteProject, RunOf, SentFile,
 };
 
 /// 6 made the key exchange post-quantum, and what computers prove who they are
 /// with, so version 5 can't connect at all and never compares numbers
-/// (`net::older`). 5 added `Request::Park`. 4 added `Os::Linux`, which version 3
-/// can't read in a scan or a command.
+/// (`net::older`). It also lets computers run and propose chains. 5 added
+/// `Request::Park`. 4 added `Os::Linux`, which version 3 can't read in a scan
+/// or a command.
 pub const PROTOCOL_VERSION: u32 = 6;
 const MAX_MSG: u32 = 64 * 1024 * 1024;
 /// The most of a file one `ReadFile` answer carries, and so the most the
@@ -229,9 +230,8 @@ pub enum Request {
     /// doesn't read: a version that doesn't know files gets past it to
     /// say that it can't read the input's type.
     RunRemote {
-        project: ProjectId,
-        command: CommandId,
-        inputs: Vec<(String, String)>,
+        #[serde(flatten)]
+        run: RunOf,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         files: Vec<SentFile>,
     },

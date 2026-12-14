@@ -34,6 +34,14 @@ pub struct Values {
     /// Bring the first box that doesn't fit into view, once: Run was just
     /// clicked, and a long sheet may have it out of sight.
     pub jump: bool,
+    /// The step of a chain it is for. Its boxes are named after it, as two
+    /// steps can ask for the same input.
+    step: Option<String>,
+    /// The input whose box has the keyboard, by variable.
+    at: Option<String>,
+    /// The input that is being typed for an earlier step of the chain, and
+    /// for this one with it.
+    along: Option<String>,
 }
 
 /// Whose word a sheet's check is.
@@ -74,10 +82,53 @@ struct Looked {
 }
 
 impl Values {
+    /// For the step `number` of a chain. The keyboard starts at the top of
+    /// the sheet, so a box at the end never scrolls a step off it before
+    /// anyone has read it.
+    pub fn of_step(number: &str) -> Values {
+        Values {
+            focused: true,
+            step: Some(number.into()),
+            ..Default::default()
+        }
+    }
+
     /// Whether nothing is typed or chosen, so a stray click may close the
     /// sheet.
     pub fn blank(&self) -> bool {
         self.typed.values().all(|v| v.trim().is_empty()) && self.files.values().all(Vec::is_empty)
+    }
+
+    /// The value an earlier step's box is at, if it is this step's too. Its
+    /// box here says nothing of it yet, as half a value is no mistake.
+    pub(super) fn goes_along(&mut self, earlier: &[Values]) {
+        self.along = earlier.iter().find_map(|v| {
+            let var = v.at.as_ref()?;
+            let mine = self.typed.get(var);
+            let same = mine.is_some() && mine == v.typed.get(var);
+            same.then(|| var.clone())
+        });
+    }
+
+    /// Answers as an earlier step does, whose answers were `was` and are
+    /// `now`: for each input that had the same one. Most chains want one
+    /// value throughout, and every box can still take its own.
+    pub(super) fn follow(&mut self, was: &Values, now: &Values) {
+        fn take<T: Clone + PartialEq>(
+            mine: &mut BTreeMap<String, T>,
+            was: &BTreeMap<String, T>,
+            now: &BTreeMap<String, T>,
+        ) {
+            for (var, value) in mine {
+                if let (Some(was), Some(now)) = (was.get(var), now.get(var))
+                    && value == was
+                {
+                    value.clone_from(now);
+                }
+            }
+        }
+        take(&mut self.typed, &was.typed, &now.typed);
+        take(&mut self.files, &was.files, &now.files);
     }
 
     /// Looks at the files chosen, once for each choice.
@@ -130,11 +181,17 @@ impl Values {
         self.look(&file_inputs, judge.os());
         let looked = self.looked.clone().expect("just looked");
         let sizes = |p: &Path| looked.sizes.get(p).copied();
+        self.at = None;
         for (n, input) in command_inputs::inputs(line).iter().enumerate() {
             let kind = input_types::type_of(types, &input.var);
+            let name = match &self.step {
+                Some(step) => format!("{} of step {step}", input.label),
+                None => input.label.clone(),
+            };
             if let Some(takes) = kind.files() {
                 let problems = looked.problems.iter();
                 let shown = input_files::Shown {
+                    name: &name,
                     focus: n == 0 && !self.focused,
                     tried: self.tried,
                     jump: &mut self.jump,
@@ -149,11 +206,15 @@ impl Values {
             }
             let value = self.typed.entry(input.var.clone()).or_default();
             let state = Shown {
+                name: &name,
                 focus: n == 0 && !self.focused,
                 tried: self.tried,
+                typing: self.along.as_ref() == Some(&input.var),
                 jump: &mut self.jump,
             };
-            value_box(ui, input, &kind, value, judge, state);
+            if value_box(ui, input, &kind, value, judge, state) {
+                self.at = Some(input.var.clone());
+            }
         }
         let whole: Vec<&Problem> = looked.problems.iter().filter(|p| p.var.is_none()).collect();
         if let Some(said) = input_files::whole(ui, &whole)

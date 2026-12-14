@@ -4,27 +4,26 @@
 
 use super::Core;
 use super::run_files_here::with_files;
+use crate::chain::Chain;
 use crate::command_inputs;
 use crate::input_types;
-use crate::model::{Command, CommandId, InstanceId, ProjectId};
+use crate::model::{Command, InstanceId, Project};
 use crate::net::Refusal;
+use crate::protocol::RunOf;
 use crate::remote_commands::{self, MAX_INPUT_BYTES};
-use crate::run_files::RunFolder;
+use crate::run_files::{self, FileInput, RunFolder};
 use std::path::{Path, PathBuf};
 
 impl Core {
-    /// The command `who` may run here, and where; or why it may not.
-    pub(super) async fn allowed(
-        &self,
-        who: &Asker<'_>,
-        project: ProjectId,
-        cmd: CommandId,
-    ) -> Result<Allowed, Refusal> {
+    /// The command or the chain `who` may run here, and where; or why it
+    /// may not.
+    pub(super) async fn allowed(&self, who: &Asker<'_>, run: &RunOf) -> Result<Allowed, Refusal> {
         let me = self.shared.settings.read().await.name.clone();
         let all = self.shared.projects.read().await;
         // One answer whether it doesn't exist or isn't this computer's to
         // run, so asking around tells nothing about the commands here.
-        let Some((p, c)) = remote_commands::to_run(&all, project, cmd, who.id) else {
+        let found = remote_commands::to_run(&all, run.project, run.command, who.id);
+        let Some((p, c)) = found else {
             return Err(Refusal {
                 theirs: format!(
                     "{me} doesn't run that command for this computer. On {me}, edit the \
@@ -50,6 +49,21 @@ impl Core {
                 ),
             });
         }
+        let steps = match &c.chain {
+            None => None,
+            Some(chain) => Some(chain.filled(p).map_err(Refusal::same)?),
+        };
+        // What runs is what its asker looked over, every step of it.
+        let stamp = c.chain.as_ref().and_then(|c| c.outline(p).ok());
+        if stamp.map(|o| o.stamp) != run.chain {
+            return Err(Refusal {
+                theirs: format!(
+                    "`{label}` changed on {me}, so it did not run. Look it over as it is now, \
+                     then run it again."
+                ),
+                ours: format!("it asked to run `{label}` as it was before it changed."),
+            });
+        }
         let primary = p.folders.iter().find(|f| f.id == p.primary);
         let Some(cwd) = primary.and_then(|f| f.local_path.clone()) else {
             return Err(Refusal {
@@ -67,45 +81,71 @@ impl Core {
         };
         Ok(Allowed {
             command: c.clone(),
-            project: p.name.clone(),
+            steps,
+            project: p.clone(),
             cwd,
             me,
         })
     }
+}
 
-    /// The values `command` runs with: those sent for its inputs, and the
-    /// paths of its files in `files`.
-    pub(super) fn values_for_run(
+impl Allowed {
+    /// The values it runs with: those sent for its inputs, and the paths
+    /// of its files in `files`. None for a chain, whose steps each get
+    /// theirs as they start; all of them are checked here, as nothing
+    /// starts with a value that a later step can't take.
+    pub(super) fn values(
         &self,
-        command: &Command,
         inputs: &[(String, String)],
         files: Option<&RunFolder>,
-        cwd: &Path,
-    ) -> Result<Vec<(String, String)>, Refusal> {
-        let label = &command.label;
-        if let Some((var, _)) = inputs.iter().find(|(_, v)| v.len() > MAX_INPUT_BYTES) {
-            let name = var.strip_prefix(command_inputs::PREFIX).unwrap_or(var);
-            return Err(Refusal::same(format!(
-                "`{label}` did not run: the value for {name} is over 16 KiB."
-            )));
-        }
+    ) -> Result<Option<Vec<(String, String)>>, Refusal> {
+        let label = &self.command.label;
         let given = match files {
             Some(folder) => with_files(inputs, folder),
             None => inputs.to_vec(),
         };
-        let env = command_inputs::values_for(&command.line, &given).map_err(|missing| {
-            Refusal::same(format!(
-                "`{label}` did not run: it needs a value for {}.",
-                missing.label
-            ))
-        })?;
-        // The asking computer checks too, to say so sooner; only this
-        // check decides, from this computer's own copy of the types.
-        let types = &command.input_types;
-        if let Some(why) = input_types::refusal(types, &command.line, &env, Some(cwd)) {
-            return Err(Refusal::same(format!("`{label}` did not run: {why}")));
+        let Some(steps) = &self.steps else {
+            let env = values_for(&self.command, &given, &self.cwd);
+            let refused = |why| Refusal::same(format!("`{label}` did not run: {why}"));
+            return env.map(Some).map_err(refused);
+        };
+        for ((number, step), args) in steps.numbered().iter().zip(steps.args(&given, None)) {
+            if let Err(why) = values_for(&step.command, &args.values, &self.cwd) {
+                let name = &step.command.label;
+                return Err(Refusal::same(format!(
+                    "`{label}` did not run. Step {number}, `{name}`: {why}"
+                )));
+            }
         }
-        Ok(env)
+        Ok(None)
+    }
+
+    /// Its inputs that take files, or those of every step of a chain.
+    pub(super) fn file_inputs(&self) -> Vec<FileInput> {
+        match &self.steps {
+            Some(steps) => steps.shown().file_inputs(),
+            None => run_files::file_inputs(&self.command.line, &self.command.input_types),
+        }
+    }
+}
+
+/// What `command` runs with, or why it can't run with what was `given`.
+fn values_for(
+    command: &Command,
+    given: &[(String, String)],
+    cwd: &Path,
+) -> Result<Vec<(String, String)>, String> {
+    if let Some((var, _)) = given.iter().find(|(_, v)| v.len() > MAX_INPUT_BYTES) {
+        let name = var.strip_prefix(command_inputs::PREFIX).unwrap_or(var);
+        return Err(format!("the value for {name} is over 16 KiB."));
+    }
+    let env = command_inputs::values_for(&command.line, given)
+        .map_err(|missing| format!("it needs a value for {}.", missing.label))?;
+    // The asking computer checks too, to say so sooner; only this check
+    // decides, from this computer's own copy of the types.
+    match input_types::refusal(&command.input_types, &command.line, &env, Some(cwd)) {
+        Some(why) => Err(why),
+        None => Ok(env),
     }
 }
 
@@ -115,11 +155,12 @@ pub(super) struct Asker<'a> {
     pub(super) name: &'a str,
 }
 
-/// A command a paired computer may run here.
+/// A command or a chain that a paired computer may run here.
 pub(super) struct Allowed {
     pub(super) command: Command,
-    /// The name of its project.
-    pub(super) project: String,
+    /// For a chain, its steps with the commands as they are now.
+    pub(super) steps: Option<Chain<Command>>,
+    pub(super) project: Project,
     /// Where it runs: the project's primary folder.
     pub(super) cwd: PathBuf,
     /// This computer's name, for what the asker is told.

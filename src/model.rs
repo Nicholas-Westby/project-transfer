@@ -119,7 +119,8 @@ impl Os {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Command {
     pub id: CommandId,
-    /// Local orchestration only. Transfers strip this in both directions.
+    /// Set for a chain of other commands, whose own text is empty. Local
+    /// only: transfers strip this in both directions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chain: Option<crate::chain::Chain>,
     pub label: String,
@@ -164,6 +165,10 @@ pub struct RemoteRuns {
     /// it does instead, by name (`remote_commands::PULL_FILES`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub builtin: Option<String>,
+    /// For a chain, whose `allowed_hash` is of its steps: the text of each
+    /// of its commands that user allowed with it (`chain::shared`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub texts: Vec<crate::chain::AllowedText>,
 }
 
 /// A command any project can add, linked so it follows every edit, or as a

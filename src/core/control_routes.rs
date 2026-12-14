@@ -16,8 +16,8 @@ use crate::control::run::{
     Collected, Ended, OUTPUT_ROOM, Reached, RunBody, never_started, result, seconds,
     unfound_in_time,
 };
+use crate::protocol::RunOf;
 use crate::remote_commands::PULL_FILES;
-use crate::run_files;
 use serde_json::{Value, json};
 use std::time::Instant;
 
@@ -251,15 +251,17 @@ impl Core {
         }
         *cmd = now;
         let given = inputs_for(&cmd.command, &ask.inputs)?;
-        let c = &cmd.command;
-        if !run_files::file_inputs(&c.line, &c.input_types).is_empty() {
+        if !cmd.command.file_inputs().is_empty() {
             out.sent = Some(control::run_files::sent(&given.files));
         }
         let call = RemoteAsk {
             peer: cmd.computer,
-            project: cmd.command.project,
-            command: cmd.command.id,
-            inputs: given.values,
+            run: RunOf {
+                project: cmd.command.project,
+                command: cmd.command.id,
+                chain: cmd.command.chain.as_ref().map(|c| c.stamp.clone()),
+                inputs: given.values,
+            },
             files: given.files,
         };
         let ran = self.follow_remote(conn, &call, |event| out.told(event));

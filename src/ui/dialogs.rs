@@ -1,10 +1,11 @@
 //! Modal sheets and the one confirmation dialog every risky action uses.
 
+use super::preview_view::ticks;
 use super::theme::decor::{self, Part};
 use super::theme::{self, Palette};
 use super::widgets;
 use super::{rows, sheets};
-use egui::{Frame, Id, Margin, Modal, RichText, ScrollArea, Ui};
+use egui::{Frame, Id, Label, Margin, Modal, RichText, ScrollArea, Ui};
 use std::hash::Hash;
 
 pub const CONFIRM_WIDTH: f32 = 440.0;
@@ -197,7 +198,7 @@ pub fn confirm_with(
     let r = sheet(ui, id, CONFIRM_WIDTH, true, |ui| {
         sheet_title(ui, title);
         let ink = Palette::of(ui.ctx()).ink;
-        ui.label(RichText::new(body).color(ink));
+        ui.add(Label::new(ticks(body, ink)).wrap());
         extra(ui);
         button_row(ui, confirm_label, destructive, true)
     });

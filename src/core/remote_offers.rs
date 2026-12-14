@@ -216,6 +216,17 @@ impl Core {
     /// its version runs nothing for anyone.
     pub(super) fn offers(&self, peer: InstanceId, commands: Option<Vec<RemoteCommand>>) {
         self.silences.answered(peer);
+        // A chain past what one may be, which no version makes, is left out
+        // rather than drawn: it could be as deep or as long as it likes.
+        let fits = |c: &RemoteCommand| {
+            c.chain
+                .as_ref()
+                .is_none_or(|o| o.chain.check_shape().is_ok())
+        };
+        let commands = commands.map(|mut all| {
+            all.retain(fits);
+            all
+        });
         self.ui.update(|s| {
             let had = s.remote_commands.get(&peer);
             if had != commands.as_ref() {

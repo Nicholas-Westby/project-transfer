@@ -15,6 +15,8 @@ use std::path::{Path, PathBuf};
 
 /// What a box shows besides the files this frame.
 pub(super) struct Shown<'a> {
+    /// What it goes by, which starts with the caption over it.
+    pub name: &'a str,
     pub focus: bool,
     /// Run was clicked, so an input without the file it needs says so.
     pub tried: bool,
@@ -38,20 +40,15 @@ pub(super) fn files_box(
     let pal = Palette::of(ui.ctx());
     ui.add_space(8.0);
     widgets::muted(ui, &input.label);
+    let name = shown.name;
     let (words, title) = match (takes, chosen.is_empty()) {
-        (Files::One, true) => (
-            "Choose a file…",
-            format!("Choose a file for {}", input.label),
-        ),
-        (Files::One, false) => (
-            "Choose another file…",
-            format!("Choose a file for {}", input.label),
-        ),
-        (Files::Any, _) => ("Add files…", format!("Choose files for {}", input.label)),
+        (Files::One, true) => ("Choose a file…", format!("Choose a file for {name}")),
+        (Files::One, false) => ("Choose another file…", format!("Choose a file for {name}")),
+        (Files::Any, _) => ("Add files…", format!("Choose files for {name}")),
     };
     let button = ui.button(words);
     // Two inputs that take files would have two of each otherwise.
-    let button = said::named(button, &format!("{words} for {}", input.label));
+    let button = said::named(button, &format!("{words} for {name}"));
     if shown.focus {
         button.request_focus();
     }
@@ -73,18 +70,18 @@ pub(super) fn files_box(
     let names: Vec<String> = chosen.iter().map(|p| name_of(p)).collect();
     let places = places(chosen, &names);
     for (i, path) in chosen.iter().enumerate() {
-        let name = &names[i];
+        let file = &names[i];
         let size = (shown.sizes)(path).map(units::size);
         let at = places[i].as_ref().map(|p| format!("in {p}"));
-        let text = [Some(name.clone()), size, at.clone()];
+        let text = [Some(file.clone()), size, at.clone()];
         let text = text.into_iter().flatten().collect::<Vec<_>>().join(" · ");
         ui.horizontal(|ui| {
             let r = ui.label(RichText::new(text).color(pal.ink));
             tips::tip(r, path.display().to_string());
             links::room(ui);
             let r = links::quiet(ui, "Remove", Some(pal.removed));
-            let which = at.map_or_else(|| name.clone(), |at| format!("{name} {at}"));
-            let named = format!("Remove {which} from {}", input.label);
+            let which = at.map_or_else(|| file.clone(), |at| format!("{file} {at}"));
+            let named = format!("Remove {which} from {name}");
             // Where the file is, for a keyboard and a screen reader too.
             let r = tips::tip(said::named(r, &named), path.display().to_string());
             if r.clicked() {

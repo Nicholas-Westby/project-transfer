@@ -3,16 +3,19 @@
 //! it, and to run one and hand back what it printed.
 
 pub mod access;
+mod chains;
 pub mod commands;
 pub mod compare_body;
 pub mod compare_pick;
 pub mod compare_said;
 pub mod help;
 pub mod http;
+mod inputs;
 pub mod job;
 pub mod projects;
 pub mod proposal_body;
 pub mod proposal_find;
+mod proposal_item;
 pub mod proposal_said;
 pub mod pull;
 mod pull_notes;

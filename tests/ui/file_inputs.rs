@@ -10,6 +10,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::Action;
 use project_transfer::model::Os;
+use project_transfer::protocol::RunOf;
 use project_transfer::ui::{App, Backend, FolderPicker, Sheet};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -226,12 +227,15 @@ fn files_for_another_computer_are_sent_with_the_run() {
         fake.actions(),
         vec![Action::RunRemote {
             peer: DESKTOP,
-            project,
-            command: TOKEN,
-            inputs: vec![
-                ("INPUT_NOTES".into(), String::new()),
-                ("INPUT_SHOTS".into(), String::new()),
-            ],
+            run: RunOf {
+                project,
+                command: TOKEN,
+                chain: None,
+                inputs: vec![
+                    ("INPUT_NOTES".into(), String::new()),
+                    ("INPUT_SHOTS".into(), String::new()),
+                ],
+            },
             files: vec![
                 ("INPUT_NOTES".into(), vec![notes]),
                 ("INPUT_SHOTS".into(), vec![a]),

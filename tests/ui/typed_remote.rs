@@ -8,6 +8,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::Action;
+use project_transfer::protocol::RunOf;
 use project_transfer::ui::{App, Backend};
 use std::sync::Arc;
 
@@ -33,9 +34,12 @@ fn run_token(h: &mut Harness<'static, App>) {
 fn sent(fake: &FakeBackend, days: &str) -> Vec<Action> {
     vec![Action::RunRemote {
         peer: DESKTOP,
-        project: fake.snapshot().projects[0].id,
-        command: TOKEN,
-        inputs: vec![("INPUT_DAYS".into(), days.into())],
+        run: RunOf {
+            project: fake.snapshot().projects[0].id,
+            command: TOKEN,
+            chain: None,
+            inputs: vec![("INPUT_DAYS".into(), days.into())],
+        },
         files: vec![],
     }]
 }

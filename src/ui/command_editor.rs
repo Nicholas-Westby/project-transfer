@@ -3,6 +3,7 @@
 //! which projects an edit reaches. The label, description and command boxes
 //! are in `command_fields`, and the box for remote runs in `remote_box`.
 
+use super::chain_remote::edit_reaches;
 pub(super) use super::command_fields::{DESCRIPTION_HEIGHT, SCRIPT_HEIGHT, command_fields, named};
 use super::remote_box::{Blocked, remote_box, same};
 use super::theme::Palette;
@@ -76,6 +77,14 @@ impl App {
                 };
                 let keep = kept.as_ref().map(|_| &mut d.keep);
                 remote_box(ui, s, d.project, &mut d.remote, keep, blocked);
+                let reaches = match linked {
+                    Some(shared) => edit_reaches(s, |c| !c.deleted && c.linked_to == Some(shared)),
+                    None => edit_reaches(s, |c| c.id == d.id),
+                };
+                if let Some(chains) = reaches {
+                    ui.add_space(4.0);
+                    widgets::caution(ui, &chains);
+                }
             });
             let confirm = match linked {
                 Some(_) => "Save shared command",

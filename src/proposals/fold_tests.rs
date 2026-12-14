@@ -254,11 +254,7 @@ fn a_change_shows_runs_of_empty_lines_that_fare_alike_as_how_many() {
 }
 
 #[test]
-fn counts_are_said_with_thousands_marked() {
-    assert_eq!(count(7), "7");
-    assert_eq!(count(999), "999");
-    assert_eq!(count(14_998), "14,998");
-    assert_eq!(count(1_000_000), "1,000,000");
+fn lines_are_counted_and_the_marked_ones_told() {
     assert_eq!(lines("one"), 1);
     assert_eq!(lines("one\ntwo"), 2);
     let l = line(1, vec![text("a"), marker("‹U+200B›")]);

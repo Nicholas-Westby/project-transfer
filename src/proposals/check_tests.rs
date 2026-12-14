@@ -5,11 +5,11 @@ use crate::proposals::{Change, NewCommand, ProposedItem};
 use crate::remote_commands::{allow, pull_files};
 use uuid::Uuid;
 
-pub(super) const LAPTOP: InstanceId = Uuid::from_u128(100);
-pub(super) const DESK: InstanceId = Uuid::from_u128(101);
-pub(super) const SITE: Uuid = Uuid::from_u128(1);
-pub(super) const TOKEN: Uuid = Uuid::from_u128(10);
-pub(super) const KEPT: Uuid = Uuid::from_u128(11);
+pub(in crate::proposals) const LAPTOP: InstanceId = Uuid::from_u128(100);
+pub(in crate::proposals) const DESK: InstanceId = Uuid::from_u128(101);
+pub(in crate::proposals) const SITE: Uuid = Uuid::from_u128(1);
+pub(in crate::proposals) const TOKEN: Uuid = Uuid::from_u128(10);
+pub(in crate::proposals) const KEPT: Uuid = Uuid::from_u128(11);
 
 fn command(id: Uuid, label: &str, line: &str, for_whom: &[InstanceId]) -> Command {
     let mut c = Command {
@@ -30,7 +30,7 @@ fn command(id: Uuid, label: &str, line: &str, for_whom: &[InstanceId]) -> Comman
     c
 }
 
-pub(super) fn site() -> Project {
+pub(in crate::proposals) fn site() -> Project {
     let folder = Folder {
         id: Uuid::from_u128(2),
         name: "site".into(),
@@ -65,7 +65,7 @@ fn tag() -> CustomType {
     }
 }
 
-pub(super) fn check(
+pub(in crate::proposals) fn check(
     items: &[ProposedItem],
     projects: &[Project],
 ) -> Result<Vec<Item>, Vec<ItemProblem>> {
@@ -79,7 +79,7 @@ pub(super) fn check(
     take_in(items, &here)
 }
 
-pub(super) fn new(label: &str, line: &str, inputs: &[(&str, &str)]) -> ProposedItem {
+pub(in crate::proposals) fn new(label: &str, line: &str, inputs: &[(&str, &str)]) -> ProposedItem {
     ProposedItem {
         project: SITE,
         note: "So the bot can tag releases.".into(),
@@ -95,7 +95,7 @@ pub(super) fn new(label: &str, line: &str, inputs: &[(&str, &str)]) -> ProposedI
     }
 }
 
-pub(super) fn change(command: Uuid, line: Option<&str>, note: &str) -> ProposedItem {
+pub(in crate::proposals) fn change(command: Uuid, line: Option<&str>, note: &str) -> ProposedItem {
     ProposedItem {
         project: SITE,
         note: note.into(),
@@ -109,7 +109,9 @@ pub(super) fn change(command: Uuid, line: Option<&str>, note: &str) -> ProposedI
     }
 }
 
-pub(super) fn problems(result: Result<Vec<Item>, Vec<ItemProblem>>) -> Vec<(usize, String)> {
+pub(in crate::proposals) fn problems(
+    result: Result<Vec<Item>, Vec<ItemProblem>>,
+) -> Vec<(usize, String)> {
     let all = result.expect_err("taken in");
     all.into_iter().map(|p| (p.item, p.problem)).collect()
 }

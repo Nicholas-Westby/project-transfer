@@ -51,8 +51,7 @@ pub fn missing(label: &str, var: &str, takes: Files) -> Reply {
 /// The files given for `c`'s inputs, looked at for the system the command
 /// runs on.
 pub fn gathered(c: &RemoteCommand, chosen: &[(String, Vec<PathBuf>)]) -> Result<Vec<Local>, Reply> {
-    let inputs = run_files::file_inputs(&c.line, &c.input_types);
-    run_files::gather(&inputs, chosen, c.os).map_err(|found| {
+    run_files::gather(&c.file_inputs(), chosen, c.os).map_err(|found| {
         let each: Vec<Value> = found
             .iter()
             .map(|p| json!({ "input": p.var, "problem": p.text }))

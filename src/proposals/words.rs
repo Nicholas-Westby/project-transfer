@@ -1,6 +1,6 @@
 //! What the window and the activity strip call an item of a proposal.
 
-use super::{Item, Kind, What, command};
+use super::{ChainChange, Change, Item, Kind, NewChain, NewCommand, What, command};
 use crate::model::Project;
 use crate::remote_commands::{PULL_FILES_LABEL, PUSH_FILES_LABEL};
 
@@ -8,11 +8,16 @@ use crate::remote_commands::{PULL_FILES_LABEL, PUSH_FILES_LABEL};
 /// `Site`".
 pub fn item_name(item: &Item, projects: &[Project]) -> String {
     match &item.what {
-        What::New(n) => format!("`{}`", n.label),
-        What::Change(change) => match command(projects, item, change.command) {
-            Some(c) => format!("the change to `{}`", c.label),
-            None => "a change to a command that is gone".into(),
-        },
+        What::New(NewCommand { label, .. }) | What::NewChain(NewChain { label, .. }) => {
+            format!("`{label}`")
+        }
+        What::Change(Change { command: id, .. })
+        | What::ChangeChain(ChainChange { command: id, .. }) => {
+            match command(projects, item, *id) {
+                Some(c) => format!("the change to `{}`", c.label),
+                None => "a change to a command that is gone".into(),
+            }
+        }
         What::Delete { .. } => format!("the deletion of `{}`", command_name(item, projects)),
         What::PullFiles | What::PushFiles => {
             let label = command_name(item, projects);
@@ -29,8 +34,11 @@ pub fn item_name(item: &Item, projects: &[Project]) -> String {
 /// proposes, or the one a change is to.
 pub fn command_name(item: &Item, projects: &[Project]) -> String {
     match &item.what {
-        What::New(n) => n.label.clone(),
-        What::Change(change) => command(projects, item, change.command)
+        What::New(NewCommand { label, .. }) | What::NewChain(NewChain { label, .. }) => {
+            label.clone()
+        }
+        What::Change(Change { command: id, .. })
+        | What::ChangeChain(ChainChange { command: id, .. }) => command(projects, item, *id)
             .map_or_else(|| "A command that is gone".into(), |c| c.label.clone()),
         What::Delete { command: id, label } => {
             command(projects, item, *id).map_or_else(|| label.clone(), |c| c.label.clone())
@@ -47,6 +55,8 @@ pub fn kinds_said(kinds: &[Kind]) -> String {
         return match one {
             Kind::New => "a new command",
             Kind::Change => "a change to a command",
+            Kind::NewChain => "a new chain",
+            Kind::ChangeChain => "a change to a chain",
             Kind::Delete => "a command deletion",
             Kind::PullFiles => "Pull files for a project",
             Kind::PushFiles => "Push files for a project",
@@ -60,7 +70,12 @@ pub fn kinds_said(kinds: &[Kind]) -> String {
         1 => parts.push("1 new command".to_string()),
         k => parts.push(format!("{k} new commands")),
     }
-    match n(Kind::Change) {
+    match n(Kind::NewChain) {
+        0 => {}
+        1 => parts.push("1 new chain".to_string()),
+        k => parts.push(format!("{k} new chains")),
+    }
+    match n(Kind::Change) + n(Kind::ChangeChain) {
         0 => {}
         1 => parts.push("1 change".to_string()),
         k => parts.push(format!("{k} changes")),

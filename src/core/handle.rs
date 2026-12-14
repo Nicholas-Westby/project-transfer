@@ -127,7 +127,7 @@ impl Core {
                 Ok(())
             }
 
-            Action::SaveChain(p, id, name, chain) => self.save_chain(p, id, name, chain).await,
+            Action::SaveChain(edit) => self.save_chain(*edit).await,
             Action::RunChain(p, id, hash, args) => self.run_chain(p, id, hash, args).await,
             Action::AddCommand(p, text) => self.add_command(p, text, Vec::new()).await,
             Action::AddCommandFor(p, text, computers) => self.add_command(p, text, computers).await,
@@ -153,21 +153,9 @@ impl Core {
             Action::LetCommandTravel(p, c) => self.let_command_travel(p, c).await,
             Action::LetPullFiles(p, computers) => self.let_files(p, computers, false).await,
             Action::LetPushFiles(p, computers) => self.let_files(p, computers, true).await,
-            Action::RunRemote {
-                peer,
-                project,
-                command,
-                inputs,
-                files,
-            } => {
-                let files = self.files_to_send(peer, command, &files)?;
-                self.run_remote(super::RemoteAsk {
-                    peer,
-                    project,
-                    command,
-                    inputs,
-                    files,
-                })
+            Action::RunRemote { peer, run, files } => {
+                let files = self.files_to_send(peer, run.command, &files)?;
+                self.run_remote(super::RemoteAsk { peer, run, files })
             }
             Action::StopRemote(peer, c) => {
                 self.stop_remote(peer, c);

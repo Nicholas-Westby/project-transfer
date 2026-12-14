@@ -5,6 +5,8 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::Path;
 
 mod chains;
+mod chains_shared;
+mod chains_steps;
 mod control;
 mod described;
 mod found;

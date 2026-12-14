@@ -17,7 +17,7 @@ use std::path::Path;
 #[test]
 fn the_list_of_projects_is_what_the_api_lists() {
     let blocks = examples();
-    let shown = &blocks[6];
+    let shown = &blocks[7];
     let id = uuid::Uuid::from_u128(1);
     let mine = Project {
         id,
@@ -75,7 +75,7 @@ fn the_example_of_a_transfer_is_one_and_its_answer_is_what_a_push_gets() {
     let body = line.split("-d '").nth(1).unwrap().trim_end_matches('\'');
     let ask = TransferBody::read(body.as_bytes()).unwrap();
     assert_eq!(ask.direction, Direction::Push);
-    let shown = &examples()[7];
+    let shown = &examples()[8];
     let job = Job {
         direction: Direction::Push,
         computer: uuid::Uuid::nil(),
@@ -111,7 +111,7 @@ fn the_example_of_a_compare_is_one_and_its_answer_is_what_a_compare_gets() {
     let body = sent.split("-d '").nth(1).unwrap().trim_end_matches('\'');
     let ask = CompareBody::read(body.as_bytes()).unwrap();
     assert_eq!(ask.project, "garden-planner");
-    let shown = &examples()[8];
+    let shown = &examples()[9];
     let named = Named {
         computer: uuid::Uuid::nil(),
         computer_name: "Desktop Swift Heron",

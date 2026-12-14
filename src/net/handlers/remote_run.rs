@@ -6,9 +6,9 @@
 
 use super::{Ctx, refused};
 use crate::commands::CommandOutput;
-use crate::model::{CommandId, InstanceId, ProjectId};
+use crate::model::InstanceId;
 use crate::net::NetEvent;
-use crate::protocol::{Response, SentFile, write_msg};
+use crate::protocol::{Response, RunOf, SentFile, write_msg};
 use crate::run_files::{RunFolder, Unkept};
 use anyhow::bail;
 use std::pin::Pin;
@@ -37,9 +37,7 @@ const UNANSWERED: &str = "That computer can't run commands right now. Restart Pr
 pub struct RemoteRunRequest {
     pub peer: InstanceId,
     pub peer_name: String,
-    pub project: ProjectId,
-    pub command: CommandId,
-    pub inputs: Vec<(String, String)>,
+    pub run: RunOf,
     /// The files that came with the run, in their folder, which goes when
     /// this does unless the run takes it. None when none came.
     pub files: Option<RunFolder>,
@@ -54,10 +52,7 @@ pub struct RemoteRunRequest {
 pub struct RunFilesRequest {
     pub peer: InstanceId,
     pub peer_name: String,
-    pub project: ProjectId,
-    pub command: CommandId,
-    /// The values sent for the run's other inputs, as `RemoteRunRequest`.
-    pub inputs: Vec<(String, String)>,
+    pub run: RunOf,
     pub files: Vec<SentFile>,
     /// Where they go, or why they may not come, in words for the asker.
     pub reply: oneshot::Sender<Result<RunFolder, String>>,
@@ -78,9 +73,7 @@ pub struct RemoteRun {
 pub async fn run<S: AsyncRead + AsyncWrite + Unpin + Send>(
     ctx: &Ctx<'_>,
     stream: &mut S,
-    project: ProjectId,
-    command: CommandId,
-    inputs: Vec<(String, String)>,
+    run: RunOf,
     files: Vec<SentFile>,
 ) -> anyhow::Result<()> {
     let who = &ctx.peer.name;
@@ -95,9 +88,7 @@ pub async fn run<S: AsyncRead + AsyncWrite + Unpin + Send>(
             let ask = RunFilesRequest {
                 peer: ctx.peer.id,
                 peer_name: who.clone(),
-                project,
-                command,
-                inputs: inputs.clone(),
+                run: run.clone(),
                 files,
                 reply,
             };
@@ -142,9 +133,7 @@ pub async fn run<S: AsyncRead + AsyncWrite + Unpin + Send>(
     let ask = RemoteRunRequest {
         peer: ctx.peer.id,
         peer_name: who.clone(),
-        project,
-        command,
-        inputs,
+        run,
         files,
         reply,
     };
@@ -181,6 +170,7 @@ pub async fn run<S: AsyncRead + AsyncWrite + Unpin + Send>(
             Some(CommandOutput::Line { stderr, text, open }) => {
                 (Response::RemoteLine { stderr, text, open }, false)
             }
+            Some(CommandOutput::At(at)) => (Response::RemoteAt { at }, false),
             Some(CommandOutput::Exited(code)) => (Response::RemoteExit { code }, true),
             Some(CommandOutput::Failed(e)) => (refused(format!("The command failed: {e}")), true),
             None => (

@@ -4,12 +4,15 @@
 //! it so, the command stays on this computer: it goes to other computers
 //! as a deletion, and nothing they send replaces it or says who may run
 //! what. What may run is the text this computer's user allowed, by its hash.
+//! A chain of commands goes by the same rules (`chain`), with a hash of
+//! each of its commands' texts.
 //!
 //! The text is all that is fixed. A computer that may push changes the
 //! files a command reads or runs, so the window says what ticking such a
 //! computer means (`ui/remote_box.rs`), and none can move the folder a
 //! command runs in (`net/handlers/details.rs`).
 
+use crate::chain;
 use crate::commands::command_hash;
 use crate::model::{Command, CommandId, InstanceId, Os, Project, ProjectId, RemoteRuns};
 use crate::protocol::RemoteCommand;
@@ -27,8 +30,9 @@ pub use built_in::{
 /// variables, which every system limits in size.
 pub const MAX_INPUT_BYTES: usize = 16 * 1024;
 
-/// Local chains stay here, as do remote commands until the owner
-/// explicitly lets them travel again.
+/// Whether `c` stays on this computer. A chain always does, as it means
+/// nothing without this project's commands, and a remote command does
+/// until its user lets it travel again.
 pub fn kept_here(c: &Command) -> bool {
     c.chain.is_some() || c.remote.is_some()
 }
@@ -53,9 +57,9 @@ pub fn placed_by_user(p: &Project, folder: FolderId) -> Option<&'static str> {
     runs.then_some("other computers run this project's commands in it")
 }
 
-/// Whether `computer` may run `c` here.
-pub fn allowed(c: &Command, computer: InstanceId) -> bool {
-    c.chain.is_none() && !paused(c) && ticked(c, computer)
+/// Whether `computer` may run `c`, a command of `p`, here.
+pub fn allowed(p: &Project, c: &Command, computer: InstanceId) -> bool {
+    ticked(c, computer) && !paused(p, c)
 }
 
 /// Whether this computer's user lets `computer` run `c`, be it paused
@@ -67,20 +71,24 @@ pub fn ticked(c: &Command, computer: InstanceId) -> bool {
             .is_some_and(|r| r.computers.contains(&computer))
 }
 
-/// Whether `c` is set to run for others but can't: its text changed some
-/// other way than by this computer's user saving it, or it follows a
-/// shared command, whose text any computer can change.
-pub fn paused(c: &Command) -> bool {
-    c.remote
-        .as_ref()
-        .is_some_and(|r| r.allowed_hash != command_hash(c) || c.linked_to.is_some())
+/// Whether `c`, a command of `p`, is set to run for others but can't: its
+/// text changed some other way than by this computer's user saving it, or
+/// it follows a shared command, whose text any computer can change. For a
+/// chain, the text of any of its commands; those may be shared ones, as it
+/// keeps a hash of each.
+pub fn paused(p: &Project, c: &Command) -> bool {
+    let Some(r) = &c.remote else { return false };
+    match &c.chain {
+        Some(steps) => chain::paused(p, steps, r),
+        None => r.allowed_hash != command_hash(c) || c.linked_to.is_some(),
+    }
 }
 
 /// What `computer` may run here, in the order of the projects.
 pub fn offered(projects: &[Project], computer: InstanceId) -> Vec<RemoteCommand> {
     let mut list = Vec::new();
     for p in projects {
-        for c in p.commands.iter().filter(|c| allowed(c, computer)) {
+        for c in p.commands.iter().filter(|c| allowed(p, c, computer)) {
             let description = match builtin(c) {
                 None => c.description.clone(),
                 Some(PUSH_FILES) => "Copies this project's files to this computer. Update Project Transfer to use it.".into(),
@@ -98,6 +106,7 @@ pub fn offered(projects: &[Project], computer: InstanceId) -> Vec<RemoteCommand>
                 input_types: c.input_types.clone(),
                 os: Os::current(),
                 builtin: builtin(c).map(String::from),
+                chain: c.chain.as_ref().and_then(|steps| steps.outline(p).ok()),
             });
         }
     }
@@ -114,7 +123,7 @@ pub fn to_run(
 ) -> Option<(&Project, &Command)> {
     let p = projects.iter().find(|p| p.id == project)?;
     let c = p.commands.iter().find(|c| c.id == command)?;
-    allowed(c, computer).then_some((p, c))
+    allowed(p, c, computer).then_some((p, c))
 }
 
 /// This computer's user changed `c`'s text: that text is what the
@@ -147,6 +156,7 @@ pub fn allow(c: &mut Command, computers: &[InstanceId], now_ms: i64) {
         allowed_hash: command_hash(c),
         // Who it is for changes; what it is doesn't.
         builtin: builtin(c).map(String::from),
+        texts: Vec::new(),
     });
     if !was_kept {
         c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms);
@@ -171,6 +181,10 @@ pub fn forget(projects: &mut [Project], computer: InstanceId) -> bool {
         let before = r.computers.len();
         r.computers.retain(|id| *id != computer);
         changed |= r.computers.len() != before;
+        // It stays here whoever runs it, so there is nothing to keep.
+        if c.chain.is_some() && r.computers.is_empty() {
+            c.remote = None;
+        }
     }
     changed
 }

@@ -5,7 +5,7 @@
 use super::tick_mark;
 use super::widgets;
 use crate::core::{PeerView, UiState, name_list};
-use crate::model::{Command, InstanceId, Permissions};
+use crate::model::{Command, InstanceId, Permissions, Project};
 use crate::remote_commands::{offered, paused, runs_for_others};
 use egui::Ui;
 
@@ -55,16 +55,13 @@ pub(super) fn remote_box(
     if s.peers.is_empty() {
         widgets::small_muted(ui, "Pair a computer to let it run this command here.");
     } else {
-        computer_boxes(ui, s, ticked, blocked);
-        if blocked == Blocked::No
-            && ticked
-                .iter()
-                .any(|id| crate::remote_commands::may_push(&s.projects, project, *id))
-        {
-            widgets::caution(
-                ui,
-                "A ticked computer can also use Push files here. It can change scripts this command runs. Review Push files to remove that permission.",
-            );
+        ticks(ui, s, ticked, blocked == Blocked::No);
+        match blocked {
+            Blocked::Sharing => widgets::small_muted(ui, NOT_SHARED),
+            _ => widgets::small_muted(ui, WHAT_IT_MEANS),
+        };
+        if blocked == Blocked::No {
+            push_cautions(ui, s, project, ticked, "command");
         }
     }
     match keep {
@@ -75,8 +72,8 @@ pub(super) fn remote_box(
     }
 }
 
-fn computer_boxes(ui: &mut Ui, s: &UiState, ticked: &mut Vec<InstanceId>, blocked: Blocked) {
-    ui.add_enabled_ui(blocked == Blocked::No, |ui| {
+pub(super) fn ticks(ui: &mut Ui, s: &UiState, ticked: &mut Vec<InstanceId>, enabled: bool) {
+    ui.add_enabled_ui(enabled, |ui| {
         for p in &s.peers {
             let id = p.peer.id;
             let mut on = ticked.contains(&id);
@@ -88,17 +85,27 @@ fn computer_boxes(ui: &mut Ui, s: &UiState, ticked: &mut Vec<InstanceId>, blocke
             }
         }
     });
-    widgets::small_muted(
-        ui,
-        match blocked {
-            Blocked::Sharing => NOT_SHARED,
-            _ => WHAT_IT_MEANS,
-        },
-    );
-    if blocked == Blocked::No
-        && let Some(caution) = push_caution(s, ticked)
-    {
+}
+
+/// That a ticked computer which can change the project's files can change
+/// what it runs here: `what`, a command or a chain.
+pub(super) fn push_cautions(
+    ui: &mut Ui,
+    s: &UiState,
+    project: crate::model::ProjectId,
+    ticked: &[InstanceId],
+    what: &str,
+) {
+    if let Some(caution) = push_caution(s, ticked, what) {
         widgets::caution(ui, &caution);
+    }
+    let may_push = |id: &InstanceId| crate::remote_commands::may_push(&s.projects, project, *id);
+    if ticked.iter().any(may_push) {
+        widgets::caution(
+            ui,
+            "A ticked computer can also use Push files here. It can change scripts that run \
+             here for it. Review Push files to remove that permission.",
+        );
     }
 }
 
@@ -126,7 +133,7 @@ fn keep_box(ui: &mut Ui, keep: &mut bool, enabled: bool) {
 /// What the ticked computers that may push can do besides run the
 /// command: it is only as fixed as the files it uses, and those they can
 /// change. None when no ticked computer may push.
-fn push_caution(s: &UiState, ticked: &[InstanceId]) -> Option<String> {
+fn push_caution(s: &UiState, ticked: &[InstanceId], what: &str) -> Option<String> {
     let may_push = |p: &&PeerView| ticked.contains(&p.peer.id) && p.peer.allows.may_push_to_me;
     let names: Vec<String> = s.peers.iter().filter(may_push).map(name_of).collect();
     let (they, their) = match names.len() {
@@ -136,7 +143,7 @@ fn push_caution(s: &UiState, ticked: &[InstanceId]) -> Option<String> {
     };
     Some(format!(
         "{} may push to this computer, so {they} can change this project's files and, through \
-         them, what this command does. To rule that out, turn off {their} pushes under Manage \
+         them, what this {what} does. To rule that out, turn off {their} pushes under Manage \
          paired computers.",
         name_list(&names)
     ))
@@ -176,15 +183,21 @@ pub(super) fn same(a: &[InstanceId], b: &[InstanceId]) -> bool {
 
 /// On the row of a command kept here: who it runs for, or that it can't
 /// run for anyone as it stands.
-pub(super) fn kept_badge(ui: &mut Ui, s: &UiState, c: &Command) {
+pub(super) fn kept_badge(ui: &mut Ui, s: &UiState, p: &Project, c: &Command) {
     let Some(r) = &c.remote else { return };
-    if runs_for_others(c) && paused(c) {
-        super::tips::badge(
-            ui,
-            "Remote runs paused",
-            "Its text changed without being saved here, so other computers can't run it. Open \
-             Edit and save it to let them run it as it is now.",
-        );
+    if runs_for_others(c) && paused(p, c) {
+        let why = match c.chain.is_some() {
+            true => {
+                "A command of this chain is gone, or changed without being saved here, so other \
+                 computers can't run the chain. Open Edit, look it over and save it to let them \
+                 run it as it is now."
+            }
+            false => {
+                "Its text changed without being saved here, so other computers can't run it. \
+                 Open Edit and save it to let them run it as it is now."
+            }
+        };
+        super::tips::row_badge(ui, "Remote runs paused", &c.label, why);
         return;
     }
     let names: Vec<String> = r
@@ -195,9 +208,10 @@ pub(super) fn kept_badge(ui: &mut Ui, s: &UiState, c: &Command) {
         .collect();
     let (text, ask) = match names.as_slice() {
         [] => {
-            super::tips::badge(
+            super::tips::row_badge(
                 ui,
                 "Stays on this computer",
+                &c.label,
                 "No other computer runs this command. It stays on this computer: transfers \
                  don't send it. Open Edit to change that.",
             );
@@ -206,12 +220,17 @@ pub(super) fn kept_badge(ui: &mut Ui, s: &UiState, c: &Command) {
         [one] => (format!("Runs for {one}"), "it asks"),
         _ => (format!("Runs for {} computers", names.len()), "they ask"),
     };
-    super::tips::badge(
+    let what = match c.chain.is_some() {
+        true => "chain",
+        false => "command",
+    };
+    super::tips::row_badge(
         ui,
         &text,
+        &c.label,
         format!(
-            "{} can run this command here whenever {ask}, and read what it prints. It stays on this \
-         computer: transfers don't send it.",
+            "{} can run this {what} here whenever {ask}, and read what it prints. It stays on \
+             this computer: transfers don't send it.",
             name_list(&names)
         ),
     );

@@ -5,6 +5,8 @@
 
 #[path = "../api_support/mod.rs"]
 mod api_support;
+#[path = "../chain_support/mod.rs"]
+mod chain_support;
 #[path = "../core_support/mod.rs"]
 mod core_support;
 #[path = "../proposal_support/mod.rs"]
@@ -17,6 +19,7 @@ mod remote_support;
 mod support;
 
 mod access;
+mod chains;
 mod compare;
 mod names;
 mod notifications;

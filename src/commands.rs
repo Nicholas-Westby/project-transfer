@@ -24,6 +24,8 @@ pub enum CommandOutput {
         text: String,
         open: bool,
     },
+    /// What a chain of commands is at now. No command says this.
+    At(String),
     /// None when the process was ended by a signal, for example by Stop.
     Exited(Option<i32>),
     Failed(String),

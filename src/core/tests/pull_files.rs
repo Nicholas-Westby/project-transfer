@@ -53,7 +53,11 @@ fn ticking_a_computer_adds_the_command_and_lets_it_pull() {
     let c = &live[0];
     assert_eq!(builtin(c), Some(PULL_FILES));
     assert_eq!((c.label.as_str(), c.line.as_str()), ("Pull files", ""));
-    assert!(kept_here(c) && allowed(c, id(&h.sandbox)) && !allowed(c, id(&h.laptop)));
+    assert!(
+        kept_here(c)
+            && allowed(&h.me.project(), c, id(&h.sandbox))
+            && !allowed(&h.me.project(), c, id(&h.laptop))
+    );
     assert_eq!(
         h.said(),
         format!(
@@ -91,7 +95,10 @@ fn ticking_others_changes_the_one_command_the_project_has() {
     let live = h.live();
     assert_eq!(live.len(), 1, "a project has it once");
     assert_eq!(live[0].id, first);
-    assert!(allowed(&live[0], id(&h.laptop)) && allowed(&live[0], id(&h.sandbox)));
+    assert!(
+        allowed(&h.me.project(), &live[0], id(&h.laptop))
+            && allowed(&h.me.project(), &live[0], id(&h.sandbox))
+    );
     assert!(h.said().starts_with("`Pull files` of `garden` is now for "));
     assert!(
         h.said()
@@ -103,7 +110,7 @@ fn ticking_others_changes_the_one_command_the_project_has() {
     let live = h.live();
     assert_eq!(live.len(), 1);
     assert_eq!(builtin(&live[0]), Some(PULL_FILES));
-    assert!(!allowed(&live[0], id(&h.sandbox)));
+    assert!(!allowed(&h.me.project(), &live[0], id(&h.sandbox)));
     assert_eq!(
         h.said(),
         "No computer copies the files of `garden` through `Pull files` any more."
@@ -184,5 +191,7 @@ fn unpairing_a_computer_takes_it_off() {
     h.let_pull(&[&h.sandbox, &h.laptop]);
     h.me.act(Action::Unpair(id(&h.sandbox)));
     let c = &h.live()[0];
-    assert!(!allowed(c, id(&h.sandbox)) && allowed(c, id(&h.laptop)));
+    assert!(
+        !allowed(&h.me.project(), c, id(&h.sandbox)) && allowed(&h.me.project(), c, id(&h.laptop))
+    );
 }

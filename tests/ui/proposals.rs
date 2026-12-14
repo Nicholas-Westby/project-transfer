@@ -90,7 +90,7 @@ fn a_change_shows_before_and_after_in_words_and_signs() {
     h.get_by_label_contains("It also runs for Laptop Quiet Finch.");
     // What accepting saves is the text the sheet shows.
     let s = fake.snapshot();
-    let after = shown(&s.proposals[0].items[0], &s.projects, &s.me.input_types).unwrap();
+    let after = shown(&s.proposals[0], 0, &s.projects, &s.me.input_types).unwrap();
     assert_eq!(after.after.line, DEPLOY_AFTER);
     assert_eq!(after.after.label, "Deploy staging");
 }

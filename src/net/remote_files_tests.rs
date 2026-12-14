@@ -95,8 +95,13 @@ async fn sent_after_change(before: &[u8], after: &[u8]) -> (String, Option<Optio
         peer_os: None,
     };
     let id = uuid::Uuid::from_u128(1);
-    let given = [("INPUT_BODY".to_string(), String::new())];
-    let ended = conn.follow_run(id, id, &given, &[local], |_| {}).await;
+    let run = RunOf {
+        project: id,
+        command: id,
+        chain: None,
+        inputs: vec![("INPUT_BODY".to_string(), String::new())],
+    };
+    let ended = conn.follow_run(&run, &[local], |_| {}).await;
     let why = format!("{:#}", ended.unwrap_err());
     // Hang up, as the asker's caller does when the run fails.
     drop(conn);

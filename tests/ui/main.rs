@@ -3,6 +3,8 @@
 //! One program: each file straight in `tests/` is linked into a program of
 //! its own, at some 80 MB.
 
+#[path = "../chain_support/mod.rs"]
+mod chain_support;
 #[path = "../ui_support/mod.rs"]
 mod ui_support;
 
@@ -10,6 +12,7 @@ mod announce;
 mod batch;
 mod batch_ignore;
 mod chains;
+mod chains_remote;
 mod changes;
 mod choice_arrows;
 mod colour_cues;
@@ -47,6 +50,7 @@ mod preview_ignore_keys;
 mod preview_keys;
 mod preview_names;
 mod proposals;
+mod proposals_chains;
 mod proposals_keys;
 mod proposals_long;
 mod proposals_race;

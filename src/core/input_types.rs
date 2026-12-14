@@ -4,6 +4,8 @@
 //! that uses it in step, stamped as an edit so the change travels on.
 
 use super::Core;
+use super::chain_save::linked;
+use crate::chain;
 use crate::input_types::{CustomType, InputType, MAX_CUSTOM_TYPES, TypedInput};
 use crate::model::{Project, SharedCommand};
 use crate::shared_commands::stamp_after;
@@ -67,19 +69,31 @@ fn follow(
 ) -> usize {
     let mut moved = 0;
     for s in library.iter_mut().filter(|s| !s.deleted) {
+        let was = chain::text_hash(&s.line, &s.input_types);
         if retype(&mut s.input_types, types) {
             s.updated_at_ms = stamp_after(s.updated_at_ms, now_ms);
             moved += 1;
+            let now = chain::text_hash(&s.line, &s.input_types);
+            chain::text_edited(all, linked(s.id), Some(&was), &now);
         }
     }
+    let mut retyped = Vec::new();
     let commands = all.iter_mut().flat_map(|p| p.commands.iter_mut());
     for c in commands.filter(|c| !c.deleted && c.linked_to.is_none()) {
+        let was = chain::text_hash(&c.line, &c.input_types);
         if retype(&mut c.input_types, types) {
             c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms);
-            moved += 1;
+            let now = chain::text_hash(&c.line, &c.input_types);
+            retyped.push((c.id, was, now));
         }
     }
-    moved
+    // A chain that had the command's text allowed goes on with the types
+    // its user just gave it, and one that waits for them to look it over
+    // still does.
+    for (id, was, now) in &retyped {
+        chain::text_edited(all, |c| c.id == *id, Some(was), now);
+    }
+    moved + retyped.len()
 }
 
 /// Whether any of a command's types was an older copy of one of `types`.

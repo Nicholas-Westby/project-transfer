@@ -54,6 +54,12 @@ fn hidden(text: &str, what: &str, lines: bool) -> Option<String> {
     })
 }
 
+/// What is wrong with `text`, called `what` ("The name"), which is to be
+/// one line that hides nothing.
+pub fn one_line(text: &str, what: &str) -> Option<String> {
+    hidden(text, what, false)
+}
+
 /// What is wrong with a command's name, if anything.
 pub fn label(label: &str) -> Option<String> {
     let label = label.trim();

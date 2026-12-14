@@ -6,6 +6,7 @@
 //! what it can't take, with reasons the proposing program can act on.
 
 use super::{Request, Response};
+use crate::chain::{Item, Shown, number};
 use crate::model::{Command, Project, ProjectId, SharedCommand};
 use crate::plain;
 
@@ -61,6 +62,9 @@ impl Response {
                 for c in remote_commands.iter_mut().flatten() {
                     c.project_name = plain::project(&c.project_name, c.project);
                     c.label = plain::command(&c.label, c.id);
+                    if let Some(outline) = &mut c.chain {
+                        steps_made_plain(&mut outline.chain.steps, "");
+                    }
                 }
             }
             Response::ProjectInfo(Some(p)) => {
@@ -80,6 +84,27 @@ impl Response {
             _ => {}
         }
         self
+    }
+}
+
+/// The names in a chain: its groups', which may have none, and its
+/// commands', where one that shows nothing goes by the step's number.
+fn steps_made_plain(items: &mut [Item<Shown>], within: &str) {
+    for (n, item) in items.iter_mut().enumerate() {
+        let number = number(within, n);
+        match item {
+            Item::Step(s) => {
+                let name = plain::name(&s.command.label);
+                s.command.label = match name.is_empty() {
+                    true => format!("Step {number}"),
+                    false => name,
+                };
+            }
+            Item::Group(g) => {
+                g.name = plain::name(&g.name);
+                steps_made_plain(&mut g.steps, &number);
+            }
+        }
     }
 }
 

@@ -2,8 +2,10 @@
 //! project, linked or as a separate copy, is a project edit in `commands.rs`.
 
 use super::Core;
+use super::chain_save::{chains_follow, linked};
 use super::commands::command_text;
 use super::projects::Edit;
+use crate::chain;
 use crate::command_text::CommandText;
 use crate::model::{Project, SharedCommand, SharedCommandId};
 use crate::shared_commands::stamp_after;
@@ -67,7 +69,7 @@ pub(super) fn live_shared(library: &[SharedCommand], id: SharedCommandId) -> Edi
 /// Edits the shared command; `update_commands` passes the edit on to the
 /// commands linked to it.
 pub(super) fn edit_shared(
-    all: &[Project],
+    all: &mut [Project],
     library: &mut [SharedCommand],
     id: SharedCommandId,
     text: CommandText,
@@ -79,10 +81,13 @@ pub(super) fn edit_shared(
     (s.label, s.line, s.description) = (text.label, text.line, text.description);
     s.input_types = text.types;
     s.updated_at_ms = stamp_after(s.updated_at_ms, now_ms());
-    Ok(match uses(all, id) {
+    let now = chain::text_hash(&s.line, &s.input_types);
+    chain::text_edited(all, linked(id), None, &now);
+    let said = match uses(all, id) {
         0 | 1 => format!("Saved shared command `{}`.", s.label),
         n => format!("Saved shared command `{}`, used in {n} projects.", s.label),
-    })
+    };
+    Ok(said + &chains_follow(all, linked(id)))
 }
 
 /// How many projects have a command linked to `id`.

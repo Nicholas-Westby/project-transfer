@@ -3,13 +3,14 @@
 //! or one the app has built in (`pull_files`). Its list of shared commands
 //! (`shared_list`) is where they are edited and deleted too.
 
+use super::chain_remote::edit_reaches;
 use super::command_editor::{command_fields, linked_note, not_shared, share_box};
 use super::remote_box::{Blocked, remote_box};
 use super::shared_list::{live_shared, pick_shared};
 use super::{App, Confirm, Sheet, dialogs, pull_files, widgets};
 use crate::command_text::CommandText;
 use crate::core::{Action, UiState};
-use crate::model::{InstanceId, Project, ProjectId, SharedCommandId};
+use crate::model::{Command, InstanceId, Project, ProjectId, SharedCommandId};
 use crate::remote_commands::{PULL_FILES_LABEL, PUSH_FILES_LABEL};
 use egui::Ui;
 
@@ -89,8 +90,7 @@ impl App {
             d.editing = None;
         }
         d.from_shared &= !list.is_empty();
-        let clean =
-            d.chain.name.is_empty() && *d.chain == super::chain_editor::Draft::new(d.project);
+        let clean = *d.chain == super::chain_editor::Draft::new(d.project);
         let r = dialogs::sheet(ui, "add_command", 560.0, clean, |ui| {
             if let Some(e) = &mut d.editing {
                 return edit_shared(ui, s, e);
@@ -118,7 +118,7 @@ impl App {
             });
             ui.add_space(10.0);
             if d.composing {
-                return super::chain_editor::body(ui, p, &mut d.chain, "Add chain").map(added);
+                return super::chain_editor::body(ui, s, p, &mut d.chain, "Add chain").map(added);
             }
             match (d.built_in, d.from_shared) {
                 (true, _) => built_in(ui, s, p, &mut d),
@@ -245,6 +245,10 @@ fn edit_shared(ui: &mut Ui, s: &UiState, e: &mut SharedEdit) -> Option<Asked> {
     dialogs::sheet_body(ui, |ui| {
         linked_note(ui, s, e.id);
         command_fields(ui, &mut e.text, false, &s.me.input_types);
+        let linked = |c: &Command| !c.deleted && c.linked_to == Some(e.id);
+        if let Some(chains) = edit_reaches(s, linked) {
+            widgets::caution(ui, &chains);
+        }
     });
     dialogs::button_row(ui, "Save shared command", false, e.text.filled()).map(|save| match save {
         true => Asked::SaveEdit,

@@ -50,7 +50,7 @@ fn an_accept_that_no_longer_matches_what_showed_is_refused() {
     proposed(&api, json!({ "items": [change] }));
     let r = waiting(&pair.host);
     let then = pair.host.state();
-    let hash = shown(&r.items[0], &then.projects, &then.me.input_types)
+    let hash = shown(&r, 0, &then.projects, &then.me.input_types)
         .unwrap()
         .hash;
     drop(then);
@@ -110,7 +110,7 @@ fn an_input_type_goes_in_as_settings_have_it_when_the_user_accepts() {
     proposed(&api, tagging());
     let r = waiting(&pair.host);
     let then = pair.host.state();
-    let hash = shown(&r.items[0], &then.projects, &then.me.input_types)
+    let hash = shown(&r, 0, &then.projects, &then.me.input_types)
         .unwrap()
         .hash;
     drop(then);
@@ -227,7 +227,7 @@ fn deletion_needs_consent_to_the_current_offered_command() {
     let id = proposed(&api, request);
     let r = waiting(&pair.host);
     let then = pair.host.state();
-    let hash = shown(&r.items[0], &then.projects, &[]).unwrap().hash;
+    let hash = shown(&r, 0, &then.projects, &[]).unwrap().hash;
     drop(then);
     pair.host.act(Action::EditCommand(
         garden,
@@ -277,7 +277,7 @@ fn a_push_grant_requires_the_hosts_approval_and_is_project_specific() {
     assert_eq!(run().0, 404);
     let mut changed = pair.host.state().projects.clone();
     changed[0].folders[0].local_path = None;
-    let old = shown(&r.items[0], &changed, &[]).unwrap().hash;
+    let old = shown(&r, 0, &changed, &[]).unwrap().hash;
     send(
         &pair.host,
         &r,

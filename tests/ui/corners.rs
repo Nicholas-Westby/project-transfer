@@ -38,6 +38,7 @@ fn output(s: &mut UiState) {
         asked_by: None,
         waiting: false,
         sending: None,
+        at: None,
     };
     s.command_runs.insert(DEPS, run);
 }

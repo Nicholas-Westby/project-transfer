@@ -7,10 +7,12 @@
 //! Accept takes a click. `UI_SHOTS_ONLY=50` renders only these.
 
 use super::{FakeBackend, finish, skipped, window_at};
+use crate::ui_support::chains::{proposed, proposed_change, proposed_deletion};
 use crate::ui_support::pixels::themes;
 use crate::ui_support::proposals::{
     ONE, another, change_one, new_one, new_text, padded, ten, typed_tag,
 };
+use crate::ui_support::remote::LAPTOP;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::UiState;
@@ -110,6 +112,7 @@ pub fn all(dir: &Path) {
         with(|s| new_text(s, text)),
         none,
     );
+    chains(dir);
     settling(dir);
     let f = FakeBackend::seeded();
     super::shot(dir, "50f-proposal-waits", f.clone(), |h| {
@@ -172,4 +175,17 @@ fn settling(dir: &Path) {
     let off = h.get_by_label(accept).accesskit_node().is_disabled();
     assert!(off, "Accept took clicks before the shot");
     finish(dir, name, &mut h);
+}
+
+/// A new chain with a command it needs, a change to one that a second
+/// computer runs too, and the deletion of one.
+fn chains(dir: &Path) {
+    let size = [1100.0, 1900.0];
+    let tall = |name, f| super::shot_at(dir, name, f, size, settled);
+    tall("50p-proposal-chain", with(proposed));
+    tall(
+        "50q-proposal-chain-change",
+        with(|s| proposed_change(s, &[LAPTOP])),
+    );
+    tall("50r-proposal-chain-deletion", with(proposed_deletion));
 }

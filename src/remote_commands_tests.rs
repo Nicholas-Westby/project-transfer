@@ -47,6 +47,15 @@ fn project(n: u128, name: &str, commands: Vec<Command>) -> Project {
 const SANDBOX: u128 = 7;
 const LAPTOP: u128 = 8;
 
+/// What holds for a command that isn't a chain, in whatever project.
+fn allowed(c: &Command, computer: Uuid) -> bool {
+    super::allowed(&project(100, "garden", vec![c.clone()]), c, computer)
+}
+
+fn paused(c: &Command) -> bool {
+    super::paused(&project(100, "garden", vec![c.clone()]), c)
+}
+
 /// `c`, run for `computers`.
 fn run_for(mut c: Command, computers: &[u128]) -> Command {
     let ids: Vec<Uuid> = computers.iter().map(|n| id(*n)).collect();

@@ -4,9 +4,11 @@
 //! their shared command.
 
 use super::Core;
+use super::chain_save::chains_follow;
 use super::library::{edit_shared, live_shared};
 use super::projects::{Edit, project, required};
 use super::pull_files::{Not, not_for};
+use crate::chain;
 use crate::command_text::CommandText;
 use crate::model::{
     Command, CommandId, InstanceId, Os, Project, ProjectId, SharedCommand, SharedCommandId,
@@ -94,11 +96,14 @@ impl Core {
             let text = command_text(&text)?;
             let Some(shared) = c.linked_to else {
                 let said = format!("Saved command `{}`.", text.label);
+                let now = chain::text_hash(&text.line, &text.types);
                 (c.label, c.line, c.description) = (text.label, text.line, text.description);
                 c.input_types = text.types;
                 c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms());
                 remote_commands::edited_here(c);
-                return Ok(said);
+                let edited = |c: &Command| c.id == cmd;
+                chain::text_edited(all, edited, None, &now);
+                return Ok(said + &chains_follow(all, edited));
             };
             edit_shared(all, library, shared, text)
         })

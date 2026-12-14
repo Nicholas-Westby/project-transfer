@@ -2,6 +2,7 @@
 //! is its own confirmation, and a command's run, which the run sheet
 //! confirms. Each is worded from the current state and sent only on confirm.
 
+use super::chain_remote::deletion_reaches;
 use super::{App, dialogs};
 use crate::core::{Action, UiState};
 use crate::model::{CommandId, FolderId, InstanceId, Permissions, ProjectId, SharedCommandId};
@@ -107,18 +108,35 @@ impl App {
                     Some(_) => "The computers ticked for it can no longer pull this project's \
                                 files through it. You can add it again from Add command."
                         .to_string(),
-                    None if c.chain.is_some() => "This stops and deletes the chain. Its commands stay in this project.".into(),
+                    None if c.chain.is_some() => {
+                        let others = match crate::remote_commands::runs_for_others(c) {
+                            true => " Paired computers can no longer run it.",
+                            false => "",
+                        };
+                        format!(
+                            "This stops and deletes the chain. Its commands stay in this \
+                             project.{others}"
+                        )
+                    }
                     None if crate::remote_commands::kept_here(c) => "The command is deleted here and stops being available to paired computers.".into(),
                     None => {
                         format!("The deletion reaches other computers on the next transfer.{stays}")
                     }
+                };
+                let what = match s.project(*pid).and_then(|p| deletion_reaches(p, *cid)) {
+                    Some(chains) => format!("{what} {chains}"),
+                    None => what,
+                };
+                let delete = match c.chain.is_some() {
+                    true => "Delete chain",
+                    false => "Delete command",
                 };
                 dialogs::confirm(
                     ui,
                     "confirm",
                     &format!("Delete {}?", c.label),
                     &what,
-                    "Delete command",
+                    delete,
                     true,
                 )
             }

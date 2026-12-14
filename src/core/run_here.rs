@@ -5,7 +5,7 @@ use super::Core;
 use super::commands::live_command;
 use super::pull_files::{Not, not_for};
 use super::run_files_here::with_files;
-use super::runs::Copying;
+use super::runs::Reservation;
 use super::state::{CommandRun, RunStatus};
 use crate::command_inputs;
 use crate::commands;
@@ -47,7 +47,7 @@ impl Core {
         }
         // Copying takes as long as the disk does, so it goes on in a task of
         // its own: the window's other actions, Stop among them, don't wait.
-        let copying = self.runs.copying(cmd);
+        let copying = self.runs.reserve(cmd, None);
         drop(starting);
         let core = self.clone();
         tokio::spawn(async move {
@@ -163,7 +163,7 @@ impl Core {
         cmd: CommandId,
         ready: Ready,
         values: Vec<(String, String)>,
-        files: Option<(RunFolder, Copying)>,
+        files: Option<(RunFolder, Reservation)>,
     ) -> anyhow::Result<bool> {
         let Ready {
             command,

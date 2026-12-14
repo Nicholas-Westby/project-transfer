@@ -1,6 +1,7 @@
 //! Built-in transfers on the host. Its user picks the paired computers
 //! that can push or pull files separately for each project.
 
+use super::chain_save::not_a_command;
 use super::projects::project;
 use super::{Core, name_list};
 use crate::model::{Command, InstanceId, ProjectId};
@@ -83,8 +84,8 @@ pub(super) fn is_pull_files(c: &Command) -> bool {
 /// Why a built-in command isn't `what`: changed, shared, sent out or run
 /// as a command with text is. None for any other command.
 pub(super) fn not_for(c: &Command, what: Not) -> Option<String> {
-    if c.chain.is_some() {
-        return Some("A chain runs locally. Use its own editor and run sheet.".into());
+    if let Err(why) = not_a_command(c) {
+        return Some(why);
     }
     remote_commands::builtin(c)?;
     let label = &c.label;

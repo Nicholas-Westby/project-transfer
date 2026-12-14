@@ -18,6 +18,8 @@ pub struct CommandRun {
     /// The bytes of the files that go with it sent so far, of all of them,
     /// while they are on their way.
     pub sending: Option<(u64, u64)>,
+    /// What a chain is at: the step it runs, and which time that is.
+    pub at: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -43,6 +45,7 @@ impl CommandRun {
             asked_by,
             waiting: false,
             sending: None,
+            at: None,
         }
     }
 
@@ -68,6 +71,7 @@ impl CommandRun {
             RunEvent::Asked => {}
             RunEvent::Sending { done, total } => self.sending = Some((done, total)),
             RunEvent::Started => (self.waiting, self.sending) = (false, None),
+            RunEvent::At(at) => self.at = Some(at),
             RunEvent::Printed(Printed { stderr, text, .. }) => {
                 // Only a command that started prints.
                 (self.waiting, self.sending) = (false, None);

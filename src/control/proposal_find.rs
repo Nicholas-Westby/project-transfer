@@ -128,9 +128,21 @@ fn one(item: &ItemBody, there: &There) -> Result<(ProposedItem, SentItem), Strin
     };
     let (kind, label, command) = match &item.what {
         WhatBody::New { name, .. } => (Kind::New, name.trim().to_string(), None),
-        WhatBody::Change { change, .. } => {
+        WhatBody::NewChain { name, .. } => (Kind::NewChain, name.trim().to_string(), None),
+        WhatBody::Change {
+            change,
+            command,
+            inputs,
+            chain,
+            ..
+        } => {
             let c = changed(change, p, there, false)?;
-            (Kind::Change, c.label.clone(), Some(c.id))
+            let text = command.is_some() || !inputs.is_empty();
+            (
+                kept_kind(c, name, text, chain.is_some())?,
+                c.label.clone(),
+                Some(c.id),
+            )
         }
         WhatBody::Delete(delete) => {
             let c = changed(delete, p, there, true)?;
@@ -147,7 +159,26 @@ fn one(item: &ItemBody, there: &There) -> Result<(ProposedItem, SentItem), Strin
         command,
         state: State::Waiting,
     };
-    Ok((item.proposed(p.id, command.unwrap_or(Uuid::nil())), sent))
+    let of = (command.unwrap_or(Uuid::nil()), kind == Kind::ChangeChain);
+    Ok((item.proposed(p.id, of), sent))
+}
+
+/// What kind of change `c` takes: a command has a text and a chain has
+/// steps, and neither becomes the other.
+fn kept_kind(c: &RemoteCommand, name: &str, text: bool, steps: bool) -> Result<Kind, String> {
+    let label = &c.label;
+    match (&c.chain, text, steps) {
+        (Some(_), true, _) => Err(format!(
+            "`{label}` is a chain on {name}, with no text or inputs of its own. Give its steps in \
+             \"chain\", or change the command that one of them runs."
+        )),
+        (Some(_), false, _) => Ok(Kind::ChangeChain),
+        (None, _, true) => Err(format!(
+            "`{label}` is a command on {name}, not a chain. Give its text in \"command\", or \
+             propose a new chain with a \"name\" and without \"change\"."
+        )),
+        (None, _, false) => Ok(Kind::Change),
+    }
 }
 
 /// The command a change names, among those the other computer runs for
@@ -216,7 +247,7 @@ pub fn problems_reply(lead: &str, problems: &[ItemProblem], items: &[ItemBody]) 
 /// " (`Tag release`)", for an item the program named.
 fn item_name(item: &ItemBody) -> String {
     let name = match &item.what {
-        WhatBody::New { name, .. } => name.trim(),
+        WhatBody::New { name, .. } | WhatBody::NewChain { name, .. } => name.trim(),
         WhatBody::Change { change, .. } | WhatBody::Delete(change) => change.trim(),
         WhatBody::PullFiles => PULL_FILES_LABEL,
         WhatBody::PushFiles => PUSH_FILES_LABEL,

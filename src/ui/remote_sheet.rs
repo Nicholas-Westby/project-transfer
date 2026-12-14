@@ -2,12 +2,14 @@
 //! everything the selected computer runs for this one, by project, and
 //! the sheet that asks for a command's input values before it runs.
 
+use super::chain_view::{StepValues, steps_with_boxes};
 use super::input_values::{Judge, Values};
 use super::remote_rows::offered;
 use super::run_sheet::{description, script};
 use super::theme::Palette;
 use super::widgets;
 use super::{App, Sheet, dialogs, pull_offer};
+use crate::chain::Sent;
 use crate::core::UiState;
 use crate::model::{CommandId, InstanceId};
 use crate::protocol::RemoteCommand;
@@ -19,6 +21,13 @@ pub struct Draft {
     pub id: CommandId,
     /// What has been typed for its inputs.
     pub values: Values,
+    /// The same for each step of a chain.
+    steps: StepValues,
+    /// The chain as the sheet last showed it. What is typed is for the
+    /// steps of that one.
+    stamp: Option<String>,
+    /// The chain changed since something was typed for it.
+    changed: bool,
     /// Opened from the list of remote commands, which comes back after.
     pub in_list: bool,
 }
@@ -29,7 +38,37 @@ impl Draft {
             peer,
             id: c.id,
             values: Values::default(),
+            steps: StepValues::default(),
+            stamp: None,
+            changed: false,
             in_list,
+        }
+    }
+
+    /// Whether nothing is typed or chosen yet.
+    fn blank(&self) -> bool {
+        self.values.blank() && self.steps.blank()
+    }
+
+    /// Asks again for the values of a chain that isn't the one they were
+    /// typed for: its steps have other places, or run something else.
+    fn follow(&mut self, c: &RemoteCommand) {
+        let stamp = c.chain.as_ref().map(|o| o.stamp.clone());
+        if self.stamp == stamp {
+            return;
+        }
+        self.stamp = stamp;
+        let steps = c.chain.as_ref().map(|o| StepValues::of(&o.chain));
+        let typed = std::mem::replace(&mut self.steps, steps.unwrap_or_default());
+        self.changed |= !typed.blank();
+    }
+
+    /// The values and the files to run `c` with, or nothing while one of
+    /// them doesn't fit.
+    fn given(&mut self, c: &RemoteCommand, judge: Judge) -> Option<Sent> {
+        match &c.chain {
+            Some(o) => Some(o.chain.sent(self.steps.args(&o.chain, judge)?)),
+            None => self.values.to_run(&c.line, &c.input_types, judge),
         }
     }
 }
@@ -105,34 +144,48 @@ impl App {
         let name = &peer.peer.name;
         let judge = Judge::There(c.os);
         let picker = &*self.picker;
+        d.follow(c);
+        let wide = match c.chain.is_some() {
+            true => 600.0,
+            false => 520.0,
+        };
         // Typed values aren't lost to a stray click outside or Escape.
-        let blank = d.values.blank();
-        let r = dialogs::sheet(ui, "run_remote", 520.0, blank, |ui| {
+        let blank = d.blank();
+        let r = dialogs::sheet(ui, "run_remote", wide, blank, |ui| {
             let title = format!("Run {} on {name}", c.label);
             dialogs::sheet_title(ui, &title);
             dialogs::sheet_body(ui, |ui| {
                 if !c.description.is_empty() {
                     description(ui, &c.description);
                 }
-                script(ui, &c.line, Palette::of(ui.ctx()).muted());
                 // Drawn from the text as it is now, which is the text that
                 // runs, with the types its computer says it has now.
-                d.values.boxes(ui, &c.line, &c.input_types, judge, picker);
+                match &c.chain {
+                    Some(o) => {
+                        if d.changed {
+                            widgets::caution(
+                                ui,
+                                &format!(
+                                    "The chain changed on {name} while this was open, so enter \
+                                     its values again."
+                                ),
+                            );
+                        }
+                        steps_with_boxes(ui, &o.chain, &mut d.steps, (judge, c.os), picker);
+                    }
+                    None => {
+                        script(ui, &c.line, Palette::of(ui.ctx()).muted());
+                        d.values.boxes(ui, &c.line, &c.input_types, judge, picker);
+                    }
+                }
                 ui.add_space(6.0);
-                let sent = match d.values.files.values().any(|f| !f.is_empty()) {
-                    true => format!(
-                        "The values and copies of the files go to {name}, which runs the \
-                         command with them."
-                    ),
-                    false => format!("The values go to {name}, which runs the command with them."),
-                };
-                widgets::small_muted(ui, sent);
+                widgets::small_muted(ui, goes(name, c, &d));
             });
             dialogs::button_row(ui, &format!("Run {}", c.label), false, peer.online)
         });
         match (r.dismissed, r.inner) {
             (true, _) | (_, Some(false)) => self.view.sheet = back,
-            (_, Some(true)) => match d.values.to_run(&c.line, &c.input_types, judge) {
+            (_, Some(true)) => match d.given(c, judge) {
                 Some((values, files)) => {
                     self.view.sheet = back;
                     self.run_remote_now(d.peer, c, values, files);
@@ -143,4 +196,18 @@ impl App {
             _ => self.view.sheet = Sheet::RunRemote(d),
         }
     }
+}
+
+/// What leaves this computer once `c` runs on the one called `name`.
+fn goes(name: &str, c: &RemoteCommand, d: &Draft) -> String {
+    let files = d.values.files.values().any(|f| !f.is_empty()) || d.steps.any_files();
+    let what = match files {
+        true => "The values and copies of the files",
+        false => "The values",
+    };
+    let runs = match c.chain.is_some() {
+        true => "chain",
+        false => "command",
+    };
+    format!("{what} go to {name}, which runs the {runs} with them.")
 }

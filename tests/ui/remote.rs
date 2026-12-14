@@ -8,6 +8,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::{Action, RunStatus};
+use project_transfer::protocol::RunOf;
 use project_transfer::ui::{App, Backend};
 use std::sync::Arc;
 use uuid::Uuid;
@@ -39,12 +40,15 @@ fn type_into(h: &mut Harness<'static, App>, field: &str, text: &str) {
 fn run_token(fake: &FakeBackend, inputs: &[(&str, &str)]) -> Action {
     Action::RunRemote {
         peer: DESKTOP,
-        project: garden(fake),
-        command: TOKEN,
-        inputs: inputs
-            .iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect(),
+        run: RunOf {
+            project: garden(fake),
+            command: TOKEN,
+            chain: None,
+            inputs: inputs
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
+        },
         files: vec![],
     }
 }
@@ -53,7 +57,7 @@ fn run_token(fake: &FakeBackend, inputs: &[(&str, &str)]) -> Action {
 fn a_remote_command_shows_under_its_project_and_runs_on_the_other_computer() {
     let fake = offered("./token.sh");
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("Runs on Desktop Swift Heron");
+    h.get_by_label("Runs on Desktop Swift Heron, API token");
     h.get_by_label("./token.sh");
     h.get_by_label("Prints a token for the staging API.");
     // The one from a project that isn't here stays out of this project.
@@ -80,10 +84,10 @@ fn a_remote_command_shows_under_the_project_of_the_same_name_made_here() {
     h.run();
     // By the id the other computer knows its project by.
     let ran = fake.actions();
-    let Some(Action::RunRemote { project, .. }) = ran.first() else {
+    let Some(Action::RunRemote { run, .. }) = ran.first() else {
         panic!("{ran:?}")
     };
-    assert_eq!(*project, theirs);
+    assert_eq!(run.project, theirs);
 
     // Not once the name could mean either of two projects here.
     fake.update(|s| {
@@ -172,9 +176,12 @@ fn the_selected_computers_remote_commands_open_from_the_top_of_the_window() {
         fake.actions(),
         vec![Action::RunRemote {
             peer: DESKTOP,
-            project: OPS,
-            command: LOGS,
-            inputs: vec![],
+            run: RunOf {
+                project: OPS,
+                command: LOGS,
+                chain: None,
+                inputs: vec![],
+            },
             files: vec![],
         }]
     );
@@ -275,12 +282,13 @@ fn the_link_leaves_an_update_its_whole_button() {
 #[test]
 fn the_list_of_a_computers_commands_does_not_repeat_its_name_on_each() {
     let mut h = ui_harness(offered("./token.sh"));
-    h.get_by_label("Runs on Desktop Swift Heron");
+    h.get_by_label("Runs on Desktop Swift Heron, API token");
     h.get_by_label("2 remote commands").click();
     h.run();
     // Still only the one on the project's row behind the list.
     assert_eq!(
-        h.query_all_by_label("Runs on Desktop Swift Heron").count(),
+        h.query_all_by_label_contains("Runs on Desktop Swift Heron")
+            .count(),
         1
     );
 }

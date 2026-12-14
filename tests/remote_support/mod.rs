@@ -3,10 +3,13 @@
 //! allowed per command, whatever else is.
 #![allow(dead_code)]
 
+use crate::chain_support::{named, new_chain};
 use crate::core_support::{NONE, pairing_between, start, start_with_api, wait};
+use project_transfer::chain::Chain;
 use project_transfer::command_text::CommandText;
 use project_transfer::core::{Action, AppCore, CommandRun, RunStatus};
 use project_transfer::model::{CommandId, InstanceId, ProjectId};
+use project_transfer::protocol::RunOf;
 use std::path::Path;
 
 pub struct Pair {
@@ -135,6 +138,34 @@ impl Pair {
         self.run_with_files(project, command, inputs, Vec::new());
     }
 
+    /// A chain on the host that the sandbox may run, with the stamp the
+    /// sandbox knows it by.
+    pub fn offered_chain(&self, project: ProjectId, label: &str, steps: Chain) -> CommandId {
+        let host = self.host.state();
+        let p = host.project(project).unwrap().clone();
+        drop(host);
+        let edit = new_chain(&p, label, steps, &[self.sandbox_id]);
+        self.host.act(Action::SaveChain(edit.into()));
+        self.host.settle();
+        let host = self.host.state();
+        let id = named(host.project(project).unwrap(), label);
+        drop(host);
+        self.sandbox.act(Action::SelectPeer(self.host_id));
+        wait(&self.sandbox, "the sandbox to hear of the chain", |s| {
+            let known = s.remote_commands.get(&self.host_id);
+            known.is_some_and(|all| all.iter().any(|c| c.id == id))
+        });
+        id
+    }
+
+    /// The stamp of the chain `command` as the sandbox last heard of it.
+    pub fn stamp(&self, command: CommandId) -> Option<String> {
+        let s = self.sandbox.state();
+        let known = s.remote_commands.get(&self.host_id)?;
+        let outline = known.iter().find(|c| c.id == command)?.chain.as_ref()?;
+        Some(outline.stamp.clone())
+    }
+
     /// The same with files chosen for the inputs that take them, by their
     /// full paths on the sandbox.
     pub fn run_with_files(
@@ -146,14 +177,20 @@ impl Pair {
     ) {
         self.sandbox.act(Action::RunRemote {
             peer: self.host_id,
-            project,
-            command,
-            inputs: inputs
-                .iter()
-                .map(|(k, v)| (k.to_string(), v.to_string()))
-                .collect(),
+            run: RunOf {
+                project,
+                command,
+                chain: self.stamp(command),
+                inputs: inputs
+                    .iter()
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect(),
+            },
             files,
         });
+        // Shown from here on, so `finished` sees this run and not the one
+        // before it.
+        self.sandbox.settle();
     }
 
     /// The sandbox's view of its run of `command`, once it is over.

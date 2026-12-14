@@ -69,10 +69,17 @@ pub fn error_text(ui: &mut Ui, text: &str) -> Response {
 }
 
 /// A small note on something its reader may not expect, wrapped to the
-/// column, in the colour warnings have in the activity list.
+/// column, in the colour warnings have in the activity list. `Backticked`
+/// names are set in mono.
 pub fn caution(ui: &mut Ui, text: &str) -> Response {
     let c = Palette::of(ui.ctx()).changed;
-    ui.add(egui::Label::new(RichText::new(text).small().color(c)).wrap())
+    ui.add(egui::Label::new(super::preview_view::small_ticks(text, c)).wrap())
+}
+
+/// `name` to stand in a text as code. Were one of its characters the mark
+/// of code, the rest of it would read as the app's own words.
+pub fn code(name: &str) -> String {
+    format!("`{}`", name.replace('`', "'"))
 }
 
 /// A text field as close-fitting as egui drew one up to 0.36. Since 0.37 it

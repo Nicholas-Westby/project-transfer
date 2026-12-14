@@ -3,6 +3,7 @@
 //! choose: the receiving one takes nothing in before `check` has.
 
 use super::{ProposalId, SentItem, State};
+use crate::chain::Chain;
 use crate::model::{CommandId, ProjectId};
 use serde::{Deserialize, Serialize};
 
@@ -43,6 +44,26 @@ pub enum Proposed {
         description: Option<String>,
         #[serde(default)]
         inputs: Vec<(String, String)>,
+    },
+    /// A new chain, to run there for the computer that proposes it. Each
+    /// step names the command it runs, by its name there, its id or the
+    /// name an earlier item gives a new one.
+    NewChain {
+        label: String,
+        #[serde(default)]
+        description: String,
+        steps: Chain<String>,
+    },
+    /// The same for a chain that the receiving computer runs for the
+    /// proposing one. What is left out stays as it is.
+    ChangeChain {
+        command: CommandId,
+        #[serde(default)]
+        label: Option<String>,
+        #[serde(default)]
+        description: Option<String>,
+        #[serde(default)]
+        steps: Option<Chain<String>>,
     },
     Delete {
         command: CommandId,

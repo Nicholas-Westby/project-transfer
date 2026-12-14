@@ -209,6 +209,16 @@ impl RunFolder {
         values.collect()
     }
 
+    /// The files for each input, where their copies are.
+    pub fn kept(&self) -> Vec<(String, Vec<PathBuf>)> {
+        let each = self.inputs.iter().map(|i| {
+            let mine = self.sent.iter().filter(|f| f.var == i.var);
+            let paths = mine.map(|f| self.dir(i).join(&f.name));
+            (i.var.clone(), paths.collect())
+        });
+        each.collect()
+    }
+
     /// Where `f`, one of the files announced, goes.
     pub(super) fn place_of(&self, f: &SentFile) -> Option<PathBuf> {
         let input = self.inputs.iter().find(|i| i.var == f.var)?;

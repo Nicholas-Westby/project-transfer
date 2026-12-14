@@ -1,0 +1,157 @@
+//! What a chain may be. A paired computer's chain is held to the same
+//! limits before this one shows it, as that computer may be changed to
+//! send anything.
+
+use super::{Chain, Group, Item, number};
+use crate::model::{Command, CommandId, Project};
+use crate::units;
+
+/// How far groups go inside groups: past this, the editor has no room to
+/// show where a step stands.
+pub const MAX_DEPTH: usize = 5;
+/// The most commands in a chain, counted at each place they stand: as many
+/// as a person can look over.
+pub const MAX_STEPS: usize = 100;
+/// The most of a group's name.
+pub const MAX_NAME_CHARS: usize = 100;
+/// The most times a step runs over again.
+pub const MAX_TIMES: u32 = 1000;
+/// The longest wait between two times, in seconds.
+pub const MAX_WAIT_S: u32 = 3600;
+/// The most times one command runs in one run of a chain. Groups that
+/// repeat inside groups that repeat multiply, and a limit that takes years
+/// to reach is none.
+pub const MAX_RUNS: u64 = 10_000;
+
+/// Whether `c` can be a step. File transfers, other chains and deleted
+/// commands never are.
+pub fn eligible(c: &Command) -> bool {
+    !c.deleted && c.chain.is_none() && crate::remote_commands::builtin(c).is_none()
+}
+
+pub fn member(p: &Project, id: CommandId) -> Option<&Command> {
+    p.commands.iter().find(|c| c.id == id && eligible(c))
+}
+
+impl Chain {
+    /// Why the chain can't run with the commands `p` has now, and what to
+    /// do about it.
+    pub fn check(&self, p: &Project) -> Result<(), String> {
+        self.check_shape()?;
+        let gone = |(_, s): &(String, &super::Step)| member(p, s.command).is_none();
+        match self.numbered().into_iter().find(gone) {
+            Some((n, _)) => Err(format!(
+                "The command of step {n} is gone from this project. Choose another one for it, \
+                 or remove the step."
+            )),
+            None => Ok(()),
+        }
+    }
+}
+
+impl<C> Chain<C> {
+    /// The chain as it is saved. The first step of a group always runs, so
+    /// it keeps no condition that would come back once it moves.
+    pub fn tidied(mut self) -> Self {
+        fn each<C>(items: &mut [Item<C>]) {
+            for (n, item) in items.iter_mut().enumerate() {
+                if n == 0 {
+                    *item.when_mut() = Default::default();
+                }
+                if let Item::Group(g) = item {
+                    g.name = g.name.trim().to_string();
+                    each(&mut g.steps);
+                }
+            }
+        }
+        each(&mut self.steps);
+        self
+    }
+
+    /// Why no chain may be like this one, whatever its commands are.
+    pub fn check_shape(&self) -> Result<(), String> {
+        if self.steps.is_empty() {
+            return Err("Add a step to the chain.".into());
+        }
+        items(&self.steps, "", 1)?;
+        let steps = self.len_steps();
+        if steps > MAX_STEPS {
+            return Err(format!(
+                "The chain has {steps} steps, and {MAX_STEPS} is the most one can have. Split \
+                 it, or have one command do the work of several."
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// `times` is how often everything around these steps has them run.
+fn items<C>(list: &[Item<C>], within: &str, times: u64) -> Result<(), String> {
+    for (n, item) in list.iter().enumerate() {
+        let number = number(within, n);
+        let times = times * repeats(item, &number)?;
+        match item {
+            Item::Step(_) if times > MAX_RUNS => {
+                return Err(format!(
+                    "Step {number} could run {} times, and {} is the most. Lower how often it \
+                     repeats, or a group it is in.",
+                    units::count(times as usize),
+                    units::count(MAX_RUNS as usize)
+                ));
+            }
+            Item::Step(_) => {}
+            Item::Group(g) => group(g, &number, times)?,
+        }
+    }
+    Ok(())
+}
+
+fn group<C>(g: &Group<C>, number: &str, times: u64) -> Result<(), String> {
+    // Looked at before what is in it, so that nothing goes deeper.
+    if number.split('.').count() > MAX_DEPTH {
+        return Err(format!(
+            "Groups go at most {MAX_DEPTH} deep. Move group {number} out of the one it is in."
+        ));
+    }
+    if g.name.chars().count() > MAX_NAME_CHARS {
+        return Err(format!(
+            "The name of group {number} is over {MAX_NAME_CHARS} characters. Give it a shorter \
+             one."
+        ));
+    }
+    if g.steps.is_empty() {
+        return Err(format!("Add a step to group {number}, or remove it."));
+    }
+    items(&g.steps, number, times)
+}
+
+/// How often `item` has itself run, at most.
+fn repeats<C>(item: &Item<C>, number: &str) -> Result<u64, String> {
+    let Some(r) = item.repeat() else {
+        return Ok(1);
+    };
+    let what = match item.is_group() {
+        true => "group",
+        false => "step",
+    };
+    if r.times == u32::MAX || r.wait_s == u32::MAX {
+        return Err(format!(
+            "Enter whole numbers within the limits for {what} {number}."
+        ));
+    }
+    if !(2..=MAX_TIMES).contains(&r.times) {
+        return Err(format!(
+            "Choose from 2 to {} times for {what} {number}, not {}.",
+            units::count(MAX_TIMES as usize),
+            units::count(r.times as usize)
+        ));
+    }
+    if r.wait_s > MAX_WAIT_S {
+        return Err(format!(
+            "Choose at most {} seconds between two times of {what} {number}, not {}.",
+            units::count(MAX_WAIT_S as usize),
+            units::count(r.wait_s as usize)
+        ));
+    }
+    Ok(r.times.into())
+}

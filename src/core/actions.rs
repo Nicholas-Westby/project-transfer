@@ -1,5 +1,6 @@
 //! Everything the UI can ask for. `handle.rs` says where each request goes.
 
+use super::ChainEdit;
 use crate::command_text::CommandText;
 use crate::discovery::Discovered;
 use crate::input_types::CustomType;
@@ -7,6 +8,7 @@ use crate::model::{
     CommandId, FolderId, InstanceId, ListWidth, Permissions, ProjectId, ProjectSort,
     SharedCommandId, TextSize, ThemeChoice,
 };
+use crate::protocol::RunOf;
 use crate::transfer::{BatchRequest, TransferRequest};
 use crate::viewer::FileAsk;
 use std::path::PathBuf;
@@ -140,7 +142,10 @@ pub enum Action {
     /// linked to it.
     EditCommand(ProjectId, CommandId, CommandText),
     DeleteCommand(ProjectId, CommandId),
-    SaveChain(ProjectId, Option<CommandId>, String, crate::chain::Chain),
+    /// Adds a chain or changes one, with the computers that may run it.
+    SaveChain(Box<ChainEdit>),
+    /// With the hash of the chain as the sheet showed it (`Chain::review`),
+    /// and what was given for each of its commands, in order.
     RunChain(ProjectId, CommandId, String, Vec<crate::chain::Args>),
     /// Adds the command to the shared commands and links it.
     ShareCommand(ProjectId, CommandId),
@@ -182,13 +187,9 @@ pub enum Action {
     /// Runs a command another computer keeps for this one, there.
     RunRemote {
         peer: InstanceId,
-        project: ProjectId,
-        command: CommandId,
-        /// The value for each input, by variable; "" for one that takes
-        /// files.
-        inputs: Vec<(String, String)>,
-        /// The files chosen for each input that takes them, by their full
-        /// paths here.
+        run: RunOf,
+        /// The files chosen for each input that takes them, named as in
+        /// `run`, by their full paths here.
         files: Vec<(String, Vec<PathBuf>)>,
     },
     /// Stops this computer's run of that command on that computer.

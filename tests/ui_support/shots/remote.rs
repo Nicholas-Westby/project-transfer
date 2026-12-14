@@ -61,7 +61,8 @@ pub fn all(dir: &Path) {
     h.run_ok();
     super::finish(dir, "40f-remote-smallest", &mut h);
     tall(dir, "40g-remote-badge-hover", asking("./token.sh"), |h| {
-        h.get_by_label("Runs on Desktop Swift Heron").hover();
+        h.get_by_label("Runs on Desktop Swift Heron, API token")
+            .hover();
     });
     // Asked for, and an earlier run of it is still under way there.
     let waiting = asking("./token.sh");
@@ -93,16 +94,19 @@ pub fn all(dir: &Path) {
             asked_by: Some("Laptop Quiet Finch".into()),
             waiting: false,
             sending: None,
+            at: None,
         };
         s.command_runs.insert(DEPS, run);
     });
     tall(dir, "41c-kept-row", asked, |h| {
-        h.get_by_label("Runs for Laptop Quiet Finch").hover();
+        h.get_by_label("Runs for Laptop Quiet Finch, Fetch dependencies")
+            .hover();
     });
     let both = FakeBackend::seeded();
     both.update(|s| kept_for(s, &[DESKTOP, LAPTOP]));
     tall(dir, "41d-kept-row-two", both.clone(), |h| {
-        h.get_by_label("Runs for 2 computers").hover();
+        h.get_by_label("Runs for 2 computers, Fetch dependencies")
+            .hover();
     });
     // A computer that may not push needs no caution: here one of each.
     let mixed = host();
@@ -123,7 +127,8 @@ pub fn all(dir: &Path) {
         f
     };
     tall(dir, "41g-kept-for-nobody-row", nobody(), |h| {
-        h.get_by_label("Stays on this computer").hover();
+        h.get_by_label("Stays on this computer, Fetch dependencies")
+            .hover();
     });
     tall(dir, "41h-kept-for-nobody-editor", nobody(), |h| {
         h.get_by_label("Edit Fetch dependencies").click_accesskit();

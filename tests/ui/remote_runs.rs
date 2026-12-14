@@ -246,22 +246,25 @@ fn a_new_command_can_run_for_a_computer_from_the_start() {
 #[test]
 fn a_kept_command_says_who_it_runs_for() {
     let h = ui_harness(kept_for(&[LAPTOP]));
-    h.get_by_label("Runs for Laptop Quiet Finch");
+    h.get_by_label("Runs for Laptop Quiet Finch, Fetch dependencies");
     let h = ui_harness(kept_for(&[DESKTOP, LAPTOP]));
-    h.get_by_label("Runs for 2 computers");
+    h.get_by_label("Runs for 2 computers, Fetch dependencies");
     let h = ui_harness(FakeBackend::seeded());
     assert!(h.query_by_label_contains("Runs for").is_none());
-    assert!(h.query_by_label("Stays on this computer").is_none());
+    assert!(
+        h.query_by_label_contains("Stays on this computer")
+            .is_none()
+    );
 }
 
 #[test]
 fn a_kept_command_no_computer_runs_says_that_it_stays() {
     let h = ui_harness(kept_for(&[]));
-    h.get_by_label("Stays on this computer");
+    h.get_by_label("Stays on this computer, Fetch dependencies");
     assert!(h.query_by_label_contains("Runs for").is_none());
     // Nor does it count one that is no longer paired.
     let h = ui_harness(kept_for(&[Uuid::from_u128(4242)]));
-    h.get_by_label("Stays on this computer");
+    h.get_by_label("Stays on this computer, Fetch dependencies");
     assert!(h.query_by_label_contains("Runs for").is_none());
 }
 
@@ -270,7 +273,7 @@ fn a_kept_command_whose_text_changed_some_other_way_says_it_is_paused() {
     let fake = kept_for(&[LAPTOP]);
     fake.update(|s| s.projects[0].commands[1].line = "make deps --force".into());
     let h = ui_harness(fake);
-    h.get_by_label("Remote runs paused");
+    h.get_by_label("Remote runs paused, Fetch dependencies");
     assert!(h.query_by_label_contains("Runs for").is_none());
 }
 
@@ -283,6 +286,7 @@ fn the_output_says_which_computer_asked_for_a_run() {
         asked_by: Some("Laptop Quiet Finch".into()),
         waiting: false,
         sending: None,
+        at: None,
     };
     fake.update(|s| {
         s.command_runs.insert(DEPS, asked(RunStatus::Running));

@@ -56,7 +56,7 @@ fn the_examples_of_pull_files_are_what_the_api_lists_and_answers() {
         with_places(listed(&cmd), &cmd, &here, theirs)
     };
     let entry = entry_with(std::slice::from_ref(&mine), Ok(()));
-    let shown = &blocks[4];
+    let shown = &blocks[5];
     assert_eq!(keys(shown), keys(&entry));
     for key in [
         "name",
@@ -71,7 +71,7 @@ fn the_examples_of_pull_files_are_what_the_api_lists_and_answers() {
         assert_eq!(shown[key], entry[key], "{key}");
     }
     // The folder it shows is the one its answer below says the files are in.
-    assert_eq!(shown["folders"], blocks[5]["pulled"]["folders"]);
+    assert_eq!(shown["folders"], blocks[6]["pulled"]["folders"]);
     // What an entry has only at times, the text names: a folder the
     // project has no place for yet, and why no folder can be named.
     let text = text();
@@ -109,7 +109,7 @@ fn the_examples_of_pull_files_are_what_the_api_lists_and_answers() {
         Default::default(),
         took,
     );
-    let shown = &blocks[5];
+    let shown = &blocks[6];
     assert_eq!(keys(shown), keys(&answer));
     for key in [
         "stdout",

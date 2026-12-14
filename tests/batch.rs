@@ -2,6 +2,7 @@
 //! the window would: several projects compared over one connection and
 //! run after one confirmation.
 
+mod chain_support;
 mod core_support;
 mod remote_support;
 
