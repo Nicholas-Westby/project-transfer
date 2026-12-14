@@ -1,0 +1,178 @@
+//! Nothing a person didn't see gets accepted: Accept's second runs only
+//! while the window is in front, so the click that brings it there lands
+//! on nothing; and a decision that reaches a proposal after it ended is
+//! never silent: the sheet says nothing was saved, and the next proposal
+//! waits behind it.
+
+use crate::ui_support::FakeBackend;
+use crate::ui_support::a11y::{dialogs, focused_name};
+use crate::ui_support::proposals::{self, NEXT, ONE};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use project_transfer::core::{Action, UiState};
+use project_transfer::proposals::Decision;
+use project_transfer::proposals::ended::{Ended, How};
+use project_transfer::ui::App;
+use std::sync::Arc;
+
+type H = Harness<'static, App>;
+
+/// A window a twentieth of a second a frame, to tell what comes within a
+/// second from what comes after it.
+fn timed(fake: &Arc<FakeBackend>) -> H {
+    let backend = fake.clone();
+    Harness::builder()
+        .with_size(crate::ui_support::TEST_SIZE)
+        .with_step_dt(0.05)
+        .build_eframe(move |_cc| App::new(backend, Box::new(crate::ui_support::NoPicker)))
+}
+
+fn off(h: &H, name: &str) -> bool {
+    h.get_by_label(name).accesskit_node().is_disabled()
+}
+
+#[test]
+fn accept_waits_its_second_from_when_the_window_comes_to_the_front() {
+    let fake = FakeBackend::seeded();
+    let mut h = timed(&fake);
+    h.input_mut().focused = false;
+    h.run_steps(2);
+    fake.update(proposals::new_one);
+    // Two seconds in the background: nobody saw it.
+    h.run_steps(40);
+    assert!(off(&h, "Accept"), "armed in the background");
+    let why = h.get_by_label("Accept").accesskit_node().description();
+    assert!(
+        why.unwrap_or_default().contains("comes to the front"),
+        "the reason doesn't say so"
+    );
+    // The click that brings the window to the front lands on nothing.
+    h.input_mut().focused = true;
+    h.get_by_label("Accept").click();
+    h.run_steps(2);
+    assert!(fake.actions().is_empty(), "{:?}", fake.actions());
+    assert!(off(&h, "Accept"));
+    // Back in the background, the second starts again when it returns.
+    h.run_steps(10);
+    h.input_mut().focused = false;
+    h.run_steps(30);
+    h.input_mut().focused = true;
+    h.run_steps(10);
+    assert!(off(&h, "Accept"), "armed by a second split in two");
+    h.run_steps(15);
+    assert!(!off(&h, "Accept"));
+    h.get_by_label("Accept").click();
+    h.run_steps(2);
+    assert!(matches!(
+        &fake.actions()[..],
+        [Action::Proposal(d)] if matches!(d.items[..], [(0, Decision::Accept { .. })])
+    ));
+}
+
+/// Desktop Swift Heron's `Tag release`, then the same computer again with
+/// a proposal of its own.
+fn proposed_twice(s: &mut UiState) {
+    proposals::new_one(s);
+    proposals::new_one(s);
+    s.proposals[1].id = NEXT;
+}
+
+fn ended(s: &mut UiState, how: How, too_late: bool) {
+    s.proposals.retain(|p| p.id != ONE);
+    s.proposals_ended.push(Ended {
+        id: ONE,
+        how,
+        too_late,
+    });
+}
+
+/// The computer takes its proposal back, and proposes another, as the
+/// user accepts: the decision reaches nothing, and the sheet says so
+/// before the new proposal shows.
+#[test]
+fn a_decision_that_comes_too_late_says_nothing_was_saved() {
+    let fake = FakeBackend::seeded();
+    fake.update(proposed_twice);
+    let mut h = timed(&fake);
+    h.run_steps(25);
+    h.get_by_label("Accept").click();
+    h.run_steps(1);
+    assert_eq!(fake.actions().len(), 1, "{:?}", fake.actions());
+    fake.update(|s| ended(s, How::Withdrawn, false));
+    h.run_steps(1);
+    // The core hears the decision after the withdrawal.
+    fake.update(|s| s.proposals_ended[0].too_late = true);
+    h.run_steps(1);
+    h.get_by_label("Desktop Swift Heron's proposal no longer waits");
+    h.get_by_label(
+        "Desktop Swift Heron took it back and proposed again before your decision reached \
+         it, so nothing you decided was saved. Read the next one before you decide: it may \
+         not be the same.",
+    );
+    assert_eq!(dialogs(&h).len(), 1, "the next one waits behind it");
+    assert_eq!(
+        focused_name(&h),
+        "Desktop Swift Heron's proposal no longer waits"
+    );
+    h.key_press(egui::Key::Enter);
+    h.run_steps(1);
+    assert_eq!(fake.actions().len(), 1, "a key took: {:?}", fake.actions());
+    h.get_by_label("Show the next proposal").click();
+    h.run_steps(3);
+    h.get_by_label("Desktop Swift Heron proposes a new command: Tag release");
+    assert!(off(&h, "Accept"), "the next one takes its own second");
+}
+
+/// One the user decided gives way to the next at once; one that went any
+/// other way while it showed says how.
+#[test]
+fn a_proposal_that_went_says_how() {
+    for (how, said) in [
+        (
+            How::Withdrawn,
+            "Desktop Swift Heron took it back while it showed here, so nothing of it waits for \
+             you now. What you accepted of it stays as you accepted it.",
+        ),
+        (
+            How::TurnedAway,
+            "It was turned away when proposals were turned off, so nothing of it waits for \
+             you now. What you accepted of it stays as you accepted it.",
+        ),
+        (
+            How::Unpaired,
+            "Desktop Swift Heron no longer pairs with this computer, so nothing of it waits \
+             for you now. What you accepted of it stays as you accepted it.",
+        ),
+    ] {
+        let fake = FakeBackend::seeded();
+        fake.update(proposed_twice);
+        let mut h = timed(&fake);
+        h.run_steps(3);
+        fake.update(|s| ended(s, how, false));
+        h.run_steps(2);
+        h.get_by_label(said);
+    }
+    // With no word from the core of how, it says what it may have been.
+    let fake = FakeBackend::seeded();
+    fake.update(proposed_twice);
+    let mut h = timed(&fake);
+    h.run_steps(3);
+    fake.update(|s| s.proposals.retain(|p| p.id != ONE));
+    h.run_steps(2);
+    h.get_by_label(
+        "Desktop Swift Heron took it back, or no longer pairs with this computer, while it \
+         showed here, so nothing of it waits for you now. What you accepted of it stays as you \
+         accepted it.",
+    );
+    let fake = FakeBackend::seeded();
+    fake.update(proposed_twice);
+    let mut h = timed(&fake);
+    h.run_steps(3);
+    fake.update(|s| ended(s, How::Decided, false));
+    h.run_steps(2);
+    assert!(
+        h.query_by_label("Desktop Swift Heron's proposal no longer waits")
+            .is_none()
+    );
+    h.get_by_label("Desktop Swift Heron proposes a new command: Tag release");
+}

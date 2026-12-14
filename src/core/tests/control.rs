@@ -1,5 +1,5 @@
 //! Where the control API answers and when. What it answers is in
-//! `tests/control_api.rs`.
+//! `tests/control/run.rs`.
 
 use super::*;
 use std::net::TcpStream;

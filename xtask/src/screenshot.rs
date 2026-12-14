@@ -23,11 +23,11 @@ pub fn render(root: &Path) -> Result<()> {
             "--package",
             "project-transfer",
             "--test",
-            "readme_shot",
+            "ui",
             "--",
             "--ignored",
             "--exact",
-            "readme_screenshot",
+            "readme_shot::readme_screenshot",
         ]))?;
 
     let img = image::open(&png)

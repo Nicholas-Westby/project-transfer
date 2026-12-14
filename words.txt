@@ -1856,6 +1856,7 @@ ctrl-c
 ctrl-click
 ctx
 cue
+cues
 cumulative
 cur
 curl
@@ -4699,6 +4700,7 @@ quoted
 quotes
 r
 ra
+race
 radio
 radios
 radish

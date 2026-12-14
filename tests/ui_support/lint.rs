@@ -1,5 +1,5 @@
 //! What every screen's tree must hold to for a screen reader, checked
-//! over the whole screenshot set by tests/ui_lint.rs.
+//! over the whole screenshot set by tests/ui/lint.rs.
 
 use super::a11y::{name, nodes, takes_focus};
 use egui::accesskit::Role;

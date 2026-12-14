@@ -1,5 +1,5 @@
 //! A command set to run for other computers, as this computer's user
-//! changes it. The runs themselves are in `tests/remote_commands.rs`.
+//! changes it. The runs themselves are in `tests/remote/commands.rs`.
 
 use super::paired::{id, name, pair};
 use super::*;
@@ -170,7 +170,7 @@ fn unpairing_a_computer_takes_it_off_every_command() {
     let h = host();
     h.allow();
     h.me.act(Action::Unpair(id(&h.sandbox)));
-    // Off it, and the command still stays here: see `tests/remote_keep.rs`.
+    // Off it, and the command still stays here: see `tests/remote/keep.rs`.
     let c = h.token();
     assert!(c.remote.clone().unwrap().computers.is_empty());
     assert_eq!(h.me.store().load_projects().unwrap()[0].commands[0], c);

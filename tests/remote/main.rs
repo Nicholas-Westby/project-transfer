@@ -1,0 +1,21 @@
+//! The tests of commands one computer runs for another.
+//!
+//! One program: each file straight in `tests/` is linked into a program of
+//! its own, at some 80 MB.
+
+#[path = "../api_support/mod.rs"]
+mod api_support;
+#[path = "../core_support/mod.rs"]
+mod core_support;
+#[path = "../remote_support/mod.rs"]
+mod remote_support;
+#[path = "../support/mod.rs"]
+mod support;
+
+mod commands;
+mod files;
+mod keep;
+mod revoke;
+mod stall;
+mod sync;
+mod typed;

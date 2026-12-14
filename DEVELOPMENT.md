@@ -6,6 +6,14 @@ cargo clippy --all-targets --workspace -- -D warnings
 cargo test --workspace
 ```
 
+Each file straight in `tests/` is linked into a program of its own, at some
+80 MB, so most tests are in a few groups that share one: `tests/ui`,
+`tests/control`, `tests/transfer`, `tests/core` and `tests/remote`. A new file
+there needs a `mod` line in the group's `main.rs`, and its tests go by its
+name: `cargo test --test ui chains`. A file stays on its own when its tests
+can't share a process, such as `dock_menu.rs`, which needs a Mac's main
+thread, and `peek_log.rs` and `transfer_failures.rs`, which read the log.
+
 Tests that need multicast are ignored by default. Run them with
 `cargo test discovery -- --ignored`.
 
@@ -43,12 +51,11 @@ real thing, run a copy in a container with no published port and one on the
 computer it runs on, both with `RUST_LOG=debug`: the guest logs each address
 it tries, and the host each connection the guest parks.
 
-`tests/remote_commands.rs` runs remote commands between two cores,
-`tests/remote_revoke.rs` takes them back mid-run, `tests/remote_keep.rs`
-checks that a kept command's text stays put, and `tests/remote_stall.rs` puts
-a wire that can go silent between the two. `tests/pull_files.rs` pulls a
-project's files through Pull files between two computers that may neither
-push nor pull. The `tests/control_api*.rs` files
+In `tests/remote`, `commands.rs` runs remote commands between two cores,
+`revoke.rs` takes them back mid-run, `keep.rs` checks that a kept command's
+text stays put, and `stall.rs` puts a wire that can go silent between the
+two. `tests/pull_files.rs` pulls a project's files through Pull files between
+two computers that may neither push nor pull. The files in `tests/control`
 call the control API of one of them over real HTTP. Other tests start without
 the API (`ControlPort::Never`), so no test listens on port 47821. To try it by hand, pair two copies as above, tick
 one of them under Remote runs in a command of the other, and read the address
@@ -87,7 +94,7 @@ window, a transfer preview, Settings and a sheet
 at 1x and 2x (`t-<theme>-<screen>-<density>`). The illustrated themes
 also have captures at other densities and text sizes. Compare each theme's
 frame time with Dark in a separate release run using
-`cargo test --release --test ui_frame_time -- --ignored --nocapture`. A
+`cargo test --release --test ui frame_time -- --ignored --nocapture`. A
 theme whose frames take more than half as long again as Dark's fails it.
 
 `words.txt` lists every word in the files git tracks, one per line, and
