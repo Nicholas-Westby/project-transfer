@@ -50,7 +50,9 @@ impl Chain {
     pub fn outline(&self, p: &Project) -> Result<Outline, String> {
         let chain = self.filled(p)?.shown();
         Ok(Outline {
-            stamp: hash(&chain),
+            // Two commands can look identical but have separate ids and
+            // take separate turns. Bind the review to the selected ones.
+            stamp: hash(&(self, &chain)),
             chain,
         })
     }

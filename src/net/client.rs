@@ -159,7 +159,16 @@ impl Connection {
             name: &relay_name,
         };
         let route = Route::Relayed(via, relay.addr);
-        handshake(relay.stream, route, shared, expected).await
+        let conn = handshake(relay.stream, route, shared, expected).await?;
+        // Pairing has no current keys to compare, but the selected id
+        // still matters, especially when restoring previous permissions.
+        if expected.is_none() && conn.peer_id != to {
+            bail!(
+                "Another computer answered through {relay_name}. Check the computer you selected \
+                 and try pairing again."
+            );
+        }
+        Ok(conn)
     }
 
     /// Opens a connection to a paired computer, failing unless whoever answers

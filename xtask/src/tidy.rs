@@ -115,8 +115,26 @@ fn hold(folder: &Path) -> Result<File> {
             folder.display()
         ),
         // On a drive that has no locks, cargo builds without them too.
-        Ok(()) | Err(TryLockError::Error(_)) => Ok(file),
+        Ok(()) | Err(TryLockError::Error(_)) => {}
     }
+    // Both read_dir and cargo clean can follow a link below this profile
+    // and clear files outside the chosen target directory.
+    for dir in [
+        folder.join(".fingerprint"),
+        folder.join("deps"),
+        folder.join("build"),
+        folder.join("build").join(PACKAGE),
+        folder.join("incremental"),
+        folder.join("examples"),
+    ] {
+        if dir.is_symlink() {
+            bail!(
+                "{} is a symbolic link. Use a regular directory there before running tidy",
+                dir.display()
+            );
+        }
+    }
+    Ok(file)
 }
 
 fn clear(root: &Path, target: &Path, folder: &Builds) -> Result<()> {

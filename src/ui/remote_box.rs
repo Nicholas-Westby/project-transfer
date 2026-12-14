@@ -6,7 +6,7 @@ use super::tick_mark;
 use super::widgets;
 use crate::core::{PeerView, UiState, name_list};
 use crate::model::{Command, InstanceId, Permissions, Project};
-use crate::remote_commands::{offered, paused, runs_for_others};
+use crate::remote_commands::{self, PULL_FILES, PUSH_FILES, paused, runs_for_others};
 use egui::Ui;
 
 /// Why a sheet lets no computer be ticked.
@@ -153,16 +153,57 @@ fn name_of(p: &PeerView) -> String {
     p.peer.name.clone()
 }
 
-/// Where a computer is allowed things: that letting it push reaches the
-/// commands it runs here, as `allows` has it ticked. Of one to pair again,
-/// also that it gets those commands back. None when it runs none.
-pub(super) fn pusher_caution(s: &UiState, p: &PeerView, allows: Permissions) -> Option<String> {
-    let (count, those, they) = match offered(&s.projects, p.peer.id).len() {
+/// The boxes for a computer leave each project's grants alone. In
+/// particular, pairing again restores those grants even with neither set.
+pub(super) fn permission_caution(s: &UiState, p: &PeerView, allows: Permissions) -> Option<String> {
+    let mut commands = 0;
+    let mut push = Vec::new();
+    let mut pull = Vec::new();
+    for project in &s.projects {
+        for c in &project.commands {
+            if !remote_commands::allowed(project, c, p.peer.id) {
+                continue;
+            }
+            match remote_commands::builtin(c) {
+                Some(PUSH_FILES) => push.push(widgets::code(&project.name)),
+                Some(PULL_FILES) => pull.push(widgets::code(&project.name)),
+                None => commands += 1,
+                Some(_) => {}
+            }
+        }
+    }
+    let again = p.peer.must_pair_again();
+    let runs = command_caution(commands, again, allows);
+    if push.is_empty() && pull.is_empty() {
+        return runs;
+    }
+    let mut parts: Vec<_> = runs.into_iter().collect();
+    parts.push(match again {
+        true => "Pairing restores project permissions even with both boxes unticked.".into(),
+        false => "Project permissions apply even with both boxes unticked.".into(),
+    });
+    if !push.is_empty() {
+        parts.push(format!(
+            "Push files lets it replace or delete files in {}, including scripts.",
+            name_list(&push)
+        ));
+    }
+    if !pull.is_empty() {
+        parts.push(format!(
+            "Pull files lets it read files in {}.",
+            name_list(&pull)
+        ));
+    }
+    Some(parts.join(" "))
+}
+
+fn command_caution(count: usize, again: bool, allows: Permissions) -> Option<String> {
+    let (count, those, they) = match count {
         0 => return None,
         1 => ("1 command".to_string(), "that command uses", "it does"),
         n => (format!("{n} commands"), "those commands use", "they do"),
     };
-    let runs = match p.peer.must_pair_again() {
+    let runs = match again {
         true => format!("Once paired, it can run {count} on this computer again, as you allowed."),
         false if allows.may_push_to_me => format!("It runs {count} on this computer."),
         false => return None,

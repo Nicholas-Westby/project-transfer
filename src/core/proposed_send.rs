@@ -114,6 +114,7 @@ impl Core {
     /// it in, before the answer came. A program told of it can then ask
     /// about it and withdraw it.
     pub(super) async fn recover_sent(&self, id: ProposalId, peer: &Peer) {
+        let _turn = self.proposals.asking_about(id).lock_owned().await;
         if self
             .proposals
             .book
@@ -147,6 +148,7 @@ impl Core {
     /// what it says. None when this computer knows no such proposal; with
     /// the reason, what it heard last when the other can't be asked.
     pub(super) async fn ask_about(&self, id: ProposalId) -> Option<Result<Sent, (Sent, String)>> {
+        let _turn = self.proposals.asking_about(id).lock_owned().await;
         let to = {
             let book = self.proposals.book.lock().await;
             book.sent.iter().find(|s| s.id == id)?.to
@@ -183,6 +185,7 @@ impl Core {
 
     /// Takes back what of proposal `id` still waits.
     pub(super) async fn withdraw_sent(&self, id: ProposalId) -> anyhow::Result<Withdrawn> {
+        let _turn = self.proposals.asking_about(id).lock_owned().await;
         let to = {
             let book = self.proposals.book.lock().await;
             match book.sent.iter().find(|s| s.id == id) {

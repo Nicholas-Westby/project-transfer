@@ -39,6 +39,30 @@ fn a_build_under_way_keeps_its_files() {
     check_idle(target.path(), &builds).unwrap();
 }
 
+#[cfg(unix)]
+#[test]
+fn a_linked_build_directory_stops_tidy_before_it_clears_anything() {
+    let target = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let debug = lock_in(target.path(), "debug");
+    let builds = build_folders(target.path());
+    for dir in [
+        "deps",
+        ".fingerprint",
+        "incremental",
+        "build",
+        "build/project-transfer",
+        "examples",
+    ] {
+        let path = debug.join(dir);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(elsewhere.path(), &path).unwrap();
+        let error = check_idle(target.path(), &builds).unwrap_err().to_string();
+        assert!(error.contains(&path.display().to_string()), "{error}");
+        std::fs::remove_file(path).unwrap();
+    }
+}
+
 /// What is left under `dir` with this in its name.
 fn named(dir: &Path, name: &str) -> Vec<PathBuf> {
     let (mut found, mut waiting) = (Vec::new(), vec![dir.to_path_buf()]);

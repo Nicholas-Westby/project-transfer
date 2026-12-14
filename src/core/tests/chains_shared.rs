@@ -130,7 +130,34 @@ fn an_edit_here_of_a_command_goes_into_the_chains_others_run() {
     assert_eq!(line, "echo deploy --quick");
 }
 
-/// The same for a shared command, which the project's command follows.
+/// Transfers merge commands by id within a project. Editing a copy in
+/// another project must not approve a change the user hasn't seen here.
+#[test]
+fn editing_a_copy_in_another_project_leaves_a_paused_chain_paused() {
+    let h = host();
+    let mut other = h.project();
+    other.name = "Other".into();
+    other.id = uuid::Uuid::new_v4();
+    other.commands.truncate(1);
+    let (project, cmd) = (other.id, other.commands[0].id);
+    let line = "echo changed";
+    {
+        let mut all = h.me.core.core.shared.projects.blocking_write();
+        all[0].commands[0].line = line.into();
+        assert!(paused(&all[0], &all[0].commands[2]));
+        all.push(other);
+    }
+    h.me.act(Action::EditCommand(
+        project,
+        cmd,
+        CommandText::new("Build", line),
+    ));
+    let all = h.me.store().load_projects().unwrap();
+    assert!(paused(&all[0], &all[0].commands[2]));
+    assert_eq!(h.said(), "Saved command `Build`.");
+}
+
+/// Editing the shared command reaches the project's linked command too.
 #[test]
 fn an_edit_here_of_a_shared_command_goes_into_the_chains_others_run() {
     let h = host();

@@ -1053,6 +1053,7 @@ apply
 applying
 appropriate
 approval
+approve
 approves
 apps
 april
@@ -2494,6 +2495,7 @@ esc
 escape
 escaped
 escapes
+especially
 estimate
 estimates
 etc
@@ -5158,6 +5160,7 @@ restarts
 restore
 restored
 restores
+restoring
 restriction
 rests
 result
@@ -6754,6 +6757,7 @@ wired
 with
 withdraw
 withdrawal
+withdrawals
 withdrawing
 withdrawn
 withdraws

@@ -82,10 +82,16 @@ impl Sent {
     /// anything. Returns whether that decided something this computer
     /// didn't know of yet.
     pub fn hear(&mut self, heard: &Heard, now_ms: i64) -> bool {
+        // A poll sent before a withdrawal or decision can arrive after it.
+        // A decided item never changes again, so its old reply is stale too.
+        let mut pairs = self.items.iter().zip(&heard.items);
+        if self.gone || pairs.any(|(mine, now)| !mine.state.waiting() && mine.state != *now) {
+            return false;
+        }
         let mut news = false;
         for (mine, now) in self.items.iter_mut().zip(&heard.items) {
             if mine.state != *now {
-                news |= mine.state.waiting();
+                news = true;
                 mine.state = *now;
                 if let State::Accepted { command } = now {
                     mine.command = Some(*command);

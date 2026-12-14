@@ -73,10 +73,13 @@ pub(super) fn for_each(all: impl Iterator<Item = (String, Vec<String>)>) -> Vec<
 
 /// What saving other text for the commands that `which` picks does to the
 /// chains that other computers run.
-pub(super) fn edit_reaches(s: &UiState, which: impl Fn(&Command) -> bool) -> Option<String> {
+pub(super) fn edit_reaches(
+    s: &UiState,
+    which: impl Fn(&Project, &Command) -> bool,
+) -> Option<String> {
     let mut chains: Vec<&Command> = Vec::new();
     for p in &s.projects {
-        for c in p.commands.iter().filter(|c| which(c)) {
+        for c in p.commands.iter().filter(|c| which(p, c)) {
             for chain in chain::run_by_others(p, c.id) {
                 if !chains.iter().any(|x| x.id == chain.id) {
                     chains.push(chain);

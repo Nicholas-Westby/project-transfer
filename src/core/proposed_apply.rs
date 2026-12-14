@@ -2,7 +2,7 @@
 //! `proposed_decide` has compared it with what the sheet showed by then,
 //! under the lock this runs in.
 
-use super::chain_save::chains_follow;
+use super::chain_save::command_edited;
 use super::commands::{live_command, new_command};
 use super::projects::{Edit, project};
 use super::proposed_chain;
@@ -80,9 +80,7 @@ pub(super) fn apply(
             };
             // The sheet named the chains it is part of, so they go on with it.
             let (id, now) = (c.id, chain::text_hash(&c.line, &c.input_types));
-            let edited = |c: &Command| c.id == id;
-            chain::text_edited(all, edited, None, &now);
-            let follow = chains_follow(all, edited);
+            let follow = command_edited(p, id, &now);
             Ok((
                 id,
                 format!(

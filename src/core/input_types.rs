@@ -77,8 +77,15 @@ fn follow(
             chain::text_edited(all, linked(s.id), Some(&was), &now);
         }
     }
+    for p in all {
+        moved += follow_project(p, types, now_ms);
+    }
+    moved
+}
+
+fn follow_project(p: &mut Project, types: &[CustomType], now_ms: i64) -> usize {
     let mut retyped = Vec::new();
-    let commands = all.iter_mut().flat_map(|p| p.commands.iter_mut());
+    let commands = p.commands.iter_mut();
     for c in commands.filter(|c| !c.deleted && c.linked_to.is_none()) {
         let was = chain::text_hash(&c.line, &c.input_types);
         if retype(&mut c.input_types, types) {
@@ -91,9 +98,9 @@ fn follow(
     // its user just gave it, and one that waits for them to look it over
     // still does.
     for (id, was, now) in &retyped {
-        chain::text_edited(all, |c| c.id == *id, Some(was), now);
+        chain::text_edited(std::slice::from_mut(p), |c| c.id == *id, Some(was), now);
     }
-    moved + retyped.len()
+    retyped.len()
 }
 
 /// Whether any of a command's types was an older copy of one of `types`.

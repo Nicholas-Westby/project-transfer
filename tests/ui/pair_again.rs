@@ -1,7 +1,7 @@
 //! A computer whose pairing is from before computers had their present
 //! keys: the window says so, and pairs it again as it was.
 
-use crate::ui_support::remote::DESKTOP;
+use crate::ui_support::remote::{self, DESKTOP};
 use crate::ui_support::{
     FakeBackend, open_computers, ui_harness, with_older_pairing, with_pair_again_prompt,
 };
@@ -10,6 +10,7 @@ use egui_kittest::kittest::Queryable;
 use project_transfer::core::Action;
 use project_transfer::discovery::Discovered;
 use project_transfer::model::Permissions;
+use project_transfer::remote_commands::push_files;
 use project_transfer::ui::App;
 use std::sync::Arc;
 
@@ -134,6 +135,27 @@ fn a_request_from_it_says_what_it_gets_back() {
         ..ALL
     };
     assert_eq!(fake.actions(), [Action::AnswerPair(Some(only_pull))]);
+}
+
+#[test]
+fn pairing_again_restores_project_file_access_even_with_both_boxes_unticked() {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| {
+        with_pair_again_prompt(s);
+        s.peers[0].peer.allows = Permissions::default();
+        remote::lets_pull(s, &[DESKTOP]);
+        s.projects[0].commands.push(push_files(&[DESKTOP], 5));
+    });
+    let mut h = ui_harness(fake.clone());
+    h.get_by_label_contains("it can run 1 command on this computer again");
+    h.get_by_label_contains("even with both boxes unticked");
+    h.get_by_label_contains("Push files lets it replace or delete files in garden-planner");
+    h.get_by_label_contains("Pull files lets it read files in garden-planner");
+
+    fake.update(|s| remote::kept_for(s, &[]));
+    h.run();
+    assert!(h.query_by_label_contains("it can run").is_none());
+    h.get_by_label_contains("Push files lets it replace or delete files in garden-planner");
 }
 
 /// Pushing is ticked for it only because its user had ticked it before.

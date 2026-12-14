@@ -22,8 +22,9 @@ the one before, so `target/` grows by about 5 GB with each version that is
 tested. `cargo xtask tidy` clears this project's own old builds, incremental
 ones included, and keeps the compiled dependencies. In a custom or linked
 target directory, it leaves the incremental builds of renamed tests alone
-because another workspace may use the same names. It clears nothing while
-something is building or running from `target/`. For sessions in Claude Code, a
+because another workspace may use the same names. It stops if a build folder
+such as `debug/deps` is a symbolic link or if something is building or
+running from `target/`. For sessions in Claude Code, a
 hook in `.claude/settings.json` measures `target/` after a terminal command,
 at most every 10 minutes, and above 18 GB tells Claude about `tidy`. The hook
 itself clears nothing.

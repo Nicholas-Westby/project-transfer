@@ -105,6 +105,27 @@ async fn other_keys_than_those_of_a_present_pairing_are_refused() {
     assert!(reason.contains("identity changed"), "{reason}");
 }
 
+/// Two pairings can both open before either has replaced the old keys.
+#[tokio::test]
+async fn a_late_pairing_cannot_replace_fresh_keys() {
+    let dir = tempfile::tempdir().unwrap();
+    let (s, _rx) = shared(dir.path());
+    let before = older();
+    s.peers.write().await.push(before.clone());
+    let now = Peer {
+        id: before.id,
+        ..laptop()
+    };
+    super::remember(&s, now.clone()).await.unwrap();
+    let late = Peer {
+        fingerprint: "ab".repeat(48),
+        ..now.clone()
+    };
+    assert!(super::remember(&s, late).await.is_err());
+    assert_eq!(s.peers.read().await.as_slice(), std::slice::from_ref(&now));
+    assert_eq!(s.store.load_peers().unwrap(), [now]);
+}
+
 /// Calling it, only pairing gets through: anything meant for the paired
 /// computer ends before this one says who it is.
 #[tokio::test]

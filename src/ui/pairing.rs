@@ -75,7 +75,8 @@ impl App {
                 ui.add_space(12.0);
                 widgets::section(ui, "What this computer allows");
                 allow_boxes(ui, &name, &mut offered);
-                if let Some(caution) = again.and_then(|p| remote_box::pusher_caution(s, p, offered))
+                if let Some(caution) =
+                    again.and_then(|p| remote_box::permission_caution(s, p, offered))
                 {
                     widgets::caution(ui, &caution);
                 }

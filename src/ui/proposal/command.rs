@@ -77,7 +77,7 @@ pub fn change(ui: &mut Ui, a: &Asked, p: &Project, item: &Item, c: &Change, show
     if !others.is_empty() {
         widgets::caution(ui, &runs_changed_for(&others));
     }
-    if let Some(chains) = edit_reaches(a.s, |x| x.id == now.id) {
+    if let Some(chains) = edit_reaches(a.s, |project, x| project.id == p.id && x.id == now.id) {
         widgets::caution(ui, &chains);
     }
 }

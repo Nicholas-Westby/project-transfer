@@ -13,6 +13,11 @@ const KEEP_DAYS: usize = 14;
 /// day) and to stderr, at `info` unless `RUST_LOG` says otherwise. Keep the
 /// guard alive for as long as the app runs: dropping it flushes the file.
 pub fn init(logs_dir: &Path) -> anyhow::Result<WorkerGuard> {
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    init_with_filter(logs_dir, filter)
+}
+
+fn init_with_filter(logs_dir: &Path, filter: EnvFilter) -> anyhow::Result<WorkerGuard> {
     let file = RollingFileAppender::builder()
         .rotation(Rotation::DAILY)
         .filename_prefix("project-transfer")
@@ -21,7 +26,6 @@ pub fn init(logs_dir: &Path) -> anyhow::Result<WorkerGuard> {
         .build(logs_dir)
         .with_context(|| format!("could not open a log file in {}", logs_dir.display()))?;
     let (writer, guard) = tracing_appender::non_blocking(file);
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     // A second init (another test, say) keeps the first subscriber; that is
     // harmless, so it is not an error.
     let _ = tracing_subscriber::registry()
@@ -71,7 +75,8 @@ mod tests {
     #[test]
     fn writes_events_to_a_dated_file_in_the_logs_folder() {
         let dir = tempfile::tempdir().unwrap();
-        let guard = init(dir.path()).unwrap();
+        let guard =
+            init_with_filter(dir.path(), EnvFilter::new("project_transfer::logging=info")).unwrap();
         tracing::info!("logging test marker");
         // An installed copy has no terminal: a fault in a task is only
         // ever seen if the log has it.

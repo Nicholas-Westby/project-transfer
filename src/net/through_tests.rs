@@ -66,6 +66,20 @@ async fn a_relayed_handshake_that_fails_names_the_relay_not_its_address() {
     assert!(!err.contains("10.20.30.1"), "{err}");
 }
 
+#[tokio::test]
+async fn pairing_through_a_relay_requires_the_computer_selected() {
+    let (d1, d2) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (s, _rx) = shared(d1.path());
+    let (other, _rx2) = shared(d2.path());
+    let (to_other, at_other) = duplex(64 * 1024);
+    answer_as(other, at_other);
+    let (ours, theirs) = duplex(64 * 1024);
+    pass_along(theirs, to_other);
+    let result = Connection::through(relay_over(ours), laptop().id, &s).await;
+    let err = result.err().expect("another computer answered");
+    assert!(err.to_string().contains("Studio"), "{err:#}");
+}
+
 /// The stranger even holds Laptop's keys here, so only its id, known after
 /// the hello, gives it away.
 #[tokio::test]

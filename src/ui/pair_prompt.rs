@@ -44,7 +44,8 @@ impl App {
                 widgets::muted(ui, request_text(name, p.requested));
                 ui.add_space(4.0);
                 allow_boxes(ui, name, &mut allows);
-                if let Some(caution) = again.and_then(|b| remote_box::pusher_caution(s, b, allows))
+                if let Some(caution) =
+                    again.and_then(|b| remote_box::permission_caution(s, b, allows))
                 {
                     widgets::caution(ui, &caution);
                 }

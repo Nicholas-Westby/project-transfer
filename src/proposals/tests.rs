@@ -77,6 +77,18 @@ fn only_what_the_other_computer_withdrew_counts_as_withdrawn() {
 }
 
 #[test]
+fn a_late_poll_does_not_reopen_a_withdrawn_proposal() {
+    let mut s = sent(&[State::Waiting, State::Waiting]);
+    let early = heard(vec![State::Waiting, State::Waiting], "");
+    let done = heard(vec![State::Rejected, State::Withdrawn], "Try later.");
+    assert_eq!(s.hear_withdrawn(&done, 100), 1);
+    assert!(!s.hear(&early, 110));
+    assert!(!s.waiting());
+    assert_eq!(s.reply, "Try later.");
+    assert_eq!(s.hear_withdrawn(&done, 120), 0);
+}
+
+#[test]
 fn a_proposal_says_where_the_whole_of_it_stands() {
     assert_eq!(sent(&[State::Waiting, State::Rejected]).word(), "waiting");
     assert_eq!(

@@ -64,6 +64,21 @@ fn a_review_covers_all_that_the_chain_would_run() {
 }
 
 #[test]
+fn identical_scripts_are_still_separate_commands() {
+    let mut p = garden();
+    let mut other = p.commands[0].clone();
+    other.id = CommandId::from_u128(4);
+    let second = chain([step(other.id)]);
+    p.commands.push(other);
+    let first = chain([step(p.commands[0].id)]);
+    let a = first.outline(&p).unwrap();
+    let b = second.outline(&p).unwrap();
+    assert_eq!(a.chain, b.chain);
+    assert_ne!(a.stamp, b.stamp);
+    assert_ne!(first.review(&p).unwrap(), second.review(&p).unwrap());
+}
+
+#[test]
 fn what_the_chain_does_not_run_changes_no_review() {
     let reviewed = release().review(&garden()).unwrap();
     let mut p = garden();

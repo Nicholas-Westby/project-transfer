@@ -168,6 +168,11 @@ pub enum NetEvent {
 /// so memory never claims a pairing the disk does not have.
 async fn remember(shared: &Shared, peer: Peer) -> anyhow::Result<()> {
     let mut peers = shared.peers.write().await;
+    // An incoming and an outgoing pairing can both have seen the old
+    // keys at hello. Only the first may replace them with different ones.
+    if keys_conflict(&peers, peer.id, &peer.fingerprint) {
+        anyhow::bail!("{}: {}", peer.name, gate::IDENTITY_CHANGED_THERE);
+    }
     let mut next: Vec<Peer> = peers.iter().filter(|p| p.id != peer.id).cloned().collect();
     next.push(peer);
     shared.store.save_peers(&next)?;
@@ -202,6 +207,10 @@ async fn update_peer(
 /// that has to pair again anyway passes for a stranger, so that it can.
 async fn other_keys(shared: &Shared, id: InstanceId, fingerprint: &str) -> bool {
     let peers = shared.peers.read().await;
+    keys_conflict(&peers, id, fingerprint)
+}
+
+fn keys_conflict(peers: &[Peer], id: InstanceId, fingerprint: &str) -> bool {
     let other = |p: &Peer| p.id == id && p.fingerprint != fingerprint && !p.must_pair_again();
     peers.iter().any(other)
 }

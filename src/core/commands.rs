@@ -4,7 +4,7 @@
 //! their shared command.
 
 use super::Core;
-use super::chain_save::chains_follow;
+use super::chain_save::command_edited;
 use super::library::{edit_shared, live_shared};
 use super::projects::{Edit, project, required};
 use super::pull_files::{Not, not_for};
@@ -89,7 +89,8 @@ impl Core {
         text: CommandText,
     ) -> anyhow::Result<()> {
         self.edit_commands(|all, library| {
-            let c = live_command(project(all, id)?, cmd)?;
+            let p = project(all, id)?;
+            let c = live_command(p, cmd)?;
             if let Some(why) = not_for(c, Not::Edited) {
                 return Err(why);
             }
@@ -101,9 +102,7 @@ impl Core {
                 c.input_types = text.types;
                 c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms());
                 remote_commands::edited_here(c);
-                let edited = |c: &Command| c.id == cmd;
-                chain::text_edited(all, edited, None, &now);
-                return Ok(said + &chains_follow(all, edited));
+                return Ok(said + &command_edited(p, cmd, &now));
             };
             edit_shared(all, library, shared, text)
         })

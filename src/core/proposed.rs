@@ -3,12 +3,14 @@
 //! those its programs made to paired computers. Both are kept in
 //! `proposals.json`, written before anyone hears of a change.
 
-use super::{AppCore, Core};
+use super::{AppCore, Core, lock};
 use crate::model::{InstanceId, Sounds, TakeProposals};
-use crate::proposals::{Book, Quiet, State, ended};
+use crate::proposals::{Book, ProposalId, Quiet, State, ended};
 use crate::transfer::projects::now_ms;
 use anyhow::Context;
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 use tokio::sync::{Mutex, Notify};
 use tracing::warn;
 
@@ -16,6 +18,7 @@ pub(super) struct Desk {
     pub book: Mutex<Book>,
     /// Wakes the watch over the proposals this computer's programs sent.
     pub sent_one: Notify,
+    asking: std::sync::Mutex<HashMap<ProposalId, Arc<Mutex<()>>>>,
     /// How often the log says a proposal was turned away.
     pub quiet: std::sync::Mutex<Quiet>,
 }
@@ -25,9 +28,34 @@ impl Desk {
         Desk {
             book: Mutex::new(Book::load(root)),
             sent_one: Notify::new(),
+            asking: std::sync::Mutex::default(),
             quiet: std::sync::Mutex::new(Quiet::default()),
         }
     }
+
+    /// A poll can otherwise hear of a withdrawal before the request that
+    /// made it does, leaving that request to count zero. Take turns for
+    /// just this proposal, without holding the book over the network.
+    pub(super) fn asking_about(&self, id: ProposalId) -> Arc<Mutex<()>> {
+        let mut asking = lock(&self.asking);
+        // Only a caller holding or waiting for a turn needs the entry.
+        asking.retain(|_, turn| Arc::strong_count(turn) > 1);
+        asking.entry(id).or_default().clone()
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn polls_and_withdrawals_take_turns_only_for_the_same_proposal() {
+    let dir = tempfile::tempdir().unwrap();
+    let desk = Desk::open(dir.path());
+    let id = ProposalId::new_v4();
+    let withdrawal = desk.asking_about(id).try_lock_owned().unwrap();
+    let poll = desk.asking_about(id);
+    assert!(poll.try_lock().is_err());
+    assert!(desk.asking_about(ProposalId::new_v4()).try_lock().is_ok());
+    drop(withdrawal);
+    assert!(poll.try_lock().is_ok());
 }
 
 impl Core {

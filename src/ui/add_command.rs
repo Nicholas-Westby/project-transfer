@@ -245,7 +245,7 @@ fn edit_shared(ui: &mut Ui, s: &UiState, e: &mut SharedEdit) -> Option<Asked> {
     dialogs::sheet_body(ui, |ui| {
         linked_note(ui, s, e.id);
         command_fields(ui, &mut e.text, false, &s.me.input_types);
-        let linked = |c: &Command| !c.deleted && c.linked_to == Some(e.id);
+        let linked = |_: &Project, c: &Command| !c.deleted && c.linked_to == Some(e.id);
         if let Some(chains) = edit_reaches(s, linked) {
             widgets::caution(ui, &chains);
         }

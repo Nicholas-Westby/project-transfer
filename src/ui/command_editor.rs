@@ -78,8 +78,10 @@ impl App {
                 let keep = kept.as_ref().map(|_| &mut d.keep);
                 remote_box(ui, s, d.project, &mut d.remote, keep, blocked);
                 let reaches = match linked {
-                    Some(shared) => edit_reaches(s, |c| !c.deleted && c.linked_to == Some(shared)),
-                    None => edit_reaches(s, |c| c.id == d.id),
+                    Some(shared) => {
+                        edit_reaches(s, |_, c| !c.deleted && c.linked_to == Some(shared))
+                    }
+                    None => edit_reaches(s, |p, c| p.id == d.project && c.id == d.id),
                 };
                 if let Some(chains) = reaches {
                     ui.add_space(4.0);

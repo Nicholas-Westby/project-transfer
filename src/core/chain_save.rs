@@ -88,6 +88,15 @@ fn for_whom(p: &Project, c: &Command, names: &[String]) -> String {
     )
 }
 
+/// A transfer can bring the same command id into another project. Only
+/// an edit to a shared command applies across projects.
+pub(super) fn command_edited(p: &mut Project, id: CommandId, now: &str) -> String {
+    let here = std::slice::from_mut(p);
+    let edited = |c: &Command| c.id == id;
+    chain::text_edited(here, edited, None, now);
+    chains_follow(here, edited)
+}
+
 /// The chains among `all` that other computers run and that have one of
 /// the commands `which` picks in them, after a sentence saying that its
 /// user edited it. Empty when there is none.
