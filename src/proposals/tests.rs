@@ -59,6 +59,23 @@ fn hearing_a_decision_is_news_once() {
     assert_eq!(s.word(), "decided");
 }
 
+/// The other computer's user may have accepted one since this computer last
+/// heard that it waits.
+#[test]
+fn only_what_the_other_computer_withdrew_counts_as_withdrawn() {
+    let accepted = State::Accepted {
+        command: Uuid::from_u128(77),
+    };
+    let mut s = sent(&[State::Waiting, State::Waiting, State::Waiting]);
+    let taken_back = heard(vec![accepted, State::Withdrawn, State::Rejected], "");
+    assert_eq!(s.hear_withdrawn(&taken_back, 100), 1);
+    assert!(!s.waiting());
+    assert_eq!(s.hear_withdrawn(&taken_back, 110), 0, "only once");
+    // Whatever it answers, nothing is counted below none.
+    let waits = heard(vec![State::Waiting; 3], "");
+    assert_eq!(s.hear_withdrawn(&waits, 120), 0);
+}
+
 #[test]
 fn a_proposal_says_where_the_whole_of_it_stands() {
     assert_eq!(sent(&[State::Waiting, State::Rejected]).word(), "waiting");

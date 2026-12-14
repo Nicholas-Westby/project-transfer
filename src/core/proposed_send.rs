@@ -195,21 +195,15 @@ impl Core {
         let Some(s) = book.sent_mut(id) else {
             return Ok(Withdrawn::Unknown);
         };
-        let was_waiting = s.items.iter().filter(|i| i.state.waiting()).count();
         let now = now_ms();
-        match heard {
-            Said::Heard(Some(heard)) => {
-                s.hear(&heard, now);
-            }
+        let taken_back = match heard {
+            Said::Heard(Some(heard)) => s.hear_withdrawn(&heard, now),
             said => {
                 s.gone = true;
                 s.unpaired |= matches!(said, Said::Unpaired);
                 s.done_at_ms.get_or_insert(now);
+                0
             }
-        }
-        let taken_back = match s.gone {
-            true => 0,
-            false => was_waiting - s.items.iter().filter(|i| i.state.waiting()).count(),
         };
         let out = s.clone();
         self.keep_or_log(&book);

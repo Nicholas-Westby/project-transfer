@@ -96,6 +96,17 @@ impl Sent {
         news
     }
 
+    /// Takes in what the other computer answers when asked to take the
+    /// proposal back, and returns how many items that withdrew. Others that
+    /// waited when this computer last heard may have been decided since.
+    pub fn hear_withdrawn(&mut self, heard: &Heard, now_ms: i64) -> usize {
+        let before: Vec<State> = self.items.iter().map(|i| i.state).collect();
+        self.hear(heard, now_ms);
+        let after = self.items.iter().map(|i| i.state);
+        let withdrawn = |(was, now): &(State, State)| now != was && *now == State::Withdrawn;
+        before.into_iter().zip(after).filter(withdrawn).count()
+    }
+
     /// As the control API says where the whole of it stands.
     pub fn word(&self) -> &'static str {
         if self.gone {
