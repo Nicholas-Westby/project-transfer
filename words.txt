@@ -907,6 +907,7 @@ adopt
 adopted
 advance
 advertise
+advertised
 advertises
 advertising
 advice
@@ -3786,6 +3787,7 @@ locally
 locals
 locate
 location
+locations
 lock
 locked
 lockfile
@@ -4577,6 +4579,7 @@ permission
 permissions
 permit
 permits
+permitted
 perms
 persist
 persisted
@@ -4734,6 +4737,7 @@ pre-commit
 preamble
 precedes
 precious
+predate
 predicate
 predictable
 preference
@@ -5210,6 +5214,7 @@ restore
 restored
 restores
 restoring
+restrict
 restriction
 rests
 result

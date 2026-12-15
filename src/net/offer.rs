@@ -4,7 +4,28 @@
 use super::{Shared, handlers::SessionState};
 use crate::model::Peer;
 use crate::protocol::Request;
-use crate::remote_commands::{may_pull, may_push};
+use crate::remote_commands::{self, PULL_FILES, PUSH_FILES};
+
+pub(super) fn permitted(
+    projects: &[crate::model::Project],
+    state: &SessionState,
+    id: crate::model::ProjectId,
+    peer: crate::model::InstanceId,
+    kind: &str,
+) -> bool {
+    let Some(p) = projects.iter().find(|p| p.id == id) else {
+        return false;
+    };
+    p.commands.iter().any(|c| {
+        remote_commands::builtin(c) == Some(kind)
+            && remote_commands::allowed(p, c, peer)
+            && (!remote_commands::gated(c)
+                || state
+                    .approved
+                    .as_ref()
+                    .is_some_and(|a| a.peer == peer && a.unchanged(p, c)))
+    })
+}
 
 pub(super) async fn covers(
     shared: &Shared,
@@ -15,10 +36,16 @@ pub(super) async fn covers(
     use Request as R;
     let Some(peer) = peer else { return false };
     let projects = shared.projects.read().await;
-    let pulls = |id| may_pull(&projects, id, peer.id);
-    let pushes = |id| may_push(&projects, id, peer.id);
+    let pulls = |id| permitted(&projects, state, id, peer.id, PULL_FILES);
+    let pushes = |id| permitted(&projects, state, id, peer.id, PUSH_FILES);
     match req {
-        R::ProjectInfo { project } | R::Manifest { project, .. } | R::Hashes { project, .. } => {
+        // Listing an offered transfer needs the configured folder names
+        // to show where it would write. No directory scan is permitted yet.
+        R::ProjectInfo { project } => {
+            remote_commands::may_pull(&projects, *project, peer.id)
+                || remote_commands::may_push(&projects, *project, peer.id)
+        }
+        R::Manifest { project, .. } | R::Hashes { project, .. } => {
             pulls(*project) || pushes(*project)
         }
         R::GetFile { project, .. } | R::ReadFile { project, .. } | R::EndPull { project, .. } => {
@@ -52,7 +79,7 @@ fn writable(
     let Some((project, folder, path)) = state.destination() else {
         return false;
     };
-    may_push(projects, project, peer)
+    permitted(projects, state, project, peer, PUSH_FILES)
         && projects.iter().find(|p| p.id == project).is_some_and(|p| {
             p.folders
                 .iter()

@@ -154,6 +154,10 @@ pub enum NetEvent {
     RunRemote(RemoteRunRequest),
     /// It has files to send with the run first.
     RunFiles(RunFilesRequest),
+    ApproveFiles(
+        Arc<crate::core::Approval>,
+        tokio::sync::oneshot::Sender<Result<(), String>>,
+    ),
     /// It proposes commands, or asks about a proposal it made.
     Proposal(Asked),
     Notification {

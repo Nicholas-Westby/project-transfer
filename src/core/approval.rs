@@ -35,13 +35,6 @@ impl std::fmt::Debug for Approval {
 
 impl Approval {
     pub fn new(peer: InstanceId, computer: &str, p: &Project, c: &Command) -> Self {
-        let all = remote_commands::builtin(c).is_some();
-        let folders = p
-            .folders
-            .iter()
-            .filter(|f| all || f.id == p.primary)
-            .filter_map(|f| f.local_path.clone())
-            .collect();
         Self {
             id: Uuid::new_v4(),
             peer,
@@ -49,13 +42,9 @@ impl Approval {
             project: p.id,
             name: p.name.clone(),
             command: c.clone(),
-            chain: c
-                .chain
-                .as_ref()
-                .and_then(|steps| steps.filled(p).ok())
-                .map(|c| c.shown()),
+            chain: outline(p, c),
             step_of: None,
-            folders,
+            folders: folders(p, c).cloned().collect(),
             inputs: vec![],
             files: vec![],
         }
@@ -65,9 +54,23 @@ impl Approval {
         if self.command != *c || self.name != p.name || self.project != p.id {
             return false;
         }
-        let now = Self::new(self.peer, &self.computer, p, c);
-        self.folders == now.folders && self.chain == now.chain
+        self.folders.iter().eq(folders(p, c)) && self.chain == outline(p, c)
     }
+}
+
+fn folders<'a>(p: &'a Project, c: &Command) -> impl Iterator<Item = &'a PathBuf> + use<'a> {
+    let all = remote_commands::builtin(c).is_some();
+    p.folders
+        .iter()
+        .filter(move |f| all || f.id == p.primary)
+        .filter_map(|f| f.local_path.as_ref())
+}
+
+fn outline(p: &Project, c: &Command) -> Option<Chain<Shown>> {
+    c.chain
+        .as_ref()
+        .and_then(|steps| steps.filled(p).ok())
+        .map(|c| c.shown())
 }
 
 struct Waiting {

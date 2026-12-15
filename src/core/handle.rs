@@ -176,8 +176,29 @@ impl Core {
                 self.allow_remote_runs(p, c, computers).await
             }
             Action::LetCommandTravel(p, c) => self.let_command_travel(p, c).await,
-            Action::LetPullFiles(p, computers) => self.let_files(p, computers, false).await,
-            Action::LetPushFiles(p, computers) => self.let_files(p, computers, true).await,
+            Action::ConfigureFiles(p, push, grant) => self.let_files(p, grant, push).await,
+            Action::LetPullFiles(p, computers) => {
+                self.let_files(
+                    p,
+                    super::FileGrant {
+                        computers,
+                        ..Default::default()
+                    },
+                    false,
+                )
+                .await
+            }
+            Action::LetPushFiles(p, computers) => {
+                self.let_files(
+                    p,
+                    super::FileGrant {
+                        computers,
+                        ..Default::default()
+                    },
+                    true,
+                )
+                .await
+            }
             Action::RunRemote { peer, run, files } => {
                 let files = self.files_to_send(peer, run.command, &files)?;
                 self.run_remote(super::RemoteAsk { peer, run, files })

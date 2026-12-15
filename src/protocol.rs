@@ -87,6 +87,11 @@ pub enum Request {
     /// this one back through it, as NAT keeps it from calling directly.
     /// After `Ok`, only `Parked` signals travel until a call back starts.
     Park,
+    /// Sent only for a built-in advertised as gated.
+    ApproveFiles {
+        project: ProjectId,
+        command: crate::model::CommandId,
+    },
     ProjectInfo {
         project: ProjectId,
     },

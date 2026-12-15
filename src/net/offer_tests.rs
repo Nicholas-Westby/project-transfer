@@ -311,3 +311,16 @@ async fn a_computer_that_may_pull_anyway_is_answered_as_before() {
 
 #[path = "offer_push_tests.rs"]
 mod push;
+
+#[tokio::test]
+async fn the_file_protocol_cannot_skip_a_gated_pull() {
+    let mut d = desk(Permissions::default()).await;
+    update_projects(&d.s, |all| {
+        all[0].commands[0].remote.as_mut().unwrap().gated = true;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    d.refused(file(GARDEN, APP)).await;
+    d.refused(scan(GARDEN, APP, None)).await;
+}

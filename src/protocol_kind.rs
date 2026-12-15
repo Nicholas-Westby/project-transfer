@@ -13,6 +13,7 @@ impl Request {
             Request::Status => "Status",
             Request::Relay { .. } => "Relay",
             Request::Park => "Park",
+            Request::ApproveFiles { .. } => "ApproveFiles",
             Request::ProjectInfo { .. } => "ProjectInfo",
             Request::Manifest { .. } => "Manifest",
             Request::Hashes { .. } => "Hashes",

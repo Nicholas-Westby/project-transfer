@@ -78,6 +78,7 @@ pub(super) async fn prepare_with(
     let there = mine.and_then(|p| link::counterpart(&projects, p, &status.projects));
     let there = there.unwrap_or(req.project);
     status.check(&peer, req.direction, there)?;
+    status.approve_files(conn, there, req.direction).await?;
     let files_only = status.files_only(there, req.direction);
     let theirs = status.projects;
     let link = link::plan(conn, &projects, req.project, &theirs).await?;

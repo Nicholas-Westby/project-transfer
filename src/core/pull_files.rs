@@ -8,66 +8,100 @@ use crate::model::{Command, InstanceId, ProjectId};
 use crate::remote_commands::{self, PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL};
 use crate::transfer::projects::now_ms;
 
+#[derive(Default, Clone, Debug, PartialEq)]
+pub struct FileGrant {
+    pub computers: Vec<InstanceId>,
+    pub description: String,
+    pub gated: bool,
+}
+
 impl Core {
     /// Which paired computers may copy the project's files from this one.
     /// A project has the command once: ticking others changes that one.
     pub(super) async fn let_files(
         &self,
         id: ProjectId,
-        computers: Vec<InstanceId>,
+        grant: FileGrant,
         push: bool,
     ) -> anyhow::Result<()> {
-        let paired = self.paired_among(&computers).await;
+        let paired = self.paired_among(&grant.computers).await;
         self.edit_commands(|all, _| {
             let p = project(all, id)?;
             let (ids, names): (Vec<InstanceId>, Vec<String>) = paired.into_iter().unzip();
-            let name = p.name.clone();
-            if push {
-                let has = |c: &&mut Command| !c.deleted && remote_commands::builtin(c) == Some(PUSH_FILES);
-                if let Some(c) = p.commands.iter_mut().find(has) {
-                    remote_commands::allow(c, &ids, now_ms());
-                } else if ids.is_empty() {
-                    return Err("Tick a paired computer to let it push files here.".into());
-                } else {
-                    p.commands.push(remote_commands::push_files(&ids, now_ms()));
-                }
-                return Ok(if names.is_empty() {
-                    format!("No computer may use `{PUSH_FILES_LABEL}` for `{name}` now.")
-                } else {
-                    format!("Allowed {} to replace and remove files in `{name}` through `{PUSH_FILES_LABEL}`.", name_list(&names))
-                });
-            }
-            let has = |c: &&mut Command| !c.deleted && is_pull_files(c);
-            let Some(c) = p.commands.iter_mut().find(has) else {
-                if ids.is_empty() {
-                    return Err(
-                        "Tick a paired computer to let it pull this project's files.".into(),
-                    );
-                }
-                p.commands.push(remote_commands::pull_files(&ids, now_ms()));
-                return Ok(format!(
-                    "Added `{PULL_FILES_LABEL}` to `{name}`. {} can copy its files from this \
-                     computer whenever {}.",
-                    name_list(&names),
-                    they_ask(&names)
-                ));
-            };
-            remote_commands::allow(c, &ids, now_ms());
-            Ok(match names.is_empty() {
-                true => format!(
-                    "No computer copies the files of `{name}` through `{PULL_FILES_LABEL}` \
-                     any more."
-                ),
-                false => format!(
-                    "`{PULL_FILES_LABEL}` of `{name}` is now for {}, which can copy its files \
-                     whenever {}.",
-                    name_list(&names),
-                    they_ask(&names)
-                ),
-            })
+            configure(p, ids, names, grant, push)
         })
         .await
     }
+}
+
+fn configure(
+    p: &mut crate::model::Project,
+    ids: Vec<InstanceId>,
+    names: Vec<String>,
+    grant: FileGrant,
+    push: bool,
+) -> Result<String, String> {
+    let name = &p.name;
+    let (kind, label) = if push {
+        (PUSH_FILES, PUSH_FILES_LABEL)
+    } else {
+        (PULL_FILES, PULL_FILES_LABEL)
+    };
+    let index = p
+        .commands
+        .iter()
+        .position(|c| !c.deleted && remote_commands::builtin(c) == Some(kind));
+    let added = index.is_none();
+    let c = if let Some(i) = index {
+        let c = &mut p.commands[i];
+        remote_commands::allow(c, &ids, now_ms());
+        c
+    } else {
+        if ids.is_empty() {
+            return Err(if push {
+                "Tick a paired computer to let it push files here.".into()
+            } else {
+                "Tick a paired computer to let it pull this project's files.".into()
+            });
+        }
+        let make = if push {
+            remote_commands::push_files
+        } else {
+            remote_commands::pull_files
+        };
+        p.commands.push(make(&ids, now_ms()));
+        p.commands.last_mut().unwrap()
+    };
+    c.description = grant
+        .description
+        .trim()
+        .chars()
+        .take(crate::command_text::MAX_COMMAND_DESCRIPTION_CHARS)
+        .collect();
+    if let Some(r) = &mut c.remote {
+        r.gated = grant.gated;
+    }
+    let who = name_list(&names);
+    let ask = they_ask(&names);
+    let detail = match (push, names.is_empty(), grant.gated, added) {
+        (true, true, _, _) => format!("No computer may use `{label}` for `{name}` now."),
+        (false, true, _, _) => {
+            format!("No computer copies the files of `{name}` through `{label}` any more.")
+        }
+        (_, false, true, _) => {
+            format!("Each use of `{label}` in `{name}` by {who} needs your approval.")
+        }
+        (true, false, false, _) => {
+            format!("Allowed {who} to replace and remove files in `{name}` through `{label}`.")
+        }
+        (false, false, false, true) => format!(
+            "Added `{label}` to `{name}`. {who} can copy its files from this computer whenever {ask}."
+        ),
+        (false, false, false, false) => format!(
+            "`{label}` of `{name}` is now for {who}, which can copy its files whenever {ask}."
+        ),
+    };
+    Ok(detail)
 }
 
 fn they_ask(names: &[String]) -> &'static str {
@@ -75,10 +109,6 @@ fn they_ask(names: &[String]) -> &'static str {
         1 => "it asks",
         _ => "they ask",
     }
-}
-
-pub(super) fn is_pull_files(c: &Command) -> bool {
-    remote_commands::builtin(c) == Some(PULL_FILES)
 }
 
 /// Why a built-in command isn't `what`: changed, shared, sent out or run

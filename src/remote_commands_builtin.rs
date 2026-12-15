@@ -18,6 +18,17 @@ pub const PULL_FILES_LABEL: &str = "Pull files";
 pub(super) const FOR_AN_OLDER_VERSION: &str = "Copies this project's files from the computer \
     that keeps them to this one. Update Project Transfer on this computer to use it.";
 
+pub(super) const PUSH_OLDER: &str =
+    "Copies this project's files to this computer. Update Project Transfer to use it.";
+
+/// Ignore the fallback instructions sent to peers that predate file commands.
+pub fn file_description(c: &RemoteCommand) -> Option<&str> {
+    match c.description.as_str() {
+        "" | FOR_AN_OLDER_VERSION | PUSH_OLDER => None,
+        text => Some(text),
+    }
+}
+
 /// Which built-in command `c` is, if this computer keeps it as one.
 pub fn builtin(c: &Command) -> Option<&str> {
     c.remote.as_ref()?.builtin.as_deref()

@@ -11,6 +11,7 @@ use crate::remote_commands::{pull_offers, push_offers};
 pub(super) struct Theirs {
     pub projects: Vec<ProjectSummary>,
     allows: Permissions,
+    gated: Vec<crate::protocol::RemoteCommand>,
     /// The projects whose files it lets this computer pull through Pull
     /// files, whatever `allows` says.
     pull_offers: Vec<ProjectId>,
@@ -27,6 +28,12 @@ pub(super) async fn status(conn: &mut Connection) -> anyhow::Result<Theirs> {
         } => Ok(Theirs {
             projects,
             allows,
+            gated: remote_commands
+                .iter()
+                .flatten()
+                .filter(|c| c.gated && c.builtin.is_some())
+                .cloned()
+                .collect(),
             push_offers: push_offers(remote_commands.as_deref().unwrap_or_default()),
             pull_offers: pull_offers(&remote_commands.unwrap_or_default()),
         }),
@@ -35,6 +42,32 @@ pub(super) async fn status(conn: &mut Connection) -> anyhow::Result<Theirs> {
 }
 
 impl Theirs {
+    pub async fn approve_files(
+        &self,
+        conn: &mut Connection,
+        project: ProjectId,
+        direction: Direction,
+    ) -> anyhow::Result<()> {
+        let kind = match direction {
+            Direction::Push => crate::remote_commands::PUSH_FILES,
+            Direction::Pull => crate::remote_commands::PULL_FILES,
+        };
+        if let Some(c) = self
+            .gated
+            .iter()
+            .find(|c| c.project == project && c.builtin.as_deref() == Some(kind))
+        {
+            let ask = Request::ApproveFiles {
+                project,
+                command: c.id,
+            };
+            match conn.request(&ask).await? {
+                Response::Ok => (),
+                other => return Err(unexpected(conn, "the file transfer approval", other)),
+            }
+        }
+        Ok(())
+    }
     /// Whether this direction relies on a project grant alone.
     pub fn files_only(&self, project: ProjectId, dir: Direction) -> bool {
         match dir {

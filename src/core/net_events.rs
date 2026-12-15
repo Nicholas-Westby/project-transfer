@@ -51,6 +51,15 @@ impl Core {
             }
             NetEvent::Parked { id, name } => self.parked(id, Some(name)),
             NetEvent::Unparked(id) => self.parked(id, None),
+            NetEvent::ApproveFiles(ask, mut reply) => {
+                let core = self.clone();
+                tokio::spawn(async move {
+                    tokio::select! {
+                        () = reply.closed() => {}
+                        result = core.approve(ask) => {let _ = reply.send(result.map_err(|r|r.theirs));}
+                    }
+                });
+            }
             NetEvent::RunRemote(ask) => self.run_for_peer(ask),
             NetEvent::RunFiles(ask) => self.files_for_peer(ask),
             NetEvent::Proposal(asked) => self.proposal_asked(asked),

@@ -85,6 +85,7 @@ pub use chain_save::ChainEdit;
 pub use control::ControlPort;
 pub use options::{HostSearch, StartOptions};
 pub use pair_again::NEW_KEYS;
+pub use pull_files::FileGrant;
 pub use remote_calls::RemoteAsk;
 pub use state::{
     ACTIVITY_CAP, ActivityKind, ActivityLine, CommandRun, ControlState, OUTPUT_CAP,

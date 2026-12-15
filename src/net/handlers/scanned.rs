@@ -38,10 +38,12 @@ pub async fn hashes(
     // digest can reveal a short file's contents. A missing hash makes
     // the sender copy the file when the timestamps differ.
     if ctx.by_offer
-        && !crate::remote_commands::may_pull(
+        && !crate::net::offer::permitted(
             &ctx.shared.projects.read().await,
+            state,
             project,
             ctx.peer.id,
+            crate::remote_commands::PULL_FILES,
         )
     {
         return Response::Hashes(HashMap::new());

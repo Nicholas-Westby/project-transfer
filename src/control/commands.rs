@@ -84,8 +84,9 @@ pub fn listed(o: &Offered) -> Value {
     // There only for a command the app has built in, which has no text.
     if let Some(builtin) = &c.builtin {
         entry["builtin"] = json!(builtin);
-        // What it sends as its description is for a version that doesn't
-        // know the command.
+        if crate::remote_commands::file_description(c).is_some() {
+            return entry;
+        }
         if builtin == crate::remote_commands::PUSH_FILES {
             entry["description"] = json!(format!(
                 "Pushes files from the matching local project to `{}` on {}. Replaces changed files and removes files missing here, without a preview. Takes no inputs.",

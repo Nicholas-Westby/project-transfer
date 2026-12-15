@@ -292,3 +292,53 @@ fn a_folder_the_pull_left_out_takes_no_place_from_the_hosts_hint() {
         came.display()
     );
 }
+
+#[test]
+fn gated_file_commands_ask_once_for_each_api_transfer() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired_with_api(dh.path(), ds.path());
+    let (p, folder) = garden(&pair, dh.path());
+    let api = api(&pair.sandbox);
+    for push in [false, true] {
+        let name = if push { "Push files" } else { "Pull files" };
+        pair.host.act(Action::ConfigureFiles(
+            p,
+            push,
+            project_transfer::core::FileGrant {
+                computers: vec![pair.sandbox_id],
+                gated: true,
+                description: "Test files".into(),
+            },
+        ));
+        pair.host.settle();
+        let (_, list) = api.json("/v1/commands");
+        assert!(
+            list["commands"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|c| c["name"] == name
+                    && c["description"] == "Test files"
+                    && c["gated"] == true),
+            "{list}"
+        );
+        if !push {
+            assert!(list["commands"][0]["folders"].is_array(), "{list}");
+        }
+        assert!(pair.host.state().approvals.is_empty());
+        for approve in [false, true] {
+            std::thread::scope(|scope| {
+                let job = scope.spawn(|| api.run(json!({"command":name})));
+                wait(&pair.host, "the approval request", |s| {
+                    !s.approvals.is_empty()
+                });
+                let ask = pair.host.state().approvals[0].clone();
+                assert_eq!(ask.command.label, name);
+                pair.host.act(Action::AnswerRun(ask.id, approve));
+                let (status, body) = job.join().unwrap();
+                assert_eq!(status == 200, approve, "{status} {body}");
+            });
+        }
+        assert!(folder.join("plan.txt").is_file());
+    }
+}

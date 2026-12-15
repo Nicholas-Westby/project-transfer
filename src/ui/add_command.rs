@@ -29,9 +29,9 @@ pub struct Draft {
     /// Showing the built-in commands instead of either.
     pub built_in: bool,
     /// The paired computers ticked to pull the project's files.
-    pub pulls: Vec<InstanceId>,
+    pub pulls: crate::core::FileGrant,
     pub push: bool,
-    pub pushes: Vec<InstanceId>,
+    pub pushes: crate::core::FileGrant,
     pub picked: Option<SharedCommandId>,
     /// Add the picked one linked rather than as a separate copy.
     pub linked: bool,
@@ -57,8 +57,8 @@ impl Draft {
             gated: false,
             from_shared: false,
             built_in: false,
-            pulls: Vec::new(),
-            pushes: Vec::new(),
+            pulls: Default::default(),
+            pushes: Default::default(),
             push: false,
             picked: None,
             linked: true,
@@ -171,9 +171,9 @@ fn adding(d: &Draft) -> Option<Action> {
     }
     if d.built_in {
         if d.push {
-            return Some(Action::LetPushFiles(d.project, d.pushes.clone()));
+            return Some(Action::ConfigureFiles(d.project, true, d.pushes.clone()));
         }
-        return Some(Action::LetPullFiles(d.project, d.pulls.clone()));
+        return Some(Action::ConfigureFiles(d.project, false, d.pulls.clone()));
     }
     if !d.from_shared {
         let text = d.text.tidied();
@@ -237,7 +237,7 @@ fn built_in(ui: &mut Ui, s: &UiState, p: &Project, d: &mut Draft) -> Option<Aske
         ui,
         &format!("Add {label}"),
         false,
-        !has && !ticked.is_empty(),
+        !has && !ticked.computers.is_empty(),
     )
     .map(added)
 }

@@ -1,2 +1,3 @@
-+AnswerRun
-+EditRemote
++ApproveFiles
++ConfigureFiles
++FileGrant

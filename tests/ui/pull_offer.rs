@@ -60,11 +60,29 @@ fn the_computer_ticked_for_it_pulls_with_a_click() {
         "Copies this project's files from Desktop Swift Heron"
     ));
     // What the other computer sent for a version that doesn't know it.
-    assert!(!says(&h, "For a version that doesn't know the command."));
+    assert!(!says(
+        &h,
+        "Update Project Transfer on this computer to use it."
+    ));
     h.get_by_role_and_label(Role::Button, "Run Pull files")
         .click();
     h.run();
     assert_eq!(fake.actions(), vec![pull_of(garden(&fake))]);
+}
+
+#[test]
+fn the_hosts_own_description_appears_beside_the_transfer_warning() {
+    let fake = offered();
+    fake.update(|s| {
+        s.remote_commands.get_mut(&DESKTOP).unwrap()[0].description =
+            "Fetch the nightly build.".into();
+    });
+    let h = ui_harness(fake);
+    assert!(says(&h, "Fetch the nightly build."));
+    assert!(says(
+        &h,
+        "Copies this project's files from Desktop Swift Heron"
+    ));
 }
 
 #[test]

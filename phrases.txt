@@ -81,6 +81,7 @@ AppIcon
 AppKit
 AppKit's
 applicationDockMenu
+ApproveFiles
 ArrowDown
 ArrowLeft
 ArrowRight
@@ -177,6 +178,7 @@ ComObject
 CompareBody
 CompositeAlgorithmSignatures2025
 ComputerMut
+ConfigureFiles
 ConfirmPairCode
 ControlApi
 ControlPort
@@ -265,6 +267,7 @@ FileAsk
 FileChooser
 FileCounts
 FileDialog
+FileGrant
 FileHeader
 FileId
 FileIdInfo

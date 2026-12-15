@@ -26,7 +26,7 @@ Only commands that the other computer's user set up for this computer can run. Y
 
 `GET /v1/commands`
 
-An entry with `gated` set to `true` needs approval on the host for each run. Gated steps in a chain also ask on each attempt. A decision can take up to two minutes and counts toward `timeout_seconds`. Closing the connection withdraws a pending request.
+An entry with `gated` set to `true` needs approval on the host for each run. Gated steps in a chain also ask on each attempt. A decision can take up to two minutes and counts toward `timeout_seconds`. Closing the connection withdraws a pending request. For a gated file command, approval covers one transfer, starting with its preview. General push and pull permissions remain independent.
 
     printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/commands"
 

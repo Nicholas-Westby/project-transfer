@@ -64,7 +64,14 @@ fn the_add_sheet_lets_ticked_computers_pull_the_projects_files() {
     h.run();
     assert_eq!(
         fake.actions(),
-        vec![Action::LetPullFiles(garden(&fake), vec![DESKTOP])]
+        vec![Action::ConfigureFiles(
+            garden(&fake),
+            false,
+            project_transfer::core::FileGrant {
+                computers: vec![DESKTOP],
+                ..Default::default()
+            }
+        )]
     );
     assert!(
         h.query_by_role_and_label(Role::Button, "Add Pull files")
@@ -124,7 +131,14 @@ fn its_row_says_who_may_pull_and_runs_nothing() {
     h.run();
     assert_eq!(
         fake.actions(),
-        vec![Action::LetPullFiles(garden(&fake), vec![LAPTOP])]
+        vec![Action::ConfigureFiles(
+            garden(&fake),
+            false,
+            project_transfer::core::FileGrant {
+                computers: vec![LAPTOP],
+                ..Default::default()
+            }
+        )]
     );
 }
 
@@ -170,6 +184,13 @@ fn switching_to_push_never_carries_over_read_permission() {
     h.run();
     assert_eq!(
         fake.actions(),
-        vec![Action::LetPushFiles(garden(&fake), vec![LAPTOP])]
+        vec![Action::ConfigureFiles(
+            garden(&fake),
+            true,
+            project_transfer::core::FileGrant {
+                computers: vec![LAPTOP],
+                ..Default::default()
+            }
+        )]
     );
 }

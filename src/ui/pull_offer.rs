@@ -181,6 +181,12 @@ impl App {
                 },
                 |_| {},
             );
+        if c.gated {
+            widgets::small_muted(ui, "Gated · Requires approval on the other computer.");
+        }
+        if let Some(description) = crate::remote_commands::file_description(c) {
+            widgets::small_muted(ui, description);
+        }
         if start {
             let project = here_for(s, c);
             if s.project(project).is_none() {

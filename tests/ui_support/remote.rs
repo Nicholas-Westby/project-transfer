@@ -114,7 +114,9 @@ pub fn pull_offer(project: Uuid, name: &str, builtin: &str) -> RemoteCommand {
         id: PULLS,
         label: "Pull files".into(),
         line: String::new(),
-        description: "For a version that doesn't know the command.".into(),
+        // A host without a custom description sends these instructions
+        // for older copies that show every offer as a script.
+        description: "Copies this project's files from the computer that keeps them to this one. Update Project Transfer on this computer to use it.".into(),
         input_types: Vec::new(),
         os: Os::MacOs,
         builtin: Some(builtin.into()),

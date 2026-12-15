@@ -76,8 +76,11 @@ in the preview. The initiating computer's rules apply to both sides.
   every remote run** to review the request on the host. **Approve once**
   covers just that run. Each gated command in a remote chain asks separately,
   including retries. A denial, timeout or disconnection cancels the request.
-- **Built-in commands** grant **Pull files** or **Push files** for one project.
-  A push can replace or delete files in the host's configured folders.
+- Under **Built-in commands**, **Pull files** and **Push files** grant access
+  to one project's files. Give each a description and choose whether to
+  approve each transfer, including its preview. A push can replace or delete
+  files. General push and pull permissions still grant independent access.
+  Turn those off for a peer if it should use only gated transfers.
 - The **Control API** lets local programs run offered commands, compare and
   transfer projects, or propose adding, editing or deleting commands and
   chains. Proposals require approval on the host. **API transfers skip the

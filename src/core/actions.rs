@@ -188,6 +188,7 @@ pub enum Action {
     /// through Pull files, the built-in command, whatever else they may
     /// do here. Adds the command to a project that doesn't have it yet.
     LetPullFiles(ProjectId, Vec<InstanceId>),
+    ConfigureFiles(ProjectId, bool, super::FileGrant),
     LetPushFiles(ProjectId, Vec<InstanceId>),
     /// Runs a command another computer keeps for this one, there.
     RunRemote {

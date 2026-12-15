@@ -19,6 +19,7 @@ use std::time::Instant;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tracing::{debug, info};
 
+mod approve_files;
 mod details;
 mod folders;
 mod peek;
@@ -44,6 +45,7 @@ pub struct Ctx<'a> {
 /// Per-connection state.
 #[derive(Default)]
 pub struct SessionState {
+    pub(super) approved: Option<std::sync::Arc<crate::core::Approval>>,
     /// Folders this connection scanned, so `Hashes` reads the same place
     /// even for a folder this computer has not set up yet.
     roots: HashMap<(ProjectId, FolderId), PathBuf>,
@@ -72,7 +74,11 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
     stream: &mut S,
     req: Request,
 ) -> anyhow::Result<()> {
+    let ends = matches!(req, Request::EndPush | Request::EndPull { .. });
     let reply = match req {
+        Request::ApproveFiles { project, command } => {
+            approve_files::ask(ctx, state, stream, project, command).await?
+        }
         Request::Manifest {
             project,
             folder,
@@ -183,6 +189,9 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
         }
         other => push::handle(ctx, state, other).await,
     };
+    if ends {
+        state.approved = None;
+    }
     write_msg(stream, &reply).await
 }
 

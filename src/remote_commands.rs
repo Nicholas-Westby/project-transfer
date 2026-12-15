@@ -22,8 +22,9 @@ use crate::shared_commands::stamp_after;
 mod built_in;
 use crate::model::FolderId;
 pub use built_in::{
-    PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL, builtin, may_pull, may_push,
-    pull_files, pull_offers, pulled_by_others, push_files, push_offers, pushed_by_others,
+    PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL, builtin, file_description,
+    may_pull, may_push, pull_files, pull_offers, pulled_by_others, push_files, push_offers,
+    pushed_by_others,
 };
 
 /// The longest value taken for one input. Values become environment
@@ -95,7 +96,8 @@ pub fn offered(projects: &[Project], computer: InstanceId) -> Vec<RemoteCommand>
         for c in p.commands.iter().filter(|c| allowed(p, c, computer)) {
             let description = match builtin(c) {
                 None => c.description.clone(),
-                Some(PUSH_FILES) => "Copies this project's files to this computer. Update Project Transfer to use it.".into(),
+                Some(PUSH_FILES | PULL_FILES) if !c.description.is_empty() => c.description.clone(),
+                Some(PUSH_FILES) => built_in::PUSH_OLDER.into(),
                 Some(PULL_FILES) => built_in::FOR_AN_OLDER_VERSION.to_string(),
                 // One a newer version wrote, which this one can't do.
                 Some(_) => continue,
