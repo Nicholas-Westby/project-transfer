@@ -181,6 +181,7 @@ fn shell_command(line: &str) -> std::process::Command {
 
 /// PowerShell reads an environment variable as `$env:INPUT_X`; a plain
 /// variable of the same name lets `$INPUT_X` work there as it does in sh.
+#[cfg(any(windows, test))]
 fn powershell_line(line: &str, env: &[(String, String)]) -> String {
     // Names become code here, so only plain ones; inputs never have others.
     let plain = |v: &&String| v.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
@@ -221,13 +222,16 @@ pub(crate) fn run_with_input(
             cwd.display()
         );
     }
-    let script = match cfg!(windows) {
-        true => powershell_line(line, env),
-        false => line.to_string(),
-    };
+    #[cfg(not(windows))]
+    let mut shell = shell_command(line);
     #[cfg(windows)]
     let job = job::Job::new().context("could not set up the command's job object")?;
-    let mut shell = shell_command(&script);
+    #[cfg(windows)]
+    let mut shell = if local {
+        shell_command(&powershell_line(interactive::POWERSHELL, env))
+    } else {
+        shell_command(&powershell_line(line, env))
+    };
     shell
         .envs(env.iter().map(|(var, value)| (var, value)))
         .current_dir(cwd)
@@ -248,7 +252,11 @@ pub(crate) fn run_with_input(
         .transpose()?;
     #[cfg(windows)]
     if local {
-        shell.stdin(Stdio::piped());
+        // Parse the saved text on its own. A leading using or param
+        // statement must still be the first statement in the script.
+        shell
+            .env("PROJECT_TRANSFER_SCRIPT", line)
+            .stdin(Stdio::piped());
     }
     let mut child = shell.spawn().context("could not start the shell")?;
     drop(shell);

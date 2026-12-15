@@ -55,3 +55,55 @@ fn an_empty_reply_and_end_of_input_are_different() {
     running.stop();
     assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))), "{got:?}");
 }
+
+#[cfg(windows)]
+#[test]
+fn read_host_prompts_without_echo_for_plain_and_secure_values() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = r#"
+$n = Read-Host 'Größe wählen'
+if ($n -ne 'größer') {exit 3}
+$secret = Read-Host -AsSecureString -Prompt 'Password'
+if ($secret -isnot [Security.SecureString] -or $secret.Length -ne 6) {exit 4}
+Write-Output 'done'
+"#;
+    let (out, rx) = mpsc::channel();
+    let running = run_with_input(script, dir.path(), &[], out, true).unwrap();
+    let input = running.input.as_ref().unwrap();
+    let mut printed = String::new();
+    for (prompt, reply) in [("Größe wählen: ", "größer"), ("Password: ", "tésté1")] {
+        while !printed.ends_with(prompt) {
+            match rx.recv_timeout(Duration::from_secs(10)).unwrap() {
+                CommandOutput::Line { text, .. } => printed.push_str(&text),
+                event => panic!("missing prompt after {printed:?}: {event:?}"),
+            }
+        }
+        input.send(Some(reply.into())).unwrap();
+    }
+    let got = collect(&rx, 10);
+    running.stop();
+    assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))), "{got:?}");
+    printed.push_str(&format!("{got:?}"));
+    assert!(
+        !printed.contains("größer") && !printed.contains("tésté1"),
+        "{printed}"
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn the_local_script_keeps_its_header_variables_and_exit_code() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = r#"using namespace System.Text
+param([string] $label = 'tool')
+if ($env:PROJECT_TRANSFER_SCRIPT -or $label -cne 'tool') {exit 2}
+if ($INPUT_NAME -cne 'example' -or [Encoding]::UTF8.WebName -ne 'utf-8') {exit 3}
+exit 17
+"#;
+    let (out, rx) = mpsc::channel();
+    let env = [("INPUT_NAME".into(), "example".into())];
+    let running = run_with_input(script, dir.path(), &env, out, true).unwrap();
+    let got = collect(&rx, 10);
+    running.stop();
+    assert_eq!(got, vec![CommandOutput::Exited(Some(17))]);
+}

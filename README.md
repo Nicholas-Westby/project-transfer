@@ -62,7 +62,10 @@ in the preview. The initiating computer's rules apply to both sides.
 - For a question during a local run, type under the output and press
   **Enter** or **Send**. Replies start hidden. Use **End input** for EOF.
   This works for individual commands and chain steps. On macOS and Linux
-  commands can also read from the terminal. On Windows use standard input.
+  commands can also read from the terminal. On Windows use standard input
+  or PowerShell's `Read-Host`. The local PowerShell session reads plain and
+  `-AsSecureString` replies without echoing them. Tools that need a Windows
+  console or individual key presses can require a separate terminal.
   The command itself can still print what it reads. Remote runs take only
   their declared inputs.
 - **Chain** runs a project's commands one after another. Put steps in groups,

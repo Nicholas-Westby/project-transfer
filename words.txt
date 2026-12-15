@@ -1711,6 +1711,7 @@ cluster
 clutter
 cmake
 cmd
+cmdlet
 cmds
 cmp
 cne
@@ -2408,6 +2409,7 @@ ecdsa
 echo
 echo's
 echoes
+echoing
 echonl
 ecolor
 edf0fa
@@ -2881,6 +2883,7 @@ forbidden
 forbids
 force
 forced
+foreach
 foreground
 foreign
 forest
@@ -3104,6 +3107,8 @@ growing
 grown
 grows
 growth
+größe
+größer
 gtk
 gtk's
 guard
@@ -3505,6 +3510,7 @@ irtt
 is
 isize
 isn't
+isnot
 isnt
 it
 it's
@@ -3918,6 +3924,7 @@ markers
 marks
 marmot
 mask
+masked
 master
 match
 matched
@@ -4132,6 +4139,7 @@ name-00000000000000a2
 name-only
 named
 names
+namespace
 naming
 nan
 nap
@@ -4516,6 +4524,8 @@ paper
 paragraph
 paragraphs
 parallel
+param
+parameter
 params
 parent
 parents
@@ -5010,6 +5020,7 @@ reaching
 read
 read-fonts
 read-host
+read-host's
 read-only
 readable
 reader
@@ -5068,6 +5079,7 @@ recv
 recycled
 red
 redirect
+redirected
 redistribute
 redistributed
 redrawn
@@ -6062,6 +6074,7 @@ suspended
 svg
 sw
 swallow
+swallows
 swap
 swapped
 swapping
@@ -6070,6 +6083,7 @@ swatch
 sweep
 swept
 swift
+switch
 switched
 switches
 switching
@@ -6444,6 +6458,7 @@ typed
 types
 typing
 typographic
+tésté1
 u
 u128
 u16
@@ -6931,6 +6946,7 @@ wrong
 wrote
 www
 wxyz
+wählen
 x
 x-content-type-options
 x-filler
