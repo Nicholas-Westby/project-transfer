@@ -35,6 +35,7 @@ fn output(s: &mut UiState) {
     let run = CommandRun {
         lines: vec![line],
         status: RunStatus::Exited(Some(0)),
+        input: None,
         asked_by: None,
         waiting: false,
         sending: None,

@@ -172,6 +172,7 @@ fn run() -> CommandRun {
     CommandRun {
         lines: lines.map(said).into(),
         status: RunStatus::Running,
+        input: None,
         asked_by: Some("Desktop Swift Heron".into()),
         waiting: false,
         sending: None,

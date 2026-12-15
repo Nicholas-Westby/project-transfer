@@ -90,6 +90,7 @@ fn running(s: &mut project_transfer::core::UiState) {
     let run = CommandRun {
         lines: Vec::new(),
         status: RunStatus::Running,
+        input: None,
         asked_by: None,
         waiting: false,
         sending: None,

@@ -9,6 +9,7 @@ pub const OUTPUT_CAP: usize = 2000;
 #[derive(Clone, Debug, PartialEq)]
 pub struct CommandRun {
     pub lines: Vec<OutputLine>,
+    pub input: Option<crate::commands::Replies>,
     pub status: RunStatus,
     /// The paired computer this one runs the command for, when it does.
     pub asked_by: Option<String>,
@@ -43,6 +44,7 @@ impl CommandRun {
             lines: Vec::new(),
             status: RunStatus::Running,
             asked_by,
+            input: None,
             waiting: false,
             sending: None,
             at: None,

@@ -1,9 +1,8 @@
 //! Runs a project's commands on this computer and streams their output.
 use crate::model::Command;
 use anyhow::Context;
-use pieces::{Piece, Pieces};
+use pieces::pump;
 use sha2::{Digest, Sha256};
-use std::io::{BufReader, Read};
 use std::path::Path;
 use std::process::Stdio;
 use std::sync::Arc;
@@ -51,13 +50,17 @@ impl Sink for SyncSender<CommandOutput> {
     }
 }
 
+#[path = "commands_interactive.rs"]
+mod interactive;
 #[cfg(windows)]
 #[path = "commands_job.rs"]
 mod job;
 #[path = "commands_pieces.rs"]
 mod pieces;
+pub use interactive::Replies;
 
 pub struct Running {
+    pub(crate) input: Option<Replies>,
     /// Unix stops the command's process group by its id.
     #[cfg(unix)]
     pid: u32,
@@ -112,8 +115,6 @@ pub fn must_confirm(cmd: &Command) -> bool {
 fn shell_command(line: &str) -> std::process::Command {
     let mut c = std::process::Command::new(login_shell());
     c.arg("-lc").arg(line);
-    #[cfg(unix)]
-    std::os::unix::process::CommandExt::process_group(&mut c, 0);
     c
 }
 
@@ -195,21 +196,6 @@ fn powershell_line(line: &str, env: &[(String, String)]) -> String {
     script
 }
 
-fn pump(
-    r: impl Read + Send + 'static,
-    stderr: bool,
-    out: impl Sink,
-) -> std::thread::JoinHandle<()> {
-    std::thread::spawn(move || {
-        let mut pieces = Pieces::new(BufReader::new(r));
-        while let Some(Piece { text, open }) = pieces.next() {
-            if !out.put(CommandOutput::Line { stderr, text, open }) {
-                break;
-            }
-        }
-    })
-}
-
 /// Errors (missing folder, shell cannot start) are only returned, never sent on
 /// `out`; `CommandOutput::Failed` is for failures after the command started.
 /// `env` holds the values of the command's inputs.
@@ -218,6 +204,16 @@ pub fn run(
     cwd: &Path,
     env: &[(String, String)],
     out: impl Sink,
+) -> anyhow::Result<Running> {
+    run_with_input(line, cwd, env, out, false)
+}
+
+pub(crate) fn run_with_input(
+    line: &str,
+    cwd: &Path,
+    env: &[(String, String)],
+    out: impl Sink,
+    local: bool,
 ) -> anyhow::Result<Running> {
     if !cwd.is_dir() {
         anyhow::bail!(
@@ -231,14 +227,33 @@ pub fn run(
     };
     #[cfg(windows)]
     let job = job::Job::new().context("could not set up the command's job object")?;
-    let mut child = shell_command(&script)
+    let mut shell = shell_command(&script);
+    shell
         .envs(env.iter().map(|(var, value)| (var, value)))
         .current_dir(cwd)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .context("could not start the shell")?;
+        .stderr(Stdio::piped());
+    #[cfg(unix)]
+    let terminal = if local {
+        Some(interactive::terminal(&mut shell).context("could not open a terminal for input")?)
+    } else {
+        std::os::unix::process::CommandExt::process_group(&mut shell, 0);
+        None
+    };
+    #[cfg(unix)]
+    let input = terminal
+        .as_ref()
+        .map(|f| f.try_clone().map(Replies::new))
+        .transpose()?;
+    #[cfg(windows)]
+    if local {
+        shell.stdin(Stdio::piped());
+    }
+    let mut child = shell.spawn().context("could not start the shell")?;
+    drop(shell);
+    #[cfg(windows)]
+    let input = child.stdin.take().map(Replies::new);
     #[cfg(windows)]
     if let Err(e) = job.assign(&child) {
         let _ = child.kill();
@@ -247,8 +262,16 @@ pub fn run(
     #[cfg(unix)]
     let pid = child.id();
     let readers = [
-        child.stdout.take().map(|s| pump(s, false, out.clone())),
-        child.stderr.take().map(|s| pump(s, true, out.clone())),
+        #[cfg(unix)]
+        terminal.map(|s| interactive::pump(s, false, out.clone())),
+        child
+            .stdout
+            .take()
+            .map(|s| pump(s, false, out.clone(), local)),
+        child
+            .stderr
+            .take()
+            .map(|s| pump(s, true, out.clone(), local)),
     ];
     let done = Arc::new(AtomicBool::new(false));
     let d = done.clone();
@@ -267,6 +290,7 @@ pub fn run(
         });
     });
     Ok(Running {
+        input,
         #[cfg(unix)]
         pid,
         #[cfg(windows)]

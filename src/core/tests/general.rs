@@ -97,6 +97,7 @@ fn output_keeps_only_the_newest_lines() {
     let mut run = CommandRun {
         lines: Vec::new(),
         status: RunStatus::Running,
+        input: None,
         asked_by: None,
         waiting: false,
         sending: None,

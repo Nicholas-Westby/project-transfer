@@ -290,6 +290,7 @@ ForegroundColor
 FrameCache
 FromFriendsOnly
 FromIterator
+FromRawFd
 FromRawHandle
 FullOutput
 FutureNeon
@@ -604,6 +605,7 @@ RadioGroup
 RanAs
 RawInput
 ReadFile
+ReadLine
 ReadSomethingNew
 RectShape
 RefCell
@@ -820,6 +822,7 @@ TransferRecord
 TransferRequest
 TransferState
 TryLockError
+TrySendError
 TurnedAway
 TypedInput
 TypeDraft

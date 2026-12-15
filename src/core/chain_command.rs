@@ -68,10 +68,11 @@ impl Steps<'_> {
             return Err(Halt::Stopped);
         }
         let (tx, rx) = std::sync::mpsc::sync_channel(LINES_AHEAD);
-        let running = match commands::run(&c.line, &cwd, &env, tx) {
-            Ok(running) => running,
-            Err(e) => return failed(format!("`{label}` could not start: {e:#}")),
-        };
+        let running =
+            match commands::run_with_input(&c.line, &cwd, &env, tx, self.run.asker.is_none()) {
+                Ok(running) => running,
+                Err(e) => return failed(format!("`{label}` could not start: {e:#}")),
+            };
         let running = self.core.runs.add(c.id, running, None, folder);
         drop((all, starting));
         let (send, mut ended) = oneshot::channel();

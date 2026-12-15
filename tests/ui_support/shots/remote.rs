@@ -91,6 +91,7 @@ pub fn all(dir: &Path) {
         let run = CommandRun {
             lines: Vec::new(),
             status: RunStatus::Exited(Some(0)),
+            input: None,
             asked_by: Some("Laptop Quiet Finch".into()),
             waiting: false,
             sending: None,

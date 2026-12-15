@@ -252,3 +252,41 @@ fn stopping_a_chain_ends_the_wait_before_the_next_try() {
     assert_eq!(done(&f, c.id), RunStatus::Exited(None));
     assert_eq!(did(&f, c.id), "try");
 }
+
+#[test]
+fn only_the_current_step_receives_the_reply_and_no_reply_goes_in_the_log() {
+    #[cfg(unix)]
+    let line = "printf 'Continue? '; read -r x; test \"$x\" = choice";
+    #[cfg(windows)]
+    let line = "[Console]::Write('Continue? '); if ([Console]::ReadLine() -ne 'choice') {exit 4}";
+    let (f, p) = setup(&[line]);
+    let id = p.commands[0].id;
+    let c = save(&f, &p, chain([step(id), step(id)]));
+    f.act(run(&p, &c, vec![Args::default(); 2]));
+    let mut previous = None;
+    for _ in 0..2 {
+        wait_until(&f.core, "prompt on the chain's output panel", |s| {
+            s.command_runs.get(&c.id).is_some_and(|r| {
+                r.input
+                    .as_ref()
+                    .is_some_and(|input| Some(input.id) != previous)
+                    && r.lines
+                        .last()
+                        .is_some_and(|l| l.text.ends_with("Continue? "))
+            })
+        });
+        let input = f.core.state().command_runs[&c.id].input.clone().unwrap();
+        previous = Some(input.id);
+        input.send(Some("choice".into())).unwrap();
+    }
+    assert_eq!(done(&f, c.id), RunStatus::Exited(Some(0)));
+    let s = f.core.state();
+    assert!(s.command_runs[&c.id].input.is_none());
+    assert!(
+        s.command_runs[&c.id]
+            .lines
+            .iter()
+            .all(|l| !l.text.contains("choice"))
+    );
+    assert!(s.activity.iter().all(|l| !l.text.contains("choice")));
+}

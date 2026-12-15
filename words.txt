@@ -438,6 +438,7 @@
 16's
 16-bit
 16-command-editor
+16-command-input
 16-organize
 16-organized
 16b-command-rows-shared
@@ -1129,6 +1130,7 @@ assumes
 ast
 asts
 async
+async-signal-safe
 at
 atlas
 atom
@@ -1675,6 +1677,7 @@ clock
 clock's
 clocks
 clockwise
+cloexec
 clone
 clone's
 cloned
@@ -1696,6 +1699,7 @@ cmake
 cmd
 cmds
 cmp
+cne
 cnt
 co
 coarsely
@@ -1859,6 +1863,7 @@ contents
 context
 context's
 continue
+continued
 continues
 continuous
 contract
@@ -2384,6 +2389,7 @@ ecdsa
 echo
 echo's
 echoes
+echonl
 ecolor
 edf0fa
 edf2fa
@@ -2659,6 +2665,8 @@ fb01
 fbfd86e
 fc
 fcfbf2
+fcntl
+fd
 fd00
 fdc16b
 fdd0
@@ -3345,6 +3353,7 @@ include
 included
 includes
 including
+inclusive
 incoming
 incompatible
 incomplete
@@ -3459,6 +3468,7 @@ invoked
 involved
 inwards
 io
+ioctl
 ip
 ipforwardrow
 ipforwardtable
@@ -3653,6 +3663,7 @@ letters
 letting
 level
 lf
+lflag
 li
 liability
 liable
@@ -3878,6 +3889,7 @@ markers
 marks
 marmot
 mask
+master
 match
 matched
 matcher
@@ -4324,6 +4336,7 @@ openable
 opened
 opener
 opening
+openpty
 opens
 opensuse
 opensuse-tumbleweed
@@ -4496,12 +4509,14 @@ partition
 partly
 partnership
 parts
+partway
 pass
 passed
 passes
 passing
 passwd
 password
+passwords
 past
 pasta
 paste
@@ -5513,8 +5528,10 @@ session
 session's
 sessions
 set
+setfd
 setlocale
 sets
+setsid
 setting
 settings
 settle
@@ -5569,11 +5586,13 @@ ship
 shoots
 shop
 short
+short-lived
 shortcut
 shorten
 shortened
 shortens
 shorter
+shortly
 shot
 shots
 should
@@ -5668,6 +5687,7 @@ slant
 slanted
 slash
 slashes
+slave
 sleep
 sleeps
 sleepy
@@ -5938,9 +5958,11 @@ sublicense
 submenus
 submission
 submit
+submitted
 submodule
 subscribe
 subscriber
+subscription
 substantial
 substituting
 subsystem
@@ -6063,7 +6085,10 @@ tasks
 tau
 tb
 tcf
+tcgetattr
 tcp
+tcsanow
+tcsetattr
 teaches
 tear
 technical
@@ -6086,6 +6111,7 @@ terminals
 terminate
 terminating
 termination
+termios
 terms
 tessellate
 tessellated
@@ -6204,6 +6230,7 @@ timing
 tint
 tinted
 tiny
+tiocsctty
 tip
 tips
 title
@@ -6332,6 +6359,7 @@ try
 trying
 ttf
 ttl
+tty
 tuesday
 tun0
 tune
@@ -6416,6 +6444,7 @@ understand
 underway
 undescribed
 undo
+undoer
 undoes
 undone
 undrawn
@@ -6603,6 +6632,7 @@ veil
 vello
 velvet
 vendor
+veof
 verb
 verbose
 verification
@@ -6839,6 +6869,7 @@ write
 write-host
 write-output
 write-test
+writeln
 writer
 writers
 writes

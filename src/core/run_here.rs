@@ -199,7 +199,7 @@ impl Core {
             s.command_runs.insert(cmd, CommandRun::started(None));
         });
         let (tx, rx) = std::sync::mpsc::channel();
-        let running = match commands::run(&command.line, &cwd, &env, tx) {
+        let running = match commands::run_with_input(&command.line, &cwd, &env, tx, true) {
             Ok(r) => r,
             Err(e) => {
                 let why = format!("Could not run `{}`: {e:#}", command.label);

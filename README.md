@@ -59,6 +59,12 @@ in the preview. The initiating computer's rules apply to both sides.
   other computers.
 - **Inputs** such as `$INPUT_VERSION` prompt at run time. Choose an
   [input type](docs/inputs.md) for validation or to pass files.
+- For a question during a local run, type under the output and press
+  **Enter** or **Send**. Replies start hidden. Use **End input** for EOF.
+  This works for individual commands and chain steps. On macOS and Linux
+  commands can also read from the terminal. On Windows use standard input.
+  The command itself can still print what it reads. Remote runs take only
+  their declared inputs.
 - **Chain** runs a project's commands one after another. Put steps in groups,
   and groups in groups. The line above each says when it runs, such as **If
   all earlier steps passed**. A step or a group can repeat until it passes,

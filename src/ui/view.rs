@@ -61,6 +61,7 @@ pub struct View {
     pub activity_open: bool,
     pub address: String,
     pub hidden_output: HashSet<CommandId>,
+    pub(super) replies: std::collections::HashMap<uuid::Uuid, super::replies::Draft>,
     /// The same for runs on another computer, which may keep a command
     /// with the id of one here.
     pub hidden_remote: HashSet<(InstanceId, CommandId)>,

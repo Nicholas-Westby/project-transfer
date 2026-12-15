@@ -61,6 +61,7 @@ pub fn token_run(s: &mut UiState, lines: &[&str], status: RunStatus) {
     let run = CommandRun {
         lines: lines.collect(),
         status,
+        input: None,
         asked_by: None,
         waiting: false,
         sending: None,

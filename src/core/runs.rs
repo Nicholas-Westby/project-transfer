@@ -212,14 +212,32 @@ impl Core {
         ended: impl FnOnce(&StateHandle, &RunStatus) + Send + 'static,
     ) {
         let (ui, runs) = (self.ui.clone(), self.runs.clone());
+        let input = lock(&runs.live).get(&cmd).and_then(|l| l.run.input.clone());
+        if input.is_some() {
+            ui.update(|s| {
+                if let Some(r) = s.command_runs.get_mut(&panel) {
+                    r.input = input;
+                }
+            });
+        }
         std::thread::spawn(move || {
+            let mut continued = false;
             for out in rx {
                 each(&out);
                 let status = match out {
-                    CommandOutput::Line { stderr, text, .. } => {
+                    CommandOutput::Line { stderr, text, open } => {
                         ui.update(|s| {
                             if let Some(r) = s.command_runs.get_mut(&panel) {
-                                r.push(OutputLine { stderr, text });
+                                if continued
+                                    && let Some(last) = r.lines.last_mut()
+                                    && last.stderr == stderr
+                                    && last.text.len() + text.len() <= crate::commands::MAX_LINE
+                                {
+                                    last.text.push_str(&text);
+                                } else {
+                                    r.push(OutputLine { stderr, text });
+                                }
+                                continued = open;
                             }
                         });
                         continue;
@@ -228,16 +246,16 @@ impl Core {
                     CommandOutput::Exited(code) => RunStatus::Exited(code),
                     CommandOutput::Failed(e) => RunStatus::Failed(e),
                 };
-                runs.remove(cmd);
-                ended(&ui, &status);
-                if cmd != panel {
-                    break;
-                }
                 ui.update(|s| {
-                    if let Some(r) = s.command_runs.get_mut(&cmd) {
-                        r.status = status;
+                    if let Some(r) = s.command_runs.get_mut(&panel) {
+                        r.input = None;
+                        if cmd == panel {
+                            r.status = status.clone();
+                        }
                     }
                 });
+                runs.remove(cmd);
+                ended(&ui, &status);
                 break;
             }
         });

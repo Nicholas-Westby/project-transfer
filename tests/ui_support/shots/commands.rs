@@ -56,6 +56,12 @@ fn with_shared_commands() -> Arc<FakeBackend> {
 }
 
 pub fn all(dir: &Path) {
+    let prompt = FakeBackend::seeded();
+    prompt.update(|s| {
+        s.command_runs.values_mut().next().unwrap().input =
+            Some(project_transfer::commands::Replies::new(std::io::sink()));
+    });
+    super::shot_at(dir, "16-command-input", prompt, [1100., 1100.], |_| {});
     let grouped = with_shared_commands();
     grouped.update(|s| {
         use project_transfer::model::groups::{Group, Row};

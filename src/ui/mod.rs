@@ -81,6 +81,7 @@ mod remote_box;
 pub mod remote_projects;
 mod remote_rows;
 pub mod remote_sheet;
+mod replies;
 mod rows;
 pub mod run_sheet;
 mod said;
@@ -193,6 +194,11 @@ impl App {
         }
         let s = self.backend.snapshot();
         self.view.follow_output(ui);
+        self.view.replies.retain(|id, _| {
+            s.command_runs
+                .values()
+                .any(|r| r.input.as_ref().is_some_and(|input| input.id == *id))
+        });
         self.backend.focused(ui.input(|i| i.focused));
         // Again when the window moves to a screen of another density: some
         // widths are worked out in whole pixels.

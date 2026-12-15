@@ -168,6 +168,7 @@ pub fn all(dir: &Path) {
         let run = CommandRun {
             lines: Vec::new(),
             status: RunStatus::Running,
+            input: None,
             asked_by: None,
             waiting: true,
             sending: Some((120_400_000, 310_000_000)),

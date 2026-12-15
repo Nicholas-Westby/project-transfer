@@ -2,7 +2,8 @@
 //! whole into pieces. Each piece says whether its line went on after it,
 //! so whoever wants the output as it was printed can put it together.
 
-use super::MAX_LINE;
+use super::{CommandOutput, MAX_LINE, Sink, interactive};
+use std::io::BufReader;
 use std::io::{BufRead, Read};
 
 /// Some text a command printed. `open` when no line end followed it: its
@@ -110,7 +111,7 @@ enum After {
 /// settle, and so go to the next piece: the start of a character, or
 /// carriage returns, which are text unless a line end or the end of the
 /// output follows them.
-fn unsettled(buf: &[u8]) -> usize {
+pub(super) fn unsettled(buf: &[u8]) -> usize {
     let crs = buf.iter().rev().take_while(|b| **b == b'\r').count();
     match crs {
         0 => unfinished(buf),
@@ -138,6 +139,25 @@ fn unfinished(buf: &[u8]) -> usize {
         return if needs > back { back } else { 0 };
     }
     0
+}
+
+pub(super) fn pump(
+    r: impl Read + Send + 'static,
+    stderr: bool,
+    out: impl Sink,
+    local: bool,
+) -> std::thread::JoinHandle<()> {
+    if local {
+        return interactive::pump(r, stderr, out);
+    }
+    std::thread::spawn(move || {
+        let mut pieces = Pieces::new(BufReader::new(r));
+        while let Some(Piece { text, open }) = pieces.next() {
+            if !out.put(CommandOutput::Line { stderr, text, open }) {
+                break;
+            }
+        }
+    })
 }
 
 #[cfg(test)]

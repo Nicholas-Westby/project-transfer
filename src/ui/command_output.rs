@@ -60,6 +60,12 @@ pub(super) fn output_panel(
                 },
             );
             ui.add_space(4.0);
+            if let Some(input) = &run.input {
+                view.replies
+                    .entry(input.id)
+                    .or_default()
+                    .field(ui, input, label);
+            }
             let color = match &run.status {
                 RunStatus::Exited(Some(0)) => pal.added,
                 RunStatus::Exited(Some(_)) | RunStatus::Failed(_) => pal.removed,
@@ -137,6 +143,7 @@ mod tests {
         CommandRun {
             lines: Vec::new(),
             status,
+            input: None,
             asked_by: asked_by.map(str::to_string),
             waiting: false,
             sending: None,

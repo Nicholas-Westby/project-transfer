@@ -142,6 +142,7 @@ fn a_line_a_command_wrote_as_an_error_is_marked_and_said() {
                 out(true, "warning: lockfile is old"),
             ],
             status: RunStatus::Exited(Some(0)),
+            input: None,
             asked_by: None,
             waiting: false,
             sending: None,

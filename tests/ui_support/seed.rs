@@ -233,6 +233,7 @@ pub fn seeded_state() -> UiState {
                 out("warning: commit-msg hook is not executable", true),
             ],
             status: RunStatus::Running,
+            input: None,
             asked_by: None,
             waiting: false,
             sending: None,

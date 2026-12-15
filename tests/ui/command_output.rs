@@ -7,7 +7,7 @@ use crate::ui_support::{FakeBackend, NoPicker, SIZE, build};
 use egui::accesskit::Role;
 use egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, TouchPhase, vec2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::{CommandRun, OutputLine, RunStatus};
 use project_transfer::ui::App;
 use std::sync::Arc;
@@ -131,4 +131,53 @@ fn a_run_for_someone_else_does_not_move_the_page() {
     });
     h.run_ok();
     assert_eq!(h.get_by_label(BUTTON).rect().top(), before.top());
+}
+
+#[test]
+fn replies_are_hidden_and_cleared_after_send() {
+    use std::sync::mpsc;
+    struct Echo(mpsc::Sender<Vec<u8>>);
+    impl std::io::Write for Echo {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.send(bytes.to_vec()).unwrap();
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let fake = FakeBackend::seeded();
+    let (tx, rx) = mpsc::channel();
+    fake.update(|s| {
+        s.command_runs.get_mut(&HOOKS).unwrap().input =
+            Some(project_transfer::commands::Replies::new(Echo(tx)));
+    });
+    let mut h = crate::ui_support::ui_harness(fake.clone());
+    let label = "Command input for Install git hooks";
+    h.get_by_label(label).focus();
+    h.run_ok();
+    h.get_by_label(label).type_text("a private reply");
+    h.run_ok();
+    assert!(
+        !h.get_by_label(label)
+            .accesskit_node()
+            .value()
+            .unwrap_or_default()
+            .contains("private")
+    );
+    h.key_press(egui::Key::Enter);
+    h.run_ok();
+    let mut received = vec![];
+    while !received.ends_with(b"\n") {
+        received.extend(rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap());
+    }
+    assert_eq!(received, b"a private reply\n");
+    assert!(
+        h.get_by_label(label)
+            .accesskit_node()
+            .value()
+            .unwrap_or_default()
+            .is_empty()
+    );
+    assert!(fake.actions().is_empty());
 }

@@ -283,6 +283,7 @@ fn the_output_says_which_computer_asked_for_a_run() {
     let asked = |status| CommandRun {
         lines: vec![],
         status,
+        input: None,
         asked_by: Some("Laptop Quiet Finch".into()),
         waiting: false,
         sending: None,
