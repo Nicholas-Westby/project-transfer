@@ -9,8 +9,7 @@ use super::said;
 use super::theme::Palette;
 use super::widgets::{self, mono};
 use super::{
-    App, Confirm, Sheet, add_command, command_editor, links, remote_box, remote_rows, rows,
-    run_sheet,
+    App, Confirm, Sheet, add_command, command_editor, links, organize, remote_box, rows, run_sheet,
 };
 use crate::core::{Action, RunStatus, UiState};
 use crate::model::{Command, CommandId, Os, Project, ProjectId};
@@ -18,17 +17,31 @@ use egui::{Label, RichText, Ui};
 
 impl App {
     pub(super) fn commands_section(&mut self, ui: &mut Ui, s: &UiState, p: &Project) {
-        ui.horizontal(|ui| {
+        let list = organize::List::new(s, p);
+        let order = list.order(s, p);
+        let buttons = |ui: &mut Ui| {
+            if widgets::quiet(ui, "Organize", None).clicked() {
+                self.view.sheet = Sheet::Organize(organize::Draft {
+                    project: p.id,
+                    order: order.clone(),
+                    new_name: String::new(),
+                });
+            }
+            ui.add_space(6.0);
+            if ui.button("Add command").clicked() {
+                self.view.sheet = Sheet::AddCommand(add_command::Draft::new(p.id));
+            }
+        };
+        if ui.available_width() < 340.0 {
             widgets::section(ui, "Commands");
-            rows::at_end(ui, "add command", 0.0, |ui| {
-                if ui.button("Add command").clicked() {
-                    self.view.sheet = Sheet::AddCommand(add_command::Draft::new(p.id));
-                }
+            ui.horizontal_wrapped(buttons);
+        } else {
+            ui.horizontal(|ui| {
+                widgets::section(ui, "Commands");
+                rows::at_end(ui, "add command", 0.0, buttons);
             });
-        });
-        let live: Vec<&Command> = p.commands.iter().filter(|c| !c.deleted).collect();
-        let remote = remote_rows::for_project(s, p.id);
-        if live.is_empty() && remote.is_none() {
+        }
+        if order.groups.is_empty() && list.visible(&order.loose, false).is_empty() {
             widgets::muted(
                 ui,
                 "Save a command you run often, such as installing packages. It runs in the \
@@ -37,16 +50,29 @@ impl App {
             return;
         }
         ui.add_space(4.0);
-        for c in live {
-            self.command_row(ui, s, p, c);
-            ui.add_space(6.0);
-        }
-        if let Some((peer, list)) = remote {
-            for c in list {
-                self.remote_row(ui, s, peer, c, false);
+        let mut draw = |ui: &mut Ui, items: Vec<organize::Item<'_>>| {
+            for item in items {
+                match item {
+                    organize::Item::Here(c) => self.command_row(ui, s, p, c),
+                    organize::Item::There(peer, c) => self.remote_row(ui, s, peer, c, false),
+                }
                 ui.add_space(6.0);
             }
+        };
+        for (n, g) in order.groups.iter().enumerate() {
+            let items = list.visible(&g.rows, order.alphabetical);
+            if !items.is_empty() {
+                organize::card(ui, g.color, |ui| {
+                    widgets::section(ui, &format!("{} · {}", n + 1, g.name));
+                    draw(ui, items);
+                });
+            }
         }
+        let items = list.visible(&order.loose, order.alphabetical);
+        if !items.is_empty() && !order.groups.is_empty() {
+            widgets::section(ui, "Ungrouped");
+        }
+        draw(ui, items);
     }
 
     fn command_row(&mut self, ui: &mut Ui, s: &UiState, p: &Project, c: &Command) {

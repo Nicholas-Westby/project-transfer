@@ -52,6 +52,7 @@ mod marks;
 mod menu;
 mod new_project;
 mod notifications;
+pub mod organize;
 mod output_reveal;
 mod pair_again;
 mod pair_prompt;
@@ -266,6 +267,7 @@ impl App {
                 listed,
             } => self.pair_setup_sheet(ui, s, target, requested, offered, listed),
             Sheet::Settings(draft) => self.settings_sheet(ui, s, draft),
+            Sheet::Organize(draft) => self.organize_sheet(ui, s, draft),
             Sheet::AddCommand(draft) => self.add_command_sheet(ui, s, draft),
             Sheet::EditChain(draft) => self.edit_chain_sheet(ui, s, draft),
             Sheet::RunChain(draft) => self.chain_review_sheet(ui, s, draft),

@@ -13,6 +13,14 @@ impl Core {
             Action::SetProjectSort(sort) => self.set_project_sort(sort).await,
             Action::SetListWidth(width) => self.set_list_width(width).await,
             Action::SetTextSize(size) => self.set_text_size(size).await,
+            Action::OrderCommands(id, order) => {
+                anyhow::ensure!(order.valid(), "Give each group a different name.");
+                self.update_settings(|s| {
+                    s.command_order.insert(id, order);
+                })
+                .await?;
+                Ok(())
+            }
             Action::SetProjectOrder(order) => self.set_project_order(order).await,
             Action::SetIgnores {
                 extra,

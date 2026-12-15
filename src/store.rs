@@ -67,6 +67,7 @@ impl Store {
             last_started: None,
             project_sort: ProjectSort::Manual,
             project_order: Vec::new(),
+            command_order: Default::default(),
             watch: Default::default(),
             list_width: Default::default(),
             text_size: Default::default(),

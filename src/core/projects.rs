@@ -101,17 +101,16 @@ impl Core {
             tracing::warn!("{e:#}");
         }
         // A project pulled back later under the same id starts unstarred.
-        if self
-            .shared
-            .settings
-            .read()
-            .await
-            .watch
-            .starred
-            .contains(&id)
-        {
-            self.update_settings(|s| s.watch.starred.retain(|p| *p != id))
-                .await?;
+        let has_settings = {
+            let s = self.shared.settings.read().await;
+            s.watch.starred.contains(&id) || s.command_order.contains_key(&id)
+        };
+        if has_settings {
+            self.update_settings(|s| {
+                s.command_order.remove(&id);
+                s.watch.starred.retain(|p| *p != id);
+            })
+            .await?;
         }
         self.ui.update(|s| {
             s.changes.checked.remove(&id);

@@ -31,6 +31,7 @@ pub(super) fn shared(
         last_started: None,
         project_sort: Default::default(),
         project_order: Vec::new(),
+        command_order: Default::default(),
         watch: Default::default(),
         list_width: Default::default(),
         text_size: Default::default(),

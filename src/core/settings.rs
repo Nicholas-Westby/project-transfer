@@ -48,6 +48,7 @@ impl Core {
         let follows = |s: &InstanceSettings| {
             s.last_started.is_some_and(|t| t.project == old)
                 || s.project_order.contains(&old)
+                || s.command_order.contains_key(&old)
                 || s.watch.starred.contains(&old)
         };
         if follows(&*self.shared.settings.read().await) {
@@ -57,6 +58,9 @@ impl Core {
                     && t.project == old
                 {
                     t.project = now;
+                }
+                if let Some(order) = s.command_order.remove(&old) {
+                    s.command_order.insert(now, order);
                 }
                 let ids = s.project_order.iter_mut().chain(&mut s.watch.starred);
                 for id in ids.filter(|id| **id == old) {

@@ -53,6 +53,10 @@ in the preview. The initiating computer's rules apply to both sides.
 
 - **Add command** saves a script that runs in the project's primary folder.
   Share it across projects or link to an existing shared command.
+- **Organize** groups commands under names you choose. Move groups and
+  commands up or down, or sort by name inside each group. Each project
+  keeps its own layout on this computer, including commands offered by
+  other computers.
 - **Inputs** such as `$INPUT_VERSION` prompt at run time. Choose an
   [input type](docs/inputs.md) for validation or to pass files.
 - **Chain** runs a project's commands one after another. Put steps in groups,

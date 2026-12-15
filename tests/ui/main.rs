@@ -44,6 +44,7 @@ mod list_width;
 mod menus;
 mod notifications;
 mod order;
+mod organize;
 mod page_keys;
 mod pair_again;
 mod pair_time;

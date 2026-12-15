@@ -438,6 +438,8 @@
 16's
 16-bit
 16-command-editor
+16-organize
+16-organized
 16b-command-rows-shared
 16c-add-from-shared
 16d-add-shared-linked-here
@@ -847,6 +849,7 @@ aborting
 about
 above
 abs
+absent
 absolute
 academic
 accent
@@ -1085,6 +1088,7 @@ armed
 arms
 around
 arrange
+arrangement
 array
 arrival
 arrivals
@@ -2228,6 +2232,7 @@ dismissed
 dismissing
 dispatch
 dispatches
+displace
 display
 display's
 displays
@@ -2379,6 +2384,7 @@ ecdsa
 echo
 echo's
 echoes
+ecolor
 edf0fa
 edf2fa
 edge
@@ -2453,6 +2459,7 @@ engineer
 english
 enormous
 enough
+ensure
 enter
 entered
 entering
@@ -2885,6 +2892,7 @@ four-pointed
 fox
 fp
 frac
+fract
 fraction
 fractional
 frame
@@ -2903,6 +2911,7 @@ freely
 frees
 freq
 frequency
+frequent
 fresh
 friend
 friends
@@ -3248,12 +3257,14 @@ hovering
 how
 however
 hscroll
+hsva
 ht
 html
 http
 https
 hub
 hub's
+hue
 huge
 human-readable
 humble
@@ -4132,6 +4143,7 @@ new
 new-here
 new-object
 new-there
+newcomers
 newer
 newer-001
 newest
@@ -4339,6 +4351,7 @@ ordering
 orders
 ordinary
 org
+organize
 orientation
 orig
 origin
@@ -6415,6 +6428,7 @@ unfamiliar
 unfinished
 unfit
 unfound
+ungrouped
 unhex
 unhide
 unholdable
@@ -6627,6 +6641,7 @@ visible
 vision
 visits
 visual
+visually
 visuals
 vivid
 vnd

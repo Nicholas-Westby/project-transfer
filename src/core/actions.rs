@@ -30,6 +30,7 @@ pub enum Action {
     /// The project list as dragged into a new order, which also sorts it
     /// that way.
     SetProjectOrder(Vec<ProjectId>),
+    OrderCommands(ProjectId, crate::model::groups::CommandOrder),
     SetIgnores {
         extra: Vec<String>,
         always_include: Vec<String>,

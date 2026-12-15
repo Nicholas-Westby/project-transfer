@@ -1,10 +1,2 @@
-+BeginResize
-+NorthEast
-+NorthWest
-+ResizeDirection
-+ResizeNeSw
-+ResizeNwSe
-+ResizeVertical
-+SouthEast
-+SouthWest
-+StartDrag
++CommandOrder
++OrderCommands

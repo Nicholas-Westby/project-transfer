@@ -126,6 +126,12 @@ pub struct InstanceSettings {
     /// The order the projects were dragged into, for `ProjectSort::Manual`.
     #[serde(default)]
     pub project_order: Vec<ProjectId>,
+    #[serde(
+        default,
+        deserialize_with = "forgiving",
+        skip_serializing_if = "std::collections::BTreeMap::is_empty"
+    )]
+    pub command_order: std::collections::BTreeMap<ProjectId, super::groups::CommandOrder>,
     /// Which projects this computer checks for changes by itself, and how
     /// often.
     #[serde(default, deserialize_with = "forgiving")]

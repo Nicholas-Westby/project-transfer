@@ -12,6 +12,7 @@ pub type FolderId = uuid::Uuid;
 pub type CommandId = uuid::Uuid;
 pub type SharedCommandId = uuid::Uuid;
 
+pub mod groups;
 mod settings;
 pub use settings::{
     ControlApi, ControlTransfers, InstanceSettings, ListWidth, ProjectSort, TextSize, ThemeChoice,

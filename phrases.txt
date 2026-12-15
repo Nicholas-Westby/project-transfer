@@ -167,6 +167,7 @@ ComboBox
 CommandExt
 CommandId
 CommandLineTools
+CommandOrder
 CommandOutput
 CommandRun
 CommandsWithShared
@@ -495,6 +496,7 @@ OpenOptions
 OpenOptionsExt
 OpenProcess
 OpenSettings
+OrderCommands
 OsStr
 OsStrExt
 OsString

@@ -56,6 +56,26 @@ fn with_shared_commands() -> Arc<FakeBackend> {
 }
 
 pub fn all(dir: &Path) {
+    let grouped = with_shared_commands();
+    grouped.update(|s| {
+        use project_transfer::model::groups::{Group, Row};
+        let p = &s.projects[0];
+        let order = s.me.command_order.entry(p.id).or_default();
+        for (n, name) in ["Frequent commands", "Bot commands"]
+            .into_iter()
+            .enumerate()
+        {
+            order.groups.push(Group {
+                name: name.into(),
+                color: n,
+                rows: vec![Row::Here(p.commands[n].id)],
+            });
+        }
+    });
+    super::shot_at(dir, "16-organized", grouped.clone(), [1100., 960.], |_| {});
+    shot(dir, "16-organize", grouped, |h| {
+        h.get_by_label("Organize").click_accesskit()
+    });
     let open_list = |h: &mut Harness<'static, App>| {
         h.get_by_label("Add command").click_accesskit();
         h.run_ok();
