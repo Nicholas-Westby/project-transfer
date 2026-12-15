@@ -58,7 +58,7 @@ fn crowded(me: &str) -> egui_kittest::Harness<'static, project_transfer::ui::App
         // and Linux. The Mac's native traffic lights leave a little more
         // room. Keep both fixtures on one row to test the two thresholds.
         p.peer.name = if cfg!(target_os = "macos") {
-            "Upstairs Windows Desktop"
+            "Upstairs Windows PC"
         } else {
             "Upstairs Office PC"
         }

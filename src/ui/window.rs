@@ -1,7 +1,7 @@
 //! Window controls in the session bar. macOS can draw its own buttons on
 //! top of the app, preserving the system's zoom and full-screen gestures.
 
-use super::widgets;
+use super::{theme::Palette, widgets};
 use egui::{CursorIcon, Id, Rect, ResizeDirection, Sense, Ui, ViewportCommand as Window};
 
 fn maximized(ui: &Ui) -> bool {
@@ -18,17 +18,43 @@ pub(super) fn controls(ui: &mut Ui) {
         ui.ctx().send_viewport_cmd(Window::Minimized(true));
     }
     let full = maximized(ui);
-    let (icon, name) = if full {
-        ("❐", "Restore window")
+    let name = if full {
+        "Restore window"
     } else {
-        ("□", "Maximize window")
+        "Maximize window"
     };
-    if widgets::icon_button(ui, icon, name).clicked() {
+    let button = widgets::icon_button(ui, "", name);
+    draw_windows(ui, button.rect, full);
+    if button.clicked() {
         ui.ctx().send_viewport_cmd(Window::Maximized(!full));
     }
     if widgets::icon_button(ui, "×", "Close window").clicked() {
         ui.ctx().send_viewport_cmd(Window::Close);
     }
+}
+
+/// The overlapping-squares glyph is missing from common Windows fonts.
+fn draw_windows(ui: &Ui, rect: Rect, stacked: bool) {
+    use egui::{Stroke, StrokeKind, Vec2, vec2};
+    let stroke = Stroke::new(1.2, Palette::of(ui.ctx()).ink);
+    let mut front = Rect::from_center_size(rect.center(), Vec2::splat(12.0));
+    if stacked {
+        front.max.x -= 3.0;
+        front.min.y += 3.0;
+        let back = front.translate(vec2(3.0, -3.0));
+        ui.painter().line(
+            vec![
+                back.left_top() + vec2(0.0, 3.0),
+                back.left_top(),
+                back.right_top(),
+                back.right_bottom(),
+                back.right_bottom() - vec2(3.0, 0.0),
+            ],
+            stroke,
+        );
+    }
+    ui.painter()
+        .rect_stroke(front, 0, stroke, StrokeKind::Middle);
 }
 
 /// Register before the bar's widgets so only unused space moves the window.
@@ -54,8 +80,8 @@ pub(super) fn edges(ui: &Ui) {
     };
     let rect = ui.ctx().viewport_rect();
     let edge = 5.0 / ui.ctx().zoom_factor();
-    let x = (pos.x < rect.left() + edge, pos.x > rect.right() - edge);
-    let y = (pos.y < rect.top() + edge, pos.y > rect.bottom() - edge);
+    let x = (pos.x < rect.left() + edge, pos.x >= rect.right() - edge);
+    let y = (pos.y < rect.top() + edge, pos.y >= rect.bottom() - edge);
     use ResizeDirection::*;
     let (dir, icon) = match (x.0, x.1, y.0, y.1) {
         (true, _, true, _) => (NorthWest, CursorIcon::ResizeNwSe),

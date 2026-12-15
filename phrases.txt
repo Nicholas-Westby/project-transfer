@@ -272,6 +272,7 @@ fec0::1
 FileAsk
 FileChooser
 FileCounts
+FileDescription
 FileDialog
 FileGrant
 FileHeader
@@ -587,6 +588,7 @@ PreviewNotification
 PrivateKeyDer
 PrivateUse
 processInfo
+ProductName
 ProgressBar
 ProgressIndicator
 ProgressPreference

@@ -78,7 +78,7 @@ fn an_update_behind_the_cog_is_said() {
         // With two rows the update can move back into view. At the
         // largest text size even the first row has no space for it.
         s.me.text_size = project_transfer::model::TextSize(200);
-        s.me.name = "Workshop MacBook Pro".into();
+        s.me.name = "Workshop MacBook Pro 16-inch".into();
         let picked = s.selected_peer;
         if let Some(p) = s.peers.iter_mut().find(|p| Some(p.peer.id) == picked) {
             p.peer.name = "Upstairs Windows Desktop".into();
