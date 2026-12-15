@@ -102,12 +102,19 @@ Keep it private. Anyone with the file can read the commands.
 
 Choose a new file outside the app's data folder. To restore, pick a trusted
 backup and confirm replacement. The window closes. Reopen it to apply the
-configuration before networking starts. The app keeps the previous
-configuration as `before-restore-<id>.json` in its data folder. Restoring
-keeps this computer's identity and pairings. A command's remote permissions
-return only for computers still paired with matching keys. Review the paths
-when moving between operating systems. Project files, transfer history,
-logs, pending requests and private keys stay out of the backup.
+configuration before networking starts.
+
+Each successful restore leaves a separate `before-restore-<id>.json` in
+the app's data folder. To undo a restore, choose that file in **Restore
+configuration**. These copies contain readable scripts and stay there
+until you delete them. During a restore, leave `restore-pending.json`
+and `restore-rollback.json` in place so the app can recover if interrupted.
+
+Restoring keeps this computer's identity and pairings. A command's remote
+permissions return only for computers still paired with matching keys.
+Review the paths when moving between operating systems. Project files,
+transfer history, logs, pending requests and private keys stay out of
+the backup.
 
 With the window closed, run either command from a terminal. Add
 `--skip-settings` to either one to leave global settings out. Command
