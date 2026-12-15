@@ -287,15 +287,3 @@ fn the_user_database_names_the_shell_by_its_full_path() {
         assert!(std::path::Path::new(&shell).is_absolute(), "{shell:?}");
     }
 }
-
-#[test]
-fn powershell_gets_inputs_as_plain_variables_too() {
-    let env = [("INPUT_A".to_string(), "x".to_string())];
-    assert_eq!(
-        powershell_line("Write-Output \"$INPUT_A\"", &env),
-        "$INPUT_A = $env:INPUT_A\nWrite-Output \"$INPUT_A\""
-    );
-    assert_eq!(powershell_line("dir", &[]), "dir");
-    let odd = [("A; Remove-Item x".to_string(), "x".to_string())];
-    assert_eq!(powershell_line("dir", &odd), "dir");
-}

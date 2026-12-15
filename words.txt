@@ -2064,6 +2064,7 @@ declined
 declines
 declining
 decode
+decoded
 decoder
 decomposed
 decor
@@ -2710,6 +2711,7 @@ february
 fedora
 feed
 feff
+fehler
 fell
 fence
 fern

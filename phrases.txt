@@ -100,7 +100,6 @@ AtomicBool
 AtomicU64
 AtomicU8
 AtomicUsize
-AutoFlush
 BadCharOnWindows
 BadSignature
 BaseDirs
@@ -513,7 +512,6 @@ OpenOptionsExt
 OpenProcess
 OpenSettings
 OpenStandardInput
-OpenStandardOutput
 OrderCommands
 OsStr
 OsStrExt
@@ -522,6 +520,7 @@ OsStringExt
 OutFile
 OutgoingPairView
 OutputCommand
+OutputEncoding
 OutputLine
 OwnedHandle
 OwnedReadHalf
@@ -598,7 +597,6 @@ ProjectsChanged
 ProjectSort
 ProjectSummary
 projectTransferDockItem
-projectTransferOut
 projectTransferScript
 PromptState
 PropertyList-1
@@ -731,7 +729,6 @@ SetListWidth
 SetMtime
 SetName
 SetNotifications
-SetOut
 SetParams
 SetPeerFolderPath
 SetPrimary
@@ -779,7 +776,6 @@ StopCommand
 StopRemote
 StoreOp
 StreamReader
-StreamWriter
 StrokeKind
 StudiocaM
 SubjectPublicKeyInfo

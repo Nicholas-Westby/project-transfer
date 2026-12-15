@@ -57,6 +57,9 @@ mod interactive;
 mod job;
 #[path = "commands_pieces.rs"]
 mod pieces;
+#[cfg(any(windows, test))]
+#[path = "commands_powershell.rs"]
+mod powershell;
 pub use interactive::Replies;
 
 pub struct Running {
@@ -169,34 +172,6 @@ fn passwd_shell() -> Option<std::ffi::OsString> {
     }
 }
 
-#[cfg(windows)]
-fn shell_command(line: &str) -> std::process::Command {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let mut c = std::process::Command::new("powershell");
-    c.args(["-NoProfile", "-Command", line]);
-    c.creation_flags(CREATE_NO_WINDOW);
-    c
-}
-
-/// PowerShell reads an environment variable as `$env:INPUT_X`; a plain
-/// variable of the same name lets `$INPUT_X` work there as it does in sh.
-#[cfg(any(windows, test))]
-fn powershell_line(line: &str, env: &[(String, String)]) -> String {
-    // Names become code here, so only plain ones; inputs never have others.
-    let plain = |v: &&String| v.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    let mut script: String = env
-        .iter()
-        .map(|(var, _)| var)
-        .filter(plain)
-        // Lines of their own, so the command's first line still starts one,
-        // as a `#Requires` must.
-        .map(|var| format!("${var} = $env:{var}\n"))
-        .collect();
-    script.push_str(line);
-    script
-}
-
 /// Errors (missing folder, shell cannot start) are only returned, never sent on
 /// `out`; `CommandOutput::Failed` is for failures after the command started.
 /// `env` holds the values of the command's inputs.
@@ -227,11 +202,7 @@ pub(crate) fn run_with_input(
     #[cfg(windows)]
     let job = job::Job::new().context("could not set up the command's job object")?;
     #[cfg(windows)]
-    let mut shell = if local {
-        shell_command(&powershell_line(interactive::POWERSHELL, env))
-    } else {
-        shell_command(&powershell_line(line, env))
-    };
+    let mut shell = powershell::shell(env, local);
     shell
         .envs(env.iter().map(|(var, value)| (var, value)))
         .current_dir(cwd)
@@ -251,12 +222,11 @@ pub(crate) fn run_with_input(
         .map(|f| f.try_clone().map(Replies::new))
         .transpose()?;
     #[cfg(windows)]
-    if local {
-        // Parse the saved text on its own. A leading using or param
-        // statement must still be the first statement in the script.
-        shell
-            .env("PROJECT_TRANSFER_SCRIPT", line)
-            .stdin(Stdio::piped());
+    {
+        shell.env("PROJECT_TRANSFER_SCRIPT", line);
+        if local {
+            shell.stdin(Stdio::piped());
+        }
     }
     let mut child = shell.spawn().context("could not start the shell")?;
     drop(shell);

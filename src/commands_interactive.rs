@@ -100,38 +100,6 @@ pub(super) fn pump(
     })
 }
 
-/// With redirected stdin, Windows PowerShell 5.1 swallows Read-Host's
-/// prompt and echoes even a masked reply to stdout. Give the local session
-/// a line reader that owns neither the window nor the console. The user's
-/// script and all answers stay separate, including inside a called .ps1.
-#[cfg(windows)]
-pub(super) const POWERSHELL: &str = r#"
-[Console]::SetIn([IO.StreamReader]::new([Console]::OpenStandardInput(), [Text.Encoding]::UTF8))
-$projectTransferOut = [IO.StreamWriter]::new([Console]::OpenStandardOutput(), [Text.UTF8Encoding]::new($false))
-$projectTransferOut.AutoFlush = $true
-[Console]::SetOut($projectTransferOut)
-function Read-Host {
-    [CmdletBinding()]
-    param(
-        [Parameter(Position=0, ValueFromRemainingArguments=$true)] [object[]] $Prompt,
-        [switch] $AsSecureString,
-        [switch] $MaskInput
-    )
-    if ($null -ne $Prompt) { [Console]::Write(($Prompt -join ' ') + ': ') }
-    $answer = [Console]::ReadLine()
-    [Console]::WriteLine()
-    if ($null -eq $answer) { return }
-    if (!$AsSecureString) { return $answer }
-    $secret = [Security.SecureString]::new()
-    foreach ($ch in $answer.ToCharArray()) { $secret.AppendChar($ch) }
-    $secret.MakeReadOnly()
-    return $secret
-}
-$projectTransferScript = [ScriptBlock]::Create($env:PROJECT_TRANSFER_SCRIPT)
-$env:PROJECT_TRANSFER_SCRIPT = $null
-. $projectTransferScript
-"#;
-
 #[cfg(unix)]
 pub(super) fn terminal(shell: &mut Command) -> std::io::Result<std::fs::File> {
     use std::fs::File;

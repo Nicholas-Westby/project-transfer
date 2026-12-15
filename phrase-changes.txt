@@ -1,2 +1,6 @@
-+FileDescription
-+ProductName
+-AutoFlush
+-OpenStandardOutput
++OutputEncoding
+-projectTransferOut
+-SetOut
+-StreamWriter

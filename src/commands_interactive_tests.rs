@@ -107,3 +107,36 @@ exit 17
     running.stop();
     assert_eq!(got, vec![CommandOutput::Exited(Some(17))]);
 }
+
+#[cfg(windows)]
+#[test]
+fn native_output_and_error_text_use_utf8_for_local_and_remote_runs() {
+    let script = "using namespace System.Text\n[Console]::Error.WriteLine('Fehler: größer')\ncmd /d /c echo Kind: größer";
+    let dir = tempfile::tempdir().unwrap();
+    for local in [true, false] {
+        let (out, rx) = mpsc::channel();
+        let running = run_with_input(script, dir.path(), &[], out, local).unwrap();
+        assert_eq!(running.input.is_some(), local);
+        let got = collect(&rx, 10);
+        running.stop();
+        assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))), "{got:?}");
+        let mut stdout = String::new();
+        let mut stderr = String::new();
+        for event in got {
+            if let CommandOutput::Line {
+                stderr: error,
+                text,
+                ..
+            } = event
+            {
+                if error {
+                    stderr.push_str(&text);
+                } else {
+                    stdout.push_str(&text);
+                }
+            }
+        }
+        assert_eq!(stderr, "Fehler: größer");
+        assert_eq!(stdout, "Kind: größer");
+    }
+}
