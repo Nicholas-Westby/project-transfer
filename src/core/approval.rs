@@ -1,0 +1,138 @@
+//! A one-use local decision. The waiting task owns the request and the
+//! values. Disconnect, Stop, a timeout or a dropped task removes the sheet.
+use super::{Core, StateHandle};
+use crate::chain::{Chain, Shown};
+use crate::model::{Command, InstanceId, Project, ProjectId};
+use crate::net::Refusal;
+use crate::remote_commands;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::watch;
+use uuid::Uuid;
+
+pub struct Approval {
+    pub id: Uuid,
+    pub peer: InstanceId,
+    pub computer: String,
+    pub project: ProjectId,
+    pub name: String,
+    pub command: Command,
+    pub chain: Option<Chain<Shown>>,
+    pub step_of: Option<String>,
+    pub folders: Vec<PathBuf>,
+    pub inputs: Vec<(String, String)>,
+    pub files: Vec<String>,
+}
+
+impl std::fmt::Debug for Approval {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Approval")
+            .field("id", &self.id)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Approval {
+    pub fn new(peer: InstanceId, computer: &str, p: &Project, c: &Command) -> Self {
+        let all = remote_commands::builtin(c).is_some();
+        let folders = p
+            .folders
+            .iter()
+            .filter(|f| all || f.id == p.primary)
+            .filter_map(|f| f.local_path.clone())
+            .collect();
+        Self {
+            id: Uuid::new_v4(),
+            peer,
+            computer: computer.into(),
+            project: p.id,
+            name: p.name.clone(),
+            command: c.clone(),
+            chain: c
+                .chain
+                .as_ref()
+                .and_then(|steps| steps.filled(p).ok())
+                .map(|c| c.shown()),
+            step_of: None,
+            folders,
+            inputs: vec![],
+            files: vec![],
+        }
+    }
+
+    pub(crate) fn unchanged(&self, p: &Project, c: &Command) -> bool {
+        if self.command != *c || self.name != p.name || self.project != p.id {
+            return false;
+        }
+        let now = Self::new(self.peer, &self.computer, p, c);
+        self.folders == now.folders && self.chain == now.chain
+    }
+}
+
+struct Waiting {
+    ui: StateHandle,
+    id: Uuid,
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        self.ui.update(|s| {
+            s.approvals.retain(|a| a.id != self.id);
+            s.decisions.remove(&self.id);
+        });
+    }
+}
+
+impl Core {
+    pub(super) fn answer_run(&self, id: Uuid, allow: bool) {
+        if let Some(reply) = self.ui.lock().decisions.remove(&id) {
+            let _ = reply.send(allow);
+        }
+    }
+
+    pub(super) async fn approve(&self, request: Arc<Approval>) -> Result<(), Refusal> {
+        let id = request.id;
+        let (send, mut reply) = watch::channel(false);
+        self.ui.update(|s| {
+            if s.approvals.len() >= 8 {
+                return Err(Refusal::same(
+                    "Too many requests are awaiting approval. Try again later.",
+                ));
+            }
+            s.approvals.push(request.clone());
+            s.decisions.insert(id, send);
+            Ok(())
+        })?;
+        let _waiting = Waiting {
+            ui: self.ui.clone(),
+            id,
+        };
+        self.ui.attention_if_away();
+        let mut check = tokio::time::interval(Duration::from_millis(500));
+        let expired = tokio::time::sleep(Duration::from_secs(120));
+        tokio::pin!(expired);
+        loop {
+            tokio::select! {
+                choice = reply.changed() => return match choice {
+                    Ok(()) if *reply.borrow() => Ok(()),
+                    _ => Err(Refusal::same("The host declined this request.")),
+                },
+                _ = &mut expired => return Err(Refusal::same("No approval arrived in two minutes. Ask again when someone is there.")),
+                _ = check.tick() => {
+                    let all = self.shared.projects.read().await;
+                    let live = all.iter().find(|p| p.id == request.project).is_some_and(|p| {
+                        p.commands.iter().find(|c| c.id == request.command.id).is_some_and(|c| request.unchanged(p,c))
+                    });
+                    if !live {return Err(changed());}
+                }
+            }
+        }
+    }
+}
+
+pub(super) fn changed() -> Refusal {
+    Refusal::same(
+        "The command, its permissions or its folder changed while awaiting approval. Review it and try again.",
+    )
+}

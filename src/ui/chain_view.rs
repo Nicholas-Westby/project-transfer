@@ -154,7 +154,7 @@ pub(super) fn repeats(ui: &mut Ui, repeat: Option<Repeat>) {
     }
 }
 
-fn step(ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown, os: Os) {
+pub(super) fn step(ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown, os: Os) {
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new(format!("{number}   {}", c.label)).strong());
         repeats(ui, repeat);

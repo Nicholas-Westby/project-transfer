@@ -187,6 +187,7 @@ fn a_command_can_be_added_already_running_for_a_computer() {
         h.project,
         CommandText::new("Status", "git status"),
         vec![id(&h.sandbox), stranger],
+        false,
     ));
     let p = h.me.project();
     let c = p.commands.iter().find(|c| c.label == "Status").unwrap();
@@ -210,6 +211,7 @@ fn a_command_added_for_no_paired_computer_is_an_ordinary_one() {
         h.project,
         CommandText::new("Status", "git status"),
         vec![uuid::Uuid::from_u128(77)],
+        false,
     ));
     let p = h.me.project();
     let c = p.commands.iter().find(|c| c.label == "Status").unwrap();

@@ -24,6 +24,7 @@ pub struct ChainEdit {
     pub steps: Chain,
     /// The paired computers ticked to run it here.
     pub computers: Vec<InstanceId>,
+    pub gated: bool,
     /// The texts of its commands as the sheet showed them, which are all
     /// that those computers may run with it.
     pub seen: Vec<AllowedText>,
@@ -57,6 +58,9 @@ impl Core {
             (c.label, c.description) = (text.label, text.description);
             c.chain = Some(e.steps.tidied());
             chain::allow(c, ids, e.seen);
+            if let Some(r) = &mut c.remote {
+                r.gated = e.gated;
+            }
             let c = c.clone();
             Ok(format!(
                 "Saved chain `{}` in `{}`.{}",
@@ -78,6 +82,9 @@ fn for_whom(p: &Project, c: &Command, names: &[String]) -> String {
     };
     let changed = chain::changed(p, steps, r);
     if changed.is_empty() {
+        if r.gated {
+            return format!(" Each run for {} needs your approval.", name_list(names));
+        }
         return format!(" It {}", runs_for(names));
     }
     let changed: Vec<String> = changed.iter().map(|c| format!("`{}`", c.label)).collect();

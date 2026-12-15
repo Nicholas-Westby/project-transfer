@@ -71,10 +71,13 @@ fn the_editor_lets_a_paired_computer_run_the_command() {
     save(&mut h);
     assert_eq!(
         fake.actions(),
-        vec![
-            edit_of(&fake),
-            Action::AllowRemoteRuns(garden(&fake), DEPS, vec![DESKTOP])
-        ]
+        vec![Action::EditRemote(
+            garden(&fake),
+            DEPS,
+            deps(&fake).text(),
+            vec![DESKTOP],
+            false
+        )]
     );
 }
 
@@ -122,10 +125,13 @@ fn unticking_every_computer_stops_the_remote_runs_and_keeps_the_command_here() {
     save(&mut h);
     assert_eq!(
         fake.actions(),
-        vec![
-            edit_of(&fake),
-            Action::AllowRemoteRuns(garden(&fake), DEPS, vec![])
-        ]
+        vec![Action::EditRemote(
+            garden(&fake),
+            DEPS,
+            deps(&fake).text(),
+            vec![],
+            false
+        )]
     );
 }
 
@@ -238,7 +244,8 @@ fn a_new_command_can_run_for_a_computer_from_the_start() {
         vec![Action::AddCommandFor(
             garden(&fake),
             CommandText::new("API token", "./token.sh"),
-            vec![LAPTOP]
+            vec![LAPTOP],
+            false,
         )]
     );
 }
@@ -300,4 +307,45 @@ fn the_output_says_which_computer_asked_for_a_run() {
     });
     let h = ui_harness(fake);
     h.get_by_label("Finished with exit code 0 · asked by Laptop Quiet Finch");
+}
+
+#[test]
+fn the_gate_is_saved_with_the_grant_and_first_enter_cannot_approve() {
+    let fake = FakeBackend::seeded();
+    let mut h = super::proposals_race::timed(&fake);
+    h.run_ok();
+    open_editor(&mut h);
+    tick(&mut h, "Desktop Swift Heron");
+    tick(&mut h, "Require approval for every remote run");
+    save(&mut h);
+    assert_eq!(
+        fake.actions(),
+        [Action::EditRemote(
+            garden(&fake),
+            DEPS,
+            deps(&fake).text(),
+            vec![DESKTOP],
+            true
+        )]
+    );
+    fake.update(|s| {
+        let p = &s.projects[0];
+        let ask = project_transfer::core::Approval::new(DESKTOP, "Desktop", p, &p.commands[1]);
+        s.approvals.push(ask.into());
+    });
+    h.run_steps(5);
+    h.key_press(egui::Key::Enter);
+    h.run_steps(3);
+    assert!(
+        h.get_by_label("Approve once")
+            .accesskit_node()
+            .is_disabled()
+    );
+    assert_eq!(fake.actions().len(), 1);
+    h.get_by_label("Deny").click();
+    h.run_steps(2);
+    assert!(matches!(
+        fake.actions().last(),
+        Some(Action::AnswerRun(_, false))
+    ));
 }

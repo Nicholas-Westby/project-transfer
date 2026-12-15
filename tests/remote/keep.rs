@@ -19,6 +19,7 @@ fn kept(pair: &Pair, dir: &Path) -> (ProjectId, CommandId) {
         garden,
         CommandText::new("Who am I", SECRET),
         vec![pair.sandbox_id],
+        false,
     ));
     pair.host.settle();
     let id = pair.host.state().project(garden).unwrap().commands[0].id;

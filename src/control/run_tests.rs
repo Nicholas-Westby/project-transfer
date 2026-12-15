@@ -116,6 +116,7 @@ fn token_on_host() -> crate::control::commands::Offered {
         computer: uuid::Uuid::from_u128(1),
         computer_name: "Host".into(),
         command: crate::protocol::RemoteCommand {
+            gated: false,
             project: uuid::Uuid::from_u128(10),
             project_name: "garden".into(),
             id: uuid::Uuid::from_u128(100),

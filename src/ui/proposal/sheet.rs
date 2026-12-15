@@ -48,7 +48,7 @@ impl App {
         }
         // Accept's second runs only while the sheet can be seen: a click
         // that brings the window to the front lands on nothing.
-        let in_front = in_front(ui);
+        let in_front = dialogs::in_front(ui) && s.approvals.is_empty();
         if !in_front {
             seen.unshown();
         }
@@ -62,7 +62,7 @@ impl App {
             }
         }
         // Nothing of ours is drawn yet this frame: any sheet is another.
-        let others = sheets::others_drawn(ui.ctx(), Id::unique(SHEET));
+        let others = !s.approvals.is_empty() || sheets::others_drawn(ui.ctx(), Id::unique(SHEET));
         // The one it shows stays until it is decided or goes.
         let shown_now = seen.showing.as_ref().map(|w| w.id);
         let first = s
@@ -195,15 +195,6 @@ impl App {
             self.view.proposals.later.clear();
         }
     }
-}
-
-/// Whether the window is in front, where its user can see the sheet:
-/// focused, and neither minimized nor covered.
-fn in_front(ui: &Ui) -> bool {
-    ui.input(|i| {
-        let v = i.viewport();
-        i.focused && v.minimized != Some(true) && v.occluded != Some(true)
-    })
 }
 
 /// After every item and the reply, so that the pointer and the keyboard

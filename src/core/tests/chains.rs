@@ -24,6 +24,7 @@ pub(super) fn setup(lines: &[&str]) -> (Fixture, Project) {
 
 pub(super) fn edit_of(p: &Project, id: Option<CommandId>, steps: Chain) -> ChainEdit {
     ChainEdit {
+        gated: false,
         project: p.id,
         id,
         name: "Test chain".into(),

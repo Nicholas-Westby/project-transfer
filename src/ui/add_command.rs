@@ -23,6 +23,7 @@ pub struct Draft {
     pub share: bool,
     /// The paired computers ticked to run a new command here.
     pub remote: Vec<InstanceId>,
+    pub gated: bool,
     /// Showing the shared commands rather than a new command's boxes.
     pub from_shared: bool,
     /// Showing the built-in commands instead of either.
@@ -53,6 +54,7 @@ impl Draft {
             text: CommandText::default(),
             share: false,
             remote: Vec::new(),
+            gated: false,
             from_shared: false,
             built_in: false,
             pulls: Vec::new(),
@@ -179,7 +181,7 @@ fn adding(d: &Draft) -> Option<Action> {
         return Some(match (d.share, d.remote.is_empty()) {
             (true, _) => Action::AddSharedCommand(d.project, text),
             (false, true) => Action::AddCommand(d.project, text),
-            (false, false) => Action::AddCommandFor(d.project, text, d.remote.clone()),
+            (false, false) => Action::AddCommandFor(d.project, text, d.remote.clone(), d.gated),
         });
     }
     let id = d.picked?;
@@ -197,7 +199,7 @@ fn new_command(ui: &mut Ui, s: &UiState, d: &mut Draft) -> Option<Asked> {
             true => Blocked::Sharing,
             false => Blocked::No,
         };
-        remote_box(ui, s, d.project, &mut d.remote, None, blocked);
+        remote_box(ui, s, d.project, &mut d.remote, &mut d.gated, None, blocked);
     });
     dialogs::button_row(ui, "Add command", false, d.text.filled()).map(added)
 }

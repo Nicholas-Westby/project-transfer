@@ -26,6 +26,7 @@ pub(super) struct ChainRun {
 }
 
 pub(super) struct Asking {
+    pub(super) name: String,
     pub(super) id: InstanceId,
     /// Takes everything the run prints.
     pub(super) out: mpsc::Sender<CommandOutput>,

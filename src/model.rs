@@ -153,10 +153,13 @@ pub struct Command {
     pub remote: Option<RemoteRuns>,
 }
 
-/// Who may run a command on this computer without asking its user, and
+/// Who may ask to run a command on this computer, and
 /// the text they may run.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct RemoteRuns {
+    /// A fresh decision by this computer's user for each invocation.
+    #[serde(default)]
+    pub gated: bool,
     /// The paired computers this computer's user ticked.
     pub computers: Vec<InstanceId>,
     /// `commands::command_hash` of the text that user allowed. Text that

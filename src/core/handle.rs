@@ -137,10 +137,27 @@ impl Core {
 
             Action::SaveChain(edit) => self.save_chain(*edit).await,
             Action::RunChain(p, id, hash, args) => self.run_chain(p, id, hash, args).await,
-            Action::AddCommand(p, text) => self.add_command(p, text, Vec::new()).await,
-            Action::AddCommandFor(p, text, computers) => self.add_command(p, text, computers).await,
+            Action::AddCommand(p, text) => self.add_command(p, text, Vec::new(), false).await,
+            Action::AddCommandFor(p, text, computers, gated) => {
+                self.add_command(p, text, computers, gated).await
+            }
+            Action::AnswerRun(id, allow) => {
+                self.answer_run(id, allow);
+                Ok(())
+            }
             Action::AddSharedCommand(p, text) => self.add_shared_command(p, text).await,
-            Action::EditCommand(p, c, text) => self.edit_command(p, c, text).await,
+            Action::EditCommand(p, c, text) => self.edit_command(p, c, text, None).await,
+            Action::EditRemote(p, c, text, ids, gated) => {
+                let paired = self
+                    .paired_among(&ids)
+                    .await
+                    .into_iter()
+                    .map(|(id, _)| id)
+                    .collect();
+                self.edit_command(p, c, text, Some((paired, gated))).await?;
+                self.stop_runs_taken_back().await;
+                Ok(())
+            }
             Action::DeleteCommand(p, c) => self.delete_command(p, c).await,
             Action::ShareCommand(p, c) => self.share_command(p, c).await,
             Action::UnlinkCommand(p, c) => self.unlink_command(p, c).await,

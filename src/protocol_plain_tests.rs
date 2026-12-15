@@ -104,6 +104,7 @@ fn a_status_names_projects_computers_and_commands_plainly() {
             name: odd("Laptop"),
         }],
         remote_commands: Some(vec![RemoteCommand {
+            gated: false,
             project: p,
             project_name: odd("Garden"),
             id: c,

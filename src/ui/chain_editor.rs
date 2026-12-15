@@ -34,6 +34,7 @@ pub struct Draft {
     limits: Limits,
     /// The paired computers ticked to run it here.
     pub remote: Vec<InstanceId>,
+    pub gated: bool,
     /// The text each of its commands had when this sheet first showed it.
     /// Saving lets the ticked computers run these and no newer ones, which
     /// may have come in without anyone reading them.
@@ -50,6 +51,7 @@ impl Draft {
             steps: Chain::default(),
             limits: Limits::new(),
             remote: Vec::new(),
+            gated: false,
             seen: Vec::new(),
         }
     }
@@ -63,6 +65,7 @@ impl Draft {
             steps: chain.clone(),
             limits: Limits::new(),
             remote: computers(c).to_vec(),
+            gated: crate::remote_commands::gated(c),
             seen: chain.texts(p),
         }
     }
@@ -73,6 +76,7 @@ impl Draft {
             && c.description == self.description
             && c.chain.as_ref() == Some(&self.steps)
             && same(computers(c), &self.remote)
+            && self.gated == crate::remote_commands::gated(c)
     }
 
     /// Keeps the text of every command that has just been chosen.
@@ -92,6 +96,7 @@ impl Draft {
             description: self.description.clone(),
             steps: self.steps.clone(),
             computers: self.remote.clone(),
+            gated: self.gated,
             seen: self.seen.clone(),
         }))
     }
@@ -187,7 +192,7 @@ pub(super) fn body(
             new.then(|| newly_run(s, p, c, &ticked)).flatten()
         });
         d.note_shown(p);
-        chain_box(ui, s, p, &d.steps, &mut d.remote);
+        chain_box(ui, s, p, &d.steps, &mut d.remote, &mut d.gated);
     });
     let problem = if !has_commands {
         Some("Add a command to this project first.".into())

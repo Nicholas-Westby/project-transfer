@@ -19,7 +19,7 @@ type H = Harness<'static, App>;
 
 /// A window a twentieth of a second a frame, to tell what comes within a
 /// second from what comes after it.
-fn timed(fake: &Arc<FakeBackend>) -> H {
+pub(super) fn timed(fake: &Arc<FakeBackend>) -> H {
     let backend = fake.clone();
     Harness::builder()
         .with_size(crate::ui_support::TEST_SIZE)
@@ -29,6 +29,44 @@ fn timed(fake: &Arc<FakeBackend>) -> H {
 
 fn off(h: &H, name: &str) -> bool {
     h.get_by_label(name).accesskit_node().is_disabled()
+}
+
+#[test]
+fn approval_requires_a_full_visible_second_for_each_request() {
+    let fake = FakeBackend::seeded();
+    let mut h = timed(&fake);
+    h.input_mut().focused = false;
+    fake.update(|s| {
+        let p = &s.projects[0];
+        for _ in 0..2 {
+            s.approvals.push(
+                project_transfer::core::Approval::new(
+                    s.peers[0].peer.id,
+                    "Desktop",
+                    p,
+                    &p.commands[0],
+                )
+                .into(),
+            );
+        }
+    });
+    h.run_steps(40);
+    assert!(off(&h, "Approve once"));
+    h.input_mut().focused = true;
+    h.get_by_label("Approve once").click();
+    h.run_steps(2);
+    assert!(fake.actions().is_empty());
+    assert!(off(&h, "Approve once"));
+    h.run_steps(22);
+    assert!(!off(&h, "Approve once"));
+    h.get_by_label("Approve once").click();
+    h.run_steps(2);
+    assert!(matches!(&fake.actions()[..], [Action::AnswerRun(_, true)]));
+    fake.update(|s| {
+        s.approvals.remove(0);
+    });
+    h.run_steps(2);
+    assert!(off(&h, "Approve once"));
 }
 
 #[test]

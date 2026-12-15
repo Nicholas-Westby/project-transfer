@@ -37,6 +37,10 @@ pub fn kept_here(c: &Command) -> bool {
     c.chain.is_some() || c.remote.is_some()
 }
 
+pub fn gated(c: &Command) -> bool {
+    c.remote.as_ref().is_some_and(|r| r.gated)
+}
+
 /// Whether `c` is some paired computer's to run here, paused or not.
 pub fn runs_for_others(c: &Command) -> bool {
     !c.deleted && c.remote.as_ref().is_some_and(|r| !r.computers.is_empty())
@@ -97,6 +101,7 @@ pub fn offered(projects: &[Project], computer: InstanceId) -> Vec<RemoteCommand>
                 Some(_) => continue,
             };
             list.push(RemoteCommand {
+                gated: gated(c),
                 project: p.id,
                 project_name: p.name.clone(),
                 id: c.id,
@@ -152,6 +157,7 @@ pub fn allow(c: &mut Command, computers: &[InstanceId], now_ms: i64) {
         return;
     }
     c.remote = Some(RemoteRuns {
+        gated: gated(c),
         computers: ticked,
         allowed_hash: command_hash(c),
         // Who it is for changes; what it is doesn't.

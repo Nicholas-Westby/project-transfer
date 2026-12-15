@@ -26,6 +26,7 @@ pub const HOOKS: Uuid = Uuid::from_u128(30);
 pub fn offered(s: &mut UiState, token_line: &str) {
     let garden = &s.projects[0];
     let token = RemoteCommand {
+        gated: false,
         project: garden.id,
         project_name: garden.name.clone(),
         id: TOKEN,
@@ -38,6 +39,7 @@ pub fn offered(s: &mut UiState, token_line: &str) {
         chain: None,
     };
     let logs = RemoteCommand {
+        gated: false,
         project: OPS,
         project_name: "ops".into(),
         id: LOGS,
@@ -84,6 +86,7 @@ fn keep(s: &mut UiState, command: Uuid, computers: &[Uuid]) {
     let found = s.projects[0].commands.iter_mut().find(|c| c.id == command);
     let c = found.expect("the seed has the command");
     c.remote = Some(RemoteRuns {
+        gated: false,
         computers: computers.to_vec(),
         allowed_hash: command_hash(c),
         builtin: None,
@@ -105,6 +108,7 @@ pub fn lets_pull(s: &mut UiState, computers: &[Uuid]) {
 /// files of `project`: the built-in command `builtin`.
 pub fn pull_offer(project: Uuid, name: &str, builtin: &str) -> RemoteCommand {
     RemoteCommand {
+        gated: false,
         project,
         project_name: name.into(),
         id: PULLS,

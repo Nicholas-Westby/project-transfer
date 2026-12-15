@@ -136,7 +136,11 @@ pub enum Action {
     AddCommand(ProjectId, CommandText),
     /// Like `AddCommand`, and lets these paired computers run it here from
     /// the start, as `AllowRemoteRuns` does.
-    AddCommandFor(ProjectId, CommandText, Vec<InstanceId>),
+    AddCommandFor(ProjectId, CommandText, Vec<InstanceId>, bool),
+    /// Save the text and its remote policy together. Nobody can request
+    /// the new script under its previous permissions.
+    EditRemote(ProjectId, CommandId, CommandText, Vec<InstanceId>, bool),
+    AnswerRun(uuid::Uuid, bool),
     /// Like `AddCommand`, and adds it to the shared commands, linked.
     AddSharedCommand(ProjectId, CommandText),
     /// Edits a linked command's shared command, and so every command
@@ -173,8 +177,8 @@ pub enum Action {
         Vec<(String, Vec<PathBuf>)>,
     ),
     StopCommand(CommandId),
-    /// Which paired computers may run the command on this one whenever
-    /// they ask, without this computer's user confirming; none takes that
+    /// Which paired computers may ask to run the command here, keeping
+    /// its existing approval policy. None takes that
     /// back. From the first one on, the command stays on this computer.
     AllowRemoteRuns(ProjectId, CommandId, Vec<InstanceId>),
     /// Ends that: no computer runs the command here, and transfers send

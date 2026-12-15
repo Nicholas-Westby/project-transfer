@@ -22,6 +22,7 @@ pub(super) fn chain_box(
     p: &Project,
     steps: &Chain,
     ticked: &mut Vec<InstanceId>,
+    gated: &mut bool,
 ) {
     ui.add_space(10.0);
     widgets::muted(ui, "Remote runs");
@@ -32,7 +33,15 @@ pub(super) fn chain_box(
         return;
     }
     remote_box::ticks(ui, s, ticked, true);
-    widgets::small_muted(ui, WHAT_IT_MEANS);
+    remote_box::approval(ui, ticked, gated);
+    if *gated {
+        widgets::small_muted(
+            ui,
+            "Ticked computers can see the scripts, supply inputs and read the output. You review the chain before it starts. Each gated step also needs approval every time it runs.",
+        );
+    } else {
+        widgets::small_muted(ui, WHAT_IT_MEANS);
+    }
     for text in lets_run(s, p, steps, ticked) {
         widgets::caution(ui, &text);
     }

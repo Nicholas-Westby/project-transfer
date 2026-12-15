@@ -72,7 +72,10 @@ in the preview. The initiating computer's rules apply to both sides.
 - **Remote runs** lets selected paired computers run a command or a chain on
   its host. A chain runs its commands for them even if you haven't shared
   those by themselves, and the app names the ones it adds. Review scripts and
-  grant access only to computers you trust.
+  grant access only to computers you trust. Tick **Require approval for
+  every remote run** to review the request on the host. **Approve once**
+  covers just that run. Each gated command in a remote chain asks separately,
+  including retries. A denial, timeout or disconnection cancels the request.
 - **Built-in commands** grant **Pull files** or **Push files** for one project.
   A push can replace or delete files in the host's configured folders.
 - The **Control API** lets local programs run offered commands, compare and

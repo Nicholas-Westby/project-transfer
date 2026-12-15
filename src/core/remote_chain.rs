@@ -54,6 +54,7 @@ impl Core {
             id,
             steps,
             asker: Some(Asking {
+                name: asker.clone(),
                 id: who.id,
                 out,
                 _files: files,

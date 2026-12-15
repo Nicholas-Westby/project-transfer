@@ -436,6 +436,7 @@
 15b-peer-shares-nothing
 15m
 16's
+16-approval
 16-bit
 16-command-editor
 16-command-input
@@ -1057,7 +1058,9 @@ apply
 applying
 appropriate
 approval
+approvals
 approve
+approved
 approves
 apps
 april
@@ -2087,6 +2090,7 @@ delta
 deminiaturize
 demo
 den
+denial
 denied
 denim
 denim's
@@ -2096,6 +2100,7 @@ densities
 density
 density's
 deny
+denying
 dep
 depend
 dependencies
@@ -2223,6 +2228,7 @@ disclaimer
 disclosure
 disconnect
 disconnected
+disconnection
 discovered
 discovery
 discriminant
@@ -2553,6 +2559,7 @@ execute
 execution
 executor
 exercise
+exhaustive
 exist
 existed
 existing
@@ -2970,6 +2977,7 @@ garden-planner-web-application-frontend-next
 gardens
 garlic
 gate
+gated
 gateway
 gather
 gathered
@@ -3460,9 +3468,11 @@ into
 intrinsic
 intro
 invalid
+invalidate
 invalidates
 invisible
 invites
+invocation
 invoke
 invoked
 involved
@@ -4321,6 +4331,7 @@ one's
 one-letter
 one-line
 one-time
+one-use
 ones
 oneshot
 online
@@ -5154,6 +5165,7 @@ request
 request's
 requested
 requester
+requesting
 requests
 require
 required
@@ -5994,6 +6006,7 @@ super
 superpowers
 superscript
 supplies
+supply
 support
 supported
 supports
@@ -6522,6 +6535,7 @@ unshared
 unshown
 unsigned
 unsized
+unsolicited
 unspecified
 unstable
 unstaged

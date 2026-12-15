@@ -37,6 +37,7 @@ pub(super) fn remote_box(
     s: &UiState,
     project: crate::model::ProjectId,
     ticked: &mut Vec<InstanceId>,
+    gated: &mut bool,
     keep: Option<&mut bool>,
     blocked: Blocked,
 ) {
@@ -56,7 +57,12 @@ pub(super) fn remote_box(
         widgets::small_muted(ui, "Pair a computer to let it run this command here.");
     } else {
         ticks(ui, s, ticked, blocked == Blocked::No);
+        approval(ui, ticked, gated);
         match blocked {
+            Blocked::No if *gated => widgets::small_muted(
+                ui,
+                "Ticked computers can see this script and supply inputs. You approve each run, including each attempt in a remote chain, before they receive output. Transfers remove other copies of the command.",
+            ),
             Blocked::Sharing => widgets::small_muted(ui, NOT_SHARED),
             _ => widgets::small_muted(ui, WHAT_IT_MEANS),
         };
@@ -69,6 +75,12 @@ pub(super) fn remote_box(
         Some(keep) if !ticked.is_empty() => *keep = true,
         Some(keep) => keep_box(ui, keep, blocked == Blocked::No),
         None => {}
+    }
+}
+
+pub(super) fn approval(ui: &mut Ui, ticked: &[InstanceId], gated: &mut bool) {
+    if !ticked.is_empty() {
+        tick_mark::checkbox(ui, gated, "Require approval for every remote run");
     }
 }
 
@@ -261,6 +273,18 @@ pub(super) fn kept_badge(ui: &mut Ui, s: &UiState, p: &Project, c: &Command) {
         [one] => (format!("Runs for {one}"), "it asks"),
         _ => (format!("Runs for {} computers", names.len()), "they ask"),
     };
+    if r.gated {
+        super::tips::row_badge(
+            ui,
+            "Gated",
+            &c.label,
+            format!(
+                "You must approve each run requested by {}.",
+                name_list(&names)
+            ),
+        );
+        return;
+    }
     let what = match c.chain.is_some() {
         true => "chain",
         false => "command",

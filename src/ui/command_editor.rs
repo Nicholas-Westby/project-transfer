@@ -24,6 +24,7 @@ pub struct Draft {
     pub share: bool,
     /// The paired computers ticked to run it here.
     pub remote: Vec<InstanceId>,
+    pub gated: bool,
     /// Whether one that stays on this computer goes on staying once no
     /// computer is ticked.
     pub keep: bool,
@@ -37,6 +38,7 @@ impl Draft {
             text: c.text(),
             share: false,
             remote: kept_for(c).unwrap_or_default(),
+            gated: crate::remote_commands::gated(c),
             keep: true,
         }
     }
@@ -51,10 +53,10 @@ fn kept_for(c: &Command) -> Option<Vec<InstanceId>> {
 impl App {
     pub(super) fn edit_command_sheet(&mut self, ui: &mut Ui, s: &UiState, mut d: Draft) {
         // Deleted meanwhile, here or by a transfer: nothing is left to edit.
-        let Some((linked, kept)) = s
+        let Some((linked, kept, gated)) = s
             .project(d.project)
             .and_then(|p| p.commands.iter().find(|c| c.id == d.id && !c.deleted))
-            .map(|c| (c.linked_to, kept_for(c)))
+            .map(|c| (c.linked_to, kept_for(c), crate::remote_commands::gated(c)))
         else {
             self.view.sheet = Sheet::None;
             return;
@@ -76,7 +78,7 @@ impl App {
                     (None, false) => Blocked::No,
                 };
                 let keep = kept.as_ref().map(|_| &mut d.keep);
-                remote_box(ui, s, d.project, &mut d.remote, keep, blocked);
+                remote_box(ui, s, d.project, &mut d.remote, &mut d.gated, keep, blocked);
                 let reaches = match linked {
                     Some(shared) => {
                         edit_reaches(s, |_, c| !c.deleted && c.linked_to == Some(shared))
@@ -97,11 +99,17 @@ impl App {
         match (r.dismissed, r.inner) {
             (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
             (_, Some(true)) => {
-                self.act(Action::EditCommand(d.project, d.id, d.text.tidied()));
-                // After the edit, so the computers run the text just saved.
                 let was = kept.as_deref().unwrap_or_default();
-                if linked.is_none() && !same(&d.remote, was) {
-                    self.act(Action::AllowRemoteRuns(d.project, d.id, d.remote.clone()));
+                if linked.is_none() && (!same(&d.remote, was) || d.gated != gated) {
+                    self.act(Action::EditRemote(
+                        d.project,
+                        d.id,
+                        d.text.tidied(),
+                        d.remote.clone(),
+                        d.gated,
+                    ));
+                } else {
+                    self.act(Action::EditCommand(d.project, d.id, d.text.tidied()));
                 }
                 if kept.is_some() && d.remote.is_empty() && !d.keep {
                     self.act(Action::LetCommandTravel(d.project, d.id));

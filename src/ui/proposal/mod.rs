@@ -12,7 +12,7 @@ mod rows;
 mod seen;
 pub mod settings;
 mod sheet;
-mod text;
+pub(super) mod text;
 mod words;
 
 pub use seen::Seen;

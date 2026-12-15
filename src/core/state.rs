@@ -42,6 +42,8 @@ pub struct UiState {
     pub by_program: Option<TransferRequest>,
     /// The selected peer's projects, as of its last status answer.
     pub remote_projects: HashMap<ProjectId, RemoteProject>,
+    pub approvals: Vec<Arc<super::Approval>>,
+    pub(super) decisions: HashMap<uuid::Uuid, tokio::sync::watch::Sender<bool>>,
     pub command_runs: HashMap<CommandId, CommandRun>,
     /// The commands each paired computer runs for this one, as it last
     /// said. The selected computer's are kept fresh; the others' are from
@@ -104,6 +106,8 @@ impl UiState {
             transfer: TransferState::Idle,
             by_program: None,
             remote_projects: HashMap::new(),
+            approvals: Vec::new(),
+            decisions: HashMap::new(),
             command_runs: HashMap::new(),
             remote_commands: HashMap::new(),
             remote_runs: HashMap::new(),

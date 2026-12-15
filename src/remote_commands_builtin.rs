@@ -54,6 +54,7 @@ fn file_command(computers: &[InstanceId], now_ms: i64, kind: &str, label: &str) 
         remote: None,
     };
     c.remote = Some(RemoteRuns {
+        gated: false,
         computers: ticked,
         allowed_hash: command_hash(&c),
         builtin: Some(kind.into()),

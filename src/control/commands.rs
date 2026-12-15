@@ -74,6 +74,9 @@ pub fn listed(o: &Offered) -> Value {
         "project_id": c.project,
         "runs_on": c.os.name(),
     });
+    if c.gated {
+        entry["gated"] = json!(true);
+    }
     // There only for a chain, which has no text of its own.
     if let Some(outline) = &c.chain {
         entry["chain"] = chains::steps_listed(&outline.chain);

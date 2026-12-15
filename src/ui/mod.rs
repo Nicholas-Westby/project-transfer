@@ -5,6 +5,7 @@
 mod activity;
 pub mod add_command;
 mod appearance;
+mod approval;
 mod arrows;
 mod batch_panel;
 pub mod batch_preview;
@@ -245,6 +246,7 @@ impl App {
         self.confirmations(ui, &s);
         self.pairing(ui, &s);
         self.proposals(ui, &s);
+        self.approvals(ui, &s);
         sheets::end(ui.ctx());
         // Once everything is laid out: where the keyboard is is known.
         self.view.boards.paint(ui.ctx(), self.view.selected);

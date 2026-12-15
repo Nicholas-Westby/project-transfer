@@ -26,6 +26,8 @@ Only commands that the other computer's user set up for this computer can run. Y
 
 `GET /v1/commands`
 
+An entry with `gated` set to `true` needs approval on the host for each run. Gated steps in a chain also ask on each attempt. A decision can take up to two minutes and counts toward `timeout_seconds`. Closing the connection withdraws a pending request.
+
     printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/commands"
 
 The answer looks like this. Its values are examples: the commands, computers and projects you get are the ones set up for this computer.

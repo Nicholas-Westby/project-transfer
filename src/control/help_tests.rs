@@ -168,6 +168,7 @@ pub(super) fn offer(label: &str, line: &str, builtin: Option<&str>) -> Offered {
         computer: uuid::Uuid::nil(),
         computer_name: "Desktop Swift Heron".into(),
         command: RemoteCommand {
+            gated: false,
             project: uuid::Uuid::nil(),
             project_name: "garden-planner".into(),
             id: uuid::Uuid::nil(),

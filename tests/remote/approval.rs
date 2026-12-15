@@ -1,0 +1,76 @@
+use crate::chain_support::{chain, step};
+use crate::core_support::wait;
+use crate::remote_support::*;
+use project_transfer::command_text::CommandText;
+use project_transfer::core::{Action, RunStatus};
+use project_transfer::model::{CommandId, ProjectId};
+use uuid::Uuid;
+
+fn gated(pair: &Pair, p: ProjectId) -> CommandId {
+    let id = pair.offered(p, "Build", "echo built");
+    pair.host.act(Action::EditRemote(
+        p,
+        id,
+        CommandText::new("Build", "echo built"),
+        vec![pair.sandbox_id],
+        true,
+    ));
+    pair.host.settle();
+    id
+}
+
+fn pending(pair: &Pair, previous: Option<Uuid>) -> Uuid {
+    wait(&pair.host, "a fresh decision", |s| {
+        s.approvals.first().is_some_and(|a| Some(a.id) != previous)
+    });
+    pair.host.state().approvals[0].id
+}
+
+#[test]
+fn approval_is_once_per_run_and_edits_invalidate_the_prompt() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired(dh.path(), ds.path());
+    let p = project(&pair.host, dh.path(), "garden");
+    let id = gated(&pair, p);
+    pair.run(p, id, &[]);
+    let first = pending(&pair, None);
+    assert!(!pair.host.state().command_runs.contains_key(&id));
+    pair.host.act(Action::AnswerRun(first, true));
+    assert_eq!(pair.finished(id).status, RunStatus::Exited(Some(0)));
+    pair.run(p, id, &[]);
+    let second = pending(&pair, Some(first));
+    pair.host.act(Action::AnswerRun(first, true));
+    pair.host.act(Action::AnswerRun(second, false));
+    assert!(matches!(pair.finished(id).status, RunStatus::Failed(_)));
+    pair.run(p, id, &[]);
+    let third = pending(&pair, Some(second));
+    pair.host.act(Action::EditCommand(
+        p,
+        id,
+        CommandText::new("Build", "echo changed"),
+    ));
+    pair.host.act(Action::AnswerRun(third, true));
+    assert!(matches!(pair.finished(id).status, RunStatus::Failed(_)));
+    assert!(pair.host.state().approvals.is_empty());
+}
+
+#[test]
+fn each_remote_chain_step_needs_its_own_approval_and_stop_withdraws_it() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired(dh.path(), ds.path());
+    let p = project(&pair.host, dh.path(), "garden");
+    let id = gated(&pair, p);
+    let release = pair.offered_chain(p, "Release", chain([step(id), step(id)]));
+    pair.run(p, release, &[]);
+    let first = pending(&pair, None);
+    assert_eq!(
+        pair.host.state().approvals[0].step_of.as_deref(),
+        Some("Release")
+    );
+    pair.host.act(Action::AnswerRun(first, true));
+    let second = pending(&pair, Some(first));
+    pair.sandbox.act(Action::StopRemote(pair.host_id, release));
+    wait(&pair.host, "withdrawal", |s| s.approvals.is_empty());
+    pair.host.act(Action::AnswerRun(second, true));
+    assert_ne!(pair.finished(release).status, RunStatus::Exited(Some(0)));
+}

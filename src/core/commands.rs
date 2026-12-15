@@ -36,6 +36,7 @@ impl Core {
         id: ProjectId,
         text: CommandText,
         computers: Vec<InstanceId>,
+        gated: bool,
     ) -> anyhow::Result<()> {
         let paired = self.paired_among(&computers).await;
         self.edit_commands(|all, _| {
@@ -44,10 +45,14 @@ impl Core {
             let mut c = new_command(&text, Os::current(), now_ms(), None);
             let (ids, names): (Vec<InstanceId>, Vec<String>) = paired.into_iter().unzip();
             remote_commands::allow(&mut c, &ids, now_ms());
+            if let Some(r) = &mut c.remote {
+                r.gated = gated;
+            }
             p.commands.push(c);
             let added = format!("Added command `{}` to `{}`.", text.label, p.name);
             Ok(match names.is_empty() {
                 true => added,
+                false if gated => format!("{added} Each remote run needs your approval."),
                 false => format!("{added} It {}", super::remote_allow::runs_for(&names)),
             })
         })
@@ -87,6 +92,7 @@ impl Core {
         id: ProjectId,
         cmd: CommandId,
         text: CommandText,
+        policy: Option<(Vec<InstanceId>, bool)>,
     ) -> anyhow::Result<()> {
         self.edit_commands(|all, library| {
             let p = project(all, id)?;
@@ -95,6 +101,15 @@ impl Core {
                 return Err(why);
             }
             let text = command_text(&text)?;
+            if let Some((ids, gated)) = policy {
+                if c.linked_to.is_some() {
+                    return Err("Unlink this shared command before allowing remote runs.".into());
+                }
+                remote_commands::allow(c, &ids, now_ms());
+                if let Some(r) = &mut c.remote {
+                    r.gated = gated;
+                }
+            }
             let Some(shared) = c.linked_to else {
                 let said = format!("Saved command `{}`.", text.label);
                 let now = chain::text_hash(&text.line, &text.types);

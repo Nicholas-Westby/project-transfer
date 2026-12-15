@@ -48,6 +48,31 @@ impl Steps<'_> {
                 Err(why) => return failed(format!("{why:#}")),
             },
         };
+        if let Some(who) = &self.run.asker
+            && remote_commands::gated(c)
+        {
+            // Inside the repeat loop: each attempt needs its own decision.
+            let p = &self.run.project;
+            self.still(&self.core.shared.projects.read().await)?;
+            let mut request = super::Approval::new(who.id, &who.name, p, c);
+            request.step_of = p
+                .commands
+                .iter()
+                .find(|t| t.id == self.run.id)
+                .map(|t| t.label.clone());
+            request.inputs = args.values.clone();
+            request.files = args
+                .files
+                .iter()
+                .flat_map(|(_, files)| files.iter())
+                .filter_map(|f| f.file_name())
+                .map(|n| n.to_string_lossy().into_owned())
+                .collect();
+            tokio::select! {
+                () = self.stop.cancelled() => return Err(Halt::Stopped),
+                choice = self.core.approve(request.into()) => choice.map_err(|r| anyhow!(r.theirs))?,
+            }
+        }
         let Some(starting) = self.turn(c).await? else {
             return failed(format!("`{label}` is running already."));
         };
@@ -156,7 +181,9 @@ impl Steps<'_> {
             .context("The project was removed, so the rest of the chain did not run.")?;
         let unchanged = |c: &Command| {
             member(p, c.id).is_some_and(|now| {
-                now.label == c.label
+                (self.run.asker.is_none()
+                    || remote_commands::gated(now) == remote_commands::gated(c))
+                    && now.label == c.label
                     && now.line == c.line
                     && now.description == c.description
                     && now.input_types == c.input_types
@@ -165,7 +192,11 @@ impl Steps<'_> {
         };
         let theirs = |asker: &Asking| {
             let chain = p.commands.iter().find(|c| c.id == *id);
-            chain.is_some_and(|chain| remote_commands::allowed(p, chain, asker.id))
+            let saved = project.commands.iter().find(|c| c.id == *id);
+            chain.zip(saved).is_some_and(|(chain, saved)| {
+                remote_commands::allowed(p, chain, asker.id)
+                    && remote_commands::gated(chain) == remote_commands::gated(saved)
+            })
         };
         let same = steps(p, *id) == steps(project, *id)
             && p.primary == project.primary

@@ -64,6 +64,7 @@ fn garden() -> Vec<ProjectSummary> {
 
 fn token() -> Vec<RemoteCommand> {
     vec![RemoteCommand {
+        gated: false,
         project: GARDEN,
         project_name: "garden-planner".into(),
         id: TOKEN,

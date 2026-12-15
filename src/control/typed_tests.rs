@@ -30,6 +30,7 @@ fn report() -> Offered {
         computer: Uuid::from_u128(1),
         computer_name: "Host".into(),
         command: RemoteCommand {
+            gated: false,
             project: Uuid::from_u128(10),
             project_name: "garden".into(),
             id: Uuid::from_u128(100),

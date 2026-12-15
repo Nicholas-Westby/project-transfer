@@ -33,6 +33,7 @@ fn offered(chain: crate::chain::Chain<Shown>) -> RemoteCommand {
         chain,
     };
     RemoteCommand {
+        gated: false,
         project: Uuid::from_u128(10),
         project_name: "garden".into(),
         id: Uuid::from_u128(100),

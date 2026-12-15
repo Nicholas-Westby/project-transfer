@@ -72,6 +72,8 @@ pub struct RemoteFolder {
 /// computer's user changes it.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct RemoteCommand {
+    #[serde(default)]
+    pub gated: bool,
     pub project: ProjectId,
     pub project_name: String,
     pub id: CommandId,

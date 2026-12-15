@@ -68,6 +68,7 @@ AlreadyExists
 AlwaysResolvesClientRawPublicKeys
 AlwaysResolvesServerRawPublicKeys
 AnswerPair
+AnswerRun
 AnyCert
 AnyClass
 AnyFailed
@@ -229,6 +230,7 @@ dwNumEntries
 ECPrivateKey
 EditChain
 EditCommand
+EditRemote
 EditSharedCommand
 EnclosingMark
 endActivity

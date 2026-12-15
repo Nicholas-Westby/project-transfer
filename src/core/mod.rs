@@ -4,6 +4,8 @@
 //! never waits for it.
 
 mod actions;
+mod approval;
+pub use approval::Approval;
 mod batch;
 mod batch_run;
 mod batch_state;

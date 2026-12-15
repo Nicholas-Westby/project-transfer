@@ -13,6 +13,7 @@ fn offered(computer: (u128, &str), project: (u128, &str), cmd: (u128, &str, &str
         computer: id(computer.0),
         computer_name: computer.1.into(),
         command: RemoteCommand {
+            gated: false,
             project: id(project.0),
             project_name: project.1.into(),
             id: id(cmd.0),

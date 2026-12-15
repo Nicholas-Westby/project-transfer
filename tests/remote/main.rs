@@ -14,6 +14,7 @@ mod remote_support;
 #[path = "../support/mod.rs"]
 mod support;
 
+mod approval;
 mod chains;
 mod chains_held;
 mod commands;

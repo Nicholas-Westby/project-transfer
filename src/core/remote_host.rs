@@ -6,13 +6,14 @@
 
 use super::remote_checks::{Allowed, Asker};
 use super::state::{CommandRun, RunStatus};
-use super::{Core, runs};
+use super::{Approval, Core, runs};
 use crate::command_inputs;
 use crate::commands::{self, CommandOutput};
 use crate::net::{Refusal, RemoteRun, RemoteRunRequest};
 use crate::protocol::RunOf;
 use crate::run_files::RunFolder;
 use crate::units;
+use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 use tracing::info;
 
@@ -38,9 +39,9 @@ impl Core {
                 name: &peer_name,
             };
             let started = tokio::select! {
-                s = core.start_for(&who, &run, files) => s,
-                // It hung up while the command waited its turn.
+                biased;
                 _ = reply.closed() => return,
+                s = core.start_for(&who, &run, files) => s,
             };
             if let Err(refusal) = &started {
                 let ours = &refusal.ours;
@@ -58,6 +59,7 @@ impl Core {
         run: &RunOf,
         mut files: Option<RunFolder>,
     ) -> Result<RemoteRun, Refusal> {
+        let mut approved: Option<Arc<Approval>> = None;
         loop {
             // Listening before looking, so a run that ends in between
             // isn't missed.
@@ -68,9 +70,32 @@ impl Core {
                 let _starting = self.runs.starting.lock().await;
                 // Read again each turn: its user may have changed it since.
                 let allowed = self.allowed(who, run).await?;
+                if let Some(shown) = &approved
+                    && !shown.unchanged(&allowed.project, &allowed.command)
+                {
+                    return Err(super::approval::changed());
+                }
                 self.folder_for(&allowed, &run.inputs, &mut files)?;
                 let env = allowed.values(&run.inputs, files.as_ref())?;
                 if !self.runs.running(run.command) {
+                    if crate::remote_commands::gated(&allowed.command) && approved.is_none() {
+                        let mut request =
+                            Approval::new(who.id, who.name, &allowed.project, &allowed.command);
+                        request.inputs = run.inputs.clone();
+                        if let Some(f) = &files {
+                            request.files = f
+                                .files()
+                                .iter()
+                                .map(|file| format!("{} ({} bytes)", file.name, file.size))
+                                .collect();
+                        }
+                        // Do not hold the global start lock while someone reads.
+                        drop(_starting);
+                        let request = Arc::new(request);
+                        self.approve(request.clone()).await?;
+                        approved = Some(request);
+                        continue;
+                    }
                     return match env {
                         Some(env) => self.start(who, allowed, env, files),
                         None => Ok(self.start_chain(who, allowed, &run.inputs, files)),

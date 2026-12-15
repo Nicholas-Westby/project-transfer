@@ -46,6 +46,7 @@ fn the_computer_is_named_or_the_only_one() {
 
 fn offered(n: u128, label: &str, project: u128, builtin: Option<&str>) -> RemoteCommand {
     RemoteCommand {
+        gated: false,
         project: Uuid::from_u128(project),
         project_name: "garden-planner".into(),
         id: Uuid::from_u128(n),

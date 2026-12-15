@@ -108,6 +108,14 @@ impl App {
                             ),
                         );
                     }
+                    if c.gated {
+                        super::tips::row_badge(
+                            ui,
+                            "Gated",
+                            &row,
+                            "Someone on that computer must approve each run.",
+                        );
+                    }
                     // In full on hover: there is no editor to read it in.
                     match &c.chain {
                         Some(outline) => {

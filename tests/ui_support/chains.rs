@@ -131,6 +131,7 @@ fn offered_as(p: &Project, c: &Command) -> RemoteCommand {
         })
         .unwrap();
     RemoteCommand {
+        gated: false,
         project: p.id,
         project_name: p.name.clone(),
         id: c.id,

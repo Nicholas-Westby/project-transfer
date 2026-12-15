@@ -8,6 +8,14 @@ use super::{rows, sheets};
 use egui::{Frame, Id, Label, Margin, Modal, RichText, ScrollArea, Ui};
 use std::hash::Hash;
 
+/// Start the safety delay for unsolicited requests only while visible.
+pub(super) fn in_front(ui: &Ui) -> bool {
+    ui.input(|i| {
+        let v = i.viewport();
+        i.focused && v.minimized != Some(true) && v.occluded != Some(true)
+    })
+}
+
 pub const CONFIRM_WIDTH: f32 = 440.0;
 /// A sheet's margin on every side.
 const MARGIN: i8 = 24;

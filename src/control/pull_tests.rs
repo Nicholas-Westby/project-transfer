@@ -11,6 +11,7 @@ pub(in crate::control) fn pull_files() -> Offered {
         computer: uuid::Uuid::from_u128(7),
         computer_name: "Host".into(),
         command: RemoteCommand {
+            gated: false,
             id: uuid::Uuid::from_u128(1),
             label: "Pull files".into(),
             line: String::new(),
