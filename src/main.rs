@@ -33,6 +33,10 @@ fn main() -> anyhow::Result<()> {
     let only = match claim {
         Claim::Only(guard) => guard,
         Claim::Taken => {
+            anyhow::ensure!(
+                !project_transfer::cli::configuration(&args),
+                "Close Project Transfer before running backup or restore, or use Settings in the window."
+            );
             tracing::info!(
                 "Project Transfer is already open with the data folder {home}, so that copy was \
                  asked to show its window"
@@ -40,6 +44,10 @@ fn main() -> anyhow::Result<()> {
             return Ok(());
         }
     };
+    if project_transfer::cli::configuration(&args) {
+        println!("{}", project_transfer::cli::run(&store, &args)?);
+        return Ok(());
+    }
     // Kept here, not in the window's closure, so it lasts as long as the app.
     let only = &only;
     // After the claim, so a second click on the launcher brings up no

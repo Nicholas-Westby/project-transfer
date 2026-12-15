@@ -56,6 +56,31 @@ fn with_shared_commands() -> Arc<FakeBackend> {
 }
 
 pub fn all(dir: &Path) {
+    use project_transfer::backup::Operation::{Backup, Restore};
+    let local = FakeBackend::seeded();
+    local.update(|s| {
+        for op in [Backup, Restore] {
+            s.projects[0]
+                .commands
+                .insert(0, project_transfer::remote_commands::configuration(op, 0));
+        }
+    });
+    shot(dir, "16-configuration", local.clone(), |_| {});
+    for (name, button) in [
+        ("16-backup", "Run Backup"),
+        ("16-restore", "Run Restore"),
+        ("16-edit-backup", "Edit Backup"),
+    ] {
+        shot(dir, name, local.clone(), |h| {
+            h.get_by_label(button).click_accesskit()
+        });
+    }
+    shot(dir, "16-add-backup", FakeBackend::seeded(), |h| {
+        for label in ["Add command", "Built-in commands", "Backup"] {
+            h.get_by_label(label).click_accesskit();
+            h.run_ok();
+        }
+    });
     let approval = FakeBackend::seeded();
     approval.update(|s| {
         let p = &s.projects[0];

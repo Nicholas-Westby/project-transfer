@@ -23,6 +23,7 @@ impl AppCore {
         ctx: Option<egui::Context>,
         opts: StartOptions,
     ) -> anyhow::Result<AppCore> {
+        let restored = crate::backup::finish(&store)?;
         let mut settings = store.load_or_create_instance()?;
         let identity = Identity::load_or_create(&store.identity_dir())?;
         let peers = store.load_peers()?;
@@ -161,6 +162,12 @@ impl AppCore {
         let control = core.clone();
         runtime.spawn(async move { control.apply_control().await });
 
+        if let Some(old) = restored {
+            ui.info(format!(
+                "Restored all projects and commands. Previous configuration saved in {}.",
+                old.display()
+            ));
+        }
         if moved && old_port != 0 {
             ui.warn(format!(
                 "Port {old_port} was in use, so this computer now listens on port {port}. \

@@ -88,6 +88,35 @@ in the preview. The initiating computer's rules apply to both sides.
   labels or silence under **Settings → Notifications** on the receiving
   computer. Open **Help** or see the [API reference](src/control/help.md).
 
+## Back up and restore configuration
+
+Open **Settings → Backup and restore** or add **Backup** and **Restore**
+from **Add command → Built-in commands**. These local shortcuts work on
+**all projects**. Give them descriptions, then choose a file each time.
+The JSON file includes folder locations, project descriptions, scripts,
+chains, groups, the shared command library and, by default, global settings.
+Keep it private. Anyone with the file can read the commands.
+
+Choose a new file outside the app's data folder. To restore, pick a trusted
+backup and confirm replacement. The window closes. Reopen it to apply the
+configuration before networking starts. The app keeps the previous
+configuration as `before-restore-<id>.json` in its data folder. Restoring
+keeps this computer's identity and pairings. A command's remote permissions
+return only for computers still paired with matching keys. Review the paths
+when moving between operating systems. Project files, transfer history,
+logs, pending requests and private keys stay out of the backup.
+
+With the window closed, run either command from a terminal. Add
+`--skip-settings` to either one to leave global settings out. Command
+groups are always included.
+
+```text
+project-transfer backup "my projects.json"
+project-transfer restore "my projects.json" --confirm
+```
+
+## Network and compatibility
+
 Project traffic stays on private networks, over TLS 1.3 with post-quantum
 keys: X25519MLKEM768 to encrypt, and ML-DSA-65 together with P-384 to prove
 who is who. Versions before 0.1.187 can't connect to 0.1.187 or later. Update

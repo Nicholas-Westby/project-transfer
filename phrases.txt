@@ -178,6 +178,7 @@ ComObject
 CompareBody
 CompositeAlgorithmSignatures2025
 ComputerMut
+ConfigurationCommand
 ConfigureFiles
 ConfirmPairCode
 ControlApi
@@ -232,6 +233,7 @@ dwNumEntries
 ECPrivateKey
 EditChain
 EditCommand
+EditConfiguration
 EditRemote
 EditSharedCommand
 EnclosingMark
@@ -432,6 +434,7 @@ MultilineTextInput
 MutexGuard
 nA
 NamedGroup
+NamedTempFile
 NameProblem
 NativeOptions
 NativePicker

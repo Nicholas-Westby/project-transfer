@@ -15,6 +15,14 @@ use std::path::PathBuf;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
+    Backup(PathBuf, bool),
+    Restore(PathBuf, bool),
+    ConfigurationCommand(
+        ProjectId,
+        Option<CommandId>,
+        crate::backup::Operation,
+        String,
+    ),
     Rename(String),
     SetProjectsFolder(PathBuf),
     SetTheme(ThemeChoice),

@@ -8,6 +8,7 @@ use super::command_editor::{command_fields, linked_note, not_shared, share_box};
 use super::remote_box::{Blocked, remote_box};
 use super::shared_list::{live_shared, pick_shared};
 use super::{App, Confirm, Sheet, dialogs, pull_files, widgets};
+use crate::backup::Operation;
 use crate::command_text::CommandText;
 use crate::core::{Action, UiState};
 use crate::model::{Command, InstanceId, Project, ProjectId, SharedCommandId};
@@ -28,6 +29,9 @@ pub struct Draft {
     pub from_shared: bool,
     /// Showing the built-in commands instead of either.
     pub built_in: bool,
+    pub configuration: Option<Operation>,
+    pub backup_description: String,
+    pub restore_description: String,
     /// The paired computers ticked to pull the project's files.
     pub pulls: crate::core::FileGrant,
     pub push: bool,
@@ -57,6 +61,9 @@ impl Draft {
             gated: false,
             from_shared: false,
             built_in: false,
+            configuration: None,
+            backup_description: String::new(),
+            restore_description: String::new(),
             pulls: Default::default(),
             pushes: Default::default(),
             push: false,
@@ -170,6 +177,18 @@ fn adding(d: &Draft) -> Option<Action> {
         return Some(d.chain.save());
     }
     if d.built_in {
+        if let Some(op) = d.configuration {
+            let text = match op {
+                Operation::Backup => &d.backup_description,
+                Operation::Restore => &d.restore_description,
+            };
+            return Some(Action::ConfigurationCommand(
+                d.project,
+                None,
+                op,
+                text.clone(),
+            ));
+        }
         if d.push {
             return Some(Action::ConfigureFiles(d.project, true, d.pushes.clone()));
         }
@@ -208,13 +227,44 @@ fn new_command(ui: &mut Ui, s: &UiState, d: &mut Draft) -> Option<Asked> {
 /// permission to a computer selected for a pull.
 fn built_in(ui: &mut Ui, s: &UiState, p: &Project, d: &mut Draft) -> Option<Asked> {
     super::arrows::row(ui, |ui| {
-        if super::marks::choice(ui, !d.push, PULL_FILES_LABEL).clicked() {
-            d.push = false;
+        for (push, label) in [(false, PULL_FILES_LABEL), (true, PUSH_FILES_LABEL)] {
+            if super::marks::choice(ui, d.configuration.is_none() && d.push == push, label)
+                .clicked()
+            {
+                d.push = push;
+                d.configuration = None;
+            }
         }
-        if super::marks::choice(ui, d.push, PUSH_FILES_LABEL).clicked() {
-            d.push = true;
+        for op in [Operation::Backup, Operation::Restore] {
+            if super::marks::choice(ui, d.configuration == Some(op), op.label()).clicked() {
+                d.configuration = Some(op);
+            }
         }
     });
+    if let Some(op) = d.configuration {
+        let has = p
+            .commands
+            .iter()
+            .any(|c| !c.deleted && Operation::of(c) == Some(op));
+        dialogs::sheet_body(ui, |ui| {
+            if has {
+                widgets::muted(
+                    ui,
+                    format!(
+                        "This project already has {}. Choose Edit on its row.",
+                        op.label()
+                    ),
+                );
+            } else {
+                let text = match op {
+                    Operation::Backup => &mut d.backup_description,
+                    Operation::Restore => &mut d.restore_description,
+                };
+                super::configuration::description(ui, op, text);
+            }
+        });
+        return dialogs::button_row(ui, &format!("Add {}", op.label()), false, !has).map(added);
+    }
     let (label, ticked) = if d.push {
         (PUSH_FILES_LABEL, &mut d.pushes)
     } else {

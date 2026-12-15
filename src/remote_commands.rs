@@ -22,9 +22,9 @@ use crate::shared_commands::stamp_after;
 mod built_in;
 use crate::model::FolderId;
 pub use built_in::{
-    PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL, builtin, file_description,
-    may_pull, may_push, pull_files, pull_offers, pulled_by_others, push_files, push_offers,
-    pushed_by_others,
+    PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL, builtin, configuration,
+    file_description, may_pull, may_push, pull_files, pull_offers, pulled_by_others, push_files,
+    push_offers, pushed_by_others,
 };
 
 /// The longest value taken for one input. Values become environment
@@ -64,7 +64,7 @@ pub fn placed_by_user(p: &Project, folder: FolderId) -> Option<&'static str> {
 
 /// Whether `computer` may run `c`, a command of `p`, here.
 pub fn allowed(p: &Project, c: &Command, computer: InstanceId) -> bool {
-    ticked(c, computer) && !paused(p, c)
+    crate::backup::Operation::of(c).is_none() && ticked(c, computer) && !paused(p, c)
 }
 
 /// Whether this computer's user lets `computer` run `c`, be it paused
@@ -148,6 +148,9 @@ pub fn edited_here(c: &mut Command) {
 /// sends it out again. Starting to keep it is stamped as an edit: its
 /// deletion has to win over the copies other computers hold.
 pub fn allow(c: &mut Command, computers: &[InstanceId], now_ms: i64) {
+    if crate::backup::Operation::of(c).is_some() {
+        return;
+    }
     let mut ticked: Vec<InstanceId> = Vec::new();
     for id in computers {
         if !ticked.contains(id) {

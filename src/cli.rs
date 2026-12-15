@@ -16,6 +16,38 @@ pub fn answer(args: &[String], data_home: Option<&Path>) -> Option<String> {
     }
 }
 
+pub fn configuration(args: &[String]) -> bool {
+    matches!(args.first().map(String::as_str), Some("backup" | "restore"))
+}
+
+pub fn run(store: &crate::store::Store, args: &[String]) -> anyhow::Result<String> {
+    use crate::backup::Operation;
+    let operation = match args.first().map(String::as_str) {
+        Some("backup") => Operation::Backup,
+        Some("restore") => Operation::Restore,
+        _ => anyhow::bail!("Choose backup or restore."),
+    };
+    let mut settings = true;
+    let mut confirm = false;
+    let mut path = None;
+    for arg in &args[1..] {
+        match arg.as_str() {
+            "--skip-settings" => settings = false,
+            "--confirm" if operation == Operation::Restore => confirm = true,
+            arg if !arg.starts_with('-') && path.is_none() => path = Some(Path::new(arg)),
+            _ => anyhow::bail!("Unexpected argument {arg}. See project-transfer --help."),
+        }
+    }
+    let path = path.ok_or_else(|| {
+        anyhow::anyhow!("Supply a backup file path. See project-transfer --help.")
+    })?;
+    anyhow::ensure!(
+        operation == Operation::Backup || confirm,
+        "Restore replaces all project configuration and commands. Add --confirm to proceed."
+    );
+    crate::backup::offline(store, operation, path, settings)
+}
+
 fn help(data_home: Option<&Path>) -> String {
     let home = data_home.map_or("unknown".to_string(), |h| h.display().to_string());
     format!(
@@ -23,6 +55,13 @@ fn help(data_home: Option<&Path>) -> String {
 Mirrors project folders between computers on the local network.
 
 Usage: project-transfer [--help | --version]
+       project-transfer backup FILE [--skip-settings]
+       project-transfer restore FILE --confirm [--skip-settings]
+
+Close the app first. Backup saves all project configuration, commands and
+global settings in a new JSON file. Restore replaces the configuration
+from a trusted backup. Use --skip-settings to leave out global settings.
+Project files, identity and pairings stay on this computer.
 
 With no options it opens the window. Only one copy runs per data folder;
 opening it again brings that copy's window forward.

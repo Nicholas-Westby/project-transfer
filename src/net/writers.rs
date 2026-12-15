@@ -62,6 +62,10 @@ pub struct Writing {
 }
 
 impl Writers {
+    pub(crate) fn busy(&self) -> bool {
+        !self.lock().by.is_empty()
+    }
+
     /// Lets `who` write into `project`, or says which transfer already does.
     pub fn claim(&self, project: ProjectId, who: Writer) -> Result<Writing, Writer> {
         let mut held = self.lock();

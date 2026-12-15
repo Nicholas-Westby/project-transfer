@@ -23,6 +23,11 @@ impl Core {
         self.edit_commands(|all, _| {
             let c = live_command(project(all, id)?, cmd)?;
             not_a_command(c)?;
+            if crate::backup::Operation::of(c).is_some() {
+                return Err(
+                    "Only you can back up and restore this computer's configuration.".into(),
+                );
+            }
             if c.linked_to.is_some() && !paired.is_empty() {
                 return Err(format!(
                     "`{}` follows a shared command, which any computer can change, so it \

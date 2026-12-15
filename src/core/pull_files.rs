@@ -119,6 +119,11 @@ pub(super) fn not_for(c: &Command, what: Not) -> Option<String> {
     }
     remote_commands::builtin(c)?;
     let label = &c.label;
+    if crate::backup::Operation::of(c).is_some() {
+        return Some(format!(
+            "{label} is a local built-in. Use its button to choose a configuration file."
+        ));
+    }
     if remote_commands::builtin(c) == Some(PUSH_FILES) {
         return Some(format!(
             "`{label}` is built in. Edit it to choose who may push, or delete it to stop accepting files."

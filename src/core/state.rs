@@ -20,6 +20,7 @@ pub const ACTIVITY_CAP: usize = 500;
 #[derive(Clone, Debug)]
 pub struct UiState {
     pub me: InstanceSettings,
+    pub restore_on_restart: bool,
     /// The port this instance listens on, for "Add by address" on another computer.
     pub port: u16,
     pub peers: Vec<PeerView>,
@@ -103,6 +104,7 @@ impl UiState {
             pair_prompt: None,
             pairing: None,
             address_error: None,
+            restore_on_restart: false,
             transfer: TransferState::Idle,
             by_program: None,
             remote_projects: HashMap::new(),

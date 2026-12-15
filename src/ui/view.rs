@@ -31,6 +31,8 @@ pub enum Sheet {
         listed: bool,
     },
     Settings(settings::Draft),
+    Configuration(super::configuration::Draft),
+    EditConfiguration(super::configuration::Edit),
     Organize(super::organize::Draft),
     AddCommand(add_command::Draft),
     EditCommand(command_editor::Draft),

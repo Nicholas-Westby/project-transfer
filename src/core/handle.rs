@@ -5,6 +5,11 @@ use super::{Action, Core};
 impl Core {
     pub(super) async fn handle(&self, a: Action) -> anyhow::Result<()> {
         match a {
+            Action::Backup(path, settings) => self.backup(&path, settings).await,
+            Action::Restore(path, settings) => self.restore(&path, settings),
+            Action::ConfigurationCommand(p, id, op, description) => {
+                self.configuration_command(p, id, op, description).await
+            }
             Action::Rename(name) => self.rename(name).await,
             Action::SetProjectsFolder(p) => self.set_projects_folder(p).await,
             Action::SetTheme(t) => self.set_theme(t).await,

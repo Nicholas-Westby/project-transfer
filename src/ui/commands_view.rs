@@ -76,6 +76,9 @@ impl App {
     }
 
     fn command_row(&mut self, ui: &mut Ui, s: &UiState, p: &Project, c: &Command) {
+        if let Some(op) = crate::backup::Operation::of(c) {
+            return self.configuration_row(ui, p, c, op);
+        }
         if crate::remote_commands::builtin(c).is_some() {
             return self.builtin_row(ui, s, p, c);
         }

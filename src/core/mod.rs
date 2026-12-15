@@ -6,6 +6,7 @@
 mod actions;
 mod approval;
 pub use approval::Approval;
+mod backup;
 mod batch;
 mod batch_run;
 mod batch_state;

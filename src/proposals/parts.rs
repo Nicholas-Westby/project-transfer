@@ -173,7 +173,13 @@ pub(super) fn free_name(
     here: &Here,
     earlier: &[Item],
 ) -> Result<(), String> {
-    for builtin in [PULL_FILES_LABEL, PUSH_FILES_LABEL] {
+    use crate::backup::Operation::{Backup, Restore};
+    for builtin in [
+        PULL_FILES_LABEL,
+        PUSH_FILES_LABEL,
+        Backup.label(),
+        Restore.label(),
+    ] {
         if alike(label, builtin) {
             return Err(format!(
                 "`{builtin}` is the name of a command the app has built in. Choose another name."

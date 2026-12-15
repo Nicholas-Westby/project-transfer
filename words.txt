@@ -57,6 +57,7 @@
 0e7
 0f32
 0o000
+0o077
 0o111
 0o444
 0o555
@@ -436,12 +437,17 @@
 15b-peer-shares-nothing
 15m
 16's
+16-add-backup
 16-approval
+16-backup
 16-bit
 16-command-editor
 16-command-input
+16-configuration
+16-edit-backup
 16-organize
 16-organized
+16-restore
 16b-command-rows-shared
 16c-add-from-shared
 16d-add-shared-linked-here
@@ -1040,6 +1046,7 @@ app-here
 app2
 appear
 appearance
+appeared
 appearing
 appears
 append
@@ -1204,6 +1211,7 @@ backdropped
 backdrops
 backend
 background
+backing
 backs
 backslash
 backslashes
@@ -1213,6 +1221,7 @@ backticked
 backticks
 backtraces
 backup
+backups
 bad
 badge
 badge's
@@ -1270,6 +1279,7 @@ bed4f5
 beds
 been
 before
+before-restore
 beforehand
 began
 begin
@@ -1759,6 +1769,7 @@ comes
 coming
 command
 command's
+command-line
 commands
 comment
 comments
@@ -1939,6 +1950,7 @@ created
 creates
 creating
 creation
+credentials
 crimson
 crisp
 crlf
@@ -2543,6 +2555,7 @@ example
 example's
 examples
 exceeded
+exceeds
 except
 exception
 excepts
@@ -2552,6 +2565,7 @@ exchanged
 exchanges
 exchanging
 excluded
+exclusive
 exe
 exec
 executable
@@ -2587,6 +2601,7 @@ explanations
 explicit
 explorer
 explorer's
+export
 exports
 exposed
 exposes
@@ -3348,6 +3363,7 @@ impl
 implemented
 implied
 important
+imports
 impostor
 improved
 in
@@ -3855,6 +3871,7 @@ m's
 mac
 mac's
 machine
+machine's
 machine-readable
 machines
 macro
@@ -4203,6 +4220,7 @@ noble
 nobody
 nobody's
 nocapture
+noclobber
 node
 node's
 nodefault
@@ -4211,6 +4229,7 @@ nodes
 noextattr
 noise
 non-loopback
+non-window
 non-zero
 nonblocking
 nonce
@@ -4295,6 +4314,7 @@ occluded
 occupied
 occupies
 occupy
+occurs
 ocs
 ocsp
 octave
@@ -4353,6 +4373,7 @@ openpty
 opens
 opensuse
 opensuse-tumbleweed
+operating
 operation
 operations
 opposed
@@ -4714,6 +4735,7 @@ popup
 popup's
 port
 port's
+portable
 portal
 porting
 portions
@@ -4795,6 +4817,7 @@ probes
 problem
 problems
 proc
+proceed
 process
 process's
 processes
@@ -5034,6 +5057,7 @@ recording
 records
 recover
 recovered
+recovers
 recovery
 rect
 rectangle
@@ -5211,6 +5235,8 @@ restart
 restarted
 restarts
 restore
+restore-pending
+restore-rollback
 restored
 restores
 restoring
@@ -5307,6 +5333,7 @@ rocky
 role
 roles
 roll
+rollback
 rolling
 rolls
 room
@@ -5605,6 +5632,7 @@ shop
 short
 short-lived
 shortcut
+shortcuts
 shorten
 shortened
 shortens
@@ -5671,6 +5699,7 @@ simply
 sin
 since
 single
+single-copy
 single-folder
 single-quoted
 singleline
@@ -5693,6 +5722,7 @@ sk
 skeleton
 sketches
 skip
+skip-settings
 skipped
 skips
 skrifa
@@ -5984,6 +6014,7 @@ substantial
 substituting
 subsystem
 subtle
+succeeded
 success
 success-chime
 success-voice
@@ -6661,6 +6692,7 @@ verify
 verifying
 version
 version's
+versioned
 versions
 vertex
 vertical
@@ -6974,6 +7006,7 @@ zzz
 é
 é-x
 ú
+ü
 über
 ünïcode
 а

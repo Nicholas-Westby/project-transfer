@@ -48,7 +48,7 @@ opt-level = 3
 
 [package]
 name = "project-transfer"
-version = "0.1.195"
+version = "0.1.196"
 edition = "2024"
 description = "Mirror project folders between computers on a LAN"
 # Where installed copies look for updates (src/update).
@@ -145,11 +145,12 @@ unicode-properties = { version = "0.1.5", default-features = false, features = [
 unicode-security = "0.1.3"
 unicode-normalization = "0.1.26"
 
+tempfile = "3"
+
 [dev-dependencies]
 egui_kittest = { version = "0.38", features = ["snapshot", "wgpu", "eframe"] }
 # What eframe's `system_fonts` asks, for a test run by hand on a computer.
 egui_system_font_provider = "0.38"
-tempfile = "3"
 # A paused clock lets tests cover long waits without waiting.
 tokio = { version = "1", features = ["test-util"] }
 

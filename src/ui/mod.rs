@@ -24,6 +24,7 @@ mod command_fields;
 mod command_output;
 mod commands_view;
 mod computers;
+pub mod configuration;
 mod confirmations;
 mod control_api;
 pub mod description;
@@ -194,6 +195,10 @@ impl App {
             return;
         }
         let s = self.backend.snapshot();
+        if s.restore_on_restart {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
         self.view.follow_output(ui);
         self.view.replies.retain(|id, _| {
             s.command_runs
@@ -275,6 +280,8 @@ impl App {
                 listed,
             } => self.pair_setup_sheet(ui, s, target, requested, offered, listed),
             Sheet::Settings(draft) => self.settings_sheet(ui, s, draft),
+            Sheet::Configuration(draft) => self.configuration_sheet(ui, draft),
+            Sheet::EditConfiguration(draft) => self.edit_configuration(ui, draft),
             Sheet::Organize(draft) => self.organize_sheet(ui, s, draft),
             Sheet::AddCommand(draft) => self.add_command_sheet(ui, s, draft),
             Sheet::EditChain(draft) => self.edit_chain_sheet(ui, s, draft),

@@ -170,6 +170,7 @@ impl App {
 
         self.updates_section(ui, s);
         checks_section(ui, d);
+        self.backup_section(ui, d, d.actions(&s.me).is_empty());
         super::proposal::settings::section(ui, &mut d.proposals);
         self.notification_settings(ui, &mut d.notifications, d.proposals.muted, s.me.sounds);
 

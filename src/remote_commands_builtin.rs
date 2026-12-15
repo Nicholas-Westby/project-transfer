@@ -34,16 +34,23 @@ pub fn builtin(c: &Command) -> Option<&str> {
     c.remote.as_ref()?.builtin.as_deref()
 }
 
+/// Store a local shortcut as a built-in with no grants, so transfers omit it.
+pub fn configuration(op: crate::backup::Operation, now_ms: i64) -> Command {
+    let mut c = built_in_command(&[], now_ms, &op.label().to_ascii_lowercase(), op.label());
+    c.description = op.description().into();
+    c
+}
+
 /// A new Pull files command for `computers`.
 pub fn pull_files(computers: &[InstanceId], now_ms: i64) -> Command {
-    file_command(computers, now_ms, PULL_FILES, PULL_FILES_LABEL)
+    built_in_command(computers, now_ms, PULL_FILES, PULL_FILES_LABEL)
 }
 
 pub fn push_files(computers: &[InstanceId], now_ms: i64) -> Command {
-    file_command(computers, now_ms, PUSH_FILES, PUSH_FILES_LABEL)
+    built_in_command(computers, now_ms, PUSH_FILES, PUSH_FILES_LABEL)
 }
 
-fn file_command(computers: &[InstanceId], now_ms: i64, kind: &str, label: &str) -> Command {
+fn built_in_command(computers: &[InstanceId], now_ms: i64, kind: &str, label: &str) -> Command {
     let mut ticked: Vec<InstanceId> = Vec::new();
     for id in computers {
         if !ticked.contains(id) {
