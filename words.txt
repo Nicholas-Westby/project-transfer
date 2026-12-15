@@ -1212,7 +1212,6 @@ badly
 bail
 bait
 bak
-balance
 ban
 banana
 band
@@ -2043,6 +2042,7 @@ decomposed
 decor
 decorated
 decoration
+decorations
 decrement
 dedup
 dee9fb
@@ -2540,7 +2540,6 @@ execute
 execution
 executor
 exercise
-exercises
 exist
 existed
 existing
@@ -2794,6 +2793,7 @@ fixed
 fixes
 fixing
 fixture
+fixtures
 flag
 flagged
 flags
@@ -2917,9 +2917,12 @@ fs
 ft
 ftp
 full
+full-screen
 full-strength
 fuller
 fullest
+fullscreen
+fullsize
 fullwidth
 function
 function's
@@ -2970,6 +2973,7 @@ generic
 generous
 gentle
 gentoo
+gestures
 get
 get-content
 gethostname
@@ -3873,6 +3877,8 @@ matter
 matters
 max
 maxima
+maximize
+maximized
 maxsize
 may
 maybe
@@ -3953,6 +3959,7 @@ mini
 miniaturized
 minification
 minified
+minimize
 minimized
 minimum
 minor
@@ -4251,6 +4258,7 @@ obtaining
 occluded
 occupied
 occupies
+occupy
 ocs
 ocsp
 octave
@@ -4706,6 +4714,7 @@ present
 presented
 preserved
 preserves
+preserving
 press
 pressed
 presses
@@ -5718,6 +5727,7 @@ soup
 source
 source's
 sources
+south
 sow
 space
 spaced
@@ -6137,6 +6147,7 @@ threading
 threads
 three
 three-byte
+thresholds
 through
 throughout
 throw
@@ -6183,6 +6194,7 @@ tiny
 tip
 tips
 title
+titlebar
 titled
 titles
 tls

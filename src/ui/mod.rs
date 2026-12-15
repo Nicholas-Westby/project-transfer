@@ -107,6 +107,7 @@ mod update;
 mod value_box;
 mod view;
 pub mod widgets;
+mod window;
 
 pub use confirmations::Confirm;
 pub use picker::{FolderPicker, NativePicker};
@@ -241,6 +242,7 @@ impl App {
         // Once everything is laid out: where the keyboard is is known.
         self.view.boards.paint(ui.ctx(), self.view.selected);
         theme::decor::finish(ui.ctx());
+        window::edges(ui);
     }
 
     fn sheets(&mut self, ui: &mut egui::Ui, s: &UiState) {

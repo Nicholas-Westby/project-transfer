@@ -7,7 +7,7 @@ use super::said;
 use super::theme::decor::{self, Part};
 use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
-use super::widgets::{self, ago, this_computer};
+use super::widgets::{self, ago};
 use super::{App, Sheet, help, pair_again, rows, settings, update};
 use crate::core::{Action, PeerView, UiState};
 use egui::{FontId, Frame, Id, Key, Margin, NumExt as _, Panel, RichText, Sense, TextEdit, Ui};
@@ -35,7 +35,11 @@ impl App {
     pub(super) fn session_bar(&mut self, ui: &mut Ui, s: &UiState) {
         let pal = Palette::of(ui.ctx());
         // The look may keep room along the bar's foot to draw in.
-        let mut margin = Margin::symmetric(16, 10);
+        let mut margin = Margin::symmetric(16, 7);
+        if cfg!(target_os = "macos") {
+            // The native traffic lights do not scale with the app's text.
+            margin.left = (82.0 / ui.ctx().zoom_factor()).ceil().min(127.0) as i8;
+        }
         margin.bottom += super::theme::form(ui.ctx()).bar_room;
         let frame = Frame::new().fill(pal.bar()).inner_margin(margin);
         Panel::top("session_bar")
@@ -43,6 +47,8 @@ impl App {
             .resizable(false)
             .show_separator_line(false)
             .show(ui, |ui| {
+                let area = ui.max_rect().expand2(egui::vec2(10.0, 2.0));
+                super::window::drag(ui, area);
                 decor::part(ui, Part::Bar, margin, |ui| {
                     // Zoomed in, or in a narrow window, the other computer goes
                     // on a second row, so nothing runs off the window's edge.
@@ -50,7 +56,20 @@ impl App {
                     let mut wide = [0.0; 2];
                     ui.horizontal(|ui| {
                         ui.set_min_height(30.0);
-                        wide[0] = ui.scope(|ui| self.my_name(ui, s)).response.rect.width();
+                        wide[0] = ui
+                            .vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = 0.0;
+                                ui.add(
+                                    egui::Label::new(
+                                        RichText::new("Project Transfer").small().color(pal.route),
+                                    )
+                                    .selectable(false),
+                                );
+                                self.my_name(ui, s);
+                            })
+                            .response
+                            .rect
+                            .width();
                         if !two {
                             ui.add_space(14.0);
                             wide[1] = self.peer_part(ui, s);
@@ -129,6 +148,7 @@ impl App {
             if widgets::icon_button(ui, "?", "Help").clicked() {
                 self.view.sheet = Sheet::Help(help::Draft::default());
             }
+            super::window::controls(ui);
             (cog.rect, version.rect.left())
         });
         // Not from the unseen pass that measures it, past the bar's end.
@@ -187,7 +207,6 @@ impl App {
         if r.clicked() {
             self.view.rename_me = Some(s.me.name.clone());
         }
-        widgets::muted(ui, format!("({})", this_computer()));
     }
 }
 

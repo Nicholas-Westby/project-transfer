@@ -104,6 +104,7 @@ BatchRequest
 BatchStep
 beginActivityWithOptions
 BeginPush
+BeginResize
 BTreeMap
 BTreeSet
 BufferDescriptor
@@ -447,6 +448,8 @@ NonInteractive
 NonspacingMark
 NoPicker
 NoProfile
+NorthEast
+NorthWest
 NotADirectory
 NotAllowed
 NotFound
@@ -626,8 +629,12 @@ RenderPassDescriptor
 RenderState
 RequestUserAttention
 ReservedOnWindows
+ResizeDirection
 ResizeEast
 ResizeHorizontal
+ResizeNeSw
+ResizeNwSe
+ResizeVertical
 ResizeWest
 respondsToSelector
 RgbaImage
@@ -727,8 +734,11 @@ SilentlyContinue
 sk-proj-Xy7Qa9Lm
 SocketAddr
 SockRef
+SouthEast
+SouthWest
 SpaceSeparator
 sSf
+StartDrag
 StartedBy
 StartOptions
 StartupNotify

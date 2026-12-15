@@ -138,8 +138,8 @@ says which at the top of that log.
 `cargo xtask screenshot` redraws the README screenshot,
 `assets/images/project-transfer.webp`, from the UI tests' made-up computers
 and projects. Run it whenever the main window looks different, and commit the
-image. Render it on a Mac: elsewhere the computer's name is followed by "this
-PC" or "this computer" instead of "this Mac".
+image. On macOS the session bar leaves space for the system's window
+buttons. On Linux and Windows the app draws them at the right.
 
 `UI_SHOTS_DIR=<folder> cargo test --test ui screenshots` draws every screen
 of the UI tests to PNG files in that folder, and `UI_SHOTS_ONLY=<start>`

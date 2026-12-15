@@ -53,6 +53,10 @@ fn main() -> anyhow::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Project Transfer")
+            .with_decorations(cfg!(target_os = "macos"))
+            .with_fullsize_content_view(true)
+            .with_titlebar_shown(false)
+            .with_title_shown(false)
             .with_app_id(APP_ID)
             .with_icon(icon)
             .with_inner_size([1100.0, 720.0])

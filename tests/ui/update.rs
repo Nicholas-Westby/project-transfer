@@ -54,13 +54,13 @@ fn crowded(me: &str) -> egui_kittest::Harness<'static, project_transfer::ui::App
         let picked = s.selected_peer;
         let p = s.peers.iter_mut().find(|p| Some(p.peer.id) == picked);
         let p = p.expect("a selected computer");
-        // Linux spells out "this computer" beside the name where
-        // macOS and Windows show "this Mac" and "this PC". Balance
-        // the row so it exercises the same one-line layout on all three.
-        p.peer.name = if cfg!(target_os = "linux") {
-            "Upstairs Office PC"
-        } else {
+        // The three window buttons occupy the same width on Windows
+        // and Linux. The Mac's native traffic lights leave a little more
+        // room. Keep both fixtures on one row to test the two thresholds.
+        p.peer.name = if cfg!(target_os = "macos") {
             "Upstairs Windows Desktop"
+        } else {
+            "Upstairs Office PC"
         }
         .into();
         p.online = false;

@@ -71,6 +71,19 @@ fn tab_goes_through_the_main_window_in_reading_order() {
         "Settings",
         "Help",
     ];
+    h.get_by_label("Project Transfer");
+    if !cfg!(target_os = "macos") {
+        in_order(
+            &stops,
+            &[
+                "Help",
+                "Minimize window",
+                "Maximize window",
+                "Close window",
+                "Sort",
+            ],
+        );
+    }
     let list = [
         "Sort",
         "Select",
