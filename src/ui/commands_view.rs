@@ -176,11 +176,8 @@ impl App {
         if stop {
             self.act(Action::StopCommand(c.id));
         }
-        if let Some(run) = run
-            && !self.view.hidden_output.contains(&c.id)
-            && output_panel(ui, &mut self.view, Panel::Here(c.id), &c.label, run, None)
-        {
-            self.view.hidden_output.insert(c.id);
+        if let Some(run) = run {
+            output_panel(ui, &mut self.view, Panel::Here(c.id), &c.label, run, None);
         }
     }
 

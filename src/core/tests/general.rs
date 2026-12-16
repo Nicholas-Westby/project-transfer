@@ -95,6 +95,7 @@ fn a_command_runs_only_as_confirmed() {
 #[test]
 fn output_keeps_only_the_newest_lines() {
     let mut run = CommandRun {
+        id: uuid::Uuid::new_v4(),
         lines: Vec::new(),
         status: RunStatus::Running,
         input: None,

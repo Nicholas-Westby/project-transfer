@@ -137,6 +137,7 @@ fn a_line_a_command_wrote_as_an_error_is_marked_and_said() {
     };
     let run = |s: &mut UiState| {
         let run = CommandRun {
+            id: uuid::Uuid::new_v4(),
             lines: vec![
                 out(false, "resolving packages"),
                 out(true, "warning: lockfile is old"),

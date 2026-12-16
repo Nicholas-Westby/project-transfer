@@ -7,7 +7,7 @@ use super::{
     selection, settings,
 };
 use crate::discovery::Discovered;
-use crate::model::{CommandId, InstanceId, Permissions, ProjectId, ThemeChoice};
+use crate::model::{Permissions, ProjectId, ThemeChoice};
 use crate::transfer::TransferRequest;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -62,11 +62,8 @@ pub struct View {
     pub send_everything: bool,
     pub activity_open: bool,
     pub address: String,
-    pub hidden_output: HashSet<CommandId>,
+    pub(super) hidden_output: HashSet<uuid::Uuid>,
     pub(super) replies: std::collections::HashMap<uuid::Uuid, super::replies::Draft>,
-    /// The same for runs on another computer, which may keep a command
-    /// with the id of one here.
-    pub hidden_remote: HashSet<(InstanceId, CommandId)>,
     pub(super) reveal_output: Option<super::output_reveal::Reveal>,
     /// The request behind the current transfer, for the running sheet's
     /// wording after the preview is gone.

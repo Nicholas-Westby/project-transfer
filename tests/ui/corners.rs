@@ -33,6 +33,7 @@ fn output(s: &mut UiState) {
         text: "resolving packages".into(),
     };
     let run = CommandRun {
+        id: uuid::Uuid::new_v4(),
         lines: vec![line],
         status: RunStatus::Exited(Some(0)),
         input: None,

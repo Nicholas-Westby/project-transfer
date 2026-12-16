@@ -89,6 +89,7 @@ pub fn all(dir: &Path) {
     let asked = host();
     asked.update(|s| {
         let run = CommandRun {
+            id: uuid::Uuid::new_v4(),
             lines: Vec::new(),
             status: RunStatus::Exited(Some(0)),
             input: None,

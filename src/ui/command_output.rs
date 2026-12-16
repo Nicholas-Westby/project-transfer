@@ -5,7 +5,7 @@
 use super::output_reveal::Panel;
 use super::theme::{self, Palette};
 use super::widgets::{self, mono};
-use super::{links, rows};
+use super::{links, rows, said};
 use crate::core::{CommandRun, RunStatus};
 use egui::{Frame, Margin, RichText, ScrollArea, Ui};
 
@@ -13,7 +13,7 @@ use egui::{Frame, Margin, RichText, ScrollArea, Ui};
 const GUTTER: i8 = 10;
 
 /// Draws `run` of the command `label`, which happens on the computer
-/// named `on` when it isn't this one. True when Hide output was clicked.
+/// named `on` when it isn't this one.
 pub(super) fn output_panel(
     ui: &mut Ui,
     view: &mut super::View,
@@ -21,7 +21,13 @@ pub(super) fn output_panel(
     label: &str,
     run: &CommandRun,
     on: Option<&str>,
-) -> bool {
+) {
+    if view.hidden_output.contains(&run.id) {
+        if toggle(ui, label, false) {
+            view.hidden_output.remove(&run.id);
+        }
+        return;
+    }
     let pal = Palette::of(ui.ctx());
     let output = Frame::new()
         .fill(pal.field)
@@ -77,14 +83,40 @@ pub(super) fn output_panel(
                 ui,
                 |ui| ui.label(RichText::new(text).small().color(color)),
                 |ui| {
-                    run.status != RunStatus::Running
-                        && widgets::quiet(ui, "Hide output", None).clicked()
+                    ui.spacing_mut().item_spacing.x = links::gap(ui);
+                    if !run.lines.is_empty() {
+                        let copy = widgets::quiet(ui, "Copy output", None);
+                        if said::named(copy, &format!("Copy output of {label}")).clicked() {
+                            ui.ctx().copy_text(copied(run));
+                        }
+                    }
+                    run.status != RunStatus::Running && toggle(ui, label, true)
                 },
             );
             hide
         });
     view.reveal_panel(ui, panel, run, output.response.rect);
-    output.inner
+    if output.inner {
+        view.hidden_output.insert(run.id);
+    }
+}
+
+fn toggle(ui: &mut Ui, label: &str, open: bool) -> bool {
+    let verb = if open { "Hide output" } else { "Show output" };
+    let r = said::named(
+        widgets::quiet(ui, verb, None),
+        &format!("{verb} of {label}"),
+    );
+    said::expanded(&r, open);
+    said::expansion(ui.ctx(), r.id).map_or_else(|| r.clicked(), |want| want != open)
+}
+
+fn copied(run: &CommandRun) -> String {
+    run.lines
+        .iter()
+        .map(|line| line.text.as_str())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// "Running…", "Copying files (4.2 MB)…", "Running for Laptop…",
@@ -141,6 +173,7 @@ mod tests {
 
     fn run(status: RunStatus, asked_by: Option<&str>) -> CommandRun {
         CommandRun {
+            id: uuid::Uuid::new_v4(),
             lines: Vec::new(),
             status,
             input: None,
@@ -149,6 +182,23 @@ mod tests {
             sending: None,
             at: None,
         }
+    }
+
+    #[test]
+    fn copy_includes_both_streams_in_order_and_no_status() {
+        let mut run = CommandRun::started(None);
+        for (stderr, text) in [
+            (false, "one"),
+            (true, "error"),
+            (false, ""),
+            (false, "three"),
+        ] {
+            run.push(crate::core::OutputLine {
+                stderr,
+                text: text.into(),
+            });
+        }
+        assert_eq!(copied(&run), "one\nerror\n\nthree");
     }
 
     #[test]

@@ -181,3 +181,31 @@ fn replies_are_hidden_and_cleared_after_send() {
     );
     assert!(fake.actions().is_empty());
 }
+
+#[test]
+fn hide_only_folds_one_run_even_when_the_next_finishes_between_frames() {
+    let fake = FakeBackend::seeded();
+    let mut h = window(&fake);
+    let finish = || {
+        fake.update(|s| {
+            let mut run = CommandRun::started(Some("Laptop".into()));
+            run.lines = lines();
+            run.status = RunStatus::Exited(Some(0));
+            s.command_runs.insert(HOOKS, run);
+        })
+    };
+    finish();
+    h.run_ok();
+    let hide = "Hide output of Install git hooks";
+    let show = "Show output of Install git hooks";
+    click(&mut h, hide);
+    assert!(h.query_by_label("line 23").is_none());
+    click(&mut h, show);
+    h.get_by_label("line 23");
+    click(&mut h, hide);
+    finish();
+    h.run_ok();
+    h.get_by_label("line 23");
+    h.get_by_label("Copy output of Install git hooks");
+    assert!(fake.actions().is_empty());
+}

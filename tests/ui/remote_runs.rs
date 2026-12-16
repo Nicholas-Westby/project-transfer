@@ -288,6 +288,7 @@ fn a_kept_command_whose_text_changed_some_other_way_says_it_is_paused() {
 fn the_output_says_which_computer_asked_for_a_run() {
     let fake = kept_for(&[LAPTOP]);
     let asked = |status| CommandRun {
+        id: uuid::Uuid::new_v4(),
         lines: vec![],
         status,
         input: None,

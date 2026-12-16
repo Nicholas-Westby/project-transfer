@@ -26,10 +26,6 @@ impl View {
     /// Only Run in this window asks for a scroll. A peer can start a run
     /// of the very same command without moving the page.
     pub(super) fn show_output(&mut self, panel: Panel) {
-        match panel {
-            Panel::Here(id) => self.hidden_output.remove(&id),
-            Panel::There(peer, id, _) => self.hidden_remote.remove(&(peer, id)),
-        };
         self.reveal_output = Some(Reveal {
             panel,
             asked: Instant::now(),

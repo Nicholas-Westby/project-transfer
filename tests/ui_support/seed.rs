@@ -227,6 +227,7 @@ pub fn seeded_state() -> UiState {
     s.command_runs.insert(
         id(30),
         CommandRun {
+            id: uuid::Uuid::new_v4(),
             lines: vec![
                 out("Setting hooks path to .githooks", false),
                 out("pre-commit: installed", false),

@@ -61,6 +61,7 @@ pub fn token_run(s: &mut UiState, lines: &[&str], status: RunStatus) {
         text: t.to_string(),
     });
     let run = CommandRun {
+        id: uuid::Uuid::new_v4(),
         lines: lines.collect(),
         status,
         input: None,

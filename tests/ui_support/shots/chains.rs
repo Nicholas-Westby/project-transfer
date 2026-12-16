@@ -170,6 +170,7 @@ fn run() -> CommandRun {
         "2.3.1 Is it up · try 2 of at most 30",
     ];
     CommandRun {
+        id: uuid::Uuid::new_v4(),
         lines: lines.map(said).into(),
         status: RunStatus::Running,
         input: None,

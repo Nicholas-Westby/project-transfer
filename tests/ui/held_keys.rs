@@ -88,6 +88,7 @@ fn next_difference_keeps_the_keyboard_once_at_the_last() {
 
 fn running(s: &mut project_transfer::core::UiState) {
     let run = CommandRun {
+        id: uuid::Uuid::new_v4(),
         lines: Vec::new(),
         status: RunStatus::Running,
         input: None,

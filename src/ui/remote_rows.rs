@@ -147,18 +147,15 @@ impl App {
         if stop {
             self.act(Action::StopRemote(key.0, key.1));
         }
-        if let Some(run) = run
-            && !self.view.hidden_remote.contains(&key)
-            && output_panel(
+        if let Some(run) = run {
+            output_panel(
                 ui,
                 &mut self.view,
                 Panel::There(key.0, key.1, in_list),
                 &format!("{} on {name}", c.label),
                 run,
                 Some(name),
-            )
-        {
-            self.view.hidden_remote.insert(key);
+            );
         }
     }
 

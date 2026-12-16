@@ -8,6 +8,8 @@ pub const OUTPUT_CAP: usize = 2000;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CommandRun {
+    /// Stable across snapshots, even if two runs print the same lines between frames.
+    pub id: uuid::Uuid,
     pub lines: Vec<OutputLine>,
     pub input: Option<crate::commands::Replies>,
     pub status: RunStatus,
@@ -41,6 +43,7 @@ impl CommandRun {
     /// A run with nothing printed yet.
     pub fn started(asked_by: Option<String>) -> CommandRun {
         CommandRun {
+            id: uuid::Uuid::new_v4(),
             lines: Vec::new(),
             status: RunStatus::Running,
             asked_by,

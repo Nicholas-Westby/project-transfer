@@ -1,5 +1,1 @@
-+click-only
-+compositor
-+immediately
-+prevents
-+threshold
++snapshots

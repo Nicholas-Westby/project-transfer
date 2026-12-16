@@ -166,6 +166,7 @@ pub fn all(dir: &Path) {
     let sending = there();
     sending.update(|s| {
         let run = CommandRun {
+            id: uuid::Uuid::new_v4(),
             lines: Vec::new(),
             status: RunStatus::Running,
             input: None,

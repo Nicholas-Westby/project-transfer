@@ -200,6 +200,12 @@ impl App {
             return;
         }
         self.view.follow_output(ui);
+        self.view.hidden_output.retain(|id| {
+            s.command_runs
+                .values()
+                .chain(s.remote_runs.values())
+                .any(|r| r.id == *id)
+        });
         self.view.replies.retain(|id, _| {
             s.command_runs
                 .values()
