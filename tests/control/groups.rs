@@ -12,6 +12,10 @@ fn groups_use_local_order_and_distinguish_remote_commands() {
     let api = api(&pair.sandbox);
     let path = "/v1/groups";
     assert_eq!(api.get(path, None).0, 401);
+    // An edit whose body has no length would be read as no edit at all.
+    let unsized_edit = api
+        .raw("POST /v1/groups HTTP/1.1\r\nHost: {host}\r\nAuthorization: Bearer {token}\r\n\r\n");
+    assert!(unsized_edit.starts_with("HTTP/1.1 411 "), "{unsized_edit}");
     let edit =
         |action, group| api.post(path, json!({"project":here,"action":action,"group":group}));
     assert_eq!(edit("create", "Work").0, 200);

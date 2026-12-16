@@ -257,7 +257,9 @@ impl Core {
         let stop = CancellationToken::new();
         let mut panel = None;
         let report = |event: RunEvent| {
-            if event == RunEvent::Started {
+            // Once: said again, it would find this run's own place taken,
+            // and dropping the panel would end its row and its Stop.
+            if event == RunEvent::Started && panel.is_none() {
                 panel = ProgramPanel::start(self, (ask.peer, ask.run.command), stop.clone());
             } else if let Some(p) = &panel {
                 p.event(event.clone());

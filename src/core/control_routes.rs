@@ -46,6 +46,14 @@ impl Core {
                 "Send the notification as JSON with a Content-Length header. See GET /v1/help.",
             ),
             ("POST", "/v1/notify") => self.notify_reply(&req.body).await,
+            // Without one the body reads as empty, which no JSON is.
+            ("POST", "/v1/events" | "/v1/groups") if req.header("content-length").is_none() => {
+                Reply::error(
+                    411,
+                    "Send the request as JSON in its body, with a Content-Length header. See \
+                     GET /v1/help.",
+                )
+            }
             ("POST", "/v1/events") => self.events_reply(&req.body).await,
             (_, "/v1/events") => Reply::error(405, "Use POST for /v1/events."),
             ("GET", "/v1/groups") => self.groups_reply(None).await,
