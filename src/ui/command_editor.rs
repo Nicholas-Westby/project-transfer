@@ -72,9 +72,11 @@ impl App {
                 if linked.is_none() {
                     share_box(ui, &mut d.share);
                 }
+                // As it would be saved: a value typed for a variable the
+                // script no longer names goes with it.
                 let keep = kept
                     .as_ref()
-                    .filter(|_| d.text.local.empty())
+                    .filter(|_| d.text.local.for_line(&d.text.line).empty())
                     .map(|_| &mut d.keep);
                 remote_box(
                     ui,
@@ -117,7 +119,8 @@ impl App {
                 } else {
                     self.act(Action::EditCommand(d.project, d.id, d.text.tidied()));
                 }
-                if kept.is_some() && d.remote.is_empty() && !d.keep && d.text.local.empty() {
+                let settings = d.text.local.for_line(&d.text.line);
+                if kept.is_some() && d.remote.is_empty() && !d.keep && settings.empty() {
                     self.act(Action::LetCommandTravel(d.project, d.id));
                 }
                 if d.share && linked.is_none() {

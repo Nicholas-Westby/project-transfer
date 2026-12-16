@@ -114,8 +114,11 @@ impl std::fmt::Debug for Local {
 }
 
 impl Local {
+    /// Whether nothing of it has to stay on this computer. A variable the
+    /// script only names has no saved value: `for_line` lists it empty,
+    /// which must not keep the command here like a host setting does.
     pub fn empty(&self) -> bool {
-        !self.hidden && self.values.is_empty()
+        !self.hidden && self.values.values().all(String::is_empty)
     }
 
     pub(crate) fn validate(&self) -> Result<(), String> {
@@ -158,8 +161,22 @@ impl Command {
 
     /// Only declared CONFIG_ variables may reach the shell. Even a backup
     /// with arbitrary keys cannot override PATH or an INPUT_ variable.
-    pub(crate) fn environment(&self, mut inputs: Vec<(String, String)>) -> Vec<(String, String)> {
-        inputs.extend(self.local().for_line(&self.line).values);
+    pub(crate) fn environment(&self, inputs: Vec<(String, String)>) -> Vec<(String, String)> {
+        self.environment_over(inputs, |var| std::env::var_os(var).is_some())
+    }
+
+    /// A variable with no saved value is set empty, so that a script naming
+    /// it still runs under `set -u`, unless `inherited` says this app's own
+    /// environment has it: a script written before saved values, which
+    /// reads `$CONFIG_HOME` from there, must not get an empty one instead.
+    fn environment_over(
+        &self,
+        mut inputs: Vec<(String, String)>,
+        inherited: impl Fn(&str) -> bool,
+    ) -> Vec<(String, String)> {
+        let saved = self.local().for_line(&self.line).values;
+        let set = |(var, value): &(String, String)| !value.is_empty() || !inherited(var);
+        inputs.extend(saved.into_iter().filter(set));
         inputs
     }
 }

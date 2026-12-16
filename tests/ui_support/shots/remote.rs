@@ -140,6 +140,19 @@ pub fn all(dir: &Path) {
         h.run_ok();
         h.get_by_label("Keep it on this computer").click_accesskit();
     });
+    // A value saved for its script keeps a command here with nobody ticked.
+    let saved = FakeBackend::seeded();
+    saved.update(|s| {
+        let c = s.projects[0].commands.iter_mut().find(|c| c.id == DEPS);
+        c.unwrap().line = "./fetch.sh --from \"$CONFIG_MIRROR\"".into();
+    });
+    tall(dir, "41j-saved-value-stays", saved, |h| {
+        h.get_by_label("Edit Fetch dependencies").click_accesskit();
+        h.run_ok();
+        let field = h.get_by_label("CONFIG_MIRROR saved value");
+        field.focus();
+        field.type_text("mirror.example.test");
+    });
 
     shot(dir, "42-help", FakeBackend::seeded(), |h| {
         h.get_by_label("Help").click_accesskit();

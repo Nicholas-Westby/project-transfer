@@ -19,6 +19,9 @@ pub(super) const DESCRIPTION_HEIGHT: f32 = 64.0;
 
 const DESCRIBE: &str = "Description (optional)";
 
+const STAYS: &str = "A command with a saved value or a hidden script stays on this computer: \
+    transfers don't send it, and they delete the copies other computers have.";
+
 /// The label, description and command boxes, and where and how the
 /// command runs. `for_others` when another computer can run it here: a
 /// click there runs it on this computer, not on that one. `custom` are the
@@ -124,6 +127,11 @@ pub(super) fn local_settings(ui: &mut Ui, text: &mut CommandText) {
             ui,
             "Saved values stay here. Hiding a shared script keeps the library entry and its links here too. Earlier copies remain readable. Names, descriptions, input rules and output are still visible. Settings and backups store values as plain text.",
         );
+    }
+    // Said as it is for a ticked computer, before the copies elsewhere go.
+    // A variable the script only names has no value to keep here.
+    if !text.local.for_line(&text.line).empty() {
+        widgets::small_muted(ui, STAYS);
     }
 }
 

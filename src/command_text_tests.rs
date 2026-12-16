@@ -58,3 +58,40 @@ fn only_declared_configuration_survives_edits_and_debug_omits_values() {
     assert_eq!(t.local.values["CONFIG_C"], "");
     assert!(!format!("{t:?}").contains("private value"));
 }
+
+#[test]
+fn a_variable_with_no_saved_value_keeps_nothing_here_and_hides_no_inherited_one() {
+    use crate::remote_commands::{configure, kept_here};
+    let saved = r#"{"id":"00000000-0000-0000-0000-000000000001","label":"Deploy",
+        "line":"deploy \"$CONFIG_SERVER\" \"$CONFIG_HOME\"","created_on":"MacOs",
+        "updated_at_ms":5,"deleted":false}"#;
+    let mut c: Command = serde_json::from_str(saved).unwrap();
+    let pair = |var: &str, value: &str| (var.to_string(), value.to_string());
+    let inherited = |var: &str| var == "CONFIG_HOME";
+
+    // Naming a variable saves nothing, so the command still travels, and
+    // what this app's environment gives it stays as it is.
+    let named = c.text().tidied().local;
+    assert_eq!(named.values.len(), 2);
+    assert!(named.empty());
+    configure(&mut c, named);
+    assert!(!kept_here(&c));
+    assert_eq!(
+        c.environment_over(vec![], inherited),
+        [pair("CONFIG_SERVER", "")]
+    );
+
+    let mut set = c.text().tidied().local;
+    set.values.insert("CONFIG_HOME".into(), "/srv".into());
+    assert!(!set.empty());
+    configure(&mut c, set);
+    assert!(kept_here(&c));
+    assert_eq!(
+        c.environment_over(vec![pair("INPUT_X", "1")], inherited),
+        [
+            pair("INPUT_X", "1"),
+            pair("CONFIG_HOME", "/srv"),
+            pair("CONFIG_SERVER", "")
+        ]
+    );
+}

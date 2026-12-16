@@ -65,7 +65,10 @@ in the preview. The initiating computer's rules apply to both sides.
 - **Saved values** such as `$CONFIG_SERVER` or `$env:CONFIG_SERVER` on
   PowerShell are set in the command editor for each project. Callers
   cannot supply or read them through the API. The app stores them in
-  plain text in local configuration and backups.
+  plain text in local configuration and backups. A command with a saved
+  value stays on this computer: transfers stop sending it and remove the
+  copies other computers have. A variable left without a value keeps
+  what the app's own environment gives it.
 - **Hide script from other computers** keeps the script out of command
   listings, chain steps and transfers, including its shared library entry.
   Earlier copies remain readable. Names, descriptions, input rules and
