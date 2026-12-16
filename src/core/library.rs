@@ -8,6 +8,7 @@ use super::projects::Edit;
 use crate::chain;
 use crate::command_text::CommandText;
 use crate::model::{Project, SharedCommand, SharedCommandId};
+use crate::remote_commands;
 use crate::shared_commands::stamp_after;
 use crate::transfer::projects::now_ms;
 
@@ -78,6 +79,13 @@ pub(super) fn edit_shared(
         .iter_mut()
         .find(|s| s.id == id && !s.deleted)
         .ok_or(GONE_SHARED)?;
+    if text.local.hidden {
+        s.local = Some(crate::model::LocalShare::Hidden);
+    } else if s.local.is_some() {
+        // Revealing the script for remote execution does not re-enable
+        // its distribution to every computer by library exchange.
+        s.local = Some(crate::model::LocalShare::Step);
+    }
     (s.label, s.line, s.description) = (text.label, text.line, text.description);
     s.input_types = text.types;
     s.updated_at_ms = stamp_after(s.updated_at_ms, now_ms());
@@ -89,6 +97,12 @@ pub(super) fn edit_shared(
         .flat_map(|p| &mut p.commands)
         .filter(|c| linked(id)(c))
     {
+        if s.local.is_some() {
+            let mut local = c.local().for_line(&s.line);
+            local.hidden = text.local.hidden;
+            remote_commands::keep(c);
+            remote_commands::configure(c, local);
+        }
         if let Some(r) = &mut c.remote {
             r.allowed_hash = now.clone();
         }

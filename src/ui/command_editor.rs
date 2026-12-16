@@ -68,10 +68,14 @@ impl App {
                     linked_note(ui, s, id);
                 }
                 command_fields(ui, &mut d.text, !d.remote.is_empty(), &s.me.input_types);
+                super::command_fields::local_settings(ui, &mut d.text);
                 if linked.is_none() {
                     share_box(ui, &mut d.share);
                 }
-                let keep = kept.as_ref().map(|_| &mut d.keep);
+                let keep = kept
+                    .as_ref()
+                    .filter(|_| d.text.local.empty())
+                    .map(|_| &mut d.keep);
                 remote_box(
                     ui,
                     s,
@@ -113,7 +117,7 @@ impl App {
                 } else {
                     self.act(Action::EditCommand(d.project, d.id, d.text.tidied()));
                 }
-                if kept.is_some() && d.remote.is_empty() && !d.keep {
+                if kept.is_some() && d.remote.is_empty() && !d.keep && d.text.local.empty() {
                     self.act(Action::LetCommandTravel(d.project, d.id));
                 }
                 if d.share && linked.is_none() {
@@ -132,7 +136,7 @@ pub(super) fn share_box(ui: &mut Ui, share: &mut bool) {
         tick_mark::checkbox(ui, share, "Share with other projects");
         choice_note(
             ui,
-            "Other projects can add it linked or as a separate copy. Transfers send the shared script to paired computers. Each project keeps its own remote permissions.",
+            "Other projects can add it linked or as a separate copy. Unless hidden, transfers send the shared script to paired computers. Each project keeps its own remote permissions.",
         );
     });
 }
@@ -170,9 +174,17 @@ pub(super) fn linked_note(ui: &mut Ui, s: &UiState, id: SharedCommandId) {
         widgets::badge(ui, "Shared");
         ui.label(RichText::new(text).color(ink));
     });
+    let local = s
+        .shared_commands
+        .iter()
+        .any(|c| c.id == id && c.local.is_some());
     widgets::small_muted(
         ui,
-        "Paired computers get the change with their next transfer.",
+        if local {
+            "This library entry stays on this computer."
+        } else {
+            "Paired computers get the change with their next transfer."
+        },
     );
     ui.add_space(8.0);
 }

@@ -53,7 +53,8 @@ pub(super) fn remote_box(
     match keep {
         // Unticked again later, it stays unless its user says otherwise.
         Some(keep) if !ticked.is_empty() => *keep = true,
-        Some(keep) => keep_box(ui, keep, !shared),
+        Some(keep) if !shared => keep_box(ui, keep),
+        Some(_) => {}
         None => {}
     }
 }
@@ -104,11 +105,9 @@ pub(super) fn push_cautions(
 /// For a command that stays here and that no computer runs: whether it
 /// goes on staying. Its text may be here to stay, so sending it out again
 /// is asked for by name, never done for unticking or unpairing a computer.
-fn keep_box(ui: &mut Ui, keep: &mut bool, enabled: bool) {
+fn keep_box(ui: &mut Ui, keep: &mut bool) {
     ui.add_space(6.0);
-    ui.add_enabled_ui(enabled, |ui| {
-        tick_mark::checkbox(ui, keep, "Keep it on this computer")
-    });
+    tick_mark::checkbox(ui, keep, "Keep it on this computer");
     match *keep {
         true => widgets::small_muted(
             ui,
@@ -274,8 +273,7 @@ pub(super) fn kept_badge(ui: &mut Ui, s: &UiState, p: &Project, c: &Command) {
         &text,
         &c.label,
         format!(
-            "{} can run this {what} here whenever {ask}, and read what it prints. It stays on \
-             this computer: transfers don't send it.",
+            "{} can run this {what} here whenever {ask}, and read what it prints.",
             name_list(&names)
         ),
     );

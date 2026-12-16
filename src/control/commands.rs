@@ -74,6 +74,7 @@ pub fn listed(o: &Offered) -> Value {
         "project_id": c.project,
         "runs_on": c.os.name(),
     });
+    hide_script(&mut entry, &c.line);
     if c.gated {
         entry["gated"] = json!(true);
     }
@@ -103,6 +104,13 @@ pub fn listed(o: &Offered) -> Value {
         }
     }
     entry
+}
+
+pub(super) fn hide_script(entry: &mut Value, line: &str) {
+    if line.starts_with(crate::remote_commands::HIDDEN) {
+        entry["command"] = Value::Null;
+        entry["obfuscated"] = json!(true);
+    }
 }
 
 /// The input `name`, which takes what `kind` does.

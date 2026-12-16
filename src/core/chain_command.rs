@@ -93,6 +93,7 @@ impl Steps<'_> {
             return Err(Halt::Stopped);
         }
         let (tx, rx) = std::sync::mpsc::sync_channel(LINES_AHEAD);
+        let env = c.environment(env);
         let running =
             match commands::run_with_input(&c.line, &cwd, &env, tx, self.run.asker.is_none()) {
                 Ok(running) => running,
@@ -184,6 +185,7 @@ impl Steps<'_> {
                 (self.run.asker.is_none()
                     || remote_commands::gated(now) == remote_commands::gated(c))
                     && now.label == c.label
+                    && now.local() == c.local()
                     && now.line == c.line
                     && now.description == c.description
                     && now.input_types == c.input_types

@@ -113,11 +113,11 @@ fn text_that_changed_without_its_users_say_is_run_for_no_one() {
 }
 
 #[test]
-fn a_deleted_or_linked_command_is_run_for_no_one() {
+fn deletion_or_an_unreviewed_link_blocks_remote_runs() {
     let mut gone = run_for(command(1, "Token", "gh auth token"), &[SANDBOX]);
     gone.deleted = true;
     assert!(!allowed(&gone, id(SANDBOX)));
-    // A linked command takes whatever text its shared command gets.
+    // An old script-only approval does not cover a new link and its types.
     let mut linked = run_for(command(2, "Deploy", "./deploy.sh"), &[SANDBOX]);
     linked.linked_to = Some(id(50));
     assert!(!allowed(&linked, id(SANDBOX)));

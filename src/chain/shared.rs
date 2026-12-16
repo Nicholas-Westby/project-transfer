@@ -59,6 +59,7 @@ pub fn allow(c: &mut Command, computers: Vec<InstanceId>, seen: Vec<AllowedText>
     let Some(chain) = &c.chain else { return };
     let used = chain.commands();
     c.remote = (!computers.is_empty()).then(|| RemoteRuns {
+        local: Default::default(),
         gated: remote_commands::gated(c),
         computers,
         allowed_hash: hash(chain),

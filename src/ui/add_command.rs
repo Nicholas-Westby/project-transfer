@@ -213,6 +213,7 @@ fn adding(d: &Draft) -> Option<Action> {
 fn new_command(ui: &mut Ui, s: &UiState, d: &mut Draft) -> Option<Asked> {
     dialogs::sheet_body(ui, |ui| {
         command_fields(ui, &mut d.text, !d.remote.is_empty(), &s.me.input_types);
+        super::command_fields::local_settings(ui, &mut d.text);
         share_box(ui, &mut d.share);
         remote_box(ui, s, d.project, &mut d.remote, &mut d.gated, None, d.share);
     });

@@ -26,6 +26,7 @@ mod groups;
 mod names;
 mod notifications;
 mod output;
+mod private;
 mod proposals;
 mod proposals_ends;
 mod proposals_guard;

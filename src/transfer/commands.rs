@@ -69,8 +69,19 @@ pub async fn exchange_commands(
         Some(p) => wire_commands(&p.commands),
         None => taken_in(remote),
     };
-    let library = shared.shared_commands.read().await.clone();
+    let library = public_library(shared).await;
     Ok((commands, library))
+}
+
+async fn public_library(shared: &Shared) -> Vec<SharedCommand> {
+    shared
+        .shared_commands
+        .read()
+        .await
+        .iter()
+        .filter(|s| s.local.is_none())
+        .cloned()
+        .collect()
 }
 
 /// Sends `project`'s commands and the shared commands to the other
@@ -81,7 +92,7 @@ pub async fn swap_commands(
     project: ProjectId,
 ) -> anyhow::Result<()> {
     let mine = local_project(shared, project).await.map(|p| p.commands);
-    let library = shared.shared_commands.read().await.clone();
+    let library = public_library(shared).await;
     let ask = Request::ExchangeCommands {
         project,
         commands: wire_commands(&mine.unwrap_or_default()),

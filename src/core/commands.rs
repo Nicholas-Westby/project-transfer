@@ -72,6 +72,10 @@ impl Core {
             let p = project(all, id)?;
             let said = format!("Added shared command `{}` to `{}`.", text.label, p.name);
             let s = SharedCommand {
+                local: text
+                    .local
+                    .hidden
+                    .then_some(crate::model::LocalShare::Hidden),
                 id: SharedCommandId::new_v4(),
                 label: text.label,
                 line: text.line,
@@ -82,6 +86,7 @@ impl Core {
                 deleted: false,
             };
             let mut command = linked_to(&s);
+            remote_commands::configure(&mut command, text.local);
             let ids: Vec<_> = paired.into_iter().map(|(id, _)| id).collect();
             remote_commands::allow(&mut command, &ids, now_ms());
             if let Some(r) = &mut command.remote {
@@ -110,6 +115,7 @@ impl Core {
                 return Err(why);
             }
             let text = command_text(&text)?;
+            remote_commands::configure(c, text.local.clone());
             if let Some((ids, gated)) = policy {
                 remote_commands::allow(c, &ids, now_ms());
                 if let Some(r) = &mut c.remote {
@@ -165,6 +171,7 @@ impl Core {
                 return Err(format!("`{}` is a shared command already.", c.label));
             }
             let s = SharedCommand {
+                local: c.hidden().then_some(crate::model::LocalShare::Hidden),
                 id: SharedCommandId::new_v4(),
                 label: c.label.clone(),
                 line: c.line.clone(),
@@ -263,7 +270,7 @@ pub(super) fn new_command(
     at_ms: i64,
     linked_to: Option<SharedCommandId>,
 ) -> Command {
-    Command {
+    let mut c = Command {
         id: CommandId::new_v4(),
         label: text.label.clone(),
         line: text.line.clone(),
@@ -276,13 +283,19 @@ pub(super) fn new_command(
         last_run_hash: None,
         linked_to,
         remote: None,
-    }
+    };
+    remote_commands::configure(&mut c, text.local.clone());
+    c
 }
 
 /// A new command following `s`, carrying its version as every linked
 /// command does.
 fn linked_to(s: &SharedCommand) -> Command {
-    new_command(&s.text(), s.created_on, s.updated_at_ms, Some(s.id))
+    let mut c = new_command(&s.text(), s.created_on, s.updated_at_ms, Some(s.id));
+    if s.local.is_some() {
+        remote_commands::keep(&mut c);
+    }
+    c
 }
 
 /// The text as saved, once it has a label and something to run.
@@ -290,5 +303,6 @@ pub(super) fn command_text(text: &CommandText) -> Edit<CommandText> {
     let text = text.tidied();
     required(&text.label, "Enter a label for the command.")?;
     required(&text.line, "Enter the command to run.")?;
+    text.local.validate()?;
     Ok(text)
 }

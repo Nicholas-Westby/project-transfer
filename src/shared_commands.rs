@@ -12,8 +12,9 @@ use std::collections::HashMap;
 pub fn merge_shared(local: &[SharedCommand], remote: &[SharedCommand]) -> Vec<SharedCommand> {
     let mut by_id: HashMap<SharedCommandId, SharedCommand> =
         local.iter().map(|s| (s.id, s.clone())).collect();
-    for r in remote {
+    for r in remote.iter().filter(|r| r.local.is_none()) {
         match by_id.get_mut(&r.id) {
+            Some(mine) if mine.local.is_some() => {}
             Some(mine) if replaces(r.version(), mine.version()) => *mine = r.clone(),
             Some(_) => {}
             None => {
@@ -42,15 +43,23 @@ pub fn stamp_after(previous_ms: i64, now_ms: i64) -> i64 {
 /// computers cut it the same way. Deleted commands are left as they are.
 pub fn reconcile(projects: &mut [Project], library: &mut Vec<SharedCommand>) -> bool {
     let mut changed = false;
-    for c in projects.iter().flat_map(|p| &p.commands) {
+    for c in projects.iter_mut().flat_map(|p| &mut p.commands) {
         let Some(id) = c.linked_to.filter(|_| !c.deleted) else {
             continue;
         };
         match library.iter_mut().find(|s| s.id == id) {
+            // A peer cannot attach a new project link to a private entry.
+            Some(s) if s.local.is_some() && c.remote.is_none() => {
+                c.linked_to = None;
+            }
             // The same edit can be here twice, once as a computer that drops
             // types passed it on: the fuller copy is the edit.
             Some(s) if !replaces(c.version(), s.version()) => continue,
-            Some(s) => *s = version_in(c, id),
+            Some(s) => {
+                let mut new = version_in(c, id);
+                new.local = s.local.clone().or(new.local);
+                *s = new;
+            }
             None => library.push(version_in(c, id)),
         }
         changed = true;
@@ -93,6 +102,7 @@ pub fn reconcile(projects: &mut [Project], library: &mut Vec<SharedCommand>) -> 
 /// The shared command as the linked command `c` carries it.
 fn version_in(c: &Command, id: SharedCommandId) -> SharedCommand {
     SharedCommand {
+        local: c.hidden().then_some(crate::model::LocalShare::Hidden),
         id,
         label: c.label.clone(),
         line: c.line.clone(),

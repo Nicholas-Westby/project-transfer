@@ -57,6 +57,19 @@ impl Chain {
         })
     }
 
+    /// Only the host sees private scripts. Keep the original review stamp
+    /// so changes still invalidate a run made from an earlier outline.
+    pub(crate) fn remote_outline(&self, p: &Project) -> Result<Outline, String> {
+        let mut outline = self.outline(p)?;
+        outline.chain = self.map(|_, id| {
+            let c = member(p, *id).ok_or_else(String::new)?;
+            let mut step = Shown::of(c);
+            step.line = crate::remote_commands::public_line(c);
+            Ok::<_, String>(step)
+        })?;
+        Ok(outline)
+    }
+
     /// What a run on this computer is held to: the chain as its user saw
     /// it, and the folder it runs in.
     pub fn review(&self, p: &Project) -> Result<String, String> {

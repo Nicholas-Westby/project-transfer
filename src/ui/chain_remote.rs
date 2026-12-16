@@ -13,7 +13,7 @@ use crate::model::{Command, CommandId, InstanceId, Project};
 use egui::{Label, Ui};
 
 const WHAT_IT_MEANS: &str = "A ticked computer can run this chain on this computer whenever it \
-    or a program on it asks, even if it may not push or pull. It reads every command in the \
+    or a program on it asks, even if it may not push or pull. It reads visible scripts in the \
     chain and what they print, and gives the values they ask for. It can't change the chain.";
 
 pub(super) fn chain_box(
@@ -37,7 +37,7 @@ pub(super) fn chain_box(
     if *gated {
         widgets::small_muted(
             ui,
-            "Ticked computers can see the scripts, supply inputs and read the output. You review the chain before it starts. Each gated step also needs approval every time it runs.",
+            "Ticked computers can see scripts unless hidden, supply inputs and read the output. You review the chain before it starts. Each gated step also needs approval every time it runs.",
         );
     } else {
         widgets::small_muted(ui, WHAT_IT_MEANS);

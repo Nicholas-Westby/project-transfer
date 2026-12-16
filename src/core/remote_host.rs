@@ -122,12 +122,13 @@ impl Core {
             ..
         } = job;
         let finished = self.shared.run_events.started(project.id, &command);
-        let (cmd, label, project) = (command.id, command.label, project.name);
+        let (cmd, label, project) = (command.id, command.label.clone(), project.name);
         let (tx, rx) = std::sync::mpsc::sync_channel(LINES_AHEAD);
-        let running = commands::run(&command.line, &cwd, &env, tx).map_err(|e| Refusal {
-            theirs: format!("`{label}` could not start on {me}: {e:#}"),
-            ours: format!("it asked to run `{label}`, which could not start: {e:#}"),
-        })?;
+        let running = commands::run(&command.line, &cwd, &command.environment(env.clone()), tx)
+            .map_err(|e| Refusal {
+                theirs: format!("`{label}` could not start on {me}: {e:#}"),
+                ours: format!("it asked to run `{label}`, which could not start: {e:#}"),
+            })?;
         let stopped_here = CancellationToken::new();
         let asker = runs::Asker {
             id: who.id,

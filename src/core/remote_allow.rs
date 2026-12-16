@@ -59,6 +59,11 @@ impl Core {
             if let Some(why) = not_for(c, Not::SentOut) {
                 return Err(why);
             }
+            if !c.local().empty() || c.linked_to.is_some() {
+                return Err(
+                    "Unlink the command and remove private settings before sending it.".into(),
+                );
+            }
             remote_commands::let_travel(c, now_ms());
             Ok(format!(
                 "`{}` travels with `{name}` again: the next transfer sends it to the other \

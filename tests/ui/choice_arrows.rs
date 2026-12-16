@@ -276,6 +276,7 @@ fn the_arrows_stay_among_radio_buttons() {
 
 fn shared(id: u128, label: &str) -> SharedCommand {
     SharedCommand {
+        local: None,
         id: uuid::Uuid::from_u128(id),
         label: label.into(),
         line: format!("./{}.sh", label.to_lowercase()),

@@ -14,6 +14,7 @@ use uuid::Uuid;
 
 fn release() -> SharedCommand {
     SharedCommand {
+        local: None,
         id: Uuid::from_u128(40),
         label: "Release".into(),
         line: "./release.sh".into(),

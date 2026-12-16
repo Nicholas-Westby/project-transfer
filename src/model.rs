@@ -157,6 +157,9 @@ pub struct Command {
 /// the text they may run.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct RemoteRuns {
+    /// Host settings are stripped together with grants before transfer.
+    #[serde(default, skip_serializing_if = "crate::command_text::Local::empty")]
+    pub local: crate::command_text::Local,
     /// A fresh decision by this computer's user for each invocation.
     #[serde(default)]
     pub gated: bool,
@@ -175,10 +178,19 @@ pub struct RemoteRuns {
     pub texts: Vec<crate::chain::AllowedText>,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub enum LocalShare {
+    Hidden,
+    Step,
+}
+
 /// A command any project can add, linked so it follows every edit, or as a
 /// separate copy. Paired computers swap these with every command exchange.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct SharedCommand {
+    /// Local library entries never take part in a command exchange.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local: Option<LocalShare>,
     pub id: SharedCommandId,
     pub label: String,
     pub line: String,

@@ -32,6 +32,7 @@ fn command(label: &str) -> Command {
 fn shared_command(label: &str) -> SharedCommand {
     let c = command(label);
     SharedCommand {
+        local: None,
         id: c.id,
         label: c.label,
         line: c.line,

@@ -1076,6 +1076,7 @@ apps
 april
 apt
 arabic
+arbitrary
 arc
 arc's
 arch
@@ -1150,6 +1151,7 @@ atlas
 atom
 atomic
 atoms
+attach
 attach-shots
 attachment
 attachments
@@ -2254,6 +2256,7 @@ disclosure
 disconnect
 disconnected
 disconnection
+discover
 discovered
 discovery
 discriminant
@@ -2280,6 +2283,7 @@ distinguished
 distinguishes
 distribute
 distributed
+distribution
 dists
 ditto
 div
@@ -2943,6 +2947,7 @@ frac
 fract
 fraction
 fractional
+fragments
 frame
 frame's
 frame-000
@@ -3258,6 +3263,7 @@ hicolor
 hidden
 hide
 hides
+hiding
 hierarchy
 high
 highest
@@ -4252,6 +4258,7 @@ nodelay
 nodes
 noextattr
 noise
+non-executable
 non-loopback
 non-window
 non-zero
@@ -4325,6 +4332,7 @@ nwith
 nx
 né
 o
+obfuscated
 obj
 objc2
 objc2-app-kit
@@ -4370,6 +4378,7 @@ older-cert
 older-key
 oldest
 omit
+omits
 on
 once
 one
@@ -5032,6 +5041,7 @@ rc
 rcgu
 rd
 re
+re-enable
 re-read
 reach
 reachability
@@ -5309,6 +5319,7 @@ reusing
 rev
 rev-parse
 reveal
+revealing
 reverse
 review
 reviewed
@@ -6021,6 +6032,7 @@ strings
 strip
 strip's
 striped
+stripped
 strips
 stroke
 strokes
@@ -6607,6 +6619,7 @@ unrecorded
 unref
 unrelated
 unrelated-00a1
+unreviewed
 unsafe
 unsaid
 unsaved

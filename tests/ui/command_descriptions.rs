@@ -42,6 +42,7 @@ fn with_release() -> Arc<FakeBackend> {
     let fake = FakeBackend::seeded();
     fake.update(|s| {
         s.shared_commands = vec![SharedCommand {
+            local: None,
             id: Uuid::from_u128(40),
             label: "Release".into(),
             line: "./release.sh".into(),

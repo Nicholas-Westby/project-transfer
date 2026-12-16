@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 fn shared(id: Uuid, line: &str, at: i64) -> SharedCommand {
     SharedCommand {
+        local: None,
         id,
         label: "Release".into(),
         line: line.into(),
@@ -101,6 +102,7 @@ fn an_edit_is_stamped_after_the_version_it_replaces() {
 fn a_shared_edit_reaches_every_linked_command() {
     let s = Uuid::new_v4();
     let on_windows = SharedCommand {
+        local: None,
         created_on: Os::Windows,
         ..shared(s, "./release.sh v2", 10)
     };

@@ -18,12 +18,20 @@ pub struct Input {
 /// `$INPUT_X` and `${INPUT_X}` as sh writes them, `$env:INPUT_X` and
 /// `${env:INPUT_X}` as PowerShell does.
 pub fn inputs(line: &str) -> Vec<Input> {
+    variables(line, PREFIX)
+}
+
+pub fn configuration(line: &str) -> Vec<Input> {
+    variables(line, "CONFIG_")
+}
+
+fn variables(line: &str, prefix: &str) -> Vec<Input> {
     let mut found: Vec<Input> = Vec::new();
     let mut rest = line;
     while let Some(at) = rest.find('$') {
         rest = &rest[at + 1..];
         let named = without_env(rest.strip_prefix('{').unwrap_or(rest));
-        let Some(name) = named.strip_prefix(PREFIX) else {
+        let Some(name) = named.strip_prefix(prefix) else {
             continue;
         };
         let end = name
@@ -34,7 +42,7 @@ pub fn inputs(line: &str) -> Vec<Input> {
         if !name.chars().any(|c| c.is_ascii_alphanumeric()) {
             continue;
         }
-        let var = format!("{PREFIX}{name}");
+        let var = format!("{prefix}{name}");
         if !found.iter().any(|i| i.var == var) {
             found.push(Input {
                 label: label(name),

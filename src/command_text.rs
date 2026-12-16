@@ -12,6 +12,7 @@ pub const MAX_COMMAND_DESCRIPTION_CHARS: usize = 500;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CommandText {
+    pub local: Local,
     pub label: String,
     pub line: String,
     /// What the command is for, or nothing.
@@ -23,6 +24,7 @@ pub struct CommandText {
 impl CommandText {
     pub fn new(label: impl Into<String>, line: impl Into<String>) -> CommandText {
         CommandText {
+            local: Local::default(),
             label: label.into(),
             line: line.into(),
             description: String::new(),
@@ -53,6 +55,7 @@ impl CommandText {
         let description = self.description.trim();
         let line = self.line.trim().replace("\r\n", "\n");
         CommandText {
+            local: self.local.for_line(&line),
             label: self.label.trim().to_string(),
             description: description
                 .chars()
@@ -68,6 +71,7 @@ impl CommandText {
 impl Command {
     pub fn text(&self) -> CommandText {
         CommandText {
+            local: self.local(),
             label: self.label.clone(),
             line: self.line.clone(),
             description: self.description.clone(),
@@ -79,11 +83,84 @@ impl Command {
 impl SharedCommand {
     pub fn text(&self) -> CommandText {
         CommandText {
+            local: Local {
+                hidden: matches!(self.local, Some(crate::model::LocalShare::Hidden)),
+                ..Default::default()
+            },
             label: self.label.clone(),
             line: self.line.clone(),
             description: self.description.clone(),
             types: self.input_types.clone(),
         }
+    }
+}
+
+/// Per-project settings, including values that callers never supply.
+#[derive(Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Local {
+    #[serde(default)]
+    pub hidden: bool,
+    #[serde(default)]
+    pub values: std::collections::BTreeMap<String, String>,
+}
+
+impl std::fmt::Debug for Local {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Local")
+            .field("hidden", &self.hidden)
+            .field("variables", &self.values.keys())
+            .finish()
+    }
+}
+
+impl Local {
+    pub fn empty(&self) -> bool {
+        !self.hidden && self.values.is_empty()
+    }
+
+    pub(crate) fn validate(&self) -> Result<(), String> {
+        if self
+            .values
+            .values()
+            .any(|v| v.contains('\0') || v.len() > crate::remote_commands::MAX_INPUT_BYTES)
+        {
+            return Err("Use configuration values of up to 16 KiB without null characters.".into());
+        }
+        Ok(())
+    }
+
+    pub fn for_line(&self, line: &str) -> Self {
+        let values = crate::command_inputs::configuration(line)
+            .into_iter()
+            .map(|input| {
+                let value = self.values.get(&input.var).cloned().unwrap_or_default();
+                (input.var, value)
+            })
+            .collect();
+        Self {
+            hidden: self.hidden,
+            values,
+        }
+    }
+}
+
+impl Command {
+    pub fn local(&self) -> Local {
+        self.remote
+            .as_ref()
+            .map(|r| r.local.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn hidden(&self) -> bool {
+        self.remote.as_ref().is_some_and(|r| r.local.hidden)
+    }
+
+    /// Only declared CONFIG_ variables may reach the shell. Even a backup
+    /// with arbitrary keys cannot override PATH or an INPUT_ variable.
+    pub(crate) fn environment(&self, mut inputs: Vec<(String, String)>) -> Vec<(String, String)> {
+        inputs.extend(self.local().for_line(&self.line).values);
+        inputs
     }
 }
 

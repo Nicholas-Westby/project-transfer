@@ -181,6 +181,7 @@ mod tests {
     #[test]
     fn shared_commands_settle_on_the_description_too() {
         let shared = |description: &str| SharedCommand {
+            local: None,
             id: Uuid::nil(),
             label: "Release".into(),
             line: "./release.sh".into(),

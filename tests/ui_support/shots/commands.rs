@@ -14,6 +14,7 @@ use std::sync::Arc;
 fn with_shared_commands() -> Arc<FakeBackend> {
     use project_transfer::model::{Command, Os, SharedCommand};
     let release = SharedCommand {
+        local: None,
         id: uuid::Uuid::from_u128(40),
         label: "Release".into(),
         line: "./release.sh --notes \"$INPUT_RELEASE_NOTES\"".into(),
@@ -24,6 +25,7 @@ fn with_shared_commands() -> Arc<FakeBackend> {
         deleted: false,
     };
     let deps = SharedCommand {
+        local: None,
         id: uuid::Uuid::from_u128(43),
         label: "Restore packages".into(),
         line: "dotnet restore".into(),

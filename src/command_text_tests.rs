@@ -41,3 +41,20 @@ fn commands_saved_or_sent_before_descriptions_read_as_undescribed() {
         (String::new(), String::new())
     );
 }
+
+#[test]
+fn only_declared_configuration_survives_edits_and_debug_omits_values() {
+    let mut t = CommandText::new(
+        "Tag",
+        "$CONFIG_A ${CONFIG_A} $env:CONFIG_B ${env:CONFIG_C} $INPUT_X",
+    );
+    for var in ["PATH", "CONFIG_A", "INPUT_X", "CONFIG_OLD"] {
+        t.local.values.insert(var.into(), "private value".into());
+    }
+    let t = t.tidied();
+    assert_eq!(t.local.values.len(), 3);
+    assert_eq!(t.local.values["CONFIG_A"], "private value");
+    assert_eq!(t.local.values["CONFIG_B"], "");
+    assert_eq!(t.local.values["CONFIG_C"], "");
+    assert!(!format!("{t:?}").contains("private value"));
+}

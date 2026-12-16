@@ -10,6 +10,7 @@ use support::*;
 
 fn release(at: i64) -> SharedCommand {
     SharedCommand {
+        local: None,
         id: uuid::Uuid::from_u128(77),
         label: "Release".into(),
         line: "./release.sh".into(),
@@ -116,6 +117,7 @@ async fn sync_details_swaps_shared_commands_both_ways() {
     let (a, b) = pair_full().await;
     let p = garden_with_release(&a).await;
     let deploy = SharedCommand {
+        local: None,
         id: uuid::Uuid::from_u128(78),
         label: "Deploy".into(),
         ..release(9)

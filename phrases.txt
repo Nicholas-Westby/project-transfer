@@ -405,6 +405,7 @@ ListWidth
 LiteralPath
 LoadOp
 LocalHost
+LocalShare
 LSMinimumSystemVersion
 MacBook
 MacOS

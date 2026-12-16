@@ -17,6 +17,7 @@ pub fn after(before: &CommandText, change: &Change) -> CommandText {
     let mut types: Vec<TypedInput> = before.types.iter().filter(|t| !named(t)).cloned().collect();
     types.extend(change.types.iter().cloned());
     CommandText {
+        local: before.local.for_line(&line),
         label: change.label.clone().unwrap_or_else(|| before.label.clone()),
         description: change
             .description
@@ -30,7 +31,13 @@ pub fn after(before: &CommandText, change: &Change) -> CommandText {
 /// Stands for everything the sheet shows of a command, so that accepting
 /// saves what was shown and nothing that changed after it was drawn.
 pub fn shown_hash(text: &CommandText) -> String {
-    let parts = (&text.label, &text.line, &text.description, &text.types);
+    let parts = (
+        &text.label,
+        &text.line,
+        &text.description,
+        &text.types,
+        &text.local,
+    );
     let bytes = serde_json::to_vec(&parts).unwrap_or_default();
     Sha256::digest(&bytes)
         .iter()

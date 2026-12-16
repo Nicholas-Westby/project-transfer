@@ -110,6 +110,7 @@ pub struct NewCommand {
 impl NewCommand {
     pub fn text(&self) -> CommandText {
         CommandText {
+            local: Default::default(),
             label: self.label.clone(),
             line: self.line.clone(),
             description: self.description.clone(),

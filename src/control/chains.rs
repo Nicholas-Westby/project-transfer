@@ -26,6 +26,9 @@ fn listed(items: &[Item<Shown>], within: &str) -> Value {
                 "steps": listed(&g.steps, &number),
             }),
         };
+        if let Item::Step(s) = item {
+            super::commands::hide_script(&mut entry, &s.command.line);
+        }
         // The first one always runs.
         if n > 0 {
             entry["if"] = json!(item.when().word());

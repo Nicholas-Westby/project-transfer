@@ -92,6 +92,41 @@ pub(super) fn command_fields(
     typed_inputs(ui, text, custom);
 }
 
+pub(super) fn local_settings(ui: &mut Ui, text: &mut CommandText) {
+    widgets::small_muted(
+        ui,
+        "For a saved value use $CONFIG_NAME or $env:CONFIG_NAME. Set it here for this project.",
+    );
+    for input in crate::command_inputs::configuration(&text.line) {
+        let name = &input.var;
+        let value = text.local.values.entry(name.clone()).or_default();
+        widgets::muted(ui, name);
+        let r = widgets::field(
+            ui,
+            TextEdit::singleline(value)
+                .password(true)
+                .desired_width(f32::INFINITY),
+        );
+        ui.ctx()
+            .accesskit_node_builder(r.id, |n| n.set_label(format!("{name} saved value")));
+        if let Some(mut state) = TextEdit::load_state(ui.ctx(), r.id) {
+            state.clear_undoer();
+            TextEdit::store_state(ui.ctx(), r.id, state);
+        }
+    }
+    super::tick_mark::checkbox(
+        ui,
+        &mut text.local.hidden,
+        "Hide script from other computers",
+    );
+    if text.local.hidden || !text.local.values.is_empty() {
+        widgets::small_muted(
+            ui,
+            "Saved values stay here. Hiding a shared script keeps the library entry and its links here too. Earlier copies remain readable. Names, descriptions, input rules and output are still visible. Settings and backups store values as plain text.",
+        );
+    }
+}
+
 /// The box for what a command or a chain is for, with an example of it.
 pub(super) fn description_box(ui: &mut Ui, text: &mut String, example: &str) {
     // Not "Description", which names the project's own box behind the sheet.

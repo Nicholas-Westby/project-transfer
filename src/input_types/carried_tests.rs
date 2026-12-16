@@ -76,6 +76,7 @@ fn a_commands_text_comes_with_its_types() {
     let c = command(None, 5);
     assert_eq!(c.text().types, types());
     let s = SharedCommand {
+        local: None,
         id: Uuid::new_v4(),
         label: c.label.clone(),
         line: c.line.clone(),
@@ -136,6 +137,7 @@ fn a_linked_command_gives_back_the_types_an_older_version_dropped_from_the_share
     let shared_id = Uuid::new_v4();
     let c = command(Some(shared_id), 5);
     let mut library = vec![SharedCommand {
+        local: None,
         id: shared_id,
         label: c.label.clone(),
         line: c.line.clone(),
@@ -156,6 +158,7 @@ fn a_linked_command_gives_back_the_types_an_older_version_dropped_from_the_share
 fn shared_commands_settle_on_the_types_an_older_version_dropped() {
     let c = command(None, 5);
     let full = SharedCommand {
+        local: None,
         id: Uuid::nil(),
         label: c.label,
         line: c.line,
@@ -166,6 +169,7 @@ fn shared_commands_settle_on_the_types_an_older_version_dropped() {
         deleted: false,
     };
     let dropped = SharedCommand {
+        local: None,
         input_types: Vec::new(),
         ..full.clone()
     };

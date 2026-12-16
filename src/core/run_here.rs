@@ -199,6 +199,7 @@ impl Core {
             s.command_runs.insert(cmd, CommandRun::started(None));
         });
         let (tx, rx) = std::sync::mpsc::channel();
+        let env = command.environment(env);
         let running = match commands::run_with_input(&command.line, &cwd, &env, tx, true) {
             Ok(r) => r,
             Err(e) => {

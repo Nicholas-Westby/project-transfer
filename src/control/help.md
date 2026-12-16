@@ -62,7 +62,7 @@ The answer looks like this. Its values are examples: the commands, computers and
       ]
     }
 
-- `command` is the text that runs on the other computer, in that project's primary folder there, with its user's login shell (PowerShell on Windows). Read it with `description` to see what the command does. You can't change it.
+- `command` is the text that runs on the other computer, in that project's primary folder there, with its user's login shell (PowerShell on Windows). For a hidden script it is null and `obfuscated` is true. Its description, inputs and output are still visible.
 - `inputs` are the values the command asks for. Each reaches it as an environment variable of that name.
 - Each input has a type, and the command runs only when every value fits its input's type. `type` is the type's id, `type_name` what the app calls it, `accepts` the rule in words, and `valid` and `invalid` are values that fit and values that don't. "Input types" below lists them all.
 - An input of type `file` or `files` takes files from this computer rather than text, and also has `max_files` and `max_bytes`, the most files and bytes a run takes. See "Send files with a run" below.
@@ -521,3 +521,7 @@ Send `POST /v1/events` with `{"computer":"Desktop"}` to get the current `cursor`
 Each entry in `events` gives an event `id`, `command_id`, `project_id`, `at_ms` (Unix milliseconds), `exit_code` and `stopped`. Match ids from `GET /v1/commands`. For example, after a publish command exits with code 0, request a pull. Deduplicate by event id on retries. The host keeps its last 128 completions for this computer in memory. If `missed` is true after a restart or an expired cursor, check current state and resume at the returned cursor.
 
 Local and remote starts of offered scripts and chains count. Only the chain as a whole reports completion. A command must be offered to this computer when it runs and when you read the result. Events omit arguments, output and who started the run.
+
+## Hidden scripts and saved settings
+
+For a script marked `obfuscated: true`, `command` is null, including in a chain step. Choose it by name or id and supply its listed inputs as usual. The host supplies its own saved `CONFIG_` variables at execution time. Programs cannot read or override those settings through the API. A script can still print them.

@@ -98,6 +98,20 @@ pub fn paused(p: &Project, c: &Command) -> bool {
     }
 }
 
+// Older peers discover inputs by parsing the line. A non-executable
+// stand-in preserves that contract without sending any script fragments.
+pub const HIDDEN: &str = "# Script hidden by host";
+pub(crate) fn public_line(c: &Command) -> String {
+    if !c.hidden() {
+        return c.line.clone();
+    }
+    let mut line = HIDDEN.to_string();
+    for input in crate::command_inputs::inputs(&c.line) {
+        line.push_str(&format!(" ${}", input.var));
+    }
+    line
+}
+
 /// What `computer` may run here, in the order of the projects.
 pub fn offered(projects: &[Project], computer: InstanceId) -> Vec<RemoteCommand> {
     let mut list = Vec::new();
@@ -117,12 +131,15 @@ pub fn offered(projects: &[Project], computer: InstanceId) -> Vec<RemoteCommand>
                 project_name: p.name.clone(),
                 id: c.id,
                 label: c.label.clone(),
-                line: c.line.clone(),
+                line: public_line(c),
                 description,
                 input_types: c.input_types.clone(),
                 os: Os::current(),
                 builtin: builtin(c).map(String::from),
-                chain: c.chain.as_ref().and_then(|steps| steps.outline(p).ok()),
+                chain: c
+                    .chain
+                    .as_ref()
+                    .and_then(|steps| steps.remote_outline(p).ok()),
             });
         }
     }
@@ -151,6 +168,29 @@ pub fn edited_here(c: &mut Command) {
     }
 }
 
+/// Keep host settings even on a command nobody else can run.
+pub(crate) fn configure(c: &mut Command, local: crate::command_text::Local) {
+    if !local.empty() {
+        keep(c);
+    }
+    if let Some(r) = &mut c.remote {
+        r.local = local;
+    }
+}
+
+pub(crate) fn keep(c: &mut Command) {
+    if c.remote.is_none() {
+        c.remote = Some(RemoteRuns {
+            local: Default::default(),
+            gated: false,
+            computers: vec![],
+            allowed_hash: approved_hash(c),
+            builtin: None,
+            texts: vec![],
+        });
+    }
+}
+
 /// Lets `computers`, and no others, run `c` here with the text it has now.
 /// From the first of them on it stays on this computer, and still does
 /// once none is left: its text may be there to stay, so only `let_travel`
@@ -171,6 +211,7 @@ pub fn allow(c: &mut Command, computers: &[InstanceId], now_ms: i64) {
         return;
     }
     c.remote = Some(RemoteRuns {
+        local: c.local(),
         gated: gated(c),
         computers: ticked,
         allowed_hash: approved_hash(c),

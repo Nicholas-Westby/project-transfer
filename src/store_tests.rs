@@ -242,6 +242,7 @@ fn shared_commands_round_trip_and_missing_is_empty() {
     let (_d, s) = store();
     assert!(s.load_shared_commands().unwrap().is_empty());
     let c = SharedCommand {
+        local: None,
         id: Uuid::new_v4(),
         label: "Release".into(),
         line: "./release.sh".into(),
