@@ -1111,6 +1111,7 @@ arms
 around
 arrange
 arrangement
+arranges
 array
 arrival
 arrivals
@@ -6898,6 +6899,7 @@ web
 webp
 wedge
 week
+weighs
 weight
 weighted
 well
