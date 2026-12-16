@@ -186,7 +186,22 @@ impl Core {
                 self.allow_remote_runs(p, c, computers).await
             }
             Action::LetCommandTravel(p, c) => self.let_command_travel(p, c).await,
-            Action::ConfigureFiles(p, push, grant) => self.let_files(p, grant, push).await,
+            Action::ConfigureStatus(p, grant) => {
+                self.let_files(p, grant, super::pull_files::GrantKind::Status)
+                    .await
+            }
+            Action::ConfigureFiles(p, push, grant) => {
+                self.let_files(
+                    p,
+                    grant,
+                    if push {
+                        super::pull_files::GrantKind::Push
+                    } else {
+                        super::pull_files::GrantKind::Pull
+                    },
+                )
+                .await
+            }
             Action::LetPullFiles(p, computers) => {
                 self.let_files(
                     p,
@@ -194,7 +209,7 @@ impl Core {
                         computers,
                         ..Default::default()
                     },
-                    false,
+                    super::pull_files::GrantKind::Pull,
                 )
                 .await
             }
@@ -205,7 +220,7 @@ impl Core {
                         computers,
                         ..Default::default()
                     },
-                    true,
+                    super::pull_files::GrantKind::Push,
                 )
                 .await
             }

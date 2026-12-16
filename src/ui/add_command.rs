@@ -7,12 +7,11 @@ use super::chain_remote::edit_reaches;
 use super::command_editor::{command_fields, linked_note, share_box};
 use super::remote_box::remote_box;
 use super::shared_list::{live_shared, pick_shared};
-use super::{App, Confirm, Sheet, dialogs, pull_files, widgets};
+use super::{App, Confirm, Sheet, dialogs, widgets};
 use crate::backup::Operation;
 use crate::command_text::CommandText;
-use crate::core::{Action, UiState};
+use crate::core::{Action, GrantKind, UiState};
 use crate::model::{Command, InstanceId, Project, ProjectId, SharedCommandId};
-use crate::remote_commands::{PULL_FILES_LABEL, PUSH_FILES_LABEL};
 use egui::Ui;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -34,7 +33,8 @@ pub struct Draft {
     pub restore_description: String,
     /// The paired computers ticked to pull the project's files.
     pub pulls: crate::core::FileGrant,
-    pub push: bool,
+    pub(crate) grant: GrantKind,
+    pub status: crate::core::FileGrant,
     pub pushes: crate::core::FileGrant,
     pub picked: Option<SharedCommandId>,
     /// Add the picked one linked rather than as a separate copy.
@@ -66,7 +66,8 @@ impl Draft {
             restore_description: String::new(),
             pulls: Default::default(),
             pushes: Default::default(),
-            push: false,
+            grant: GrantKind::Pull,
+            status: Default::default(),
             picked: None,
             linked: true,
             editing: None,
@@ -130,7 +131,7 @@ impl App {
                 return super::chain_editor::body(ui, s, p, &mut d.chain, "Add chain").map(added);
             }
             match (d.built_in, d.from_shared) {
-                (true, _) => built_in(ui, s, p, &mut d),
+                (true, _) => super::transfer_grant::built_in(ui, s, p, &mut d),
                 (false, true) => pick_shared(ui, s, p, &list, &mut d),
                 (false, false) => new_command(ui, s, &mut d),
             }
@@ -189,7 +190,10 @@ fn adding(d: &Draft) -> Option<Action> {
                 text.clone(),
             ));
         }
-        if d.push {
+        if d.grant == GrantKind::Status {
+            return Some(Action::ConfigureStatus(d.project, d.status.clone()));
+        }
+        if d.grant == GrantKind::Push {
             return Some(Action::ConfigureFiles(d.project, true, d.pushes.clone()));
         }
         return Some(Action::ConfigureFiles(d.project, false, d.pulls.clone()));
@@ -218,75 +222,6 @@ fn new_command(ui: &mut Ui, s: &UiState, d: &mut Draft) -> Option<Asked> {
         remote_box(ui, s, d.project, &mut d.remote, &mut d.gated, None, d.share);
     });
     dialogs::button_row(ui, "Add command", false, d.text.filled()).map(added)
-}
-
-/// Keep separate ticks so switching the direction never grants write
-/// permission to a computer selected for a pull.
-fn built_in(ui: &mut Ui, s: &UiState, p: &Project, d: &mut Draft) -> Option<Asked> {
-    super::arrows::row(ui, |ui| {
-        for (push, label) in [(false, PULL_FILES_LABEL), (true, PUSH_FILES_LABEL)] {
-            if super::marks::choice(ui, d.configuration.is_none() && d.push == push, label)
-                .clicked()
-            {
-                d.push = push;
-                d.configuration = None;
-            }
-        }
-        for op in [Operation::Backup, Operation::Restore] {
-            if super::marks::choice(ui, d.configuration == Some(op), op.label()).clicked() {
-                d.configuration = Some(op);
-            }
-        }
-    });
-    if let Some(op) = d.configuration {
-        let has = p
-            .commands
-            .iter()
-            .any(|c| !c.deleted && Operation::of(c) == Some(op));
-        dialogs::sheet_body(ui, |ui| {
-            if has {
-                widgets::muted(
-                    ui,
-                    format!(
-                        "This project already has {}. Choose Edit on its row.",
-                        op.label()
-                    ),
-                );
-            } else {
-                let text = match op {
-                    Operation::Backup => &mut d.backup_description,
-                    Operation::Restore => &mut d.restore_description,
-                };
-                super::configuration::description(ui, op, text);
-            }
-        });
-        return dialogs::button_row(ui, &format!("Add {}", op.label()), false, !has).map(added);
-    }
-    let (label, ticked) = if d.push {
-        (PUSH_FILES_LABEL, &mut d.pushes)
-    } else {
-        (PULL_FILES_LABEL, &mut d.pulls)
-    };
-    let has = pull_files::of(p, d.push).is_some();
-    dialogs::sheet_body(ui, |ui| {
-        if has {
-            widgets::muted(
-                ui,
-                format!(
-                    "This project has {label} already. Choose Edit on its row to change who can use it."
-                ),
-            );
-        } else {
-            pull_files::file_box(ui, s, p, ticked, d.push);
-        }
-    });
-    dialogs::button_row(
-        ui,
-        &format!("Add {label}"),
-        false,
-        !has && !ticked.computers.is_empty(),
-    )
-    .map(added)
 }
 
 fn edit_shared(ui: &mut Ui, s: &UiState, e: &mut SharedEdit) -> Option<Asked> {

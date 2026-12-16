@@ -48,6 +48,19 @@ impl Core {
         tell: impl FnMut(RunEvent),
     ) -> anyhow::Result<Option<i32>> {
         let conn = self.reach_for_run(ask.peer).await?;
+        if let Some(cmd) = self.known_offers().into_iter().find(|o| {
+            o.computer == ask.peer
+                && o.command.project == ask.run.project
+                && o.command.id == ask.run.command
+                && o.command.builtin.as_deref() == Some(crate::remote_commands::TRANSFER_STATUS)
+        }) {
+            let mut tell = tell;
+            tell(RunEvent::Asked);
+            let direction = self.check_status(conn, &cmd, false).await?;
+            tell(RunEvent::Started);
+            tell(RunEvent::Printed(super::transfer_status::report(direction)));
+            return Ok(Some(0));
+        }
         self.follow_remote(conn, ask, tell).await
     }
 

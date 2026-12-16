@@ -1,1 +1,3 @@
-+LocalShare
++ConfigureStatus
++GrantKind
++TransferStatus

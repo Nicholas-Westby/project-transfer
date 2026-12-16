@@ -670,6 +670,7 @@
 42f-help-keys
 43-pull-add
 43-push-add
+43-transfer-status
 43b-pull-add-ticked
 43c-pull-add-has-it
 43d-pull-row
@@ -938,6 +939,7 @@ age
 agent
 agents
 ages
+aggregate
 ago
 agree
 agreed
@@ -1398,6 +1400,8 @@ brass
 brassicas
 brave
 break
+breaker
+breakers
 breaking
 breaks
 brew
@@ -1837,10 +1841,12 @@ con
 concat
 concentric
 concrete
+concurrent
 cond
 condition
 conditions
 condor
+confidential
 config
 configs
 configuration
@@ -1853,6 +1859,7 @@ confirmed
 confirming
 confirms
 conflict
+conflicting
 confusable
 conin
 conn
@@ -2181,6 +2188,7 @@ dests
 detach
 detached
 detail
+detailed
 details
 deterministic
 dev
@@ -3524,6 +3532,7 @@ invites
 invocation
 invoke
 invoked
+involve
 involved
 inwards
 io
@@ -4479,6 +4488,7 @@ outside
 outstanding
 outvoting
 over
+overall
 overdue
 overflow
 overflows
@@ -4633,6 +4643,7 @@ pending
 people
 per
 per-connection
+per-path
 per-project
 per-user
 percent
@@ -5191,6 +5202,7 @@ remembers
 reminder
 reminds
 remote
+remotely
 removal
 removals
 remove
@@ -5983,7 +5995,9 @@ state's
 statement
 states
 static
+statistics
 status
+status-only
 statuses
 statvfs
 stay
@@ -6102,6 +6116,7 @@ suite
 suites
 suits
 sum
+summarize
 summary
 summed
 summer
@@ -6348,6 +6363,7 @@ timer's
 timers
 times
 timestamp
+timestamp-only
 timestamps
 timing
 tint

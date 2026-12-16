@@ -6,6 +6,7 @@ use super::projects::project;
 use super::{Core, name_list};
 use crate::model::{Command, InstanceId, ProjectId};
 use crate::remote_commands::{self, PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL};
+use crate::remote_commands::{TRANSFER_STATUS, TRANSFER_STATUS_LABEL};
 use crate::transfer::projects::now_ms;
 
 #[derive(Default, Clone, Debug, PartialEq)]
@@ -15,6 +16,13 @@ pub struct FileGrant {
     pub gated: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum GrantKind {
+    Pull,
+    Push,
+    Status,
+}
+
 impl Core {
     /// Which paired computers may copy the project's files from this one.
     /// A project has the command once: ticking others changes that one.
@@ -22,13 +30,13 @@ impl Core {
         &self,
         id: ProjectId,
         grant: FileGrant,
-        push: bool,
+        kind: GrantKind,
     ) -> anyhow::Result<()> {
         let paired = self.paired_among(&grant.computers).await;
         self.edit_commands(|all, _| {
             let p = project(all, id)?;
             let (ids, names): (Vec<InstanceId>, Vec<String>) = paired.into_iter().unzip();
-            configure(p, ids, names, grant, push)
+            configure(p, ids, names, grant, kind)
         })
         .await
     }
@@ -39,24 +47,28 @@ fn configure(
     ids: Vec<InstanceId>,
     names: Vec<String>,
     grant: FileGrant,
-    push: bool,
+    kind: GrantKind,
 ) -> Result<String, String> {
     let name = &p.name;
-    let (kind, label) = if push {
-        (PUSH_FILES, PUSH_FILES_LABEL)
-    } else {
-        (PULL_FILES, PULL_FILES_LABEL)
+    let (builtin, label) = match kind {
+        GrantKind::Pull => (PULL_FILES, PULL_FILES_LABEL),
+        GrantKind::Push => (PUSH_FILES, PUSH_FILES_LABEL),
+        GrantKind::Status => (TRANSFER_STATUS, TRANSFER_STATUS_LABEL),
     };
+    let push = kind == GrantKind::Push;
     let index = p
         .commands
         .iter()
-        .position(|c| !c.deleted && remote_commands::builtin(c) == Some(kind));
+        .position(|c| !c.deleted && remote_commands::builtin(c) == Some(builtin));
     let added = index.is_none();
     let c = if let Some(i) = index {
         let c = &mut p.commands[i];
         remote_commands::allow(c, &ids, now_ms());
         c
     } else {
+        if ids.is_empty() && kind == GrantKind::Status {
+            return Err("Tick a paired computer to let it check transfer status.".into());
+        }
         if ids.is_empty() {
             return Err(if push {
                 "Tick a paired computer to let it push files here.".into()
@@ -64,10 +76,10 @@ fn configure(
                 "Tick a paired computer to let it pull this project's files.".into()
             });
         }
-        let make = if push {
-            remote_commands::push_files
-        } else {
-            remote_commands::pull_files
+        let make = match kind {
+            GrantKind::Pull => remote_commands::pull_files,
+            GrantKind::Push => remote_commands::push_files,
+            GrantKind::Status => remote_commands::transfer_status,
         };
         p.commands.push(make(&ids, now_ms()));
         p.commands.last_mut().unwrap()
@@ -82,6 +94,13 @@ fn configure(
         r.gated = grant.gated;
     }
     let who = name_list(&names);
+    if kind == GrantKind::Status {
+        return Ok(if names.is_empty() {
+            format!("No computer may check transfer status for `{name}` now.")
+        } else {
+            format!("{who} may check transfer status for `{name}`.")
+        });
+    }
     let ask = they_ask(&names);
     let detail = match (push, names.is_empty(), grant.gated, added) {
         (true, true, _, _) => format!("No computer may use `{label}` for `{name}` now."),
@@ -122,6 +141,11 @@ pub(super) fn not_for(c: &Command, what: Not) -> Option<String> {
     if crate::backup::Operation::of(c).is_some() {
         return Some(format!(
             "{label} is a local built-in. Use its button to choose a configuration file."
+        ));
+    }
+    if remote_commands::builtin(c) == Some(TRANSFER_STATUS) {
+        return Some(format!(
+            "`{label}` is built in. Edit it to choose who may check for changes."
         ));
     }
     if remote_commands::builtin(c) == Some(PUSH_FILES) {

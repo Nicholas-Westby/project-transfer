@@ -103,6 +103,7 @@ mod tips;
 mod transfer_bar;
 mod transfer_done;
 mod transfer_failed;
+mod transfer_grant;
 mod transfer_running;
 mod transfer_sheet;
 pub mod type_editor;

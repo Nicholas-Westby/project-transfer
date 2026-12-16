@@ -184,6 +184,7 @@ CompositeAlgorithmSignatures2025
 ComputerMut
 ConfigurationCommand
 ConfigureFiles
+ConfigureStatus
 ConfirmPairCode
 ControlApi
 ControlPort
@@ -320,6 +321,7 @@ GitHub's
 GitignoreBuilder
 GLib
 GLib's
+GrantKind
 GreenScreen
 GroupKind
 GuiRounding
@@ -847,6 +849,7 @@ TransferKind
 TransferRecord
 TransferRequest
 TransferState
+TransferStatus
 TryLockError
 TrySendError
 TurnedAway

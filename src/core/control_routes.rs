@@ -125,7 +125,11 @@ impl Core {
             !(off
                 && matches!(
                     o.command.builtin.as_deref(),
-                    Some(PULL_FILES | crate::remote_commands::PUSH_FILES)
+                    Some(
+                        PULL_FILES
+                            | crate::remote_commands::PUSH_FILES
+                            | crate::remote_commands::TRANSFER_STATUS
+                    )
                 ))
         };
         let all = known.iter().filter(answered).filter(runs);

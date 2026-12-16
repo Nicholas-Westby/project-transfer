@@ -104,6 +104,7 @@ impl App {
                 };
                 let what = match crate::remote_commands::builtin(c) {
                     Some(_) if crate::backup::Operation::of(c).is_some() => "This removes the shortcut from this project. Your backup files and configuration stay in place.".to_string(),
+                    Some(crate::remote_commands::TRANSFER_STATUS) => "The computers ticked for it can no longer check transfer status through it.".into(),
                     Some(crate::remote_commands::PUSH_FILES) => "The computers ticked for it lose this permission to push. Existing files stay on disk.".to_string(),
                     // It was never anywhere else.
                     Some(_) => "The computers ticked for it can no longer pull this project's \

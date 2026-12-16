@@ -72,6 +72,7 @@ mod start;
 mod state;
 mod stopped;
 mod transfer_slot;
+mod transfer_status;
 mod transfer_words;
 mod transfers;
 mod update;
@@ -90,6 +91,7 @@ pub use control::ControlPort;
 pub use options::{HostSearch, StartOptions};
 pub use pair_again::NEW_KEYS;
 pub use pull_files::FileGrant;
+pub(crate) use pull_files::GrantKind;
 pub use remote_calls::RemoteAsk;
 pub use state::{
     ACTIVITY_CAP, ActivityKind, ActivityLine, CommandRun, ControlState, OUTPUT_CAP,

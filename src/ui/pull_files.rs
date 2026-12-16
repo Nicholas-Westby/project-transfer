@@ -3,23 +3,26 @@
 
 use super::said;
 use super::theme::Palette;
-use super::tick_mark;
+use super::transfer_grant::file_box;
 use super::widgets;
 use super::{App, Confirm, Sheet, dialogs, links, rows};
 use crate::core::FileGrant;
+use crate::core::GrantKind;
 use crate::core::{Action, UiState, name_list};
 use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
-use crate::remote_commands::{PULL_FILES, PUSH_FILES, builtin};
+use crate::remote_commands::{
+    PULL_FILES, PUSH_FILES, STATUS_DESCRIPTION, TRANSFER_STATUS, TRANSFER_STATUS_LABEL, builtin,
+};
 use egui::{RichText, Ui};
 
-const PUSH_DOES: &str = "A ticked computer or a program on it can push files into the folders below, even without general push permission. Only you can add or move these folders.";
-const PUSH_GIVES: &str = "A push can replace or delete any file in these folders without asking you, including files used by commands or other projects. Only tick computers you trust.";
+pub(super) const PUSH_DOES: &str = "A ticked computer or a program on it can push files into the folders below, even without general push permission. Only you can add or move these folders.";
+pub(super) const PUSH_GIVES: &str = "A push can replace or delete any file in these folders without asking you, including files used by commands or other projects. Only tick computers you trust.";
 
-const WHAT_IT_DOES: &str = "A built-in command that runs nothing on this computer. A computer \
+pub(super) const WHAT_IT_DOES: &str = "A built-in command that runs nothing on this computer. A computer \
     ticked for it can copy this project's files from this computer to itself, whenever it or a \
     program on it asks, even if it may not pull otherwise.";
 
-const WHAT_IT_GIVES: &str = "A ticked computer can copy every file in this project's folders, \
+pub(super) const WHAT_IT_GIVES: &str = "A ticked computer can copy every file in this project's folders, \
     also the ones the ignore list leaves out. It gets none of the commands and nothing outside \
     these folders, and it can't move them: only you choose where this project's folders are.";
 
@@ -55,103 +58,6 @@ fn granted(c: &Command) -> Vec<InstanceId> {
         .unwrap_or_default()
 }
 
-/// The transfer command in this direction, if the project has one.
-pub(super) fn of(p: &Project, push: bool) -> Option<&Command> {
-    let kind = if push { PUSH_FILES } else { PULL_FILES };
-    let pulls = |c: &&Command| !c.deleted && builtin(c) == Some(kind);
-    p.commands.iter().find(pulls)
-}
-
-/// What the command is and which folders it covers, then one box per
-/// paired computer, ticked for the ones in `ticked`.
-pub(super) fn file_box(ui: &mut Ui, s: &UiState, p: &Project, grant: &mut FileGrant, push: bool) {
-    let ticked = &mut grant.computers;
-    if grant.gated {
-        widgets::small_muted(
-            ui,
-            "Each transfer through this command needs your approval. General push and pull permissions are separate. Turn them off under Manage paired computers to restrict file access.",
-        );
-    } else {
-        widgets::small_muted(ui, if push { PUSH_DOES } else { WHAT_IT_DOES });
-    }
-    super::command_fields::description_box(
-        ui,
-        &mut grant.description,
-        if push {
-            "Receives changes from the build computer"
-        } else {
-            "Copies this project's files to the requesting computer"
-        },
-    );
-    ui.add_space(10.0);
-    covered(ui, p);
-    ui.add_space(10.0);
-    widgets::muted(ui, if push { "May push" } else { "May pull" });
-    // One unpaired while the sheet was open is no longer there to tick.
-    ticked.retain(|id| s.peer(*id).is_some());
-    if s.peers.is_empty() {
-        widgets::small_muted(
-            ui,
-            if push {
-                "Pair a computer to let it push files here."
-            } else {
-                "Pair a computer to let it pull this project's files."
-            },
-        );
-        return;
-    }
-    for p in &s.peers {
-        let id = p.peer.id;
-        let mut on = ticked.contains(&id);
-        if tick_mark::checkbox(ui, &mut on, &p.peer.name).changed() {
-            ticked.retain(|t| *t != id);
-            if on {
-                ticked.push(id);
-            }
-        }
-    }
-    if !ticked.is_empty() {
-        super::remote_box::approval(ui, ticked, &mut grant.gated);
-        widgets::caution(
-            ui,
-            if push && grant.gated {
-                "An approved push can replace or delete any file in these folders."
-            } else if push {
-                PUSH_GIVES
-            } else {
-                WHAT_IT_GIVES
-            },
-        );
-    }
-}
-
-/// The folders a ticked computer copies from, by where they are here: the
-/// names alone wouldn't show one that isn't where its user thinks it is.
-fn covered(ui: &mut Ui, p: &Project) {
-    widgets::muted(ui, "Folders it covers");
-    // A computer that may push can have set one up, at a place it named.
-    widgets::small_muted(
-        ui,
-        "Check that each is a folder you mean to share, all of it.",
-    );
-    for f in &p.folders {
-        match &f.local_path {
-            Some(path) => {
-                let at = widgets::display_path(path);
-                ui.label(widgets::small_mono(at));
-            }
-            None => {
-                let none = format!(
-                    "{} has no folder on this computer yet. Nothing of it can be copied until \
-                     you choose one.",
-                    f.name
-                );
-                widgets::small_muted(ui, none);
-            }
-        }
-    }
-}
-
 impl App {
     /// Who may pull, for a project that has the command already.
     pub(super) fn pull_files_sheet(&mut self, ui: &mut Ui, s: &UiState, mut d: Draft) {
@@ -164,29 +70,36 @@ impl App {
             self.view.sheet = Sheet::None;
             return;
         };
-        let push = p
-            .commands
-            .iter()
-            .any(|c| c.id == d.id && builtin(c) == Some(PUSH_FILES));
+        let Some(c) = p.commands.iter().find(|c| c.id == d.id) else {
+            return;
+        };
+        let (kind, label, save) = match builtin(c) {
+            Some(PUSH_FILES) => (GrantKind::Push, "Push files", "Save who may push"),
+            Some(PULL_FILES) => (GrantKind::Pull, "Pull files", "Save who may pull"),
+            Some(TRANSFER_STATUS) => (
+                GrantKind::Status,
+                TRANSFER_STATUS_LABEL,
+                "Save who may check",
+            ),
+            _ => {
+                self.view.sheet = Sheet::None;
+                return;
+            }
+        };
         let r = dialogs::sheet(ui, "pull_files", 520.0, true, |ui| {
-            dialogs::sheet_title(ui, if push { "Push files" } else { "Pull files" });
-            dialogs::sheet_body(ui, |ui| file_box(ui, s, p, &mut d.grant, push));
-            dialogs::button_row(
-                ui,
-                if push {
-                    "Save who may push"
-                } else {
-                    "Save who may pull"
-                },
-                false,
-                true,
-            )
+            dialogs::sheet_title(ui, label);
+            dialogs::sheet_body(ui, |ui| file_box(ui, s, p, &mut d.grant, kind));
+            dialogs::button_row(ui, save, false, true)
         });
         match (r.dismissed, r.inner) {
             (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
             (_, Some(true)) => {
                 if d != was {
-                    self.act(Action::ConfigureFiles(d.project, push, d.grant));
+                    self.act(if kind == GrantKind::Status {
+                        Action::ConfigureStatus(d.project, d.grant)
+                    } else {
+                        Action::ConfigureFiles(d.project, kind == GrantKind::Push, d.grant)
+                    });
                 }
                 self.view.sheet = Sheet::None;
             }
@@ -199,7 +112,7 @@ impl App {
     pub(super) fn builtin_row(&mut self, ui: &mut Ui, s: &UiState, p: &Project, c: &Command) {
         let pal = Palette::of(ui.ctx());
         let push = builtin(c) == Some(PUSH_FILES);
-        let known = push || builtin(c) == Some(PULL_FILES);
+        let known = push || matches!(builtin(c), Some(PULL_FILES | TRANSFER_STATUS));
         let (_, (edit, delete)) = rows::Ends::new(ui, ("command", c.id))
             .truncate()
             .spacing(links::gap(ui))
@@ -211,6 +124,7 @@ impl App {
                         ui,
                         "Built in",
                         match known {
+                            true if builtin(c)==Some(TRANSFER_STATUS) => STATUS_DESCRIPTION,
                             true if crate::remote_commands::gated(c) => "Approve each transfer through this command. General transfer permissions are separate.",
                             true if push => PUSH_DOES,
                             true => WHAT_IT_DOES,
@@ -258,7 +172,27 @@ fn who_badge(ui: &mut Ui, s: &UiState, c: &Command) -> &'static str {
             "Gated",
             format!("Approve each request by {}.", name_list(&names)),
         );
+        if builtin(c) == Some(TRANSFER_STATUS) {
+            return "Requires approval for each check.";
+        }
         return "Requires approval for each transfer.";
+    }
+    if builtin(c) == Some(TRANSFER_STATUS) {
+        let text = match names.len() {
+            0 => "No computer may check".to_string(),
+            1 => format!("{} may check", names[0]),
+            n => format!("{n} computers may check"),
+        };
+        super::tips::badge(
+            ui,
+            &text,
+            if names.is_empty() {
+                STATUS_DESCRIPTION.into()
+            } else {
+                format!("{} can check for changes.", name_list(&names))
+            },
+        );
+        return "Reports differences without listing files.";
     }
     if builtin(c) == Some(PUSH_FILES) {
         let who = match names.as_slice() {

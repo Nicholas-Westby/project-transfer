@@ -48,6 +48,12 @@ fn add_built_in(h: &mut Window) {
 
 pub fn all(dir: &Path) {
     let none = |_: &mut Window| {};
+    tall(dir, "43-transfer-status", FakeBackend::seeded(), |h| {
+        add_built_in(h);
+        h.get_by_label("Transfer status").click_accesskit();
+        h.run_ok();
+        h.get_by_label("Desktop Swift Heron").click_accesskit();
+    });
     tall(dir, "43-push-add", FakeBackend::seeded(), |h| {
         add_built_in(h);
         h.get_by_label("Push files").click_accesskit();

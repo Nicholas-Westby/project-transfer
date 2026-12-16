@@ -8,6 +8,9 @@ use crate::model::{Command, CommandId, InstanceId, Os, Project, ProjectId, Remot
 use crate::protocol::RemoteCommand;
 
 /// What `RemoteRuns::builtin` and `RemoteCommand::builtin` call it.
+pub const TRANSFER_STATUS: &str = "transfer_status";
+pub const TRANSFER_STATUS_LABEL: &str = "Transfer status";
+pub const STATUS_DESCRIPTION: &str = "Checks whether the project differs and suggests a direction. It lists no files and copies nothing.";
 pub const PUSH_FILES: &str = "push_files";
 pub const PUSH_FILES_LABEL: &str = "Push files";
 pub const PULL_FILES: &str = "pull_files";
@@ -48,6 +51,10 @@ pub fn pull_files(computers: &[InstanceId], now_ms: i64) -> Command {
 
 pub fn push_files(computers: &[InstanceId], now_ms: i64) -> Command {
     built_in_command(computers, now_ms, PUSH_FILES, PUSH_FILES_LABEL)
+}
+
+pub fn transfer_status(computers: &[InstanceId], now_ms: i64) -> Command {
+    built_in_command(computers, now_ms, TRANSFER_STATUS, TRANSFER_STATUS_LABEL)
 }
 
 fn built_in_command(computers: &[InstanceId], now_ms: i64, kind: &str, label: &str) -> Command {

@@ -1,9 +1,8 @@
 //! Remote commands: a command this computer runs for the paired computers
 //! its user ticked. Those computers see it, run it here and read what it
-//! prints, whatever they may push or pull; they never change it. To keep
-//! it so, the command stays on this computer: it goes to other computers
-//! as a deletion, and nothing they send replaces it or says who may run
-//! what. What may run is the text this computer's user allowed, by its hash.
+//! prints, whatever they may push or pull. Grants stay here. A public
+//! shared script can change during library exchange, but a new script or
+//! new input types cannot run remotely without review on this computer.
 //! A chain of commands goes by the same rules (`chain`), with a hash of
 //! each of its commands' texts.
 //!
@@ -22,9 +21,10 @@ use crate::shared_commands::stamp_after;
 mod built_in;
 use crate::model::FolderId;
 pub use built_in::{
-    PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL, builtin, configuration,
-    file_description, may_pull, may_push, pull_files, pull_offers, pulled_by_others, push_files,
-    push_offers, pushed_by_others,
+    PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL, STATUS_DESCRIPTION,
+    TRANSFER_STATUS, TRANSFER_STATUS_LABEL, builtin, configuration, file_description, may_pull,
+    may_push, pull_files, pull_offers, pulled_by_others, push_files, push_offers, pushed_by_others,
+    transfer_status,
 };
 
 /// The longest value taken for one input. Values become environment
@@ -57,6 +57,12 @@ pub fn placed_by_user(p: &Project, folder: FolderId) -> Option<&'static str> {
     }
     if pulled_by_others(p) {
         return Some("other computers pull this project's files from this computer");
+    }
+    if p.commands
+        .iter()
+        .any(|c| builtin(c) == Some(TRANSFER_STATUS) && runs_for_others(c))
+    {
+        return Some("other computers check this project’s transfer status");
     }
     let runs = p.primary == folder && p.commands.iter().any(runs_for_others);
     runs.then_some("other computers run this project's commands in it")
@@ -119,7 +125,10 @@ pub fn offered(projects: &[Project], computer: InstanceId) -> Vec<RemoteCommand>
         for c in p.commands.iter().filter(|c| allowed(p, c, computer)) {
             let description = match builtin(c) {
                 None => c.description.clone(),
-                Some(PUSH_FILES | PULL_FILES) if !c.description.is_empty() => c.description.clone(),
+                Some(TRANSFER_STATUS) if c.description.is_empty() => STATUS_DESCRIPTION.into(),
+                Some(PUSH_FILES | PULL_FILES | TRANSFER_STATUS) if !c.description.is_empty() => {
+                    c.description.clone()
+                }
                 Some(PUSH_FILES) => built_in::PUSH_OLDER.into(),
                 Some(PULL_FILES) => built_in::FOR_AN_OLDER_VERSION.to_string(),
                 // One a newer version wrote, which this one can't do.

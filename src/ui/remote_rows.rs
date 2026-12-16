@@ -50,7 +50,9 @@ impl App {
         in_list: bool,
     ) {
         // One the app has built in has no text and nothing to run there.
-        if c.builtin.is_some() {
+        if c.builtin.is_some()
+            && c.builtin.as_deref() != Some(crate::remote_commands::TRANSFER_STATUS)
+        {
             return self.offer_row(ui, s, peer, c, in_list);
         }
         let pal = Palette::of(ui.ctx());
@@ -108,6 +110,14 @@ impl App {
                             super::tips::row_badge(ui, "Chain", &row, CHAIN);
                             let text = RichText::new(summary(&outline.chain)).color(pal.muted());
                             ui.label(text).tip(outlined(&outline.chain));
+                        }
+                        None if c.builtin.is_some() => {
+                            super::tips::row_badge(
+                                ui,
+                                "Built in",
+                                &row,
+                                crate::remote_commands::STATUS_DESCRIPTION,
+                            );
                         }
                         None => {
                             ui.label(mono(&c.line).color(pal.muted()))

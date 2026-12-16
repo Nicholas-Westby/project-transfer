@@ -1,0 +1,210 @@
+//! Project-scoped built-ins. Each keeps separate grants, even while
+//! switching tabs in the editor.
+use super::add_command::{Asked, Draft, added};
+use super::pull_files::{PUSH_DOES, PUSH_GIVES, WHAT_IT_DOES, WHAT_IT_GIVES};
+use super::{dialogs, tick_mark, widgets};
+use crate::backup::Operation;
+use crate::core::{FileGrant, GrantKind, UiState};
+use crate::model::Project;
+use crate::remote_commands::{
+    PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL, STATUS_DESCRIPTION,
+    TRANSFER_STATUS, TRANSFER_STATUS_LABEL, builtin,
+};
+use egui::Ui;
+
+/// Keep separate ticks so switching the direction never grants write
+/// permission to a computer selected for a pull.
+pub(super) fn built_in(ui: &mut Ui, s: &UiState, p: &Project, d: &mut Draft) -> Option<Asked> {
+    super::arrows::group(ui, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            for (kind, label) in [
+                (GrantKind::Pull, PULL_FILES_LABEL),
+                (GrantKind::Push, PUSH_FILES_LABEL),
+                (GrantKind::Status, TRANSFER_STATUS_LABEL),
+            ] {
+                if super::marks::choice(ui, d.configuration.is_none() && d.grant == kind, label)
+                    .clicked()
+                {
+                    d.grant = kind;
+                    d.configuration = None;
+                }
+            }
+            for op in [Operation::Backup, Operation::Restore] {
+                if super::marks::choice(ui, d.configuration == Some(op), op.label()).clicked() {
+                    d.configuration = Some(op);
+                }
+            }
+        })
+    });
+    if let Some(op) = d.configuration {
+        let has = p
+            .commands
+            .iter()
+            .any(|c| !c.deleted && Operation::of(c) == Some(op));
+        dialogs::sheet_body(ui, |ui| {
+            if has {
+                widgets::muted(
+                    ui,
+                    format!(
+                        "This project already has {}. Choose Edit on its row.",
+                        op.label()
+                    ),
+                );
+            } else {
+                let text = match op {
+                    Operation::Backup => &mut d.backup_description,
+                    Operation::Restore => &mut d.restore_description,
+                };
+                super::configuration::description(ui, op, text);
+            }
+        });
+        return dialogs::button_row(ui, &format!("Add {}", op.label()), false, !has).map(added);
+    }
+    let (kind, label, ticked) = match d.grant {
+        GrantKind::Pull => (PULL_FILES, PULL_FILES_LABEL, &mut d.pulls),
+        GrantKind::Push => (PUSH_FILES, PUSH_FILES_LABEL, &mut d.pushes),
+        GrantKind::Status => (TRANSFER_STATUS, TRANSFER_STATUS_LABEL, &mut d.status),
+    };
+    let has = p
+        .commands
+        .iter()
+        .any(|c| !c.deleted && builtin(c) == Some(kind));
+    dialogs::sheet_body(ui, |ui| {
+        if has {
+            widgets::muted(
+                ui,
+                format!(
+                    "This project has {label} already. Choose Edit on its row to change who can use it."
+                ),
+            );
+        } else {
+            file_box(ui, s, p, ticked, d.grant);
+        }
+    });
+    dialogs::button_row(
+        ui,
+        &format!("Add {label}"),
+        false,
+        !has && !ticked.computers.is_empty(),
+    )
+    .map(added)
+}
+
+/// What the command is and which folders it covers, then one box per
+/// paired computer, ticked for the ones in `ticked`.
+pub(super) fn file_box(
+    ui: &mut Ui,
+    s: &UiState,
+    p: &Project,
+    grant: &mut FileGrant,
+    kind: GrantKind,
+) {
+    let push = kind == GrantKind::Push;
+    let status = kind == GrantKind::Status;
+    let ticked = &mut grant.computers;
+    if status {
+        widgets::small_muted(ui, STATUS_DESCRIPTION);
+    } else if grant.gated {
+        widgets::small_muted(
+            ui,
+            "Each transfer through this command needs your approval. General push and pull permissions are separate. Turn them off under Manage paired computers to restrict file access.",
+        );
+    } else {
+        widgets::small_muted(ui, if push { PUSH_DOES } else { WHAT_IT_DOES });
+    }
+    super::command_fields::description_box(
+        ui,
+        &mut grant.description,
+        if status {
+            "Checks for changes before syncing"
+        } else if push {
+            "Receives changes from the build computer"
+        } else {
+            "Copies this project's files to the requesting computer"
+        },
+    );
+    ui.add_space(10.0);
+    covered(ui, p, status);
+    ui.add_space(10.0);
+    widgets::muted(
+        ui,
+        if status {
+            "May check transfer status"
+        } else if push {
+            "May push"
+        } else {
+            "May pull"
+        },
+    );
+    // One unpaired while the sheet was open is no longer there to tick.
+    ticked.retain(|id| s.peer(*id).is_some());
+    if s.peers.is_empty() {
+        widgets::small_muted(
+            ui,
+            if status {
+                "Pair a computer to let it check for changes."
+            } else if push {
+                "Pair a computer to let it push files here."
+            } else {
+                "Pair a computer to let it pull this project's files."
+            },
+        );
+        return;
+    }
+    for p in &s.peers {
+        let id = p.peer.id;
+        let mut on = ticked.contains(&id);
+        if tick_mark::checkbox(ui, &mut on, &p.peer.name).changed() {
+            ticked.retain(|t| *t != id);
+            if on {
+                ticked.push(id);
+            }
+        }
+    }
+    if !ticked.is_empty() {
+        super::remote_box::approval(ui, ticked, &mut grant.gated);
+        widgets::caution(
+            ui,
+            if status {
+                "Checks compare the project description and files using each computer’s ignore rules. A check can read large folders. It grants no permission to push or pull."
+            } else if push && grant.gated {
+                "An approved push can replace or delete any file in these folders."
+            } else if push {
+                PUSH_GIVES
+            } else {
+                WHAT_IT_GIVES
+            },
+        );
+    }
+}
+
+/// The folders a ticked computer copies from, by where they are here: the
+/// names alone wouldn't show one that isn't where its user thinks it is.
+fn covered(ui: &mut Ui, p: &Project, status: bool) {
+    widgets::muted(ui, "Folders it covers");
+    // A computer that may push can have set one up, at a place it named.
+    widgets::small_muted(
+        ui,
+        if status {
+            "Only the overall result goes to the requesting computer."
+        } else {
+            "Check that each is a folder you mean to share, all of it."
+        },
+    );
+    for f in &p.folders {
+        match &f.local_path {
+            Some(path) => {
+                let at = widgets::display_path(path);
+                ui.label(widgets::small_mono(at));
+            }
+            None => {
+                let none = format!(
+                    "{} has no folder on this computer yet. Nothing of it can be copied until \
+                     you choose one.",
+                    f.name
+                );
+                widgets::small_muted(ui, none);
+            }
+        }
+    }
+}

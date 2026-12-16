@@ -148,6 +148,7 @@ fn name_of(p: &PeerView) -> String {
 /// particular, pairing again restores those grants even with neither set.
 pub(super) fn permission_caution(s: &UiState, p: &PeerView, allows: Permissions) -> Option<String> {
     let mut commands = 0;
+    let mut status = Vec::new();
     let mut push = Vec::new();
     let mut pull = Vec::new();
     for project in &s.projects {
@@ -156,6 +157,7 @@ pub(super) fn permission_caution(s: &UiState, p: &PeerView, allows: Permissions)
                 continue;
             }
             match remote_commands::builtin(c) {
+                Some(remote_commands::TRANSFER_STATUS) => status.push(widgets::code(&project.name)),
                 Some(PUSH_FILES) => push.push(widgets::code(&project.name)),
                 Some(PULL_FILES) => pull.push(widgets::code(&project.name)),
                 None => commands += 1,
@@ -165,7 +167,7 @@ pub(super) fn permission_caution(s: &UiState, p: &PeerView, allows: Permissions)
     }
     let again = p.peer.must_pair_again();
     let runs = command_caution(commands, again, allows);
-    if push.is_empty() && pull.is_empty() {
+    if push.is_empty() && pull.is_empty() && status.is_empty() {
         return runs;
     }
     let mut parts: Vec<_> = runs.into_iter().collect();
@@ -173,6 +175,12 @@ pub(super) fn permission_caution(s: &UiState, p: &PeerView, allows: Permissions)
         true => "Pairing restores project permissions even with both boxes unticked.".into(),
         false => "Project permissions apply even with both boxes unticked.".into(),
     });
+    if !status.is_empty() {
+        parts.push(format!(
+            "It can check transfer status for {}.",
+            name_list(&status)
+        ));
+    }
     if !push.is_empty() {
         parts.push(format!(
             "Push files lets it replace or delete files in {}, including scripts.",

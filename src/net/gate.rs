@@ -61,7 +61,7 @@ pub fn need(req: &Request) -> Need {
         // The relay itself checks that it is paired with the target too.
         // Which commands a computer may run is said per command
         // (`remote_commands`), not by what it may push or pull.
-        R::ApproveFiles { .. } | R::Status | R::Relay { .. } | R::RunRemote { .. } | R::Notify(_) | R::RunEvents { .. } => Need::Paired,
+        R::TransferStatus { .. } | R::ApproveFiles { .. } | R::Status | R::Relay { .. } | R::RunRemote { .. } | R::Notify(_) | R::RunEvents { .. } => Need::Paired,
         // Whoever proposes a command, nothing changes until this
         // computer's user accepts it (`proposals`).
         R::Propose { .. } | R::ProposalState { .. } | R::WithdrawProposal { .. } => Need::Paired,

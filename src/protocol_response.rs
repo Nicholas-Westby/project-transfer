@@ -44,6 +44,7 @@ pub enum Response {
         #[serde(default)]
         run_events: bool,
     },
+    TransferStatus(Option<crate::model::Direction>),
     RunEvents {
         cursor: uuid::Uuid,
         missed: bool,

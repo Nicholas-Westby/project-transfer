@@ -29,6 +29,7 @@ mod push;
 mod push_file;
 pub mod remote_run;
 mod scanned;
+mod status;
 
 pub struct Ctx<'a> {
     pub shared: &'a Shared,
@@ -157,6 +158,12 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
         Request::RunRemote { run, files } => {
             return remote_run::run(ctx, stream, run, files).await;
         }
+        Request::TransferStatus {
+            project,
+            command,
+            from_os,
+            summary,
+        } => status::check(ctx, state, project, command, from_os, summary).await,
         Request::RunEvents { after, wait } => {
             ctx.shared
                 .run_events

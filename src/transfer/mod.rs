@@ -30,6 +30,7 @@ mod recorded;
 mod replaced;
 mod scans;
 mod sides;
+pub mod status;
 pub mod sync;
 mod sync_choice;
 pub mod sync_count;

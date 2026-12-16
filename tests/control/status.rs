@@ -1,0 +1,142 @@
+//! A status-only grant works between paired instances with no file rights.
+use crate::{api_support::api, core_support::wait, remote_support::*};
+use project_transfer::core::{Action, FileGrant};
+use serde_json::json;
+use std::fs;
+
+#[test]
+fn transfer_status_reports_a_direction_without_transferring_or_listing_files() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired_with_api(dh.path(), ds.path());
+    let garden = project(&pair.host, dh.path(), "garden");
+    let there = dh.path().join("src/garden");
+    let here = ds.path().join("src/garden");
+    let grant = |computers| {
+        pair.host.act(Action::ConfigureStatus(
+            garden,
+            FileGrant {
+                computers,
+                ..Default::default()
+            },
+        ));
+        pair.host.settle();
+    };
+    grant(vec![pair.sandbox_id]);
+    let api = api(&pair.sandbox);
+    let (_, list) = api.json("/v1/commands");
+    let c = &list["commands"][0];
+    assert_eq!(c["builtin"], "transfer_status", "{list}");
+    assert!(c.get("folders").is_none());
+    let id = pair.host.state().project(garden).unwrap().commands[0].id;
+    let ask = || api.run(json!({"command":id}));
+    let check = |direction: Option<&str>| {
+        let (code, r) = ask();
+        assert_eq!(code, 200, "{r}");
+        assert_eq!(r["exit_code"], 0);
+        assert_eq!(r["transfer_needed"], direction.is_some(), "{r}");
+        assert_eq!(r["direction"], json!(direction), "{r}");
+        assert!(!r.to_string().contains("confidential"));
+        assert!(!r.to_string().contains("secret"));
+        assert!(r.get("folders").is_none());
+    };
+    fs::write(there.join("confidential.txt"), "secret").unwrap();
+    check(Some("pull"));
+    assert!(!here.exists());
+    project(&pair.sandbox, ds.path(), "garden");
+    check(Some("pull"));
+    assert!(!here.join("confidential.txt").exists());
+    fs::write(here.join("confidential.txt"), "secret").unwrap();
+    fs::create_dir_all(here.join("target")).unwrap();
+    fs::write(here.join("target/cache"), "extra").unwrap();
+    check(None);
+    fs::write(here.join("local"), "new").unwrap();
+    check(Some("push"));
+    assert!(!there.join("local").exists());
+    assert!(
+        pair.host
+            .state()
+            .project(garden)
+            .unwrap()
+            .last_transfer
+            .is_none()
+    );
+    assert_ne!(api.post("/v1/compare", json!({"project":"garden"})).0, 200);
+    for d in ["push", "pull"] {
+        assert_ne!(
+            api.transfer(json!({"direction":d,"project":"garden"})).0,
+            200
+        );
+    }
+    assert_eq!(
+        api.run(json!({"command":id,"inputs":{"file":"confidential.txt"}}))
+            .0,
+        400
+    );
+    pair.run(garden, id, &[]);
+    let done = pair.finished(id);
+    assert!(printed(&done)[0].1.contains("push"), "{done:?}");
+    pair.sandbox.act(Action::SetControlTransfers(false));
+    pair.sandbox.settle();
+    assert_eq!(ask().0, 403);
+    assert_eq!(api.json("/v1/commands").1["commands"], json!([]));
+    pair.sandbox.act(Action::SetControlTransfers(true));
+    pair.sandbox.settle();
+    grant(vec![]);
+    assert_ne!(ask().0, 200);
+}
+
+#[test]
+fn a_gated_status_check_asks_each_time() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired_with_api(dh.path(), ds.path());
+    let garden = project(&pair.host, dh.path(), "garden");
+    pair.host.act(Action::ConfigureStatus(
+        garden,
+        FileGrant {
+            computers: vec![pair.sandbox_id],
+            gated: true,
+            ..Default::default()
+        },
+    ));
+    pair.host.settle();
+    let api = api(&pair.sandbox);
+    for approve in [false, true] {
+        std::thread::scope(|scope| {
+            let job = scope.spawn(|| api.run(json!({"command":"Transfer status"})));
+            wait(&pair.host, "the approval request", |s| {
+                !s.approvals.is_empty()
+            });
+            let ask = pair.host.state().approvals[0].clone();
+            assert_eq!(ask.command.label, "Transfer status");
+            pair.host.act(Action::AnswerRun(ask.id, approve));
+            let (code, r) = job.join().unwrap();
+            assert_eq!(code == 200, approve, "{code} {r}");
+        });
+    }
+}
+
+#[test]
+fn status_uses_the_last_transfer_to_recognize_a_removal() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired_with_api(dh.path(), ds.path());
+    let (garden, folder) = crate::pull_support::garden(&pair, dh.path());
+    pair.host.act(Action::ConfigureStatus(
+        garden,
+        FileGrant {
+            computers: vec![pair.sandbox_id],
+            ..Default::default()
+        },
+    ));
+    pair.host.settle();
+    let api = api(&pair.sandbox);
+    let (code, body) = api.run(json!({"command":"Pull files"}));
+    assert_eq!(code, 200, "{body}");
+    let here = std::path::PathBuf::from(body["pulled"]["folders"][0]["path"].as_str().unwrap());
+    let check = || api.run(json!({"command":"Transfer status"})).1;
+    let same = check();
+    assert_eq!(same["transfer_needed"], false, "{same}");
+    fs::remove_file(here.join("plan.txt")).unwrap();
+    let removed = check();
+    assert_eq!(removed["direction"], "push", "{removed}");
+    assert!(folder.join("plan.txt").exists());
+}

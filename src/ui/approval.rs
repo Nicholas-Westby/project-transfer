@@ -86,6 +86,9 @@ fn review(ui: &mut Ui, ask: &Approval, reveal: &mut bool) {
     }
     let builtin = remote_commands::builtin(c);
     match builtin {
+        Some(remote_commands::TRANSFER_STATUS) => {
+            widgets::muted(ui, remote_commands::STATUS_DESCRIPTION);
+        }
         Some(PUSH_FILES) => {
             widgets::caution(
                 ui,

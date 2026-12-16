@@ -92,6 +92,13 @@ pub enum Request {
         project: ProjectId,
         command: crate::model::CommandId,
     },
+    /// The caller gives only an aggregate comparison, never a path to scan.
+    TransferStatus {
+        project: ProjectId,
+        command: crate::model::CommandId,
+        from_os: Os,
+        summary: Option<crate::transfer::status::Summary>,
+    },
     ProjectInfo {
         project: ProjectId,
     },

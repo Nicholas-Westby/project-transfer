@@ -40,5 +40,6 @@ mod pull_told;
 mod pull_whole;
 mod push_part;
 mod run;
+mod status;
 mod transfer;
 mod transfer_edges;

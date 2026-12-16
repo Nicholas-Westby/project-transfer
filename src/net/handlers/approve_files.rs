@@ -24,7 +24,10 @@ pub(super) async fn ask(
         let found = remote_commands::to_run(&all, project, command, who.id);
         let Some((p, c)) = found.filter(|(_, c)| {
             remote_commands::gated(c)
-                && matches!(remote_commands::builtin(c), Some(PULL_FILES | PUSH_FILES))
+                && matches!(
+                    remote_commands::builtin(c),
+                    Some(PULL_FILES | PUSH_FILES | remote_commands::TRANSFER_STATUS)
+                )
         }) else {
             return Ok(refused(
                 "That gated file transfer is no longer available. Refresh the command list.",
