@@ -166,7 +166,7 @@ pub(super) fn file_box(
         widgets::caution(
             ui,
             if status {
-                "Checks compare the project description and files using each computer’s ignore rules. A check can read large folders. It grants no permission to push or pull."
+                "Checks compare the project description and files using each computer's ignore rules. A check can read large folders. By asking many times, a ticked computer can work out how many files the project has and when it last changed. It grants no permission to push or pull."
             } else if push && grant.gated {
                 "An approved push can replace or delete any file in these folders."
             } else if push {

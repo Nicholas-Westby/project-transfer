@@ -4494,6 +4494,7 @@ outright
 outrun
 outside
 outstanding
+outvote
 outvoting
 over
 overall

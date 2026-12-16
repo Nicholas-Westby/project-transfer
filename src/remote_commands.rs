@@ -66,7 +66,7 @@ pub fn placed_by_user(p: &Project, folder: FolderId) -> Option<&'static str> {
         .iter()
         .any(|c| builtin(c) == Some(TRANSFER_STATUS) && runs_for_others(c))
     {
-        return Some("other computers check this project’s transfer status");
+        return Some("other computers check this project's transfer status");
     }
     let runs = p.primary == folder && p.commands.iter().any(runs_for_others);
     runs.then_some("other computers run this project's commands in it")

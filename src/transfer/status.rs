@@ -88,7 +88,7 @@ fn scan(
             .and_then(|b| b.folders.get(&f.id))
             .map_or(&[][..], Vec::as_slice);
         let before: Baseline = recorded.iter().copied().collect();
-        let mut same = 0;
+        let (mut same, mut fresh) = (0u64, 0u64);
         for e in m.entries {
             ensure!(!cancel.is_cancelled(), "Status check cancelled.");
             let rel = &e.rel;
@@ -113,7 +113,7 @@ fn scan(
                     if before.holds(rel, size, mtime_ms) {
                         same += 1;
                     } else {
-                        changes += 1;
+                        fresh += 1;
                     }
                 }
                 Kind::Dir => serde_json::to_writer(&mut hash, &("dir", rel))?,
@@ -123,13 +123,17 @@ fn scan(
                     if before.link_fingerprint_of(rel, &target).is_some() {
                         same += 1;
                     } else {
-                        changes += 1;
+                        fresh += 1;
                     }
                 }
                 Kind::Symlink { .. } => {}
             }
         }
-        changes += (recorded.len() as u64).saturating_sub(same);
+        // An edited file is new as it is and gone as it was, and the record
+        // holds no paths to pair the two by. Counted once, as a sync counts
+        // it: both would let one edit outvote whatever the other side did.
+        let gone = (recorded.len() as u64).saturating_sub(same);
+        changes += fresh.max(gone);
     }
     Ok(Summary {
         digest: *hash.finalize().as_bytes(),
@@ -174,3 +178,7 @@ pub(crate) fn direction(caller: Option<&Summary>, host: &Summary) -> Option<Dire
         .direction,
     )
 }
+
+#[cfg(test)]
+#[path = "status_tests.rs"]
+mod tests;

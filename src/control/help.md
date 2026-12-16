@@ -498,7 +498,7 @@ On the host, choose **Add command → Built-in commands → Transfer status** an
 
 Use `POST /v1/run` with `{"computer":"Desktop","project":"garden","command":"Transfer status"}`. The entry in `GET /v1/commands` has `"builtin":"transfer_status"`. It takes no inputs.
 
-The usual run result includes `transfer_needed` and `direction`. A match returns `false` and `null`. Otherwise `direction` is `"push"` from this computer or `"pull"` from the host. This is an estimate. The command grants no permission to transfer, makes no changes and returns no paths, counts or contents. Use `POST /v1/compare` for a detailed comparison when allowed.
+The usual run result includes `transfer_needed` and `direction`. A match returns `false` and `null`. Otherwise `direction` is `"push"` from this computer or `"pull"` from the host. This is an estimate. The command grants no permission to transfer, makes no changes and returns no paths or contents. The direction comes from comparing how many files each copy has and how new they are, so a computer that may check can, by asking many times, work out the host's file count and the time of its newest change. Use `POST /v1/compare` for a detailed comparison when allowed.
 
 The check compares file contents, folders, links and the project description. Each side applies its own ignore rules. Different rules can give a different result from a transfer preview. Commands and timestamp-only differences are excluded. The requesting computer sends one project digest and summary statistics to help estimate direction. Large folders can take time to read. Turning off **Let programs push and pull projects** disables this check in the API too.
 

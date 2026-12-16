@@ -109,7 +109,9 @@ in the preview. The initiating computer's rules apply to both sides.
   Turn those off for a peer if it should use only gated transfers.
 - **Transfer status** lets a paired computer check whether files or the
   description differ. It suggests a push or pull without listing files or
-  granting transfer access. Each computer uses its own ignore rules.
+  granting transfer access. Each computer uses its own ignore rules. A
+  computer that checks many times can work out how many files the project
+  has and when it last changed.
 - The **Control API** lets local programs run offered commands, compare and
   transfer projects, or propose adding, editing or deleting commands and
   chains. Use `/v1/groups` to organize command rows and `/v1/events` to wait

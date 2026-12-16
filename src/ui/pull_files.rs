@@ -26,6 +26,10 @@ pub(super) const WHAT_IT_GIVES: &str = "A ticked computer can copy every file in
     also the ones the ignore list leaves out. It gets none of the commands and nothing outside \
     these folders, and it can't move them: only you choose where this project's folders are.";
 
+/// Under the badge of a built-in file command that asks each time.
+const GATED_DOES: &str =
+    "Approve each transfer through this command. General transfer permissions are separate.";
+
 /// Under the badge of a built-in command this version doesn't know.
 pub(super) const NEWER: &str = "Built in to a newer version of Project Transfer than this copy.";
 
@@ -124,8 +128,8 @@ impl App {
                         ui,
                         "Built in",
                         match known {
-                            true if builtin(c)==Some(TRANSFER_STATUS) => STATUS_DESCRIPTION,
-                            true if crate::remote_commands::gated(c) => "Approve each transfer through this command. General transfer permissions are separate.",
+                            true if builtin(c) == Some(TRANSFER_STATUS) => STATUS_DESCRIPTION,
+                            true if crate::remote_commands::gated(c) => GATED_DOES,
                             true if push => PUSH_DOES,
                             true => WHAT_IT_DOES,
                             false => NEWER,

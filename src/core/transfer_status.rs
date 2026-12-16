@@ -11,6 +11,10 @@ use anyhow::{bail, ensure};
 use serde_json::json;
 use std::time::Instant;
 
+/// Said in place of why a scan here failed, which could name a path.
+const NOT_SCANNED: &str =
+    "Could not check all local project folders. Check their locations and try again.";
+
 pub(super) fn report(direction: Option<Direction>) -> Printed {
     let text = match direction {
         None => "No transfer needed.",
@@ -108,9 +112,12 @@ impl Core {
                 _ => bail!("The other computer did not approve the status check."),
             }
         }
-        let summary=match local {
-            Some(p)=>Some(status::summarize(&self.shared,&p,peer,cmd.command.os).await.map_err(|_|anyhow::anyhow!("Could not check all local project folders. Check their locations and try again."))?),
-            None=>None,
+        let summary = match local {
+            Some(p) => {
+                let scanned = status::summarize(&self.shared, &p, peer, cmd.command.os).await;
+                Some(scanned.map_err(|_| anyhow::anyhow!(NOT_SCANNED))?)
+            }
+            None => None,
         };
         ensure!(
             !program || self.transfers_off().await.is_none(),
