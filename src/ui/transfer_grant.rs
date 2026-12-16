@@ -197,6 +197,15 @@ fn covered(ui: &mut Ui, p: &Project, status: bool) {
                 let at = widgets::display_path(path);
                 ui.label(widgets::small_mono(at));
             }
+            None if status => {
+                widgets::small_muted(
+                    ui,
+                    format!(
+                        "Choose a location for {} before checking transfer status.",
+                        f.name
+                    ),
+                );
+            }
             None => {
                 let none = format!(
                     "{} has no folder on this computer yet. Nothing of it can be copied until \

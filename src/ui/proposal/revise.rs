@@ -49,6 +49,7 @@ pub fn editor(
         if open {
             seen.revisions.remove(&key);
         } else {
+            r.scroll_to_me(Some(egui::Align::Min));
             seen.revisions.insert(
                 key,
                 Revision::new(s, prior.is_some_and(remote_commands::gated)),
