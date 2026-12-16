@@ -20,6 +20,7 @@ mod control;
 mod control_compare;
 mod control_events;
 mod control_groups;
+mod control_list;
 mod control_proposals;
 mod control_pull;
 mod control_pull_place;

@@ -1,24 +1,23 @@
-//! What the control API answers once a request is read: the help, the
-//! list of what paired computers run for this one and a run, and the
-//! projects that can be pushed or pulled, a transfer and a compare. Who is let in is
-//! `control::access`'s to say, and the server is in `control.rs`.
+//! What the control API answers once a request is read: the help, a run
+//! of what paired computers run for this one (their list is in
+//! `control_list`), and the projects that can be pushed or pulled, a
+//! transfer and a compare. Who is let in is `control::access`'s to say, and
+//! the server is in `control.rs`.
 
 use super::remote_offers::{Asking, Silent};
 use super::state::ControlState;
 use super::{Core, RemoteAsk};
 use crate::control;
 use crate::control::access::Access;
-use crate::control::commands::{Offered, Want, inputs_for, listed, pick};
+use crate::control::commands::{Offered, Want, inputs_for, pick};
 use crate::control::help::{Info, instructions};
 use crate::control::http::{Reply, Request};
-use crate::control::pull::{Here, with_places};
 use crate::control::run::{
     Collected, Ended, OUTPUT_ROOM, Reached, RunBody, never_started, result, seconds,
     unfound_in_time,
 };
 use crate::protocol::RunOf;
-use crate::remote_commands::PULL_FILES;
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::time::Instant;
 
 impl Core {
@@ -107,50 +106,6 @@ impl Core {
             ),
             _ => Reply::error(503, "The control API is being turned off."),
         }
-    }
-
-    async fn list_reply(&self) -> Reply {
-        let asked = self.ask_around(Asking::List).await;
-        // What a silent computer said earlier may no longer hold.
-        let answered = |o: &&Offered| !asked.silent.iter().any(|s| s.id == o.computer);
-        let known = self.known_offers();
-        let projects = self.shared.projects.read().await.clone();
-        let new_under = self.shared.settings.read().await.projects_folder.clone();
-        let entry = |o: &Offered| match o.command.builtin.as_deref() {
-            Some(PULL_FILES) => {
-                let here = Here {
-                    projects: &projects,
-                    projects_folder: &new_under,
-                };
-                with_places(listed(o), o, &here, asked.pull_goes_by(o))
-            }
-            _ => listed(o),
-        };
-        // Hide both built-ins while transfers are disabled. A direct
-        // request for one still explains why it cannot run.
-        let off = self.transfers_off().await.is_some();
-        let runs = |o: &&Offered| {
-            !(off
-                && matches!(
-                    o.command.builtin.as_deref(),
-                    Some(
-                        PULL_FILES
-                            | crate::remote_commands::PUSH_FILES
-                            | crate::remote_commands::TRANSFER_STATUS
-                    )
-                ))
-        };
-        let all = known.iter().filter(answered).filter(runs);
-        let commands: Vec<Value> = all.map(entry).collect();
-        let unreachable: Vec<Value> = asked
-            .silent
-            .iter()
-            .map(|s| json!({ "computer": s.name, "computer_id": s.id, "reason": s.reason }))
-            .collect();
-        Reply::json(
-            200,
-            &json!({ "commands": commands, "unreachable": unreachable }),
-        )
     }
 
     async fn run_reply(&self, body: &[u8]) -> Reply {

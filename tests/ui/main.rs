@@ -89,4 +89,5 @@ mod update;
 mod viewer;
 mod viewer_differences;
 mod window;
+mod window_drag;
 mod words;

@@ -1,0 +1,51 @@
+//! The control API's list of what paired computers run for this one.
+
+use super::Core;
+use super::remote_offers::Asking;
+use crate::control::commands::{Offered, listed};
+use crate::control::http::Reply;
+use crate::control::pull::{Here, with_places};
+use crate::remote_commands::{PULL_FILES, PUSH_FILES, TRANSFER_STATUS};
+use serde_json::{Value, json};
+
+impl Core {
+    pub(super) async fn list_reply(&self) -> Reply {
+        let asked = self.ask_around(Asking::List).await;
+        // What a silent computer said earlier may no longer hold.
+        let answered = |o: &&Offered| !asked.silent.iter().any(|s| s.id == o.computer);
+        let known = self.known_offers();
+        let projects = self.shared.projects.read().await.clone();
+        let new_under = self.shared.settings.read().await.projects_folder.clone();
+        let entry = |o: &Offered| match o.command.builtin.as_deref() {
+            Some(PULL_FILES) => {
+                let here = Here {
+                    projects: &projects,
+                    projects_folder: &new_under,
+                };
+                with_places(listed(o), o, &here, asked.pull_goes_by(o))
+            }
+            _ => listed(o),
+        };
+        // Hide the transfer built-ins while transfers are disabled. A direct
+        // request for one still explains why it cannot run.
+        let off = self.transfers_off().await.is_some();
+        let runs = |o: &&Offered| {
+            !(off
+                && matches!(
+                    o.command.builtin.as_deref(),
+                    Some(PULL_FILES | PUSH_FILES | TRANSFER_STATUS)
+                ))
+        };
+        let all = known.iter().filter(answered).filter(runs);
+        let commands: Vec<Value> = all.map(entry).collect();
+        let unreachable: Vec<Value> = asked
+            .silent
+            .iter()
+            .map(|s| json!({ "computer": s.name, "computer_id": s.id, "reason": s.reason }))
+            .collect();
+        Reply::json(
+            200,
+            &json!({ "commands": commands, "unreachable": unreachable }),
+        )
+    }
+}
