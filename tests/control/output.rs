@@ -81,3 +81,38 @@ fn a_run_lost_after_it_started_still_says_what_it_printed() {
     let why = said["error"].as_str().expect("why it was lost");
     assert!(why.contains("no longer paired"), "{why}");
 }
+
+#[test]
+fn each_program_run_gets_fresh_output_in_both_windows_and_can_be_stopped() {
+    use project_transfer::core::RunStatus;
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired_with_api(dh.path(), ds.path());
+    let p = project(&pair.host, dh.path(), "garden");
+    let c = pair.offered(p, "Listen", "echo started; sleep 30");
+    let api = api(&pair.sandbox);
+    let key = (pair.host_id, c);
+    let mut previous = None;
+    for _ in 0..2 {
+        std::thread::scope(|scope| {
+            let job = scope.spawn(|| api.run(json!({"command":c})));
+            wait(&pair.sandbox, "visible output from the API request", |s| {
+                s.remote_runs
+                    .get(&key)
+                    .is_some_and(|r| r.status == RunStatus::Running && !r.lines.is_empty())
+            });
+            let here = pair.sandbox.state().remote_runs[&key].clone();
+            let there = pair.host.state().command_runs[&c].clone();
+            assert_eq!(printed(&here), [(false, "started")]);
+            assert_ne!(previous, Some((here.id, there.id)));
+            previous = Some((here.id, there.id));
+            pair.sandbox.act(Action::StopRemote(key.0, c));
+            let (code, body) = job.join().unwrap();
+            assert_eq!(code, 200, "{body}");
+            assert!(body["exit_code"].is_null());
+            assert_eq!(pair.finished(c).status, RunStatus::Exited(None));
+            wait(&pair.host, "the host process to stop", |s| {
+                s.command_runs[&c].status == RunStatus::Exited(None)
+            });
+        });
+    }
+}

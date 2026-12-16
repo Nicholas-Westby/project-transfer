@@ -20,8 +20,8 @@ pub(super) type Key = (InstanceId, CommandId);
 /// The runs under way on other computers.
 #[derive(Clone, Default)]
 pub(super) struct Calls {
-    /// Those this computer's user started, each with what hangs up on it.
-    by_user: Arc<Mutex<HashMap<Key, CancellationToken>>>,
+    /// One Stop button per command row, for a manual or API run.
+    visible: Arc<Mutex<HashMap<Key, CancellationToken>>>,
     /// Told when a computer is unpaired. Its rows go with it, and with
     /// them every way to stop what it runs for this computer.
     pub(super) unpaired: Arc<Notify>,
@@ -135,7 +135,7 @@ impl Core {
         let key = (ask.peer, ask.run.command);
         let stop = CancellationToken::new();
         {
-            let mut calls = lock(&self.remote_calls.by_user);
+            let mut calls = lock(&self.remote_calls.visible);
             if calls.contains_key(&key) {
                 bail!("That command is already running. Stop it first to run it again.");
             }
@@ -164,7 +164,6 @@ impl Core {
                 // Leaving the call hangs up, which stops the command there.
                 _ = stop.cancelled() => Ok(None),
             };
-            lock(&core.remote_calls.by_user).remove(&key);
             let status = match outcome {
                 Ok(code) => RunStatus::Exited(code),
                 Err(e) => RunStatus::Failed(format!("{e:#}")),
@@ -185,13 +184,96 @@ impl Core {
                     r.waiting = false;
                 }
             });
+            lock(&core.remote_calls.visible).remove(&key);
         });
         Ok(())
     }
 
     pub(super) fn stop_remote(&self, peer: InstanceId, cmd: CommandId) {
-        if let Some(stop) = lock(&self.remote_calls.by_user).get(&(peer, cmd)) {
+        if let Some(stop) = lock(&self.remote_calls.visible).get(&(peer, cmd)) {
             stop.cancel();
         }
+    }
+}
+
+/// A program may queue several runs of a command. Only take its row once
+/// the host actually starts this run. Never replace a manual run's Stop.
+struct ProgramPanel<'a> {
+    core: &'a Core,
+    key: Key,
+    status: RunStatus,
+}
+
+impl<'a> ProgramPanel<'a> {
+    fn start(core: &'a Core, key: Key, stop: CancellationToken) -> Option<Self> {
+        {
+            let mut visible = lock(&core.remote_calls.visible);
+            let std::collections::hash_map::Entry::Vacant(place) = visible.entry(key) else {
+                return None;
+            };
+            place.insert(stop);
+        }
+        core.ui.update(|s| {
+            if s.peer(key.0).is_some() {
+                s.remote_runs.insert(key, CommandRun::started(None));
+            }
+        });
+        Some(Self {
+            core,
+            key,
+            status: RunStatus::Exited(None),
+        })
+    }
+
+    fn event(&self, event: RunEvent) {
+        self.core.ui.update(|s| {
+            if let Some(run) = s.remote_runs.get_mut(&self.key) {
+                run.told(event);
+            }
+        });
+    }
+}
+
+// A timeout or a program going away drops the future along with the
+// connection. Make sure its row never remains stuck on Running.
+impl Drop for ProgramPanel<'_> {
+    fn drop(&mut self) {
+        self.core.ui.update(|s| {
+            if let Some(run) = s.remote_runs.get_mut(&self.key) {
+                run.status = self.status.clone();
+            }
+        });
+        lock(&self.core.remote_calls.visible).remove(&self.key);
+    }
+}
+
+impl Core {
+    pub(super) async fn follow_program(
+        &self,
+        conn: Connection,
+        ask: &RemoteAsk,
+        mut tell: impl FnMut(RunEvent),
+    ) -> anyhow::Result<Option<i32>> {
+        let stop = CancellationToken::new();
+        let mut panel = None;
+        let report = |event: RunEvent| {
+            if event == RunEvent::Started {
+                panel = ProgramPanel::start(self, (ask.peer, ask.run.command), stop.clone());
+            } else if let Some(p) = &panel {
+                p.event(event.clone());
+            }
+            tell(event);
+        };
+        let result = tokio::select! {
+            result = self.follow_remote(conn, ask, report) => result,
+            _ = stop.cancelled() => Ok(None),
+        };
+        if let Some(mut p) = panel {
+            p.status = match &result {
+                Ok(code) => RunStatus::Exited(*code),
+                Err(e) => RunStatus::Failed(format!("{e:#}")),
+            };
+        }
+        result
     }
 }

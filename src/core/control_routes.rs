@@ -273,7 +273,7 @@ impl Core {
             },
             files: given.files,
         };
-        let ran = self.follow_remote(conn, &call, |event| out.told(event));
+        let ran = self.follow_program(conn, &call, |event| out.told(event));
         match ran.await {
             Ok(code) => Ok(Ended::Exited(code)),
             // It may have done part of its work. Its program gets what it

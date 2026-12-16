@@ -893,6 +893,7 @@ active
 activity
 acts
 actual
+actually
 ad
 ada
 add
@@ -5196,6 +5197,7 @@ rem
 remain
 remainder
 remaining
+remains
 remember
 remembered
 remembers

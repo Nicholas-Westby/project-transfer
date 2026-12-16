@@ -532,6 +532,10 @@ Each entry in `events` gives an event `id`, `command_id`, `project_id`, `at_ms` 
 
 Local and remote starts of offered scripts and chains count. Only the chain as a whole reports completion. A command must be offered to this computer when it runs and when you read the result. Events omit arguments, output and who started the run.
 
+## Output in the desktop app
+
+When a program runs a script or chain, both computers show its output. The requesting window can stop the run. Hiding output folds the current run. A new run opens automatically. **Copy output** copies the retained lines, including error output.
+
 ## Hidden scripts and saved settings
 
 For a script marked `obfuscated: true`, `command` is null, including in a chain step. Choose it by name or id and supply its listed inputs as usual. The host supplies its own saved `CONFIG_` variables at execution time. Programs cannot read or override those settings through the API. A script can still print them.

@@ -1,3 +1,1 @@
-+ConfigureStatus
-+GrantKind
-+TransferStatus
++ProgramPanel
