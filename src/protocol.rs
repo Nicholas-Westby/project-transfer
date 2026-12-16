@@ -242,6 +242,10 @@ pub enum Request {
     },
     /// Sent only to a peer advertising notifications in its Status.
     Notify(crate::notifications::Notification),
+    RunEvents {
+        after: Option<uuid::Uuid>,
+        wait: u32,
+    },
     /// Proposes new remote commands, or changes to ones the receiver runs
     /// for the asker, to the receiver's user, who accepts or rejects each
     /// (`proposals`). Answered with `Proposal`. Only for a receiver whose

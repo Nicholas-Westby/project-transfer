@@ -46,6 +46,8 @@ impl Core {
                 "Send the notification as JSON with a Content-Length header. See GET /v1/help.",
             ),
             ("POST", "/v1/notify") => self.notify_reply(&req.body).await,
+            ("POST", "/v1/events") => self.events_reply(&req.body).await,
+            (_, "/v1/events") => Reply::error(405, "Use POST for /v1/events."),
             ("GET", "/v1/groups") => self.groups_reply(None).await,
             ("POST", "/v1/groups") => self.groups_reply(Some(&req.body)).await,
             (_, "/v1/groups") => Reply::error(405, "Use GET or POST for /v1/groups."),

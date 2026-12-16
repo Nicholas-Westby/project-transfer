@@ -1,7 +1,6 @@
-+appends
-+assignment
-+distinguish
-+one-based
-+per-project
-+simultaneous
-+specify
++audience
++completion
++completions
++deduplicate
++histories
++replay

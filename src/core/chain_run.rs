@@ -105,6 +105,13 @@ impl Core {
     ) {
         let core = self.clone();
         tokio::spawn(async move {
+            let chain = run
+                .project
+                .commands
+                .iter()
+                .find(|c| c.id == run.id)
+                .expect("reviewed chain");
+            let finished = core.shared.run_events.started(run.project.id, chain);
             let steps = Steps {
                 core: &core,
                 run: &run,
@@ -130,6 +137,7 @@ impl Core {
                     (r.sending, r.at) = (None, None);
                 }
             });
+            finished(&status);
             ended(&status);
             if let Some(asker) = &run.asker {
                 // Why it failed is in what it printed.

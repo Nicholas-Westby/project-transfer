@@ -154,7 +154,7 @@ impl Core {
                     // A program that leaves stops waiting, which hangs up
                     // on its run and so stops the command. Only for a run:
                     // a client may close its side once it has asked.
-                    "/v1/run" => tokio::select! {
+                    "/v1/run" | "/v1/events" => tokio::select! {
                         biased;
                         r = self.answer(access, &req) => r,
                         _ = gone(&mut stream) => {

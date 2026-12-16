@@ -513,3 +513,11 @@ The answer comes once the other computer has the proposal, with the status 202. 
     {"project":"garden","action":"delete","group":"Checks"}
 
 For a remote command supply its `computer`. Names or ids work for both. Moving appends unless you give a one-based position. Move to `Ungrouped` to remove an assignment. Deleting a group moves its commands there too. Alphabetical display preserves manual order. This changes no scripts or permissions.
+
+## Listen for command completions
+
+Send `POST /v1/events` with `{"computer":"Desktop"}` to get the current `cursor`. Then send `{"computer":"Desktop","after":"<cursor>","timeout_seconds":20}` to wait for completions. Use the newest returned cursor even after an empty response. The wait is 0 to 25 seconds, default 20. Retry with the same cursor after a lost reply. Use one cursor per host.
+
+Each entry in `events` gives an event `id`, `command_id`, `project_id`, `at_ms` (Unix milliseconds), `exit_code` and `stopped`. Match ids from `GET /v1/commands`. For example, after a publish command exits with code 0, request a pull. Deduplicate by event id on retries. The host keeps its last 128 completions for this computer in memory. If `missed` is true after a restart or an expired cursor, check current state and resume at the returned cursor.
+
+Local and remote starts of offered scripts and chains count. Only the chain as a whole reports completion. A command must be offered to this computer when it runs and when you read the result. Events omit arguments, output and who started the run.

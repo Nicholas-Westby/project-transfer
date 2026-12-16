@@ -27,6 +27,8 @@ mod peek;
 mod relay;
 mod remote_call;
 mod routes;
+mod run_events;
+pub use run_events::{Completion, RunEvents};
 mod server;
 mod status;
 mod tls;
@@ -99,6 +101,7 @@ pub struct Shared {
     pub home: Option<std::path::PathBuf>,
     /// The transfers writing into this computer's projects just now.
     pub writers: Writers,
+    pub run_events: RunEvents,
 }
 
 #[derive(Debug)]

@@ -1160,6 +1160,7 @@ attention
 attr
 attribute
 au
+audience
 audio
 audio's
 audit
@@ -1808,6 +1809,8 @@ complaint
 complete
 completed
 completes
+completion
+completions
 complex
 component
 components
@@ -2077,6 +2080,7 @@ decoration
 decorations
 decrement
 dedup
+deduplicate
 dee9fb
 deep
 deepening
@@ -3265,6 +3269,7 @@ hint
 hinted
 hints
 hir
+histories
 history
 hit
 hits
@@ -5199,6 +5204,7 @@ replacement
 replacen
 replaces
 replacing
+replay
 replenish
 replied
 replies

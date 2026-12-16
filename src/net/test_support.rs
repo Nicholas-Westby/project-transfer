@@ -55,6 +55,7 @@ pub(super) fn shared(
         parked: Default::default(),
         pair_slot: Default::default(),
         writers: Default::default(),
+        run_events: Default::default(),
         home: None,
     };
     (s, rx)

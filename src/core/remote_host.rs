@@ -121,6 +121,7 @@ impl Core {
             me,
             ..
         } = job;
+        let finished = self.shared.run_events.started(project.id, &command);
         let (cmd, label, project) = (command.id, command.label, project.name);
         let (tx, rx) = std::sync::mpsc::sync_channel(LINES_AHEAD);
         let running = commands::run(&command.line, &cwd, &env, tx).map_err(|e| Refusal {
@@ -165,17 +166,20 @@ impl Core {
                 // command is being stopped, and this computer still shows it.
                 let _ = to_asker.blocking_send(out.clone());
             },
-            move |ui, status| match status {
-                RunStatus::Exited(Some(code)) => ui.info(format!(
-                    "{asker} ran `{label}` in `{project}`{with}: exit code {code}."
-                )),
-                RunStatus::Exited(None) => ui.info(format!(
-                    "`{label}`, which {asker} ran in `{project}`, was stopped."
-                )),
-                RunStatus::Failed(e) => ui.error(format!(
-                    "`{label}`, which {asker} ran in `{project}`, failed: {e}"
-                )),
-                RunStatus::Running => {}
+            move |ui, status| {
+                finished(status);
+                match status {
+                    RunStatus::Exited(Some(code)) => ui.info(format!(
+                        "{asker} ran `{label}` in `{project}`{with}: exit code {code}."
+                    )),
+                    RunStatus::Exited(None) => ui.info(format!(
+                        "`{label}`, which {asker} ran in `{project}`, was stopped."
+                    )),
+                    RunStatus::Failed(e) => ui.error(format!(
+                        "`{label}`, which {asker} ran in `{project}`, failed: {e}"
+                    )),
+                    RunStatus::Running => {}
+                }
             },
         );
         Ok(RemoteRun {

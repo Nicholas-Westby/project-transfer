@@ -1,6 +1,1 @@
--AutoFlush
--OpenStandardOutput
-+OutputEncoding
--projectTransferOut
--SetOut
--StreamWriter
++RunEvents

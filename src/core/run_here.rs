@@ -243,18 +243,22 @@ impl Core {
         };
         self.ui
             .info(format!("Running `{}` in `{project}`{with}.", command.label));
+        let finished = self.shared.run_events.started(id, &command);
         let label = command.label;
         self.follow(
             cmd,
             rx,
             |_| {},
-            move |ui, status| match status {
-                RunStatus::Exited(Some(code)) => {
-                    ui.info(format!("`{label}` finished with exit code {code}."))
+            move |ui, status| {
+                finished(status);
+                match status {
+                    RunStatus::Exited(Some(code)) => {
+                        ui.info(format!("`{label}` finished with exit code {code}."))
+                    }
+                    RunStatus::Exited(None) => ui.info(format!("`{label}` was stopped.")),
+                    RunStatus::Failed(e) => ui.error(format!("`{label}` failed: {e}")),
+                    RunStatus::Running => {}
                 }
-                RunStatus::Exited(None) => ui.info(format!("`{label}` was stopped.")),
-                RunStatus::Failed(e) => ui.error(format!("`{label}` failed: {e}")),
-                RunStatus::Running => {}
             },
         );
         Ok(true)

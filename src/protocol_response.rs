@@ -41,6 +41,13 @@ pub enum Response {
         proposals: bool,
         #[serde(default)]
         notifications: bool,
+        #[serde(default)]
+        run_events: bool,
+    },
+    RunEvents {
+        cursor: uuid::Uuid,
+        missed: bool,
+        events: Vec<crate::net::Completion>,
     },
     ProjectInfo(Option<RemoteProject>),
     Manifest(FolderScan),
