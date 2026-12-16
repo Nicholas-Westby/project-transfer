@@ -1678,6 +1678,7 @@ clears
 clever
 cli
 click
+click-only
 clicked
 clicking
 clicks
@@ -1814,6 +1815,7 @@ composes
 composing
 composite
 composition
+compositor
 compress
 compressed
 compression
@@ -3367,6 +3369,7 @@ imagename
 imageops
 images
 img
+immediately
 imp
 impl
 implemented
@@ -4802,6 +4805,7 @@ pressing
 pretend
 pretty
 prev
+prevents
 preview
 preview's
 previewed
@@ -6256,6 +6260,7 @@ threading
 threads
 three
 three-byte
+threshold
 thresholds
 through
 throughout

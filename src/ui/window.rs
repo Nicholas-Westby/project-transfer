@@ -59,11 +59,25 @@ fn draw_windows(ui: &Ui, rect: Rect, stacked: bool) {
 
 /// Register before the bar's widgets so only unused space moves the window.
 pub(super) fn drag(ui: &Ui, rect: Rect) {
-    let r = ui.interact(rect, Id::unique("window drag"), Sense::CLICK | Sense::DRAG);
+    // On Linux give the compositor the press immediately. Waiting for
+    // egui's drag threshold can miss the native grab. Click-only also
+    // prevents a button over the bar from passing a drag through to it.
+    let linux = cfg!(target_os = "linux");
+    let sense = if linux {
+        Sense::CLICK
+    } else {
+        Sense::CLICK | Sense::DRAG
+    };
+    let r = ui.interact(rect, Id::unique("window drag"), sense);
+    let start = if linux {
+        r.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_pressed())
+    } else {
+        r.drag_started_by(egui::PointerButton::Primary)
+    };
     if r.double_clicked() {
         ui.ctx()
             .send_viewport_cmd(Window::Maximized(!maximized(ui)));
-    } else if r.drag_started_by(egui::PointerButton::Primary) {
+    } else if start {
         ui.ctx().send_viewport_cmd(Window::StartDrag);
     }
 }
