@@ -462,6 +462,8 @@
 16l-run-check-and-inputs
 16m-run-asks-inputs-light
 16n-run-changed-while-open
+16o-edit-linked-runs-elsewhere
+16p-edit-shared-runs-elsewhere
 16u16
 16u32
 16u8

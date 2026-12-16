@@ -290,3 +290,6 @@ fn a_commands_actions_leave_room_for_each_others_highlight() {
     let padding = h.ctx.global_style().spacing.button_padding.x;
     assert!(delete.left() - edit.right() >= padding);
 }
+
+#[path = "commands_linked.rs"]
+mod linked;

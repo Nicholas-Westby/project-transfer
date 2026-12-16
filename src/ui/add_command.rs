@@ -4,7 +4,7 @@
 //! (`shared_list`) is where they are edited and deleted too.
 
 use super::chain_remote::edit_reaches;
-use super::command_editor::{command_fields, linked_note, share_box};
+use super::command_editor::{command_fields, linked_note, links_run, share_box};
 use super::remote_box::remote_box;
 use super::shared_list::{live_shared, pick_shared};
 use super::{App, Confirm, Sheet, dialogs, widgets};
@@ -228,10 +228,12 @@ fn edit_shared(ui: &mut Ui, s: &UiState, e: &mut SharedEdit) -> Option<Asked> {
     dialogs::sheet_title(ui, "Edit shared command");
     dialogs::sheet_body(ui, |ui| {
         linked_note(ui, s, e.id);
-        command_fields(ui, &mut e.text, false, &s.me.input_types);
+        // This sheet has no boxes: the ticks are each project's own.
+        let run = links_run(s, e.id, None);
+        command_fields(ui, &mut e.text, run.is_some(), &s.me.input_types);
         let linked = |_: &Project, c: &Command| !c.deleted && c.linked_to == Some(e.id);
-        if let Some(chains) = edit_reaches(s, linked) {
-            widgets::caution(ui, &chains);
+        for said in run.iter().chain(&edit_reaches(s, linked)) {
+            widgets::caution(ui, said);
         }
     });
     dialogs::button_row(ui, "Save shared command", false, e.text.filled()).map(|save| match save {

@@ -86,7 +86,7 @@ fn the_editor_lets_a_paired_computer_run_the_command() {
 #[test]
 fn the_editor_says_where_a_command_another_computer_can_run_runs() {
     const HERE_ONLY: &str = "only on the computer where you run it";
-    const FOR_OTHERS: &str = "on this computer, also when a computer ticked below asks for it";
+    const FOR_OTHERS: &str = "on this computer, also when a computer ticked for it asks";
     let says = |h: &Harness<'static, App>, part: &str| {
         h.query_all_by_role(Role::Label)
             .any(|n| n.accesskit_node().value().is_some_and(|v| v.contains(part)))

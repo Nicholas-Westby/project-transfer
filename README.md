@@ -55,7 +55,9 @@ in the preview. The initiating computer's rules apply to both sides.
   Share it across projects or link to an existing shared command. Each
   project keeps its own remote permissions. Shared scripts can travel with
   transfers. When a transfer changes the script or input rules, remote
-  runs pause until you review and save the command.
+  runs pause until you review and save the command. Your own save of a
+  shared script applies in every project that links it, and the editor
+  names the computers that then run the new text.
 - **Organize** groups commands under names you choose. Move groups and
   commands up or down, or sort by name inside each group. Each project
   keeps its own layout on this computer, including commands offered by

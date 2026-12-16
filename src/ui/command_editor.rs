@@ -11,7 +11,7 @@ use super::tick_mark;
 use super::widgets;
 use super::{App, Sheet, dialogs};
 use crate::command_text::CommandText;
-use crate::core::{Action, UiState};
+use crate::core::{Action, UiState, name_list};
 use crate::model::{Command, CommandId, InstanceId, ProjectId, SharedCommandId};
 use egui::{RichText, Ui};
 
@@ -67,7 +67,10 @@ impl App {
                 if let Some(id) = linked {
                     linked_note(ui, s, id);
                 }
-                command_fields(ui, &mut d.text, !d.remote.is_empty(), &s.me.input_types);
+                // Its other projects' boxes aren't on this sheet.
+                let elsewhere = linked.and_then(|id| links_run(s, id, Some(d.project)));
+                let for_others = !d.remote.is_empty() || elsewhere.is_some();
+                command_fields(ui, &mut d.text, for_others, &s.me.input_types);
                 super::command_fields::local_settings(ui, &mut d.text);
                 if linked.is_none() {
                     share_box(ui, &mut d.share);
@@ -93,9 +96,9 @@ impl App {
                     }
                     None => edit_reaches(s, |p, c| p.id == d.project && c.id == d.id),
                 };
-                if let Some(chains) = reaches {
+                for said in elsewhere.iter().chain(&reaches) {
                     ui.add_space(4.0);
-                    widgets::caution(ui, &chains);
+                    widgets::caution(ui, said);
                 }
             });
             let confirm = match linked {
@@ -190,6 +193,43 @@ pub(super) fn linked_note(ui: &mut Ui, s: &UiState, id: SharedCommandId) {
         },
     );
     ui.add_space(8.0);
+}
+
+/// Whom else a save of shared command `id` lets run its new text here: the
+/// computers ticked for a command linked to it, project by project. Not in
+/// the project `but`, whose boxes its own sheet shows.
+pub(super) fn links_run(
+    s: &UiState,
+    id: SharedCommandId,
+    but: Option<ProjectId>,
+) -> Option<String> {
+    let mut places = Vec::new();
+    for p in s.projects.iter().filter(|p| Some(p.id) != but) {
+        let linked = p
+            .commands
+            .iter()
+            .filter(|c| !c.deleted && c.linked_to == Some(id));
+        let ticked = linked.flat_map(|c| &c.remote).flat_map(|r| &r.computers);
+        let mut names: Vec<String> = Vec::new();
+        for peer in ticked.filter_map(|who| s.peer(*who)) {
+            if !names.contains(&peer.peer.name) {
+                names.push(peer.peer.name.clone());
+            }
+        }
+        if !names.is_empty() {
+            places.push(format!(
+                "{} in {}",
+                name_list(&names),
+                widgets::code(&p.name)
+            ));
+        }
+    }
+    (!places.is_empty()).then(|| {
+        format!(
+            "Saving lets other computers run the new text on this computer: {}.",
+            places.join("; ")
+        )
+    })
 }
 
 /// The projects with a command linked to `id`, in list order.

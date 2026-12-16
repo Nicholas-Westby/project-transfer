@@ -2,6 +2,7 @@
 //! and confirmation that edit and delete them.
 
 use super::{FakeBackend, shot};
+use crate::ui_support::remote::LAPTOP;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::model::ThemeChoice;
@@ -177,5 +178,27 @@ pub fn all(dir: &Path) {
     shot(dir, "16i-add-from-shared-light", light, |h| {
         open_list(h);
         h.get_by_label("Restore packages").click_accesskit();
+    });
+    // Release runs for the laptop through its link in the other project,
+    // whose boxes neither of its edit sheets shows.
+    let elsewhere = || {
+        let f = with_shared_commands();
+        f.update(|s| {
+            let link = uuid::Uuid::from_u128(42);
+            let c = s.projects[1].commands.iter_mut().find(|c| c.id == link);
+            project_transfer::remote_commands::allow(c.unwrap(), &[LAPTOP], 2);
+        });
+        f
+    };
+    shot(dir, "16o-edit-linked-runs-elsewhere", elsewhere(), |h| {
+        h.get_by_label("Edit Release").click_accesskit();
+        h.run_ok();
+        h.get_by_label_contains("Saving lets other computers")
+            .scroll_to_me();
+    });
+    shot(dir, "16p-edit-shared-runs-elsewhere", elsewhere(), |h| {
+        open_list(h);
+        h.get_by_label("Edit shared command Release")
+            .click_accesskit();
     });
 }

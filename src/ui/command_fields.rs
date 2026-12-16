@@ -23,8 +23,9 @@ const STAYS: &str = "A command with a saved value or a hidden script stays on th
     transfers don't send it, and they delete the copies other computers have.";
 
 /// The label, description and command boxes, and where and how the
-/// command runs. `for_others` when another computer can run it here: a
-/// click there runs it on this computer, not on that one. `custom` are the
+/// command runs. `for_others` when another computer can run it here, by a
+/// tick on this sheet or in another project that has the script: a click
+/// there runs it on this computer, not on that one. `custom` are the
 /// types made in Settings, which an input can be held to.
 pub(super) fn command_fields(
     ui: &mut Ui,
@@ -74,7 +75,7 @@ pub(super) fn command_fields(
         "your login shell"
     };
     let place = match for_others {
-        true => " on this computer, also when a computer ticked below asks for it",
+        true => " on this computer, also when a computer ticked for it asks",
         false => ", only on the computer where you run it",
     };
     widgets::small_muted(
