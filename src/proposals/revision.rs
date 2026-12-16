@@ -1,0 +1,68 @@
+//! A local draft. Only the receiving window can supply it. The proposal
+//! and the grants and steps it was based on must still match on acceptance.
+use super::{Shown, What, current, shown_hash, text};
+use crate::command_text::CommandText;
+use crate::input_types::CustomType;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Revision {
+    pub base: String,
+    pub text: CommandText,
+    pub remote: bool,
+    pub gated: bool,
+}
+
+impl Revision {
+    pub fn new(s: &Shown, gated: bool) -> Self {
+        Self {
+            base: s.hash.clone(),
+            text: s.after.clone(),
+            remote: true,
+            gated,
+        }
+    }
+
+    pub fn reviewed(&self) -> (String, bool, bool) {
+        (shown_hash(&self.text), self.remote, self.gated)
+    }
+
+    pub fn check(
+        &self,
+        what: &What,
+        s: &Shown,
+        custom: &[CustomType],
+    ) -> Result<CommandText, String> {
+        if self.base != s.hash {
+            return Err("This changed while you were revising it. Discard the revision and review the proposal again.".into());
+        }
+        let mut saved = self.text.tidied();
+        if let Some(why) =
+            text::label(&saved.label).or_else(|| text::description(&self.text.description))
+        {
+            return Err(why);
+        }
+        saved.label = text::tidy_label(&saved.label);
+        if s.before
+            .as_ref()
+            .is_none_or(|before| before.label != saved.label)
+        {
+            super::parts::available(&saved.label)?;
+        }
+        match what {
+            What::New(_) | What::Change(_) => {
+                if let Some(why) = text::line(&saved.line) {
+                    return Err(why);
+                }
+                saved.local.validate()?;
+                let (types, gone) = current(&saved.types, custom);
+                if !gone.is_empty() || types != saved.types {
+                    return Err("An input type changed. Choose the type again.".into());
+                }
+            }
+            What::NewChain(_) | What::ChangeChain(_)
+                if saved.line.is_empty() && saved.local.empty() => {}
+            _ => return Err("This item cannot be revised.".into()),
+        }
+        Ok(saved)
+    }
+}

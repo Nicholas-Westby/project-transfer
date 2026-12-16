@@ -93,8 +93,8 @@ fn runs_for(ui: &mut Ui, a: &Asked, is_change: bool, lets: &[Lets]) {
         widgets::caution(
             ui,
             &format!(
-                "If you accept, this chain runs on this computer whenever {0} or a program on \
-                 it asks. {0} can read each command in it and what they print. The chain stays \
+                "As proposed, this chain runs on this computer whenever {0} or a program on \
+                 it asks. {0} can see visible scripts and read all output. The chain stays \
                  on this computer: transfers don't send it.",
                 a.from_name
             ),

@@ -164,8 +164,8 @@ impl App {
                 seen.after = Some((p.id, one.0));
                 vec![one]
             }
-            (None, true, _) => everything(p, s, true),
-            (None, false, Some(Bottom::Reject)) => everything(p, s, false),
+            (None, true, _) => everything(p, s, seen, true),
+            (None, false, Some(Bottom::Reject)) => everything(p, s, seen, false),
             (None, false, Some(Bottom::Later)) => return self.put_off(p.id),
             (None, false, None) if r.dismissed => return self.put_off(p.id),
             (None, false, None) => return,
@@ -261,7 +261,12 @@ fn bottom_row(ui: &mut Ui, waiting: usize) -> Option<Bottom> {
 }
 
 /// Each item still waiting, accepted as the sheet shows it or rejected.
-fn everything(p: &Received, s: &UiState, accept: bool) -> Vec<(usize, Decision)> {
+fn everything(
+    p: &Received,
+    s: &UiState,
+    seen: &super::Seen,
+    accept: bool,
+) -> Vec<(usize, Decision)> {
     let waiting = p
         .items
         .iter()
@@ -271,9 +276,7 @@ fn everything(p: &Received, s: &UiState, accept: bool) -> Vec<(usize, Decision)>
         let d = match accept {
             true => {
                 let shown = shown(p, at, &s.projects, &s.me.input_types);
-                Decision::Accept {
-                    shown: shown.map(|s| s.hash).unwrap_or_default(),
-                }
+                seen.decision((p.id, at), shown)
             }
             false => Decision::Reject,
         };

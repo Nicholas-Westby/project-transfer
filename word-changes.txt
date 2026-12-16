@@ -1,7 +1,10 @@
-+disclose
-+disregard
-+instantiate
-+materialize
-+pausing
-+possibly
-+previously
++50-proposal-revise
++implicitly
++prior
++proposer
++reconciles
++revise
++revised
++revising
++revision
++revisions

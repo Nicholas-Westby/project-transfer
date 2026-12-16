@@ -6,7 +6,7 @@
 //! the reason beside it. A decision that reaches a proposal after it ended
 //! another way, taken back say, saves nothing, and the window says so.
 //!
-//! A new command runs for the computer that proposed it alone, and stays
+//! By default a new command runs for the proposer alone, and stays
 //! on this computer as every command that runs for others does; a change
 //! keeps who may run the command. Either way what runs is the text
 //! accepted, by its hash (`remote_commands::edited_here`).
@@ -59,12 +59,12 @@ impl Core {
                     rejected.push(r.items[*at].kind());
                     Ok(State::Rejected)
                 }
-                Decision::Accept { .. } if !paired => Err(format!(
+                _ if !paired => Err(format!(
                     "{from_name} is no longer paired with this computer, so nothing it \
                      proposed can be accepted. Reject it."
                 )),
-                Decision::Accept { shown } => {
-                    let accepted = self.accept(r, *at, shown, &custom).await;
+                _ => {
+                    let accepted = self.accept(r, *at, decision, &custom).await;
                     accepted.map(|command| State::Accepted { command })
                 }
             };
@@ -82,7 +82,11 @@ impl Core {
         self.keep_or_log(&book);
         self.show_proposals(&book);
         drop(book);
-        if deleted {
+        if deleted
+            || d.items
+                .iter()
+                .any(|(_, d)| matches!(d, Decision::Revise(_)))
+        {
             self.stop_runs_taken_back().await;
         }
         if !rejected.is_empty() {
@@ -108,7 +112,7 @@ impl Core {
         &self,
         r: &Received,
         at: usize,
-        shown_then: &str,
+        decision: &Decision,
         custom: &[CustomType],
     ) -> Result<CommandId, String> {
         let mut made = None;
@@ -125,18 +129,24 @@ impl Core {
                 }
                 deleted_chain = matches!(r.items[at].what, What::Delete { .. })
                     && now.as_ref().is_some_and(|s| s.chain.is_some());
-                let (now, saved) = match now {
-                    Some(s) => (s.hash, Some(s.after)),
-                    None => (String::new(), None),
+                let saved = match decision {
+                    Decision::Accept { shown } if now.as_ref().map_or("", |s| &s.hash) == shown => {
+                        now.map(|s| s.after)
+                    }
+                    Decision::Revise(rev) => {
+                        Some(rev.check(&r.items[at].what, now.as_ref().ok_or(CHANGED)?, custom)?)
+                    }
+                    _ => return Err(CHANGED.into()),
                 };
-                if now != shown_then {
-                    return Err(CHANGED.into());
-                }
                 let by = By {
                     id: r.from,
                     name: &r.from_name,
                 };
-                let (id, said) = apply(all, r, at, saved, by)?;
+                let (id, mut said) = apply(all, r, at, saved, by)?;
+                if let Decision::Revise(rev) = decision {
+                    let project = r.items[at].project;
+                    said = super::proposed_apply::revise(all, library, project, id, by, rev)?;
+                }
                 if matches!(r.items[at].what, What::ChangeChain(_)) {
                     let project = r.items[at].project;
                     let c =

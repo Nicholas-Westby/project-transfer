@@ -80,6 +80,14 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
     heading(ui, &heading_of(s, item), seen.focus == Some((a.id, at)));
     ui.add_space(2.0);
     decided(ui, a, item);
+    let key = (a.id, at);
+    if !item.state.waiting() && !super::revise::details(ui, seen, key, &about) {
+        ui.separator();
+        return Card {
+            decided: None,
+            stop: None,
+        };
+    }
     if !item.note.is_empty() {
         theirs(ui, &format!("Note from {}", a.from_name), |ui| {
             let ink = Palette::of(ui.ctx()).ink;
@@ -122,6 +130,15 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
         (Some(p), What::New(n), Some(sh)) => super::command::new(ui, a, p, n, sh),
         (Some(p), What::Change(c), Some(sh)) => super::command::change(ui, a, p, item, c, sh),
         (Some(p), What::NewChain(_) | What::ChangeChain(_), Some(sh)) => {
+            if change
+                .and_then(|id| command(&s.projects, item, id))
+                .is_some_and(|c| c.linked_to.is_some())
+            {
+                super::super::widgets::caution(
+                    ui,
+                    "Saving updates this chain in every linked project. Remote runs in those projects pause if the steps change.",
+                );
+            }
             if let Some(steps) = &sh.chain {
                 super::chain::chain(ui, a, p, sh, steps);
             }
@@ -134,6 +151,12 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
         (Some(p), What::PullFiles, _) => pull_files(ui, a.from_name, p),
         (Some(p), What::PushFiles, _) => super::parts::push_files(ui, a.from_name, p),
         _ => {}
+    }
+    if item.state.waiting()
+        && let Some(sh) = &shown
+    {
+        let why = super::revise::editor(ui, a, seen, at, item, sh);
+        cannot = cannot.or(why);
     }
     if let Some(why) = &cannot {
         let r = ui.add(Label::new(ticks(why, Palette::of(ui.ctx()).removed)).wrap());
@@ -152,7 +175,7 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
     if !matches!(stop, Some(Stop::Cannot(_))) && item.state.waiting() {
         // Its second starts once someone can see it: not before the window
         // comes to the front.
-        let looks = looks(shown.as_ref(), project);
+        let looks = looks(shown.as_ref(), project, seen.revisions.get(&key));
         match a.in_front {
             false => stop = Some(Stop::Settling),
             true => {
@@ -165,7 +188,7 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
         }
     }
     let decided = match a.own_buttons && item.state.waiting() {
-        true => buttons(ui, a, at, item, &about, stop.as_ref()),
+        true => buttons(ui, a, at, item, &about, stop.as_ref(), seen),
         false => None,
     };
     ui.add_space(6.0);
@@ -201,6 +224,29 @@ fn decided(ui: &mut Ui, a: &Asked, item: &Item) {
     let Some(text) = words::decided(item.state, kind, &name, &project, a.from_name) else {
         return;
     };
+    let mut text = text;
+    if let State::Accepted { command } = item.state
+        && matches!(
+            item.what,
+            What::New(_) | What::NewChain(_) | What::Change(_) | What::ChangeChain(_)
+        )
+        && let Some(c) = crate::proposals::command(&a.s.projects, item, command)
+        && (c.label != name
+            || !crate::remote_commands::ticked(c, a.from)
+            || crate::remote_commands::gated(c))
+    {
+        let who = if !crate::remote_commands::ticked(c, a.from) {
+            "cannot run it directly"
+        } else if crate::remote_commands::gated(c) {
+            "can request a run with your approval"
+        } else {
+            "can run it directly"
+        };
+        text = format!(
+            "Accepted and saved as {} in {project}. {} {who}.",
+            c.label, a.from_name
+        );
+    }
     let pal = Palette::of(ui.ctx());
     let color = match item.state {
         State::Accepted { .. } => pal.added,
@@ -230,6 +276,7 @@ fn buttons(
     item: &Item,
     name: &str,
     stop: Option<&Stop>,
+    seen: &Seen,
 ) -> Option<Decision> {
     let s = a.s;
     ui.add_space(4.0);
@@ -248,8 +295,7 @@ fn buttons(
         };
         if accept(ui, words, &label, false, stop) {
             let shown = shown(a.of, at, &s.projects, &s.me.input_types);
-            let shown = shown.map(|s| s.hash).unwrap_or_default();
-            return Some(Decision::Accept { shown });
+            return Some(seen.decision((a.id, at), shown));
         }
         None
     })

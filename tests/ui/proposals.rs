@@ -59,7 +59,7 @@ fn a_new_command_shows_in_full_and_the_other_computers_words_in_frames() {
     h.get_by_label("Runs in: /Users/jdoe/Dev/garden-planner/app");
     h.get_by_label("Runs for: Desktop Swift Heron");
     h.get_by_label_contains(
-        "If you accept, this command runs on this computer whenever Desktop Swift Heron",
+        "As proposed, this command runs on this computer whenever Desktop Swift Heron",
     );
     // It may push here, so it can change what the command does.
     h.get_by_label_contains("Desktop Swift Heron may push to this computer");

@@ -38,6 +38,12 @@ fn settled(h: &mut Window) {
 pub fn all(dir: &Path) {
     let none = settled;
     super::shot(dir, "50-proposal-new", with(new_one), none);
+    super::shot(dir, "50-proposal-revise", with(new_one), |h| {
+        settled(h);
+        h.get_by_label("Revise for Tag release in garden-planner")
+            .click_accesskit();
+        settled(h);
+    });
     super::shot(dir, "50b-proposal-change", with(change_one), none);
     super::shot(
         dir,

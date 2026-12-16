@@ -17,13 +17,13 @@ use crate::transfer::projects::now_ms;
 pub(super) fn add(
     p: &mut Project,
     n: &NewChain,
+    text: CommandText,
     items: &[Item],
     by: By<'_>,
 ) -> Edit<(CommandId, String)> {
-    free(p, &n.label, None)?;
+    free(p, &text.label, None)?;
     let steps = placed(&n.steps, items)?.tidied();
     steps.check(p)?;
-    let text = CommandText::new(&n.label, "").described(&n.description);
     let mut c = new_command(&text, Os::current(), now_ms(), None);
     let texts = steps.texts(p);
     c.chain = Some(steps);
@@ -36,7 +36,7 @@ pub(super) fn add(
         format!(
             "Added chain `{}` to `{}`, as {name} proposed. It runs on this computer whenever \
              {name} asks.",
-            n.label, p.name
+            text.label, p.name
         ),
     ))
 }

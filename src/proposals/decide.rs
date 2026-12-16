@@ -28,6 +28,7 @@ pub enum Decision {
     Accept {
         shown: String,
     },
+    Revise(Box<super::Revision>),
     Reject,
 }
 
@@ -184,7 +185,13 @@ fn reviewed(p: &Project, target: Option<&Command>, deletion: bool, s: &Shown) ->
             .into_iter()
             .map(|x| (x.id, &x.label, &x.remote))
             .collect();
-        (c.id, &c.remote, deletion.then_some(c.updated_at_ms), chains)
+        (
+            c.id,
+            c.linked_to,
+            &c.remote,
+            deletion.then_some(c.updated_at_ms),
+            chains,
+        )
     });
     let before = s.before.as_ref().map(shown_hash);
     let steps = s.chain.as_ref().map(|c| (&c.before, &c.after, &c.lets));

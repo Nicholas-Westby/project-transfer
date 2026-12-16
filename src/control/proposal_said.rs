@@ -134,9 +134,7 @@ pub fn stdout(s: &Sent) -> String {
     }) {
         said.push("Deleted commands no longer appear in GET /v1/commands.".into());
     } else if !p.accepted.is_empty() {
-        said.push(
-            "What was accepted is in GET /v1/commands now, and runs like any other command.".into(),
-        );
+        said.push("Check GET /v1/commands for current access and revisions.".into());
     }
     said.join(" ")
 }
@@ -159,8 +157,7 @@ pub fn taken(s: &Sent) -> String {
     format!(
         "{}'s user now sees {what} and {each}. Nothing changes there until they do, and they \
          may take a while. GET /v1/proposals/{} says what they decided; once every \
-         {ASK_AGAIN_SECS} seconds is plenty. What they accept then shows in GET /v1/commands \
-         and runs like any other command.",
+         {ASK_AGAIN_SECS} seconds is plenty. Check GET /v1/commands after acceptance for the commands available to you.",
         s.to_name, s.id
     )
 }

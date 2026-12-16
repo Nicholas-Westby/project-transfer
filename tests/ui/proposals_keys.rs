@@ -167,6 +167,14 @@ fn after_an_item_is_decided_the_keyboard_goes_on_to_the_next_one_waiting() {
     // A key there presses nothing.
     press(&mut h, Key::Enter);
     assert_eq!(fake.actions().len(), 1);
+    assert!(
+        h.query_by_label("Lint before each push from Desktop Swift Heron.")
+            .is_none()
+    );
+    tab_to(&mut h, "Show details for Lint in garden-planner");
+    press(&mut h, Key::Enter);
+    h.get_by_label("Lint before each push from Desktop Swift Heron.");
+    h.get_by_label("Hide details for Lint in garden-planner");
 }
 
 /// What became of an item is said in words, as what it did here.
@@ -180,7 +188,7 @@ fn an_accepted_item_says_what_it_did_here() {
         s.proposals[0].items[9].state = State::Accepted { command };
     });
     let h = ui_harness(fake);
-    h.get_by_label("Accepted: Lint is saved in garden-planner and runs for Desktop Swift Heron.");
+    h.get_by_label("Accepted and saved as Install git hooks in garden-planner. Desktop Swift Heron cannot run it directly.");
     h.get_by_label("Accepted: Desktop Swift Heron may pull the files of tide-tables.");
 }
 
@@ -243,4 +251,24 @@ fn the_next_proposal_inherits_no_keyboard() {
     );
     press(&mut h, Key::Enter);
     assert_eq!(fake.actions().len(), 1, "{:?}", fake.actions());
+}
+
+#[test]
+fn a_revision_is_sent_by_the_sheets_accept_button() {
+    let fake = FakeBackend::seeded();
+    fake.update(proposals::new_one);
+    let mut h = ui_harness(fake.clone());
+    tab_to(&mut h, "Revise for Tag release in garden-planner");
+    press(&mut h, Key::Enter);
+    tab_to(&mut h, "Allow Desktop Swift Heron to run this directly");
+    press(&mut h, Key::Space);
+    tab_to(&mut h, "Accept");
+    settle(&mut h);
+    press(&mut h, Key::Enter);
+    let d = decided(&fake);
+    let Decision::Revise(revision) = &d.items[0].1 else {
+        panic!("missing revision")
+    };
+    assert!(!revision.remote);
+    assert_eq!(revision.text.label, "Tag release");
 }

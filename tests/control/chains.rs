@@ -155,8 +155,7 @@ fn a_program_proposes_a_chain_with_a_new_command_in_it() {
     assert_eq!(
         now["stdout"],
         format!(
-            "{host}'s user accepted `Is it up` and `Ship`. What was accepted is in GET \
-             /v1/commands now, and runs like any other command."
+            "{host}'s user accepted `Is it up` and `Ship`. Check GET /v1/commands for current access and revisions."
         )
     );
 

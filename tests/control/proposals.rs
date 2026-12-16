@@ -81,8 +81,7 @@ fn a_program_proposes_a_command_the_user_accepts_and_then_it_runs() {
     assert_eq!(
         now["stdout"],
         format!(
-            "{host}'s user accepted `Tag release`. What was accepted is in GET /v1/commands \
-             now, and runs like any other command."
+            "{host}'s user accepted `Tag release`. Check GET /v1/commands for current access and revisions."
         )
     );
     assert!(said(
@@ -163,8 +162,7 @@ fn an_accepted_change_runs_as_changed_and_keeps_who_may_run_it() {
     assert_eq!(
         now["stdout"],
         format!(
-            "{host}'s user accepted `Deploy`. They replied: \"Deployed with v2.4 first.\" What \
-             was accepted is in GET /v1/commands now, and runs like any other command."
+            "{host}'s user accepted `Deploy`. They replied: \"Deployed with v2.4 first.\" Check GET /v1/commands for current access and revisions."
         )
     );
 

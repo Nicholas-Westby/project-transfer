@@ -702,6 +702,7 @@
 4xx
 50-delete-command
 50-proposal-new
+50-proposal-revise
 50-push-files
 50b-proposal-change
 50c-proposal-ten
@@ -3390,6 +3391,7 @@ immediately
 imp
 impl
 implemented
+implicitly
 implied
 important
 imports
@@ -4852,6 +4854,7 @@ printf
 printing
 println
 prints
+prior
 priority
 private
 private-network
@@ -4913,6 +4916,7 @@ proposal-chime
 proposals
 propose
 proposed
+proposer
 proposes
 proposing
 props
@@ -5100,6 +5104,7 @@ recipient
 reckoning
 recognize
 reconcile
+reconciles
 reconciliation
 reconciling
 record
@@ -5331,6 +5336,11 @@ reverse
 review
 reviewed
 reviewer
+revise
+revised
+revising
+revision
+revisions
 revoke
 revoked
 revokes

@@ -161,18 +161,7 @@ pub(super) fn ran_for<'p>(
     })
 }
 
-/// Whether a command, or an earlier item, has a name in `p` that reads
-/// like `label` already (`alike`). The control API finds a command by its
-/// name, and a person tells commands apart by theirs, so no two of one
-/// project may read alike. Nor may one read like Pull files, which the app
-/// has built in.
-pub(super) fn free_name(
-    p: &Project,
-    label: &str,
-    itself: Option<&Command>,
-    here: &Here,
-    earlier: &[Item],
-) -> Result<(), String> {
+pub(super) fn available(label: &str) -> Result<(), String> {
     use crate::backup::Operation::{Backup, Restore};
     for builtin in [
         PULL_FILES_LABEL,
@@ -186,6 +175,22 @@ pub(super) fn free_name(
             ));
         }
     }
+    Ok(())
+}
+
+/// Whether a command, or an earlier item, has a name in `p` that reads
+/// like `label` already (`alike`). The control API finds a command by its
+/// name, and a person tells commands apart by theirs, so no two of one
+/// project may read alike. Nor may one read like Pull files, which the app
+/// has built in.
+pub(super) fn free_name(
+    p: &Project,
+    label: &str,
+    itself: Option<&Command>,
+    here: &Here,
+    earlier: &[Item],
+) -> Result<(), String> {
+    available(label)?;
     let taken = p
         .commands
         .iter()

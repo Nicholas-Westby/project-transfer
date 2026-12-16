@@ -36,12 +36,12 @@ pub(super) fn apply(
     let p = project(all, item.project)?;
     let name = p.name.clone();
     match (&item.what, saved) {
-        (What::NewChain(n), Some(_)) => proposed_chain::add(p, n, &r.items, by),
+        (What::NewChain(n), Some(text)) => proposed_chain::add(p, n, text, &r.items, by),
         (What::ChangeChain(change), Some(after)) => {
             proposed_chain::change(p, change, after, &r.items, by)
         }
-        (What::New(n), Some(text)) => {
-            free(p, &n.label, None)?;
+        (What::New(_), Some(text)) => {
+            free(p, &text.label, None)?;
             let mut c = new_command(&text, Os::current(), now_ms(), None);
             remote_commands::allow(&mut c, &[from], now_ms());
             let id = c.id;
@@ -51,7 +51,7 @@ pub(super) fn apply(
                 format!(
                     "Added command `{}` to `{name}`, as {from_name} proposed. It runs on this \
                      computer whenever {from_name} asks.",
-                    n.label
+                    text.label
                 ),
             ))
         }
@@ -179,4 +179,53 @@ pub(super) fn free(p: &Project, label: &str, itself: Option<CommandId>) -> Edit<
         }
         None => Ok(()),
     }
+}
+
+/// Still under the edit lock. Withdrawing direct access cannot affect
+/// another computer's tick or implicitly turn off approval on a chain step.
+pub(super) fn revise(
+    all: &mut [Project],
+    library: &mut [crate::model::SharedCommand],
+    project_id: crate::model::ProjectId,
+    id: CommandId,
+    by: By<'_>,
+    revision: &crate::proposals::Revision,
+) -> Edit<String> {
+    let p = project(all, project_id)?;
+    let name = p.name.clone();
+    let c = live_command(p, id)?;
+    let remote = c.remote.as_mut().ok_or(CHANGED)?;
+    if revision.remote || remote.computers.iter().any(|id| *id != by.id) {
+        remote.gated = revision.gated;
+    }
+    if !revision.remote {
+        remote.computers.retain(|i| *i != by.id);
+        if c.chain.is_some() && remote.computers.is_empty() {
+            c.remote = None;
+        }
+    }
+    let direct = if revision.remote { "can" } else { "cannot" };
+    let said = format!(
+        "Saved your revision of `{}` in `{name}`. {} {direct} run it directly.",
+        c.label, by.name
+    );
+    // A newly hidden linked script must stay private in every project
+    // before the library reconciles the new text.
+    if let Some(key) = c.linked_to.filter(|_| c.hidden()) {
+        let entry = library
+            .iter_mut()
+            .find(|s| s.id == key && !s.deleted)
+            .ok_or(CHANGED)?;
+        entry.local = Some(crate::model::LocalShare::Hidden);
+        for link in all
+            .iter_mut()
+            .flat_map(|p| &mut p.commands)
+            .filter(|c| !c.deleted && c.linked_to == Some(key))
+        {
+            let mut local = link.local();
+            local.hidden = true;
+            remote_commands::configure(link, local);
+        }
+    }
+    Ok(said)
 }

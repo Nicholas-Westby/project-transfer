@@ -26,7 +26,7 @@ pub fn new(ui: &mut Ui, a: &Asked, p: &Project, n: &NewCommand, shown: &Shown) {
     widgets::caution(
         ui,
         &format!(
-            "If you accept, this command runs on this computer whenever {} or a program on it \
+            "As proposed, this command runs on this computer whenever {} or a program on it \
              asks. It stays on this computer: transfers don't send it.",
             a.from_name
         ),
@@ -38,8 +38,20 @@ pub fn change(ui: &mut Ui, a: &Asked, p: &Project, item: &Item, c: &Change, show
     let Some(now) = command(&a.s.projects, item, c.command) else {
         return;
     };
+    if now.linked_to.is_some() {
+        widgets::caution(
+            ui,
+            "This edit also updates the shared script and its links. Other projects pause remote runs of changed scripts until reviewed.",
+        );
+    }
     let before = shown.before.clone().unwrap_or_else(|| now.text());
     let after = &shown.after;
+    if !after.local.values.is_empty() {
+        widgets::caution(
+            ui,
+            "The revised script can use saved values on this computer. Review how it uses them and what it might print.",
+        );
+    }
     fact(ui, "Project", &p.name, false);
     part(ui, "Name", Some(&before.label), &after.label);
     let (was, will) = (&before.description, &after.description);

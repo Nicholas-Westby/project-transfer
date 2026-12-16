@@ -411,7 +411,7 @@ Values are checked as they are sent: a space or a line break at either end is pa
 
 ## Propose commands
 
-A program can propose commands, and chains of them, to a paired computer: new ones for its projects, and edits or deletions of ones it offers this computer. Nothing changes there until its user accepts. They see each item in full, with your note beside it, accept or reject each, and may reply. A command they add or edit runs for this computer and shows in `GET /v1/commands`. They can turn proposals off in Project Transfer's Settings there.
+A program can propose commands, and chains of them, to a paired computer: new ones for its projects, and edits or deletions of ones it offers this computer. Nothing changes there until its user accepts. They see each item in full, with your note beside it, accept or reject each, and may reply. They can revise a command before accepting it, including keeping it for local use. Check `GET /v1/commands` for the current offer before running it. They can turn proposals off in Project Transfer's Settings there.
 
 `POST /v1/proposals` sends one. A proposal is easier to write to a file first, and send with `-d @` and its path:
 
@@ -434,9 +434,9 @@ The file holds the proposal, such as this one, of a new command and a change to 
 - `name`: one line of at most 100 characters. `description`: at most 500.
 - `inputs`: a type for each input the command names, by its variable, such as `{"INPUT_VERSION": "line"}`: a `type` from "Input types" above, or the name of a type made on that computer, as `type_name` shows it. An input given no type takes any text. For a change, an input you name takes the type you give, and the others keep theirs.
 - `chain`: the steps, written as `GET /v1/commands` lists them, which "Run a chain" above explains, but without `step`, `command` and `description`. Each has either `run`, the name or id of a command of that project there, or `steps` with a `group` name if you like. Leave `if` out for `all_passed`, and for the first step of a list, which always runs. `repeat` needs `until` and `times`, from 2 to 1000, and takes `wait_seconds`, up to 3600. A chain has at most 100 steps, its groups go at most 5 deep, and with the repeats around it no step may come to more than 10000 runs.
-- A step may run a command that doesn't run for this computer by itself, if you know its name. It may also run a new command from an item before the chain in the same proposal, which the user has to accept first. It can't run another chain, `Pull files` or `Push files`. The user sees each step with the command's text, and which of the commands the chain would let this computer run that it can't run by itself. Accepting lets it run them as part of the chain alone.
+- A step may run a command that doesn't run for this computer by itself, if you know its name. It may also run a new command from an item before the chain in the same proposal, which the user has to accept first. It can't run another chain or any built-in command. The user sees each step with the command's text, and which of the commands the chain would let this computer run that it can't run by itself. Accepting lets it run them as part of the chain alone.
 - `name`, `note`, the names of groups and the names in `inputs` are one line, with no control character and nothing that shows nothing or looks like a space and isn't one, such as a zero-width space, a right-to-left mark, a private-use character or one Unicode hasn't assigned, and no more than 2 marks, such as accents, on one character. `command` and `description` may hold line breaks and tabs, and no other control character. They may hold a character that shows nothing: the user sees each as its code, such as ‹U+200B›, and three or more empty lines, twenty or more spaces and tabs in a row, forty or more of any other character in a row, and the marks past 2 on one character, as how many there are. In `command`, the user also sees a character outside ASCII that could pass for an ASCII one as its code, such as ‹U+201D› for a curly quote, which a shell doesn't take for a quote, or ‹U+0430› for a Cyrillic а: write commands in ASCII.
-- A new command or chain runs for this computer alone. A change keeps who may run the command, and the user is told when it runs for other computers too. Editing a command preserves its permissions and working folder. Deleting a command removes it for everyone.
+- By default, a new command or chain runs for the proposer alone and a change preserves existing permissions. The host can revise the script, name, description, inputs and settings, disable direct access by the proposer or require approval for each run. The working folder stays the same. Deleting a command removes it for everyone.
 
 The answer comes once the other computer has the proposal, with the status 202. With example values:
 
@@ -452,7 +452,7 @@ The answer comes once the other computer has the proposal, with the status 202. 
       "reply": "",
       "proposed_at_ms": 1765406400000,
       "asked_now": true,
-      "stdout": "Desktop Swift Heron's user now sees the 2 proposed items and accepts or rejects each. Nothing changes there until they do, and they may take a while. GET /v1/proposals/3c6f9a42-8d1e-4b7a-a5f0-2e9d7c1b8a64 says what they decided; once every 30 seconds is plenty. What they accept then shows in GET /v1/commands and runs like any other command.",
+      "stdout": "Desktop Swift Heron's user now sees the 2 proposed items and accepts or rejects each. Nothing changes there until they do, and they may take a while. GET /v1/proposals/3c6f9a42-8d1e-4b7a-a5f0-2e9d7c1b8a64 says what they decided; once every 30 seconds is plenty. Check GET /v1/commands after acceptance for the commands available to you.",
       "ask_again_seconds": 30
     }
 
@@ -477,7 +477,7 @@ The answer comes once the other computer has the proposal, with the status 202. 
 - When that computer can't be asked just now, the answer is what it said last, with `asked_now` false and the reason in `unreachable`.
 - Once its user decided, with the example values, `stdout` reads:
 
-      Desktop Swift Heron's user accepted `Tag release` and rejected `API token`. They replied: "Keep the production token; I rotated it." What was accepted is in GET /v1/commands now, and runs like any other command.
+      Desktop Swift Heron's user accepted `Tag release` and rejected `API token`. They replied: "Keep the production token; I rotated it." Check GET /v1/commands for current access and revisions.
 
 `GET /v1/proposals` lists the proposals programs on this computer made in the last day, and any older one still waiting, newest first, in `proposals`: each as above, as the other computer last said, with `asked_now` false.
 

@@ -21,6 +21,7 @@ pub mod fold;
 mod limits;
 mod parts;
 mod quiet;
+mod revision;
 mod sent;
 mod shown_chain;
 pub(crate) mod text;
@@ -37,6 +38,7 @@ pub use check::{Here, count, take_in, words as item_words};
 pub use decide::{Decide, Decision, Shown, command, offered, shown};
 pub use limits::{Later, room};
 pub use quiet::Quiet;
+pub use revision::Revision;
 pub use sent::{Kind, Sent, SentItem};
 pub use shown_chain::{Lets, ShownChain, placed};
 pub use text::{

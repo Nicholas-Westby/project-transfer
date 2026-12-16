@@ -74,3 +74,106 @@ fn mute_silences_the_chime_whatever_the_window_asks() {
     f.act(Action::Chime);
     assert_eq!(f.core.sounds_played(), 2);
 }
+
+#[test]
+fn a_revision_can_keep_a_new_command_here_without_a_remote_grant() {
+    use super::paired::{id, name, pair};
+    use crate::proposals::{Decide, Decision, Revision, shown};
+    use crate::remote_commands;
+    let f = Fixture::new();
+    let peer = Fixture::new();
+    pair(&f, &peer, None, None);
+    let from = id(&peer);
+    let mut item = lint();
+    item.project = f.create("Garden", "garden").id;
+    let take = f.core.core.take_proposal(from, name(&peer), vec![item]);
+    let Answer::Taken { id } = f.core.runtime.as_ref().unwrap().block_on(take) else {
+        panic!("proposal declined")
+    };
+    let s = f.core.state();
+    let before = shown(&s.proposals[0], 0, &s.projects, &[]).unwrap();
+    drop(s);
+    let mut draft = Revision::new(&before, false);
+    draft.remote = false;
+    draft.text.label = "My lint".into();
+    draft.text.line = "make check".into();
+    let decide = |revision: Revision| {
+        f.act(Action::Proposal(Decide {
+            from,
+            id,
+            items: vec![(0, Decision::Revise(Box::new(revision)))],
+            reply: String::new(),
+        }))
+    };
+    let mut stale = draft.clone();
+    stale.base.clear();
+    decide(stale);
+    assert!(f.project().commands.is_empty());
+    assert!(f.core.state().proposals[0].items[0].problem.is_some());
+    decide(draft);
+    let p = f.project();
+    let c = &p.commands[0];
+    assert_eq!(c.label, "My lint");
+    assert_eq!(c.line, "make check");
+    assert!(remote_commands::kept_here(c));
+    assert!(!remote_commands::allowed(&p, c, from));
+    assert!(f.core.state().proposals.is_empty());
+}
+
+#[test]
+fn revising_a_linked_change_can_revoke_the_proposer_while_preserving_other_grants() {
+    use super::paired::{id, name, pair};
+    use crate::command_text::CommandText;
+    use crate::proposals::{Decide, Decision, Revision, shown};
+    use crate::remote_commands;
+    let (f, peer, other) = (Fixture::new(), Fixture::new(), Fixture::new());
+    pair(&f, &peer, None, None);
+    pair(&f, &other, None, None);
+    let project = f.create("Garden", "garden").id;
+    let from = id(&peer);
+    let grant = id(&other);
+    f.act(Action::AddSharedFor(
+        project,
+        CommandText::new("Build", "make"),
+        vec![from, grant],
+        true,
+    ));
+    let command = f.project().commands[0].id;
+    let item = ProposedItem {
+        project,
+        note: "Use a release build".into(),
+        what: Proposed::Change {
+            command,
+            label: None,
+            line: Some("make release".into()),
+            description: None,
+            inputs: vec![],
+        },
+    };
+    let take = f.core.core.take_proposal(from, name(&peer), vec![item]);
+    let Answer::Taken { id } = f.core.runtime.as_ref().unwrap().block_on(take) else {
+        panic!("proposal declined")
+    };
+    let s = f.core.state();
+    let review = shown(&s.proposals[0], 0, &s.projects, &[]).unwrap();
+    drop(s);
+    let mut draft = Revision::new(&review, true);
+    draft.remote = false;
+    draft.text.line = "make release test".into();
+    draft.text.local.hidden = true;
+    f.act(Action::Proposal(Decide {
+        from,
+        id,
+        items: vec![(0, Decision::Revise(Box::new(draft)))],
+        reply: String::new(),
+    }));
+    let p = f.project();
+    let c = &p.commands[0];
+    assert_eq!(c.line, "make release test");
+    assert!(!remote_commands::allowed(&p, c, from));
+    assert!(remote_commands::allowed(&p, c, grant));
+    assert!(remote_commands::gated(c) && c.hidden());
+    let shared = &f.core.state().shared_commands[0];
+    assert_eq!(shared.line, c.line);
+    assert!(shared.local.is_some());
+}

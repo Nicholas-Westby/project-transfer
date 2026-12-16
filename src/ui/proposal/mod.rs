@@ -8,6 +8,7 @@ mod chain;
 mod command;
 mod item;
 mod parts;
+mod revise;
 mod rows;
 mod seen;
 pub mod settings;

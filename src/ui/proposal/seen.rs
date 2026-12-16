@@ -3,7 +3,7 @@
 //! item has shown as it is, and where the keyboard goes after a decision.
 
 use crate::model::{InstanceId, Project};
-use crate::proposals::{ProposalId, Received, Shown};
+use crate::proposals::{Decision, ProposalId, Received, Revision, Shown};
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -39,6 +39,8 @@ pub struct Seen {
     /// One that went while it showed, other than by this computer's
     /// user's decision: the sheet says so until they go on.
     pub went: Option<Showing>,
+    pub revisions: HashMap<(ProposalId, usize), Revision>,
+    pub expanded: HashSet<(ProposalId, usize)>,
     /// Since when each item has shown as it does now: what it showed, as
     /// a hash, and when, in the window's seconds.
     since: HashMap<(ProposalId, usize), (u64, f64)>,
@@ -58,12 +60,29 @@ impl Seen {
         self.later.retain(waits);
         self.chimed.retain(waits);
         self.reply.retain(|id, _| waits(id));
+        self.revisions.retain(|(id, at), _| {
+            waiting
+                .iter()
+                .find(|p| p.id == *id)
+                .and_then(|p| p.items.get(*at))
+                .is_some_and(|i| i.state.waiting())
+        });
+        self.expanded.retain(|(id, _)| waits(id));
         self.since.retain(|(id, _), _| waits(id));
         if self.after.is_some_and(|(id, _)| !waits(&id)) {
             self.after = None;
         }
         if self.said.as_ref().is_some_and(|(id, _)| !waits(id)) {
             self.said = None;
+        }
+    }
+
+    pub fn decision(&self, key: (ProposalId, usize), shown: Option<Shown>) -> Decision {
+        match self.revisions.get(&key) {
+            Some(r) => Decision::Revise(Box::new(r.clone())),
+            None => Decision::Accept {
+                shown: shown.map(|s| s.hash).unwrap_or_default(),
+            },
         }
     }
 
@@ -112,6 +131,7 @@ impl Seen {
             return;
         }
         self.after = None;
+        self.unshown();
         let waiting = |i: &usize| p.items[*i].state.waiting();
         let next = (at + 1..p.items.len()).chain(0..at).find(waiting);
         self.focus = next.map(|n| (id, n));
@@ -130,7 +150,7 @@ impl Seen {
 
 /// A hash of what an item shows that can change while it waits: the
 /// command as it is and would be, and where it runs and for whom.
-pub fn looks(shown: Option<&Shown>, project: Option<&Project>) -> u64 {
+pub fn looks(shown: Option<&Shown>, project: Option<&Project>, revision: Option<&Revision>) -> u64 {
     let mut h = DefaultHasher::new();
     if let Some(s) = shown {
         s.hash.hash(&mut h);
@@ -140,6 +160,7 @@ pub fn looks(shown: Option<&Shown>, project: Option<&Project>) -> u64 {
         p.primary.hash(&mut h);
         p.folders.iter().for_each(|f| f.local_path.hash(&mut h));
     }
+    revision.map(Revision::reviewed).hash(&mut h);
     h.finish()
 }
 
