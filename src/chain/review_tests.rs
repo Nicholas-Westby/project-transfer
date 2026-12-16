@@ -107,6 +107,35 @@ fn another_computer_gets_every_step_as_it_is_and_not_where_it_runs() {
     assert_eq!(serde_json::from_str::<Outline>(&sent).unwrap(), outline);
 }
 
+/// Nothing of a hidden script leaves, a hash of it included: whoever holds
+/// the rest of the outline could try one script after another against it.
+#[test]
+fn another_computers_stamp_is_of_what_it_reads() {
+    let mut p = garden();
+    let shown = release().remote_outline(&p).unwrap();
+    assert_eq!(shown, release().outline(&p).unwrap());
+
+    let hide = crate::command_text::Local {
+        hidden: true,
+        ..Default::default()
+    };
+    crate::remote_commands::configure(&mut p.commands[1], hide);
+    let hidden = release().remote_outline(&p).unwrap();
+    let steps = hidden.chain.numbered();
+    let lines: Vec<&str> = steps.iter().map(|(_, s)| s.command.line.as_str()).collect();
+    assert_eq!(lines, ["make", "# Script hidden by host $INPUT_ENV"]);
+    assert_ne!(hidden.stamp, shown.stamp);
+
+    // Other text behind the stand-in is the same outline to them, and a
+    // new one to this computer; an input they are asked for shows.
+    let here = release().outline(&p).unwrap().stamp;
+    p.commands[1].line = "./deploy.sh --token 4821 $INPUT_ENV".into();
+    assert_eq!(release().remote_outline(&p).unwrap(), hidden);
+    assert_ne!(release().outline(&p).unwrap().stamp, here);
+    p.commands[1].line = "./deploy.sh $INPUT_ENV $INPUT_TAG".into();
+    assert_ne!(release().remote_outline(&p).unwrap().stamp, hidden.stamp);
+}
+
 #[test]
 fn a_chain_with_a_command_gone_or_no_folder_has_no_review() {
     let mut p = garden();

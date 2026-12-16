@@ -58,8 +58,9 @@ impl Core {
             None => None,
             Some(chain) => Some(chain.filled(p).map_err(Refusal::same)?),
         };
-        // What runs is what its asker looked over, every step of it.
-        let stamp = c.chain.as_ref().and_then(|c| c.outline(p).ok());
+        // What runs is what its asker looked over, every step of it that
+        // it gets to read.
+        let stamp = c.chain.as_ref().and_then(|c| c.remote_outline(p).ok());
         if stamp.map(|o| o.stamp) != run.chain {
             return Err(Refusal {
                 theirs: format!(

@@ -107,7 +107,7 @@ pub fn listed(o: &Offered) -> Value {
 }
 
 pub(super) fn hide_script(entry: &mut Value, line: &str) {
-    if line.starts_with(crate::remote_commands::HIDDEN) {
+    if crate::remote_commands::stands_in(line) {
         entry["command"] = Value::Null;
         entry["obfuscated"] = json!(true);
     }

@@ -3276,6 +3276,7 @@ hex
 hexdigit
 hi
 hicolor
+hid
 hidden
 hide
 hides

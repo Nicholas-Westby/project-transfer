@@ -57,8 +57,10 @@ impl Chain {
         })
     }
 
-    /// Only the host sees private scripts. Keep the original review stamp
-    /// so changes still invalidate a run made from an earlier outline.
+    /// Only the host sees private scripts, so the stamp is of what the
+    /// other computer reads: with the rest of the outline in hand, it could
+    /// test a guess at a hidden script against a hash of the script. With
+    /// nothing hidden this is `outline`, stamp and all.
     pub(crate) fn remote_outline(&self, p: &Project) -> Result<Outline, String> {
         let mut outline = self.outline(p)?;
         outline.chain = self.map(|_, id| {
@@ -67,6 +69,7 @@ impl Chain {
             step.line = crate::remote_commands::public_line(c);
             Ok::<_, String>(step)
         })?;
+        outline.stamp = hash(&(self, &outline.chain));
         Ok(outline)
     }
 

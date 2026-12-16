@@ -19,6 +19,8 @@ use crate::shared_commands::stamp_after;
 
 #[path = "remote_commands_builtin.rs"]
 mod built_in;
+#[path = "remote_commands_hidden.rs"]
+mod hidden;
 use crate::model::FolderId;
 pub use built_in::{
     PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL, STATUS_DESCRIPTION,
@@ -26,6 +28,8 @@ pub use built_in::{
     may_push, pull_files, pull_offers, pulled_by_others, push_files, push_offers, pushed_by_others,
     transfer_status,
 };
+pub use hidden::HIDDEN;
+pub(crate) use hidden::{public_line, stands_in};
 
 /// The longest value taken for one input. Values become environment
 /// variables, which every system limits in size.
@@ -102,20 +106,6 @@ pub fn paused(p: &Project, c: &Command) -> bool {
                     || r.allowed_hash != chain::text_hash(&c.line, &c.input_types))
         }
     }
-}
-
-// Older peers discover inputs by parsing the line. A non-executable
-// stand-in preserves that contract without sending any script fragments.
-pub const HIDDEN: &str = "# Script hidden by host";
-pub(crate) fn public_line(c: &Command) -> String {
-    if !c.hidden() {
-        return c.line.clone();
-    }
-    let mut line = HIDDEN.to_string();
-    for input in crate::command_inputs::inputs(&c.line) {
-        line.push_str(&format!(" ${}", input.var));
-    }
-    line
 }
 
 /// What `computer` may run here, in the order of the projects.
