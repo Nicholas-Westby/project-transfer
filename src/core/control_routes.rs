@@ -46,6 +46,9 @@ impl Core {
                 "Send the notification as JSON with a Content-Length header. See GET /v1/help.",
             ),
             ("POST", "/v1/notify") => self.notify_reply(&req.body).await,
+            ("GET", "/v1/groups") => self.groups_reply(None).await,
+            ("POST", "/v1/groups") => self.groups_reply(Some(&req.body)).await,
+            (_, "/v1/groups") => Reply::error(405, "Use GET or POST for /v1/groups."),
             ("GET", "/v1/commands") => self.list_reply().await,
             // Without one the body is taken to be empty, and the program
             // told its run names no command.

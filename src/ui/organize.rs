@@ -138,9 +138,7 @@ impl App {
                         .add_enabled(d.order.accepts(&d.new_name), Button::new("Add group"))
                         .clicked()
                     {
-                        let color = (0..)
-                            .find(|i| d.order.groups.iter().all(|g| g.color != *i))
-                            .unwrap();
+                        let color = d.order.next_color();
                         d.order.groups.push(Group {
                             name: d.new_name.trim().into(),
                             color,

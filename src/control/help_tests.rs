@@ -188,7 +188,17 @@ pub(super) fn offer(label: &str, line: &str, builtin: Option<&str>) -> Offered {
 #[test]
 fn the_examples_are_json_a_program_could_send_and_get() {
     let blocks = examples();
-    assert_eq!(blocks.len(), 13, "{blocks:#?}");
+    assert_eq!(blocks.len(), 20, "{blocks:#?}");
+    let actions: Vec<_> = blocks[13..]
+        .iter()
+        .map(|b| b["action"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        actions,
+        [
+            "create", "move", "move", "rename", "reorder", "sort", "delete"
+        ]
+    );
     let cmd = offer("Token", "./scripts/token.sh \"$INPUT_ENVIRONMENT\"", None);
     let list = &blocks[0];
     assert_eq!(keys(list), ["commands", "unreachable"]);

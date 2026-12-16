@@ -1,1 +1,7 @@
-+snapshots
++appends
++assignment
++distinguish
++one-based
++per-project
++simultaneous
++specify

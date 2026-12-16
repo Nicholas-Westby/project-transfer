@@ -21,6 +21,7 @@ mod support;
 mod access;
 mod chains;
 mod compare;
+mod groups;
 mod names;
 mod notifications;
 mod output;

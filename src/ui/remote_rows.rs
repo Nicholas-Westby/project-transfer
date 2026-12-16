@@ -17,7 +17,6 @@ use crate::command_inputs;
 use crate::core::{Action, PeerView, RunStatus, UiState};
 use crate::model::ProjectId;
 use crate::protocol::{RemoteCommand, RunOf};
-use crate::transfer::link::same_name;
 use egui::{Button, Label, RichText, Ui};
 
 const CHAIN: &str = "Runs several commands there, one after another.";
@@ -35,20 +34,7 @@ pub(super) fn offered(s: &UiState) -> Option<(&PeerView, &[RemoteCommand])> {
 /// would, only when the name means one project on each computer.
 pub(super) fn for_project(s: &UiState, id: ProjectId) -> Option<(&PeerView, Vec<&RemoteCommand>)> {
     let (peer, all) = offered(s)?;
-    let name = &s.project(id)?.name;
-    let named = |c: &&RemoteCommand| same_name(&c.project_name, name);
-    let one_here = s
-        .projects
-        .iter()
-        .filter(|p| same_name(&p.name, name))
-        .count()
-        == 1;
-    let belongs = |c: &&RemoteCommand| {
-        let one_there = all.iter().filter(named).all(|o| o.project == c.project);
-        let new_here = s.project(c.project).is_none();
-        c.project == id || (named(c) && one_here && one_there && new_here)
-    };
-    let list: Vec<&RemoteCommand> = all.iter().filter(belongs).collect();
+    let list = s.for_project(s.project(id)?, all);
     (!list.is_empty()).then_some((peer, list))
 }
 

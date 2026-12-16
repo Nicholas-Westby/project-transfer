@@ -1054,6 +1054,7 @@ append
 appender
 appending
 appendix
+appends
 appl
 apple
 apple's
@@ -1134,6 +1135,7 @@ asserts
 assets
 assign
 assigned
+assignment
 assistant
 assistants
 associated
@@ -2268,6 +2270,7 @@ displays
 dist
 distance
 distinct
+distinguish
 distinguished
 distinguishes
 distribute
@@ -4365,6 +4368,7 @@ on
 once
 one
 one's
+one-based
 one-letter
 one-line
 one-time
@@ -4606,6 +4610,7 @@ pending
 people
 per
 per-connection
+per-project
 per-user
 percent
 perforated
@@ -5718,6 +5723,7 @@ similar
 simple
 simpler
 simply
+simultaneous
 sin
 since
 single
@@ -5856,6 +5862,7 @@ spec's
 special
 specific
 specified
+specify
 speck
 specks
 speech

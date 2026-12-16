@@ -17,6 +17,7 @@ mod chain_steps;
 mod commands;
 mod control;
 mod control_compare;
+mod control_groups;
 mod control_proposals;
 mod control_pull;
 mod control_pull_place;

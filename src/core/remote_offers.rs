@@ -257,3 +257,29 @@ impl Core {
         all
     }
 }
+
+impl super::UiState {
+    /// Match the remote rows to a project the same way in Organize and the API.
+    pub(crate) fn for_project<'a>(
+        &self,
+        project: &crate::model::Project,
+        all: &'a [RemoteCommand],
+    ) -> Vec<&'a RemoteCommand> {
+        use crate::transfer::link::same_name;
+        let id = project.id;
+        let name = &project.name;
+        let named = |c: &&RemoteCommand| same_name(&c.project_name, name);
+        let one_here = self
+            .projects
+            .iter()
+            .filter(|p| same_name(&p.name, name))
+            .count()
+            == 1;
+        let belongs = |c: &&RemoteCommand| {
+            let one_there = all.iter().filter(named).all(|o| o.project == c.project);
+            let new_here = self.project(c.project).is_none();
+            c.project == id || (named(c) && one_here && one_there && new_here)
+        };
+        all.iter().filter(belongs).collect()
+    }
+}

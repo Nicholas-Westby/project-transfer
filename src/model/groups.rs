@@ -56,6 +56,12 @@ impl CommandOrder {
         }
     }
 
+    pub fn next_color(&self) -> usize {
+        (0..)
+            .find(|i| self.groups.iter().all(|g| g.color != *i))
+            .unwrap()
+    }
+
     pub fn accepts(&self, name: &str) -> bool {
         let name = name.trim().to_lowercase();
         !name.is_empty()
