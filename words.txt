@@ -1169,6 +1169,7 @@ auth
 authenticated
 author
 authorization
+authorizes
 authors
 auto
 auto-answer
@@ -4595,6 +4596,7 @@ pattern's
 patterns
 pause
 paused
+pauses
 pax
 payload
 pc
@@ -5081,6 +5083,7 @@ recipient
 reckoning
 recognize
 reconcile
+reconciliation
 reconciling
 record
 recorded
@@ -5155,6 +5158,7 @@ relies
 reload
 relocate
 rels
+rely
 rem
 remain
 remainder
@@ -5500,6 +5504,7 @@ screenshots
 screentone
 script
 script's
+script-only
 scripted
 scripts
 scroll

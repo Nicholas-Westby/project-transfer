@@ -9,25 +9,10 @@ use crate::model::{Command, InstanceId, Permissions, Project};
 use crate::remote_commands::{self, PULL_FILES, PUSH_FILES, paused, runs_for_others};
 use egui::Ui;
 
-/// Why a sheet lets no computer be ticked.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Blocked {
-    No,
-    /// The command follows a shared command.
-    Linked,
-    /// The sheet is about to share it.
-    Sharing,
-}
-
 const WHAT_IT_MEANS: &str = "A ticked computer can run this command on this computer whenever it \
     or a program on it asks, even if it may not push or pull. It reads what the command prints \
     and gives the values it asks for. It can't change the command, which stays on this computer \
     from then on: transfers no longer send it, and they delete the copies other computers have.";
-
-/// Any computer can change a shared command, so one could change what
-/// runs here for another.
-const NOT_SHARED: &str =
-    "Not for a command shared with other projects: any computer can change a shared command.";
 
 /// One box per paired computer, ticked for the ones in `ticked`. `keep`
 /// comes with a command that stays on this computer as it is saved: with
@@ -39,41 +24,36 @@ pub(super) fn remote_box(
     ticked: &mut Vec<InstanceId>,
     gated: &mut bool,
     keep: Option<&mut bool>,
-    blocked: Blocked,
+    shared: bool,
 ) {
     ui.add_space(10.0);
     widgets::muted(ui, "Remote runs");
-    if blocked == Blocked::Linked {
-        widgets::small_muted(
-            ui,
-            "A command that follows a shared command can't run for other computers, because \
-             any computer can change a shared command. Unlink it first.",
-        );
-        return;
-    }
     // One unpaired while the sheet was open is no longer there to tick.
     ticked.retain(|id| s.peer(*id).is_some());
     if s.peers.is_empty() {
         widgets::small_muted(ui, "Pair a computer to let it run this command here.");
     } else {
-        ticks(ui, s, ticked, blocked == Blocked::No);
+        ticks(ui, s, ticked, true);
         approval(ui, ticked, gated);
-        match blocked {
-            Blocked::No if *gated => widgets::small_muted(
+        if shared {
+            widgets::small_muted(
                 ui,
-                "Ticked computers can see this script and supply inputs. You approve each run, including each attempt in a remote chain, before they receive output. Transfers remove other copies of the command.",
-            ),
-            Blocked::Sharing => widgets::small_muted(ui, NOT_SHARED),
-            _ => widgets::small_muted(ui, WHAT_IT_MEANS),
-        };
-        if blocked == Blocked::No {
-            push_cautions(ui, s, project, ticked, "command");
+                "Remote permissions apply only to this project. A shared edit from another computer pauses remote runs until you review and save the command here.",
+            );
+        } else if *gated {
+            widgets::small_muted(
+                ui,
+                "You approve each run, including each attempt in a remote chain. Ticked computers supply inputs and receive output.",
+            );
+        } else {
+            widgets::small_muted(ui, WHAT_IT_MEANS);
         }
+        push_cautions(ui, s, project, ticked, "command");
     }
     match keep {
         // Unticked again later, it stays unless its user says otherwise.
         Some(keep) if !ticked.is_empty() => *keep = true,
-        Some(keep) => keep_box(ui, keep, blocked == Blocked::No),
+        Some(keep) => keep_box(ui, keep, !shared),
         None => {}
     }
 }

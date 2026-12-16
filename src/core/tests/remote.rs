@@ -123,39 +123,28 @@ fn its_own_users_edit_is_what_other_computers_run_next() {
 }
 
 #[test]
-fn a_command_that_runs_for_others_cannot_follow_a_shared_command() {
+fn sharing_keeps_grants_local_and_a_peer_edit_pauses_remote_runs() {
     let h = host();
     h.allow();
     h.me.act(Action::ShareCommand(h.project, h.token));
-    assert_eq!(h.token().linked_to, None);
-    assert_eq!(
-        h.said(),
-        "`Token` runs for other computers, so it can't be shared: any computer could change \
-         what a shared command runs. Untick them under Remote runs first."
-    );
-    assert!(h.me.core.state().shared_commands.is_empty());
-
-    // Nor while it stays on this computer: a shared command goes to all.
+    let shared = h.token().linked_to.unwrap();
+    assert!(allowed(&h.me.project(), &h.token(), id(&h.sandbox)));
+    h.me.act(Action::EditSharedCommand(
+        shared,
+        CommandText::new("Token", "echo new"),
+    ));
+    assert!(allowed(&h.me.project(), &h.token(), id(&h.sandbox)));
+    let mut all = vec![h.me.project()];
+    let mut library = h.me.core.state().shared_commands.clone();
+    library[0].updated_at_ms += 10;
+    library[0].line = "echo changed".into();
+    crate::shared_commands::reconcile(&mut all, &mut library);
+    let c = &all[0].commands[0];
+    assert!(paused(&all[0], c));
+    assert!(crate::remote_commands::offered(&all, id(&h.sandbox)).is_empty());
     h.me.act(Action::AllowRemoteRuns(h.project, h.token, vec![]));
-    h.me.act(Action::ShareCommand(h.project, h.token));
-    assert_eq!(h.token().linked_to, None);
-    assert_eq!(
-        h.said(),
-        "`Token` stays on this computer, so it can't be shared: a shared command goes to \
-         every computer. Open Edit and untick Keep it on this computer first."
-    );
-
-    // And the other way round.
-    h.me.act(Action::LetCommandTravel(h.project, h.token));
-    h.me.act(Action::ShareCommand(h.project, h.token));
-    assert!(h.token().linked_to.is_some());
     h.allow();
-    assert_eq!(h.token().remote, None);
-    assert_eq!(
-        h.said(),
-        "`Token` follows a shared command, which any computer can change, so it can't run \
-         for other computers. Unlink it first."
-    );
+    assert!(allowed(&h.me.project(), &h.token(), id(&h.sandbox)));
 }
 
 #[test]

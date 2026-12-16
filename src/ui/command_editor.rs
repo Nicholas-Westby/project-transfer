@@ -5,7 +5,7 @@
 
 use super::chain_remote::edit_reaches;
 pub(super) use super::command_fields::{DESCRIPTION_HEIGHT, SCRIPT_HEIGHT, command_fields, named};
-use super::remote_box::{Blocked, remote_box, same};
+use super::remote_box::{remote_box, same};
 use super::theme::Palette;
 use super::tick_mark;
 use super::widgets;
@@ -69,16 +69,18 @@ impl App {
                 }
                 command_fields(ui, &mut d.text, !d.remote.is_empty(), &s.me.input_types);
                 if linked.is_none() {
-                    let stays = kept.is_some() && d.keep;
-                    share_box(ui, &mut d.share, not_shared(&d.remote, stays));
+                    share_box(ui, &mut d.share);
                 }
-                let blocked = match (linked, d.share) {
-                    (Some(_), _) => Blocked::Linked,
-                    (None, true) => Blocked::Sharing,
-                    (None, false) => Blocked::No,
-                };
                 let keep = kept.as_ref().map(|_| &mut d.keep);
-                remote_box(ui, s, d.project, &mut d.remote, &mut d.gated, keep, blocked);
+                remote_box(
+                    ui,
+                    s,
+                    d.project,
+                    &mut d.remote,
+                    &mut d.gated,
+                    keep,
+                    linked.is_some() || d.share,
+                );
                 let reaches = match linked {
                     Some(shared) => {
                         edit_reaches(s, |_, c| !c.deleted && c.linked_to == Some(shared))
@@ -100,7 +102,7 @@ impl App {
             (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
             (_, Some(true)) => {
                 let was = kept.as_deref().unwrap_or_default();
-                if linked.is_none() && (!same(&d.remote, was) || d.gated != gated) {
+                if !same(&d.remote, was) || d.gated != gated {
                     self.act(Action::EditRemote(
                         d.project,
                         d.id,
@@ -124,35 +126,14 @@ impl App {
     }
 }
 
-/// The box that also adds the command to the shared commands, linked.
-/// Not `offered` to a command that runs for other computers: any computer
-/// can change a shared command, and so what would run here for another.
-/// Why a command with these computers ticked, or that `stays` on this
-/// computer, can't be shared; None when it can.
-pub(super) fn not_shared(ticked: &[InstanceId], stays: bool) -> Option<&'static str> {
-    match (ticked.is_empty(), stays) {
-        (false, _) => Some(
-            "Not for a command that runs for other computers: any computer can change a \
-             shared command.",
-        ),
-        (true, true) => Some(
-            "Not for a command that stays on this computer: a shared command goes to every \
-             computer.",
-        ),
-        (true, false) => None,
-    }
-}
-
-/// The share tick, or `why_not` in its place.
-pub(super) fn share_box(ui: &mut Ui, share: &mut bool, why_not: Option<&str>) {
+pub(super) fn share_box(ui: &mut Ui, share: &mut bool) {
     ui.add_space(8.0);
     grouped(ui, |ui| {
-        ui.add_enabled_ui(why_not.is_none(), |ui| {
-            tick_mark::checkbox(ui, share, "Share with other projects")
-        });
-        let offered =
-            "Other projects can then add it from Add command, linked or as a separate copy.";
-        choice_note(ui, why_not.unwrap_or(offered));
+        tick_mark::checkbox(ui, share, "Share with other projects");
+        choice_note(
+            ui,
+            "Other projects can add it linked or as a separate copy. Transfers send the shared script to paired computers. Each project keeps its own remote permissions.",
+        );
     });
 }
 

@@ -28,13 +28,6 @@ impl Core {
                     "Only you can back up and restore this computer's configuration.".into(),
                 );
             }
-            if c.linked_to.is_some() && !paired.is_empty() {
-                return Err(format!(
-                    "`{}` follows a shared command, which any computer can change, so it \
-                     can't run for other computers. Unlink it first.",
-                    c.label
-                ));
-            }
             let (ids, names): (Vec<InstanceId>, Vec<String>) = paired.into_iter().unzip();
             remote_commands::allow(c, &ids, now_ms());
             let label = &c.label;

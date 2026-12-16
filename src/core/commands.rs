@@ -63,7 +63,10 @@ impl Core {
         &self,
         id: ProjectId,
         text: CommandText,
+        computers: Vec<InstanceId>,
+        gated: bool,
     ) -> anyhow::Result<()> {
+        let paired = self.paired_among(&computers).await;
         self.edit_commands(|all, library| {
             let text = command_text(&text)?;
             let p = project(all, id)?;
@@ -78,7 +81,13 @@ impl Core {
                 updated_at_ms: now_ms(),
                 deleted: false,
             };
-            p.commands.push(linked_to(&s));
+            let mut command = linked_to(&s);
+            let ids: Vec<_> = paired.into_iter().map(|(id, _)| id).collect();
+            remote_commands::allow(&mut command, &ids, now_ms());
+            if let Some(r) = &mut command.remote {
+                r.gated = gated;
+            }
+            p.commands.push(command);
             library.push(s);
             Ok(said)
         })
@@ -102,9 +111,6 @@ impl Core {
             }
             let text = command_text(&text)?;
             if let Some((ids, gated)) = policy {
-                if c.linked_to.is_some() {
-                    return Err("Unlink this shared command before allowing remote runs.".into());
-                }
                 remote_commands::allow(c, &ids, now_ms());
                 if let Some(r) = &mut c.remote {
                     r.gated = gated;
@@ -158,21 +164,6 @@ impl Core {
             if c.linked_to.is_some() {
                 return Err(format!("`{}` is a shared command already.", c.label));
             }
-            if remote_commands::runs_for_others(c) {
-                return Err(format!(
-                    "`{}` runs for other computers, so it can't be shared: any computer could \
-                     change what a shared command runs. Untick them under Remote runs first.",
-                    c.label
-                ));
-            }
-            if remote_commands::kept_here(c) {
-                return Err(format!(
-                    "`{}` stays on this computer, so it can't be shared: a shared command \
-                     goes to every computer. Open Edit and untick Keep it on this computer \
-                     first.",
-                    c.label
-                ));
-            }
             let s = SharedCommand {
                 id: SharedCommandId::new_v4(),
                 label: c.label.clone(),
@@ -184,6 +175,7 @@ impl Core {
                 deleted: false,
             };
             c.linked_to = Some(s.id);
+            remote_commands::edited_here(c);
             c.updated_at_ms = s.updated_at_ms;
             let text = format!(
                 "Shared `{}`. Add it to other projects from Add command.",

@@ -4,8 +4,8 @@
 //! (`shared_list`) is where they are edited and deleted too.
 
 use super::chain_remote::edit_reaches;
-use super::command_editor::{command_fields, linked_note, not_shared, share_box};
-use super::remote_box::{Blocked, remote_box};
+use super::command_editor::{command_fields, linked_note, share_box};
+use super::remote_box::remote_box;
 use super::shared_list::{live_shared, pick_shared};
 use super::{App, Confirm, Sheet, dialogs, pull_files, widgets};
 use crate::backup::Operation;
@@ -196,9 +196,9 @@ fn adding(d: &Draft) -> Option<Action> {
     }
     if !d.from_shared {
         let text = d.text.tidied();
-        // The sheet lets only one of the two be chosen.
         return Some(match (d.share, d.remote.is_empty()) {
-            (true, _) => Action::AddSharedCommand(d.project, text),
+            (true, true) => Action::AddSharedCommand(d.project, text),
+            (true, false) => Action::AddSharedFor(d.project, text, d.remote.clone(), d.gated),
             (false, true) => Action::AddCommand(d.project, text),
             (false, false) => Action::AddCommandFor(d.project, text, d.remote.clone(), d.gated),
         });
@@ -213,12 +213,8 @@ fn adding(d: &Draft) -> Option<Action> {
 fn new_command(ui: &mut Ui, s: &UiState, d: &mut Draft) -> Option<Asked> {
     dialogs::sheet_body(ui, |ui| {
         command_fields(ui, &mut d.text, !d.remote.is_empty(), &s.me.input_types);
-        share_box(ui, &mut d.share, not_shared(&d.remote, false));
-        let blocked = match d.share {
-            true => Blocked::Sharing,
-            false => Blocked::No,
-        };
-        remote_box(ui, s, d.project, &mut d.remote, &mut d.gated, None, blocked);
+        share_box(ui, &mut d.share);
+        remote_box(ui, s, d.project, &mut d.remote, &mut d.gated, None, d.share);
     });
     dialogs::button_row(ui, "Add command", false, d.text.filled()).map(added)
 }

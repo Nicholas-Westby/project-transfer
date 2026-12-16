@@ -150,7 +150,12 @@ impl Core {
                 self.answer_run(id, allow);
                 Ok(())
             }
-            Action::AddSharedCommand(p, text) => self.add_shared_command(p, text).await,
+            Action::AddSharedCommand(p, text) => {
+                self.add_shared_command(p, text, vec![], false).await
+            }
+            Action::AddSharedFor(p, text, ids, gated) => {
+                self.add_shared_command(p, text, ids, gated).await
+            }
             Action::EditCommand(p, c, text) => self.edit_command(p, c, text, None).await,
             Action::EditRemote(p, c, text, ids, gated) => {
                 let paired = self

@@ -1,6 +1,5 @@
-+audience
-+completion
-+completions
-+deduplicate
-+histories
-+replay
++authorizes
++pauses
++reconciliation
++rely
++script-only

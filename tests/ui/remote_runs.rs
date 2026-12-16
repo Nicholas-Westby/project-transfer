@@ -141,10 +141,8 @@ fn a_command_no_computer_runs_travels_again_only_when_its_user_says_so() {
     let mut h = ui_harness(fake.clone());
     open_editor(&mut h);
     assert!(ticked(&h, KEEP));
-    // Kept here, it can't be shared: a shared command goes everywhere.
     let share = h.get_by_role_and_label(Role::CheckBox, "Share with other projects");
-    assert!(share.accesskit_node().is_disabled());
-    h.get_by_label_contains("Not for a command that stays on this computer");
+    assert!(!share.accesskit_node().is_disabled());
     save(&mut h);
     assert_eq!(fake.actions(), vec![edit_of(&fake)]);
 
@@ -174,26 +172,31 @@ fn a_command_that_never_ran_for_anyone_is_not_asked_whether_to_stay() {
 }
 
 #[test]
-fn a_command_runs_for_other_computers_or_is_shared_never_both() {
+fn sharing_and_remote_permissions_can_be_selected_together() {
     let fake = FakeBackend::seeded();
     let mut h = ui_harness(fake.clone());
     open_editor(&mut h);
     tick(&mut h, "Desktop Swift Heron");
-    let share = h.get_by_role_and_label(Role::CheckBox, "Share with other projects");
-    assert!(share.accesskit_node().is_disabled());
-    tick(&mut h, "Desktop Swift Heron");
     tick(&mut h, "Share with other projects");
-    let desktop = h.get_by_role_and_label(Role::CheckBox, "Desktop Swift Heron");
-    assert!(desktop.accesskit_node().is_disabled());
+    h.get_by_label_contains("pauses remote runs");
     save(&mut h);
     assert_eq!(
         fake.actions(),
-        vec![edit_of(&fake), Action::ShareCommand(garden(&fake), DEPS)]
+        vec![
+            Action::EditRemote(
+                garden(&fake),
+                DEPS,
+                deps(&fake).text(),
+                vec![DESKTOP],
+                false
+            ),
+            Action::ShareCommand(garden(&fake), DEPS)
+        ]
     );
 }
 
 #[test]
-fn a_command_that_follows_a_shared_one_says_why_it_cannot_run_for_others() {
+fn linked_commands_have_their_own_remote_permissions() {
     let fake = FakeBackend::seeded();
     fake.update(|s| {
         let c = &mut s.projects[0].commands[1];
@@ -202,11 +205,8 @@ fn a_command_that_follows_a_shared_one_says_why_it_cannot_run_for_others() {
     let mut h = ui_harness(fake);
     open_editor(&mut h);
     h.get_by_label("Remote runs");
-    h.get_by_label_contains("Unlink it first");
-    assert!(
-        h.query_by_role_and_label(Role::CheckBox, "Desktop Swift Heron")
-            .is_none()
-    );
+    h.get_by_label_contains("pauses remote runs");
+    tick(&mut h, "Desktop Swift Heron");
 }
 
 #[test]

@@ -82,6 +82,17 @@ pub(super) fn edit_shared(
     s.input_types = text.types;
     s.updated_at_ms = stamp_after(s.updated_at_ms, now_ms());
     let now = chain::text_hash(&s.line, &s.input_types);
+    // Only a local save authorizes this edit for every linked grant.
+    // Reconciliation after a transfer must leave the previous hashes alone.
+    for c in all
+        .iter_mut()
+        .flat_map(|p| &mut p.commands)
+        .filter(|c| linked(id)(c))
+    {
+        if let Some(r) = &mut c.remote {
+            r.allowed_hash = now.clone();
+        }
+    }
     chain::text_edited(all, linked(id), None, &now);
     let said = match uses(all, id) {
         0 | 1 => format!("Saved shared command `{}`.", s.label),

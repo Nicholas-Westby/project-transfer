@@ -76,16 +76,25 @@ pub fn ticked(c: &Command, computer: InstanceId) -> bool {
             .is_some_and(|r| r.computers.contains(&computer))
 }
 
-/// Whether `c`, a command of `p`, is set to run for others but can't: its
-/// text changed some other way than by this computer's user saving it, or
-/// it follows a shared command, whose text any computer can change. For a
-/// chain, the text of any of its commands; those may be shared ones, as it
-/// keeps a hash of each.
+/// Input types are part of the reviewed text of a shared command. Only
+/// unlinked commands can rely on the older, script-only hash.
+fn approved_hash(c: &Command) -> String {
+    if c.linked_to.is_some() {
+        chain::text_hash(&c.line, &c.input_types)
+    } else {
+        command_hash(c)
+    }
+}
+
 pub fn paused(p: &Project, c: &Command) -> bool {
     let Some(r) = &c.remote else { return false };
     match &c.chain {
         Some(steps) => chain::paused(p, steps, r),
-        None => r.allowed_hash != command_hash(c) || c.linked_to.is_some(),
+        None => {
+            r.allowed_hash != approved_hash(c)
+                && (c.linked_to.is_some()
+                    || r.allowed_hash != chain::text_hash(&c.line, &c.input_types))
+        }
     }
 }
 
@@ -136,7 +145,7 @@ pub fn to_run(
 /// This computer's user changed `c`'s text: that text is what the
 /// computers they ticked run from now on.
 pub fn edited_here(c: &mut Command) {
-    let hash = command_hash(c);
+    let hash = approved_hash(c);
     if let Some(r) = &mut c.remote {
         r.allowed_hash = hash;
     }
@@ -164,12 +173,12 @@ pub fn allow(c: &mut Command, computers: &[InstanceId], now_ms: i64) {
     c.remote = Some(RemoteRuns {
         gated: gated(c),
         computers: ticked,
-        allowed_hash: command_hash(c),
+        allowed_hash: approved_hash(c),
         // Who it is for changes; what it is doesn't.
         builtin: builtin(c).map(String::from),
         texts: Vec::new(),
     });
-    if !was_kept {
+    if !was_kept && c.linked_to.is_none() {
         c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms);
     }
 }
@@ -211,6 +220,7 @@ pub fn deleted_here(c: &mut Command) {
         c.input_types.clear();
     }
     c.chain = None;
+    c.linked_to = None;
     c.deleted = true;
     c.remote = None;
 }

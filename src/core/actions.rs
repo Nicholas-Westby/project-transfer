@@ -151,6 +151,7 @@ pub enum Action {
     AnswerRun(uuid::Uuid, bool),
     /// Like `AddCommand`, and adds it to the shared commands, linked.
     AddSharedCommand(ProjectId, CommandText),
+    AddSharedFor(ProjectId, CommandText, Vec<InstanceId>, bool),
     /// Edits a linked command's shared command, and so every command
     /// linked to it.
     EditCommand(ProjectId, CommandId, CommandText),

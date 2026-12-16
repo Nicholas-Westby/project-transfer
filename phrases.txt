@@ -59,6 +59,7 @@ addItem
 additionalContext
 addMethod
 AddSharedCommand
+AddSharedFor
 AlertDescription
 AlertReceived
 AllowedText
