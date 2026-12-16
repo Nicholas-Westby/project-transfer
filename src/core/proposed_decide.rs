@@ -114,7 +114,7 @@ impl Core {
         let mut made = None;
         let mut deleted_chain = false;
         let done = self
-            .edit_commands(|all, _| {
+            .edit_commands(|all, library| {
                 let now = shown(r, at, all, custom);
                 if let Some(why) = now.as_ref().and_then(|s| s.unacceptable()) {
                     return Err(why);
@@ -137,6 +137,14 @@ impl Core {
                     name: &r.from_name,
                 };
                 let (id, said) = apply(all, r, at, saved, by)?;
+                if matches!(r.items[at].what, What::ChangeChain(_)) {
+                    let project = r.items[at].project;
+                    let c =
+                        super::commands::live_command(super::projects::project(all, project)?, id)?;
+                    if c.linked_to.is_some() {
+                        super::chain_library::publish(all, library, project, id)?;
+                    }
+                }
                 made = Some(id);
                 Ok(said)
             })

@@ -74,6 +74,10 @@ fn shared_row(
     d: &mut Draft,
 ) -> Option<Asked> {
     let pal = Palette::of(ui.ctx());
+    let chain = match &c.local {
+        Some(crate::model::LocalShare::Chain(steps)) => Some(steps),
+        _ => None,
+    };
     let (picked, (edit, delete)) = grouped(ui, |ui| {
         let row = rows::Ends::new(ui, ("shared command", c.id))
             .truncate()
@@ -82,15 +86,24 @@ fn shared_row(
                 ui,
                 |ui| {
                     let r = ui.radio(d.picked == Some(c.id), &c.label);
-                    ui.label(mono(&c.line).color(pal.muted()));
+                    if let Some(steps) = chain {
+                        ui.label(format!("Chain · {}", super::chain_editor::summary(steps)));
+                    } else {
+                        ui.label(mono(&c.line).color(pal.muted()));
+                    }
                     r.clicked()
                 },
                 |ui| {
                     ui.spacing_mut().item_spacing.x = links::gap(ui);
-                    let edit = widgets::quiet(ui, "Edit", None);
+                    let edit = chain.is_none()
+                        && said::named(
+                            widgets::quiet(ui, "Edit", None),
+                            &format!("Edit shared command {}", c.label),
+                        )
+                        .clicked();
                     let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
                     (
-                        said::named(edit, &format!("Edit shared command {}", c.label)).clicked(),
+                        edit,
                         said::named(delete, &format!("Delete shared command {}", c.label))
                             .clicked(),
                     )
@@ -100,6 +113,12 @@ fn shared_row(
             choice_note(ui, &c.description);
         }
         choice_note(ui, about(s, c));
+        if chain.is_some() {
+            choice_note(
+                ui,
+                "Adds its steps too. Edit a linked chain in the project that uses it.",
+            );
+        }
         row
     });
     if picked {

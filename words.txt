@@ -2252,6 +2252,7 @@ disc
 discard
 discards
 disclaimer
+disclose
 disclosure
 disconnect
 disconnected
@@ -2275,6 +2276,7 @@ displace
 display
 display's
 displays
+disregard
 dist
 distance
 distinct
@@ -3476,6 +3478,7 @@ instance
 instance's
 instances
 instant
+instantiate
 instead
 instruction
 instructions
@@ -3953,6 +3956,7 @@ matched
 matcher
 matches
 matching
+materialize
 math
 matter
 matters
@@ -4606,6 +4610,7 @@ patterns
 pause
 paused
 pauses
+pausing
 pax
 payload
 pc
@@ -4784,6 +4789,7 @@ pos2
 posing
 position
 positive
+possibly
 post
 post-quantum
 posts
@@ -4833,6 +4839,7 @@ previewed
 previewing
 previews
 previous
+previously
 prgname
 primaries
 primary

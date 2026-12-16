@@ -25,6 +25,7 @@ pub struct ChainEdit {
     /// The paired computers ticked to run it here.
     pub computers: Vec<InstanceId>,
     pub gated: bool,
+    pub share: bool,
     /// The texts of its commands as the sheet showed them, which are all
     /// that those computers may run with it.
     pub seen: Vec<AllowedText>,
@@ -33,7 +34,7 @@ pub struct ChainEdit {
 impl Core {
     pub(super) async fn save_chain(&self, e: ChainEdit) -> anyhow::Result<()> {
         let paired = self.paired_among(&e.computers).await;
-        self.edit_commands(|all, _| {
+        self.edit_commands(|all, library| {
             let (ids, names): (Vec<InstanceId>, Vec<String>) = paired.into_iter().unzip();
             let name = required(&e.name, "Give the chain a name.")?;
             let p = project(all, e.project)?;
@@ -62,12 +63,16 @@ impl Core {
                 r.gated = e.gated;
             }
             let c = c.clone();
-            Ok(format!(
+            let said = format!(
                 "Saved chain `{}` in `{}`.{}",
                 c.label,
                 p.name,
                 for_whom(p, &c, &names)
-            ))
+            );
+            if e.share || c.linked_to.is_some() {
+                super::chain_library::publish(all, library, e.project, id)?;
+            }
+            Ok(said)
         })
         .await?;
         self.stop_runs_taken_back().await;

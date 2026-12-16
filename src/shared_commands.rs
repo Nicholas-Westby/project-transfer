@@ -44,7 +44,7 @@ pub fn stamp_after(previous_ms: i64, now_ms: i64) -> i64 {
 pub fn reconcile(projects: &mut [Project], library: &mut Vec<SharedCommand>) -> bool {
     let mut changed = false;
     for c in projects.iter_mut().flat_map(|p| &mut p.commands) {
-        let Some(id) = c.linked_to.filter(|_| !c.deleted) else {
+        let Some(id) = c.linked_to.filter(|_| !c.deleted && c.chain.is_none()) else {
             continue;
         };
         match library.iter_mut().find(|s| s.id == id) {
@@ -74,6 +74,13 @@ pub fn reconcile(projects: &mut [Project], library: &mut Vec<SharedCommand>) -> 
         else {
             continue;
         };
+        if c.chain.is_some() {
+            if s.deleted {
+                c.linked_to = None;
+                changed = true;
+            }
+            continue;
+        }
         if s.deleted {
             // The deletion's own version, which may be an edit this computer
             // never saw: the other computer cuts its link with that text.

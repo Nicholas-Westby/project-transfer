@@ -35,6 +35,7 @@ pub struct Draft {
     /// The paired computers ticked to run it here.
     pub remote: Vec<InstanceId>,
     pub gated: bool,
+    pub share: bool,
     /// The text each of its commands had when this sheet first showed it.
     /// Saving lets the ticked computers run these and no newer ones, which
     /// may have come in without anyone reading them.
@@ -52,6 +53,7 @@ impl Draft {
             limits: Limits::new(),
             remote: Vec::new(),
             gated: false,
+            share: false,
             seen: Vec::new(),
         }
     }
@@ -66,6 +68,7 @@ impl Draft {
             limits: Limits::new(),
             remote: computers(c).to_vec(),
             gated: crate::remote_commands::gated(c),
+            share: c.linked_to.is_some(),
             seen: chain.texts(p),
         }
     }
@@ -76,6 +79,7 @@ impl Draft {
             && c.description == self.description
             && c.chain.as_ref() == Some(&self.steps)
             && same(computers(c), &self.remote)
+            && self.share == c.linked_to.is_some()
             && self.gated == crate::remote_commands::gated(c)
     }
 
@@ -97,6 +101,7 @@ impl Draft {
             steps: self.steps.clone(),
             computers: self.remote.clone(),
             gated: self.gated,
+            share: self.share,
             seen: self.seen.clone(),
         }))
     }
@@ -192,6 +197,17 @@ pub(super) fn body(
             new.then(|| newly_run(s, p, c, &ticked)).flatten()
         });
         d.note_shown(p);
+        if let Some(key) = saved.and_then(|(c, _)| c.linked_to) {
+            super::command_editor::linked_note(ui, s, key);
+        } else {
+            super::tick_mark::checkbox(ui, &mut d.share, "Share with other projects");
+        }
+        if d.share {
+            widgets::small_muted(
+                ui,
+                "Sharing links the steps in this computer's library. Other projects can add the chain and its scripts together. Newly shared steps stay here. Each project keeps its own permissions and saved values.",
+            );
+        }
         chain_box(ui, s, p, &d.steps, &mut d.remote, &mut d.gated);
     });
     let problem = if !has_commands {

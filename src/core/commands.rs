@@ -85,7 +85,7 @@ impl Core {
                 updated_at_ms: now_ms(),
                 deleted: false,
             };
-            let mut command = linked_to(&s);
+            let mut command = new_command(&s.text(), s.created_on, s.updated_at_ms, Some(s.id));
             remote_commands::configure(&mut command, text.local);
             let ids: Vec<_> = paired.into_iter().map(|(id, _)| id).collect();
             remote_commands::allow(&mut command, &ids, now_ms());
@@ -164,6 +164,10 @@ impl Core {
     pub(super) async fn share_command(&self, id: ProjectId, cmd: CommandId) -> anyhow::Result<()> {
         self.edit_commands(|all, library| {
             let c = live_command(project(all, id)?, cmd)?;
+            if c.chain.is_some() {
+                super::chain_library::publish(all, library, id, cmd)?;
+                return Ok("Shared the chain with other projects on this computer.".into());
+            }
             if let Some(why) = not_for(c, Not::Shared) {
                 return Err(why);
             }
@@ -226,7 +230,7 @@ impl Core {
             {
                 return Err(format!("`{}` is linked in `{}` already.", s.label, p.name));
             }
-            p.commands.push(linked_to(s));
+            super::chain_library::add(p, library, s, true)?;
             Ok(format!(
                 "Added `{}` to `{}`, linked to the shared command.",
                 s.label, p.name
@@ -243,9 +247,7 @@ impl Core {
         self.edit_commands(|all, library| {
             let s = live_shared(library, shared)?;
             let p = project(all, id)?;
-            // Made where the text was written, so another system still warns.
-            p.commands
-                .push(new_command(&s.text(), s.created_on, now_ms(), None));
+            super::chain_library::add(p, library, s, false)?;
             Ok(format!(
                 "Added a separate copy of `{}` to `{}`.",
                 s.label, p.name
@@ -285,16 +287,6 @@ pub(super) fn new_command(
         remote: None,
     };
     remote_commands::configure(&mut c, text.local.clone());
-    c
-}
-
-/// A new command following `s`, carrying its version as every linked
-/// command does.
-fn linked_to(s: &SharedCommand) -> Command {
-    let mut c = new_command(&s.text(), s.created_on, s.updated_at_ms, Some(s.id));
-    if s.local.is_some() {
-        remote_commands::keep(&mut c);
-    }
     c
 }
 

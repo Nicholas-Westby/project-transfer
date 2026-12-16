@@ -279,3 +279,6 @@ fn a_chain_is_not_ticked_like_a_command() {
     );
     assert!(h.runs_for_sandbox());
 }
+
+#[path = "chain_library.rs"]
+mod library;

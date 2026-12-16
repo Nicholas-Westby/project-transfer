@@ -11,6 +11,7 @@ mod batch;
 mod batch_run;
 mod batch_state;
 mod chain_command;
+mod chain_library;
 mod chain_run;
 mod chain_save;
 mod chain_steps;

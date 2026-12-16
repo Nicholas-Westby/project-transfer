@@ -32,6 +32,18 @@ impl Core {
         shared: SharedCommandId,
     ) -> anyhow::Result<()> {
         self.edit_commands(|all, library| {
+            let depends = |entry: &&SharedCommand| {
+                let Some(crate::model::LocalShare::Chain(steps)) = &entry.local else {
+                    return false;
+                };
+                !entry.deleted && steps.commands().contains(&shared)
+            };
+            if let Some(chain) = library.iter().find(depends) {
+                return Err(format!(
+                    "Remove this step from the shared chain `{}` before deleting it.",
+                    chain.label
+                ));
+            }
             let s = library
                 .iter_mut()
                 .find(|s| s.id == shared && !s.deleted)
@@ -50,6 +62,12 @@ impl Core {
                 1 => " The command linked to it keeps its text.".into(),
                 n => format!(" The {n} commands linked to it keep their text."),
             };
+            if s.local.is_some() {
+                return Ok(format!(
+                    "Removed `{}` from this computer's library.{kept}",
+                    s.label
+                ));
+            }
             Ok(format!(
                 "Deleted shared command `{}`.{kept} Paired computers drop it after the next \
                  transfer.",
@@ -79,6 +97,9 @@ pub(super) fn edit_shared(
         .iter_mut()
         .find(|s| s.id == id && !s.deleted)
         .ok_or(GONE_SHARED)?;
+    if matches!(s.local, Some(crate::model::LocalShare::Chain(_))) {
+        return Err("Edit this chain from a project that uses it.".into());
+    }
     if text.local.hidden {
         s.local = Some(crate::model::LocalShare::Hidden);
     } else if s.local.is_some() {

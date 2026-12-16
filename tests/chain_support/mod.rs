@@ -54,6 +54,7 @@ pub fn here<'a>(sh: &'a str, powershell: &'a str) -> &'a str {
 /// texts its commands have now.
 pub fn new_chain(p: &Project, name: &str, steps: Chain, computers: &[InstanceId]) -> ChainEdit {
     ChainEdit {
+        share: false,
         gated: false,
         project: p.id,
         id: None,

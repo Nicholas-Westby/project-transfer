@@ -180,12 +180,16 @@ pub struct RemoteRuns {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum LocalShare {
+    /// Each step refers to a shared script, resolved to a command in the destination.
+    Chain(crate::chain::Chain<SharedCommandId>),
+    /// Also hide the script in remote offers.
     Hidden,
+    /// Kept here when sharing a chain or revealing a previously hidden script.
     Step,
 }
 
 /// A command any project can add, linked so it follows every edit, or as a
-/// separate copy. Paired computers swap these with every command exchange.
+/// separate copy. Only public entries travel during a command exchange.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct SharedCommand {
     /// Local library entries never take part in a command exchange.
