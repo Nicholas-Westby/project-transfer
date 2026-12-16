@@ -52,13 +52,27 @@ in the preview. The initiating computer's rules apply to both sides.
 ## Commands and automation
 
 - **Add command** saves a script that runs in the project's primary folder.
-  Share it across projects or link to an existing shared command.
+  Share it across projects or link to an existing shared command. Each
+  project keeps its own remote permissions. Shared scripts can travel with
+  transfers. When a transfer changes the script or input rules, remote
+  runs pause until you review and save the command.
 - **Organize** groups commands under names you choose. Move groups and
   commands up or down, or sort by name inside each group. Each project
   keeps its own layout on this computer, including commands offered by
   other computers.
 - **Inputs** such as `$INPUT_VERSION` prompt at run time. Choose an
   [input type](docs/inputs.md) for validation or to pass files.
+- **Saved values** such as `$CONFIG_SERVER` or `$env:CONFIG_SERVER` on
+  PowerShell are set in the command editor for each project. Callers
+  cannot supply or read them through the API. The app stores them in
+  plain text in local configuration and backups.
+- **Hide script from other computers** keeps the script out of command
+  listings, chain steps and transfers, including its shared library entry.
+  Earlier copies remain readable. Names, descriptions, input rules and
+  output remain visible, so avoid printing secrets.
+- **Hide output** folds the current run. **Show output** reopens it, and
+  **Copy output** copies the retained lines. A new run opens its own
+  output, even when another computer started it.
 - For a question during a local run, type under the output and press
   **Enter** or **Send**. Replies start hidden. Use **End input** for EOF.
   This works for individual commands and chain steps. On macOS and Linux
@@ -72,6 +86,10 @@ in the preview. The initiating computer's rules apply to both sides.
   and groups in groups. The line above each says when it runs, such as **If
   all earlier steps passed**. A step or a group can repeat until it passes,
   until it fails or several times, always with a limit. **Stop** ends it all.
+  Tick **Share with other projects** to add the chain and its steps to this
+  computer's library. Choose a linked chain to follow edits or a separate
+  copy to make changes independently. New links reuse matching shared steps.
+  Check each project's saved values and permissions before running.
 - **Remote runs** lets selected paired computers run a command or a chain on
   its host. A chain runs its commands for them even if you haven't shared
   those by themselves, and the app names the ones it adds. Review scripts and
@@ -84,9 +102,16 @@ in the preview. The initiating computer's rules apply to both sides.
   approve each transfer, including its preview. A push can replace or delete
   files. General push and pull permissions still grant independent access.
   Turn those off for a peer if it should use only gated transfers.
+- **Transfer status** lets a paired computer check whether files or the
+  description differ. It suggests a push or pull without listing files or
+  granting transfer access. Each computer uses its own ignore rules.
 - The **Control API** lets local programs run offered commands, compare and
   transfer projects, or propose adding, editing or deleting commands and
-  chains. Proposals require approval on the host. **API transfers skip the
+  chains. Use `/v1/groups` to organize command rows and `/v1/events` to wait
+  for a command or chain to finish on a paired computer.
+  Proposals require approval on the host. Choose **Revise** before accepting
+  to change the script, settings, or who can run it directly. Decided items
+  collapse and **Show details** reopens them. **API transfers skip the
   preview.** Send notifications with `POST /v1/notify`. Choose chimes, spoken
   labels or silence under **Settings → Notifications** on the receiving
   computer. Open **Help** or see the [API reference](src/control/help.md).
@@ -98,7 +123,7 @@ from **Add command → Built-in commands**. These local shortcuts work on
 **all projects**. Give them descriptions, then choose a file each time.
 The JSON file includes folder locations, project descriptions, scripts,
 chains, groups, the shared command library and, by default, global settings.
-Keep it private. Anyone with the file can read the commands.
+Keep it private. Anyone with the file can read the commands and their saved values.
 
 Choose a new file outside the app's data folder. To restore, pick a trusted
 backup and confirm replacement. The window closes. Reopen it to apply the

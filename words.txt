@@ -3106,6 +3106,7 @@ grain
 grained
 grant
 granted
+granting
 grants
 grapheme
 graphics
@@ -3429,6 +3430,7 @@ indefinitely
 indent
 indented
 independent
+independently
 index
 indexed
 indicator
@@ -3820,6 +3822,7 @@ listeners
 listening
 listens
 listing
+listings
 lists
 lit
 literal
