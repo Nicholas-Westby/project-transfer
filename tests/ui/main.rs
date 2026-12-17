@@ -93,4 +93,5 @@ mod viewer;
 mod viewer_differences;
 mod window;
 mod window_drag;
+mod window_under_sheet;
 mod words;

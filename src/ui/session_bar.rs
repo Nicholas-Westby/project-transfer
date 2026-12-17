@@ -42,7 +42,7 @@ impl App {
         }
         margin.bottom += super::theme::form(ui.ctx()).bar_room;
         let frame = Frame::new().fill(pal.bar()).inner_margin(margin);
-        Panel::top("session_bar")
+        let bar = Panel::top("session_bar")
             .frame(frame)
             .resizable(false)
             .show_separator_line(false)
@@ -85,6 +85,7 @@ impl App {
                     ui.data_mut(|d| d.insert_temp(Id::unique(PARTS), wide));
                 })
             });
+        super::window::bar(ui.ctx(), bar.response.rect);
     }
 
     /// The other computer, and what it runs for this one. Returns how wide

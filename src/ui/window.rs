@@ -2,10 +2,24 @@
 //! top of the app, preserving the system's zoom and full-screen gestures.
 
 use super::{theme::Palette, widgets};
-use egui::{CursorIcon, Id, Rect, ResizeDirection, Sense, Ui, ViewportCommand as Window};
+use egui::{
+    Context, CursorIcon, Id, Rect, ResizeDirection, Response, Sense, Ui, ViewportCommand as Window,
+};
 
-fn maximized(ui: &Ui) -> bool {
-    ui.input(|i| i.viewport().maximized.unwrap_or(false))
+/// Where the bar and the window's buttons on it were last drawn, and what
+/// each button does. A sheet's backdrop covers them (`under_sheet`).
+#[derive(Clone, Default)]
+struct Chrome {
+    bar: Option<Rect>,
+    buttons: Vec<(Rect, Window)>,
+}
+
+fn chrome<R>(ctx: &Context, f: impl FnOnce(&mut Chrome) -> R) -> R {
+    ctx.data_mut(|d| f(d.get_temp_mut_or_default::<Chrome>(Id::NULL)))
+}
+
+fn maximized(ctx: &Context) -> bool {
+    ctx.input(|i| i.viewport().maximized.unwrap_or(false))
 }
 
 pub(super) fn controls(ui: &mut Ui) {
@@ -14,23 +28,57 @@ pub(super) fn controls(ui: &mut Ui) {
     }
     ui.add_space(6.0);
     ui.separator();
-    if widgets::icon_button(ui, "−", "Minimize window").clicked() {
-        ui.ctx().send_viewport_cmd(Window::Minimized(true));
-    }
-    let full = maximized(ui);
+    let minimize = widgets::icon_button(ui, "−", "Minimize window");
+    let full = maximized(ui.ctx());
     let name = if full {
         "Restore window"
     } else {
         "Maximize window"
     };
-    let button = widgets::icon_button(ui, "", name);
-    draw_windows(ui, button.rect, full);
-    if button.clicked() {
-        ui.ctx().send_viewport_cmd(Window::Maximized(!full));
+    let fill = widgets::icon_button(ui, "", name);
+    draw_windows(ui, fill.rect, full);
+    let close = widgets::icon_button(ui, "×", "Close window");
+    let buttons = [
+        (minimize, Window::Minimized(true)),
+        (fill, Window::Maximized(!full)),
+        (close, Window::Close),
+    ];
+    for (button, does) in &buttons {
+        if button.clicked() {
+            ui.ctx().send_viewport_cmd(does.clone());
+        }
     }
-    if widgets::icon_button(ui, "×", "Close window").clicked() {
-        ui.ctx().send_viewport_cmd(Window::Close);
+    // Not from the unseen pass that measures the bar's end.
+    if ui.is_visible() {
+        let drawn = buttons.map(|(button, does)| (button.rect, does));
+        chrome(ui.ctx(), |c| c.buttons = drawn.to_vec());
     }
+}
+
+/// Notes where the bar is, once it is drawn.
+pub(super) fn bar(ctx: &Context, rect: Rect) {
+    chrome(ctx, |c| c.bar = Some(rect));
+}
+
+/// What the bar does for the window goes on while a sheet is open, as the
+/// system's own title bar would: moving the window, the double click and
+/// the buttons at its end. The sheet's backdrop `r` lies over the bar and
+/// takes the pointer there, so nothing else on the bar answers. Returns
+/// whether a click was on the bar, which is then none beside the sheet.
+pub(super) fn under_sheet(ctx: &Context, r: &Response) -> bool {
+    let chrome = chrome(ctx, |c| c.clone());
+    // A drag starts where it was pressed, which the pointer has left by then.
+    let pressed = ctx.input(|i| i.pointer.press_origin());
+    let on_bar = |pos: &egui::Pos2| chrome.bar.is_some_and(|bar| bar.contains(*pos));
+    let Some(pos) = pressed.or(r.interact_pointer_pos()).filter(on_bar) else {
+        return false;
+    };
+    match chrome.buttons.iter().find(|(rect, _)| rect.contains(pos)) {
+        Some((_, does)) if r.clicked() => ctx.send_viewport_cmd(does.clone()),
+        Some(_) => {}
+        None => moves(ctx, r),
+    }
+    r.clicked()
 }
 
 /// The overlapping-squares glyph is missing from common Windows fonts.
@@ -59,32 +107,37 @@ fn draw_windows(ui: &Ui, rect: Rect, stacked: bool) {
 
 /// Register before the bar's widgets so only unused space moves the window.
 pub(super) fn drag(ui: &Ui, rect: Rect) {
-    // On Linux give the compositor the press immediately. Waiting for
-    // egui's drag threshold can miss the native grab. Click-only also
-    // prevents a button over the bar from passing a drag through to it.
-    let linux = cfg!(target_os = "linux");
-    let sense = if linux {
+    // Click-only on Linux prevents a button over the bar from passing a
+    // drag through to it.
+    let sense = if cfg!(target_os = "linux") {
         Sense::CLICK
     } else {
         Sense::CLICK | Sense::DRAG
     };
     let r = ui.interact(rect, Id::unique("window drag"), sense);
-    let start = if linux {
-        r.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_pressed())
+    moves(ui.ctx(), &r);
+}
+
+/// Moves the window as `r` is dragged, and fills the screen with it or
+/// brings it back on a double click.
+fn moves(ctx: &Context, r: &Response) {
+    // On Linux give the compositor the press immediately. Waiting for
+    // egui's drag threshold can miss the native grab.
+    let start = if cfg!(target_os = "linux") {
+        r.is_pointer_button_down_on() && ctx.input(|i| i.pointer.primary_pressed())
     } else {
         r.drag_started_by(egui::PointerButton::Primary)
     };
     if r.double_clicked() {
-        ui.ctx()
-            .send_viewport_cmd(Window::Maximized(!maximized(ui)));
+        ctx.send_viewport_cmd(Window::Maximized(!maximized(ctx)));
     } else if start {
-        ui.ctx().send_viewport_cmd(Window::StartDrag);
+        ctx.send_viewport_cmd(Window::StartDrag);
     }
 }
 
 pub(super) fn edges(ui: &Ui) {
     if cfg!(target_os = "macos")
-        || maximized(ui)
+        || maximized(ui.ctx())
         || ui.input(|i| i.viewport().fullscreen == Some(true))
     {
         return;

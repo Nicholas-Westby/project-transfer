@@ -84,7 +84,11 @@ pub fn sheet<T>(
             decor::part(ui, Part::Sheet, Margin::same(MARGIN), content)
         });
     sheets::leave(ui.ctx(), id, layer);
-    let dismissed = dismissable && r.should_close();
+    // The bar is a safe place to bring the window forward, and goes on
+    // moving it and working its buttons. The backdrop stays over it, so a
+    // click reaches none of the other controls there.
+    let on_bar = super::window::under_sheet(ui.ctx(), &r.backdrop_response);
+    let dismissed = dismissable && !on_bar && r.should_close();
     SheetResponse {
         inner: r.inner,
         dismissed,

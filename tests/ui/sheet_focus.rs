@@ -220,3 +220,21 @@ fn enter_right_after_a_confirmation_opens_confirms_nothing() {
     assert!(fake.actions().is_empty(), "{:?}", fake.actions());
     assert!(dialogs(&h).is_empty());
 }
+
+#[test]
+fn title_bar_clicks_focus_the_window_without_dismissing_the_sheet() {
+    let mut h = app(FakeBackend::seeded());
+    open(&mut h, "New project");
+    h.get_by_label("Project Transfer").click();
+    h.run_ok();
+    assert_eq!(dialogs(&h).len(), 1);
+    h.get_by_label("Settings").click();
+    h.run_ok();
+    assert_eq!(
+        dialogs(&h)[0].accesskit_node().label().as_deref(),
+        Some("New project")
+    );
+    h.get_by_label("Delete project").click();
+    h.run_ok();
+    assert!(dialogs(&h).is_empty());
+}

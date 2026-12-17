@@ -1669,6 +1669,7 @@ chords
 chose
 chosen
 choseong
+chrome
 chunk
 chunked
 chunks

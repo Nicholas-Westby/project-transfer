@@ -53,6 +53,10 @@ fn approval_requires_a_full_visible_second_for_each_request() {
     h.run_steps(40);
     assert!(off(&h, "Approve once"));
     h.input_mut().focused = true;
+    h.get_by_label("Project Transfer").click();
+    h.run_steps(2);
+    assert!(fake.actions().is_empty());
+    assert!(off(&h, "Approve once"));
     h.get_by_label("Approve once").click();
     h.run_steps(2);
     assert!(fake.actions().is_empty());
