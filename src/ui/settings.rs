@@ -32,6 +32,7 @@ pub struct Draft {
     pub control_api: bool,
     /// Whether the control API pushes and pulls projects for them.
     pub control_transfers: bool,
+    pub remote_minutes: String,
     /// The types of input made here, and the one being edited.
     pub types: Types,
     /// Scroll to the control API's part once: Help opened Settings for it.
@@ -55,6 +56,7 @@ impl From<&InstanceSettings> for Draft {
             every_min: s.watch.every_min,
             control_api: s.control_api == ControlApi::On,
             control_transfers: s.control_transfers == ControlTransfers::On,
+            remote_minutes: s.remote_timeout.minutes().to_string(),
             types: Types::of(&s.input_types),
             reveal_control_api: false,
             proposals: super::proposal::settings::Choices::of(s),
@@ -96,6 +98,11 @@ impl Draft {
         if self.control_transfers != (me.control_transfers == ControlTransfers::On) {
             out.push(Action::SetControlTransfers(self.control_transfers));
         }
+        if let Some(time) = control_api::timeout(&self.remote_minutes)
+            && time != me.remote_timeout
+        {
+            out.push(Action::SetRemoteTimeout(time));
+        }
         if self.types.list != me.input_types {
             out.push(Action::SetInputTypes(self.types.list.clone()));
         }
@@ -120,7 +127,12 @@ impl App {
         let r = dialogs::sheet(ui, "settings", 640.0, types_as_saved, |ui| {
             dialogs::sheet_title(ui, "Settings");
             dialogs::sheet_body(ui, |ui| self.settings_body(ui, s, &mut d));
-            dialogs::button_row(ui, "Save settings", false, !d.name.trim().is_empty())
+            dialogs::button_row(
+                ui,
+                "Save settings",
+                false,
+                !d.name.trim().is_empty() && control_api::timeout(&d.remote_minutes).is_some(),
+            )
         });
         match (r.dismissed, r.inner) {
             (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
@@ -171,6 +183,7 @@ impl App {
         self.updates_section(ui, s);
         checks_section(ui, d);
         self.backup_section(ui, d, d.actions(&s.me).is_empty());
+        control_api::remote_timeout(ui, &mut d.remote_minutes);
         super::proposal::settings::section(ui, &mut d.proposals);
         self.notification_settings(ui, &mut d.notifications, d.proposals.muted, s.me.sounds);
 

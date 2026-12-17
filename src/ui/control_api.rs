@@ -145,3 +145,29 @@ pub(super) fn settings(
          off stops one that is under way too.",
     );
 }
+
+pub(super) fn timeout(value: &str) -> Option<crate::model::RemoteTimeout> {
+    value.trim().parse::<u16>().ok()?.try_into().ok()
+}
+
+pub(super) fn remote_timeout(ui: &mut Ui, minutes: &mut String) {
+    ui.add_space(16.);
+    widgets::section(ui, "Remote commands");
+    let r = ui
+        .horizontal_wrapped(|ui| {
+            widgets::muted(ui, "Timeout");
+            let r = widgets::field(ui, egui::TextEdit::singleline(minutes).desired_width(54.));
+            super::command_fields::named(&r, "Timeout in minutes", minutes);
+            ui.label("minutes");
+            r
+        })
+        .inner;
+    if timeout(minutes).is_none() {
+        let error = widgets::error_text(ui, "Enter a whole number from 1 to 60 minutes.");
+        super::said::error_of(ui, &r, &error);
+    }
+    widgets::small_muted(
+        ui,
+        "How long you have to approve an incoming request. Programs here also use this limit for the whole remote run unless they specify a timeout. The default is 10 minutes.",
+    );
+}

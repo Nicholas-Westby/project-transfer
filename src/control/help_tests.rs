@@ -65,18 +65,21 @@ fn the_examples_take_the_address_and_the_token_from_the_file() {
 #[test]
 fn the_limits_the_instructions_give_are_the_ones_in_force() {
     use crate::control::commands::{ASK_WAIT, LEFT_ALONE};
-    use crate::control::run::{MOST_SECONDS, OUTPUT_ROOM, USUAL_SECONDS};
+    use crate::control::run::{MOST_SECONDS, OUTPUT_ROOM, TRANSFER_SECONDS};
     use crate::remote_commands::MAX_INPUT_BYTES;
     let text = text();
     let says = |part: String| assert!(text.contains(&part), "{part}");
     says(format!("of at most {} KiB", MAX_INPUT_BYTES / 1024));
-    says(format!("1 to {MOST_SECONDS}. Left out, {USUAL_SECONDS}."));
+    says(format!(
+        "1 to {MOST_SECONDS}. Left out, {TRANSFER_SECONDS}."
+    ));
+    let default = crate::model::RemoteTimeout::default().duration();
+    says(format!("initially {} seconds", default.as_secs()));
     says(format!("more than {} MiB", OUTPUT_ROOM / (1024 * 1024)));
     let wait = ASK_WAIT.as_secs();
     says(format!("can take {wait} seconds to give up on"));
     assert_eq!(LEFT_ALONE.as_secs(), 60, "the text says a minute");
     says(format!("was cut at {LISTED} entries"));
-    says(format!("more than the usual {USUAL_SECONDS} seconds"));
     use crate::run_files::{KEEP_FREE, MAX_BYTES, MAX_FILES, MAX_WAITING};
     says(format!(
         "at most {MAX_FILES} files, and {MAX_BYTES} bytes (1 GB) in all"

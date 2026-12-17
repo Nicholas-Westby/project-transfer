@@ -11,7 +11,9 @@ use std::time::Duration;
 use tokio::sync::watch;
 use uuid::Uuid;
 
+#[derive(Clone)]
 pub struct Approval {
+    pub expires: std::time::Instant,
     pub id: Uuid,
     pub peer: InstanceId,
     pub computer: String,
@@ -37,6 +39,7 @@ impl Approval {
     pub fn new(peer: InstanceId, computer: &str, p: &Project, c: &Command) -> Self {
         Self {
             id: Uuid::new_v4(),
+            expires: std::time::Instant::now() + crate::model::RemoteTimeout::default().duration(),
             peer,
             computer: computer.into(),
             project: p.id,
@@ -94,7 +97,9 @@ impl Core {
         }
     }
 
-    pub(super) async fn approve(&self, request: Arc<Approval>) -> Result<(), Refusal> {
+    pub(super) async fn approve(&self, mut request: Arc<Approval>) -> Result<(), Refusal> {
+        let limit = self.shared.settings.read().await.remote_timeout.duration();
+        Arc::make_mut(&mut request).expires = std::time::Instant::now() + limit;
         let id = request.id;
         let (send, mut reply) = watch::channel(false);
         self.ui.update(|s| {
@@ -113,15 +118,16 @@ impl Core {
         };
         self.ui.attention_if_away();
         let mut check = tokio::time::interval(Duration::from_millis(500));
-        let expired = tokio::time::sleep(Duration::from_secs(120));
+        let expired = tokio::time::sleep_until(request.expires.into());
         tokio::pin!(expired);
         loop {
             tokio::select! {
+                biased;
+                _ = &mut expired => return Err(Refusal::same("The approval request expired. Ask again when someone is there.")),
                 choice = reply.changed() => return match choice {
                     Ok(()) if *reply.borrow() => Ok(()),
                     _ => Err(Refusal::same("The host declined this request.")),
                 },
-                _ = &mut expired => return Err(Refusal::same("No approval arrived in two minutes. Ask again when someone is there.")),
                 _ = check.tick() => {
                     let all = self.shared.projects.read().await;
                     let live = all.iter().find(|p| p.id == request.project).is_some_and(|p| {

@@ -915,6 +915,7 @@ adjacent
 adjective
 adjectives
 adjust
+adjustable
 admit
 adopt
 adopted
@@ -2628,6 +2629,7 @@ expected
 expects
 expire
 expired
+expires
 explain
 explained
 explaining
@@ -3464,6 +3466,7 @@ inherited
 inherits
 init
 initializers
+initially
 initiated
 initiating
 initiator
@@ -4404,6 +4407,7 @@ older-key
 oldest
 omit
 omits
+omitted
 on
 once
 one
@@ -5986,6 +5990,7 @@ stand-in
 stand-in-target
 stand-in-xtask
 stand-ins
+standalone
 standard
 standing
 stands

@@ -73,6 +73,7 @@ impl Store {
             text_size: Default::default(),
             control_api: Default::default(),
             control_transfers: Default::default(),
+            remote_timeout: Default::default(),
             proposals: Default::default(),
             sounds: Default::default(),
             notifications: Default::default(),

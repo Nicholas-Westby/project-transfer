@@ -26,7 +26,7 @@ Only commands that the other computer's user set up for this computer can run. Y
 
 `GET /v1/commands`
 
-An entry with `gated` set to `true` needs approval on the host for each run. Gated steps in a chain also ask on each attempt. A decision can take up to two minutes and counts toward `timeout_seconds`. Closing the connection withdraws a pending request. For a gated file command, approval covers one transfer, starting with its preview. General push and pull permissions remain independent.
+An entry with `gated` set to `true` needs approval on the host for each run. Gated steps in a chain also ask on each attempt. The host sets its approval window in Settings → Remote commands (10 minutes by default). Waiting counts toward `timeout_seconds`. Closing the connection withdraws a pending request. For a gated file command, approval covers one transfer, starting with its preview. General push and pull permissions remain independent.
 
     printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/commands"
 
@@ -79,7 +79,7 @@ The answer looks like this. Its values are examples: the commands, computers and
 - `command`: the command's `id` or its `name`.
 - `inputs`: a string for each input the command lists, of at most 16 KiB. Leave it out when the command lists none. Each value has to fit its input's type, and is a JSON string whatever the type: send 42 as `"42"` and true as `"true"`. For an input of type `file` or `files`, give the paths of files instead: see "Send files with a run" below.
 - `computer` and `project` (optional): a name or an id, for when two commands share a name.
-- `timeout_seconds` (optional): 1 to 3600. Left out, 120. It counts from when the request arrives.
+- `timeout_seconds` (optional): 1 to 3600. If omitted, the timeout in Settings → Remote commands on this computer applies, initially 600 seconds. It counts from when the request arrives.
 - By its `id`, or with `computer` given, a command from the list is asked of the computer that keeps it alone. By a name alone every paired computer is asked first, in case two of them use the name, and so is every one for a command this computer hasn't heard of. One that is switched off can take 5 seconds to give up on, after which it is left alone for a minute.
 - The command runs as it is on the other computer when the run starts. Its user may have changed it since you listed it. The answer's `command` is its name then.
 
@@ -180,7 +180,7 @@ Long bodies are easier to write to a file first, and send with `-d @` and its pa
       {"error": "`Open a pull request` didn't run: the files given for it can't be sent. INPUT_BODY: There is no file at `/home/me/work/pr/description.md`.", "problems": [{"input": "INPUT_BODY", "problem": "There is no file at `/home/me/work/pr/description.md`."}]}
 
 - The other computer checks the names, the count and the sizes again, with everything else about the run, before a byte is sent. It also checks what only it can tell: on Windows, that each copy's path there comes to at most 259 characters, which many programs need. A refusal is a 502 with the reason.
-- The files travel before the command starts, and `timeout_seconds` counts that time too, so give big files more than the usual 120 seconds. When it runs out while they travel, the answer is a 504 that says how far they got, and nothing ran. Closing the connection stops them the same way, and the other computer removes what came.
+- The files travel before the command starts, and `timeout_seconds` counts that time too, so allow enough time for large files. When it runs out while they travel, the answer is a 504 that says how far they got, and nothing ran. Closing the connection stops them the same way, and the other computer removes what came.
 - Don't change a file while it is sent. One that changes on the way stops the run before the command starts: ask again.
 - The answer has `sent`: each file that went, by its `input`, with the `name` its copy has and its size in `bytes`, such as `[{"input": "INPUT_BODY", "name": "description.md", "bytes": 1240}]`.
 
@@ -274,7 +274,7 @@ The answer comes once the pull has ended. It has the keys of any run, so a progr
 - `pulled.skipped`: files and folders this computer's disk can't hold under their names, such as one Windows reserves. They never arrive, and `stdout` lists them.
 - `pulled.left_in_place`: the few names that stay on this computer although the other computer doesn't have them: one with a backslash in it, or one the other computer's system can't hold. `stdout` lists them.
 - `truncated` is true when a list in `stdout`, `stderr` or `pulled.ignored` was cut at 200 entries. The text says how many more there are.
-- `timeout_seconds` covers comparing the two computers' folders as well as copying. Give a large project more than the usual 120 seconds. 504: the time ran out while the folders were still being compared, and nothing was pulled.
+- `timeout_seconds` covers comparing the two computers' folders as well as copying. Allow extra time for a large project. 504: the time ran out while the folders were still being compared, and nothing was pulled.
 - 400: `inputs` holds something. 403: this computer's user turned off transfers for programs (see "Push or pull a project"). 404: the other computer no longer lets this one pull the project, or never did. 409: as above, or the user cancelled the pull in the window before anything was copied. 501: the entry's `builtin` is one this copy of Project Transfer doesn't know; ask the user to update it. 502: the other computer can't be reached, or refused, or the pull stopped unexpectedly on this computer before anything was copied.
 
 ## Push or pull a project

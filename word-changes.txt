@@ -1,2 +1,5 @@
-+arranges
-+weighs
++adjustable
++expires
++initially
++omitted
++standalone

@@ -30,6 +30,7 @@ pub enum Action {
     SetControlApi(bool),
     /// Whether the control API pushes and pulls projects for a program.
     SetControlTransfers(bool),
+    SetRemoteTimeout(crate::model::RemoteTimeout),
     /// How the project list is sorted.
     SetProjectSort(ProjectSort),
     SetListWidth(ListWidth),

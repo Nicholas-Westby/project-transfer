@@ -12,7 +12,7 @@ fn a_run_is_asked_for_by_name_with_the_rest_left_out() {
     assert_eq!(ask.want.command, "Token");
     assert_eq!((ask.want.computer, ask.want.project), (None, None));
     assert!(ask.inputs.is_empty());
-    assert_eq!(ask.timeout, Duration::from_secs(120));
+    assert_eq!(ask.timeout, Duration::from_secs(600));
 }
 
 #[test]
@@ -244,4 +244,19 @@ fn the_answer_to_a_run_says_how_it_went() {
         (&lost["exit_code"], &lost["timed_out"], &lost["stdout"]),
         (&serde_json::Value::Null, &json!(false), &json!("token\n"))
     );
+}
+
+#[test]
+fn a_configured_default_applies_only_to_runs_without_an_explicit_limit() {
+    let read = |body| {
+        RunBody::with_timeout(body, 7.try_into().unwrap())
+            .unwrap()
+            .timeout
+    };
+    assert_eq!(read(br#"{"command":"Build"}"#).as_secs(), 420);
+    assert_eq!(
+        read(br#"{"command":"Build","timeout_seconds":15}"#).as_secs(),
+        15
+    );
+    assert_eq!(timeout_of(None).unwrap().as_secs(), 120);
 }

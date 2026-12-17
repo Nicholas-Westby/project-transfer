@@ -35,6 +35,38 @@ pub enum Sounds {
     Muted,
 }
 
+/// Minutes allowed for an incoming approval, and the default for /v1/run.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(try_from = "u16")]
+pub struct RemoteTimeout(u16);
+
+impl Default for RemoteTimeout {
+    fn default() -> Self {
+        Self(10)
+    }
+}
+
+impl TryFrom<u16> for RemoteTimeout {
+    type Error = &'static str;
+
+    fn try_from(minutes: u16) -> Result<Self, Self::Error> {
+        match minutes {
+            1..=60 => Ok(Self(minutes)),
+            _ => Err("Enter a whole number from 1 to 60 minutes."),
+        }
+    }
+}
+
+impl RemoteTimeout {
+    pub fn minutes(self) -> u16 {
+        self.0
+    }
+
+    pub fn duration(self) -> std::time::Duration {
+        std::time::Duration::from_secs(u64::from(self.0) * 60)
+    }
+}
+
 #[cfg(test)]
 #[path = "choices_tests.rs"]
 mod tests;

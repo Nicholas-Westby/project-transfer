@@ -19,7 +19,7 @@ pub use settings::{
     Watch,
 };
 mod choices;
-pub use choices::{Sounds, TakeProposals};
+pub use choices::{RemoteTimeout, Sounds, TakeProposals};
 
 /// What a transfer button does: push, pull, or sync, which does one of the
 /// two.

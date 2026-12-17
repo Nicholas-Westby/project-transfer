@@ -58,10 +58,19 @@ impl App {
                 }
                 review(ui, ask, &mut shown.reveal);
                 ui.add_space(8.);
+                let left = ask
+                    .expires
+                    .saturating_duration_since(std::time::Instant::now())
+                    .as_secs();
                 widgets::small_muted(
                     ui,
-                    "Only this request will be approved. Unanswered requests expire after two minutes.",
+                    format!(
+                        "Only this request will be approved. Expires in {}:{:02}.",
+                        left / 60,
+                        left % 60
+                    ),
                 );
+                ui.ctx().request_repaint_after(Duration::from_secs(1));
             });
             ui.add_space(12.);
             dialogs::right_row(ui, |ui| {

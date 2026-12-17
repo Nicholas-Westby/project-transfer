@@ -1,6 +1,8 @@
 //! Help, and the control API's part of Settings: the instructions for an
-//! assistant are there to copy, and the API can be turned off.
+//! assistant are there to copy, and the API can be turned off. The time
+//! remote commands get is set beside it.
 
+use super::chains::{click, enter};
 use crate::ui_support::{FakeBackend, ui_harness};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
@@ -177,4 +179,24 @@ fn settings_stop_programs_pushing_and_pulling() {
         .click();
     h.run();
     assert_eq!(fake.actions(), vec![Action::SetControlTransfers(false)]);
+}
+
+#[test]
+fn settings_only_save_whole_minutes_in_range() {
+    let fake = FakeBackend::seeded();
+    let mut h = ui_harness(fake.clone());
+    click(&mut h, "Settings");
+    enter(&mut h, "Timeout in minutes", "61");
+    h.get_by_label("Enter a whole number from 1 to 60 minutes.");
+    assert!(
+        h.get_by_label("Save settings")
+            .accesskit_node()
+            .is_disabled()
+    );
+    enter(&mut h, "Timeout in minutes", "15");
+    click(&mut h, "Save settings");
+    assert!(
+        fake.actions()
+            .contains(&Action::SetRemoteTimeout(15.try_into().unwrap()))
+    );
 }

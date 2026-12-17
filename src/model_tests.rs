@@ -248,3 +248,28 @@ fn programs_may_transfer_unless_turned_off_whatever_version_saved_it() {
     let back = serde_json::to_value(&off).unwrap();
     assert_eq!(back["control_transfers"], "Off");
 }
+
+#[test]
+fn the_remote_timeout_survives_a_restart_and_bad_values_fall_back_to_ten() {
+    use serde_json::json;
+    let base = json!({"id":uuid::Uuid::nil(),"name":"Desk","projects_folder":"/dev"});
+    let read = |v| {
+        serde_json::from_value::<InstanceSettings>(v)
+            .unwrap()
+            .remote_timeout
+            .minutes()
+    };
+    assert_eq!(read(base.clone()), 10);
+    for (value, want) in [
+        (json!(0), 10),
+        (json!(61), 10),
+        (json!("5"), 10),
+        (json!(1), 1),
+        (json!(60), 60),
+    ] {
+        let mut v = base.clone();
+        v["remote_timeout"] = value;
+        let s: InstanceSettings = serde_json::from_value(v).unwrap();
+        assert_eq!(read(serde_json::to_value(s).unwrap()), want);
+    }
+}

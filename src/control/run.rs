@@ -9,8 +9,8 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::time::Duration;
 
-/// How long a run may take when the program doesn't say.
-pub const USUAL_SECONDS: u64 = 120;
+/// Standalone /transfer and /compare have their own default.
+pub const TRANSFER_SECONDS: u64 = 120;
 pub const MOST_SECONDS: u64 = 3600;
 /// The most output one answer carries. A command that prints more keeps
 /// running; the rest is dropped and the answer says so.
@@ -42,6 +42,13 @@ struct Sent {
 
 impl RunBody {
     pub fn read(body: &[u8]) -> Result<RunBody, Reply> {
+        Self::with_timeout(body, Default::default())
+    }
+
+    pub fn with_timeout(
+        body: &[u8],
+        default: crate::model::RemoteTimeout,
+    ) -> Result<RunBody, Reply> {
         let bad = |what: String| Reply::error(400, format!("{what} GET /v1/help shows a run."));
         let value: Value = serde_json::from_slice(body)
             .ok()
@@ -52,7 +59,10 @@ impl RunBody {
         if sent.command.trim().is_empty() {
             return Err(bad("Say which command to run, by id or name.".into()));
         }
-        let timeout = timeout_of(sent.timeout_seconds).map_err(bad)?;
+        let timeout = match sent.timeout_seconds {
+            Some(seconds) => timeout_of(Some(seconds)).map_err(bad)?,
+            None => default.duration(),
+        };
         Ok(RunBody {
             want: Want {
                 command: sent.command,
@@ -67,7 +77,7 @@ impl RunBody {
 
 /// A program's `timeout_seconds`, or why it can't be one.
 pub fn timeout_of(seconds: Option<u64>) -> Result<Duration, String> {
-    let seconds = seconds.unwrap_or(USUAL_SECONDS);
+    let seconds = seconds.unwrap_or(TRANSFER_SECONDS);
     if !(1..=MOST_SECONDS).contains(&seconds) {
         return Err(format!(
             "\"timeout_seconds\" must be from 1 to {MOST_SECONDS}."

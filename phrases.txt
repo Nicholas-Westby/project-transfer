@@ -647,6 +647,7 @@ RemoteRun
 RemoteRunRequest
 RemoteRuns
 RemoteStarted
+RemoteTimeout
 RemoveDir
 RemoveFile
 RemoveFolder
@@ -742,6 +743,7 @@ SetPrimary
 SetProjectOrder
 SetProjectsFolder
 SetProjectSort
+SetRemoteTimeout
 SetSounds
 setTag
 SetTakeProposals
@@ -852,6 +854,7 @@ TransferRecord
 TransferRequest
 TransferState
 TransferStatus
+TryFrom
 TryLockError
 TrySendError
 TurnedAway

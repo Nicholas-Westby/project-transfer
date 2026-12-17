@@ -109,7 +109,8 @@ impl Core {
     }
 
     async fn run_reply(&self, body: &[u8]) -> Reply {
-        let ask = match RunBody::read(body) {
+        let timeout = self.shared.settings.read().await.remote_timeout;
+        let ask = match RunBody::with_timeout(body, timeout) {
             Ok(ask) => ask,
             Err(reply) => return reply,
         };

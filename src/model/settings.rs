@@ -145,6 +145,8 @@ pub struct InstanceSettings {
     /// Whether the control API pushes and pulls projects for a program.
     #[serde(default, deserialize_with = "forgiving")]
     pub control_transfers: ControlTransfers,
+    #[serde(default, deserialize_with = "forgiving")]
+    pub remote_timeout: super::RemoteTimeout,
     /// Whether paired computers may propose commands to this computer's
     /// user (`proposals`).
     #[serde(default, deserialize_with = "forgiving")]
