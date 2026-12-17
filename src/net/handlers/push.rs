@@ -284,6 +284,14 @@ async fn end(ctx: &Ctx<'_>, state: &mut SessionState) -> Response {
             ctx.peer.name
         );
     }
+    super::approve_files::used(
+        ctx,
+        state,
+        project,
+        crate::remote_commands::PUSH_FILES,
+        failed != 0,
+    )
+    .await;
     let _ = ctx.shared.events.send(NetEvent::Received {
         project,
         peer,

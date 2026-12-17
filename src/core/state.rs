@@ -45,6 +45,7 @@ pub struct UiState {
     pub remote_projects: HashMap<ProjectId, RemoteProject>,
     pub approvals: Vec<Arc<super::Approval>>,
     pub(super) decisions: HashMap<uuid::Uuid, tokio::sync::watch::Sender<bool>>,
+    pub history: super::History,
     pub command_runs: HashMap<CommandId, CommandRun>,
     /// The commands each paired computer runs for this one, as it last
     /// said. The selected computer's are kept fresh; the others' are from
@@ -110,6 +111,7 @@ impl UiState {
             remote_projects: HashMap::new(),
             approvals: Vec::new(),
             decisions: HashMap::new(),
+            history: Default::default(),
             command_runs: HashMap::new(),
             remote_commands: HashMap::new(),
             remote_runs: HashMap::new(),

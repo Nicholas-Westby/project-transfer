@@ -51,6 +51,25 @@ fn transfer_status_reports_a_direction_without_transferring_or_listing_files() {
     check(None);
     fs::write(here.join("local"), "new").unwrap();
     check(Some("push"));
+    use project_transfer::{core::Outcome, model::groups::Row};
+    wait(&pair.host, "history of four status checks", |s| {
+        s.history.recent(garden, Row::Here(id)).count() == 4
+    });
+    for (history, row) in [
+        (pair.host.state().history.clone(), Row::Here(id)),
+        (
+            pair.sandbox.state().history.clone(),
+            Row::There(pair.host_id, id),
+        ),
+    ] {
+        let checks: Vec<_> = history.recent(garden, row).collect();
+        assert_eq!(checks.len(), 4);
+        assert!(
+            checks
+                .iter()
+                .all(|r| r.parameters.is_empty() && r.outcome == Outcome::Completed)
+        );
+    }
     assert!(!there.join("local").exists());
     assert!(
         pair.host

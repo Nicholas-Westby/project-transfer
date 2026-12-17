@@ -145,7 +145,18 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             rel,
             max,
         } => return peek::read_file(ctx, stream, project, folder, &rel, max).await,
-        Request::EndPull { project, files } => pull::end_pull(ctx, project, files).await,
+        Request::EndPull { project, files } => {
+            let response = pull::end_pull(ctx, project, files).await;
+            approve_files::used(
+                ctx,
+                state,
+                project,
+                crate::remote_commands::PULL_FILES,
+                !matches!(response, Response::Ok),
+            )
+            .await;
+            response
+        }
         Request::SyncProject {
             project,
             home_hints,

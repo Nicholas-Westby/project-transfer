@@ -11,6 +11,22 @@ impl Core {
             NetEvent::Refused { peer_name, reason } => {
                 self.ui.warn(format!("Turned away {peer_name}: {reason}"));
             }
+            NetEvent::UsedGrant {
+                project,
+                command,
+                peer,
+                failed,
+            } => {
+                let source = format!("Requested by {}", self.peer_name(peer));
+                let mut run =
+                    super::PastRun::new(project, crate::model::groups::Row::Here(command), source);
+                run.outcome = if failed {
+                    super::Outcome::Failed
+                } else {
+                    super::Outcome::Completed
+                };
+                self.ui.update(|s| s.history.start(run));
+            }
             NetEvent::Received {
                 project,
                 peer,

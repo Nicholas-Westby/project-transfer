@@ -15,6 +15,13 @@ use std::path::PathBuf;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
+    RunConfiguration(
+        ProjectId,
+        CommandId,
+        crate::backup::Operation,
+        PathBuf,
+        bool,
+    ),
     Backup(PathBuf, bool),
     Restore(PathBuf, bool),
     ConfigurationCommand(
@@ -30,6 +37,7 @@ pub enum Action {
     SetControlApi(bool),
     /// Whether the control API pushes and pulls projects for a program.
     SetControlTransfers(bool),
+    ClearHistory(ProjectId, crate::model::groups::Row),
     SetRemoteTimeout(crate::model::RemoteTimeout),
     /// How the project list is sorted.
     SetProjectSort(ProjectSort),

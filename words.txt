@@ -445,6 +445,9 @@
 16-command-input
 16-configuration
 16-edit-backup
+16-history
+16-history-clear
+16-history-narrow
 16-inch
 16-organize
 16-organized
@@ -973,6 +976,7 @@ alloc
 allocate
 allocated
 allocating
+allocation
 allocator
 allow
 allowance
@@ -2859,6 +2863,7 @@ finishes
 finite
 first
 first's
+first-tag
 firsts
 fish
 fit
@@ -3855,6 +3860,7 @@ loaded
 loading
 loads
 local
+local-offset
 local-tts
 localappdata
 locale
@@ -4511,6 +4517,7 @@ overall
 overdue
 overflow
 overflows
+overhead
 overlap
 overlapping
 overlapping-squares
@@ -4588,6 +4595,7 @@ paragraphs
 parallel
 param
 parameter
+parameters
 params
 parent
 parents
@@ -4889,6 +4897,7 @@ prior
 priority
 private
 private-network
+private-tag
 private-use
 prn
 pro
@@ -5364,7 +5373,9 @@ reusing
 rev
 rev-parse
 reveal
+revealed
 revealing
+reveals
 reverse
 review
 reviewed
@@ -5583,6 +5594,7 @@ searched
 season
 sec1
 second
+second-tag
 secondary
 seconds
 secret
@@ -5638,6 +5650,7 @@ sending
 sends
 sense
 senses
+sensitive
 sent
 sentence
 sentences
@@ -5669,6 +5682,7 @@ services
 serving
 session
 session's
+session-only
 sessions
 set
 setfd
@@ -6149,6 +6163,7 @@ sunset
 super
 superpowers
 superscript
+supplied
 supplies
 supply
 support
@@ -6462,6 +6477,7 @@ tracing-appender
 tracing-subscriber
 track
 tracked
+tracking
 tracks
 trademark
 traffic
@@ -6485,6 +6501,7 @@ transpose
 travel
 travelled
 travels
+treat
 treated
 treating
 treats
@@ -6722,7 +6739,9 @@ updated
 updater
 updates
 updating
+uploaded
 uploads
+upon
 upper
 uppercase
 upstairs
@@ -6752,6 +6771,7 @@ usize
 usr
 usual
 usually
+utc
 utf-8
 utf16
 utf8
@@ -7109,6 +7129,7 @@ zigzag
 zines
 zip
 zombie
+zone
 zoom
 zoomed
 zooming

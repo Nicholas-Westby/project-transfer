@@ -165,6 +165,21 @@ impl Ends {
         self
     }
 
+    /// A command's Stop and History must leave its run button visible.
+    /// At high zoom the actions themselves can need more than one line.
+    pub fn command<L, R>(
+        self,
+        ui: &mut Ui,
+        left: impl FnOnce(&mut Ui) -> L,
+        actions: impl FnOnce(&mut Ui) -> R,
+    ) -> (L, R) {
+        if ui.available_width() < 275. {
+            let (left, ()) = self.show(ui, left, |_| {});
+            return (left, ui.horizontal_wrapped(actions).inner);
+        }
+        self.least(156.).show(ui, left, actions)
+    }
+
     pub fn show<L, R>(
         self,
         ui: &mut Ui,

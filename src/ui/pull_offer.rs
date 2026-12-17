@@ -139,7 +139,7 @@ impl App {
         let (start, _) = rows::Ends::new(ui, ("remote command", peer.peer.id, c.project, c.id))
             .truncate()
             .spacing(links::gap(ui))
-            .show(
+            .command(
                 ui,
                 |ui| {
                     let button = Button::new(format!("▶ {}", c.label));
@@ -179,7 +179,7 @@ impl App {
                     ui.label(RichText::new(what).color(pal.muted()));
                     r.clicked()
                 },
-                |_| {},
+                |ui| self.history_button(ui, s, c.project, crate::model::groups::Row::There(peer.peer.id,c.id), &format!("{} on {name}", c.label), in_list),
             );
         if c.gated {
             widgets::small_muted(ui, "Gated · Requires approval on the other computer.");

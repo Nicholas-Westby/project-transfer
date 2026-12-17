@@ -5,6 +5,9 @@ use super::{Action, Core};
 impl Core {
     pub(super) async fn handle(&self, a: Action) -> anyhow::Result<()> {
         match a {
+            Action::RunConfiguration(p, cmd, op, path, settings) => {
+                self.run_configuration(p, cmd, op, &path, settings).await
+            }
             Action::Backup(path, settings) => self.backup(&path, settings).await,
             Action::Restore(path, settings) => self.restore(&path, settings),
             Action::ConfigurationCommand(p, id, op, description) => {
@@ -149,6 +152,10 @@ impl Core {
             Action::AddCommand(p, text) => self.add_command(p, text, Vec::new(), false).await,
             Action::AddCommandFor(p, text, computers, gated) => {
                 self.add_command(p, text, computers, gated).await
+            }
+            Action::ClearHistory(project, row) => {
+                self.ui.update(|s| s.history.clear(project, row));
+                Ok(())
             }
             Action::AnswerRun(id, allow) => {
                 self.answer_run(id, allow);

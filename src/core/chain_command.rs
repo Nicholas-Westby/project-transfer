@@ -94,12 +94,20 @@ impl Steps<'_> {
             return Err(Halt::Stopped);
         }
         let (tx, rx) = std::sync::mpsc::sync_channel(LINES_AHEAD);
+        let record = super::PastRun::here(
+            self.run.project.id,
+            c.id,
+            self.run.step_source(),
+            &env,
+            folder.as_ref(),
+        );
         let env = c.environment(env);
         let running =
             match commands::run_with_input(&c.line, &cwd, &env, tx, self.run.asker.is_none()) {
                 Ok(running) => running,
                 Err(e) => return failed(format!("`{label}` could not start: {e:#}")),
             };
+        let record = record.track(&self.core.ui);
         let running = self.core.runs.add(c.id, running, None, folder);
         drop((all, starting));
         let (send, mut ended) = oneshot::channel();
@@ -110,6 +118,7 @@ impl Steps<'_> {
             rx,
             move |out| asker.pass(out),
             move |_, status| {
+                record.finish(status.into());
                 let _ = send.send(status.clone());
             },
         );
@@ -278,32 +287,5 @@ impl Pieces {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn line(text: &str, open: bool) -> CommandOutput {
-        CommandOutput::Line {
-            stderr: false,
-            text: text.into(),
-            open,
-        }
-    }
-
-    #[test]
-    fn a_step_that_ends_in_the_middle_of_a_line_has_it_ended() {
-        let (tx, mut rx) = mpsc::channel(8);
-        let mut pieces = Pieces::to(Some(tx));
-        let all = [line("one", false), line("tw", true), line("o", true)];
-        all.iter().for_each(|out| pieces.pass(out));
-        pieces.pass(&CommandOutput::Exited(Some(0)));
-        drop(pieces);
-        let mut passed = Vec::new();
-        while let Ok(out) = rx.try_recv() {
-            passed.push(out);
-        }
-        assert_eq!(
-            passed,
-            [line("one", false), line("tw", true), line("o", false)]
-        );
-    }
-}
+#[path = "chain_command_tests.rs"]
+mod tests;

@@ -41,8 +41,10 @@ fn readme_screenshot() {
         // The other computer runs two commands for this one, which the
         // top bar says.
         crate::ui_support::remote::offered(s, "./scripts/token.sh");
+        crate::ui_support::remote::history(s);
     });
-    let mut h = build(fake, Box::new(NoPicker), SIZE, 1.0, true);
+    // Leave room for the history and a complete output panel.
+    let mut h = build(fake, Box::new(NoPicker), [SIZE[0], 1100.], 1.0, true);
     h.run_ok();
     let img = h.render().expect("render the window");
     img.save(&path).expect("save the png");

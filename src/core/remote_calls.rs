@@ -148,6 +148,7 @@ impl Core {
         self.ui.update(|s| {
             s.remote_runs.insert(key, CommandRun::asked());
         });
+        let record = super::PastRun::remote(&ask, format!("You · On {name}")).track(&self.ui);
         self.ui.info(format!("Running {label} on {name}."));
         let core = self.clone();
         tokio::spawn(async move {
@@ -168,6 +169,7 @@ impl Core {
                 Ok(code) => RunStatus::Exited(code),
                 Err(e) => RunStatus::Failed(format!("{e:#}")),
             };
+            record.finish((&status).into());
             match &status {
                 RunStatus::Exited(Some(code)) => core
                     .ui

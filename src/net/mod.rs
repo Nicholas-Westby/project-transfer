@@ -130,6 +130,12 @@ pub enum NetEvent {
         peer_name: String,
         reason: String,
     },
+    UsedGrant {
+        project: ProjectId,
+        command: crate::model::CommandId,
+        peer: InstanceId,
+        failed: bool,
+    },
     Received {
         project: ProjectId,
         peer: InstanceId,

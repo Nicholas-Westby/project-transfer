@@ -118,6 +118,24 @@ fn approving_a_chain_once_covers_its_steps_and_retries_for_that_run_only() {
             .count(),
         3
     );
+    use project_transfer::{core::Outcome, model::groups::Row};
+    let host = pair.host.state().history.clone();
+    let mut chain = host.recent(p, Row::Here(release));
+    assert_eq!(chain.next().unwrap().outcome, Outcome::Exited(0));
+    assert!(chain.next().is_none());
+    let steps: Vec<_> = host.recent(p, Row::Here(id)).collect();
+    assert_eq!(steps.len(), 3);
+    assert!(
+        steps
+            .iter()
+            .all(|r| r.source.contains("Release") && r.outcome == Outcome::Exited(0))
+    );
+    let caller = pair.sandbox.state().history.clone();
+    let row = Row::There(pair.host_id, release);
+    assert_eq!(
+        caller.recent(p, row).next().unwrap().outcome,
+        Outcome::Exited(0)
+    );
     pair.run(p, release, &[]);
     let second = pending(&pair, Some(first));
     pair.host.act(Action::AnswerRun(second, false));

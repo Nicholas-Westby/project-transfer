@@ -62,6 +62,14 @@ in the preview. The initiating computer's rules apply to both sides.
   commands up or down, or sort by name inside each group. Each project
   keeps its own layout on this computer, including commands offered by
   other computers.
+- **History** beside a command lists this session's runs, newest first.
+  Check who requested a run, when it started, how long it took and how it
+  ended. Each chain step has its own entry, including retries. **Show inputs**
+  reveals the values supplied for one run and the names of files. Treat
+  these values as sensitive. File contents, saved configuration values and
+  interactive replies stay out of history. **Clear history** removes the
+  entries for that command. Quitting clears all history. It lives in memory
+  only, up to 50 runs per command, 512 overall and 64 KiB of inputs per run.
 - **Inputs** such as `$INPUT_VERSION` prompt at run time. Choose an
   [input type](docs/inputs.md) for validation or to pass files.
 - **Saved values** such as `$CONFIG_SERVER` or `$env:CONFIG_SERVER` on

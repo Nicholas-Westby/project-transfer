@@ -48,7 +48,7 @@ opt-level = 3
 
 [package]
 name = "project-transfer"
-version = "1.0.10"
+version = "1.0.11"
 edition = "2024"
 description = "Mirror project folders between computers on a LAN"
 # Where installed copies look for updates (src/update).
@@ -112,6 +112,7 @@ ignore = "0.4"
 directories = "6"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+time = { version = "0.3", features = ["local-offset"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-appender = "0.2"

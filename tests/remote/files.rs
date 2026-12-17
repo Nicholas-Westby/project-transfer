@@ -94,6 +94,21 @@ fn a_run_gets_copies_of_the_askers_files_which_go_when_it_ends() {
         "{at:?}"
     );
     gone(&at);
+    use project_transfer::model::groups::Row;
+    for (history, row) in [
+        (pair.host.state().history.clone(), Row::Here(pr)),
+        (
+            pair.sandbox.state().history.clone(),
+            Row::There(pair.host_id, pr),
+        ),
+    ] {
+        let past = history.recent(garden, row).next().unwrap();
+        assert_eq!(past.parameters.len(), 3);
+        for path in shots.iter().chain([&body]) {
+            let name = path.file_name().unwrap().to_string_lossy();
+            assert!(past.parameters.iter().any(|(_, value)| *value == name));
+        }
+    }
     // How many and how much, and none of their names.
     wait(&pair.host, "the host to say what came", |s| {
         s.activity.iter().any(|l| {

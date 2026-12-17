@@ -77,7 +77,7 @@ impl App {
 
     fn command_row(&mut self, ui: &mut Ui, s: &UiState, p: &Project, c: &Command) {
         if let Some(op) = crate::backup::Operation::of(c) {
-            return self.configuration_row(ui, p, c, op);
+            return self.configuration_row(s, ui, p, c, op);
         }
         if crate::remote_commands::builtin(c).is_some() {
             return self.builtin_row(ui, s, p, c);
@@ -90,7 +90,7 @@ impl App {
         let (start, (stop, unlink, edit, delete)) = rows::Ends::new(ui, ("command", c.id))
             .truncate()
             .spacing(links::gap(ui))
-            .show(
+            .command(
                 ui,
                 |ui| {
                     let button = egui::Button::new(format!("▶ {}", c.label));
@@ -141,6 +141,14 @@ impl App {
                     let stop = running
                         && said::named(widgets::quiet(ui, "Stop", Some(pal.removed)), &of("Stop"))
                             .clicked();
+                    self.history_button(
+                        ui,
+                        s,
+                        p.id,
+                        crate::model::groups::Row::Here(c.id),
+                        &c.label,
+                        false,
+                    );
                     let unlink = linked
                         && said::named(widgets::quiet(ui, "Unlink", None), &of("Unlink")).clicked();
                     let edit = said::named(widgets::quiet(ui, "Edit", None), &of("Edit")).clicked();

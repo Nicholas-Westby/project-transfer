@@ -44,5 +44,11 @@ pub(super) async fn check(
     if !paired || permitted(&ctx.shared.projects.read().await).as_ref() != Some(&p) {
         return refused(GONE);
     }
+    let _ = ctx.shared.events.send(crate::net::NetEvent::UsedGrant {
+        project,
+        command,
+        peer: ctx.peer.id,
+        failed: false,
+    });
     Response::TransferStatus(status::direction(caller.as_ref(), &host))
 }

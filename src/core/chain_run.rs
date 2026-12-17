@@ -25,6 +25,24 @@ pub(super) struct ChainRun {
     pub(super) asker: Option<Asking>,
 }
 
+impl ChainRun {
+    pub(super) fn source(&self) -> String {
+        self.asker
+            .as_ref()
+            .map_or_else(|| "You".into(), |a| format!("Requested by {}", a.name))
+    }
+
+    pub(super) fn step_source(&self) -> String {
+        let name = self
+            .project
+            .commands
+            .iter()
+            .find(|c| c.id == self.id)
+            .map_or("chain", |c| &c.label);
+        format!("{} · In chain “{name}”", self.source())
+    }
+}
+
 pub(super) struct Asking {
     /// A one-use decision for this entire run, including retries.
     pub(super) approved: bool,
@@ -105,6 +123,7 @@ impl Core {
         held: Reservation,
         ended: impl FnOnce(&RunStatus) + Send + 'static,
     ) {
+        let record = super::PastRun::chain(&run).track(&self.ui);
         let core = self.clone();
         tokio::spawn(async move {
             let chain = run
@@ -133,6 +152,7 @@ impl Core {
                     RunStatus::Failed(why)
                 }
             };
+            record.finish((&status).into());
             core.ui.update(|s| {
                 if let Some(r) = s.command_runs.get_mut(&run.id) {
                     r.status = status.clone();

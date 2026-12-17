@@ -47,6 +47,18 @@ test "$CONFIG_PASSWORD" = 'secret$exact' && echo "Ready $INPUT_VERSION""#,
         assert_eq!(code, 200, "{ran}");
         assert!(ran["stdout"].as_str().unwrap().contains("Ready 2"), "{ran}");
         assert_eq!(ran["exit_code"], 0);
+        use project_transfer::{core::Outcome, model::groups::Row};
+        for (history, row) in [
+            (pair.host.state().history.clone(), Row::Here(cmd)),
+            (
+                pair.sandbox.state().history.clone(),
+                Row::There(pair.host_id, cmd),
+            ),
+        ] {
+            let run = history.recent(garden, row).next().unwrap();
+            assert_eq!(run.outcome, Outcome::Exited(0));
+            assert_eq!(run.parameters, [(key.into(), "2".into())]);
+        }
     }
     assert_eq!(
         api.run(json!({"command":id,"inputs":{"INPUT_VERSION":"2","CONFIG_PASSWORD":"override"}}))

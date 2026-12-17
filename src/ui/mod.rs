@@ -41,6 +41,7 @@ mod folders;
 mod held;
 pub mod help;
 mod help_keys;
+pub mod history;
 mod ignore_effect;
 mod ignore_sheet;
 mod ignoring;
@@ -297,6 +298,7 @@ impl App {
             Sheet::PullFiles(draft) => self.pull_files_sheet(ui, s, draft),
             Sheet::RunCommand(draft) => self.run_command_sheet(ui, s, draft),
             Sheet::PeerFolder(draft) => self.peer_folder_sheet(ui, s, draft),
+            Sheet::History(d) => self.history_sheet(ui, s, d),
             Sheet::RemoteCommands => self.remote_commands_sheet(ui, s),
             Sheet::RunRemote(draft) => self.run_remote_sheet(ui, s, draft),
             Sheet::Help(draft) => self.help_sheet(ui, s, draft),

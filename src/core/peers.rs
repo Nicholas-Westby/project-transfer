@@ -99,6 +99,7 @@ impl Core {
             s.discovered.retain(|d| d.via != Some(id));
             s.remote_commands.remove(&id);
             std::sync::Arc::make_mut(&mut s.notifications).retain(|n| n.from != id);
+            s.history.forget(id);
             s.remote_runs.retain(|(peer, _), _| *peer != id);
         });
         self.remote_calls.unpaired.notify_waiters();

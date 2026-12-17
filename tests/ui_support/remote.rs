@@ -137,3 +137,21 @@ pub fn pull_offered(s: &mut UiState) {
     let c = pull_offer(p.id, &p.name, "pull_files");
     s.remote_commands.insert(DESKTOP, vec![c]);
 }
+
+pub fn history(s: &mut UiState) {
+    use project_transfer::core::{Outcome, PastRun};
+    use project_transfer::model::groups::Row;
+    let p = s.projects[0].id;
+    for (n, source, version, code) in [
+        (0, "You", "v2.3.0", 1),
+        (1, "Requested by Desktop Swift Heron", "v2.3.1", 0),
+    ] {
+        let mut run = PastRun::new(p, Row::Here(HOOKS), source.into());
+        run.at_ms = 1_780_000_000_000 + n * 93000;
+        run.parameter("INPUT_VERSION", version);
+        run.parameter("INPUT_BRANCH", "main");
+        let id = run.id;
+        s.history.start(run);
+        s.history.finish(id, Outcome::Exited(code));
+    }
+}

@@ -136,7 +136,8 @@ impl Core {
             return self.builtin_reply(&ask, cmd, started, by).await;
         }
         let mut out = Collected::with_room(OUTPUT_ROOM);
-        let run = self.run_found(&ask, &mut cmd, &mut out);
+        let mut record = None;
+        let run = self.run_found(&ask, &mut cmd, &mut out, &mut record);
         // Leaving the call hangs up, which stops the command there.
         let ran = tokio::time::timeout_at(by, run).await;
         let (label, name) = (&cmd.command.label, &cmd.computer_name);
@@ -153,6 +154,14 @@ impl Core {
             }
             Err(_) => Ended::TimedOut,
         };
+        if let Some(record) = record {
+            record.finish(match &ended {
+                Ended::Exited(Some(code)) => super::Outcome::Exited(*code),
+                Ended::Exited(None) => super::Outcome::Stopped,
+                Ended::TimedOut => super::Outcome::TimedOut,
+                Ended::Lost(_) => super::Outcome::Failed,
+            });
+        }
         let ran = format!("A program on this computer ran `{label}` on {name}");
         match &ended {
             Ended::Exited(Some(code)) => self.ui.info(format!("{ran}: exit code {code}.")),
@@ -201,6 +210,7 @@ impl Core {
         ask: &RunBody,
         cmd: &mut Offered,
         out: &mut Collected,
+        record: &mut Option<super::history::Tracking>,
     ) -> Result<Ended, Reply> {
         let failed = |cmd: &Offered, e: anyhow::Error| {
             let (label, name) = (&cmd.command.label, &cmd.computer_name);
@@ -237,7 +247,13 @@ impl Core {
             },
             files: given.files,
         };
-        let ran = self.follow_program(conn, &call, |event| out.told(event));
+        let ran = self.follow_program(conn, &call, |event| {
+            if event == crate::net::RunEvent::Started && record.is_none() {
+                let source = format!("Control API · On {}", cmd.computer_name);
+                *record = Some(super::PastRun::remote(&call, source).track(&self.ui));
+            }
+            out.told(event);
+        });
         match ran.await {
             Ok(code) => Ok(Ended::Exited(code)),
             // It may have done part of its work. Its program gets what it

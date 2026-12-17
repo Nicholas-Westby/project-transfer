@@ -120,7 +120,7 @@ impl App {
         let (_, (edit, delete)) = rows::Ends::new(ui, ("command", c.id))
             .truncate()
             .spacing(links::gap(ui))
-            .show(
+            .command(
                 ui,
                 |ui| {
                     ui.label(RichText::new(&c.label).strong());
@@ -144,6 +144,14 @@ impl App {
                 |ui| {
                     ui.spacing_mut().item_spacing.x = links::gap(ui);
                     let of = |verb: &str| format!("{verb} {}", c.label);
+                    self.history_button(
+                        ui,
+                        s,
+                        p.id,
+                        crate::model::groups::Row::Here(c.id),
+                        &c.label,
+                        false,
+                    );
                     let edit = known
                         && said::named(widgets::quiet(ui, "Edit", None), &of("Edit")).clicked();
                     let delete = widgets::quiet(ui, "Delete", Some(pal.removed));

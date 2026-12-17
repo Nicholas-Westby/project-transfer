@@ -75,6 +75,7 @@ impl Core {
             }
         }
         self.ui.update(|s| {
+            s.history.follow_link(old, now);
             if let Some(c) = s.changes.checked.remove(&old) {
                 s.changes.checked.insert(now, c);
             }

@@ -155,6 +155,7 @@ CheckForUpdate
 CipherSuite
 ClassBuilder
 ClassType
+ClearHistory
 ClientCertVerified
 ClientCertVerifier
 ClientConfig
@@ -501,6 +502,7 @@ numberOfItems
 NumericValue
 NumExt
 objectAtIndex
+OffsetDateTime
 oidutS
 OlderCallers
 OlderVersion
@@ -557,6 +559,7 @@ PartError
 PartGone
 PartialEq
 PartialOrd
+PastRun
 PathBuf
 PathShape
 PaWrite
@@ -673,6 +676,7 @@ RootDir
 RunBody
 RunChain
 RunCommand
+RunConfiguration
 RunEvent
 RunEvents
 RunFiles
@@ -876,9 +880,11 @@ UpdateOptions
 UpdateState
 UpdateStep
 UseBasicParsing
+UsedGrant
 UserAttentionType
 UserDirs
 UserInitiatedAllowingIdleSystemSleep
+UtcOffset
 UTF8Encoding
 ValueFromRemainingArguments
 VecDeque

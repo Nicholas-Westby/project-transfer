@@ -128,6 +128,13 @@ impl Core {
             ..
         } = job;
         let finished = self.shared.run_events.started(project.id, &command);
+        let record = super::PastRun::here(
+            project.id,
+            command.id,
+            format!("Requested by {}", who.name),
+            &env,
+            files.as_ref(),
+        );
         let (cmd, label, project) = (command.id, command.label.clone(), project.name);
         let (tx, rx) = std::sync::mpsc::sync_channel(LINES_AHEAD);
         let running = commands::run(&command.line, &cwd, &command.environment(env.clone()), tx)
@@ -135,6 +142,7 @@ impl Core {
                 theirs: format!("`{label}` could not start on {me}: {e:#}"),
                 ours: format!("it asked to run `{label}`, which could not start: {e:#}"),
             })?;
+        let record = record.track(&self.ui);
         let stopped_here = CancellationToken::new();
         let asker = runs::Asker {
             id: who.id,
@@ -174,6 +182,7 @@ impl Core {
                 let _ = to_asker.blocking_send(out.clone());
             },
             move |ui, status| {
+                record.finish(status.into());
                 finished(status);
                 match status {
                     RunStatus::Exited(Some(code)) => ui.info(format!(

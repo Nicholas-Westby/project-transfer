@@ -55,11 +55,19 @@ impl Core {
             }
             self.check_status(conn, cmd, true).await.map_err(failed)
         };
+        let record = super::PastRun::status(cmd).track(&self.ui);
         let direction = match tokio::time::timeout_at(by, check).await {
             Ok(Ok(d)) => d,
-            Ok(Err(reply)) => return reply,
-            Err(_) => return never_started(cmd, Reached::Nothing, ask.timeout),
+            Ok(Err(reply)) => {
+                record.finish(super::Outcome::Failed);
+                return reply;
+            }
+            Err(_) => {
+                record.finish(super::Outcome::TimedOut);
+                return never_started(cmd, Reached::Nothing, ask.timeout);
+            }
         };
+        record.finish(super::Outcome::Completed);
         if let Some(off) = self.transfers_off().await {
             return off;
         }

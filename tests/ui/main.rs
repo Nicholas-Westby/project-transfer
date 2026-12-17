@@ -34,6 +34,7 @@ mod frame_cost;
 mod frame_time;
 mod held_keys;
 mod help;
+mod history;
 mod ignore;
 mod inputs;
 mod layout;

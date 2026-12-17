@@ -84,7 +84,11 @@ impl Core {
                 why: &why,
                 tell: &tx,
             };
+            let record = super::PastRun::transfer(&job, &core.ui);
             let went = core.unattended(&job, conn, req, &theirs, run).await;
+            if let Some(record) = record {
+                record.finish((&went).into());
+            }
             // Said here, so it is said when the program has left too.
             match told(&job, &went, timeout) {
                 (true, text) => core.ui.warn(text),

@@ -44,6 +44,7 @@ pub enum Sheet {
     PeerFolder(peer_folder::PeerFolderDraft),
     /// Everything the selected computer runs for this one.
     RemoteCommands,
+    History(super::history::Draft),
     RunRemote(remote_sheet::Draft),
     Help(help::Draft),
 }

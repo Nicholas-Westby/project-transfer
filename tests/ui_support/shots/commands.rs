@@ -84,6 +84,30 @@ pub fn all(dir: &Path) {
             h.run_ok();
         }
     });
+    let history = FakeBackend::seeded();
+    history.update(crate::ui_support::remote::history);
+    shot(dir, "16-history", history.clone(), |h| {
+        h.get_by_label("History of Install git hooks")
+            .click_accesskit();
+        h.run_ok();
+        h.get_by_label_contains("Show inputs for run 2")
+            .click_accesskit();
+    });
+    shot(dir, "16-history-clear", history, |h| {
+        h.get_by_label("History of Install git hooks")
+            .click_accesskit();
+        h.run_ok();
+        h.get_by_label("Clear history").click_accesskit();
+    });
+    let narrow = FakeBackend::seeded();
+    narrow.update(crate::ui_support::remote::history);
+    super::shot_at(dir, "16-history-narrow", narrow, [450., 300.], |h| {
+        h.get_by_label("History of Install git hooks")
+            .click_accesskit();
+        h.run_ok();
+        h.get_by_label_contains("Show inputs for run 2")
+            .click_accesskit();
+    });
     let approval = FakeBackend::seeded();
     approval.update(|s| {
         let p = &s.projects[0];

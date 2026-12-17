@@ -13,18 +13,29 @@ pub(super) fn permitted(
     peer: crate::model::InstanceId,
     kind: &str,
 ) -> bool {
-    let Some(p) = projects.iter().find(|p| p.id == id) else {
-        return false;
-    };
-    p.commands.iter().any(|c| {
-        remote_commands::builtin(c) == Some(kind)
-            && remote_commands::allowed(p, c, peer)
-            && (!remote_commands::gated(c)
-                || state
-                    .approved
-                    .as_ref()
-                    .is_some_and(|a| a.peer == peer && a.unchanged(p, c)))
-    })
+    grant(projects, state, id, peer, kind).is_some()
+}
+
+pub(super) fn grant(
+    projects: &[crate::model::Project],
+    state: &SessionState,
+    id: crate::model::ProjectId,
+    peer: crate::model::InstanceId,
+    kind: &str,
+) -> Option<crate::model::CommandId> {
+    let p = projects.iter().find(|p| p.id == id)?;
+    p.commands
+        .iter()
+        .find(|c| {
+            remote_commands::builtin(c) == Some(kind)
+                && remote_commands::allowed(p, c, peer)
+                && (!remote_commands::gated(c)
+                    || state
+                        .approved
+                        .as_ref()
+                        .is_some_and(|a| a.peer == peer && a.unchanged(p, c)))
+        })
+        .map(|c| c.id)
 }
 
 pub(super) async fn covers(

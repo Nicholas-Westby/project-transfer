@@ -64,7 +64,7 @@ impl App {
         let (start, stop) = rows::Ends::new(ui, ("remote command", peer.peer.id, c.project, c.id))
             .truncate()
             .spacing(links::gap(ui))
-            .show(
+            .command(
                 ui,
                 |ui| {
                     let button = Button::new(format!("▶ {}", c.label));
@@ -127,6 +127,15 @@ impl App {
                     r.clicked()
                 },
                 |ui| {
+                    ui.spacing_mut().item_spacing.x = links::gap(ui);
+                    self.history_button(
+                        ui,
+                        s,
+                        c.project,
+                        crate::model::groups::Row::There(key.0, key.1),
+                        &format!("{} on {name}", c.label),
+                        in_list,
+                    );
                     let stop = format!("Stop {}", c.label);
                     running
                         && said::named(widgets::quiet(ui, "Stop", Some(pal.removed)), &stop)

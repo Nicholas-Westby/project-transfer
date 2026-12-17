@@ -7,6 +7,33 @@ use crate::transfer::projects::now_ms;
 use std::path::Path;
 
 impl Core {
+    pub(super) async fn run_configuration(
+        &self,
+        p: ProjectId,
+        command: CommandId,
+        op: Operation,
+        path: &Path,
+        settings: bool,
+    ) -> anyhow::Result<()> {
+        let mut run =
+            super::PastRun::new(p, crate::model::groups::Row::Here(command), "You".into());
+        if let Some(name) = path.file_name() {
+            run.parameter("File", &name.to_string_lossy());
+        }
+        run.parameter("Include settings", if settings { "Yes" } else { "No" });
+        let record = run.track(&self.ui);
+        let result = match op {
+            Operation::Backup => self.backup(path, settings).await,
+            Operation::Restore => self.restore(path, settings),
+        };
+        record.finish(if result.is_ok() {
+            super::Outcome::Completed
+        } else {
+            super::Outcome::Failed
+        });
+        result
+    }
+
     pub(super) async fn backup(&self, path: &Path, settings: bool) -> anyhow::Result<()> {
         let prefs = self.shared.settings.read().await.clone();
         let peers = self.shared.peers.read().await.clone();

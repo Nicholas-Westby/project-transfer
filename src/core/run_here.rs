@@ -199,10 +199,14 @@ impl Core {
             s.command_runs.insert(cmd, CommandRun::started(None));
         });
         let (tx, rx) = std::sync::mpsc::channel();
+        let record =
+            super::PastRun::here(id, cmd, "You".into(), &env, files.as_ref().map(|f| &f.0))
+                .track(&self.ui);
         let env = command.environment(env);
         let running = match commands::run_with_input(&command.line, &cwd, &env, tx, true) {
             Ok(r) => r,
             Err(e) => {
+                record.finish(super::Outcome::Failed);
                 let why = format!("Could not run `{}`: {e:#}", command.label);
                 self.ui.update(|s| {
                     if let Some(r) = s.command_runs.get_mut(&cmd) {
@@ -251,6 +255,7 @@ impl Core {
             rx,
             |_| {},
             move |ui, status| {
+                record.finish(status.into());
                 finished(status);
                 match status {
                     RunStatus::Exited(Some(code)) => {

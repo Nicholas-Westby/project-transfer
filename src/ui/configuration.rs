@@ -14,6 +14,7 @@ pub struct Draft {
     settings: bool,
     confirmed: bool,
     from_settings: Option<Box<super::settings::Draft>>,
+    command: Option<(ProjectId, CommandId)>,
 }
 
 impl Draft {
@@ -24,6 +25,7 @@ impl Draft {
             settings: true,
             confirmed: false,
             from_settings: None,
+            command: None,
         }
     }
 }
@@ -73,6 +75,7 @@ impl App {
 
     pub(super) fn configuration_row(
         &mut self,
+        s: &crate::core::UiState,
         ui: &mut Ui,
         p: &Project,
         c: &Command,
@@ -82,7 +85,7 @@ impl App {
         let (run, (edit, delete)) = rows::Ends::new(ui, ("command", c.id))
             .truncate()
             .spacing(links::gap(ui))
-            .show(
+            .command(
                 ui,
                 |ui| {
                     let run = said::named(
@@ -96,6 +99,14 @@ impl App {
                 },
                 |ui| {
                     ui.spacing_mut().item_spacing.x = links::gap(ui);
+                    self.history_button(
+                        ui,
+                        s,
+                        p.id,
+                        crate::model::groups::Row::Here(c.id),
+                        op.label(),
+                        false,
+                    );
                     let edit = said::named(
                         widgets::quiet(ui, "Edit", None),
                         &format!("Edit {}", op.label()),
@@ -118,7 +129,10 @@ impl App {
             },
         );
         if run {
-            self.view.sheet = Sheet::Configuration(Draft::new(op));
+            self.view.sheet = Sheet::Configuration(Draft {
+                command: Some((p.id, c.id)),
+                ..Draft::new(op)
+            });
         }
         if edit {
             self.view.sheet = Sheet::EditConfiguration(Edit {
@@ -248,7 +262,9 @@ impl App {
             }
             (_, Some(true)) => {
                 let path = PathBuf::from(&d.file);
-                self.act(if restore {
+                self.act(if let Some((p, c)) = d.command {
+                    Action::RunConfiguration(p, c, d.op, path, d.settings)
+                } else if restore {
                     Action::Restore(path, d.settings)
                 } else {
                     Action::Backup(path, d.settings)
