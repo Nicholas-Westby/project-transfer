@@ -51,11 +51,19 @@ impl App {
             ui,
             "All saved projects, commands, groups and global settings on this computer.",
         );
-        if !saved {
-            widgets::small_muted(
-                ui,
-                "Save or cancel your changes to Settings before backing up or restoring.",
-            );
+        if saved {
+            // The note comes and goes with each change to Settings. It takes
+            // one ID either way, as a scope does: without that, all that
+            // follows it would go by other IDs after each change, and the
+            // keyboard would lose its place in the field being typed in.
+            ui.skip_ahead_auto_ids(1);
+        } else {
+            ui.scope(|ui| {
+                widgets::small_muted(
+                    ui,
+                    "Save or cancel your changes to Settings before backing up or restoring.",
+                );
+            });
         }
         ui.horizontal(|ui| {
             for op in [Operation::Backup, Operation::Restore] {

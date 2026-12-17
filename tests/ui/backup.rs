@@ -1,6 +1,7 @@
 use super::chains::{click, enter};
+use crate::ui_support::a11y::focused_name;
 use crate::ui_support::{FakeBackend, ui_harness};
-use egui::accesskit::Role;
+use egui::accesskit::{Role, Toggled};
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::backup::Operation::{Backup, Restore};
 use project_transfer::core::Action;
@@ -82,4 +83,60 @@ fn either_command_can_be_added_described_and_run_without_a_script() {
         click(&mut h, &format!("Run {}", op.label()));
         h.get_by_role_and_label(Role::TextInput, "Backup file");
     }
+}
+
+/// What Settings says about backups while it has changes.
+const UNSAVED: &str = "Save or cancel your changes to Settings before backing up or restoring.";
+
+#[test]
+fn the_note_about_unsaved_settings_takes_the_keyboard_from_nothing_under_it() {
+    let fake = FakeBackend::seeded();
+    let mut h = ui_harness(fake.clone());
+    click(&mut h, "Settings");
+    let field = "Timeout in minutes";
+    h.get_by_role_and_label(Role::TextInput, field).focus();
+    h.run_ok();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.run_ok();
+    // A key a frame, as a person types: the first one brings the note, and
+    // the second one must still find the field.
+    for key in ["2", "5"] {
+        h.input_mut().events.push(egui::Event::Text(key.into()));
+        h.run_ok();
+        assert_eq!(focused_name(&h), field, "after {key}");
+    }
+    h.get_by_label(UNSAVED);
+    let typed = h.get_by_role_and_label(Role::TextInput, field);
+    assert_eq!(typed.accesskit_node().value().as_deref(), Some("25"));
+    // Back to what is saved, the note goes, and the field stays as well.
+    h.key_press(egui::Key::Backspace);
+    h.run_ok();
+    h.key_press(egui::Key::Backspace);
+    h.run_ok();
+    for key in ["1", "0"] {
+        h.input_mut().events.push(egui::Event::Text(key.into()));
+        h.run_ok();
+    }
+    assert!(h.query_by_label(UNSAVED).is_none());
+    assert_eq!(focused_name(&h), field);
+
+    let take = "Let paired computers propose commands";
+    let ticked = |h: &egui_kittest::Harness<'static, project_transfer::ui::App>| {
+        let node = h.get_by_role_and_label(Role::CheckBox, take);
+        node.accesskit_node().toggled()
+    };
+    let was = ticked(&h);
+    h.get_by_role_and_label(Role::CheckBox, take).focus();
+    h.run_ok();
+    h.key_press(egui::Key::Space);
+    h.run_ok();
+    assert_ne!(ticked(&h), was);
+    assert!(matches!(was, Some(Toggled::True | Toggled::False)));
+    h.get_by_label(UNSAVED);
+    assert_eq!(focused_name(&h), take);
+    h.key_press(egui::Key::Space);
+    h.run_ok();
+    assert_eq!(ticked(&h), was);
+    assert_eq!(focused_name(&h), take);
+    assert!(fake.actions().is_empty());
 }
