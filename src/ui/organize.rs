@@ -67,6 +67,30 @@ impl<'a> List<'a> {
         order
     }
 
+    pub(super) fn keys(&self) -> impl Iterator<Item = Row> + '_ {
+        self.keys.iter().copied()
+    }
+
+    pub(super) fn filter(&mut self, ui: &mut Ui, order: &CommandOrder, query: &str) {
+        if query.is_empty() {
+            return;
+        }
+        let groups: HashMap<_, _> = order
+            .groups
+            .iter()
+            .flat_map(|g| g.rows.iter().map(|row| (*row, g.name.as_str())))
+            .collect();
+        self.items.retain(|row, item| {
+            let group = groups.get(row).copied().unwrap_or("Ungrouped");
+            let description = match item {
+                Item::Here(c) => &c.description,
+                Item::There(_, c) => &c.description,
+            };
+            super::command_search::matches(query, &[&item.name(), description, group])
+        });
+        super::command_search::count(ui, self.items.len(), self.keys.len());
+    }
+
     pub(super) fn visible(&self, rows: &[Row], alphabetical: bool) -> Vec<Item<'a>> {
         let mut visible: Vec<_> = rows
             .iter()

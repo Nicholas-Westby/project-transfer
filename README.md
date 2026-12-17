@@ -62,6 +62,11 @@ in the preview. The initiating computer's rules apply to both sides.
   commands up or down, or sort by name inside each group. Each project
   keeps its own layout on this computer, including commands offered by
   other computers.
+- **Search commands** (Ctrl+F or ⌘F) filters by name, description, group
+  and computer. In a computer's remote command list you can search by
+  project too. Clear the search to see all commands again. **Collapse all**
+  hides output even on filtered rows. You can still stop a running command,
+  and the next run opens its own output.
 - **History** beside a command lists this session's runs, newest first.
   Check who requested a run, when it started, how long it took and how it
   ended. Each chain step has its own entry, including retries. **Show inputs**

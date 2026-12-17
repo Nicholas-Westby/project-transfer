@@ -56,6 +56,13 @@ pub(super) fn help(ui: &mut Ui) {
          often as you need. An older copy of the app on the other computer still stops \
          after 2 minutes.",
     );
+    paragraph(
+        ui,
+        &format!(
+            "Press {} and F to search the project's commands or the open list of remote commands. Escape clears the search while you type. Collapse all hides the output for this list without stopping any runs.",
+            command()
+        ),
+    );
     widgets::section(ui, "Text size");
     paragraph(
         ui,

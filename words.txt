@@ -447,7 +447,9 @@
 16-edit-backup
 16-history
 16-history-clear
+16-history-filter
 16-history-narrow
+16-history-search-narrow
 16-inch
 16-organize
 16-organized
@@ -1459,6 +1461,7 @@ built-in
 built-ins
 builtin
 builtins
+bulk
 bullets
 bump
 bump-version
@@ -2842,6 +2845,8 @@ filling
 fills
 film
 filter
+filtered
+filters
 fin
 final
 finalize
@@ -2909,6 +2914,7 @@ folded
 folder
 folder's
 folders
+folding
 folds
 follow
 followed
@@ -3491,6 +3497,7 @@ input
 input's
 inputs
 inputx
+ins
 insensitive
 insert
 inset
@@ -5009,7 +5016,6 @@ punches
 punctuation
 pure
 purpose
-push
 push's
 push-location
 push-only
@@ -6664,6 +6670,7 @@ unlinks
 unloaded
 unlock
 unmarked
+unmatched
 unmeant
 unmodified
 unmultiplied

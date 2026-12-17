@@ -86,7 +86,12 @@ impl App {
         }
         self.transfer_bar(ui, s, p);
         ui.add_space(20.0);
-        self.commands_section(ui, s, p);
+        // A wide path or transfer above can stretch the scrolling area.
+        // Keep search and the row actions inside the visible panel.
+        ui.scope(|ui| {
+            ui.set_max_width(ui.clip_rect().width().min(ui.available_width()));
+            self.commands_section(ui, s, p);
+        });
         ui.add_space(16.0);
         last_transfer(ui, s, p);
     }

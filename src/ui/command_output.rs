@@ -23,9 +23,15 @@ pub(super) fn output_panel(
     on: Option<&str>,
 ) {
     if view.hidden_output.contains(&run.id) {
-        if toggle(ui, label, false) {
-            view.hidden_output.remove(&run.id);
-        }
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = links::gap(ui);
+            if toggle(ui, label, false) {
+                view.hidden_output.remove(&run.id);
+            }
+            if run.status == RunStatus::Running {
+                widgets::small_muted(ui, status(run, on));
+            }
+        });
         return;
     }
     let pal = Palette::of(ui.ctx());

@@ -113,8 +113,31 @@ impl App {
                          They can only be changed on {name}.{built_in}{pushes}"
                     ),
                 );
+                ui.add_space(6.);
+                ui.horizontal_wrapped(|ui| {
+                    self.view
+                        .remote_search
+                        .field(ui, peer.peer.id, "Search remote commands");
+                    let rows = list
+                        .iter()
+                        .map(|c| crate::model::groups::Row::There(peer.peer.id, c.id));
+                    super::command_search::collapse(ui, s, rows, &mut self.view.hidden_output);
+                });
+                let query = self.view.remote_search.query();
+                let filtered: Vec<_> = list
+                    .iter()
+                    .filter(|c| {
+                        super::command_search::matches(
+                            &query,
+                            &[&c.label, &c.description, &c.project_name],
+                        )
+                    })
+                    .collect();
+                if !query.is_empty() {
+                    super::command_search::count(ui, filtered.len(), list.len());
+                }
                 let mut project = None;
-                for c in list {
+                for c in filtered {
                     if project != Some(c.project) {
                         project = Some(c.project);
                         ui.add_space(10.0);

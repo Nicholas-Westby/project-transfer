@@ -22,6 +22,7 @@ mod changes_words;
 pub mod command_editor;
 mod command_fields;
 mod command_output;
+mod command_search;
 mod commands_view;
 mod computers;
 pub mod configuration;

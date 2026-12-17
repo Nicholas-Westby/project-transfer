@@ -43,7 +43,7 @@ fn readme_screenshot() {
         crate::ui_support::remote::offered(s, "./scripts/token.sh");
         crate::ui_support::remote::history(s);
     });
-    // Leave room for the history and a complete output panel.
+    // Leave room for the search field, history and a complete output panel.
     let mut h = build(fake, Box::new(NoPicker), [SIZE[0], 1100.], 1.0, true);
     h.run_ok();
     let img = h.render().expect("render the window");

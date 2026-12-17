@@ -17,38 +17,61 @@ use egui::{Label, RichText, Ui};
 
 impl App {
     pub(super) fn commands_section(&mut self, ui: &mut Ui, s: &UiState, p: &Project) {
-        let list = organize::List::new(s, p);
+        let mut list = organize::List::new(s, p);
         let order = list.order(s, p);
+        let has_rows = list.keys().next().is_some();
+        let wide = ui.available_width() >= 680.;
         let buttons = |ui: &mut Ui| {
-            if widgets::quiet(ui, "Organize", None).clicked() {
-                self.view.sheet = Sheet::Organize(organize::Draft {
-                    project: p.id,
-                    order: order.clone(),
-                    new_name: String::new(),
-                });
-            }
-            ui.add_space(6.0);
-            if ui.button("Add command").clicked() {
-                self.view.sheet = Sheet::AddCommand(add_command::Draft::new(p.id));
-            }
+            let organize = widgets::quiet(ui, "Organize", None).clicked();
+            ui.add_space(6.);
+            (organize, ui.button("Add command").clicked())
         };
-        if ui.available_width() < 340.0 {
+        let mut search = |ui: &mut Ui| {
+            self.view.command_search.field(ui, p.id, "Search commands");
+            super::command_search::collapse(ui, s, list.keys(), &mut self.view.hidden_output);
+        };
+        let (organize, add) = if ui.available_width() < 340.0 {
             widgets::section(ui, "Commands");
-            ui.horizontal_wrapped(buttons);
+            if ui.available_width() < 212. {
+                (
+                    widgets::quiet(ui, "Organize", None).clicked(),
+                    ui.button("Add command").clicked(),
+                )
+            } else {
+                ui.horizontal_wrapped(buttons).inner
+            }
         } else {
             ui.horizontal(|ui| {
                 widgets::section(ui, "Commands");
-                rows::at_end(ui, "add command", 0.0, buttons);
+                if wide && has_rows {
+                    ui.add_space(6.);
+                    search(ui);
+                }
+                rows::at_end(ui, "add command", 0.0, buttons)
+            })
+            .inner
+        };
+        if organize {
+            self.view.sheet = Sheet::Organize(organize::Draft {
+                project: p.id,
+                order: order.clone(),
+                new_name: String::new(),
             });
         }
-        if order.groups.is_empty() && list.visible(&order.loose, false).is_empty() {
+        if add {
+            self.view.sheet = Sheet::AddCommand(add_command::Draft::new(p.id));
+        }
+        if !has_rows {
             widgets::muted(
                 ui,
-                "Save a command you run often, such as installing packages. It runs in the \
-                 primary folder.",
+                "Save a command you run often, such as installing packages. It runs in the primary folder.",
             );
             return;
         }
+        if !wide {
+            ui.horizontal_wrapped(search);
+        }
+        list.filter(ui, &order, &self.view.command_search.query());
         ui.add_space(4.0);
         let mut draw = |ui: &mut Ui, items: Vec<organize::Item<'_>>| {
             for item in items {

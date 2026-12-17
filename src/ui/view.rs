@@ -63,6 +63,8 @@ pub struct View {
     pub send_everything: bool,
     pub activity_open: bool,
     pub address: String,
+    pub(super) command_search: super::command_search::Search,
+    pub(super) remote_search: super::command_search::Search,
     pub(super) hidden_output: HashSet<uuid::Uuid>,
     pub(super) replies: std::collections::HashMap<uuid::Uuid, super::replies::Draft>,
     pub(super) reveal_output: Option<super::output_reveal::Reveal>,
