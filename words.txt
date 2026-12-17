@@ -58,8 +58,10 @@
 0f32
 0o000
 0o077
+0o100
 0o111
 0o444
+0o500
 0o555
 0o600
 0o644
@@ -430,6 +432,8 @@
 13d-project-ignores
 13e-ignore-condition
 13f-advanced
+13g-recovery
+13h-clear-recovery
 13i-explain
 14-new-project
 14-point
@@ -1013,6 +1017,7 @@ already
 alsa
 also
 alt
+alternate
 alternation
 alternative
 alters
@@ -1453,6 +1458,7 @@ brown
 browse
 browser
 browsers
+browsing
 brush
 bsd
 bt
@@ -1558,6 +1564,7 @@ capped
 caps
 caption
 capture
+captured
 captures
 capturing
 card
@@ -1921,6 +1928,7 @@ container
 container's
 containerenv
 containers
+containing
 contains
 content
 content's
@@ -1929,6 +1937,7 @@ content-type
 contents
 context
 context's
+contiguous
 continue
 continued
 continues
@@ -2613,6 +2622,7 @@ everyday
 everyone
 everything
 everywhere
+evict
 evicted
 evictee
 evidence
@@ -3194,6 +3204,7 @@ größe
 größer
 gtk
 gtk's
+guaranteed
 guard
 guards
 guess
@@ -3956,6 +3967,7 @@ lower
 lowercase
 lowercased
 lowercases
+lowering
 lowers
 lowest
 lpt
@@ -4245,6 +4257,7 @@ names
 namespace
 naming
 nan
+nanos
 nap
 napping
 narrow
@@ -4706,6 +4719,7 @@ peak
 pear
 peas
 peek
+peekable
 peeps
 peer
 peer's
@@ -4727,6 +4741,7 @@ perhaps
 period
 periods
 periwinkle
+permanently
 permission
 permissions
 permit
@@ -4795,6 +4810,7 @@ place
 placed
 placeholder
 placeholders
+placement
 places
 placing
 plain
@@ -4922,6 +4938,7 @@ pressing
 pretend
 pretty
 prev
+prevented
 prevents
 preview
 preview's
@@ -5024,6 +5041,7 @@ provider
 provisional
 prune
 pruned
+pruning
 ps
 ps1
 pt
@@ -5038,6 +5056,7 @@ pt-update-0123456789zz
 pt-update-ba9876543210
 ptr
 pts
+ptv
 pu
 pub
 public
@@ -5206,11 +5225,13 @@ recover
 recovered
 recovers
 recovery
+recovery-notes
 rect
 rectangle
 rectangles
 rects
 recursive
+recursively
 recv
 recycled
 red
@@ -5241,6 +5262,7 @@ refuse
 refused
 refuses
 refusing
+regard
 regex
 regex-automata
 regex-syntax
@@ -5341,6 +5363,7 @@ repository
 repository's
 repositorys
 repr
+represented
 req
 request
 request's
@@ -5481,6 +5504,7 @@ ringed
 rings
 rise
 rising
+risk
 risky
 rivet
 rivets
@@ -5690,6 +5714,7 @@ selector
 selectors
 selects
 self
+self-contained
 sell
 selves
 semantics
@@ -6128,6 +6153,7 @@ stopping
 stops
 storage
 store
+store's
 stored
 stores
 storing
@@ -6331,6 +6357,7 @@ tells
 temp
 temp-file-then-rename
 tempfile
+tempfile's
 temporary
 temps
 ten
@@ -6479,6 +6506,7 @@ tmp
 tmpdir
 to
 today
+today's
 todo
 together
 toggle
@@ -6654,6 +6682,7 @@ ulong
 umask
 unable
 unacceptable
+unaccounted
 unadvertised
 unambiguous
 uname
@@ -6854,6 +6883,7 @@ val
 valid
 validate
 validated
+validates
 validation
 valign
 value
@@ -7194,6 +7224,7 @@ zeros
 zesty
 zigzag
 zines
+zinnias
 zip
 zombie
 zone

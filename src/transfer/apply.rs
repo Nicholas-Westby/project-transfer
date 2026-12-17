@@ -7,6 +7,7 @@ use super::paths::{invalid, safe_join};
 use super::written::Written;
 use crate::ignore_rules::TEMP_SUFFIX;
 use crate::manifest::is_exec;
+use crate::recovery::Capture;
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -75,6 +76,7 @@ pub struct Applier {
     /// Files and folders this transfer wrote or made, which no removal of
     /// another spelling of their names may delete.
     written: Written,
+    recovery: Option<std::sync::Arc<Capture>>,
 }
 
 /// A file being received. Dropping it without `finish` deletes the temp file,
@@ -84,6 +86,7 @@ pub struct PendingFile {
     tmp: PathBuf,
     dest: PathBuf,
     written: Written,
+    recovery: Option<std::sync::Arc<Capture>>,
 }
 
 impl Applier {
@@ -91,7 +94,21 @@ impl Applier {
         Applier {
             root,
             written: Written::default(),
+            recovery: None,
         }
+    }
+
+    pub(crate) fn receiving(
+        root: PathBuf,
+        store: &crate::store::Store,
+        project: &crate::model::Project,
+    ) -> io::Result<Self> {
+        store.recovery.check_root(&root)?;
+        let recovery = Some(std::sync::Arc::new(store.recovery.capture(&root, project)));
+        Ok(Self {
+            recovery,
+            ..Self::new(root)
+        })
     }
 
     pub fn root(&self) -> &Path {
@@ -113,6 +130,7 @@ impl Applier {
             tmp,
             dest,
             written: self.written.clone(),
+            recovery: self.recovery.clone(),
         })
     }
 
@@ -133,6 +151,9 @@ impl Applier {
             // A file or link of that name moves aside and goes once the
             // folder is there, so one that can't be made costs nothing.
             Ok(_) => {
+                if let Some(r) = &self.recovery {
+                    r.before(&path, false)?;
+                }
                 let aside = temp_beside(&path);
                 std::fs::rename(&path, &aside)?;
                 Some(aside)
@@ -166,6 +187,11 @@ impl Applier {
             // new one exists: a link that can't be made costs nothing.
             let tmp = temp_beside(&path);
             std::os::unix::fs::symlink(target, &tmp)?;
+            if let Some(r) = &self.recovery {
+                r.before(&path, false).inspect_err(|_| {
+                    let _ = std::fs::remove_file(&tmp);
+                })?;
+            }
             let placed = match std::fs::symlink_metadata(&path) {
                 // With the folder gone, a failure leaves neither it nor
                 // the link.
@@ -212,6 +238,9 @@ impl Applier {
             );
             return Ok(());
         }
+        if let Some(r) = &self.recovery {
+            r.before(&path, true)?;
+        }
         clear(&path)
     }
 }
@@ -239,6 +268,9 @@ impl PendingFile {
         drop(file);
         // Set after closing so no later write can move it.
         mtime::set(&self.tmp, mtime_ms)?;
+        if let Some(r) = &self.recovery {
+            r.before(&self.dest, false)?;
+        }
         let was_dir = std::fs::symlink_metadata(&self.dest).is_ok_and(|m| m.is_dir());
         if was_dir {
             std::fs::remove_dir_all(&self.dest).map_err(mark)?;
@@ -253,7 +285,7 @@ impl PendingFile {
 }
 
 #[cfg(unix)]
-fn set_exec(file: &File, exec: bool) -> io::Result<()> {
+pub(crate) fn set_exec(file: &File, exec: bool) -> io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     let mut perms = file.metadata()?.permissions();
     let mode = perms.mode();
@@ -268,7 +300,7 @@ fn set_exec(file: &File, exec: bool) -> io::Result<()> {
 }
 
 #[cfg(not(unix))]
-fn set_exec(_file: &File, _exec: bool) -> io::Result<()> {
+pub(crate) fn set_exec(_file: &File, _exec: bool) -> io::Result<()> {
     Ok(())
 }
 

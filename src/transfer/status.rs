@@ -48,6 +48,9 @@ pub(crate) async fn summarize(
                 .flatten()
                 .filter(|b| b.peer == peer && b.at_ms == t.at_ms)
         });
+        for root in p.folders.iter().filter_map(|f| f.local_path.as_ref()) {
+            store.recovery.check_root(root)?;
+        }
         let matcher = Matcher::new(&spec)?;
         let mut summary = scan(&p, os, &matcher, baseline.as_ref(), &cancel)?;
         summary.last = last.map(|t| t.at_ms);

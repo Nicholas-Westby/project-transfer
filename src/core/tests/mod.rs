@@ -25,6 +25,7 @@ mod projects;
 mod proposals;
 mod pull_files;
 mod reach;
+mod recovery;
 mod remote;
 mod run_files;
 mod shared;

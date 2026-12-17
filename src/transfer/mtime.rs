@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 /// The other computer names it, so one this computer's clock can't hold,
 /// as Windows can't a time before 1601, is an error like any other change
 /// that can't be made, and never a panic.
-fn at(ms: i64) -> io::Result<SystemTime> {
+pub(crate) fn at(ms: i64) -> io::Result<SystemTime> {
     let span = Duration::from_millis(ms.unsigned_abs());
     let at = match ms < 0 {
         true => UNIX_EPOCH.checked_sub(span),

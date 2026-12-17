@@ -166,6 +166,7 @@ fn spec_from_settings_applies_removals_and_extras() {
         projects_folder: "/p".into(),
         conditional_ignores: Vec::new(),
         project_ignores: Default::default(),
+        recovery: Default::default(),
         extra_ignores: vec!["*.log".into()],
         always_include: vec!["keep/".into()],
         removed_default_ignores: vec!["bin/".into()],

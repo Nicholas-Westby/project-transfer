@@ -58,6 +58,7 @@ mod proposed_send;
 mod proposed_take;
 mod pull_files;
 mod reach;
+mod recovery;
 mod remote_allow;
 mod remote_calls;
 mod remote_chain;

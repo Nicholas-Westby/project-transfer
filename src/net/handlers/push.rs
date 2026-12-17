@@ -206,7 +206,10 @@ async fn begin(
     if let Err(e) = std::fs::create_dir_all(&root) {
         return refused(format!("Could not create {}: {e}", root.display()));
     }
-    let applier = Applier::new(root.clone());
+    let applier = match Applier::receiving(root.clone(), &ctx.shared.store, &project) {
+        Ok(a) => a,
+        Err(e) => return refused(e.to_string()),
+    };
     // The preview's scan found them, so nothing walks the folder again.
     let found = state.leftovers.remove(&(project.id, folder));
     let cleared = {

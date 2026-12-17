@@ -297,6 +297,9 @@ async fn manifest(
             }
         }
     };
+    if let Err(e) = ctx.shared.store.recovery.check_root(&root) {
+        return refused(e.to_string());
+    }
     let matcher = match Matcher::new(&listing.ignore) {
         Ok(m) => m,
         Err(e) => return refused(format!("The ignore list is not valid: {e:#}")),

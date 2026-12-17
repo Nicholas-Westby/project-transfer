@@ -100,6 +100,7 @@ pub(super) async fn prepare_with(
     };
     let local = projects.iter().find(|p| p.id == req.project).cloned();
     let mut ctx = Ctx {
+        history: &shared.store.recovery,
         conn,
         spec,
         matcher,

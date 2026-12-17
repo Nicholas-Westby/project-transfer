@@ -184,7 +184,7 @@ fn entry(ui: &mut Ui, run: &PastRun, n: usize, reveal: &mut Option<Uuid>) {
     }
 }
 
-fn date_time(ms: i64) -> String {
+pub(super) fn date_time(ms: i64) -> String {
     let Ok(t) = OffsetDateTime::from_unix_timestamp(ms.div_euclid(1000)) else {
         return "Unknown time".into();
     };

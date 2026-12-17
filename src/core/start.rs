@@ -41,6 +41,7 @@ impl AppCore {
             .enable_all()
             .build()
             .context("could not start the background workers")?;
+        store.recovery.start(&runtime, settings.recovery);
         let (listeners, moved) = {
             let _rt = runtime.enter();
             listen::listen(opts.bind_ip, settings.port, opts.preferred_port)?

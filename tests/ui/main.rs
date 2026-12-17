@@ -69,6 +69,7 @@ mod proposals_text;
 mod pull_files;
 mod pull_offer;
 mod readme_shot;
+mod recovery;
 mod remote;
 mod remote_caution;
 mod remote_only;

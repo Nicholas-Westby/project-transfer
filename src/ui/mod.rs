@@ -84,6 +84,7 @@ mod projects_list;
 pub mod proposal;
 pub mod pull_files;
 mod pull_offer;
+mod recovery;
 mod remote_box;
 pub mod remote_projects;
 mod remote_rows;

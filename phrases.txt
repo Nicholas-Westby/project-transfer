@@ -156,6 +156,7 @@ CipherSuite
 ClassBuilder
 ClassType
 ClearHistory
+ClearRecovery
 ClientCertVerified
 ClientCertVerifier
 ClientConfig
@@ -641,6 +642,7 @@ RawInput
 ReadFile
 ReadLine
 ReadSomethingNew
+RecoverFile
 RectShape
 RefCell
 RefCnt
@@ -755,6 +757,7 @@ SetProjectIgnores
 SetProjectOrder
 SetProjectsFolder
 SetProjectSort
+SetRecovery
 SetRemoteTimeout
 SetSounds
 setTag
@@ -772,6 +775,7 @@ SharedCommandId
 SharedEdit
 SheetResponse
 ShownChain
+ShowRecovery
 SignatureAlgorithm
 SignatureScheme
 SignedHandshakeWithUnadvertisedSigScheme

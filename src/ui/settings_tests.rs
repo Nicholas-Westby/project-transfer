@@ -8,6 +8,7 @@ fn me() -> InstanceSettings {
         projects_folder: "/dev".into(),
         conditional_ignores: Vec::new(),
         project_ignores: Default::default(),
+        recovery: Default::default(),
         extra_ignores: vec![],
         always_include: vec![],
         removed_default_ignores: vec![],

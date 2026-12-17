@@ -105,6 +105,8 @@ pub struct InstanceSettings {
     pub projects_folder: PathBuf,
     #[serde(default)]
     pub extra_ignores: Vec<String>,
+    #[serde(default)]
+    pub recovery: crate::recovery::Preferences,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub conditional_ignores: Vec<crate::ignore_rules::Conditional>,
     /// Local to this computer, like command groups. A backup keeps them

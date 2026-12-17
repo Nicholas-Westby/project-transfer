@@ -172,7 +172,11 @@ impl Run<'_> {
                             root.display()
                         ),
                     }
-                    Side::Pull(Applier::new(root), req.project, fp.folder)
+                    Side::Pull(
+                        Applier::receiving(root, &shared.store, &project)?,
+                        req.project,
+                        fp.folder,
+                    )
                 }
             };
             let before = self.summary.failures.len();
@@ -315,6 +319,9 @@ impl Run<'_> {
                 _ => continue,
             };
             self.check_cancel()?;
+            // Named while it goes: with a copy kept of each of its files,
+            // a folder can take a while, and nothing else moves meanwhile.
+            self.tick(rel, is_dir);
             let op = Op::Remove(is_dir);
             self.simple(side, rel, op, Counts::Removal).await?;
         }

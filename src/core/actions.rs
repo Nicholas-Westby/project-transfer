@@ -33,7 +33,11 @@ pub enum Action {
     Rename(String),
     SetProjectsFolder(PathBuf),
     SetTheme(ThemeChoice),
+    SetRecovery(crate::recovery::Preferences),
+    ShowRecovery,
     ExplainPath(Box<crate::ignore_rules::explain::Query>),
+    ClearRecovery,
+    RecoverFile(u64, Option<PathBuf>),
     /// Whether other programs on this computer can use the control API.
     SetControlApi(bool),
     /// Whether the control API pushes and pulls projects for a program.

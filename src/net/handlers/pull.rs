@@ -72,6 +72,11 @@ pub(super) async fn open_in_folder(
         let root = root
             .as_ref()
             .ok_or_else(|| format!("{me} has no folder set up for this project."))?;
+        ctx.shared
+            .store
+            .recovery
+            .check_root(root)
+            .map_err(|e| e.to_string())?;
         let path = safe_join(root, rel).map_err(|e| e.to_string())?;
         let not_file = || format!("\"{rel}\" is not a file on {me}.");
         let meta = std::fs::symlink_metadata(&path).map_err(|_| not_file())?;

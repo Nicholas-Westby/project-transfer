@@ -1,0 +1,122 @@
+use super::{History, Version, disk};
+use crate::ignore_rules::TEMP_SUFFIX;
+use std::fs::{self, File};
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Why no copy was kept: the file that is there couldn't be read, as
+/// when a program on Windows has it open, or the store couldn't take it.
+enum Failed {
+    Read(io::Error),
+    Save(io::Error),
+}
+
+impl From<io::Error> for Failed {
+    fn from(e: io::Error) -> Self {
+        Failed::Save(e)
+    }
+}
+
+/// Bound once per folder from the receiver's own placement.
+#[derive(Clone)]
+pub(crate) struct Capture {
+    history: History,
+    root: PathBuf,
+    project: String,
+}
+
+impl Capture {
+    pub(super) fn new(history: History, root: &Path, project: &str) -> Self {
+        Self {
+            history,
+            root: root.to_owned(),
+            project: project.to_owned(),
+        }
+    }
+
+    /// A push shows this on the computer that sent the file, so it says
+    /// which computer it is about, and what to do there.
+    pub(crate) fn before(&self, path: &Path, removed: bool) -> io::Result<()> {
+        self.visit(path, removed).map_err(|e| {
+            io::Error::other(match e {
+                Failed::Read(e) => format!(
+                    "The receiving computer could not read its copy of the file to keep a recovery copy, so the file was left as it is. If another program has it open there, close it and retry. {e}"
+                ),
+                Failed::Save(e) => format!(
+                    "The receiving computer could not save a recovery copy, so the file was left as it is. Check free space there and Recovery in its Settings → Advanced, then retry. {e}"
+                ),
+            })
+        })
+    }
+
+    fn visit(&self, path: &Path, removed: bool) -> Result<(), Failed> {
+        let meta = match path.symlink_metadata() {
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+                ) =>
+            {
+                return Ok(());
+            }
+            other => other.map_err(Failed::Read)?,
+        };
+        if !self.history.lock().prefs.enabled {
+            return Ok(());
+        }
+        if meta.is_dir() {
+            // Removal takes the entire directory, even its ignored files.
+            for item in fs::read_dir(path).map_err(Failed::Read)? {
+                self.visit(&item.map_err(Failed::Read)?.path(), removed)?;
+            }
+            return Ok(());
+        }
+        if !meta.is_file() || path.as_os_str().to_string_lossy().ends_with(TEMP_SUFFIX) {
+            return Ok(());
+        }
+        let relative = path.strip_prefix(&self.root).map_err(io::Error::other)?;
+        let Some(rel) = relative.to_str() else {
+            self.history.lock().skipped += 1;
+            return Ok(());
+        };
+        let rel = rel.replace(std::path::MAIN_SEPARATOR, "/");
+        let mut index = self.history.lock();
+        if !index.prefs.enabled {
+            return Ok(());
+        }
+        let h = &self.history;
+        h.load(&mut index)?;
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default();
+        let id = (now.as_nanos() as u64).max(index.last.saturating_add(1));
+        let v = Version {
+            id,
+            project: self.project.clone(),
+            root: self.root.clone(),
+            rel,
+            removed,
+            saved_ms: now.as_millis() as i64,
+            size: meta.len(),
+            modified_ms: crate::manifest::mtime_ms(&meta),
+            executable: crate::manifest::is_exec(&meta),
+        };
+        let head = disk::header(&v)?;
+        let charge = disk::charge(v.size.saturating_add(head.len() as u64));
+        // One very large file must not evict every usable version.
+        if charge > index.limit() {
+            index.skipped += 1;
+            return Ok(());
+        }
+        let src = File::open(path).map_err(Failed::Read)?;
+        disk::directory(&h.dir, true)?;
+        h.prune(&mut index, charge)?;
+        disk::save(&h.dir, &h.file(id), &head, src, v.size)?;
+        index.last = id;
+        index.entries.push_back((Arc::new(v), charge));
+        index.used += charge;
+        Ok(())
+    }
+}

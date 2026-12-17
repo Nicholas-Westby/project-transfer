@@ -17,7 +17,7 @@ pub mod link;
 mod look;
 pub use look::FolderMissing;
 mod look_folders;
-mod mtime;
+pub(crate) mod mtime;
 mod newer;
 mod op;
 mod part_gone;

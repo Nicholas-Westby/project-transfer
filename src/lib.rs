@@ -32,6 +32,7 @@ pub mod plain;
 pub mod processor;
 pub mod proposals;
 pub mod protocol;
+pub mod recovery;
 pub mod remote_commands;
 pub mod run_files;
 pub mod shared_commands;

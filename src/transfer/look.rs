@@ -70,6 +70,7 @@ pub(super) async fn look(
     let kept_by = KeptBy::find(shared, local.as_ref(), req.peer, with_you).await;
     let recorded = !matches!(kept_by, KeptBy::Nobody);
     let mut ctx = Ctx {
+        history: &shared.store.recovery,
         conn,
         spec,
         matcher,

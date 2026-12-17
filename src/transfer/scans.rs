@@ -39,6 +39,7 @@ pub(super) struct Ctx<'a> {
     pub(super) conn: &'a mut Connection,
     pub(super) spec: IgnoreSpec,
     pub(super) matcher: Matcher,
+    pub(super) history: &'a crate::recovery::History,
     pub(super) project: ProjectId,
     pub(super) warnings: Vec<String>,
     pub(super) left_out: Vec<LeftOut>,
@@ -114,6 +115,7 @@ impl Ctx<'_> {
         if let Some(m) = self.scans.local.remove(&(root.clone(), compose)) {
             return Ok(m);
         }
+        self.history.check_root(&root)?;
         let matcher = self.matcher.clone();
         let known = conditions.cloned();
         let shown = root.display().to_string();

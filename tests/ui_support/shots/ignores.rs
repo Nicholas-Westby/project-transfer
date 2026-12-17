@@ -4,12 +4,25 @@ use project_transfer::ignore_rules::{Conditional, ProjectIgnores};
 use std::path::Path;
 
 pub fn all(dir: &Path) {
-    shot(dir, "13f-advanced", FakeBackend::seeded(), |h| {
-        for button in ["Settings", "Advanced"] {
-            h.get_by_label(button).click_accesskit();
-            h.run_ok();
-        }
-    });
+    for (id, history, clear) in [
+        ("13f-advanced", false, false),
+        ("13g-recovery", true, false),
+        ("13h-clear-recovery", true, true),
+    ] {
+        shot(dir, id, crate::ui_support::recovery::seeded(), |h| {
+            for button in ["Settings", "Advanced"] {
+                h.get_by_label(button).click_accesskit();
+                h.run_ok();
+            }
+            if history {
+                h.get_by_label("Recovery history…").click_accesskit();
+                h.run_ok();
+            }
+            if clear {
+                h.get_by_label("Clear recovery history…").click_accesskit();
+            }
+        });
+    }
     let f = FakeBackend::seeded();
     f.update(|s| {
         use project_transfer::ignore_rules::explain::Evidence;

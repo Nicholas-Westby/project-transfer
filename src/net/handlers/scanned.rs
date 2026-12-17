@@ -21,7 +21,7 @@ async fn read_root(
     folder: FolderId,
 ) -> Option<PathBuf> {
     match stored_root(ctx.shared, project, folder).await {
-        Some(r) => Some(r),
+        Some(r) => ctx.shared.store.recovery.check_root(&r).ok().map(|()| r),
         None if ctx.by_offer => None,
         None => state.roots.get(&(project, folder)).cloned(),
     }

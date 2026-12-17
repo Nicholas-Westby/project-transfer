@@ -16,6 +16,7 @@ impl Core {
             Action::Rename(name) => self.rename(name).await,
             Action::SetProjectsFolder(p) => self.set_projects_folder(p).await,
             Action::SetTheme(t) => self.set_theme(t).await,
+            Action::SetRecovery(prefs) => self.set_recovery(prefs).await,
             Action::ExplainPath(query) => {
                 let ui = self.ui.clone();
                 ui.lock().checking_path = Some(query.id);
@@ -33,6 +34,9 @@ impl Core {
                 });
                 Ok(())
             }
+            Action::ShowRecovery => self.recovery_action(None, false),
+            Action::ClearRecovery => self.recovery_action(None, true),
+            Action::RecoverFile(id, dest) => self.recovery_action(Some((id, dest)), false),
             Action::SetControlApi(on) => self.set_control_api(on).await,
             Action::SetRemoteTimeout(time) => self
                 .update_settings(|s| s.remote_timeout = time)

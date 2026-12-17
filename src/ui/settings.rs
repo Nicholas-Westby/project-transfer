@@ -28,6 +28,7 @@ pub struct Draft {
     pub section: Section,
     /// The tabs shown since Settings opened: each starts at its top.
     pub shown: Vec<Section>,
+    pub recovery: super::recovery::Draft,
     pub name: String,
     pub projects_folder: PathBuf,
     pub ignores: patterns::Editor,
@@ -57,6 +58,7 @@ impl From<&InstanceSettings> for Draft {
         Draft {
             section: Section::General,
             shown: Vec::new(),
+            recovery: s.recovery.into(),
             name: s.name.clone(),
             projects_folder: s.projects_folder.clone(),
             ignores: patterns::Editor {
@@ -86,6 +88,11 @@ impl Draft {
     /// The actions that turn `me` into this draft; nothing for unchanged parts.
     pub fn actions(&self, me: &InstanceSettings) -> Vec<Action> {
         let mut out = Vec::new();
+        if let Some(prefs) = self.recovery.value()
+            && prefs != me.recovery
+        {
+            out.push(Action::SetRecovery(prefs));
+        }
         let name = self.name.trim();
         if !name.is_empty() && name != me.name {
             out.push(Action::Rename(name.to_string()));
@@ -135,6 +142,11 @@ impl Draft {
 
 impl App {
     pub(super) fn settings_sheet(&mut self, ui: &mut Ui, s: &UiState, mut d: Draft) {
+        if d.recovery.open {
+            self.recovery_sheet(ui, s, &mut d.recovery);
+            self.view.sheet = Sheet::Settings(d);
+            return;
+        }
         if d.reveal_control_api {
             d.section = Section::Advanced;
         }
@@ -173,7 +185,10 @@ impl App {
                     Section::Advanced => self.advanced(ui, s, &mut d),
                 })
             });
-            if d.section != Section::Advanced && control_api::timeout(&d.remote_minutes).is_none() {
+            if d.section != Section::Advanced
+                && (control_api::timeout(&d.remote_minutes).is_none()
+                    || d.recovery.value().is_none())
+            {
                 widgets::error_text(ui, "Check the highlighted fields in Advanced.");
             }
             if d.section != Section::Ignores && !d.ignores.can_save() {
@@ -185,6 +200,7 @@ impl App {
                 false,
                 !d.name.trim().is_empty()
                     && control_api::timeout(&d.remote_minutes).is_some()
+                    && d.recovery.value().is_some()
                     && d.ignores.can_save(),
             )
         });
@@ -243,6 +259,7 @@ impl App {
     }
 
     fn advanced(&mut self, ui: &mut Ui, s: &UiState, d: &mut Draft) {
+        self.recovery_settings(ui, s, &mut d.recovery);
         control_api::remote_timeout(ui, &mut d.remote_minutes);
         types_settings::section(ui, &mut d.types, &s.me.input_types);
 

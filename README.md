@@ -90,6 +90,33 @@ In the editors, **Check path** uses your edits and the files on this
 computer. In a preview it uses the scan of both computers, even if the
 files have changed since then. You can pick a skipped folder there too.
 
+### Recover files
+
+The computer receiving a transfer saves previous versions of regular
+files before replacing or deleting them, including files inside removed
+folders. This covers incoming pushes, pulls and automatic transfers.
+Open **Settings → Advanced → Recovery history** on that computer.
+Search for a file or project, then choose a version.
+
+- **Restore** puts the file back in its original folder. If a file
+  already has that name, the copy gets a name like `notes (recovered).txt`.
+- **Save copy** lets you choose a folder, even if you removed the project.
+- **Clear recovery history** permanently removes all saved versions after
+  confirmation. Project files and configuration backups stay in place.
+
+Recovery starts enabled with a **2 GB** total limit per computer. Change
+it in **Settings → Advanced → File recovery**. Oldest versions expire
+first. Lowering the limit can remove older versions as soon as you save.
+Turning recovery off leaves existing history available.
+
+The limit includes metadata and a minimum allowance of 4 KB per version.
+An individual version too large to fit is skipped. Links, temporary files
+and names that cannot be represented as text are skipped too. If a copy
+cannot be saved because of an I/O error, the corresponding change fails.
+Keep separate backups of important files. Recovery copies stay in the
+app's local data folder and can contain sensitive data. A project folder
+must not overlap the recovery folder.
+
 ## Commands and automation
 
 - **Add command** saves a script that runs in the project's primary folder.

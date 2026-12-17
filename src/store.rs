@@ -9,6 +9,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 pub struct Store {
+    pub recovery: crate::recovery::History,
     root: PathBuf,
 }
 
@@ -35,7 +36,10 @@ impl Store {
     }
 
     pub fn open_at(root: PathBuf) -> anyhow::Result<Store> {
-        let store = Store { root };
+        let store = Store {
+            recovery: crate::recovery::History::new(&root),
+            root,
+        };
         for dir in [store.root.clone(), store.identity_dir(), store.logs_dir()] {
             std::fs::create_dir_all(&dir)
                 .with_context(|| format!("could not create {}", dir.display()))?;
@@ -60,6 +64,7 @@ impl Store {
             projects_folder: home.join("Dev"),
             conditional_ignores: Vec::new(),
             project_ignores: Default::default(),
+            recovery: Default::default(),
             extra_ignores: Vec::new(),
             always_include: Vec::new(),
             removed_default_ignores: Vec::new(),

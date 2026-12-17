@@ -17,6 +17,7 @@ mod ignored_requests;
 mod names;
 mod paths;
 mod push_pull;
+mod recovery;
 mod safety;
 mod sync;
 mod untick;

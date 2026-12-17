@@ -48,6 +48,7 @@ async fn start(answer: Option<Option<Permissions>>) -> Instance {
         projects_folder: dir.path().join("Dev"),
         conditional_ignores: Vec::new(),
         project_ignores: Default::default(),
+        recovery: Default::default(),
         extra_ignores: vec![],
         always_include: vec![],
         removed_default_ignores: vec![],
