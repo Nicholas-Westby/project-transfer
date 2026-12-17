@@ -74,3 +74,55 @@ fn each_remote_chain_step_needs_its_own_approval_and_stop_withdraws_it() {
     pair.host.act(Action::AnswerRun(second, true));
     assert_ne!(pair.finished(release).status, RunStatus::Exited(Some(0)));
 }
+
+#[test]
+fn approving_a_chain_once_covers_its_steps_and_retries_for_that_run_only() {
+    use crate::chain_support::{again, new_chain};
+    use project_transfer::chain::Until;
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired(dh.path(), ds.path());
+    let p = project(&pair.host, dh.path(), "garden");
+    let id = gated(&pair, p);
+    let steps = chain([again(Until::Count, 2, 0, step(id)), step(id)]);
+    let release = pair.offered_chain(p, "Release", steps.clone());
+    let mut edit = new_chain(
+        pair.host.state().project(p).unwrap(),
+        "Release",
+        steps,
+        &[pair.sandbox_id],
+    );
+    edit.id = Some(release);
+    edit.gated = true;
+    pair.host.act(Action::SaveChain(edit.into()));
+    pair.host
+        .act(Action::SetRemoteTimeout(3.try_into().unwrap()));
+    pair.host.settle();
+    pair.run(p, release, &[]);
+    let first = pending(&pair, None);
+    let ask = pair.host.state().approvals[0].clone();
+    assert!(ask.chain.is_some());
+    assert!(
+        (165..=180).contains(
+            &ask.expires
+                .saturating_duration_since(std::time::Instant::now())
+                .as_secs()
+        )
+    );
+    pair.host.act(Action::AnswerRun(first, true));
+    let ran = pair.finished(release);
+    assert_eq!(ran.status, RunStatus::Exited(Some(0)));
+    assert_eq!(
+        ran.lines
+            .iter()
+            .filter(|l| l.text.trim() == "built")
+            .count(),
+        3
+    );
+    pair.run(p, release, &[]);
+    let second = pending(&pair, Some(first));
+    pair.host.act(Action::AnswerRun(second, false));
+    assert!(matches!(
+        pair.finished(release).status,
+        RunStatus::Failed(_)
+    ));
+}

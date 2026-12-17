@@ -19,6 +19,7 @@ impl Core {
         &self,
         who: &Asker<'_>,
         job: Allowed,
+        approved: bool,
         inputs: &[(String, String)],
         files: Option<RunFolder>,
     ) -> RemoteRun {
@@ -54,6 +55,7 @@ impl Core {
             id,
             steps,
             asker: Some(Asking {
+                approved,
                 name: asker.clone(),
                 id: who.id,
                 out,

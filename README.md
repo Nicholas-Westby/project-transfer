@@ -100,11 +100,11 @@ in the preview. The initiating computer's rules apply to both sides.
   those by themselves, and the app names the ones it adds. Review scripts and
   grant access only to computers you trust. Tick **Require approval for
   every remote run** to review the request on the host. **Approve once**
-  covers just that run. Each gated command in a remote chain asks separately,
-  including retries. A denial, timeout or disconnection cancels the request.
-  **Settings → Remote commands** sets the time to approve incoming requests
-  and the default time limit for programs here using `/v1/run` (10 minutes,
-  adjustable from 1 to 60).
+  covers the entire chain, including retries, for that run. When the chain
+  starts without approval, gated steps still ask each time. A denial,
+  timeout or disconnection cancels the request. **Settings → Remote commands**
+  sets the time to approve incoming requests and the default time limit
+  for programs here using `/v1/run` (10 minutes, adjustable from 1 to 60).
 - Under **Built-in commands**, **Pull files** and **Push files** grant access
   to one project's files. Give each a description and choose whether to
   approve each transfer, including its preview. A push can replace or delete

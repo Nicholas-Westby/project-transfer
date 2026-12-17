@@ -1,5 +1,5 @@
-+adjustable
-+expires
-+initially
-+omitted
-+standalone
++approving
++displayed
++gates
++last-run
++per-step

@@ -37,7 +37,7 @@ pub(super) fn chain_box(
     if *gated {
         widgets::small_muted(
             ui,
-            "Ticked computers can see scripts unless hidden, supply inputs and read the output. You review the chain before it starts. Each gated step also needs approval every time it runs.",
+            "Ticked computers can see scripts unless hidden, supply inputs and read the output. You review the chain before it starts. Approving it covers every step and retry in that run.",
         );
     } else {
         widgets::small_muted(ui, WHAT_IT_MEANS);

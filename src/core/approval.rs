@@ -14,6 +14,8 @@ use uuid::Uuid;
 #[derive(Clone)]
 pub struct Approval {
     pub expires: std::time::Instant,
+    // The displayed outline omits host settings and per-step gates.
+    steps_stamp: Option<blake3::Hash>,
     pub id: Uuid,
     pub peer: InstanceId,
     pub computer: String,
@@ -37,15 +39,17 @@ impl std::fmt::Debug for Approval {
 
 impl Approval {
     pub fn new(peer: InstanceId, computer: &str, p: &Project, c: &Command) -> Self {
+        let (chain, steps_stamp) = outline(p, c);
         Self {
             id: Uuid::new_v4(),
             expires: std::time::Instant::now() + crate::model::RemoteTimeout::default().duration(),
+            steps_stamp,
             peer,
             computer: computer.into(),
             project: p.id,
             name: p.name.clone(),
             command: c.clone(),
-            chain: outline(p, c),
+            chain,
             step_of: None,
             folders: folders(p, c).cloned().collect(),
             inputs: vec![],
@@ -57,7 +61,8 @@ impl Approval {
         if self.command != *c || self.name != p.name || self.project != p.id {
             return false;
         }
-        self.folders.iter().eq(folders(p, c)) && self.chain == outline(p, c)
+        let (chain, stamp) = outline(p, c);
+        self.folders.iter().eq(folders(p, c)) && self.chain == chain && self.steps_stamp == stamp
     }
 }
 
@@ -69,11 +74,19 @@ fn folders<'a>(p: &'a Project, c: &Command) -> impl Iterator<Item = &'a PathBuf>
         .filter_map(|f| f.local_path.as_ref())
 }
 
-fn outline(p: &Project, c: &Command) -> Option<Chain<Shown>> {
-    c.chain
-        .as_ref()
-        .and_then(|steps| steps.filled(p).ok())
-        .map(|c| c.shown())
+fn outline(p: &Project, c: &Command) -> (Option<Chain<Shown>>, Option<blake3::Hash>) {
+    let Some(steps) = c.chain.as_ref().and_then(|chain| chain.filled(p).ok()) else {
+        return (None, None);
+    };
+    // Bind the parts omitted from Shown. Running a step separately can
+    // change its last-run hash without changing the reviewed chain.
+    let mut hash = blake3::Hasher::new();
+    for (_, step) in steps.numbered() {
+        let c = &step.command;
+        serde_json::to_writer(&mut hash, &(c.id, c.local(), remote_commands::gated(c)))
+            .expect("command settings are plain data");
+    }
+    (Some(steps.shown()), Some(hash.finalize()))
 }
 
 struct Waiting {

@@ -43,7 +43,7 @@ pub(super) fn remote_box(
         } else if *gated {
             widgets::small_muted(
                 ui,
-                "You approve each run, including each attempt in a remote chain. Ticked computers supply inputs and receive output.",
+                "You approve each run unless you already approved the whole chain. Ticked computers supply inputs and receive output.",
             );
         } else {
             widgets::small_muted(ui, WHAT_IT_MEANS);

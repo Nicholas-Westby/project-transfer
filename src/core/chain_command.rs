@@ -49,9 +49,10 @@ impl Steps<'_> {
             },
         };
         if let Some(who) = &self.run.asker
+            && !who.approved
             && remote_commands::gated(c)
         {
-            // Inside the repeat loop: each attempt needs its own decision.
+            // Without a chain decision, each gated attempt still needs one.
             let p = &self.run.project;
             self.still(&self.core.shared.projects.read().await)?;
             let mut request = super::Approval::new(who.id, &who.name, p, c);

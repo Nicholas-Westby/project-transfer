@@ -1080,6 +1080,7 @@ approvals
 approve
 approved
 approves
+approving
 apps
 april
 apt
@@ -2290,6 +2291,7 @@ dispatches
 displace
 display
 display's
+displayed
 displays
 disregard
 dist
@@ -3034,6 +3036,7 @@ gardens
 garlic
 gate
 gated
+gates
 gateway
 gather
 gathered
@@ -3680,6 +3683,7 @@ large
 larger
 largest
 last
+last-run
 lasted
 lastexitcode
 lasts
@@ -4660,6 +4664,7 @@ per
 per-connection
 per-path
 per-project
+per-step
 per-user
 percent
 perforated

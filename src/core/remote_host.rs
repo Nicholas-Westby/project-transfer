@@ -98,7 +98,13 @@ impl Core {
                     }
                     return match env {
                         Some(env) => self.start(who, allowed, env, files),
-                        None => Ok(self.start_chain(who, allowed, &run.inputs, files)),
+                        None => Ok(self.start_chain(
+                            who,
+                            allowed,
+                            approved.is_some(),
+                            &run.inputs,
+                            files,
+                        )),
                     };
                 }
             }

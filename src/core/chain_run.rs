@@ -26,6 +26,8 @@ pub(super) struct ChainRun {
 }
 
 pub(super) struct Asking {
+    /// A one-use decision for this entire run, including retries.
+    pub(super) approved: bool,
     pub(super) name: String,
     pub(super) id: InstanceId,
     /// Takes everything the run prints.
