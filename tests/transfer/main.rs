@@ -9,6 +9,7 @@ mod support;
 
 mod case;
 mod check;
+mod conditions;
 mod description;
 mod exec;
 mod ignored;

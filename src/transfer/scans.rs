@@ -7,8 +7,8 @@ use super::prepare::unexpected;
 use super::preview::LeftOut;
 use super::sides::Sides;
 use super::{ignored, safe_join};
-use crate::ignore_rules::{IgnoreSpec, Matcher};
-use crate::manifest::{Kind, Manifest, compose_for, hash_file, scan};
+use crate::ignore_rules::{Active, IgnoreSpec, Matcher};
+use crate::manifest::{Kind, Manifest, compose_for, hash_file, scan_with};
 use crate::model::{FolderId, Os, ProjectId};
 use crate::net::Connection;
 use crate::protocol::{FolderScan, Request, Response};
@@ -26,6 +26,9 @@ pub(super) type Hashes = (HashMap<String, String>, HashMap<String, String>);
 /// place of reading it again.
 #[derive(Default)]
 pub(super) struct Scans {
+    /// The rule indices in the scans refer to this exact list, even if
+    /// someone edits Settings during an unattended comparison.
+    pub(super) rules: Option<(IgnoreSpec, Matcher)>,
     pub(super) remote: HashMap<FolderId, FolderScan>,
     /// By the folder here and whether its names were composed.
     pub(super) local: HashMap<(PathBuf, bool), Manifest>,
@@ -35,6 +38,7 @@ pub(super) struct Scans {
 pub(super) struct Ctx<'a> {
     pub(super) conn: &'a mut Connection,
     pub(super) spec: IgnoreSpec,
+    pub(super) matcher: Matcher,
     pub(super) project: ProjectId,
     pub(super) warnings: Vec<String>,
     pub(super) left_out: Vec<LeftOut>,
@@ -82,6 +86,14 @@ impl Ctx<'_> {
         };
         match self.conn.request(&req).await? {
             Response::Manifest(mut s) => {
+                // Older peers silently skip unknown fields. Never compare
+                // a filtered copy with one that missed its conditions.
+                if self.matcher.has_conditions() && s.exists && s.manifest.conditions.is_none() {
+                    return Err(crate::net::on_peer(format!(
+                        "Update Project Transfer on {} to use conditional ignores, then try again.",
+                        self.conn.peer_name()
+                    )));
+                }
                 self.conn.set_peer_os(s.os);
                 exec_between(&mut s.manifest, Os::current(), s.os);
                 Ok(s)
@@ -96,20 +108,21 @@ impl Ctx<'_> {
         &mut self,
         root: PathBuf,
         other: Os,
+        conditions: Option<&Active>,
     ) -> anyhow::Result<Manifest> {
         let compose = compose_for(other);
         if let Some(m) = self.scans.local.remove(&(root.clone(), compose)) {
             return Ok(m);
         }
-        let spec = self.spec.clone();
+        let matcher = self.matcher.clone();
+        let known = conditions.cloned();
         let shown = root.display().to_string();
         // Counts no ignored folder up front, unlike a scan for another
         // computer: a pull counts those it needs here by any name, and a
         // push never reads the counts of the copy it sends.
-        let mut m =
-            tokio::task::spawn_blocking(move || scan(&root, &Matcher::new(&spec)?, compose))
-                .await?
-                .with_context(|| format!("Could not read {shown}"))?;
+        let mut m = tokio::task::spawn_blocking(move || scan_with(&root, &matcher, compose, known))
+            .await?
+            .with_context(|| format!("Could not read {shown}"))?;
         exec_between(&mut m, Os::current(), other);
         Ok(m)
     }

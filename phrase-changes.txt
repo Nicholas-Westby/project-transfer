@@ -1,1 +1,5 @@
-+WindowFocused
++GlobBuilder
++GlobSet
++GlobSetBuilder
++ProjectIgnores
++SetProjectIgnores

@@ -53,6 +53,7 @@ mod pair_again;
 mod pair_time;
 mod pairing;
 mod parts;
+mod pattern_entry;
 mod patterns;
 mod preview_ignore_keys;
 mod preview_keys;

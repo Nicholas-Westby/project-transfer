@@ -8,7 +8,6 @@ use super::preview::{FolderPreview, Ignored, Replaced};
 use super::replaced::replaced_folders;
 use super::scans::Ctx;
 use super::unholdable::drop_unholdable;
-use crate::ignore_rules::Matcher;
 use crate::manifest::{Manifest, compare, resolve_hashes};
 use crate::model::{FolderId, Os};
 use std::path::PathBuf;
@@ -34,6 +33,7 @@ pub(super) struct Sides {
 
 impl Ctx<'_> {
     pub(super) async fn plan(&mut self, mut s: Sides) -> anyhow::Result<FolderPreview> {
+        let ignore = self.matcher.for_pair(&mut s.src.0, &mut s.dst.0);
         self.count_ignored(&mut s).await?;
         // The scan here noted them; the other computer keeps its own.
         let leftovers = if s.local_is_src {
@@ -62,12 +62,11 @@ impl Ctx<'_> {
             dst.entries.len(),
             plan.changes.len()
         );
-        let ignore = Matcher::new(&self.spec)?;
         let held = drop_unholdable(plan, src, dst, s.src_os, s.dest_os, &ignore);
         let mut replaced = replaced_folders(&held.plan, dst);
         replaced.extend(held.replaced);
         self.warnings.extend(replaced.iter().map(Replaced::warning));
-        let usual = baseline::usual(&self.spec)?;
+        let usual = ignore.usual();
         let baseline = baseline::expected(src, usual.as_ref(), &held.skipped);
         let read = newer::Read {
             dst,

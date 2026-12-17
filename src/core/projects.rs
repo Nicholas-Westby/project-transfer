@@ -103,11 +103,14 @@ impl Core {
         // A project pulled back later under the same id starts unstarred.
         let has_settings = {
             let s = self.shared.settings.read().await;
-            s.watch.starred.contains(&id) || s.command_order.contains_key(&id)
+            s.watch.starred.contains(&id)
+                || s.command_order.contains_key(&id)
+                || s.project_ignores.contains_key(&id)
         };
         if has_settings {
             self.update_settings(|s| {
                 s.command_order.remove(&id);
+                s.project_ignores.remove(&id);
                 s.watch.starred.retain(|p| *p != id);
             })
             .await?;

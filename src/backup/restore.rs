@@ -27,6 +27,7 @@ fn write(store: &Store, mut archive: Archive, restoring: bool) -> anyhow::Result
         None => anyhow::bail!("The recovery file has no global settings."),
     };
     settings.command_order = archive.command_order;
+    settings.project_ignores = archive.project_ignores;
     if restoring {
         let here = store.load_or_create_instance()?;
         // Never clone a machine's identity or trust a new key for a saved grant.

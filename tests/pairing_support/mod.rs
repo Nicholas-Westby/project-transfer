@@ -46,6 +46,8 @@ async fn start(answer: Option<Option<Permissions>>) -> Instance {
         id: uuid::Uuid::new_v4(),
         name: format!("Test {}", &uuid::Uuid::new_v4().simple().to_string()[..4]),
         projects_folder: dir.path().join("Dev"),
+        conditional_ignores: Vec::new(),
+        project_ignores: Default::default(),
         extra_ignores: vec![],
         always_include: vec![],
         removed_default_ignores: vec![],

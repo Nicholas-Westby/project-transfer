@@ -323,6 +323,9 @@ GitHub's
 GitignoreBuilder
 GLib
 GLib's
+GlobBuilder
+GlobSet
+GlobSetBuilder
 GrantKind
 GreenScreen
 GroupKind
@@ -602,6 +605,7 @@ ProgressBar
 ProgressIndicator
 ProgressPreference
 ProjectId
+ProjectIgnores
 ProjectInfo
 ProjectsChanged
 ProjectSort
@@ -746,6 +750,7 @@ SetNotifications
 SetParams
 SetPeerFolderPath
 SetPrimary
+SetProjectIgnores
 SetProjectOrder
 SetProjectsFolder
 SetProjectSort

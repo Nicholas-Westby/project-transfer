@@ -1,10 +1,14 @@
 //! Gitignore-style rules deciding which paths take part in a transfer.
 
-use crate::model::InstanceSettings;
+mod conditions;
+use crate::model::{InstanceSettings, ProjectId};
 use anyhow::Context;
+pub(crate) use conditions::Active;
+pub use conditions::{CONDITIONAL_DEFAULTS, Conditional};
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 pub const DEFAULT_IGNORES: &[&str] = &[
     "node_modules/",
@@ -39,13 +43,42 @@ pub(crate) fn is_clutter(name: &str) -> bool {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
+pub struct ProjectIgnores {
+    #[serde(default)]
+    pub patterns: Vec<String>,
+    #[serde(default)]
+    pub conditional: Vec<Conditional>,
+}
+
+impl ProjectIgnores {
+    pub fn len(&self) -> usize {
+        self.patterns.len() + self.conditional.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 pub struct IgnoreSpec {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub conditional: Vec<Conditional>,
     pub patterns: Vec<String>,
     pub always_include: Vec<String>,
     pub send_everything: bool,
 }
 
 impl IgnoreSpec {
+    pub fn for_project(s: &InstanceSettings, id: ProjectId) -> Self {
+        let mut spec = Self::from_settings(s);
+        if let Some(list) = s.project_ignores.get(&id) {
+            spec.patterns.extend_from_slice(&list.patterns);
+            spec.conditional.extend_from_slice(&list.conditional);
+        }
+        spec
+    }
+
     pub fn from_settings(s: &InstanceSettings) -> IgnoreSpec {
         let mut patterns: Vec<String> = DEFAULT_IGNORES
             .iter()
@@ -55,13 +88,17 @@ impl IgnoreSpec {
         patterns.extend(s.extra_ignores.iter().cloned());
         IgnoreSpec {
             patterns,
+            conditional: s.conditional_ignores.clone(),
             always_include: s.always_include.clone(),
             send_everything: false,
         }
     }
 }
 
+#[derive(Clone)]
 pub struct Matcher {
+    conditions: Option<Arc<conditions::Conditions>>,
+    active: Active,
     ignored: Gitignore,
     included: Gitignore,
     send_everything: bool,
@@ -119,6 +156,8 @@ fn build(lines: &[String]) -> anyhow::Result<Gitignore> {
 impl Matcher {
     pub fn new(spec: &IgnoreSpec) -> anyhow::Result<Matcher> {
         Ok(Matcher {
+            conditions: conditions::Conditions::compile(&spec.conditional)?,
+            active: Active::default(),
             ignored: build(&spec.patterns)?,
             included: build(&spec.always_include)?,
             send_everything: spec.send_everything,
@@ -143,6 +182,7 @@ impl Matcher {
         self.ignored
             .matched_path_or_any_parents(rel, is_dir)
             .is_ignore()
+            || self.conditional_match(rel, is_dir, &self.active)
     }
 
     /// Whether a scan leaves `rel` out. A scan never looks inside a folder

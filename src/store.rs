@@ -58,6 +58,8 @@ impl Store {
             id: uuid::Uuid::new_v4(),
             name: crate::naming::default_name(&mut rand::rng()),
             projects_folder: home.join("Dev"),
+            conditional_ignores: Vec::new(),
+            project_ignores: Default::default(),
             extra_ignores: Vec::new(),
             always_include: Vec::new(),
             removed_default_ignores: Vec::new(),

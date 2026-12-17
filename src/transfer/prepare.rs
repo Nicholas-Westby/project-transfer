@@ -62,7 +62,7 @@ pub(super) async fn prepare_with(
     conn: &mut Connection,
     shared: &Shared,
     mut req: TransferRequest,
-    scans: Scans,
+    mut scans: Scans,
     hinted: bool,
 ) -> anyhow::Result<Preview> {
     check_peer(conn, &req)?;
@@ -81,6 +81,7 @@ pub(super) async fn prepare_with(
     status.approve_files(conn, there, req.direction).await?;
     let files_only = status.files_only(there, req.direction);
     let theirs = status.projects;
+    let local_id = req.project;
     let link = link::plan(conn, &projects, req.project, &theirs).await?;
     if let Some(l) = &link {
         link::rekey(&mut projects, l.from, l.to, &l.folders).map_err(|e| anyhow::anyhow!(e))?;
@@ -88,13 +89,20 @@ pub(super) async fn prepare_with(
         warnings.push(l.warning(&peer));
     }
     let settings = shared.settings.read().await.clone();
-    let mut spec = IgnoreSpec::from_settings(&settings);
-    spec.send_everything = req.send_everything;
-    Matcher::new(&spec)?;
+    let (spec, matcher) = match scans.rules.take() {
+        Some(rules) => rules,
+        None => {
+            let mut spec = IgnoreSpec::for_project(&settings, local_id);
+            spec.send_everything = req.send_everything;
+            let matcher = Matcher::new(&spec)?;
+            (spec, matcher)
+        }
+    };
     let local = projects.iter().find(|p| p.id == req.project).cloned();
     let mut ctx = Ctx {
         conn,
         spec,
+        matcher,
         project: req.project,
         warnings,
         left_out: Vec::new(),
@@ -152,7 +160,9 @@ pub(super) async fn prepare_with(
                 if claims {
                     ctx.warnings.push(unclaimed(&remote.path, &peer));
                 }
-                let mine = ctx.local_scan(root.clone(), remote.os).await?;
+                let mine = ctx
+                    .local_scan(root.clone(), remote.os, remote.manifest.conditions.as_ref())
+                    .await?;
                 let side = Sides {
                     before: kept_by.folder(f.id, &remote),
                     // Read only for a pull nobody looks over.
@@ -226,7 +236,9 @@ pub(super) async fn prepare_with(
                     }
                 };
                 let dest = placed.path;
-                let mine = ctx.local_scan(dest.clone(), remote.os).await?;
+                let mine = ctx
+                    .local_scan(dest.clone(), remote.os, remote.manifest.conditions.as_ref())
+                    .await?;
                 let claims = placed.new && dest.is_dir() && !mine.entries.is_empty();
                 if claims {
                     ctx.warnings

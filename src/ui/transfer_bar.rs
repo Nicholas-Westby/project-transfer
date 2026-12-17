@@ -218,7 +218,7 @@ impl App {
         ui.horizontal(|ui| {
             let mut ticked = self.view.send_everything;
             if tick_mark::checkbox(ui, &mut ticked, "Send everything")
-                .tip("Skip the ignore list for the next transfer only.")
+                .tip("Skip global and project ignores for the next transfer only.")
                 .changed()
             {
                 if ticked {

@@ -120,7 +120,11 @@ fn a_sync_compared_again_stays_a_sync_and_says_when_it_turns_around() {
     };
     a.act(Action::PrepareSync(ask));
     wait_until(&a.core, "a sync that pushes", |s| going(s, Direction::Push));
-    a.act(Action::AddIgnore("/exports/".into()));
+    a.act(Action::AddIgnore {
+        project: None,
+        pattern: "/exports/".into(),
+        alongside: None,
+    });
     wait_until(&a.core, "a sync that pulls", |s| going(s, Direction::Pull));
     let TransferState::Ready(p) = a.core.state().transfer.clone() else {
         unreachable!()
@@ -189,7 +193,11 @@ fn a_sync_left_with_nothing_to_do_does_not_say_it_turned_around() {
     wait_until(&a.core, "a sync that pulls", |s| {
         sync_going(s, Direction::Pull, 1)
     });
-    a.act(Action::AddIgnore("/notes.txt".into()));
+    a.act(Action::AddIgnore {
+        project: None,
+        pattern: "/notes.txt".into(),
+        alongside: None,
+    });
     wait_until(&a.core, "a sync with nothing to do", |s| {
         sync_going(s, Direction::Push, 0)
     });
@@ -208,7 +216,11 @@ fn a_sync_compared_again_the_same_way_says_nothing_about_turning() {
     wait_until(&a.core, "a sync that pulls", |s| {
         sync_going(s, Direction::Pull, 2)
     });
-    a.act(Action::AddIgnore("/notes.txt".into()));
+    a.act(Action::AddIgnore {
+        project: None,
+        pattern: "/notes.txt".into(),
+        alongside: None,
+    });
     wait_until(&a.core, "the sync again", |s| {
         sync_going(s, Direction::Pull, 1)
     });

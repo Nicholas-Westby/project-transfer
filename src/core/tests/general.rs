@@ -121,6 +121,7 @@ fn settings_changes_persist() {
     f.act(Action::SetTheme(ThemeChoice::Light));
     f.act(Action::SetProjectsFolder(f.dir.path().join("Dev")));
     f.act(Action::SetIgnores {
+        conditional: vec![],
         extra: vec!["*.tmp".into(), " ".into()],
         always_include: vec!["bin".into()],
         removed_defaults: vec!["dist".into()],
@@ -144,6 +145,7 @@ fn settings_changes_persist() {
 fn a_bad_ignore_pattern_changes_nothing() {
     let f = Fixture::new();
     f.act(Action::SetIgnores {
+        conditional: vec![],
         extra: vec!["{a,b".into()],
         always_include: vec![],
         removed_defaults: vec![],

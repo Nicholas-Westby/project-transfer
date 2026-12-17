@@ -106,6 +106,13 @@ pub struct Ignored {
     pub files: u64,
 }
 
+impl Preview {
+    /// A name match takes the peer's id only after confirmation.
+    pub fn local_id(&self) -> ProjectId {
+        self.link.as_ref().map_or(self.request.project, |l| l.from)
+    }
+}
+
 impl FolderPreview {
     /// Whether this transfer leaves `rel` as it is: its line, or the line
     /// of a folder above it, is unticked.

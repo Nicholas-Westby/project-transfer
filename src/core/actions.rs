@@ -50,6 +50,7 @@ pub enum Action {
     OrderCommands(ProjectId, crate::model::groups::CommandOrder),
     SetIgnores {
         extra: Vec<String>,
+        conditional: Vec<crate::ignore_rules::Conditional>,
         always_include: Vec<String>,
         removed_defaults: Vec<String>,
     },
@@ -58,7 +59,12 @@ pub enum Action {
     SetInputTypes(Vec<CustomType>),
     /// Adds one pattern to the ignore list, or turns a default back on, and
     /// compares an open preview again so it shows the difference.
-    AddIgnore(String),
+    AddIgnore {
+        project: Option<ProjectId>,
+        pattern: String,
+        alongside: Option<String>,
+    },
+    SetProjectIgnores(ProjectId, crate::ignore_rules::ProjectIgnores),
     OpenLogFolder,
     /// Asks GitHub whether there is a newer version (`UiState::update`).
     CheckForUpdate,

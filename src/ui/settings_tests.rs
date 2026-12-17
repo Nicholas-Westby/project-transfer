@@ -6,6 +6,8 @@ fn me() -> InstanceSettings {
         id: uuid::Uuid::nil(),
         name: "Studio".into(),
         projects_folder: "/dev".into(),
+        conditional_ignores: Vec::new(),
+        project_ignores: Default::default(),
         extra_ignores: vec![],
         always_include: vec![],
         removed_default_ignores: vec![],
@@ -38,7 +40,7 @@ fn an_unchanged_draft_sends_nothing() {
 fn only_changed_parts_are_sent() {
     let mut d = Draft::from(&me());
     d.name = "  Desk  ".into();
-    d.extra.push("*.log".into());
+    d.ignores.list.patterns.push("*.log".into());
     let a = d.actions(&me());
     assert_eq!(a[0], Action::Rename("Desk".into()));
     assert!(matches!(a[1], Action::SetIgnores { .. }));

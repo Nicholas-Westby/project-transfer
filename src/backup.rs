@@ -83,6 +83,8 @@ pub(crate) struct Archive {
     shared_commands: Vec<SharedCommand>,
     // Groups belong to projects even when global preferences are skipped.
     command_order: BTreeMap<ProjectId, CommandOrder>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    project_ignores: BTreeMap<ProjectId, crate::ignore_rules::ProjectIgnores>,
     settings: Option<InstanceSettings>,
     fingerprints: BTreeMap<InstanceId, String>,
 }
@@ -101,6 +103,7 @@ impl Archive {
             projects,
             shared_commands,
             command_order: std::mem::take(&mut settings.command_order),
+            project_ignores: std::mem::take(&mut settings.project_ignores),
             settings: include_settings.then_some(settings),
             fingerprints: peers
                 .iter()

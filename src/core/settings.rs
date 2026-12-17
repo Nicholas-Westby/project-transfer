@@ -49,6 +49,7 @@ impl Core {
             s.last_started.is_some_and(|t| t.project == old)
                 || s.project_order.contains(&old)
                 || s.command_order.contains_key(&old)
+                || s.project_ignores.contains_key(&old)
                 || s.watch.starred.contains(&old)
         };
         if follows(&*self.shared.settings.read().await) {
@@ -58,6 +59,9 @@ impl Core {
                     && t.project == old
                 {
                     t.project = now;
+                }
+                if let Some(list) = s.project_ignores.remove(&old) {
+                    s.project_ignores.insert(now, list);
                 }
                 if let Some(order) = s.command_order.remove(&old) {
                     s.command_order.insert(now, order);

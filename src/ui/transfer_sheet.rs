@@ -93,7 +93,10 @@ impl App {
                 });
                 let (answer, picked) = r.inner;
                 match picked {
-                    Some(Picked::Ignore(d)) => self.view.ignore = Some(*d),
+                    Some(Picked::Ignore(mut d)) => {
+                        d.scope = Some(p.local_id());
+                        self.view.ignore = Some(*d);
+                    }
                     Some(Picked::Open {
                         folder,
                         rel,

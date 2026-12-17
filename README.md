@@ -46,8 +46,37 @@ virtual machine, make sure it exposes those instructions to the guest.
    Changes that would overwrite newer work start unticked.
 
 Star projects to check for changes automatically. Use **Select** to transfer
-several at once. Adjust ignore patterns in **Settings** or use **Ignore…**
-in the preview. The initiating computer's rules apply to both sides.
+several at once.
+
+### Choose what to ignore
+
+- Use **Settings → Ignore list** for rules that apply to every project.
+  Choose **Project ignores** next to **Add folder** for extra patterns in
+  one project. **Rules from Settings** shows the global rules it inherits.
+- In a preview, **Ignore…** on a line starts with that project selected.
+  Choose **All projects** to add a global rule. **Ignore files…** next to
+  batch totals starts with all projects selected. Adding a rule refreshes
+  the preview, including the direction of a Sync.
+- Enter a pattern such as `*.log` or `exports/` and press Enter. Paths
+  start inside each project folder. For example, `/exports/` matches only
+  at the top of each folder. Names are case-sensitive.
+- To keep ordinary `bin` folders and skip C# build output, untick **`bin/`**
+  and tick **`bin/ alongside *.csproj`** under **Conditional defaults**.
+  A file like `src/App/App.csproj` excludes `src/App/bin/` and leaves
+  `src/App/tools/bin/` alone. There are also options for `obj/` alongside
+  `*.csproj` and `target/` alongside `Cargo.toml`. These are off by default.
+- Choose **Add condition** on either list or in a preview to require a
+  file name or wildcard in the same directory. For example, ignore
+  `*.map` with **Only alongside** set to `package.json`. Even an ignored
+  file can satisfy the condition. A directory or symbolic link cannot.
+
+The computer starting a transfer applies its global and project rules
+to both copies. A matching file on **either** computer activates a
+condition for both copies. Update both apps to use conditions. Rules
+stay in the initiating computer's settings. **Always include** takes
+priority unless a parent folder was skipped. **Send everything** bypasses
+both lists once, except for Project Transfer's temporary files.
+Removing a parent folder still removes its ignored contents.
 
 ## Commands and automation
 
@@ -146,7 +175,7 @@ in the preview. The initiating computer's rules apply to both sides.
 Open **Settings → Backup and restore** or add **Backup** and **Restore**
 from **Add command → Built-in commands**. These local shortcuts work on
 **all projects**. Give them descriptions, then choose a file each time.
-The JSON file includes folder locations, project descriptions, scripts,
+The JSON file includes folder locations, project descriptions, project ignores, scripts,
 chains, groups, the shared command library and, by default, global settings.
 Keep it private. Anyone with the file can read the commands and their saved values.
 
@@ -167,8 +196,8 @@ transfer history, logs, pending requests and private keys stay out of
 the backup.
 
 With the window closed, run either command from a terminal. Add
-`--skip-settings` to either one to leave global settings out. Command
-groups are always included.
+`--skip-settings` to either one to leave global settings out. Project
+ignores and command groups are always included.
 
 ```text
 project-transfer backup "my projects.json"

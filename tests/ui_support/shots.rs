@@ -4,6 +4,7 @@ mod batch;
 mod chains;
 mod commands;
 mod files;
+mod ignores;
 mod inputs;
 mod menus;
 mod notifications;
@@ -192,6 +193,7 @@ pub fn all(dir: &Path) {
         fixed_address(h);
     });
     pairing::all(dir);
+    ignores::all(dir);
     shot(dir, "13-settings", FakeBackend::seeded(), |h| {
         h.get_by_label("Settings").click_accesskit();
         h.run_ok();

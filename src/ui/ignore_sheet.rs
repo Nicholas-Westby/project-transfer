@@ -5,15 +5,15 @@
 use super::ignore_effect::{Effect, left_out};
 use super::ignoring::{Suggestion, suggestions};
 use super::preview::{Groups, file_count, group};
-use super::preview_view::{self, Lists, ticks};
+use super::preview_view::ticks;
 use super::theme::Palette;
-use super::widgets::{self, plural};
+use super::widgets;
 use super::{App, dialogs, patterns};
 use crate::core::{Action, UiState};
-use crate::ignore_rules::{IgnoreSpec, Matcher, check, trim};
-use crate::model::InstanceSettings;
+use crate::ignore_rules::{Conditional, IgnoreSpec, Matcher, check, trim};
+use crate::model::{InstanceSettings, ProjectId};
 use crate::transfer::Preview;
-use egui::{Label, RichText, TextEdit, Ui, WidgetInfo};
+use egui::{TextEdit, Ui, WidgetInfo};
 
 const WIDTH: f32 = 560.0;
 const HINT: &str = "/exports/";
@@ -42,6 +42,8 @@ pub struct Draft {
     /// Patterns for that path, narrowest first.
     pub options: Vec<Suggestion>,
     pub pattern: String,
+    pub scope: Option<ProjectId>,
+    pub alongside: Option<String>,
     /// Puts the cursor in the pattern field when the dialog opens blank.
     focus: bool,
     /// The pattern last worked out and what it leaves out, kept until the
@@ -78,7 +80,7 @@ impl Draft {
             return None;
         }
         if self.found.as_ref().is_none_or(|(was, _)| was != pattern) {
-            let found = narrow(me, over, pattern, peer);
+            let found = narrow(me, over, pattern, peer, self.scope);
             self.found = Some((pattern.to_string(), found));
         }
         self.found.as_ref().map(|(_, found)| found)
@@ -87,21 +89,60 @@ impl Draft {
 
 /// What this computer's list, with `pattern` added at its end, would
 /// change in each preview.
-fn narrow(me: &InstanceSettings, over: &Over, pattern: &str, peer: &str) -> Found {
+fn narrow(
+    me: &InstanceSettings,
+    over: &Over,
+    pattern: &str,
+    peer: &str,
+    scope: Option<ProjectId>,
+) -> Found {
     check(pattern)?;
-    let mut spec = IgnoreSpec::from_settings(me);
-    spec.patterns.push(pattern.to_string());
-    let m = Matcher::new(&spec).map_err(|e| format!("{e:#}"))?;
-    let hit = |&(name, p): &(Option<&str>, &Preview)| {
-        let effect = left_out(p, &m);
+    // Unchanged and ignored marker files aren't in these previews. The
+    // active conditions have already pruned them. For a global addition
+    // share one matcher across projects without their own patterns.
+    let mut global = IgnoreSpec::from_settings(me);
+    global.conditional.clear();
+    let before_new = global.patterns.len();
+    global.patterns.push(pattern.to_owned());
+    let compile = |s: &IgnoreSpec| Matcher::new(s).map_err(|e| format!("{e:#}"));
+    let mut common = None;
+    let mut hits = Vec::new();
+    for &(name, p) in over {
+        let id = p.local_id();
+        if scope.is_some_and(|only| id != only) {
+            continue;
+        }
+        let effect = if let Some(list) = me
+            .project_ignores
+            .get(&id)
+            .filter(|list| !list.patterns.is_empty())
+        {
+            let mut spec = global.clone();
+            // A project rule comes last. A global rule precedes the project's list.
+            let at = if scope.is_some() {
+                before_new
+            } else {
+                spec.patterns.len()
+            };
+            spec.patterns.splice(at..at, list.patterns.iter().cloned());
+            left_out(p, &compile(&spec)?)
+        } else {
+            let matcher = match &common {
+                Some(m) => m,
+                None => common.insert(compile(&global)?),
+            };
+            left_out(p, matcher)
+        };
         let touched = file_count(&effect.preview) > 0 || !effect.still_replaced.is_empty();
-        touched.then(|| Hit {
-            name: name.map(String::from),
-            lines: group(&effect.preview, peer),
-            effect,
-        })
-    };
-    Ok(over.iter().filter_map(hit).collect())
+        if touched {
+            hits.push(Hit {
+                name: name.map(String::from),
+                lines: group(&effect.preview, peer),
+                effect,
+            });
+        }
+    }
+    Ok(hits)
 }
 
 impl App {
@@ -115,17 +156,19 @@ impl App {
             // However many choices and matches there are, the buttons stay in
             // the window and the rest scrolls.
             let (ok, enter) = dialogs::sheet_text(ui, "Pattern and what it leaves out", |ui| {
-                let answer = body(ui, s, over, peer, &mut d);
-                ui.add_space(6.0);
-                widgets::small_muted(ui, "The ignore list in Settings applies to every project.");
-                answer
+                scope(ui, s, over, &mut d);
+                body(ui, s, over, peer, &mut d)
             });
             let answer = dialogs::button_row(ui, "Add to ignore list", false, ok);
             if enter && ok { Some(true) } else { answer }
         });
         match (r.dismissed, r.inner) {
             (true, _) | (_, Some(false)) => {}
-            (_, Some(true)) => self.act(Action::AddIgnore(trim(&d.pattern).to_string())),
+            (_, Some(true)) => self.act(Action::AddIgnore {
+                project: d.scope,
+                pattern: trim(&d.pattern).to_string(),
+                alongside: d.alongside,
+            }),
             _ => self.view.ignore = Some(d),
         }
     }
@@ -137,7 +180,11 @@ fn body(ui: &mut Ui, s: &UiState, over: &Over, peer: &str, d: &mut Draft) -> (bo
     let pal = Palette::of(ui.ctx());
     // Only a batch names its previews.
     let these = if over.iter().any(|(name, _)| name.is_some()) {
-        "these projects"
+        if d.scope.is_some() {
+            "this project"
+        } else {
+            "these projects"
+        }
     } else {
         "this transfer"
     };
@@ -165,7 +212,12 @@ fn body(ui: &mut Ui, s: &UiState, over: &Over, peer: &str, d: &mut Draft) -> (bo
         });
     }
     ui.add_space(8.0);
-    widgets::muted(ui, "Pattern");
+    let focus = ui
+        .horizontal(|ui| {
+            widgets::muted(ui, "Pattern");
+            patterns::toggle(ui, &mut d.alongside)
+        })
+        .inner;
     let r = widgets::field(
         ui,
         TextEdit::singleline(&mut d.pattern)
@@ -182,8 +234,24 @@ fn body(ui: &mut Ui, s: &UiState, over: &Over, peer: &str, d: &mut Draft) -> (bo
     if std::mem::take(&mut d.focus) {
         r.request_focus();
     }
-    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    let enter = patterns::alongside_field(ui, &mut d.alongside, focus)
+        || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
     ui.add_space(8.0);
+    if let Some(name) = &d.alongside {
+        if name.trim().is_empty() || d.pattern.trim().is_empty() {
+            return (false, enter);
+        }
+        if let Err(why) = Conditional::new(&d.pattern, name).check() {
+            widgets::error_text(ui, &why);
+            return (false, enter);
+        }
+        // Unchanged or ignored marker files never appear in a preview.
+        widgets::small_muted(
+            ui,
+            "Adding this rule scans both copies again. Review the updated preview before transferring.",
+        );
+        return (true, enter);
+    }
     let ok = match d.found(&s.me, over, peer) {
         None => false,
         Some(Err(why)) => {
@@ -191,61 +259,38 @@ fn body(ui: &mut Ui, s: &UiState, over: &Over, peer: &str, d: &mut Draft) -> (bo
             false
         }
         Some(Ok(hits)) => {
-            leaves_out(ui, hits, these);
+            matches::leaves_out(ui, hits, these);
             true
         }
     };
     (ok, enter)
 }
 
-/// What a usable pattern leaves out of `these`, under each project's name
-/// in a batch, and anything it would leave exposed.
-fn leaves_out(ui: &mut Ui, hits: &[Hit], these: &str) {
-    let pal = Palette::of(ui.ctx());
-    for h in hits {
-        for r in &h.effect.still_replaced {
-            let what = if r.was_folder { "folder" } else { "file" };
-            let by = r.by.strip_prefix("a ").unwrap_or(&r.by);
-            let at = match &h.name {
-                Some(name) => format!("In {name}, `{}`", r.rel),
-                None => format!("`{}`", r.rel),
-            };
-            let warning = format!(
-                "{at} would still be replaced: this pattern leaves out the {what} but not the \
-                 {by} that takes its place. Choose one that matches both."
-            );
-            ui.add(Label::new(ticks(&warning, pal.removed)).wrap());
-        }
-    }
-    let warned = hits.iter().any(|h| !h.effect.still_replaced.is_empty());
-    match hits.iter().map(|h| file_count(&h.effect.preview)).sum() {
-        // The warning above says why; the hint below would mislead.
-        0 if warned => {}
-        0 => {
-            let none = format!(
-                "Nothing in {these} matches. Paths start inside each project folder, and \
-                 capital letters count."
-            );
-            ui.add(Label::new(RichText::new(none).color(pal.muted())).wrap());
-        }
-        n => {
-            let files = plural(n, "file", "files");
-            let says = format!("Leaves out {files} of {these}:");
-            ui.label(RichText::new(says).color(pal.ink));
-            for (i, h) in hits.iter().enumerate() {
-                if file_count(&h.effect.preview) == 0 {
-                    continue;
+mod matches;
+
+fn scope(ui: &mut Ui, s: &UiState, over: &Over, d: &mut Draft) {
+    let was = d.scope;
+    super::arrows::group(ui, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            widgets::muted(ui, "Apply to");
+            for &(name, p) in over {
+                let id = p.local_id();
+                let label = name
+                    .or_else(|| s.project(id).map(|p| p.name.as_str()))
+                    .or_else(|| s.remote_projects.get(&id).map(|p| p.name.as_str()))
+                    .unwrap_or("This project");
+                if super::marks::choice(ui, d.scope == Some(id), format!("{label} only")).clicked()
+                {
+                    d.scope = Some(id);
                 }
-                if let Some(name) = &h.name {
-                    ui.add_space(4.0);
-                    ui.label(RichText::new(name).strong().color(pal.ink));
-                }
-                // Every project's lists have the same titles.
-                ui.push_id(i, |ui| {
-                    let what = Lists::Matches(h.name.as_deref());
-                    preview_view::lists(ui, &h.effect.preview, &h.lines, what)
-                });
             }
-        }
+            if super::marks::choice(ui, d.scope.is_none(), "All projects").clicked() {
+                d.scope = None;
+            }
+        });
+    });
+    if was != d.scope {
+        d.found = None;
     }
+    ui.add_space(6.0);
 }

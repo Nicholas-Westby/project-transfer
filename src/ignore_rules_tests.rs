@@ -48,7 +48,7 @@ fn with(patterns: &[&str], always: &[&str]) -> Matcher {
     Matcher::new(&IgnoreSpec {
         patterns: patterns.iter().map(|s| s.to_string()).collect(),
         always_include: always.iter().map(|s| s.to_string()).collect(),
-        send_everything: false,
+        ..Default::default()
     })
     .unwrap()
 }
@@ -164,6 +164,8 @@ fn spec_from_settings_applies_removals_and_extras() {
         id: uuid::Uuid::new_v4(),
         name: "x".into(),
         projects_folder: "/p".into(),
+        conditional_ignores: Vec::new(),
+        project_ignores: Default::default(),
         extra_ignores: vec!["*.log".into()],
         always_include: vec!["keep/".into()],
         removed_default_ignores: vec!["bin/".into()],

@@ -1,5 +1,5 @@
 use super::{Entry, Kind, Manifest};
-use crate::ignore_rules::{Matcher, TEMP_SUFFIX, is_clutter};
+use crate::ignore_rules::{Active, Matcher, TEMP_SUFFIX, is_clutter};
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::Path;
@@ -9,7 +9,21 @@ use std::path::Path;
 /// deliberately not read. With `compose`, a name stored decomposed is
 /// listed composed (see `compose_for`).
 pub fn scan(root: &Path, matcher: &Matcher, compose: bool) -> anyhow::Result<Manifest> {
-    let mut m = Manifest::default();
+    scan_with(root, matcher, compose, None)
+}
+
+/// The peer's scan arrives first. Use its markers while walking this
+/// copy so a folder ignored on its word is never opened here.
+pub(crate) fn scan_with(
+    root: &Path,
+    matcher: &Matcher,
+    compose: bool,
+    known: Option<Active>,
+) -> anyhow::Result<Manifest> {
+    let mut m = Manifest {
+        conditions: matcher.has_conditions().then(|| known.unwrap_or_default()),
+        ..Default::default()
+    };
     if std::fs::symlink_metadata(root).is_err() {
         return Ok(m);
     }
@@ -59,6 +73,10 @@ fn walk(
     m: &mut Manifest,
     chain: &mut Vec<String>,
 ) -> anyhow::Result<()> {
+    // Directory order is unspecified. Buffer only possible targets, so
+    // even a marker listed last can prune its siblings before descent.
+    let mut waiting = Vec::new();
+    let mut hits = Vec::new();
     for item in std::fs::read_dir(dir)? {
         let item = item?;
         let Some(mut name) = item.file_name().to_str().map(str::to_owned) else {
@@ -69,16 +87,54 @@ fn walk(
         if compose {
             name = super::spelling::composed(dir, name, &meta);
         }
+        if meta.is_file()
+            && let Some(active) = &mut m.conditions
+        {
+            matcher.observe(&name, rel, active, &mut hits);
+        }
         let child = if rel.is_empty() {
             name
         } else {
             format!("{rel}/{name}")
         };
+        let ignored = matcher.is_ignored(&child, meta.is_dir());
+        let entry = Child { item, meta, child };
+        if !ignored && matcher.waits_for_siblings(&entry.child, entry.meta.is_dir()) {
+            waiting.push(entry);
+        } else {
+            entry.visit(ignored, matcher, compose, m, chain)?;
+        }
+    }
+    for entry in waiting {
+        let ignored = m.conditions.as_ref().is_some_and(|active| {
+            matcher.conditional_match(&entry.child, entry.meta.is_dir(), active)
+        });
+        entry.visit(ignored, matcher, compose, m, chain)?;
+    }
+    Ok(())
+}
+
+struct Child {
+    item: std::fs::DirEntry,
+    meta: std::fs::Metadata,
+    child: String,
+}
+
+impl Child {
+    fn visit(
+        self,
+        ignored: bool,
+        matcher: &Matcher,
+        compose: bool,
+        m: &mut Manifest,
+        chain: &mut Vec<String>,
+    ) -> anyhow::Result<()> {
+        let Self { item, meta, child } = self;
         let ft = meta.file_type();
         if ft.is_dir() {
-            if matcher.is_ignored(&child, true) {
+            if ignored {
                 m.ignored_dirs.push(child);
-                continue;
+                return Ok(());
             }
             m.entries.push(Entry {
                 rel: child.clone(),
@@ -87,7 +143,7 @@ fn walk(
             chain.push(child.clone());
             walk(&item.path(), &child, matcher, compose, m, chain)?;
             chain.pop();
-        } else if matcher.is_ignored(&child, false) {
+        } else if ignored {
             if child.ends_with(TEMP_SUFFIX) {
                 m.leftovers.push(item.path());
             }
@@ -113,8 +169,8 @@ fn walk(
                 },
             });
         }
+        Ok(())
     }
-    Ok(())
 }
 
 /// Adds `n` to the count of every folder in `chain`.

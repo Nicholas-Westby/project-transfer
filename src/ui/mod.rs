@@ -74,6 +74,7 @@ mod preview_notes;
 mod preview_row;
 mod preview_view;
 mod project_drag;
+mod project_ignores;
 pub mod project_order;
 mod project_rows;
 mod project_view;
@@ -289,6 +290,7 @@ impl App {
                 listed,
             } => self.pair_setup_sheet(ui, s, target, requested, offered, listed),
             Sheet::Settings(draft) => self.settings_sheet(ui, s, draft),
+            Sheet::ProjectIgnores(id, draft) => self.project_ignores_sheet(ui, s, id, draft),
             Sheet::Configuration(draft) => self.configuration_sheet(ui, draft),
             Sheet::EditConfiguration(draft) => self.edit_configuration(ui, draft),
             Sheet::Organize(draft) => self.organize_sheet(ui, s, draft),

@@ -28,6 +28,10 @@ pub struct Entry {
 pub struct Manifest {
     /// Sorted by `rel`.
     pub entries: Vec<Entry>,
+    /// Rule numbers whose sibling file exists, even if the file itself
+    /// was ignored. None on scans without conditions and on older peers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conditions: Option<crate::ignore_rules::Active>,
     /// Ignored files under each existing directory ("" is the root), so a
     /// removed directory can report how many ignored files go with it.
     /// Files inside the folders in `ignored_dirs` are added once counted.
@@ -79,10 +83,11 @@ impl Change {
 }
 
 mod compare;
+mod conditions;
 mod scan;
 mod spelling;
 
 pub use compare::{Change, Plan, compare, resolve_hashes};
 pub use scan::{hash_file, scan};
-pub(crate) use scan::{is_exec, mtime_ms};
+pub(crate) use scan::{is_exec, mtime_ms, scan_with};
 pub use spelling::compose_for;

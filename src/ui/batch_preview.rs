@@ -34,7 +34,14 @@ impl Pick {
                 rel,
                 copies,
             } => Pick::Open(FileAsk::new(p, folder, &rel, copies)),
-            Picked::Ignore(d) => Pick::Ignore(d),
+            Picked::Ignore(mut d) => {
+                // A line belongs to its project. The button next to the
+                // batch totals starts out showing all projects.
+                if !d.options.is_empty() {
+                    d.scope = Some(p.local_id());
+                }
+                Pick::Ignore(d)
+            }
             Picked::Tick {
                 folder,
                 rel,

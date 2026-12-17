@@ -105,6 +105,12 @@ pub struct InstanceSettings {
     pub projects_folder: PathBuf,
     #[serde(default)]
     pub extra_ignores: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub conditional_ignores: Vec<crate::ignore_rules::Conditional>,
+    /// Local to this computer, like command groups. A backup keeps them
+    /// with the projects even when it leaves out global settings.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub project_ignores: std::collections::BTreeMap<ProjectId, crate::ignore_rules::ProjectIgnores>,
     #[serde(default)]
     pub always_include: Vec<String>,
     #[serde(default)]

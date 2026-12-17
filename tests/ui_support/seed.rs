@@ -42,6 +42,8 @@ pub fn seeded_state() -> UiState {
         id: id(1),
         name: "Studio Amber Otter".into(),
         projects_folder: PathBuf::from("/Users/jdoe/Dev"),
+        conditional_ignores: Vec::new(),
+        project_ignores: Default::default(),
         extra_ignores: vec!["*.log".into()],
         always_include: vec![".env.example".into()],
         removed_default_ignores: vec!["packages/".into()],

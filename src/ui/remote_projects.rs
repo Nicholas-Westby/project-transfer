@@ -124,6 +124,14 @@ impl App {
                     pull = Some(*id);
                 }
             });
+            // A preview can save a project rule even when the first pull
+            // is cancelled. Keep those rules reachable before adoption.
+            if s.me.project_ignores.contains_key(id) {
+                ui.horizontal(|ui| {
+                    ui.add_space(list_width::REMOTE_INDENT);
+                    self.project_ignores_button(ui, s, *id);
+                });
+            }
         }
         if let Some(id) = tick {
             self.clicked(ui, id, listed);

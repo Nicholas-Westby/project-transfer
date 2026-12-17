@@ -6,8 +6,8 @@ use super::preview_view::ticks;
 use super::said;
 use super::theme::Palette;
 use super::{links, widgets};
-use crate::ignore_rules::{check, trim};
-use egui::{Grid, TextEdit, Ui, WidgetInfo};
+use crate::ignore_rules::{Conditional, ProjectIgnores, check, trim};
+use egui::{Grid, Response, TextEdit, Ui};
 
 /// One of each kind of pattern people need, the anchored kind last.
 const EXAMPLES: &[(&str, &str)] = &[
@@ -41,21 +41,9 @@ pub(super) fn help(ui: &mut Ui) {
     );
 }
 
-/// A list of patterns with Remove buttons and a field to add one. A pattern
-/// that can't be used says why before it can be added, and one that starts
-/// with the name of one of `folders` offers to drop it.
-pub(super) fn pattern_list(
-    ui: &mut Ui,
-    title: &str,
-    list: &mut Vec<String>,
-    draft: &mut String,
-    field: (&str, &str),
-    add_label: &str,
-    folders: &[&str],
-) {
+/// Entries common to both scopes and to Always include.
+fn existing(ui: &mut Ui, list: &mut Vec<String>, folders: &[&str]) {
     let pal = Palette::of(ui.ctx());
-    let (field_label, hint) = field;
-    widgets::muted(ui, title);
     let mut remove = None;
     let mut fix = None;
     for (i, pat) in list.iter().enumerate() {
@@ -92,44 +80,190 @@ pub(super) fn pattern_list(
             list[i] = fixed;
         }
     }
-    // Read after the field takes this frame's typing, so a pattern typed
-    // and entered in one frame still counts.
-    let problem = ui
-        .horizontal(|ui| {
-            let r = widgets::field(
-                ui,
-                TextEdit::singleline(draft)
-                    // The same field however many patterns are above it,
-                    // so the keyboard can come back to it.
-                    .id(ui.make_persistent_id(("new pattern", title)))
-                    .hint_text(widgets::hint(hint).monospace())
-                    .font(egui::TextStyle::Monospace)
-                    .desired_width(220.0),
-            );
-            let pattern = trim(draft).to_string();
-            r.widget_info(|| {
-                let mut info = WidgetInfo::text_edit(true, &pattern, &pattern, hint);
-                info.label = Some(field_label.into());
-                info
-            });
-            let problem = match pattern.is_empty() {
-                true => None,
-                false => check(&pattern).err(),
-            };
-            let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            let ok = !pattern.is_empty() && problem.is_none() && !list.contains(&pattern);
-            let clicked = ui.add_enabled(ok, egui::Button::new(add_label)).clicked();
-            if ok && (clicked || enter) {
-                list.push(pattern);
-                draft.clear();
-                // The button turns off with the field empty, and Enter
-                // leaves the field: the keyboard is ready for the next one.
+}
+
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Editor {
+    pub list: ProjectIgnores,
+    pub pattern: String,
+    pub alongside: Option<String>,
+}
+
+impl Editor {
+    pub(super) fn show(&mut self, ui: &mut Ui, folders: &[&str], global: bool) {
+        widgets::muted(
+            ui,
+            if global {
+                "Your patterns"
+            } else {
+                "Additional patterns"
+            },
+        );
+        existing(ui, &mut self.list.patterns, folders);
+        let pal = Palette::of(ui.ctx());
+        self.list.conditional.retain(|rule| {
+            if global && rule.built_in() {
+                return true;
+            }
+            ui.horizontal_wrapped(|ui| {
+                ui.label(widgets::mono(&rule.pattern).color(pal.ink));
+                widgets::muted(ui, "alongside");
+                ui.label(widgets::mono(&rule.alongside).color(pal.ink));
+                links::room(ui);
+                let r = widgets::quiet(ui, "Remove", Some(pal.removed));
+                let name = format!("Remove {} alongside {}", rule.pattern, rule.alongside);
+                !said::named(r, &name).clicked()
+            })
+            .inner
+        });
+
+        // Enter still adds a normal pattern directly. The second field
+        // takes no space until a condition is requested.
+        let (r, clicked, focus) = ui
+            .horizontal_wrapped(|ui| {
+                let r = field(ui, &mut self.pattern, "New pattern", "*.log");
+                let ok = self.ready() == Ok(true);
+                let clicked = ui
+                    .add_enabled(ok, egui::Button::new("Add pattern"))
+                    .clicked();
+                let focus = toggle(ui, &mut self.alongside);
+                (r, clicked, focus)
+            })
+            .inner;
+        let enter = alongside_field(ui, &mut self.alongside, focus) || entered(ui, &r);
+        match self.ready() {
+            Err(why) => {
+                widgets::error_text(ui, &why);
+            }
+            Ok(true) if clicked || enter => {
+                self.add();
                 r.request_focus();
             }
-            problem
+            // Save stays off meanwhile, and nothing else here says why.
+            Ok(false) if self.alongside.is_some() && !self.blank() => {
+                widgets::small_muted(
+                    ui,
+                    "Fill in both fields to add this rule, or remove the condition.",
+                );
+            }
+            _ => {}
+        }
+    }
+
+    /// Also used by the project's Save button, so a last pattern still
+    /// in the field isn't lost.
+    pub(super) fn ready(&self) -> Result<bool, String> {
+        let pattern = trim(&self.pattern);
+        if pattern.is_empty() {
+            return Ok(false);
+        }
+        if let Some(name) = &self.alongside {
+            if name.trim().is_empty() {
+                return Ok(false);
+            }
+            let rule = Conditional::new(pattern, name);
+            rule.check()?;
+            if self.list.conditional.contains(&rule) {
+                return Err("This rule is already on the list.".into());
+            }
+        } else {
+            check(pattern).map_err(|e| format!("This pattern can't be used: {e}."))?;
+            if self.list.patterns.iter().any(|p| p == pattern) {
+                return Err("This pattern is already on the list.".into());
+            }
+        }
+        Ok(true)
+    }
+
+    pub(super) fn can_save(&self) -> bool {
+        self.blank() || self.ready() == Ok(true)
+    }
+
+    /// Nothing typed, with a condition asked for or not: nothing to add.
+    fn blank(&self) -> bool {
+        let unnamed = |name: &String| name.trim().is_empty();
+        self.pattern.trim().is_empty() && self.alongside.as_ref().is_none_or(unnamed)
+    }
+
+    pub(super) fn add(&mut self) {
+        let pattern = trim(&self.pattern);
+        let condition = self.alongside.take();
+        match condition {
+            _ if pattern.is_empty() => {}
+            Some(name) => self.list.conditional.push(Conditional::new(pattern, &name)),
+            None => self.list.patterns.push(pattern.to_string()),
+        }
+        self.pattern.clear();
+    }
+}
+
+pub(super) fn toggle(ui: &mut Ui, alongside: &mut Option<String>) -> bool {
+    let label = if alongside.is_some() {
+        "Remove condition"
+    } else {
+        "Add condition"
+    };
+    let pal = Palette::of(ui.ctx());
+    if widgets::quiet(ui, label, Some(pal.route)).clicked() {
+        *alongside = alongside.is_none().then(String::new);
+        return alongside.is_some();
+    }
+    false
+}
+
+pub(super) fn alongside_field(ui: &mut Ui, alongside: &mut Option<String>, focus: bool) -> bool {
+    let Some(name) = alongside else { return false };
+    let r = ui
+        .horizontal_wrapped(|ui| {
+            widgets::muted(ui, "Only alongside");
+            field(ui, name, "Only alongside, file name pattern", "*.csproj")
         })
         .inner;
-    if let Some(why) = problem {
-        widgets::error_text(ui, &format!("This pattern can't be used: {why}."));
+    if focus {
+        r.request_focus();
     }
+    widgets::small_muted(
+        ui,
+        "Use a file name or wildcard. If either copy has a matching file in the same folder, both copies skip the item.",
+    );
+    entered(ui, &r)
+}
+
+pub(super) fn includes(ui: &mut Ui, list: &mut Vec<String>, draft: &mut String, folders: &[&str]) {
+    widgets::muted(ui, "Always include");
+    existing(ui, list, folders);
+    ui.horizontal_wrapped(|ui| {
+        let r = field(ui, draft, "New always include pattern", ".env.example");
+        let pattern = trim(draft).to_string();
+        let problem = check(&pattern).err();
+        let ok = !pattern.is_empty() && problem.is_none() && !list.contains(&pattern);
+        let clicked = ui
+            .add_enabled(ok, egui::Button::new("Add to always include"))
+            .clicked();
+        if ok && (clicked || entered(ui, &r)) {
+            list.push(pattern);
+            draft.clear();
+            r.request_focus();
+        }
+        if let Some(why) = problem {
+            widgets::error_text(ui, &format!("This pattern can't be used: {why}."));
+        }
+    });
+}
+
+fn field(ui: &mut Ui, draft: &mut String, label: &str, hint: &str) -> Response {
+    let r = widgets::field(
+        ui,
+        TextEdit::singleline(draft)
+            .id(ui.make_persistent_id(label))
+            .hint_text(widgets::hint(hint).monospace())
+            .font(egui::TextStyle::Monospace)
+            .desired_width(220.0),
+    );
+    super::command_fields::named(&r, label, draft);
+    r
+}
+
+fn entered(ui: &Ui, r: &Response) -> bool {
+    r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
 }

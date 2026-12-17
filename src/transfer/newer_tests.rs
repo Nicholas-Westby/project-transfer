@@ -163,8 +163,7 @@ fn what_the_usual_list_leaves_out_has_no_record() {
     ]);
     let usual = Matcher::new(&IgnoreSpec {
         patterns: vec!["node_modules/".into()],
-        always_include: vec![],
-        send_everything: false,
+        ..Default::default()
     })
     .unwrap();
     let both = held(&[]);

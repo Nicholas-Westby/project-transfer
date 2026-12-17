@@ -187,7 +187,7 @@ impl App {
             dialogs::sheet_title(ui, title);
             dialogs::sheet_body(ui, |ui| {
                 widgets::section(ui, "All projects on this computer");
-                ui.label("Includes folder locations, project descriptions, scripts, chains, shared commands and command groups.");
+                ui.label("Includes folder locations, project descriptions, project ignores, scripts, chains, shared commands and command groups.");
                 widgets::small_muted(
                     ui,
                     "Project files, pairing keys, logs and API tokens stay on this computer.",

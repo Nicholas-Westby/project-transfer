@@ -156,3 +156,28 @@ fn cli_requires_confirmation_and_can_leave_out_global_settings() {
     run(&["restore", "--confirm", &file]).unwrap();
     assert_eq!(store.load_or_create_instance().unwrap(), prefs);
 }
+
+#[test]
+fn project_ignores_survive_a_backup_that_skips_settings() {
+    use crate::ignore_rules::{Conditional, ProjectIgnores};
+    let me = Fixture::new();
+    let id = me.create("Garden", "garden").id;
+    let list = ProjectIgnores {
+        patterns: vec!["exports/".into()],
+        conditional: vec![Conditional::new("bin/", "*.csproj")],
+    };
+    me.act(Action::SetProjectIgnores(id, list.clone()));
+    let file = me.dir.path().join("garden.json");
+    me.act(Action::Backup(file.clone(), false));
+    let target = tempfile::tempdir().unwrap();
+    let store = store_in(target.path());
+    let mut local = store.load_or_create_instance().unwrap();
+    local
+        .conditional_ignores
+        .push(Conditional::new("target/", "Cargo.toml"));
+    store.save_instance(&local).unwrap();
+    crate::backup::offline(&store, Restore, &file, false).unwrap();
+    let restored = store.load_or_create_instance().unwrap();
+    assert_eq!(restored.conditional_ignores, local.conditional_ignores);
+    assert_eq!(restored.project_ignores[&id], list);
+}

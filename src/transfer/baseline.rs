@@ -6,7 +6,7 @@
 //! computers' clocks need not agree.
 
 use super::preview::{FolderPreview, under_any};
-use crate::ignore_rules::{IgnoreSpec, Matcher};
+use crate::ignore_rules::Matcher;
 use crate::manifest::{Change, Kind, Manifest};
 use crate::model::{FolderId, InstanceId, Project, ProjectId};
 use crate::net::Shared;
@@ -72,19 +72,6 @@ pub fn link_fingerprint(rel: &str, target: &str) -> u64 {
     let mut first = [0u8; 8];
     first.copy_from_slice(&h.finalize().as_bytes()[..8]);
     u64::from_le_bytes(first)
-}
-
-/// With "Send everything", the usual ignore list: what it leaves out never
-/// travels otherwise, so no baseline holds it.
-pub(super) fn usual(spec: &IgnoreSpec) -> anyhow::Result<Option<Matcher>> {
-    spec.send_everything
-        .then(|| {
-            Matcher::new(&IgnoreSpec {
-                send_everything: false,
-                ..spec.clone()
-            })
-        })
-        .transpose()
 }
 
 /// The fingerprints of the files and links a transfer from `src` leaves

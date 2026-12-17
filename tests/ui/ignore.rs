@@ -102,7 +102,14 @@ fn each_choice_says_what_it_leaves_out_before_it_is_added() {
     assert!(fake.actions().is_empty());
     h.get_by_label("Add to ignore list").click();
     h.run();
-    assert_eq!(fake.actions(), vec![Action::AddIgnore("*.svg".into())]);
+    assert_eq!(
+        fake.actions(),
+        vec![Action::AddIgnore {
+            project: Some(uuid::Uuid::from_u128(10)),
+            pattern: "*.svg".into(),
+            alongside: None
+        }]
+    );
     assert!(h.state().view.ignore.is_none());
 }
 

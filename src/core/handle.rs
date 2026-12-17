@@ -36,14 +36,20 @@ impl Core {
             Action::SetProjectOrder(order) => self.set_project_order(order).await,
             Action::SetIgnores {
                 extra,
+                conditional,
                 always_include,
                 removed_defaults,
             } => {
-                self.set_ignores(extra, always_include, removed_defaults)
+                self.set_ignores(extra, conditional, always_include, removed_defaults)
                     .await
             }
             Action::SetInputTypes(types) => self.set_input_types(types).await,
-            Action::AddIgnore(pattern) => self.add_ignore(pattern).await,
+            Action::AddIgnore {
+                project,
+                pattern,
+                alongside,
+            } => self.add_ignore(project, pattern, alongside).await,
+            Action::SetProjectIgnores(id, list) => self.set_project_ignores(id, list).await,
             Action::OpenLogFolder => self.open_log_folder(),
             Action::CheckForUpdate => {
                 self.check_for_update();

@@ -32,7 +32,7 @@ pub(crate) async fn summarize(
     peer: InstanceId,
     os: Os,
 ) -> anyhow::Result<Summary> {
-    let spec = IgnoreSpec::from_settings(&*shared.settings.read().await);
+    let spec = IgnoreSpec::for_project(&*shared.settings.read().await, project.id);
     let p = project.clone();
     let store = shared.store.clone();
     let cancel = CancellationToken::new();

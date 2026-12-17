@@ -162,11 +162,15 @@ impl App {
                 }
             });
         ui.add_space(2.0);
-        if widgets::quiet(ui, "Add folder", Some(pal.route)).clicked()
-            && let Some(path) = self.pick_folder("Choose a folder to add to this project")
-        {
-            self.act(Action::AddFolder(p.id, path));
-        }
+        ui.horizontal_wrapped(|ui| {
+            if widgets::quiet(ui, "Add folder", Some(pal.route)).clicked()
+                && let Some(path) = self.pick_folder("Choose a folder to add to this project")
+            {
+                self.act(Action::AddFolder(p.id, path));
+            }
+            links::room(ui);
+            self.project_ignores_button(ui, s, p.id);
+        });
     }
 
     /// The one common fix stays visible; the rest sit in a small menu so

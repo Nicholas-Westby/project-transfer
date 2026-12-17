@@ -206,3 +206,6 @@ fn hash_is_blake3_hex() {
         blake3::hash(b"hello").to_hex().to_string()
     );
 }
+
+#[path = "condition_tests.rs"]
+mod conditions;

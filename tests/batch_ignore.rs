@@ -45,7 +45,23 @@ fn adding_a_pattern_compares_the_whole_batch_again() {
     let first = compared(&a);
     assert!(first.items.iter().all(adds_exports), "{first:?}");
 
-    a.act(Action::AddIgnore("/exports/".into()));
+    a.act(Action::AddIgnore {
+        project: Some(web),
+        pattern: "/exports/".into(),
+        alongside: None,
+    });
+    wait(&a, "only the web project leaves out exports", |s| {
+        ready_and(&s.transfer, |b| {
+            b.items.iter().any(|i| i.project == web && !adds_exports(i))
+                && b.items.iter().any(|i| i.project == api && adds_exports(i))
+        })
+    });
+
+    a.act(Action::AddIgnore {
+        project: None,
+        pattern: "/exports/".into(),
+        alongside: None,
+    });
     wait(&a, "the batch compared again without the exports", |s| {
         ready_and(&s.transfer, |b| !b.items.iter().any(adds_exports))
     });
@@ -91,7 +107,11 @@ fn a_synced_project_that_turns_around_says_so() {
     ask(&a, &b, TransferKind::Sync, vec![garden, notes]);
     let pushes = compared(&a);
     assert_eq!(way(&pushes, 0), Some(Direction::Push), "{pushes:?}");
-    a.act(Action::AddIgnore("/exports/".into()));
+    a.act(Action::AddIgnore {
+        project: None,
+        pattern: "/exports/".into(),
+        alongside: None,
+    });
     wait(&a, "garden to pull instead", |s| {
         ready_and(&s.transfer, |b| way(b, 0) == Some(Direction::Pull))
     });

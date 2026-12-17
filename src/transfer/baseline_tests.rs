@@ -1,4 +1,5 @@
 use super::*;
+use crate::ignore_rules::IgnoreSpec;
 use crate::manifest::Entry;
 
 fn file(rel: &str, size: u64, mtime_ms: i64) -> Entry {
@@ -41,11 +42,11 @@ fn the_baseline_leaves_out_what_the_destination_never_gets() {
     // it; Windows can't hold CON.txt.
     let spec = IgnoreSpec {
         patterns: vec!["node_modules/".into()],
-        always_include: vec![],
         send_everything: true,
+        ..Default::default()
     };
     let skipped = [("CON.txt".to_string(), "Windows can't hold it.".to_string())];
-    let usual = usual(&spec).unwrap();
+    let usual = Matcher::new(&spec).unwrap().usual();
     let both: Baseline = expected(&src, usual.as_ref(), &skipped)
         .into_iter()
         .collect();
@@ -147,11 +148,11 @@ fn the_baseline_holds_the_links_that_arrive() {
     };
     let spec = IgnoreSpec {
         patterns: vec!["node_modules/".into()],
-        always_include: vec![],
         send_everything: true,
+        ..Default::default()
     };
     let skipped = [("CON".to_string(), "Windows can't hold it.".to_string())];
-    let usual = usual(&spec).unwrap();
+    let usual = Matcher::new(&spec).unwrap().usual();
     let both: Baseline = expected(&src, usual.as_ref(), &skipped)
         .into_iter()
         .collect();

@@ -3,14 +3,14 @@
 //! and the control API.
 
 use super::command_fields::named;
-use super::patterns::{self, pattern_list};
+use super::patterns;
 use super::theme::Palette;
 use super::tick_mark;
 use super::types_settings::{self, Types};
 use super::widgets::{self, display_path};
 use super::{App, Sheet, control_api, dialogs, links};
 use crate::core::{Action, UiState};
-use crate::ignore_rules::DEFAULT_IGNORES;
+use crate::ignore_rules::{DEFAULT_IGNORES, ProjectIgnores};
 use crate::model::{ControlApi, ControlTransfers, InstanceSettings};
 use egui::{Grid, TextEdit, Ui};
 use std::path::PathBuf;
@@ -19,10 +19,9 @@ use std::path::PathBuf;
 pub struct Draft {
     pub name: String,
     pub projects_folder: PathBuf,
-    pub extra: Vec<String>,
+    pub ignores: patterns::Editor,
     pub always_include: Vec<String>,
     pub removed_defaults: Vec<String>,
-    pub new_pattern: String,
     pub new_include: String,
     /// Whether starred projects are checked for changes, and how many
     /// minutes apart.
@@ -47,10 +46,15 @@ impl From<&InstanceSettings> for Draft {
         Draft {
             name: s.name.clone(),
             projects_folder: s.projects_folder.clone(),
-            extra: s.extra_ignores.clone(),
+            ignores: patterns::Editor {
+                list: ProjectIgnores {
+                    patterns: s.extra_ignores.clone(),
+                    conditional: s.conditional_ignores.clone(),
+                },
+                ..Default::default()
+            },
             always_include: s.always_include.clone(),
             removed_defaults: s.removed_default_ignores.clone(),
-            new_pattern: String::new(),
             new_include: String::new(),
             watch_on: s.watch.on,
             every_min: s.watch.every_min,
@@ -76,12 +80,14 @@ impl Draft {
         if self.projects_folder != me.projects_folder {
             out.push(Action::SetProjectsFolder(self.projects_folder.clone()));
         }
-        if self.extra != me.extra_ignores
+        if self.ignores.list.patterns != me.extra_ignores
+            || self.ignores.list.conditional != me.conditional_ignores
             || self.always_include != me.always_include
             || self.removed_defaults != me.removed_default_ignores
         {
             out.push(Action::SetIgnores {
-                extra: self.extra.clone(),
+                extra: self.ignores.list.patterns.clone(),
+                conditional: self.ignores.list.conditional.clone(),
                 always_include: self.always_include.clone(),
                 removed_defaults: self.removed_defaults.clone(),
             });
@@ -131,12 +137,15 @@ impl App {
                 ui,
                 "Save settings",
                 false,
-                !d.name.trim().is_empty() && control_api::timeout(&d.remote_minutes).is_some(),
+                !d.name.trim().is_empty()
+                    && control_api::timeout(&d.remote_minutes).is_some()
+                    && d.ignores.can_save(),
             )
         });
         match (r.dismissed, r.inner) {
             (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
             (_, Some(true)) => {
+                d.ignores.add();
                 for a in d.actions(&s.me) {
                     self.act(a);
                 }
@@ -191,9 +200,8 @@ impl App {
         widgets::section(ui, "Ignore list");
         widgets::small_muted(
             ui,
-            "Files and folders that match a ticked or listed pattern are left out of the \
-             transfers this computer starts, on both computers. Changes apply to the next \
-             transfer.",
+            "These rules apply to every project on both computers when you start a transfer. \
+             For one project, use Project ignores next to Add folder.",
         );
         ui.add_space(4.0);
         Grid::new("defaults")
@@ -222,15 +230,9 @@ impl App {
             .flat_map(|p| p.folders.iter().map(|f| f.name.as_str()))
             .collect();
         ui.add_space(8.0);
-        pattern_list(
-            ui,
-            "Your patterns",
-            &mut d.extra,
-            &mut d.new_pattern,
-            ("New pattern", "*.log"),
-            "Add pattern",
-            &folders,
-        );
+        super::project_ignores::defaults(ui, &mut d.ignores.list, &d.removed_defaults);
+        ui.add_space(8.0);
+        d.ignores.show(ui, &folders, true);
         ui.add_space(4.0);
         patterns::help(ui);
         widgets::small_muted(
@@ -238,15 +240,7 @@ impl App {
             "You can also ignore files straight from a transfer's preview.",
         );
         ui.add_space(8.0);
-        pattern_list(
-            ui,
-            "Always include",
-            &mut d.always_include,
-            &mut d.new_include,
-            ("New always include pattern", ".env.example"),
-            "Add to always include",
-            &folders,
-        );
+        patterns::includes(ui, &mut d.always_include, &mut d.new_include, &folders);
         widgets::small_muted(
             ui,
             "Always include wins over every ignore pattern, except inside a folder that is \

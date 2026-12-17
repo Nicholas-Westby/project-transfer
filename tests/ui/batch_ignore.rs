@@ -40,12 +40,22 @@ fn a_file_in_a_batch_is_ignored_in_every_project_it_matches() {
     h.run();
     let d = h.state().view.ignore.clone().expect("the dialog opens");
     assert_eq!(d.pattern, "/README.md");
+    h.get_by_label("Leaves out 1 file of this project:");
+    h.get_by_label("All projects").click();
+    h.run();
     // seed-catalog has a README.md of its own.
     h.get_by_label("Leaves out 2 files of these projects:");
     assert!(fake.actions().is_empty(), "{:?}", fake.actions());
     h.get_by_label("Add to ignore list").click();
     h.run();
-    assert_eq!(fake.actions(), vec![Action::AddIgnore("/README.md".into())]);
+    assert_eq!(
+        fake.actions(),
+        vec![Action::AddIgnore {
+            project: None,
+            pattern: "/README.md".into(),
+            alongside: None
+        }]
+    );
     assert!(h.state().view.ignore.is_none());
 }
 

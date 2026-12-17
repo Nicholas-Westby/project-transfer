@@ -60,9 +60,9 @@ pub(super) async fn look(
         other => return Err(unexpected(conn, "the project request", other)),
     };
     let settings = shared.settings.read().await.clone();
-    let mut spec = IgnoreSpec::from_settings(&settings);
+    let mut spec = IgnoreSpec::for_project(&settings, req.project);
     spec.send_everything = req.send_everything;
-    Matcher::new(&spec)?;
+    let matcher = Matcher::new(&spec)?;
     let local = projects.into_iter().find(|p| p.id == project);
     // What both held after their last transfer tells which side changed a
     // file.
@@ -72,6 +72,7 @@ pub(super) async fn look(
     let mut ctx = Ctx {
         conn,
         spec,
+        matcher,
         project,
         warnings: Vec::new(),
         left_out: Vec::new(),
@@ -84,13 +85,6 @@ pub(super) async fn look(
         settings: &settings,
         home: shared.home.as_deref(),
         kept_by,
-        // "Send everything" changes what moves, not which way: what the
-        // usual list leaves out never travelled, so it tells nothing.
-        usual: if req.send_everything {
-            Some(Matcher::new(&IgnoreSpec::from_settings(&settings))?)
-        } else {
-            None
-        },
         known,
         paths: list.then(Paths::default),
     };
@@ -103,7 +97,13 @@ pub(super) async fn look(
     if !recorded {
         tally.unrecorded = 0;
     }
-    let Ctx { scans, .. } = ctx;
+    let Ctx {
+        mut scans,
+        spec,
+        matcher,
+        ..
+    } = ctx;
+    scans.rules = Some((spec, matcher));
     Ok(Looked {
         local,
         info,
@@ -119,8 +119,6 @@ struct Look<'a> {
     settings: &'a InstanceSettings,
     home: Option<&'a std::path::Path>,
     kept_by: KeptBy,
-    /// The usual ignore list when "Send everything" is ticked.
-    usual: Option<Matcher>,
     /// For a check: what earlier checks learned by hashing.
     known: Option<&'a mut Known>,
     /// For a compare: the files counted, by path.
@@ -185,15 +183,22 @@ impl Look<'_> {
             multi: f.multi,
             hint,
         };
-        let remote = ctx.remote_scan(ask).await?;
-        // A folder there that isn't set up there is missing there; its
-        // default place may hold something else.
-        let there = (remote.set_up && remote.exists).then_some(&remote.manifest);
+        let mut remote = ctx.remote_scan(ask).await?;
         let compose = compose_for(remote.os);
-        let here = match &f.here {
-            Some(root) => Some(ctx.local_scan(root.clone(), remote.os).await?),
+        let mut here = match &f.here {
+            Some(root) => Some(
+                ctx.local_scan(root.clone(), remote.os, remote.manifest.conditions.as_ref())
+                    .await?,
+            ),
             None => None,
         };
+        // "Send everything" changes what moves, not which way.
+        let paired = ctx.matcher.for_pair(
+            here.as_mut().unwrap_or(&mut Manifest::default()),
+            &mut remote.manifest,
+        );
+        // Its default location could hold an unrelated copy.
+        let there = (remote.set_up && remote.exists).then_some(&remote.manifest);
         let mut same = HashSet::new();
         if let (Some(root), Some(mine), Some(theirs)) = (&f.here, &here, there) {
             let needs = compare(mine, theirs).needs_hash;
@@ -226,7 +231,7 @@ impl Look<'_> {
         let windows = Os::current() == Os::Windows || remote.os == Os::Windows;
         let both: Option<Baseline> = self.kept_by.folder(f.id, &remote);
         let both = both.as_ref();
-        match &self.usual {
+        match &paired.usual() {
             Some(u) => {
                 let mine = here.as_ref().map(|m| kept(m, u));
                 let theirs = there.map(|m| kept(m, u));
@@ -266,7 +271,7 @@ async fn only_here(
     if let Some(root) = &f.here {
         // Known once a folder of the project has been scanned there.
         let os = ctx.conn.peer_os().unwrap_or(Os::current());
-        let mine = ctx.local_scan(root.clone(), os).await?;
+        let mine = ctx.local_scan(root.clone(), os, None).await?;
         let windows = Os::current() == Os::Windows || os == Os::Windows;
         tally_folder(
             tally,
