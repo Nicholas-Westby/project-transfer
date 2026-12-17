@@ -1,1 +1,1 @@
-+GroupsAccepted
++WindowFocused

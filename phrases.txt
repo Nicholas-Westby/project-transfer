@@ -907,6 +907,7 @@ WhyStopped
 WidgetInfo
 WidgetRect
 WidgetText
+WindowFocused
 WindowsResource
 WinSock
 WithdrawProposal

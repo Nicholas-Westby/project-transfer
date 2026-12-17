@@ -39,3 +39,23 @@ fn local_history_hides_inputs_and_requires_confirmation_to_clear_just_one_row() 
     let p = fake.snapshot().projects[0].id;
     assert_eq!(fake.actions(), [Action::ClearHistory(p, Row::Here(HOOKS))]);
 }
+
+#[test]
+fn inputs_shown_when_the_window_was_minimized_are_hidden_once_it_is_back() {
+    let fake = FakeBackend::seeded();
+    fake.update(remote::history);
+    let mut h = ui_harness(fake.clone());
+    click(&mut h, "History of Install git hooks");
+    h.get_by_label_contains("Show inputs for run 2")
+        .click_accesskit();
+    h.run_ok();
+    h.get_by_label_contains("INPUT_VERSION = v2.3.1");
+    // No frame is drawn while the window is minimized: the first one after
+    // hears that the keyboard left and that it is back, both at once.
+    let events = [false, true].map(egui::Event::WindowFocused);
+    h.input_mut().events.extend(events);
+    h.run_ok();
+    assert!(h.query_by_label_contains("v2.3.1").is_none());
+    h.get_by_label_contains("Show inputs for run 2");
+    assert!(fake.actions().is_empty());
+}

@@ -74,6 +74,31 @@ fn approval_requires_a_full_visible_second_for_each_request() {
 }
 
 #[test]
+fn the_second_starts_again_for_a_window_that_was_minimized() {
+    let fake = FakeBackend::seeded();
+    let mut h = timed(&fake);
+    fake.update(|s| {
+        let p = &s.projects[0];
+        let ask =
+            project_transfer::core::Approval::new(s.peers[0].peer.id, "Desktop", p, &p.commands[0]);
+        s.approvals.push(ask.into());
+    });
+    h.run_steps(25);
+    assert!(!off(&h, "Approve once"));
+    // Minimized, the window draws no frame: the one it returns in hears
+    // that the keyboard left and that it is back, both at once.
+    let events = [false, true].map(egui::Event::WindowFocused);
+    h.input_mut().events.extend(events);
+    h.run_steps(2);
+    assert!(off(&h, "Approve once"));
+    h.get_by_label("Approve once").click();
+    h.run_steps(2);
+    assert!(fake.actions().is_empty());
+    h.run_steps(22);
+    assert!(!off(&h, "Approve once"));
+}
+
+#[test]
 fn accept_waits_its_second_from_when_the_window_comes_to_the_front() {
     let fake = FakeBackend::seeded();
     let mut h = timed(&fake);

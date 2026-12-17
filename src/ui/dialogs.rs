@@ -10,10 +10,19 @@ use std::hash::Hash;
 
 /// Start the safety delay for unsolicited requests only while visible.
 pub(super) fn in_front(ui: &Ui) -> bool {
-    ui.input(|i| {
+    let (now, left) = ui.input(|i| {
         let v = i.viewport();
-        i.focused && v.minimized != Some(true) && v.occluded != Some(true)
-    })
+        let now = i.focused && v.minimized != Some(true) && v.occluded != Some(true);
+        // Nothing is drawn while the window is minimized, so the pass after
+        // it returns is the first to hear that it ever left.
+        let lost = |e: &egui::Event| matches!(e, egui::Event::WindowFocused(false));
+        (now, i.events.iter().any(lost))
+    });
+    if now && left {
+        // What waits for the window to be in front starts with the next pass.
+        ui.ctx().request_repaint();
+    }
+    now && !left
 }
 
 pub const CONFIRM_WIDTH: f32 = 440.0;
