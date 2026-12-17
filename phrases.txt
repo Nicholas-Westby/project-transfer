@@ -253,6 +253,7 @@ ErrorActionPreference
 ErrorKind
 EventFilter
 ExchangeCommands
+ExecutableFileBusy
 ExecutionPolicy
 ExtendedColorType
 FailedToGetRandomBytes

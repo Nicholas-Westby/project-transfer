@@ -81,7 +81,9 @@ fn programs(_target: &Path) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::ErrorKind;
     use std::process::{Command, Stdio};
+    use std::time::Duration;
 
     /// What the copy of this test program in the test below runs: it waits
     /// for its input to end.
@@ -101,13 +103,25 @@ mod tests {
         std::fs::copy(&this, &test).unwrap();
         std::fs::copy(&this, &xtask).unwrap();
         let start = |program: &Path| {
-            Command::new(program)
+            let mut command = Command::new(program);
+            command
                 .args(["--ignored", "--exact"])
                 .arg("tidy::running::tests::waits_for_its_input_to_end")
                 .stdin(Stdio::piped())
-                .stdout(Stdio::null())
-                .spawn()
-                .unwrap()
+                .stdout(Stdio::null());
+            // A program another test started while this one copied its own
+            // holds the copy open for writing until it runs: Linux then
+            // says the file is busy, for a moment.
+            let mut tries = 0;
+            loop {
+                match command.spawn() {
+                    Err(e) if e.kind() == ErrorKind::ExecutableFileBusy && tries < 200 => {
+                        tries += 1;
+                        std::thread::sleep(Duration::from_millis(10));
+                    }
+                    started => return started.unwrap(),
+                }
+            }
         };
         assert_eq!(from(target.path()), None);
         let mut tidying = start(&xtask);
