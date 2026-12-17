@@ -169,7 +169,7 @@ impl App {
             ui.push_id(d.section, |ui| {
                 dialogs::sheet_tab(ui, first, |ui| match d.section {
                     Section::General => self.settings_body(ui, s, &mut d),
-                    Section::Ignores => super::ignore_settings::show(ui, s, &mut d),
+                    Section::Ignores => super::ignore_settings::show(self, ui, s, &mut d),
                     Section::Advanced => self.advanced(ui, s, &mut d),
                 })
             });

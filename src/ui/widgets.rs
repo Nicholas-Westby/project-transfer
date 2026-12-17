@@ -6,8 +6,8 @@ use super::theme::decor;
 use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
 use egui::{
-    Color32, CornerRadius, FontId, Margin, Response, RichText, Role, Sense, Stroke, TextEdit,
-    TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText,
+    Atom, Button, Color32, CornerRadius, FontId, IdSalt, Margin, Response, RichText, Role, Sense,
+    Stroke, TextEdit, TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText, vec2,
 };
 use std::path::Path;
 
@@ -263,6 +263,24 @@ pub fn this_computer() -> &'static str {
         crate::model::Os::MacOs => "this Mac",
         crate::model::Os::Linux => "this computer",
     }
+}
+
+/// A button that opens a menu, with the mark of one at its end.
+pub(super) fn dropdown(ui: &mut Ui, text: RichText, framed: bool) -> Response {
+    let muted = Palette::of(ui.ctx()).muted();
+    let mark = Atom::custom(IdSalt::new("menu chevron"), vec2(9.0, 7.0));
+    let button = Button::new((text, mark)).truncate();
+    let r = match framed {
+        true => ui.add(button),
+        false => frameless(ui, button),
+    };
+    let pad = match framed {
+        true => ui.spacing().button_padding.x,
+        false => 0.0,
+    };
+    let at = egui::pos2(r.rect.right() - pad - 3.5, r.rect.center().y);
+    chevron(ui, at, true, muted);
+    r
 }
 
 #[cfg(test)]

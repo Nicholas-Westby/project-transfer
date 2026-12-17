@@ -103,6 +103,7 @@ pub struct FolderPreview {
 pub struct Ignored {
     /// Shared, as the window copies the preview every frame.
     pub dirs: Arc<[String]>,
+    pub evidence: Arc<crate::ignore_rules::explain::Evidence>,
     pub files: u64,
 }
 

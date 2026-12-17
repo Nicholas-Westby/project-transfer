@@ -189,7 +189,8 @@ fn ready(ui: &mut Ui, p: &Preview, peer: &str) -> (Option<bool>, Option<Picked>)
         for w in preview::warnings(p, peer) {
             ui.label(preview_view::ticks(&w, pal.changed));
         }
-        return (done_row(ui).then_some(true), None);
+        let explain = preview_view::explain(ui);
+        return (done_row(ui).then_some(true), explain);
     }
     let description = match p.request.direction {
         Direction::Push => format!("The description on {peer} is replaced with this one."),
@@ -209,7 +210,7 @@ fn ready(ui: &mut Ui, p: &Preview, peer: &str) -> (Option<bool>, Option<Picked>)
         }
         return (
             dialogs::button_row(ui, &description_only, false, true),
-            None,
+            preview_view::explain(ui),
         );
     }
     // However long, the buttons stay in the window and the rest scrolls.

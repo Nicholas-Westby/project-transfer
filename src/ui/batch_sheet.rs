@@ -81,11 +81,20 @@ impl App {
             Some(Pick::Tick(a)) => self.act(a),
             None => {}
         }
-        let runs: Vec<_> = b
-            .to_run()
-            .map(|(i, p)| (Some(i.name.as_str()), p))
-            .collect();
-        self.ignore_sheet(ui, s, &runs, peer);
+        if let Some(draft) = &self.view.ignore {
+            // An ignored path may be the very reason a project already matches.
+            let over: Vec<_> = if draft.explain.is_some() {
+                b.items
+                    .iter()
+                    .filter_map(|i| Some((Some(i.name.as_str()), i.preview.as_deref()?)))
+                    .collect()
+            } else {
+                b.to_run()
+                    .map(|(i, p)| (Some(i.name.as_str()), p))
+                    .collect()
+            };
+            self.ignore_sheet(ui, s, &over, peer);
+        }
         let open = s.file_view.as_ref().and_then(|v| {
             let p = b
                 .items

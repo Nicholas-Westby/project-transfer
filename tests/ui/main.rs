@@ -29,6 +29,7 @@ mod details;
 mod dock;
 mod doodles;
 mod expand;
+mod explain;
 mod file_inputs;
 mod focus_marks;
 mod frame_cost;

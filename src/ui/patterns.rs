@@ -103,6 +103,7 @@ fn existing(ui: &mut Ui, list: &mut Vec<String>, folders: &[&str], scope: &str) 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Editor {
     pub focus_condition: bool,
+    pub explain: super::explain::Panel,
     pub list: ProjectIgnores,
     pub pattern: String,
     pub alongside: Option<String>,

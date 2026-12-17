@@ -78,6 +78,18 @@ priority unless a parent folder was skipped. **Send everything** bypasses
 both lists once, except for Project Transfer's temporary files.
 Removing a parent folder still removes its ignored contents.
 
+### Find out why a path was skipped
+
+Open **Explain a path** in **Project ignores**, **Settings → Ignore list**
+or a transfer preview. Choose the project folder, then paste a relative
+path such as `src/App/bin/tool.dll`. Use a trailing slash for folders.
+The result identifies the rule, its scope and the first folder skipped.
+For a conditional rule it also shows a file that activated it.
+
+In the editors, **Check path** uses your edits and the files on this
+computer. In a preview it uses the scan of both computers, even if the
+files have changed since then. You can pick a skipped folder there too.
+
 ## Commands and automation
 
 - **Add command** saves a script that runs in the project's primary folder.

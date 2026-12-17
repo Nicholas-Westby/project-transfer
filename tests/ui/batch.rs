@@ -191,6 +191,17 @@ fn a_batch_with_nothing_to_do_only_closes() {
     let mut h = ui_harness(fake.clone());
     h.get_by_label("Nothing to push. Desktop Swift Heron already matches this computer.");
     h.get_by_label("Already matches");
+    h.get_by_label("Explain a path…").click();
+    h.run_ok();
+    h.get_by_label("Inside tide-tables / tide-tables");
+    h.get_by_label("Relative path").focus();
+    h.get_by_label("Relative path").type_text("bin/out");
+    h.run_ok();
+    h.get_by_label("Check path").click();
+    h.run_ok();
+    h.get_by_label("Ignored · Built-in pattern · bin/");
+    h.get_by_label("Close").click();
+    h.run_ok();
     h.get_by_label("Done").click();
     h.run();
     assert_eq!(fake.actions(), vec![Action::DismissTransfer]);

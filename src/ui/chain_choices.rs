@@ -5,31 +5,13 @@
 use super::chain_editor::{Limits, Path};
 use super::theme::Palette;
 use super::tips::Tips as _;
-use super::{links, marks, menu, said, widgets};
+use super::{marks, menu, said, widgets};
 use crate::chain::{Before, MAX_TIMES, MAX_WAIT_S, Repeat, Until, When, eligible};
 use crate::model::{CommandId, Project};
 use crate::units::count;
-use egui::{Atom, Button, IdSalt, Response, RichText, TextEdit, Ui, vec2};
+use egui::{Response, RichText, TextEdit, Ui};
 
 const ONCE: &str = "Runs once";
-
-/// A button that opens a menu, with the mark of one at its end.
-fn dropdown(ui: &mut Ui, text: RichText, framed: bool) -> Response {
-    let muted = Palette::of(ui.ctx()).muted();
-    let mark = Atom::custom(IdSalt::new("chain chevron"), vec2(9.0, 7.0));
-    let button = Button::new((text, mark)).truncate();
-    let r = match framed {
-        true => ui.add(button),
-        false => links::frameless(ui, button),
-    };
-    let pad = match framed {
-        true => ui.spacing().button_padding.x,
-        false => 0.0,
-    };
-    let at = egui::pos2(r.rect.right() - pad - 3.5, r.rect.center().y);
-    widgets::chevron(ui, at, true, muted);
-    r
-}
 
 /// When a step runs, on the line above it. `tag` names the step.
 pub(super) fn when(ui: &mut Ui, when: &mut When, before: Before, in_group: bool, tag: &str) {
@@ -37,7 +19,10 @@ pub(super) fn when(ui: &mut Ui, when: &mut When, before: Before, in_group: bool,
     let text = RichText::new(&words)
         .small()
         .color(Palette::of(ui.ctx()).muted());
-    let r = said::named(dropdown(ui, text, false), &format!("{words} for {tag}"));
+    let r = said::named(
+        widgets::dropdown(ui, text, false),
+        &format!("{words} for {tag}"),
+    );
     let chosen = When::ALL.iter().position(|option| option == when);
     menu::under(&r, &format!("When {tag} runs"))
         .width(330.0)
@@ -73,7 +58,7 @@ fn until_words(until: Until) -> (&'static str, &'static str) {
 /// How often a step runs, at the end of its row.
 pub(super) fn repeat(ui: &mut Ui, repeat: &mut Option<Repeat>, tag: &str) {
     let words = repeat.map_or(ONCE, |r| until_words(r.until).0);
-    let r = dropdown(ui, RichText::new(words), true);
+    let r = widgets::dropdown(ui, RichText::new(words), true);
     let r = said::named(r, &format!("{words} for {tag}"));
     let chosen = Until::ALL
         .iter()
@@ -178,7 +163,7 @@ pub(super) fn pick(
     tag: &str,
 ) -> (Response, Option<CommandId>) {
     let r = match selected {
-        Some(_) => dropdown(ui, RichText::new(words), true),
+        Some(_) => widgets::dropdown(ui, RichText::new(words), true),
         None => ui.button(words),
     };
     let r = said::named(r, &format!("{words} for {tag}"));

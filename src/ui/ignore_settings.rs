@@ -5,7 +5,7 @@ use crate::core::UiState;
 use crate::ignore_rules::DEFAULT_IGNORES;
 use egui::{Grid, Ui};
 
-pub(super) fn show(ui: &mut Ui, s: &UiState, d: &mut Draft) {
+pub(super) fn show(app: &super::App, ui: &mut Ui, s: &UiState, d: &mut Draft) {
     widgets::small_muted(
         ui,
         "Applies to both copies of every project when you start a transfer. Use Project ignores for one project.",
@@ -18,6 +18,16 @@ pub(super) fn show(ui: &mut Ui, s: &UiState, d: &mut Draft) {
     ui.add_space(10.0);
     d.ignores.show(ui, &folders, true);
     ui.add_space(4.0);
+    let global = crate::ignore_rules::IgnoreSpec {
+        patterns: DEFAULT_IGNORES
+            .iter()
+            .filter(|p| !d.removed_defaults.iter().any(|r| r == **p))
+            .map(|p| p.to_string())
+            .collect(),
+        always_include: d.always_include.clone(),
+        ..Default::default()
+    };
+    app.explain_editor(ui, s, &mut d.ignores, None, &global);
     patterns::guide(ui);
     separate(ui);
 

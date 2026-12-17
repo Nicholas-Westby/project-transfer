@@ -33,6 +33,7 @@ pub enum Action {
     Rename(String),
     SetProjectsFolder(PathBuf),
     SetTheme(ThemeChoice),
+    ExplainPath(Box<crate::ignore_rules::explain::Query>),
     /// Whether other programs on this computer can use the control API.
     SetControlApi(bool),
     /// Whether the control API pushes and pulls projects for a program.

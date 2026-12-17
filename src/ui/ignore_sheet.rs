@@ -37,6 +37,7 @@ type Found = Result<Vec<Hit>, String>;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Draft {
+    pub explain: Option<super::explain::Panel>,
     /// The path it was opened from, inside its folder.
     picked: Option<String>,
     /// Patterns for that path, narrowest first.
@@ -151,6 +152,12 @@ impl App {
         let Some(mut d) = self.view.ignore.take() else {
             return;
         };
+        if let Some(panel) = &mut d.explain {
+            if !panel.preview(ui, s, over, peer) {
+                self.view.ignore = Some(d);
+            }
+            return;
+        }
         let r = dialogs::sheet(ui, "ignore", WIDTH, true, |ui| {
             dialogs::sheet_title(ui, "Ignore files");
             // However many choices and matches there are, the buttons stay in

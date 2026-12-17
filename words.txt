@@ -430,6 +430,7 @@
 13d-project-ignores
 13e-ignore-condition
 13f-advanced
+13i-explain
 14-new-project
 14-point
 14112f
@@ -904,6 +905,7 @@ acting
 action
 actions
 activate
+activated
 activates
 active
 activity
@@ -2335,6 +2337,7 @@ ditto
 div
 dl
 dlclose
+dll
 dlopen
 dlsym
 dm
@@ -2612,6 +2615,7 @@ everything
 everywhere
 evicted
 evictee
+evidence
 evil
 ex
 exa
@@ -2668,6 +2672,7 @@ explain
 explained
 explaining
 explains
+explanation
 explanations
 explicit
 explorer
@@ -3634,6 +3639,7 @@ joiners
 joining
 joins
 jolly
+jorpsc
 jpg
 js
 json
@@ -6568,6 +6574,7 @@ trickled
 trickles
 tried
 tries
+triggering
 trim
 trimmed
 trimming
@@ -7014,6 +7021,7 @@ whichever
 while
 white
 whiteboard
+whitelist
 whitespace
 who
 whoami
@@ -7048,6 +7056,7 @@ windows-sys
 wing
 winit
 winit's
+winning
 winresource
 wins
 wipe

@@ -1,6 +1,9 @@
 //! Gitignore-style rules deciding which paths take part in a transfer.
 
 mod conditions;
+pub mod explain;
+#[cfg(test)]
+mod explain_tests;
 use crate::model::{InstanceSettings, ProjectId};
 use anyhow::Context;
 pub(crate) use conditions::Active;

@@ -120,6 +120,7 @@ impl Matcher {
         name: &str,
         rel: &str,
         active: &mut Active,
+        markers: &mut super::explain::Markers,
         hits: &mut Vec<usize>,
     ) {
         if let Some(c) = &self.conditions
@@ -131,6 +132,10 @@ impl Matcher {
         {
             c.markers.matches_into(name, hits);
             if !hits.is_empty() {
+                let names = markers.entry(rel.to_owned()).or_default();
+                for &i in hits.iter() {
+                    names.entry(i).or_insert_with(|| name.to_owned());
+                }
                 let rules = active.entry(rel.to_owned()).or_default();
                 rules.extend_from_slice(hits);
                 rules.sort_unstable();
@@ -149,26 +154,31 @@ impl Matcher {
     }
 
     pub(crate) fn conditional_match(&self, rel: &str, is_dir: bool, active: &Active) -> bool {
+        self.condition_rule(rel, is_dir, active).is_some()
+            && !self
+                .included
+                .matched_path_or_any_parents(rel, is_dir)
+                .is_ignore()
+    }
+
+    pub(super) fn condition_rule(&self, rel: &str, is_dir: bool, active: &Active) -> Option<usize> {
         if active.is_empty()
             || self.send_everything
             || (!is_dir && self.conditions.as_ref().is_some_and(|c| c.dirs_only))
         {
-            return false;
+            return None;
         }
         let parent = rel.rsplit_once('/').map_or("", |(dir, _)| dir);
         let (Some(indices), Some(c)) = (active.get(parent), &self.conditions) else {
-            return false;
+            return None;
         };
         // Test only this entry. A match on a parent would put the
         // condition one or more levels away from its target.
-        indices.iter().any(|i| {
+        indices.iter().copied().find(|i| {
             c.targets
                 .get(*i)
                 .is_some_and(|t| t.matched(rel, is_dir).is_ignore())
-        }) && !self
-            .included
-            .matched_path_or_any_parents(rel, is_dir)
-            .is_ignore()
+        })
     }
 
     /// A marker may be new on one computer. Both scans must agree about

@@ -31,6 +31,7 @@ fn stops(h: &mut H) -> Vec<String> {
 fn a_list_is_one_stop_and_the_ignore_of_its_current_line_another() {
     let (_, mut h) = preview(|_| {});
     let want = [
+        "Explain a path…",
         "Removed (313 files)",
         "todo.txt, in app",
         "Ignore todo.txt in app…",

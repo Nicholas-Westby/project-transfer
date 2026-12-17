@@ -31,6 +31,7 @@ mod control_api;
 pub mod description;
 pub mod dialogs;
 mod dock_menu;
+mod explain;
 mod file_diffs;
 mod file_header;
 mod file_notes;

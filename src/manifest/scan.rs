@@ -90,7 +90,7 @@ fn walk(
         if meta.is_file()
             && let Some(active) = &mut m.conditions
         {
-            matcher.observe(&name, rel, active, &mut hits);
+            matcher.observe(&name, rel, active, &mut m.markers, &mut hits);
         }
         let child = if rel.is_empty() {
             name

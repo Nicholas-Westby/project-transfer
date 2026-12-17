@@ -97,6 +97,8 @@ impl Ctx<'_> {
             before: found.before.into(),
             ignored: Ignored {
                 dirs: src.ignored_dirs.as_slice().into(),
+                evidence: crate::ignore_rules::explain::Evidence::pair(src, dst, s.local_is_src)
+                    .into(),
                 files: src.ignored_in_dir.get("").copied().unwrap_or(0),
             },
         })

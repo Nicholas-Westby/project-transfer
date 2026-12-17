@@ -10,6 +10,32 @@ pub fn all(dir: &Path) {
             h.run_ok();
         }
     });
+    let f = FakeBackend::seeded();
+    f.update(|s| {
+        use project_transfer::ignore_rules::explain::Evidence;
+        use project_transfer::manifest::Manifest;
+        s.me.removed_default_ignores.push("bin/".into());
+        s.me.conditional_ignores = vec![Conditional::new("bin/", "*.csproj")];
+        let mut preview = crate::ui_support::sample_preview(s);
+        let ignored = &mut preview.folders[0].ignored;
+        let peer = Manifest {
+            conditions: Some([("src".into(), vec![0])].into()),
+            markers: [("src".into(), [(0, "Planner.csproj".into())].into())].into(),
+            ..Default::default()
+        };
+        ignored.dirs = vec!["src/bin".into()].into();
+        ignored.evidence = Evidence::pair(&peer, &Manifest::default(), false).into();
+        s.transfer = project_transfer::core::TransferState::Ready(preview);
+    });
+    shot(dir, "13i-explain", f, |h| {
+        h.get_by_label("Explain a path…").click_accesskit();
+        h.run_ok();
+        h.get_by_label("Relative path").focus();
+        h.get_by_label("Relative path")
+            .type_text("src/bin/debug/app.dll");
+        h.run_ok();
+        h.get_by_label("Check path").click_accesskit();
+    });
     let fake = FakeBackend::seeded();
     fake.update(|s| {
         s.me.conditional_ignores = vec![

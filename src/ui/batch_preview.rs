@@ -61,6 +61,14 @@ pub(super) fn show(ui: &mut Ui, b: &Batch, peer: &str) -> (Option<bool>, Option<
         let mut picked = None;
         if runs.is_empty() {
             widgets::muted(ui, nothing(b, peer));
+            if let Some(p) = b
+                .items
+                .iter()
+                .filter_map(|i| i.preview.as_deref())
+                .find(|p| !p.folders.is_empty())
+            {
+                picked = preview_view::explain(ui).map(|d| Pick::of(d, p));
+            }
         } else {
             picked = totals(ui, &runs);
         }

@@ -1,4 +1,9 @@
-+13f-advanced
-+advanced
-+mp
--supplement
++13i-explain
++activated
++dll
++evidence
++explanation
++jorpsc
++triggering
++whitelist
++winning

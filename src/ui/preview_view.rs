@@ -197,20 +197,27 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Pi
 /// "Ignore files…" at the end of a row of counts. Sending everything skips
 /// the list, so adding to it changes nothing.
 pub(super) fn ignore_files(ui: &mut Ui, send_everything: bool) -> Option<Picked> {
-    if send_everything {
-        return None;
-    }
     let route = Palette::of(ui.ctx()).route;
     // On a line of its own when the counts leave no room for it.
     let rest = ui.available_rect_before_wrap().width();
     if rows::width(ui, "ignore files").is_some_and(|w| w > rest) {
         ui.end_row();
     }
-    let r = rows::at_end(ui, "ignore files", 0.0, |ui| {
-        widgets::quiet(ui, "Ignore files…", Some(route))
-    });
-    r.clicked()
-        .then(|| Picked::Ignore(Box::new(Draft::blank())))
+    rows::at_end(ui, "ignore files", 0.0, |ui| {
+        let ignore = !send_everything && widgets::quiet(ui, "Ignore files…", Some(route)).clicked();
+        explain(ui).or_else(|| ignore.then(|| Picked::Ignore(Box::new(Draft::blank()))))
+    })
+}
+
+pub(super) fn explain(ui: &mut Ui) -> Option<Picked> {
+    let route = Palette::of(ui.ctx()).route;
+    widgets::quiet(ui, "Explain a path…", Some(route))
+        .clicked()
+        .then(|| {
+            let mut draft = Draft::blank();
+            draft.explain = Some(Default::default());
+            Picked::Ignore(Box::new(draft))
+        })
 }
 
 pub(super) fn count(ui: &mut Ui, n: u64, what: &str, color: Color32) {

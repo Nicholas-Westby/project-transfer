@@ -112,6 +112,7 @@ impl App {
                     }
                 }
                 super::ignore_settings::separate(ui);
+                self.explain_editor(ui, s, &mut d, Some(id), &global);
                 patterns::guide(ui);
                 focus::collapsing(ui, CollapsingHeader::new("Rules from Settings"), |ui| {
                     inherited(ui, &global)

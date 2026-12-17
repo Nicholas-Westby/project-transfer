@@ -256,6 +256,7 @@ EventFilter
 ExchangeCommands
 ExecutableFileBusy
 ExecutionPolicy
+ExplainPath
 ExtendedColorType
 FailedToGetRandomBytes
 FakeBackend
