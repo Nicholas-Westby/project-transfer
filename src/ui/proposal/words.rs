@@ -35,6 +35,9 @@ pub fn decided(state: State, kind: Kind, name: &str, project: &str, from: &str) 
         (State::Accepted { .. }, Kind::PullFiles) => {
             format!("Accepted: {from} may pull the files of {project}.")
         }
+        (State::GroupsAccepted, _) | (State::Accepted { .. }, Kind::Groups) => {
+            format!("Updated command groups in {project}.")
+        }
         (State::Rejected, _) => "Rejected: nothing of it changed on this computer.".into(),
         (State::Withdrawn, _) => format!("Withdrawn: {from} took this back."),
         (State::TurnedAway, _) => "Turned away: proposals were turned off.".into(),
@@ -57,9 +60,12 @@ pub fn title(p: &Received, s: &UiState) -> String {
                 "{from} proposes deleting {}",
                 command_name(one, &s.projects)
             ),
-            What::PullFiles | What::PushFiles => {
+            What::PullFiles | What::PushFiles | What::Groups(_) => {
                 let project = s.projects.iter().find(|x| x.id == one.project);
                 let name = project.map_or("a project", |x| x.name.as_str());
+                if matches!(one.what, What::Groups(_)) {
+                    return format!("{from} proposes organizing commands in {name}");
+                }
                 format!(
                     "{from} proposes {} for {name}",
                     command_name(one, &s.projects)
@@ -89,7 +95,7 @@ pub fn intro(ui: &mut Ui, s: &UiState, p: &Received) {
     let commands = p.items.iter().any(|i| {
         !matches!(
             i.what,
-            What::Delete { .. } | What::PullFiles | What::PushFiles
+            What::Delete { .. } | What::PullFiles | What::PushFiles | What::Groups(_)
         )
     });
     if pushes && commands {

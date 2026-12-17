@@ -4,7 +4,7 @@ use super::{Core, UiState, remote_offers::Asking};
 use crate::control::http::Reply;
 use crate::model::{
     Project,
-    groups::{CommandOrder, Group, Row},
+    groups::{self, Change, CommandOrder, Invalid, Past, Row},
 };
 use crate::plain;
 use serde::Deserialize;
@@ -15,34 +15,6 @@ struct Edit {
     project: String,
     #[serde(flatten)]
     action: Change,
-}
-
-#[derive(Deserialize)]
-#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
-enum Change {
-    Create {
-        group: String,
-    },
-    Rename {
-        group: String,
-        name: String,
-    },
-    Delete {
-        group: String,
-    },
-    Move {
-        command: String,
-        computer: Option<String>,
-        group: String,
-        position: Option<usize>,
-    },
-    Reorder {
-        group: String,
-        position: usize,
-    },
-    Sort {
-        alphabetical: bool,
-    },
 }
 
 impl Core {
@@ -162,114 +134,43 @@ fn describe(p: &Project, rows: &[Entry], order: &mut CommandOrder) -> Value {
 }
 
 fn change(order: &mut CommandOrder, rows: &[Entry], action: Change) -> Result<(), Reply> {
-    let index = |name: &str| {
-        order
-            .groups
+    groups::apply(order, action, Past::Refused, |command, computer| {
+        let found: Vec<_> = rows
             .iter()
-            .position(|g| g.name.trim().to_lowercase() == name.trim().to_lowercase())
-            .ok_or_else(|| Reply::error(404, "No such group. Check GET /v1/groups."))
-    };
-    let valid = |name: &str| {
-        let name = name.trim();
-        if name.is_empty() || name.chars().count() > 60 || plain::name(name) != name {
-            return Err(Reply::error(
-                400,
-                "Use 1 to 60 visible characters for a group name.",
-            ));
-        }
-        Ok(name.to_string())
-    };
-    let position = |n: usize, len: usize| {
-        if n == 0 || n > len {
-            Err(Reply::error(
-                400,
-                format!("Choose a position from 1 to {len}."),
-            ))
-        } else {
-            Ok(n - 1)
-        }
-    };
-    match action {
-        Change::Create { group } => {
-            let color = order.next_color();
-            order.groups.push(Group {
-                name: valid(&group)?,
-                color,
-                rows: vec![],
-            });
-        }
-        Change::Rename { group, name } => {
-            let i = index(&group)?;
-            order.groups[i].name = valid(&name)?;
-        }
-        Change::Delete { group } => {
-            let i = index(&group)?;
-            order.loose.extend(order.groups.remove(i).rows);
-        }
-        Change::Reorder { group, position: n } => {
-            let i = index(&group)?;
-            let to = position(n, order.groups.len())?;
-            let g = order.groups.remove(i);
-            order.groups.insert(to, g);
-        }
-        Change::Sort { alphabetical } => order.alphabetical = alphabetical,
-        Change::Move {
-            command,
-            computer,
-            group,
-            position: n,
-        } => {
-            let to = if group.trim().eq_ignore_ascii_case("ungrouped") {
-                order.groups.len()
-            } else {
-                index(&group)?
-            };
-            let found: Vec<_> = rows
-                .iter()
-                .filter(|r| {
-                    let id = match r.key {
-                        Row::Here(id) if computer.is_none() => id,
-                        Row::There(peer, id)
-                            if computer.as_deref().is_some_and(|c| {
-                                plain::names(c, r.computer.as_deref().unwrap_or_default(), peer)
-                            }) =>
-                        {
-                            id
-                        }
-                        _ => return false,
-                    };
-                    plain::names(&command, &r.name, id)
-                })
-                .collect();
-            let key = match found.as_slice() {
-                [r] => r.key,
-                [] => {
-                    return Err(Reply::error(
-                        404,
-                        "No matching command. Include computer for a remote command.",
-                    ));
-                }
-                _ => {
-                    return Err(Reply::error(
-                        409,
-                        "Several commands match. Use the command and computer ids.",
-                    ));
-                }
-            };
-            order.move_to(key, to);
-            if let Some(n) = n {
-                let list = order.list(to);
-                let at = position(n, list.len())?;
-                list.pop();
-                list.insert(at, key);
+            .filter(|r| {
+                let id = match r.key {
+                    Row::Here(id) if computer.is_none() => id,
+                    Row::There(peer, id)
+                        if computer.is_some_and(|c| {
+                            plain::names(c, r.computer.as_deref().unwrap_or_default(), peer)
+                        }) =>
+                    {
+                        id
+                    }
+                    _ => return false,
+                };
+                plain::names(command, &r.name, id)
+            })
+            .collect();
+        let key = match found.as_slice() {
+            [r] => r.key,
+            [] => {
+                return Err(Invalid::new(
+                    404,
+                    "No matching command. Include computer for a remote command.",
+                ));
             }
-        }
-    }
-    if !order.valid() {
-        return Err(Reply::error(
-            409,
-            "Choose a unique group name. Ungrouped is reserved.",
-        ));
-    }
-    Ok(())
+            _ => {
+                return Err(Invalid::new(
+                    409,
+                    "Several commands match. Use the command and computer ids.",
+                ));
+            }
+        };
+        Ok(key)
+    })
+    .map_err(|e| match e {
+        Invalid::Other(code, why) => Reply::error(code, why),
+        Invalid::Position(len) => Reply::error(400, format!("Choose a position from 1 to {len}.")),
+    })
 }

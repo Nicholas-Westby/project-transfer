@@ -1,6 +1,8 @@
 //! Only the window's order. Editing it doesn't change script timestamps,
 //! grants, chain steps or what another computer sees on the next transfer.
+mod edit;
 use super::{CommandId, InstanceId};
+pub use edit::{Change, Invalid, Past, apply};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 

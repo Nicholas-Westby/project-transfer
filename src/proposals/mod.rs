@@ -18,6 +18,7 @@ mod check;
 mod decide;
 pub mod ended;
 pub mod fold;
+pub mod groups;
 mod limits;
 mod parts;
 mod quiet;
@@ -74,6 +75,7 @@ pub enum State {
     Accepted {
         command: CommandId,
     },
+    GroupsAccepted,
     Rejected,
     /// The computer that proposed it took it back before it was decided.
     Withdrawn,
@@ -90,7 +92,7 @@ impl State {
     pub fn word(self) -> &'static str {
         match self {
             State::Waiting => "waiting",
-            State::Accepted { .. } => "accepted",
+            State::Accepted { .. } | State::GroupsAccepted => "accepted",
             State::Rejected => "rejected",
             State::Withdrawn => "withdrawn",
             State::TurnedAway => "turned_away",
@@ -140,6 +142,7 @@ pub struct Change {
 /// What an item asks for, its types as this computer's own.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum What {
+    Groups(groups::Plan),
     New(NewCommand),
     Change(Change),
     NewChain(NewChain),
@@ -170,6 +173,7 @@ pub struct Item {
 impl Item {
     pub fn kind(&self) -> Kind {
         match self.what {
+            What::Groups(_) => Kind::Groups,
             What::New(_) => Kind::New,
             What::Change(_) => Kind::Change,
             What::NewChain(_) => Kind::NewChain,
@@ -260,6 +264,7 @@ impl Received {
         for item in &mut self.items {
             item.note.clear();
             match &mut item.what {
+                What::Groups(plan) => *plan = Default::default(),
                 What::New(n) => {
                     n.line.clear();
                     n.description.clear();

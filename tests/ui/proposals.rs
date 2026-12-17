@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 type H = Harness<'static, App>;
 
-fn with(set: impl FnOnce(&mut UiState)) -> Arc<FakeBackend> {
+pub(super) fn with(set: impl FnOnce(&mut UiState)) -> Arc<FakeBackend> {
     let fake = FakeBackend::seeded();
     fake.update(set);
     fake
@@ -37,7 +37,7 @@ fn label(h: &H, text: &str) {
 }
 
 /// Lets a second go by, after which an Accept takes a click.
-fn settle(h: &mut H) {
+pub(super) fn settle(h: &mut H) {
     h.run_steps(5);
     h.run_ok();
 }

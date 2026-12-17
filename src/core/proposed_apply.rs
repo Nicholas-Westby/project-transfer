@@ -113,7 +113,7 @@ pub(super) fn apply(
             | What::Delete { .. },
             None,
         ) => Err("The command this change is to is gone from this computer. Reject it.".into()),
-        (What::PushFiles, None) => Err(CHANGED.into()),
+        (What::PushFiles, None) | (What::Groups(_), _) => Err(CHANGED.into()),
         (What::PushFiles, Some(_)) => {
             if p.commands.iter().any(|c| {
                 !c.deleted && remote_commands::builtin(c) == Some(remote_commands::PUSH_FILES)

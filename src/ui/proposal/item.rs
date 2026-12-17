@@ -6,7 +6,7 @@
 
 use super::super::preview_view::ticks;
 use super::super::said;
-use super::super::theme::{Palette, decor, semibold};
+use super::super::theme::Palette;
 use super::accept::{Stop, accept};
 use super::parts::{pull_files, theirs};
 use super::seen::{Seen, looks};
@@ -16,7 +16,7 @@ use crate::model::InstanceId;
 use crate::proposals::{
     Decision, Item, ProposalId, Received, State, What, command, command_name, offered, shown,
 };
-use egui::{FontId, Label, RichText, Sense, Stroke, Ui};
+use egui::{Label, RichText, Ui};
 
 /// What every item of a proposal shares.
 pub struct Asked<'a> {
@@ -55,7 +55,7 @@ pub fn about(s: &UiState, item: &Item) -> String {
         What::New(_) | What::NewChain(_) => format!("{name} in {project}"),
         What::Delete { .. } => format!("the deletion of {name} in {project}"),
         What::Change(_) | What::ChangeChain(_) => format!("the change to {name} in {project}"),
-        What::PullFiles | What::PushFiles => format!("{name} for {project}"),
+        What::PullFiles | What::PushFiles | What::Groups(_) => format!("{name} for {project}"),
     }
 }
 
@@ -68,7 +68,7 @@ fn heading_of(s: &UiState, item: &Item) -> String {
         What::NewChain(_) => format!("New chain: {name} in {project}"),
         What::Delete { .. } => format!("Delete {name} from {project}"),
         What::Change(_) | What::ChangeChain(_) => format!("Change to {name} in {project}"),
-        What::PullFiles | What::PushFiles => format!("{name} for {project}"),
+        What::PullFiles | What::PushFiles | What::Groups(_) => format!("{name} for {project}"),
     }
 }
 
@@ -77,7 +77,7 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
     let s = a.s;
     let project = s.projects.iter().find(|p| p.id == item.project);
     let about = about(s, item);
-    heading(ui, &heading_of(s, item), seen.focus == Some((a.id, at)));
+    super::parts::heading(ui, &heading_of(s, item), seen.focus == Some((a.id, at)));
     ui.add_space(2.0);
     decided(ui, a, item);
     let key = (a.id, at);
@@ -126,7 +126,30 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
         (_, _, Some(sh)) => sh.unacceptable(),
         _ => None,
     };
+    let mut hash = shown.as_ref().map(|s| &s.hash);
+    let first = shown.as_ref().and_then(|s| s.chain.as_ref()?.first.clone());
+    let mut first = first.map(|name| format!("This chain runs `{name}`. Accept that one first."));
+    let layout;
     match (project, &item.what, &shown) {
+        (Some(_), What::Groups(plan), _) => {
+            if item.state.waiting() {
+                match crate::proposals::groups::review(a.of, at, &s.projects, &s.me) {
+                    Ok(review) => {
+                        layout = review;
+                        hash = Some(&layout.hash);
+                        first.clone_from(&layout.first);
+                        super::parts::groups(ui, a.from_name, &layout.lines);
+                    }
+                    // What it asked for still shows, beside why it can't be.
+                    Err(why) => {
+                        super::parts::groups(ui, a.from_name, &plan.requested());
+                        cannot = Some(why);
+                    }
+                }
+            } else {
+                super::parts::groups(ui, a.from_name, &plan.requested());
+            }
+        }
         (Some(p), What::New(n), Some(sh)) => super::command::new(ui, a, p, n, sh),
         (Some(p), What::Change(c), Some(sh)) => super::command::change(ui, a, p, item, c, sh),
         (Some(p), What::NewChain(_) | What::ChangeChain(_), Some(sh)) => {
@@ -162,8 +185,6 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
         let r = ui.add(Label::new(ticks(why, Palette::of(ui.ctx()).removed)).wrap());
         said::label(&r, why);
     }
-    let first = shown.as_ref().and_then(|s| s.chain.as_ref()?.first.clone());
-    let first = first.map(|name| format!("This chain runs `{name}`. Accept that one first."));
     let mut stop = match (cannot.take(), first) {
         (Some(why), _) => Some(Stop::Cannot(why)),
         (None, Some(why)) if a.own_buttons => {
@@ -175,7 +196,7 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
     if !matches!(stop, Some(Stop::Cannot(_))) && item.state.waiting() {
         // Its second starts once someone can see it: not before the window
         // comes to the front.
-        let looks = looks(shown.as_ref(), project, seen.revisions.get(&key));
+        let looks = looks(hash, project, seen.revisions.get(&key));
         match a.in_front {
             false => stop = Some(Stop::Settling),
             true => {
@@ -194,27 +215,6 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
     ui.add_space(6.0);
     ui.separator();
     Card { decided, stop }
-}
-
-/// A part's heading that takes the keyboard and does nothing with it, so
-/// that after a decision the keyboard goes on to the next item, on
-/// nothing a key would press. Ringed while it has the keyboard, as a
-/// label shows no focus of its own.
-fn heading(ui: &mut Ui, text: &str, focus: bool) {
-    let under = decor::reserve(ui);
-    let words = RichText::new(text).font(FontId::new(15.0, semibold()));
-    let r = ui.add(Label::new(words).sense(Sense::focusable_noninteractive()));
-    said::heading(ui, &r, text, 2);
-    decor::heading(ui, under, r.rect);
-    if focus {
-        r.request_focus();
-    }
-    if r.has_focus() {
-        let ring = Stroke::new(1.5, Palette::of(ui.ctx()).ink);
-        let radius = super::super::theme::form(ui.ctx()).radius;
-        ui.painter()
-            .rect_stroke(r.rect.expand(3.0), radius, ring, egui::StrokeKind::Outside);
-    }
 }
 
 /// What became of an item decided already, in words and its colour.
@@ -249,7 +249,7 @@ fn decided(ui: &mut Ui, a: &Asked, item: &Item) {
     }
     let pal = Palette::of(ui.ctx());
     let color = match item.state {
-        State::Accepted { .. } => pal.added,
+        State::Accepted { .. } | State::GroupsAccepted => pal.added,
         State::Rejected => pal.removed,
         _ => pal.muted(),
     };
@@ -294,8 +294,7 @@ fn buttons(
             _ => ("Accept", format!("Accept {name}")),
         };
         if accept(ui, words, &label, false, stop) {
-            let shown = shown(a.of, at, &s.projects, &s.me.input_types);
-            return Some(seen.decision((a.id, at), shown));
+            return Some(seen.decision(a.of, at, s));
         }
         None
     })

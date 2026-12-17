@@ -57,6 +57,7 @@ mod patterns;
 mod preview_ignore_keys;
 mod preview_keys;
 mod preview_names;
+mod proposal_groups;
 mod proposals;
 mod proposals_chains;
 mod proposals_keys;

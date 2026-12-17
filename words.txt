@@ -710,6 +710,9 @@
 4x
 4xx
 50-delete-command
+50-proposal-groups
+50-proposal-groups-and-commands
+50-proposal-groups-stale
 50-proposal-new
 50-proposal-revise
 50-push-files
@@ -2572,6 +2575,7 @@ escape
 escaped
 escapes
 especially
+est
 estimate
 estimates
 etc
@@ -2874,6 +2878,7 @@ fish
 fit
 fitness
 fits
+fitted
 fitting
 five
 fix
@@ -3398,6 +3403,7 @@ identical
 identifier
 identifiers
 identifies
+identities
 identity
 ideograph
 idle
@@ -4479,6 +4485,7 @@ orders
 ordinary
 org
 organize
+organizing
 orientation
 orig
 origin
@@ -4836,6 +4843,7 @@ pos
 pos2
 posing
 position
+positions
 positive
 possibly
 post
@@ -5384,8 +5392,10 @@ revealing
 reveals
 reverse
 review
+reviewable
 reviewed
 reviewer
+reviews
 revise
 revised
 revising
@@ -5814,6 +5824,7 @@ simd
 similar
 simple
 simpler
+simplify
 simply
 simultaneous
 sin
@@ -7071,6 +7082,7 @@ written
 written-out
 wrong
 wrote
+wut
 www
 wxyz
 wählen

@@ -193,6 +193,11 @@ pub(super) fn check_deletion(p: &Project, a: &What, b: &What) -> Result<(), Stri
         }
         _ => return Ok(()),
     };
+    if let What::Groups(plan) = other
+        && plan.moves(id)
+    {
+        return Err("A group cannot move a command proposed for deletion.".into());
+    }
     let current;
     let steps = match other {
         What::NewChain(n) => &n.steps,

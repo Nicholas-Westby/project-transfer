@@ -13,6 +13,8 @@ use crate::model::{Command, CommandId, InstanceId, Project};
 /// What a proposal is checked against on the computer it goes to.
 pub struct Here<'a> {
     pub projects: &'a [Project],
+    pub orders:
+        &'a std::collections::BTreeMap<crate::model::ProjectId, crate::model::groups::CommandOrder>,
     /// The types of input this computer's user made.
     pub custom: &'a [CustomType],
     /// The computer that proposes it.
@@ -38,13 +40,17 @@ pub fn count(count: usize) -> Option<String> {
 pub fn words(item: &ProposedItem) -> Option<String> {
     let changes = matches!(
         item.what,
-        Proposed::Change { .. } | Proposed::ChangeChain { .. } | Proposed::Delete { .. }
+        Proposed::Change { .. }
+            | Proposed::ChangeChain { .. }
+            | Proposed::Delete { .. }
+            | Proposed::Groups(_)
     );
     if let Some(why) = text::note(&item.note, changes) {
         return Some(why);
     }
     let described = |d: &Option<String>| d.as_deref().and_then(text::description);
     match &item.what {
+        Proposed::Groups(edits) => super::groups::words(edits).err(),
         Proposed::New {
             label,
             line,
@@ -133,6 +139,7 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
         ));
     };
     let what = match &item.what {
+        Proposed::Groups(edits) => What::Groups(super::groups::plan(p, edits, here, earlier)?),
         Proposed::New {
             label,
             line,

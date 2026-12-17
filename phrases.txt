@@ -326,6 +326,7 @@ GLib's
 GrantKind
 GreenScreen
 GroupKind
+GroupsAccepted
 GuiRounding
 GzDecoder
 GzEncoder

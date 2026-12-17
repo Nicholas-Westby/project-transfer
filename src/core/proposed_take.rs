@@ -92,6 +92,7 @@ impl Core {
         let taken = {
             let projects = self.shared.projects.read().await;
             let here = Here {
+                orders: &settings.command_order,
                 projects: &projects,
                 custom: &settings.input_types,
                 from,

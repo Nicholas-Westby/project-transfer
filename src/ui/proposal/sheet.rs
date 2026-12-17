@@ -19,7 +19,7 @@ use super::seen::Showing;
 use super::words::{Went, intro, reply_field, title, waiting_notice, went};
 use crate::core::{Action, UiState};
 use crate::proposals::ended::How;
-use crate::proposals::{Decide, Decision, ProposalId, Received, shown};
+use crate::proposals::{Decide, Decision, ProposalId, Received};
 use egui::{Id, Ui, UserAttentionType, ViewportCommand};
 
 const SHEET: &str = "proposal";
@@ -274,10 +274,7 @@ fn everything(
         .filter(|(_, i)| i.state.waiting());
     let decide = |(at, _)| {
         let d = match accept {
-            true => {
-                let shown = shown(p, at, &s.projects, &s.me.input_types);
-                seen.decision((p.id, at), shown)
-            }
+            true => seen.decision(p, at, s),
             false => Decision::Reject,
         };
         (at, d)

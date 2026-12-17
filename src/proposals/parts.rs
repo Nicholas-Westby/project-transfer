@@ -236,7 +236,7 @@ fn named(item: &Item) -> Option<&str> {
         What::NewChain(n) => Some(&n.label),
         What::Change(c) => c.label.as_deref(),
         What::ChangeChain(c) => c.label.as_deref(),
-        What::PullFiles | What::PushFiles | What::Delete { .. } => None,
+        What::PullFiles | What::PushFiles | What::Delete { .. } | What::Groups(_) => None,
     }
 }
 

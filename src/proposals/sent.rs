@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 /// What kind of item a computer proposed, as it tells it.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Kind {
+    Groups,
     New,
     Change,
     NewChain,
@@ -22,6 +23,7 @@ impl Kind {
     /// As the control API says it.
     pub fn word(self) -> &'static str {
         match self {
+            Kind::Groups => "groups",
             Kind::New => "new",
             Kind::Change => "change",
             Kind::NewChain => "new_chain",

@@ -37,6 +37,24 @@ fn settled(h: &mut Window) {
 
 pub fn all(dir: &Path) {
     let none = settled;
+    super::shot(
+        dir,
+        "50-proposal-groups",
+        with(crate::ui_support::proposals::groups),
+        none,
+    );
+    super::shot(
+        dir,
+        "50-proposal-groups-stale",
+        with(crate::ui_support::proposals::groups_made_since),
+        none,
+    );
+    super::shot(
+        dir,
+        "50-proposal-groups-and-commands",
+        with(crate::ui_support::proposals::with_groups),
+        none,
+    );
     super::shot(dir, "50-proposal-new", with(new_one), none);
     super::shot(dir, "50-proposal-revise", with(new_one), |h| {
         settled(h);

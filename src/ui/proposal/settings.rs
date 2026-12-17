@@ -38,9 +38,9 @@ pub(in crate::ui) fn section(ui: &mut Ui, c: &mut Choices) {
         ui,
         match c.take {
             true => {
-                "A program on a paired computer can propose new commands for this computer, or \
-                 changes or deletions of the ones it offers to that computer. Each waits for you to \
-                 accept or reject it, and nothing changes until you accept."
+                "A program on a paired computer can propose new commands, changes to command \
+                 groups, or edits and deletions of commands you offer it. Nothing changes until \
+                 you accept."
             }
             false => {
                 "Proposals are turned away, those waiting too, and the program that sends one \

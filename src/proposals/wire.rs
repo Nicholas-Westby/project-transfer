@@ -22,6 +22,7 @@ pub struct ProposedItem {
 /// computer's user made, which that computer looks up among its own.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub enum Proposed {
+    Groups(Vec<crate::model::groups::Change>),
     /// A new command, to run there for the computer that proposes it.
     New {
         label: String,

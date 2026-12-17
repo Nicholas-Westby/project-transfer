@@ -153,7 +153,7 @@ pub fn shown(
                 chain: None,
             })
         }
-        What::PullFiles => None,
+        What::PullFiles | What::Groups(_) => None,
     }?;
     if let Some(p) = project(projects, item)
         && !matches!(item.what, What::PushFiles)

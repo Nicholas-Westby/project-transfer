@@ -62,13 +62,16 @@ impl Parts {
             let picked = s.items.iter().filter(|i| state(&i.state));
             picked
                 .map(|i| match i.kind {
+                    crate::proposals::Kind::Groups => {
+                        format!("command groups in {}", i.project_name)
+                    }
                     crate::proposals::Kind::Delete => format!("deleting `{}`", i.name),
                     _ => format!("`{}`", i.name),
                 })
                 .collect()
         };
         Parts {
-            accepted: named(|st| matches!(st, State::Accepted { .. })),
+            accepted: named(|st| matches!(st, State::Accepted { .. } | State::GroupsAccepted)),
             rejected: named(|st| *st == State::Rejected),
             withdrawn: named(|st| *st == State::Withdrawn),
             turned_away: named(|st| *st == State::TurnedAway),
@@ -133,7 +136,11 @@ pub fn stdout(s: &Sent) -> String {
         i.kind == crate::proposals::Kind::Delete && matches!(i.state, State::Accepted { .. })
     }) {
         said.push("Deleted commands no longer appear in GET /v1/commands.".into());
-    } else if !p.accepted.is_empty() {
+    } else if s
+        .items
+        .iter()
+        .any(|i| matches!(i.state, State::Accepted { .. }))
+    {
         said.push("Check GET /v1/commands for current access and revisions.".into());
     }
     said.join(" ")
@@ -145,6 +152,15 @@ pub fn taken(s: &Sent) -> String {
         1 => ("what was proposed".to_string(), "accepts or rejects it"),
         n => (format!("the {n} proposed items"), "accepts or rejects each"),
     };
+    if s.items
+        .iter()
+        .all(|i| i.kind == crate::proposals::Kind::Groups)
+    {
+        return format!(
+            "{}'s user can review the proposed groups. Nothing changes until they accept. Check GET /v1/proposals/{} in {ASK_AGAIN_SECS} seconds.",
+            s.to_name, s.id
+        );
+    }
     if s.items
         .iter()
         .any(|i| i.kind == crate::proposals::Kind::Delete)

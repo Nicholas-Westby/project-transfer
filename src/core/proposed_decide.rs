@@ -63,6 +63,9 @@ impl Core {
                     "{from_name} is no longer paired with this computer, so nothing it \
                      proposed can be accepted. Reject it."
                 )),
+                Decision::Accept { shown } if matches!(r.items[*at].what, What::Groups(_)) => {
+                    self.accept_groups(r, *at, shown).await
+                }
                 _ => {
                     let accepted = self.accept(r, *at, decision, &custom).await;
                     accepted.map(|command| State::Accepted { command })
@@ -96,6 +99,36 @@ impl Core {
             ));
         }
         Ok(())
+    }
+
+    /// Only the order in instance settings changes. Hold the project still
+    /// through the comparison and write, including permission checks.
+    async fn accept_groups(&self, r: &Received, at: usize, shown: &str) -> Result<State, String> {
+        let projects = self.shared.projects.read().await;
+        let mut result = Err(CHANGED.to_string());
+        let id = r.items[at].project;
+        self.update_settings(|s| {
+            result = (|| {
+                let review = crate::proposals::groups::review(r, at, &projects, s)?;
+                if let Some(why) = review.first {
+                    return Err(why);
+                }
+                if review.hash != shown || s.proposals == crate::model::TakeProposals::Off {
+                    return Err(CHANGED.into());
+                }
+                s.command_order.insert(id, review.order);
+                Ok(State::GroupsAccepted)
+            })();
+        })
+        .await
+        .map_err(|e| format!("{e:#}"))?;
+        if result.is_ok() {
+            self.ui.info(format!(
+                "Updated command groups as {} proposed.",
+                r.from_name
+            ));
+        }
+        result
     }
 
     /// A decision that reached a proposal after it ended `how`, for `why`:

@@ -191,8 +191,11 @@ pub(super) fn offer(label: &str, line: &str, builtin: Option<&str>) -> Offered {
 #[test]
 fn the_examples_are_json_a_program_could_send_and_get() {
     let blocks = examples();
-    assert_eq!(blocks.len(), 20, "{blocks:#?}");
-    let actions: Vec<_> = blocks[13..]
+    assert_eq!(blocks.len(), 21, "{blocks:#?}");
+    let proposal = serde_json::to_vec(&blocks[20]).unwrap();
+    let parsed = crate::control::proposal_body::ProposalBody::read(&proposal).unwrap();
+    assert_eq!(parsed.items.len(), 2);
+    let actions: Vec<_> = blocks[13..20]
         .iter()
         .map(|b| b["action"].as_str().unwrap())
         .collect();

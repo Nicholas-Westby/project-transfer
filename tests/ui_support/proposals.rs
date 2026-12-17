@@ -233,3 +233,64 @@ pub fn typed_tag(s: &mut UiState, now: Option<&str>) {
     s.me.input_types = now.map(release_tag).into_iter().collect();
     s.proposals.push(proposal(ONE, vec![item]));
 }
+
+pub fn groups(s: &mut UiState) {
+    group_request(s, false);
+}
+
+pub fn with_groups(s: &mut UiState) {
+    group_request(s, true);
+}
+
+/// `groups`, after this computer's user made that group themselves.
+pub fn groups_made_since(s: &mut UiState) {
+    group_request(s, false);
+    let made = project_transfer::model::groups::Group {
+        name: "Release tools".into(),
+        ..Default::default()
+    };
+    s.me.command_order.entry(garden()).or_default().groups = vec![made];
+}
+
+fn group_request(s: &mut UiState, mixed: bool) {
+    use project_transfer::model::groups::Change;
+    use project_transfer::proposals::{Here, Proposed, ProposedItem, take_in};
+    with_deploy(s);
+    let here = Here {
+        projects: &s.projects,
+        orders: &s.me.command_order,
+        custom: &[],
+        from: DESKTOP,
+        me: &s.me.name,
+    };
+    let mut proposed = vec![];
+    if mixed {
+        proposed.push(ProposedItem {
+            project: garden(),
+            note: String::new(),
+            what: Proposed::New {
+                label: "Package".into(),
+                line: "cargo package".into(),
+                description: String::new(),
+                inputs: vec![],
+            },
+        });
+    }
+    proposed.push(ProposedItem {
+        project: garden(),
+        note: "Keep the release tools together.".into(),
+        what: Proposed::Groups(vec![
+            Change::Create {
+                group: "Release tools".into(),
+            },
+            Change::Move {
+                command: if mixed { "Package" } else { "Deploy preview" }.into(),
+                group: "Release tools".into(),
+                computer: None,
+                position: Some(1),
+            },
+        ]),
+    });
+    let items = take_in(&proposed, &here).unwrap();
+    s.proposals.push(proposal(ONE, items));
+}

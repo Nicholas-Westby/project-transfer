@@ -3,7 +3,7 @@
 //! item has shown as it is, and where the keyboard goes after a decision.
 
 use crate::model::{InstanceId, Project};
-use crate::proposals::{Decision, ProposalId, Received, Revision, Shown};
+use crate::proposals::{Decision, ProposalId, Received, Revision, What};
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -77,11 +77,18 @@ impl Seen {
         }
     }
 
-    pub fn decision(&self, key: (ProposalId, usize), shown: Option<Shown>) -> Decision {
+    pub fn decision(&self, p: &Received, at: usize, s: &crate::core::UiState) -> Decision {
+        let key = (p.id, at);
+        let hash = || match p.items[at].what {
+            What::Groups(_) => crate::proposals::groups::review(p, at, &s.projects, &s.me)
+                .ok()
+                .map(|v| v.hash),
+            _ => crate::proposals::shown(p, at, &s.projects, &s.me.input_types).map(|v| v.hash),
+        };
         match self.revisions.get(&key) {
             Some(r) => Decision::Revise(Box::new(r.clone())),
             None => Decision::Accept {
-                shown: shown.map(|s| s.hash).unwrap_or_default(),
+                shown: hash().unwrap_or_default(),
             },
         }
     }
@@ -136,7 +143,9 @@ impl Seen {
         let next = (at + 1..p.items.len()).chain(0..at).find(waiting);
         self.focus = next.map(|n| (id, n));
         let did = match item.state {
-            crate::proposals::State::Accepted { .. } => "accepted",
+            crate::proposals::State::Accepted { .. } | crate::proposals::State::GroupsAccepted => {
+                "accepted"
+            }
             _ => "rejected",
         };
         let left = p.items.iter().filter(|i| i.state.waiting()).count();
@@ -150,11 +159,13 @@ impl Seen {
 
 /// A hash of what an item shows that can change while it waits: the
 /// command as it is and would be, and where it runs and for whom.
-pub fn looks(shown: Option<&Shown>, project: Option<&Project>, revision: Option<&Revision>) -> u64 {
+pub fn looks(
+    shown: Option<&String>,
+    project: Option<&Project>,
+    revision: Option<&Revision>,
+) -> u64 {
     let mut h = DefaultHasher::new();
-    if let Some(s) = shown {
-        s.hash.hash(&mut h);
-    }
+    shown.hash(&mut h);
     if let Some(p) = project {
         p.name.hash(&mut h);
         p.primary.hash(&mut h);

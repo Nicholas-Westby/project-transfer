@@ -242,3 +242,39 @@ pub fn runs_in(ui: &mut Ui, p: &Project) {
         }
     }
 }
+
+pub fn groups(ui: &mut Ui, from: &str, lines: &[String]) {
+    super::super::widgets::muted(
+        ui,
+        "Only the layout on this computer changes. Scripts, permissions and chain steps stay the same.",
+    );
+    theirs(ui, &format!("Group edits from {from}"), |ui| {
+        for (i, line) in lines.iter().enumerate() {
+            text::words(
+                ui,
+                &text::folded(ui, &format!("{}. {line}", i + 1), Reader::Person),
+            );
+        }
+    });
+}
+
+/// A part's heading that takes the keyboard and does nothing with it, so
+/// that after a decision the keyboard goes on to the next item, on
+/// nothing a key would press. Ringed while it has the keyboard, as a
+/// label shows no focus of its own.
+pub fn heading(ui: &mut Ui, text: &str, focus: bool) {
+    let under = theme::decor::reserve(ui);
+    let words = egui::RichText::new(text).font(egui::FontId::new(15.0, theme::semibold()));
+    let r = ui.add(Label::new(words).sense(egui::Sense::focusable_noninteractive()));
+    said::heading(ui, &r, text, 2);
+    theme::decor::heading(ui, under, r.rect);
+    if focus {
+        r.request_focus();
+    }
+    if r.has_focus() {
+        let ring = Stroke::new(1.5, Palette::of(ui.ctx()).ink);
+        let radius = theme::form(ui.ctx()).radius;
+        ui.painter()
+            .rect_stroke(r.rect.expand(3.0), radius, ring, egui::StrokeKind::Outside);
+    }
+}

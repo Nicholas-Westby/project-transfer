@@ -21,6 +21,7 @@ pub struct ItemBody {
 
 #[derive(Debug, PartialEq)]
 pub enum WhatBody {
+    Groups(Vec<crate::model::groups::Change>),
     New {
         name: String,
         command: String,
@@ -72,6 +73,7 @@ struct SentItem {
     pull_files: Option<bool>,
     #[serde(default)]
     push_files: Option<bool>,
+    groups: Option<Vec<crate::model::groups::Change>>,
 }
 
 impl ItemBody {
@@ -83,6 +85,11 @@ impl ItemBody {
             let known = [taken, "project", "note"];
             fields.keys().any(|k| !known.contains(&k.as_str()))
         };
+        if fields.contains_key("groups") && (more_than("groups") || !fields["groups"].is_array()) {
+            return Err(
+                "A group item takes only project, note and an array of edits in groups.".into(),
+            );
+        }
         if fields.contains_key("delete") && more_than("delete") {
             return Err("A deletion takes only project, delete and note.".into());
         }
@@ -166,6 +173,7 @@ impl ItemBody {
                 inputs: inputs.clone(),
             },
             WhatBody::Delete(_) => Proposed::Delete { command: found },
+            WhatBody::Groups(edits) => Proposed::Groups(edits.clone()),
             WhatBody::PullFiles => Proposed::PullFiles,
             WhatBody::PushFiles => Proposed::PushFiles,
         };
@@ -178,6 +186,9 @@ impl ItemBody {
 }
 
 fn what(sent: SentItem) -> Result<WhatBody, String> {
+    if let Some(edits) = sent.groups {
+        return Ok(WhatBody::Groups(edits));
+    }
     let inputs = inputs(&sent.inputs)?;
     if sent.push_files == Some(true) {
         return Ok(WhatBody::PushFiles);

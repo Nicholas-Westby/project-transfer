@@ -424,6 +424,7 @@ The file holds the proposal, such as this one, of a new command and a change to 
 - `computer` (optional): the paired computer's name or id. Leave it out only when this computer is paired with no other.
 - `items`: 1 to 10. Each names its `project` on that computer, by name or id, and is one of these:
   - A new command: its `name` and `command`, and if you like a `description` and `inputs`. No other command of the project may have its name, or one that reads like it: names that differ only in case, in the spaces between words, in accents, or in a letter of another alphabet or form that looks the same, such as a Cyrillic е for an e or the small capital U+1D05 for a D, count as one. The name is kept with one space between its words. The built-in names `Pull files`, `Push files`, `Transfer status`, `Backup` and `Restore` are reserved. Configuration backups and restores are local only.
+  - To organize commands on the host, send one `groups` item per project with a `note`. Put it after the commands it moves. See "Propose groups on another computer" below.
   - A new chain, which runs commands of that project one after another: its `name` and its steps in `chain`, and if you like a `description`, such as `{"project":"garden-planner","name":"Release","chain":[{"run":"Test","repeat":{"until":"passes","times":3,"wait_seconds":5}},{"group":"Ship","steps":[{"run":"Build"},{"run":"Deploy"}]},{"run":"Roll back","if":"any_failed"}],"note":"One run in place of four."}`. Its name follows the rules for a command's.
   - To propose deleting a command or a chain, use `{"project":"garden-planner","delete":"Old build","note":"The new build replaces it."}`. Give the name or id of one offered to this computer. Acceptance removes it for everyone on that project. Project files stay on disk, and so do the commands a deleted chain runs. Use a separate item for each.
   - A change to a command that computer runs for this one: `change`, the command's name or id as `GET /v1/commands` lists it, and any of `name`, `command`, `description` and `inputs`. What you leave out stays as it is. For a chain, any of `name`, `description` and `chain`, which gives all of its steps anew. A chain you add or change can't use a command you delete in the same proposal, in either order.
@@ -523,6 +524,17 @@ The check compares file contents, folders, links and the project description. Ea
     {"project":"garden","action":"delete","group":"Checks"}
 
 For a remote command supply its `computer`. Names or ids work for both. Moving appends unless you give a one-based position. Move to `Ungrouped` to remove an assignment. Deleting a group moves its commands there too. Alphabetical display preserves manual order. This changes no scripts or permissions.
+
+## Propose groups on another computer
+
+Use `POST /v1/proposals` to change the host's layout. The host reviews all edits in a groups item together, alongside any commands in the same request. It can accept or reject each item separately. For example, to add a command and place it in a new group, send
+
+    {"computer":"Desktop","items":[{"project":"garden","name":"Lint","command":"cargo clippy"},{"project":"garden","note":"Keep build checks together.","groups":[{"action":"create","group":"Checks"},{"action":"move","command":"Lint","group":"Checks","position":1}]}]}
+
+- Use 1 to 32 edits in order. Each uses the same fields as the local group actions above (`create`, `rename`, `move`, `reorder`, `sort`, `delete`). Put `project` on the item and `computer` only on the proposal. Give groups distinct names of 1 to 60 visible characters with single spaces.
+- Move a command or chain the host offers this computer by name or id, or use the name an earlier item proposes in that project. Accepting a move that depends on another item requires accepting that item first. The host can use Accept all.
+- The host never lists its layout: `GET /v1/groups` always describes this computer's. A refusal says when a group you name is missing or its name is taken, and nothing of how many groups or commands the host has. A `position` past the end of a list means its end, and the host's user sees where the command or group would go.
+- Poll the proposal as usual. A groups item has `kind` set to `groups` and `command_id` set to null.
 
 ## Listen for command completions
 

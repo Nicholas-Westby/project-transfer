@@ -56,19 +56,29 @@ pub fn waiting(core: &AppCore) -> Received {
     core.state().proposals[0].clone()
 }
 
+fn as_shown(state: &project_transfer::core::UiState, r: &Received, at: usize) -> Decision {
+    let hash = if matches!(
+        r.items[at].what,
+        project_transfer::proposals::What::Groups(_)
+    ) {
+        project_transfer::proposals::groups::review(r, at, &state.projects, &state.me)
+            .ok()
+            .map(|v| v.hash)
+    } else {
+        shown(r, at, &state.projects, &state.me.input_types).map(|s| s.hash)
+    };
+    Decision::Accept {
+        shown: hash.unwrap_or_default(),
+    }
+}
+
 /// The user decides every item of `r` as the sheet would have it: accepts
 /// those at `accept` as they show now, and rejects the rest.
 pub fn decide(core: &AppCore, r: &Received, accept: &[usize], reply: &str) {
     let state = core.state();
-    let as_shown = |at: usize| {
-        let hash = shown(r, at, &state.projects, &state.me.input_types).map(|s| s.hash);
-        Decision::Accept {
-            shown: hash.unwrap_or_default(),
-        }
-    };
     let items = (0..r.items.len())
         .map(|at| match accept.contains(&at) {
-            true => (at, as_shown(at)),
+            true => (at, as_shown(&state, r, at)),
             false => (at, Decision::Reject),
         })
         .collect();
@@ -79,11 +89,8 @@ pub fn decide(core: &AppCore, r: &Received, accept: &[usize], reply: &str) {
 /// The user accepts item `at` of `r` alone, as it shows now: the rest
 /// still wait.
 pub fn accept_only(core: &AppCore, r: &Received, at: usize) {
-    let state = core.state();
-    let hash = shown(r, at, &state.projects, &state.me.input_types).map(|s| s.hash);
-    drop(state);
-    let shown = hash.unwrap_or_default();
-    send(core, r, vec![(at, Decision::Accept { shown })], "");
+    let decision = as_shown(&core.state(), r, at);
+    send(core, r, vec![(at, decision)], "");
 }
 
 /// The user's decisions on `r`, as the window sends them.

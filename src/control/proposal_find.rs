@@ -127,6 +127,7 @@ fn one(item: &ItemBody, there: &There) -> Result<(ProposedItem, SentItem), Strin
         }
     };
     let (kind, label, command) = match &item.what {
+        WhatBody::Groups(_) => (Kind::Groups, "Command groups".into(), None),
         WhatBody::New { name, .. } => (Kind::New, name.trim().to_string(), None),
         WhatBody::NewChain { name, .. } => (Kind::NewChain, name.trim().to_string(), None),
         WhatBody::Change {
@@ -249,6 +250,7 @@ fn item_name(item: &ItemBody) -> String {
     let name = match &item.what {
         WhatBody::New { name, .. } | WhatBody::NewChain { name, .. } => name.trim(),
         WhatBody::Change { change, .. } | WhatBody::Delete(change) => change.trim(),
+        WhatBody::Groups(_) => "Command groups",
         WhatBody::PullFiles => PULL_FILES_LABEL,
         WhatBody::PushFiles => PUSH_FILES_LABEL,
     };
