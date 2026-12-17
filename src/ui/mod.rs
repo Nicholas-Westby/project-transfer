@@ -44,6 +44,7 @@ pub mod help;
 mod help_keys;
 pub mod history;
 mod ignore_effect;
+mod ignore_settings;
 mod ignore_sheet;
 mod ignoring;
 mod input_files;

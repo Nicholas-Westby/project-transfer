@@ -429,6 +429,7 @@
 13c-conditional-defaults
 13d-project-ignores
 13e-ignore-condition
+13f-advanced
 14-new-project
 14-point
 14112f
@@ -934,6 +935,7 @@ adopt
 adopted
 adoption
 advance
+advanced
 advertise
 advertised
 advertises
@@ -4194,6 +4196,7 @@ moved
 movers
 moves
 moving
+mp
 mple
 mpsc
 ms
@@ -6212,7 +6215,6 @@ sunset
 super
 superpowers
 superscript
-supplement
 supplied
 supplies
 supply

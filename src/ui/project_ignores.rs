@@ -11,17 +11,20 @@ use crate::model::ProjectId;
 use egui::{CollapsingHeader, Ui};
 
 pub(super) fn defaults(ui: &mut Ui, list: &mut ProjectIgnores, removed: &[String]) {
-    widgets::muted(ui, "Conditional defaults");
+    widgets::section(ui, "Conditional defaults");
     widgets::small_muted(
         ui,
-        "Ignore a folder when its parent contains a matching file on either computer.",
+        "Skip these folders only when the matching file is in the same directory on either computer.",
     );
     for &(pattern, name) in CONDITIONAL_DEFAULTS {
         let rule = Conditional::new(pattern, name);
         let mut on = list.conditional.contains(&rule);
         ui.horizontal_wrapped(|ui| {
             let label = format!("{pattern} alongside {name}");
-            if tick_mark::checkbox(ui, &mut on, widgets::mono(label)).changed() {
+            let text = format!("{pattern:<7}  alongside  {name}");
+            let r = tick_mark::checkbox(ui, &mut on, widgets::mono(text));
+            super::said::checkbox(&r, on, &label);
+            if r.changed() {
                 if on {
                     list.conditional.push(rule);
                 } else {
@@ -88,7 +91,7 @@ impl App {
                 ui.strong(name);
                 widgets::small_muted(
                     ui,
-                    "These patterns supplement the global list in Settings. They cover every folder in this project on both computers when you start a transfer.",
+                    "These rules apply to every folder in this project, alongside the global rules in Settings.",
                 );
                 ui.add_space(10.0);
                 d.show(ui, &folders, false);
@@ -108,9 +111,8 @@ impl App {
                         );
                     }
                 }
-                ui.add_space(8.0);
-                patterns::help(ui);
-                ui.add_space(10.0);
+                super::ignore_settings::separate(ui);
+                patterns::guide(ui);
                 focus::collapsing(ui, CollapsingHeader::new("Rules from Settings"), |ui| {
                     inherited(ui, &global)
                 });
@@ -136,8 +138,8 @@ fn inherited(ui: &mut Ui, spec: &IgnoreSpec) {
     // As Settings lists them: without the app's own temp files, which are
     // always skipped and no rule to find there.
     let listed = spec.patterns.iter().map(String::as_str);
-    let listed: Vec<_> = listed.filter(|p| !p.ends_with(".pt-tmp")).collect();
-    ui.label(widgets::mono(listed.join("   ")));
+    let listed = listed.filter(|p| !p.ends_with(".pt-tmp"));
+    super::ignore_settings::defaults(ui, listed, None);
     for rule in &spec.conditional {
         ui.label(widgets::mono(format!(
             "{} alongside {}",

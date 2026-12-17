@@ -59,9 +59,15 @@ fn settings_stay_put_once_a_type_editor_opened_by_pointer_closes() {
     let mid = Pos2::new(450.0, 300.0);
     h.get_by_role_and_label(Role::Button, "Settings").click();
     h.run_ok();
+    h.get_by_label("Advanced").click();
+    h.run_ok();
     settle(&mut h, mid);
+    // Advanced has its own scroll position. Scroll just far enough to see the button.
     for _ in 0..30 {
-        wheel(&mut h, mid, -200.0);
+        if top_of(&h, "Add a type") < 350.0 {
+            break;
+        }
+        wheel(&mut h, mid, -60.0);
     }
     let before = top_of(&h, "Add a type");
     h.get_by_role_and_label(Role::Button, "Add a type").click();
@@ -125,6 +131,8 @@ fn settings_give_the_keyboard_back_to_add_a_type_once_its_editor_closes() {
     h.run_ok();
     h.key_press(egui::Key::Enter);
     h.run_ok();
+    h.run_ok();
+    h.get_by_label("Advanced").click_accesskit();
     h.run_ok();
     h.get_by_role_and_label(Role::Button, "Add a type").focus();
     h.run_ok();

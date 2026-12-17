@@ -60,5 +60,7 @@ fn expand_and_collapse_set_the_state_even_when_repeated() {
     h.get_by_role_and_label(Role::Button, "Settings")
         .click_accesskit();
     h.run_ok();
+    h.get_by_label("Advanced").click_accesskit();
+    h.run_ok();
     exercise(&mut h, Role::DisclosureTriangle, "The app's own types");
 }

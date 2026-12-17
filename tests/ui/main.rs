@@ -74,6 +74,7 @@ mod remote_only;
 mod remote_runs;
 mod scripts;
 mod scroll_keys;
+mod settings_tabs;
 mod sheet_focus;
 mod sheet_stack;
 mod small_windows;

@@ -4,6 +4,12 @@ use project_transfer::ignore_rules::{Conditional, ProjectIgnores};
 use std::path::Path;
 
 pub fn all(dir: &Path) {
+    shot(dir, "13f-advanced", FakeBackend::seeded(), |h| {
+        for button in ["Settings", "Advanced"] {
+            h.get_by_label(button).click_accesskit();
+            h.run_ok();
+        }
+    });
     let fake = FakeBackend::seeded();
     fake.update(|s| {
         s.me.conditional_ignores = vec![
@@ -11,12 +17,19 @@ pub fn all(dir: &Path) {
             Conditional::new("*.map", "package.json"),
         ];
     });
-    shot(dir, "13c-conditional-defaults", fake, |h| {
-        h.get_by_label("Settings").click_accesskit();
-        h.run_ok();
-        fixed_address(h);
-        h.get_by_label("bin/ alongside *.csproj").scroll_to_me();
-    });
+    super::shot_at(
+        dir,
+        "13c-conditional-defaults",
+        fake,
+        [1100.0, 1040.0],
+        |h| {
+            h.get_by_label("Settings").click_accesskit();
+            h.run_ok();
+            fixed_address(h);
+            h.get_by_label("Ignore list").click_accesskit();
+            h.run_ok();
+        },
+    );
     let fake = FakeBackend::seeded();
     fake.update(|s| {
         s.me.project_ignores.insert(

@@ -21,6 +21,8 @@ fn open_settings(fake: &Arc<FakeBackend>) -> Harness<'static, App> {
     let mut h = ui_harness(fake.clone());
     h.get_by_role_and_label(Role::Button, "Settings").click();
     h.run();
+    h.get_by_label("Advanced").click();
+    h.run();
     h
 }
 

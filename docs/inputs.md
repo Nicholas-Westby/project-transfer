@@ -2,7 +2,7 @@
 
 Use a variable such as `$INPUT_RELEASE_NOTES` in a script. The editor lists
 each input under **Asks when it runs**. Choose a built-in type there or
-define one in **Settings**. The computer running the command checks each
+define one in **Settings → Advanced → Input types**. The computer running the command checks each
 value before the script starts, including values sent by a peer.
 
 | Type | Takes | Fits | Doesn't fit |

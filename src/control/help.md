@@ -26,7 +26,7 @@ Only commands that the other computer's user set up for this computer can run. Y
 
 `GET /v1/commands`
 
-An entry with `gated` set to `true` needs approval on the host for each run. Approving a chain covers all steps and retries in that run. In a chain that starts without approval, gated steps still ask on each attempt. The host sets its approval window in Settings → Remote commands (10 minutes by default). Waiting counts toward `timeout_seconds`. Closing the connection withdraws a pending request. For a gated file command, approval covers one transfer, starting with its preview. General push and pull permissions remain independent.
+An entry with `gated` set to `true` needs approval on the host for each run. Approving a chain covers all steps and retries in that run. In a chain that starts without approval, gated steps still ask on each attempt. The host sets its approval window in Settings → Advanced → Remote commands (10 minutes by default). Waiting counts toward `timeout_seconds`. Closing the connection withdraws a pending request. For a gated file command, approval covers one transfer, starting with its preview. General push and pull permissions remain independent.
 
     printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/commands"
 
@@ -79,7 +79,7 @@ The answer looks like this. Its values are examples: the commands, computers and
 - `command`: the command's `id` or its `name`.
 - `inputs`: a string for each input the command lists, of at most 16 KiB. Leave it out when the command lists none. Each value has to fit its input's type, and is a JSON string whatever the type: send 42 as `"42"` and true as `"true"`. For an input of type `file` or `files`, give the paths of files instead: see "Send files with a run" below.
 - `computer` and `project` (optional): a name or an id, for when two commands share a name.
-- `timeout_seconds` (optional): 1 to 3600. If omitted, the timeout in Settings → Remote commands on this computer applies, initially 600 seconds. It counts from when the request arrives.
+- `timeout_seconds` (optional): 1 to 3600. If omitted, the timeout in Settings → Advanced → Remote commands on this computer applies, initially 600 seconds. It counts from when the request arrives.
 - By its `id`, or with `computer` given, a command from the list is asked of the computer that keeps it alone. By a name alone every paired computer is asked first, in case two of them use the name, and so is every one for a command this computer hasn't heard of. One that is switched off can take 5 seconds to give up on, after which it is left alone for a minute.
 - The command runs as it is on the other computer when the run starts. Its user may have changed it since you listed it. The answer's `command` is its name then.
 
@@ -216,7 +216,7 @@ Run it as you run any command:
       -d '{"command": "Pull files", "project": "garden-planner", "timeout_seconds": 600}'
 
 - Every project's is named `Pull files`. When more than one project has it, say which with `project`, or give the command's `id`.
-- While "Let programs push and pull projects" is off in this computer's Settings, under Control API, the list leaves `Pull files` out, and asking for it answers a 403 that says so.
+- While "Let programs push and pull projects" is off in this computer's Settings, under Advanced → Control API, the list leaves `Pull files` out, and asking for it answers a 403 that says so.
 - It takes no inputs: leave `inputs` out. It runs nothing on either computer; Project Transfer copies the files itself.
 - The files go into the project's folders on this computer. The entry's `folders` names every folder a pull would write to, each by `name` with its `path`, and the answer says it again. It is worked out the way the pull works it out, from this computer's projects and from what the other computer said of its own when you asked for the list, so read the list just before you ask for the pull.
 - A folder with `"new": true` is one the project has no place for on this computer yet. The pull makes it at that `path`, or takes the folder that is there already, as the next point says.
@@ -279,7 +279,7 @@ The answer comes once the pull has ended. It has the keys of any run, so a progr
 
 ## Push or pull a project
 
-Programs can transfer projects to and from paired computers. A paired computer can allow pushes or pulls for all projects, or offer `Push files` or `Pull files` for one project. Turning off "Let programs push and pull projects" under Control API in Settings disables these transfers and compares, including both built-ins. The API then returns 403, and a transfer in progress stops.
+Programs can transfer projects to and from paired computers. A paired computer can allow pushes or pulls for all projects, or offer `Push files` or `Pull files` for one project. Turning off "Let programs push and pull projects" under Advanced → Control API in Settings disables these transfers and compares, including both built-ins. The API then returns 403, and a transfer in progress stops.
 
 `GET /v1/projects` lists what can go each way:
 

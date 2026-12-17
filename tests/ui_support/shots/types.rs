@@ -103,6 +103,7 @@ fn run_deploy(h: &mut Harness<'static, App>) {
 
 fn settings(h: &mut Harness<'static, App>) {
     click(h, "Settings");
+    click(h, "Advanced");
 }
 
 pub fn all(dir: &Path) {

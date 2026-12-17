@@ -12,12 +12,16 @@ fn open_settings(fake: Arc<FakeBackend>) -> Harness<'static, App> {
     let mut h = ui_harness(fake);
     h.get_by_label("Settings").click();
     h.run();
+    h.get_by_label("Ignore list").click();
+    h.run();
     h
 }
 
 #[test]
 fn settings_explain_where_paths_start() {
-    let h = open_settings(FakeBackend::seeded());
+    let mut h = open_settings(FakeBackend::seeded());
+    h.get_by_label("Pattern guide").click_accesskit();
+    h.run();
     h.get_by_label_contains("Paths start inside each project folder");
     h.get_by_label("/src/tmp/");
     h.get_by_label_contains("ignore files straight from a transfer's preview");
@@ -63,6 +67,8 @@ fn a_pattern_typed_and_entered_at_once_is_added() {
         .extend([typed, enter(true), enter(false)]);
     h.step();
     h.run();
+    // Added by that Enter, not only by the Save that follows.
+    h.get_by_label("Remove *.tmp");
     h.get_by_label("Save settings").click();
     h.run();
     let want = vec!["*.log".to_string(), "*.tmp".to_string()];

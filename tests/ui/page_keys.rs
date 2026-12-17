@@ -97,7 +97,9 @@ fn end_and_home_reach_the_ends_of_settings() {
     h.run_ok();
     h.run_ok();
     // In a field, Home and End move in its text: from a button.
-    let first = focused_name(&h);
+    let first = "Timeout in minutes";
+    h.get_by_label("Advanced").click_accesskit();
+    h.run_ok();
     h.get_by_role_and_label(Role::Button, "Add a type").focus();
     h.run_ok();
     key(&mut h, Key::End);

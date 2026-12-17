@@ -183,6 +183,8 @@ pub fn all(dir: &Path) {
             h.run_ok();
             h.get_by_label("Settings").click_accesskit();
             h.run_ok();
+            h.get_by_label("Advanced").click_accesskit();
+            h.run_ok();
             h.get_by_label("Control API").scroll_to_me();
         },
     );

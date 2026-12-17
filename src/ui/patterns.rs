@@ -5,9 +5,11 @@ use super::ignoring::without_folder_name;
 use super::preview_view::ticks;
 use super::said;
 use super::theme::Palette;
-use super::{links, widgets};
+use super::{focus, links, rows, widgets};
 use crate::ignore_rules::{Conditional, ProjectIgnores, check, trim};
-use egui::{Grid, Response, TextEdit, Ui};
+use egui::{Grid, Response, Ui};
+mod entry;
+use entry::field;
 
 /// One of each kind of pattern people need, the anchored kind last.
 const EXAMPLES: &[(&str, &str)] = &[
@@ -41,20 +43,36 @@ pub(super) fn help(ui: &mut Ui) {
     );
 }
 
+pub(super) fn guide(ui: &mut Ui) {
+    focus::collapsing(ui, egui::CollapsingHeader::new("Pattern guide"), |ui| {
+        help(ui);
+        widgets::small_muted(
+            ui,
+            "You can also ignore files straight from a transfer's preview.",
+        );
+    });
+}
+
 /// Entries common to both scopes and to Always include.
-fn existing(ui: &mut Ui, list: &mut Vec<String>, folders: &[&str]) {
+fn existing(ui: &mut Ui, list: &mut Vec<String>, folders: &[&str], scope: &str) {
     let pal = Palette::of(ui.ctx());
     let mut remove = None;
     let mut fix = None;
     for (i, pat) in list.iter().enumerate() {
-        ui.horizontal(|ui| {
-            ui.label(widgets::mono(pat).color(pal.ink));
-            links::room(ui);
-            let r = widgets::quiet(ui, "Remove", Some(pal.removed));
-            if said::named(r, &format!("Remove {pat}")).clicked() {
-                remove = Some(i);
-            }
-        });
+        let (_, clicked) = rows::Ends::new(ui, (scope, "pattern", i)).wrap().show(
+            ui,
+            |ui| ui.label(widgets::mono(pat).color(pal.ink)),
+            |ui| {
+                said::named(
+                    widgets::quiet(ui, "Remove", Some(pal.removed)),
+                    &format!("Remove {pat}"),
+                )
+                .clicked()
+            },
+        );
+        if clicked {
+            remove = Some(i);
+        }
         if let Some((name, fixed)) = without_folder_name(pat, folders) {
             ui.horizontal_wrapped(|ui| {
                 let why = format!(
@@ -84,6 +102,7 @@ fn existing(ui: &mut Ui, list: &mut Vec<String>, folders: &[&str]) {
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Editor {
+    pub focus_condition: bool,
     pub list: ProjectIgnores,
     pub pattern: String,
     pub alongside: Option<String>,
@@ -91,7 +110,7 @@ pub struct Editor {
 
 impl Editor {
     pub(super) fn show(&mut self, ui: &mut Ui, folders: &[&str], global: bool) {
-        widgets::muted(
+        widgets::section(
             ui,
             if global {
                 "Your patterns"
@@ -99,43 +118,38 @@ impl Editor {
                 "Additional patterns"
             },
         );
-        existing(ui, &mut self.list.patterns, folders);
+        existing(ui, &mut self.list.patterns, folders, "ignore");
         let pal = Palette::of(ui.ctx());
+        let mut index = 0;
         self.list.conditional.retain(|rule| {
             if global && rule.built_in() {
                 return true;
             }
-            ui.horizontal_wrapped(|ui| {
-                ui.label(widgets::mono(&rule.pattern).color(pal.ink));
-                widgets::muted(ui, "alongside");
-                ui.label(widgets::mono(&rule.alongside).color(pal.ink));
-                links::room(ui);
-                let r = widgets::quiet(ui, "Remove", Some(pal.removed));
-                let name = format!("Remove {} alongside {}", rule.pattern, rule.alongside);
-                !said::named(r, &name).clicked()
-            })
-            .inner
+            index += 1;
+            let name = format!("Remove {} alongside {}", rule.pattern, rule.alongside);
+            let (_, remove) = rows::Ends::new(ui, ("conditional", index)).wrap().show(
+                ui,
+                |ui| {
+                    ui.label(ticks(
+                        &format!("`{}` alongside `{}`", rule.pattern, rule.alongside),
+                        pal.ink,
+                    ))
+                },
+                |ui| said::named(widgets::quiet(ui, "Remove", Some(pal.removed)), &name).clicked(),
+            );
+            !remove
         });
-
+        ui.add_space(4.0);
         // Enter still adds a normal pattern directly. The second field
         // takes no space until a condition is requested.
-        let (r, clicked, focus) = ui
-            .horizontal_wrapped(|ui| {
-                let r = field(ui, &mut self.pattern, "New pattern", "*.log");
-                let ok = self.ready() == Ok(true);
-                let clicked = ui
-                    .add_enabled(ok, egui::Button::new("Add pattern"))
-                    .clicked();
-                let focus = toggle(ui, &mut self.alongside);
-                (r, clicked, focus)
-            })
-            .inner;
-        let enter = alongside_field(ui, &mut self.alongside, focus) || entered(ui, &r);
+        let (r, submit) = self.input(ui, self.ready() == Ok(true));
+        // Read after the fields take this frame's typing, so what is typed
+        // and entered in one frame is checked, and added.
         match self.ready() {
             Err(why) => {
                 widgets::error_text(ui, &why);
             }
-            Ok(true) if clicked || enter => {
+            Ok(true) if submit => {
                 self.add();
                 r.request_focus();
             }
@@ -224,44 +238,40 @@ pub(super) fn alongside_field(ui: &mut Ui, alongside: &mut Option<String>, focus
     }
     widgets::small_muted(
         ui,
-        "Use a file name or wildcard. If either copy has a matching file in the same folder, both copies skip the item.",
+        "A matching file in the same folder on either computer activates this rule.",
     );
     entered(ui, &r)
 }
 
 pub(super) fn includes(ui: &mut Ui, list: &mut Vec<String>, draft: &mut String, folders: &[&str]) {
-    widgets::muted(ui, "Always include");
-    existing(ui, list, folders);
-    ui.horizontal_wrapped(|ui| {
-        let r = field(ui, draft, "New always include pattern", ".env.example");
+    widgets::section(ui, "Always include");
+    existing(ui, list, folders, "include");
+    let ready = |draft: &str, list: &[String]| {
         let pattern = trim(draft).to_string();
         let problem = check(&pattern).err();
         let ok = !pattern.is_empty() && problem.is_none() && !list.contains(&pattern);
-        let clicked = ui
-            .add_enabled(ok, egui::Button::new("Add to always include"))
-            .clicked();
-        if ok && (clicked || entered(ui, &r)) {
-            list.push(pattern);
-            draft.clear();
-            r.request_focus();
-        }
-        if let Some(why) = problem {
-            widgets::error_text(ui, &format!("This pattern can't be used: {why}."));
-        }
-    });
-}
-
-fn field(ui: &mut Ui, draft: &mut String, label: &str, hint: &str) -> Response {
-    let r = widgets::field(
+        (pattern, problem, ok)
+    };
+    let (.., was_ok) = ready(draft, list);
+    let (r, clicked) = rows::Ends::new(ui, "add include").least(120.).show(
         ui,
-        TextEdit::singleline(draft)
-            .id(ui.make_persistent_id(label))
-            .hint_text(widgets::hint(hint).monospace())
-            .font(egui::TextStyle::Monospace)
-            .desired_width(220.0),
+        |ui| field(ui, draft, "New always include pattern", ".env.example"),
+        |ui| {
+            ui.add_enabled(was_ok, egui::Button::new("Add to always include"))
+                .clicked()
+        },
     );
-    super::command_fields::named(&r, label, draft);
-    r
+    // Read after the field takes this frame's typing, so a pattern typed
+    // and entered in one frame still counts.
+    let (pattern, problem, ok) = ready(draft, list);
+    if ok && (clicked || entered(ui, &r)) {
+        list.push(pattern);
+        draft.clear();
+        r.request_focus();
+    }
+    if let Some(why) = problem {
+        widgets::error_text(ui, &format!("This pattern can't be used: {why}."));
+    }
 }
 
 fn entered(ui: &Ui, r: &Response) -> bool {

@@ -10,13 +10,24 @@ use super::types_settings::{self, Types};
 use super::widgets::{self, display_path};
 use super::{App, Sheet, control_api, dialogs, links};
 use crate::core::{Action, UiState};
-use crate::ignore_rules::{DEFAULT_IGNORES, ProjectIgnores};
+use crate::ignore_rules::ProjectIgnores;
 use crate::model::{ControlApi, ControlTransfers, InstanceSettings};
-use egui::{Grid, TextEdit, Ui};
+use egui::{TextEdit, Ui};
 use std::path::PathBuf;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Section {
+    #[default]
+    General,
+    Ignores,
+    Advanced,
+}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Draft {
+    pub section: Section,
+    /// The tabs shown since Settings opened: each starts at its top.
+    pub shown: Vec<Section>,
     pub name: String,
     pub projects_folder: PathBuf,
     pub ignores: patterns::Editor,
@@ -44,6 +55,8 @@ pub struct Draft {
 impl From<&InstanceSettings> for Draft {
     fn from(s: &InstanceSettings) -> Draft {
         Draft {
+            section: Section::General,
+            shown: Vec::new(),
             name: s.name.clone(),
             projects_folder: s.projects_folder.clone(),
             ignores: patterns::Editor {
@@ -122,6 +135,9 @@ impl Draft {
 
 impl App {
     pub(super) fn settings_sheet(&mut self, ui: &mut Ui, s: &UiState, mut d: Draft) {
+        if d.reveal_control_api {
+            d.section = Section::Advanced;
+        }
         // A type's editor takes the place of Settings while it is open.
         if d.types.edit(ui) {
             self.view.sheet = Sheet::Settings(d);
@@ -132,7 +148,37 @@ impl App {
         let types_as_saved = d.types.list == s.me.input_types;
         let r = dialogs::sheet(ui, "settings", 640.0, types_as_saved, |ui| {
             dialogs::sheet_title(ui, "Settings");
-            dialogs::sheet_body(ui, |ui| self.settings_body(ui, s, &mut d));
+            super::arrows::row(ui, |ui| {
+                for (tab, label) in [
+                    (Section::General, "General"),
+                    (Section::Ignores, "Ignore list"),
+                    (Section::Advanced, "Advanced"),
+                ] {
+                    let button = super::marks::choice(ui, d.section == tab, label);
+                    if button.clicked() {
+                        button.request_focus();
+                        d.section = tab;
+                    }
+                }
+            });
+            ui.add_space(6.0);
+            ui.separator();
+            ui.add_space(6.0);
+            let first = !d.shown.contains(&d.section);
+            d.shown.extend(first.then_some(d.section));
+            ui.push_id(d.section, |ui| {
+                dialogs::sheet_tab(ui, first, |ui| match d.section {
+                    Section::General => self.settings_body(ui, s, &mut d),
+                    Section::Ignores => super::ignore_settings::show(ui, s, &mut d),
+                    Section::Advanced => self.advanced(ui, s, &mut d),
+                })
+            });
+            if d.section != Section::Advanced && control_api::timeout(&d.remote_minutes).is_none() {
+                widgets::error_text(ui, "Check the highlighted fields in Advanced.");
+            }
+            if d.section != Section::Ignores && !d.ignores.can_save() {
+                widgets::error_text(ui, "Finish or clear the pattern in Ignore list.");
+            }
             dialogs::button_row(
                 ui,
                 "Save settings",
@@ -192,61 +238,12 @@ impl App {
         self.updates_section(ui, s);
         checks_section(ui, d);
         self.backup_section(ui, d, d.actions(&s.me).is_empty());
-        control_api::remote_timeout(ui, &mut d.remote_minutes);
         super::proposal::settings::section(ui, &mut d.proposals);
         self.notification_settings(ui, &mut d.notifications, d.proposals.muted, s.me.sounds);
+    }
 
-        ui.add_space(16.0);
-        widgets::section(ui, "Ignore list");
-        widgets::small_muted(
-            ui,
-            "These rules apply to every project on both computers when you start a transfer. \
-             For one project, use Project ignores next to Add folder.",
-        );
-        ui.add_space(4.0);
-        Grid::new("defaults")
-            .num_columns(4)
-            .spacing([24.0, 4.0])
-            .show(ui, |ui| {
-                // The transfer's own temp files are always skipped; not a choice.
-                let shown = DEFAULT_IGNORES.iter().filter(|p| !p.ends_with(".pt-tmp"));
-                for (i, pat) in shown.enumerate() {
-                    let mut on = !d.removed_defaults.iter().any(|r| r == pat);
-                    if tick_mark::checkbox(ui, &mut on, widgets::mono(*pat)).changed() {
-                        if on {
-                            d.removed_defaults.retain(|r| r != pat);
-                        } else {
-                            d.removed_defaults.push(pat.to_string());
-                        }
-                    }
-                    if i % 4 == 3 {
-                        ui.end_row();
-                    }
-                }
-            });
-        let folders: Vec<&str> = s
-            .projects
-            .iter()
-            .flat_map(|p| p.folders.iter().map(|f| f.name.as_str()))
-            .collect();
-        ui.add_space(8.0);
-        super::project_ignores::defaults(ui, &mut d.ignores.list, &d.removed_defaults);
-        ui.add_space(8.0);
-        d.ignores.show(ui, &folders, true);
-        ui.add_space(4.0);
-        patterns::help(ui);
-        widgets::small_muted(
-            ui,
-            "You can also ignore files straight from a transfer's preview.",
-        );
-        ui.add_space(8.0);
-        patterns::includes(ui, &mut d.always_include, &mut d.new_include, &folders);
-        widgets::small_muted(
-            ui,
-            "Always include wins over every ignore pattern, except inside a folder that is \
-             left out.",
-        );
-
+    fn advanced(&mut self, ui: &mut Ui, s: &UiState, d: &mut Draft) {
+        control_api::remote_timeout(ui, &mut d.remote_minutes);
         types_settings::section(ui, &mut d.types, &s.me.input_types);
 
         ui.add_space(16.0);

@@ -93,6 +93,7 @@ fn the_note_about_unsaved_settings_takes_the_keyboard_from_nothing_under_it() {
     let fake = FakeBackend::seeded();
     let mut h = ui_harness(fake.clone());
     click(&mut h, "Settings");
+    click(&mut h, "Advanced");
     let field = "Timeout in minutes";
     h.get_by_role_and_label(Role::TextInput, field).focus();
     h.run_ok();
@@ -105,7 +106,11 @@ fn the_note_about_unsaved_settings_takes_the_keyboard_from_nothing_under_it() {
         h.run_ok();
         assert_eq!(focused_name(&h), field, "after {key}");
     }
+    click(&mut h, "General");
     h.get_by_label(UNSAVED);
+    click(&mut h, "Advanced");
+    h.get_by_label(field).focus();
+    h.run_ok();
     let typed = h.get_by_role_and_label(Role::TextInput, field);
     assert_eq!(typed.accesskit_node().value().as_deref(), Some("25"));
     // Back to what is saved, the note goes, and the field stays as well.
@@ -117,8 +122,9 @@ fn the_note_about_unsaved_settings_takes_the_keyboard_from_nothing_under_it() {
         h.input_mut().events.push(egui::Event::Text(key.into()));
         h.run_ok();
     }
-    assert!(h.query_by_label(UNSAVED).is_none());
     assert_eq!(focused_name(&h), field);
+    click(&mut h, "General");
+    assert!(h.query_by_label(UNSAVED).is_none());
 
     let take = "Let paired computers propose commands";
     let ticked = |h: &egui_kittest::Harness<'static, project_transfer::ui::App>| {

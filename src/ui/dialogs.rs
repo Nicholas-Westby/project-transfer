@@ -134,6 +134,17 @@ pub fn sheet_body<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     super::scroll::show(ui, area, add).inner
 }
 
+/// `sheet_body` for one of a sheet's tabs. `from_top` starts it at its top:
+/// the area remembers where it was scrolled to, also from the last time
+/// the sheet was open.
+pub fn sheet_tab<R>(ui: &mut Ui, from_top: bool, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let area = match from_top {
+        true => body_area(ui).vertical_scroll_offset(0.0),
+        false => body_area(ui),
+    };
+    super::scroll::show(ui, area, add).inner
+}
+
 /// `sheet_body` for text to read, called `name`, such as Help's: while it
 /// is taller than its room it is a stop, which the keys scroll.
 pub fn sheet_text<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R) -> R {

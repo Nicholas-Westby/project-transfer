@@ -204,6 +204,8 @@ pub fn all(dir: &Path) {
     shot(dir, "13b-settings-patterns", f, |h| {
         h.get_by_label("Settings").click_accesskit();
         fixed_address(h);
+        h.get_by_label("Ignore list").click_accesskit();
+        h.run_ok();
         h.get_by_label("Add to always include").scroll_to_me();
     });
     shot(dir, "14-new-project", FakeBackend::seeded(), |h| {

@@ -116,6 +116,8 @@ fn settings_turn_the_control_api_off_and_on() {
     let mut h = ui_harness(fake.clone());
     h.get_by_role_and_label(Role::Button, "Settings").click();
     h.run();
+    h.get_by_label("Advanced").click();
+    h.run();
     let on = h.get_by_role_and_label(Role::CheckBox, BOX);
     assert_eq!(on.accesskit_node().toggled(), Some(Toggled::True));
     // Where it answers and the file with its token, for a person to find.
@@ -136,6 +138,8 @@ fn saving_settings_untouched_leaves_the_control_api_alone() {
     let fake = turned_off();
     let mut h = ui_harness(fake.clone());
     h.get_by_role_and_label(Role::Button, "Settings").click();
+    h.run();
+    h.get_by_label("Advanced").click();
     h.run();
     let off = h.get_by_role_and_label(Role::CheckBox, BOX);
     assert_eq!(off.accesskit_node().toggled(), Some(Toggled::False));
@@ -170,6 +174,8 @@ fn settings_stop_programs_pushing_and_pulling() {
     let mut h = ui_harness(fake.clone());
     h.get_by_role_and_label(Role::Button, "Settings").click();
     h.run();
+    h.get_by_label("Advanced").click();
+    h.run();
     let on = h.get_by_role_and_label(Role::CheckBox, "Let programs push and pull projects");
     assert_eq!(on.accesskit_node().toggled(), Some(Toggled::True));
     h.get_by_label_contains("Turning this off stops one that is under way too.");
@@ -186,6 +192,7 @@ fn settings_only_save_whole_minutes_in_range() {
     let fake = FakeBackend::seeded();
     let mut h = ui_harness(fake.clone());
     click(&mut h, "Settings");
+    click(&mut h, "Advanced");
     enter(&mut h, "Timeout in minutes", "61");
     h.get_by_label("Enter a whole number from 1 to 60 minutes.");
     assert!(

@@ -148,6 +148,8 @@ fn adding_a_pattern_puts_the_keyboard_back_in_the_field() {
     let fake = FakeBackend::seeded();
     let mut h = app(fake);
     press(&mut h, "Settings");
+    h.get_by_label("Ignore list").click_accesskit();
+    h.run();
     let field = h.get_by_role_and_label(Role::TextInput, "New pattern");
     field.focus();
     field.type_text("*.bak");

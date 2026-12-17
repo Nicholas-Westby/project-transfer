@@ -132,6 +132,7 @@ fn list_headers_show_focus() {
     });
     let (fake, mut h) = window(|_| {});
     click(&mut h, "Settings");
+    click(&mut h, "Advanced");
     each_look(&fake, &mut h, |tag, _, h| {
         shows_focus(tag, h, &["The app's own types"]);
     });

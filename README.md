@@ -144,7 +144,7 @@ Removing a parent folder still removes its ignored contents.
   every remote run** to review the request on the host. **Approve once**
   covers the entire chain, including retries, for that run. When the chain
   starts without approval, gated steps still ask each time. A denial,
-  timeout or disconnection cancels the request. **Settings → Remote commands**
+  timeout or disconnection cancels the request. **Settings → Advanced → Remote commands**
   sets the time to approve incoming requests and the default time limit
   for programs here using `/v1/run` (10 minutes, adjustable from 1 to 60).
 - Under **Built-in commands**, **Pull files** and **Push files** grant access
@@ -167,12 +167,12 @@ Removing a parent folder still removes its ignored contents.
   to change the script, settings, or who can run it directly. Decided items
   collapse and **Show details** reopens them. **API transfers skip the
   preview.** Send notifications with `POST /v1/notify`. Choose chimes, spoken
-  labels or silence under **Settings → Notifications** on the receiving
+  labels or silence under **Settings → General → Notifications** on the receiving
   computer. Open **Help** or see the [API reference](src/control/help.md).
 
 ## Back up and restore configuration
 
-Open **Settings → Backup and restore** or add **Backup** and **Restore**
+Open **Settings → General → Backup and restore** or add **Backup** and **Restore**
 from **Add command → Built-in commands**. These local shortcuts work on
 **all projects**. Give them descriptions, then choose a file each time.
 The JSON file includes folder locations, project descriptions, project ignores, scripts,
