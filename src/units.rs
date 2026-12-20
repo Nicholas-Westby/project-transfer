@@ -18,7 +18,8 @@ pub fn count(n: usize) -> String {
 pub fn size(n: u64) -> String {
     const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
     if n < 1000 {
-        return format!("{n} bytes");
+        let unit = if n == 1 { "byte" } else { "bytes" };
+        return format!("{n} {unit}");
     }
     let mut v = n as f64 / 1000.0;
     let mut unit = 0;
@@ -94,6 +95,8 @@ mod tests {
     #[test]
     fn sizes_read_simply() {
         assert_eq!(size(12), "12 bytes");
+        assert_eq!(size(1), "1 byte");
+        assert_eq!(size(0), "0 bytes");
         assert_eq!(size(1_500), "1.5 KB");
         assert_eq!(size(2_300_000), "2.3 MB");
     }
