@@ -41,6 +41,29 @@ fn local_history_hides_inputs_and_requires_confirmation_to_clear_just_one_row() 
 }
 
 #[test]
+fn the_keyboard_stays_with_the_question_before_a_history_is_cleared() {
+    use egui_kittest::kittest::NodeT;
+    let fake = FakeBackend::seeded();
+    fake.update(remote::history);
+    let mut h = ui_harness(fake.clone());
+    click(&mut h, "History of Install git hooks");
+    let focused = |h: &egui_kittest::Harness<'static, project_transfer::ui::App>, name: &str| {
+        let on = h.get_by_label(name).accesskit_node().is_focused();
+        assert!(on, "the keyboard is not on {name}");
+    };
+    // Each of these buttons takes the place of the one pressed.
+    h.get_by_label("Clear history").focus();
+    h.run_ok();
+    h.key_press(egui::Key::Enter);
+    h.run_ok();
+    focused(&h, "Keep history");
+    h.key_press(egui::Key::Enter);
+    h.run_ok();
+    focused(&h, "Clear history");
+    assert!(fake.actions().is_empty());
+}
+
+#[test]
 fn inputs_shown_when_the_window_was_minimized_are_hidden_once_it_is_back() {
     let fake = FakeBackend::seeded();
     fake.update(remote::history);

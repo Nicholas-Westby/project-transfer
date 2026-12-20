@@ -20,6 +20,9 @@ pub struct Draft {
     in_list: bool,
     reveal: Option<Uuid>,
     clearing: bool,
+    /// The button just pressed gave way to another, which takes the
+    /// keyboard from it.
+    moved: bool,
 }
 
 impl App {
@@ -54,6 +57,7 @@ impl App {
                 in_list,
                 reveal: None,
                 clearing: false,
+                moved: false,
             });
         }
     }
@@ -95,16 +99,29 @@ impl App {
             dialogs::right_row(ui, |ui| {
                 ui.spacing_mut().item_spacing.x = super::links::gap(ui);
                 if !all.is_empty() {
+                    // A button that is gone leaves the keyboard on nothing,
+                    // and the next Tab would start at the top of the sheet.
+                    let moved = std::mem::take(&mut d.moved);
                     if d.clearing {
-                        if ui.button("Keep history").clicked() {
-                            d.clearing = false;
+                        let keep = ui.button("Keep history");
+                        if moved {
+                            keep.request_focus();
+                        }
+                        if keep.clicked() {
+                            (d.clearing, d.moved) = (false, true);
                         }
                         if ui.button("Clear these runs").clicked() {
                             self.act(Action::ClearHistory(d.project, d.row));
                             return true;
                         }
-                    } else if widgets::quiet(ui, "Clear history", None).clicked() {
-                        d.clearing = true;
+                    } else {
+                        let clear = widgets::quiet(ui, "Clear history", None);
+                        if moved {
+                            clear.request_focus();
+                        }
+                        if clear.clicked() {
+                            (d.clearing, d.moved) = (true, true);
+                        }
                     }
                 }
                 ui.button("Close").clicked()
