@@ -35,7 +35,8 @@ virtual machine, make sure it exposes those instructions to the guest.
 ## Transfer a project
 
 1. Open the app on both computers. Choose the other computer and pair it.
-   If discovery fails, use **Add by address** with the address in **Settings**.
+   If it isn't listed, choose **Pair another computer…** and add it by the
+   address that **Settings** shows on that computer.
 2. Choose **New project** and pick a folder. Add more folders if needed.
    Projects can share the same folder. Changes and deletions affect every
    project using it.
