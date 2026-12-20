@@ -27,6 +27,8 @@ fn main() -> anyhow::Result<()> {
     let store = Store::open_default()?;
     // Keeping the guard alive keeps the log file writer flushing.
     let _log = project_transfer::logging::init(&store.logs_dir())?;
+    // Before the token, the identity key or a recovery copy is written.
+    store.keep_private();
     let home = store.root().display().to_string();
     let claim = single_copy::claim(store.root())
         .with_context(|| format!("could not check whether {home} is in use"))?;

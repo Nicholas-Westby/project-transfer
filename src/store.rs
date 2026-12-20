@@ -51,6 +51,17 @@ impl Store {
         &self.root
     }
 
+    /// Keeps the data home to its user where the system doesn't by
+    /// itself. A home that can't be kept so is used as it is, as one on a
+    /// disk without permissions is on any system.
+    pub fn keep_private(&self) {
+        #[cfg(windows)]
+        if let Err(e) = crate::home_access::keep(&self.root) {
+            let home = self.root.display();
+            tracing::warn!("could not keep {home} to the account that uses it: {e}");
+        }
+    }
+
     pub fn load_or_create_instance(&self) -> anyhow::Result<InstanceSettings> {
         if let Some(existing) = self.read_json("instance.json")? {
             return Ok(existing);

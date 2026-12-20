@@ -192,6 +192,9 @@ ControlApi
 ControlPort
 ControlState
 ControlTransfers
+ConvertSecurityDescriptorToStringSecurityDescriptorW
+ConvertSidToStringSidW
+ConvertStringSecurityDescriptorToSecurityDescriptorW
 CoolThings
 CopySharedCommand
 CopyText
@@ -315,11 +318,16 @@ GardenPlanner-web
 GeneralCategory
 GeneralCategoryGroup
 Get-ChildItem
+GetCurrentProcess
 GetDiskFreeSpaceExW
 GetExitCodeProcess
 GetFile
 GetFileInformationByHandleEx
 GetIpForwardTable
+GetNamedSecurityInfoW
+GetSecurityDescriptorControl
+GetSecurityDescriptorDacl
+GetTokenInformation
 GitHub
 GitHub's
 GitignoreBuilder
@@ -414,6 +422,7 @@ LinkSharedCommand
 ListWidth
 LiteralPath
 LoadOp
+LocalFree
 LocalHost
 LocalShare
 LSMinimumSystemVersion
@@ -523,6 +532,7 @@ OpenLogFolder
 OpenOptions
 OpenOptionsExt
 OpenProcess
+OpenProcessToken
 OpenSettings
 OpenStandardInput
 OrderCommands
@@ -749,6 +759,7 @@ SetInputTypes
 SetListWidth
 SetMtime
 SetName
+SetNamedSecurityInfoW
 SetNotifications
 SetParams
 SetPeerFolderPath
@@ -860,6 +871,7 @@ TlsConfig
 TlsConnector
 TlsStream
 ToCharArray
+TokenUser
 TooLong
 TooMuch
 TouchPhase

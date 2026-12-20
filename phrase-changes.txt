@@ -1,4 +1,12 @@
-+ClearRecovery
-+RecoverFile
-+SetRecovery
-+ShowRecovery
++ConvertSecurityDescriptorToStringSecurityDescriptorW
++ConvertSidToStringSidW
++ConvertStringSecurityDescriptorToSecurityDescriptorW
++GetCurrentProcess
++GetNamedSecurityInfoW
++GetSecurityDescriptorControl
++GetSecurityDescriptorDacl
++GetTokenInformation
++LocalFree
++OpenProcessToken
++SetNamedSecurityInfoW
++TokenUser

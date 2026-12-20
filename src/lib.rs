@@ -15,6 +15,8 @@ pub mod dock;
 pub mod gateway;
 #[cfg(target_os = "linux")]
 mod gtk;
+#[cfg(windows)]
+mod home_access;
 pub mod hosts;
 pub mod identity;
 pub mod ignore_rules;

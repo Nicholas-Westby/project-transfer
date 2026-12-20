@@ -899,8 +899,11 @@ accessibility
 accessible
 accidental
 accommodate
+account
+account's
 acd6ff
 acknowledge
+acl
 acquire
 across
 act
@@ -936,6 +939,7 @@ adjacent
 adjective
 adjectives
 adjustable
+administrators
 admit
 adopt
 adopted
@@ -1244,6 +1248,7 @@ b1
 b3283f
 b3c1d8
 b3x
+ba
 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 babe
 back
@@ -1529,6 +1534,7 @@ café
 calc
 calendar
 call
+call's
 callback
 called
 caller
@@ -2068,6 +2074,7 @@ d55c
 d6dce8
 d9ccff
 da
+dacl
 daemon
 daily
 damaged
@@ -2144,6 +2151,7 @@ def
 default
 default-features
 default-ignorable
+defaulted
 defaults
 define
 definitions
@@ -3015,6 +3023,7 @@ four
 four-pointed
 fox
 fp
+fr
 frac
 fract
 fraction
@@ -4460,6 +4469,8 @@ offsets
 ofl
 often
 ohm
+oi
+oici
 oidut
 ok
 okgnp
@@ -5027,6 +5038,7 @@ proposes
 proposing
 props
 protect
+protected
 protects
 proto
 protocol
@@ -5044,6 +5056,7 @@ pruned
 pruning
 ps
 ps1
+psecurity
 pt
 pt-a
 pt-b
@@ -5665,6 +5678,7 @@ scrolled
 scrolling
 scrolls
 sd
+sddl
 se
 sea
 seal
@@ -5854,6 +5868,7 @@ shuts
 si
 sibling
 siblings
+sid
 side
 side's
 side-by-side
@@ -6770,6 +6785,7 @@ unpiled
 unpin
 unplaced
 unplugged
+unprotected
 unproven
 unpublished
 unreachability
@@ -7013,6 +7029,7 @@ wayland-0
 ways
 wc
 wcag
+wd
 we
 weak
 weaker
