@@ -175,6 +175,42 @@ fn decomposed_folders_and_files_are_composed_only_when_asked() {
     assert_eq!(rels(true), ["Caf\u{e9}", "Caf\u{e9}/men\u{fa}.md"]);
 }
 
+#[test]
+fn a_name_windows_will_not_open_is_said_with_its_place() {
+    use std::io::{Error, ErrorKind};
+    let gone = || Error::from(ErrorKind::NotFound);
+    let said = |rel, name, e, windows| format!("{:#}", unopened(rel, name, e, windows));
+    assert_eq!(
+        said("src", "trail.", gone(), true),
+        "`src/trail.` ends with a dot or a space, a name that Windows programs can't open. \
+         Rename or remove it."
+    );
+    assert!(said("", "space ", gone(), true).starts_with("`space ` ends with"));
+    // Any other system opens such a name, and any other failure or name
+    // is said as the system says it.
+    let plain = gone().to_string();
+    assert_eq!(said("", "trail.", gone(), false), plain);
+    assert_eq!(said("", "trail", gone(), true), plain);
+    let denied = || Error::from(ErrorKind::PermissionDenied);
+    assert_eq!(said("", "trail.", denied(), true), denied().to_string());
+}
+
+/// Made the way another system's tools make one, by the form of path
+/// that Windows takes as it is.
+#[cfg(windows)]
+#[test]
+fn a_scan_names_the_file_whose_name_windows_will_not_open() {
+    let t = tempfile::tempdir().unwrap();
+    write(t.path(), "src/main.rs", "fn main(){}");
+    let odd = format!(r"\\?\{}\src\trail.", t.path().display());
+    std::fs::write(&odd, "x").unwrap();
+    let failed = scan(t.path(), &matcher(), false).unwrap_err();
+    let which = failed.downcast_ref::<Unopenable>().map(|u| u.0.as_str());
+    assert_eq!(which, Some("src/trail."), "{failed:#}");
+    std::fs::remove_file(&odd).unwrap();
+    assert!(scan(t.path(), &matcher(), false).is_ok());
+}
+
 /// A name that isn't UTF-8 can't travel, so it is never listed as an entry,
 /// which another computer would ask for or remove by a name that reaches
 /// nothing. What it holds counts as ignored, since it goes with its folder.

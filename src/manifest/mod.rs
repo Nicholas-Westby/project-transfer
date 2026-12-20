@@ -92,6 +92,6 @@ mod scan;
 mod spelling;
 
 pub use compare::{Change, Plan, compare, resolve_hashes};
-pub use scan::{hash_file, scan};
+pub use scan::{Unopenable, hash_file, scan};
 pub(crate) use scan::{is_exec, mtime_ms, scan_with};
 pub use spelling::compose_for;

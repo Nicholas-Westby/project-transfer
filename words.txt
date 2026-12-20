@@ -6773,6 +6773,8 @@ unmeant
 unmodified
 unmultiplied
 unnamed
+unopenable
+unopened
 unpack
 unpacked
 unpacking

@@ -36,6 +36,31 @@ pub(crate) fn scan_with(
     Ok(m)
 }
 
+/// A listed entry that Windows won't open by its name: one that ends with
+/// a dot or a space, as other systems' tools write and Windows' own don't.
+/// Asked for it, Windows looks for the name without that ending.
+#[derive(Debug, thiserror::Error)]
+#[error(
+    "`{0}` ends with a dot or a space, a name that Windows programs can't open. Rename or \
+     remove it."
+)]
+pub struct Unopenable(pub String);
+
+/// Why the entry `name` in `rel` couldn't be looked at. For such a name
+/// the system's own reason, that there is no such file, is no help, and
+/// the folder's path alone doesn't say which file to see to.
+fn unopened(rel: &str, name: &str, e: std::io::Error, windows: bool) -> anyhow::Error {
+    let odd = name.ends_with('.') || name.ends_with(' ');
+    if !(windows && odd && e.kind() == std::io::ErrorKind::NotFound) {
+        return e.into();
+    }
+    Unopenable(match rel {
+        "" => name.to_owned(),
+        _ => format!("{rel}/{name}"),
+    })
+    .into()
+}
+
 /// Notes an entry whose name isn't valid UTF-8 and counts what it holds as
 /// ignored, since removing a folder around it removes it too.
 fn not_utf8(item: &std::fs::DirEntry, rel: &str, m: &mut Manifest, chain: &[String]) {
@@ -83,7 +108,8 @@ fn walk(
             not_utf8(&item, rel, m, chain);
             continue;
         };
-        let meta = std::fs::symlink_metadata(item.path())?;
+        let meta = std::fs::symlink_metadata(item.path())
+            .map_err(|e| unopened(rel, &name, e, cfg!(windows)))?;
         if compose {
             name = super::spelling::composed(dir, name, &meta);
         }
