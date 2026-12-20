@@ -1,2 +1,7 @@
-+unopenable
-+unopened
++longfi
++longfilename
++longfilename-original
++missin
++otherf
++pyc
++pyca

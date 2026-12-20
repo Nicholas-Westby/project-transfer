@@ -3947,6 +3947,9 @@ lone
 long
 longer
 longest
+longfi
+longfilename
+longfilename-original
 look
 look's
 look-alike
@@ -4165,6 +4168,7 @@ misread
 miss
 missed
 misses
+missin
 missing
 misspelt
 mistake
@@ -4554,6 +4558,7 @@ other
 other's
 other-00000000000000a2
 other-123
+otherf
 others
 otherwise
 otter
@@ -5107,6 +5112,8 @@ pw
 pwd
 px
 py
+pyc
+pyca
 pycache
 pytest
 q
