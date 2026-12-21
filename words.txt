@@ -4771,6 +4771,7 @@ permit
 permits
 permitted
 perms
+persian
 persist
 persisted
 persistent
@@ -5834,6 +5835,7 @@ shape
 shape's
 shaped
 shapes
+shaping
 share
 shareable
 shared
@@ -5900,6 +5902,7 @@ sigkill
 sigma
 sigmas
 sign
+sign's
 signal
 signalling
 signals

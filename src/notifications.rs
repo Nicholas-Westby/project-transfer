@@ -96,18 +96,11 @@ impl Notification {
                     format!("Keep the message to {lines} lines or fewer.")
                 });
             }
-            if !text
-                .chars()
-                .any(|c| !c.is_whitespace() && !crate::proposals::shows_nothing(c))
-            {
+            if !crate::proposals::shows(text) {
                 return Err(format!("Give the notification a {field}."));
             }
-            if text.chars().any(|c| {
-                (c.is_control() && c != '\n')
-                    || matches!(c, '\u{2028}' | '\u{2029}')
-                    || (crate::proposals::shows_nothing(c)
-                        && !matches!(c, '\u{200c}' | '\u{200d}' | '\u{fe0e}' | '\u{fe0f}'))
-            }) || crate::proposals::stacked(text).is_some()
+            if crate::proposals::unseen(text, &['\n']).is_some()
+                || crate::proposals::stacked(text).is_some()
             {
                 return Err(format!(
                     "Remove control characters, hidden text or stacked marks from the {field}."

@@ -46,6 +46,29 @@ pub fn shows_nothing(c: char) -> bool {
     category || BLANK.contains(&c) || DEFAULT_IGNORABLE.iter().any(|&(a, b)| (a..=b).contains(&c))
 }
 
+/// The four that show nothing where they stand and that writing needs
+/// all the same: the joiners, which a Persian word or a family of emoji
+/// goes by, and the selectors between a sign's text and picture forms.
+const SHAPING: [char; 4] = ['\u{200C}', '\u{200D}', '\u{FE0E}', '\u{FE0F}'];
+
+/// The first character of `text` that whoever reads it would not see for
+/// what it is: a control character other than those in `kept`, a line or
+/// paragraph separator, or one that shows nothing and shapes no other.
+/// For the plain text another computer sends, which shows as it came.
+pub fn unseen(text: &str, kept: &[char]) -> Option<char> {
+    text.chars().find(|&c| {
+        (c.is_control() && !kept.contains(&c))
+            || matches!(c, '\u{2028}' | '\u{2029}')
+            || (shows_nothing(c) && !SHAPING.contains(&c))
+    })
+}
+
+/// Whether `text` shows anything at all.
+pub fn shows(text: &str) -> bool {
+    text.chars()
+        .any(|c| !c.is_whitespace() && !shows_nothing(c))
+}
+
 /// Whether `c` is a space other than the plain one, such as a no-break
 /// space: it reads as a space, and a shell doesn't take it for one.
 pub fn odd_space(c: char) -> bool {
