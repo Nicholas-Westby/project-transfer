@@ -2,7 +2,7 @@
 //! it allows the one asked for.
 
 use super::prepare::unexpected;
-use crate::model::{Direction, Permissions, ProjectId};
+use crate::model::{CommandId, Direction, Permissions, ProjectId};
 use crate::net::{Connection, on_peer};
 use crate::protocol::{ProjectSummary, Request, Response};
 use crate::remote_commands::{pull_offers, push_offers};
@@ -42,25 +42,33 @@ pub(super) async fn status(conn: &mut Connection) -> anyhow::Result<Theirs> {
 }
 
 impl Theirs {
+    /// The grant this transfer has to have approved first: one that needs
+    /// its user's approval and that the transfer goes by. A computer that
+    /// may push or pull anyway doesn't go by the grant, so its transfers
+    /// ask nobody: the other computer would be asked for what it has
+    /// already allowed, and a "no" there would stop a transfer it allows.
+    fn to_approve(&self, project: ProjectId, direction: Direction) -> Option<CommandId> {
+        if !self.files_only(project, direction) {
+            return None;
+        }
+        let kind = match direction {
+            Direction::Push => crate::remote_commands::PUSH_FILES,
+            Direction::Pull => crate::remote_commands::PULL_FILES,
+        };
+        let granted = |c: &&crate::protocol::RemoteCommand| {
+            c.project == project && c.builtin.as_deref() == Some(kind)
+        };
+        self.gated.iter().find(granted).map(|c| c.id)
+    }
+
     pub async fn approve_files(
         &self,
         conn: &mut Connection,
         project: ProjectId,
         direction: Direction,
     ) -> anyhow::Result<()> {
-        let kind = match direction {
-            Direction::Push => crate::remote_commands::PUSH_FILES,
-            Direction::Pull => crate::remote_commands::PULL_FILES,
-        };
-        if let Some(c) = self
-            .gated
-            .iter()
-            .find(|c| c.project == project && c.builtin.as_deref() == Some(kind))
-        {
-            let ask = Request::ApproveFiles {
-                project,
-                command: c.id,
-            };
+        if let Some(command) = self.to_approve(project, direction) {
+            let ask = Request::ApproveFiles { project, command };
             match conn.request(&ask).await? {
                 Response::Ok => (),
                 other => return Err(unexpected(conn, "the file transfer approval", other)),
@@ -97,5 +105,65 @@ impl Theirs {
             ))),
             _ => Ok(()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::RemoteCommand;
+    use crate::remote_commands::{PULL_FILES, PUSH_FILES};
+    use uuid::Uuid;
+
+    /// A computer that offers both file grants of project 1, each of
+    /// which needs approval, and allows `push` and `pull` besides.
+    fn theirs(push: bool, pull: bool) -> Theirs {
+        let grant = |n, builtin: &str| RemoteCommand {
+            gated: true,
+            project: Uuid::from_u128(1),
+            project_name: "garden".into(),
+            id: Uuid::from_u128(n),
+            label: builtin.into(),
+            line: String::new(),
+            description: String::new(),
+            input_types: Vec::new(),
+            os: crate::model::Os::Linux,
+            builtin: Some(builtin.into()),
+            chain: None,
+        };
+        Theirs {
+            projects: Vec::new(),
+            allows: Permissions {
+                may_push_to_me: push,
+                may_pull_from_me: pull,
+            },
+            gated: vec![grant(7, PULL_FILES), grant(8, PUSH_FILES)],
+            pull_offers: vec![Uuid::from_u128(1)],
+            push_offers: vec![Uuid::from_u128(1)],
+        }
+    }
+
+    #[test]
+    fn approval_is_asked_only_for_a_transfer_that_goes_by_the_grant() {
+        let (garden, other) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        let by_grant = theirs(false, false);
+        assert_eq!(
+            by_grant.to_approve(garden, Direction::Pull),
+            Some(Uuid::from_u128(7))
+        );
+        assert_eq!(
+            by_grant.to_approve(garden, Direction::Push),
+            Some(Uuid::from_u128(8))
+        );
+        assert_eq!(by_grant.to_approve(other, Direction::Pull), None);
+        // A computer that may pull anyway asks nobody for a pull, and
+        // still asks for the push it has only the grant for.
+        let may_pull = theirs(false, true);
+        assert_eq!(may_pull.to_approve(garden, Direction::Pull), None);
+        assert_eq!(
+            may_pull.to_approve(garden, Direction::Push),
+            Some(Uuid::from_u128(8))
+        );
+        assert_eq!(theirs(true, true).to_approve(garden, Direction::Push), None);
     }
 }

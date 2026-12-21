@@ -26,7 +26,7 @@ Only commands that the other computer's user set up for this computer can run. Y
 
 `GET /v1/commands`
 
-An entry with `gated` set to `true` needs approval on the host for each run. Approving a chain covers all steps and retries in that run. In a chain that starts without approval, gated steps still ask on each attempt. The host sets its approval window in Settings → Advanced → Remote commands (10 minutes by default). Waiting counts toward `timeout_seconds`. Closing the connection withdraws a pending request. For a gated file command, approval covers one transfer, starting with its preview. General push and pull permissions remain independent.
+An entry with `gated` set to `true` needs approval on the host for each run. Approving a chain covers all steps and retries in that run. In a chain that starts without approval, gated steps still ask on each attempt. The host sets its approval window in Settings → Advanced → Remote commands (10 minutes by default). Waiting counts toward `timeout_seconds`. Closing the connection withdraws a pending request. For a gated file command, approval covers one transfer, starting with its preview. General push and pull permissions remain independent: a transfer that one of them allows goes without the file command, so it asks for no approval.
 
     printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/commands"
 
