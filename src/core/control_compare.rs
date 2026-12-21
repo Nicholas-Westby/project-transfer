@@ -97,7 +97,9 @@ impl Core {
                     "a program's compare of {:?} with {name} failed: {e:#}",
                     p.name
                 );
-                Reply::error(502, format!("{e:#}"))
+                // Each computer reads its own copy, and the same words
+                // could be of either: say whose it was.
+                Reply::error(502, super::Stopped::of(&e, false).said(name))
             }
             Err(_) => Reply::error(
                 504,

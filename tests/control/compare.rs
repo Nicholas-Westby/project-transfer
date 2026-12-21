@@ -166,3 +166,37 @@ fn a_compare_goes_only_where_a_transfer_could() {
         "{why}"
     );
 }
+
+/// Each computer reads its own copy, and the same words could be of
+/// either, so an error says which computer it happened on.
+#[cfg(unix)]
+#[test]
+fn a_compare_that_fails_says_which_computer_it_happened_on() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired_with_api(dh.path(), ds.path());
+    let host = host_name(&pair);
+    let (_, theirs) = garden(&pair, dh.path());
+    project(&pair.sandbox, ds.path(), "garden");
+    let mine = ds.path().join("src").join("garden");
+    std::fs::create_dir_all(mine.join("data")).unwrap();
+    let api = api(&pair.sandbox);
+    let places = [
+        (theirs.join("data"), format!(" This happened on {host}.")),
+        (mine.join("data"), " This happened on this computer.".into()),
+    ];
+    for (shut, place) in places {
+        let mode = |m| std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(m));
+        mode(0o000).unwrap();
+        // Whoever runs the tests as root reads the folder all the same.
+        let root = std::fs::read_dir(&shut).is_ok();
+        let (status, a) = compare(&api, "garden");
+        mode(0o755).unwrap();
+        if root {
+            return;
+        }
+        assert_eq!(status, 502, "{a}");
+        let why = a["error"].as_str().unwrap();
+        assert!(why.ends_with(&place), "{why}");
+    }
+}
