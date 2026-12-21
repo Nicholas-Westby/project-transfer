@@ -72,6 +72,7 @@ mod run_files_here;
 mod run_here;
 mod run_state;
 mod runs;
+mod scratchpad;
 mod search;
 mod settings;
 mod sightings;
@@ -173,6 +174,7 @@ struct Core {
     /// Where the files that go with runs here wait.
     run_files: Arc<crate::run_files::Store>,
     proposals: Arc<proposed::Desk>,
+    scratchpad_limits: Arc<Mutex<notifications::Limits>>,
     notification_limits: Arc<Mutex<notifications::Limits>>,
     speaker: Arc<crate::sound::Speaker>,
     /// What shows a folder, which is nothing for a copy without a window.

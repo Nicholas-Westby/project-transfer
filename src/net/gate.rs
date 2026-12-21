@@ -68,6 +68,7 @@ pub fn need(req: &Request) -> Need {
         | R::Relay { .. }
         | R::RunRemote { .. }
         | R::Notify(_)
+        | R::Scratchpad(_)
         | R::RunEvents { .. } => Need::Paired,
         // Whoever proposes a command, nothing changes until this
         // computer's user accepts it (`proposals`).

@@ -68,6 +68,7 @@ impl Instance {
             proposals: Default::default(),
             sounds: Default::default(),
             notifications: Default::default(),
+            block_scratchpad: false,
             input_types: Vec::new(),
         };
         let (tx, mut rx) = mpsc::unbounded_channel();

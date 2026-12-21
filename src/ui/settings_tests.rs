@@ -28,6 +28,7 @@ fn me() -> InstanceSettings {
         proposals: Default::default(),
         sounds: Default::default(),
         notifications: Default::default(),
+        block_scratchpad: false,
         input_types: Vec::new(),
     }
 }

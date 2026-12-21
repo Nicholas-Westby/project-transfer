@@ -50,6 +50,7 @@ pub struct Draft {
     /// Whether paired computers may propose commands, and sounds are muted.
     pub proposals: super::proposal::settings::Choices,
     pub notifications: crate::notifications::Preferences,
+    pub receive_notes: bool,
 }
 
 impl From<&InstanceSettings> for Draft {
@@ -79,6 +80,7 @@ impl From<&InstanceSettings> for Draft {
             reveal_control_api: false,
             proposals: super::proposal::settings::Choices::of(s),
             notifications: s.notifications,
+            receive_notes: !s.block_scratchpad,
         }
     }
 }
@@ -132,6 +134,9 @@ impl Draft {
             out.push(Action::SetInputTypes(self.types.list.clone()));
         }
         out.extend(self.proposals.actions(me));
+        if self.receive_notes == me.block_scratchpad {
+            out.push(Action::SetReceiveNotes(self.receive_notes));
+        }
         if self.notifications != me.notifications {
             out.push(Action::SetNotifications(self.notifications));
         }
@@ -256,6 +261,17 @@ impl App {
         self.backup_section(ui, d, d.actions(&s.me).is_empty());
         super::proposal::settings::section(ui, &mut d.proposals);
         self.notification_settings(ui, &mut d.notifications, d.proposals.muted, s.me.sounds);
+        ui.add_space(16.);
+        widgets::section(ui, "Scratchpad");
+        tick_mark::checkbox(
+            ui,
+            &mut d.receive_notes,
+            "Let paired computers send scratchpad notes",
+        );
+        widgets::small_muted(
+            ui,
+            "Notes stay in memory until cleared or you quit. Local programs with Control API access can read and edit them.",
+        );
     }
 
     fn advanced(&mut self, ui: &mut Ui, s: &UiState, d: &mut Draft) {

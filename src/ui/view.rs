@@ -23,6 +23,7 @@ pub enum Sheet {
     },
     Computers,
     Notifications,
+    Scratchpad(super::scratchpad::Draft),
     PairSetup {
         target: Discovered,
         requested: Permissions,

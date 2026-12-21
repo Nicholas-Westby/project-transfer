@@ -268,6 +268,14 @@ impl Core {
             Action::Proposal(d) => self.decide_proposal(d).await,
             Action::SetTakeProposals(on) => self.set_take_proposals(on).await,
             Action::SetSounds(on) => self.set_sounds(on).await,
+            Action::Scratchpad(id, change) => {
+                self.edit_scratchpad(id, change);
+                Ok(())
+            }
+            Action::SetReceiveNotes(on) => self
+                .update_settings(|s| s.block_scratchpad = !on)
+                .await
+                .map(drop),
             Action::SetNotifications(prefs) => self.set_notifications(prefs).await,
             Action::PreviewNotification(style, kind) => {
                 if self.shared.settings.read().await.sounds != crate::model::Sounds::Muted {

@@ -110,6 +110,11 @@ const SCREENS: &[Screen] = &[
         open: &["Help"],
     },
     Screen {
+        name: "Scratchpad",
+        set: none,
+        open: &["Scratchpad"],
+    },
+    Screen {
         name: "Add command",
         set: none,
         open: &["Add command"],

@@ -81,13 +81,22 @@ impl App {
                     self.view.confirm = None;
                     return;
                 };
+                // Unpairing drops the notes that computer sent, which is
+                // the one thing here that goes with it.
+                let sent = s.scratchpad.iter().filter(|e| e.from == Some(*id));
+                let notes = match sent.count() {
+                    0 => String::new(),
+                    1 => " The scratchpad note it sent is cleared.".to_owned(),
+                    n => format!(" The {n} scratchpad notes it sent are cleared."),
+                };
                 dialogs::confirm(
                     ui,
                     "confirm",
                     &format!("Unpair {name}?"),
                     &format!(
                         "Neither computer can push or pull until you pair them again, which \
-                         needs both screens and a new code. Files on {name} are not touched."
+                         needs both screens and a new code. Files on {name} are not \
+                         touched.{notes}"
                     ),
                     "Unpair",
                     true,

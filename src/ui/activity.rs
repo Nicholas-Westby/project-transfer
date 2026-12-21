@@ -50,7 +50,7 @@ impl App {
             .show(ui, |ui| {
                 decor::part(ui, Part::Strip, margin, |ui| {
                     let now = now_ms();
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         let r = widgets::frameless(
                             ui,
                             Button::new(RichText::new("     Activity").color(pal.muted())),
@@ -68,6 +68,9 @@ impl App {
                             self.view.activity_open = !self.view.activity_open;
                         }
                         super::said::expanded(&r, self.view.activity_open);
+                        links::room(ui);
+                        self.scratchpad_button(ui, s);
+                        links::room(ui);
                         self.proposals_button(ui, s);
                         let showing_note = self.notification_button(ui, s);
                         if !self.view.activity_open
@@ -76,7 +79,11 @@ impl App {
                         {
                             links::room(ui);
                             let text = RichText::new(worded(last)).color(color(last.kind));
-                            let r = ui.add(egui::Label::new(text).truncate());
+                            // Only buttons may wrap. Keep the summary on the
+                            // remaining part of the line, even at high zoom.
+                            let r = ui
+                                .horizontal(|ui| ui.add(egui::Label::new(text).truncate()))
+                                .inner;
                             super::said::polite(ui, &r);
                         }
                     });

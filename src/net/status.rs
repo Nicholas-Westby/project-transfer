@@ -43,6 +43,7 @@ pub(super) async fn status(shared: &Shared, allows: Permissions, caller: Instanc
         remote_commands: Some(offered),
         proposals: true,
         notifications: true,
+        scratchpad: true,
         run_events: true,
     }
 }

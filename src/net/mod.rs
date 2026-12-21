@@ -169,6 +169,12 @@ pub enum NetEvent {
     ),
     /// It proposes commands, or asks about a proposal it made.
     Proposal(Asked),
+    Scratchpad {
+        peer: InstanceId,
+        fingerprint: String,
+        note: crate::scratchpad::Note,
+        reply: tokio::sync::oneshot::Sender<crate::protocol::Response>,
+    },
     Notification {
         peer: InstanceId,
         fingerprint: String,

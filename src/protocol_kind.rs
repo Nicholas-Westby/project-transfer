@@ -36,6 +36,7 @@ impl Request {
             Request::RunRemote { .. } => "RunRemote",
             Request::Propose { .. } => "Propose",
             Request::RunEvents { .. } => "RunEvents",
+            Request::Scratchpad(_) => "Scratchpad",
             Request::Notify(_) => "Notify",
             Request::ProposalState { .. } => "ProposalState",
             Request::WithdrawProposal { .. } => "WithdrawProposal",

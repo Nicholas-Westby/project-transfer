@@ -255,6 +255,7 @@ pub enum Request {
     },
     /// Sent only to a peer advertising notifications in its Status.
     Notify(crate::notifications::Notification),
+    Scratchpad(crate::scratchpad::Note),
     RunEvents {
         after: Option<uuid::Uuid>,
         wait: u32,

@@ -80,6 +80,8 @@ pub struct UiState {
     pub proposals: Vec<crate::proposals::Received>,
     /// Share the inbox across frames. Only arrivals and dismissals change it.
     pub notifications: Arc<Vec<crate::notifications::Received>>,
+    pub scratchpad: Arc<Vec<crate::scratchpad::Entry>>,
+    pub scratch_result: Option<(uuid::Uuid, Result<crate::scratchpad::Done, String>)>,
     /// How the last few that waited stopped waiting (`proposals::ended`).
     pub proposals_ended: Vec<crate::proposals::ended::Ended>,
 }
@@ -138,6 +140,8 @@ impl UiState {
             control: ControlState::Off,
             proposals: Vec::new(),
             notifications: Default::default(),
+            scratchpad: Default::default(),
+            scratch_result: None,
             proposals_ended: Vec::new(),
         }
     }

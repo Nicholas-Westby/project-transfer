@@ -229,6 +229,25 @@ must not overlap the recovery folder.
   labels or silence under **Settings → General → Notifications** on the receiving
   computer. Open **Help** or see the [API reference](src/control/help.md).
 
+## Send text between computers
+
+Open **Scratchpad** beside Activity. Give a note a name and enter up to
+64 KiB of text. **Save note** keeps it on this computer. Choose a paired
+computer and **Send copy** to put a separate copy in its scratchpad.
+Sending works without saving first. The recipient can turn off delivery
+under **Settings → General → Scratchpad**.
+
+**Open note** selects a saved or received note. A received one reads
+**From** and the computer that sent it until you edit and save it, which
+makes it yours. Edit the name or text and save again to update it.
+**Clear note** removes only this copy. A note holds only what shows: one
+with a character that would not show, such as a zero-width space, names
+the character and its line, and **Remove hidden characters** takes them
+out. Each computer keeps up to 32 notes in memory. Quitting clears them,
+and unpairing a computer clears the notes it sent. Local programs with the
+Control API token can read, edit, clear and send notes using
+`/v1/scratchpad`. A paired computer can only send new notes.
+
 ## Back up and restore configuration
 
 Open **Settings → General → Backup and restore** or add **Backup** and **Restore**

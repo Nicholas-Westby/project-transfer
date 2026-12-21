@@ -183,7 +183,7 @@ impl Core {
 pub(super) struct Limits(VecDeque<(InstanceId, Instant)>);
 
 impl Limits {
-    fn admit(&mut self, peer: InstanceId, now: Instant) -> Result<(), u64> {
+    pub(super) fn admit(&mut self, peer: InstanceId, now: Instant) -> Result<(), u64> {
         let age = |t| now.duration_since(t).as_secs();
         while self.0.front().is_some_and(|&(_, t)| age(t) >= 60) {
             self.0.pop_front();

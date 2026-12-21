@@ -776,6 +776,7 @@ SetProjectIgnores
 SetProjectOrder
 SetProjectsFolder
 SetProjectSort
+SetReceiveNotes
 SetRecovery
 SetRemoteTimeout
 SetSounds

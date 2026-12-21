@@ -28,6 +28,7 @@ mod reach;
 mod recovery;
 mod remote;
 mod run_files;
+mod scratchpad;
 mod shared;
 mod sync;
 mod types;

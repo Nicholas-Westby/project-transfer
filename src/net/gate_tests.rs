@@ -59,6 +59,7 @@ fn all_requests() -> Vec<(Request, Need)> {
         (R::PairFinal { confirmed: true }, Need::Nothing),
         (R::Park, Need::Nothing),
         (R::Status, Need::Paired),
+        (R::Scratchpad(Default::default()), Need::Paired),
         (
             R::CompareProject {
                 project: u(),

@@ -42,6 +42,8 @@ pub enum Response {
         #[serde(default)]
         notifications: bool,
         #[serde(default)]
+        scratchpad: bool,
+        #[serde(default)]
         run_events: bool,
     },
     Compared(crate::transfer::inventory::Inventory),
@@ -101,6 +103,7 @@ pub enum Response {
     /// What became of `Propose`.
     Proposal(Answer),
     Notification(crate::notifications::Delivery),
+    Scratchpad(crate::scratchpad::Delivery),
     /// Where a proposal stands: None when the answering computer knows of
     /// no such proposal from the asker, or forgot it a day after it was
     /// decided.

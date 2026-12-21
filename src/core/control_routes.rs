@@ -46,7 +46,9 @@ impl Core {
             ),
             ("POST", "/v1/notify") => self.notify_reply(&req.body).await,
             // Without one the body reads as empty, which no JSON is.
-            ("POST", "/v1/events" | "/v1/groups") if req.header("content-length").is_none() => {
+            ("POST", "/v1/events" | "/v1/groups" | "/v1/scratchpad")
+                if req.header("content-length").is_none() =>
+            {
                 Reply::error(
                     411,
                     "Send the request as JSON in its body, with a Content-Length header. See \
@@ -55,6 +57,9 @@ impl Core {
             }
             ("POST", "/v1/events") => self.events_reply(&req.body).await,
             (_, "/v1/events") => Reply::error(405, "Use POST for /v1/events."),
+            ("GET", "/v1/scratchpad") => self.notes_reply(),
+            ("POST", "/v1/scratchpad") => self.note_reply(&req.body).await,
+            (_, "/v1/scratchpad") => Reply::error(405, "Use GET or POST for /v1/scratchpad."),
             ("GET", "/v1/groups") => self.groups_reply(None).await,
             ("POST", "/v1/groups") => self.groups_reply(Some(&req.body)).await,
             (_, "/v1/groups") => Reply::error(405, "Use GET or POST for /v1/groups."),

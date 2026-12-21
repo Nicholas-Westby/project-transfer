@@ -241,6 +241,8 @@ pub enum Action {
     SetTakeProposals(bool),
     /// Whether the app makes sounds: false mutes them all.
     SetSounds(bool),
+    Scratchpad(uuid::Uuid, crate::scratchpad::Change),
+    SetReceiveNotes(bool),
     SetNotifications(crate::notifications::Preferences),
     PreviewNotification(crate::notifications::Sound, crate::notifications::Kind),
     /// Dismiss only items seen in the snapshot the user acted on.

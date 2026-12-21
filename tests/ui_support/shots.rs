@@ -15,6 +15,7 @@ mod preview;
 mod proposals;
 mod pull;
 mod remote;
+mod scratchpad;
 mod small;
 mod suggestions;
 mod themes;
@@ -231,6 +232,7 @@ pub fn all(dir: &Path) {
     suggestions::all(dir);
     file_grants::all(dir);
     compare::all(dir);
+    scratchpad::all(dir);
     commands::all(dir);
     inputs::all(dir);
     types::all(dir);

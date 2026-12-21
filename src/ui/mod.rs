@@ -94,6 +94,7 @@ mod replies;
 mod rows;
 pub mod run_sheet;
 mod said;
+pub mod scratchpad;
 mod scroll;
 mod scroll_pages;
 mod scroll_reveal;
@@ -309,6 +310,7 @@ impl App {
             Sheet::History(d) => self.history_sheet(ui, s, d),
             Sheet::RemoteCommands => self.remote_commands_sheet(ui, s),
             Sheet::RunRemote(draft) => self.run_remote_sheet(ui, s, draft),
+            Sheet::Scratchpad(draft) => self.scratchpad_sheet(ui, s, draft),
             Sheet::Help(draft) => self.help_sheet(ui, s, draft),
         }
     }

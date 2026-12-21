@@ -197,6 +197,18 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
                 .read(ctx.shared, ctx.peer, after, wait)
                 .await
         }
+        Request::Scratchpad(note) => {
+            let (reply, answer) = tokio::sync::oneshot::channel();
+            let _ = ctx.shared.events.send(super::NetEvent::Scratchpad {
+                peer: ctx.peer.id,
+                fingerprint: ctx.peer.fingerprint.clone(),
+                note,
+                reply,
+            });
+            answer
+                .await
+                .unwrap_or_else(|_| refused("Scratchpad unavailable. Try again."))
+        }
         Request::Notify(note) => {
             let (reply, answer) = tokio::sync::oneshot::channel();
             let request = super::NetEvent::Notification {

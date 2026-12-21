@@ -24,7 +24,7 @@ pub(super) fn help(ui: &mut Ui, s: &UiState, copied: &mut bool) -> Option<Asked>
                 "Programs on this computer, such as scripts and AI assistants, can run the \
                  commands paired computers keep for this one and read what they print, and \
                  push, pull and compare projects where paired computers let this one. They can \
-                 also propose commands and send notifications. They ask \
+                 also manage scratchpad notes, propose commands and send notifications. They ask \
                  Project Transfer through its control API, which answers this computer only \
                  and needs a token that only you can read.",
             )
@@ -117,7 +117,7 @@ pub(super) fn settings(
     widgets::small_muted(
         ui,
         "Scripts and AI assistants on this computer can then run the commands paired \
-         computers keep for it, propose commands and send notifications. Help has instructions to \
+         computers keep for it, read and edit scratchpad notes, propose commands and send notifications. Help has instructions to \
          give them.",
     );
     match &s.control {

@@ -32,7 +32,9 @@ impl App {
             latest.name,
             latest.note.subject
         );
-        let r = ui.add(Label::new(summary).truncate());
+        let r = ui
+            .horizontal(|ui| ui.add(Label::new(summary).truncate()))
+            .inner;
         said::polite(ui, &r);
         true
     }

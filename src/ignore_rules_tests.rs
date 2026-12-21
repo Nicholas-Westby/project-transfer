@@ -186,6 +186,7 @@ fn spec_from_settings_applies_removals_and_extras() {
         proposals: Default::default(),
         sounds: Default::default(),
         notifications: Default::default(),
+        block_scratchpad: false,
         input_types: Vec::new(),
     };
     let spec = IgnoreSpec::from_settings(&s);
