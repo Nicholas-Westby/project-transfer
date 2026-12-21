@@ -2,7 +2,6 @@
 //! checks for changes, the ignore list, the types of input, the log folder
 //! and the control API.
 
-use super::command_fields::named;
 use super::patterns;
 use super::theme::Palette;
 use super::tick_mark;
@@ -12,7 +11,7 @@ use super::{App, Sheet, control_api, dialogs, links};
 use crate::core::{Action, UiState};
 use crate::ignore_rules::ProjectIgnores;
 use crate::model::{ControlApi, ControlTransfers, InstanceSettings};
-use egui::{TextEdit, Ui};
+use egui::Ui;
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -194,11 +193,15 @@ impl App {
             if d.section != Section::Ignores && !d.ignores.can_save() {
                 widgets::error_text(ui, "Finish or clear the pattern in Ignore list.");
             }
+            let name_holds_up = super::settings_name::holds_up(&d.name, &s.me);
+            if d.section != Section::General && name_holds_up {
+                widgets::error_text(ui, "Check this computer's name in General.");
+            }
             dialogs::button_row(
                 ui,
                 "Save settings",
                 false,
-                !d.name.trim().is_empty()
+                !name_holds_up
                     && control_api::timeout(&d.remote_minutes).is_some()
                     && d.recovery.value().is_some()
                     && d.ignores.can_save(),
@@ -224,10 +227,7 @@ impl App {
     fn settings_body(&mut self, ui: &mut Ui, s: &UiState, d: &mut Draft) {
         let pal = Palette::of(ui.ctx());
         widgets::section(ui, "This computer");
-        widgets::muted(ui, "Name");
-        let r = widgets::field(ui, TextEdit::singleline(&mut d.name).desired_width(320.0));
-        named(&r, "Name of this computer", &d.name);
-        widgets::small_muted(ui, "Other computers see this name.");
+        super::settings_name::field(ui, &mut d.name);
         ui.add_space(6.0);
         widgets::muted(ui, "Address");
         let here = super::reach_text(&self.view.my_addresses, s.port, s.in_container);

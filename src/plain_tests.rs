@@ -70,3 +70,49 @@ fn names_read_the_same_whatever_was_left_out_of_either() {
     assert!(!same("\u{200B}", "\u{200B}"));
     assert!(!same("", ""));
 }
+
+/// The app says "this computer" beside a computer's name, where one so
+/// named would read as the wrong one of the two.
+#[test]
+fn a_computer_named_in_the_apps_own_words_for_one_is_told_by_its_id() {
+    let desk = id("7d8b6c1e");
+    for taken in [
+        "This computer",
+        "this  COMPUTER ",
+        "Th\u{456}s computer",
+        "This\u{200b} computer",
+        "No computer",
+        "the other computer",
+        // Marks around the words leave them the same words.
+        "This computer.",
+        "(this computer)",
+        "This-computer",
+        "No computer!",
+        "\u{ab}The other computer\u{bb}:",
+        // The label of a computer without a name, with another one's id.
+        "Unnamed computer 0a1b2c3d",
+        "unnamed-computer (0a1b2c3d)",
+        "Unnamed computer",
+    ] {
+        assert_eq!(
+            computer(taken, desk),
+            "Unnamed computer 7d8b6c1e",
+            "{taken}"
+        );
+        assert!(own_words(taken), "{taken}");
+        assert!(refused(taken).is_some(), "{taken}");
+    }
+    assert_eq!(computer("This computer 2", desk), "This computer 2");
+    assert_eq!(computer("This computer #2.", desk), "This computer #2.");
+    assert!(!own_words("Computer"));
+    assert!(!own_words("This computer's"));
+    assert!(!own_words("Unnamed computers of the lab"));
+    assert_eq!(refused("Studio Amber Otter"), None);
+    assert_eq!(
+        refused("This computer.").unwrap(),
+        "\"This computer.\" is what the app calls a computer in its own words, so other \
+         computers could not tell this one by it. Enter another name."
+    );
+    // Only a computer stands where those words do.
+    assert_eq!(project("This computer", desk), "This computer");
+}

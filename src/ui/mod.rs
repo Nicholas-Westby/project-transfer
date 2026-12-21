@@ -99,6 +99,7 @@ mod scroll_reveal;
 pub mod selection;
 mod session_bar;
 mod settings;
+mod settings_name;
 mod shared_list;
 mod sheets;
 mod text_size;

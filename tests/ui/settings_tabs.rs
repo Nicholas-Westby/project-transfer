@@ -1,7 +1,7 @@
 //! Settings' tabs: where each one starts, what it keeps while Settings
 //! stays open, and how one says that a field on another holds up saving.
 
-use super::chains::click;
+use super::chains::{click, enter};
 use crate::ui_support::{FakeBackend, NoPicker, build};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -97,4 +97,33 @@ fn a_field_that_holds_up_saving_is_named_from_the_other_tabs() {
         h.get_by_label(ELSEWHERE);
         assert!(off(&h, "Save settings"), "on {tab}");
     }
+}
+
+/// Saving closes the sheet, and a refusal that came after it would leave
+/// no field to put the name right in.
+#[test]
+fn a_name_that_reads_as_the_apps_own_words_holds_up_saving_and_its_field_says_why() {
+    const ELSEWHERE: &str = "Check this computer's name in General.";
+    let refused = |h: &Window| {
+        let mut said = h.query_all_by_label_contains("in its own words");
+        said.next().is_some()
+    };
+    let mut h = settings();
+    assert!(!refused(&h) && !off(&h, "Save settings"));
+    for taken in ["This computer.", "Unnamed computer 0a1b2c3d"] {
+        enter(&mut h, NAME, taken);
+        assert!(refused(&h), "{taken}");
+        assert!(off(&h, "Save settings"), "{taken}");
+        assert!(h.query_by_label(ELSEWHERE).is_none());
+    }
+    click(&mut h, "Advanced");
+    h.get_by_label(ELSEWHERE);
+    assert!(off(&h, "Save settings"));
+    click(&mut h, "General");
+    enter(&mut h, NAME, "Studio Calm Otter");
+    assert!(!refused(&h) && !off(&h, "Save settings"));
+    // A field left empty says what it needs too.
+    enter(&mut h, NAME, " ");
+    h.get_by_label("Enter a name for this computer.");
+    assert!(off(&h, "Save settings"));
 }

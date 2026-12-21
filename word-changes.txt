@@ -1,7 +1,3 @@
-+longfi
-+longfilename
-+longfilename-original
-+missin
-+otherf
-+pyc
-+pyca
++lab
++this-computer
++unnamed-computer

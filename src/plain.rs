@@ -12,9 +12,48 @@ use uuid::Uuid;
 /// a command's name in a proposal may have.
 pub const MAX_NAME_CHARS: usize = MAX_LABEL_CHARS;
 
-/// A computer's name as this one keeps it.
+/// What the app calls a computer in its own words, where a computer's
+/// name could stand as well: "Only on this computer" beside "Only on
+/// Desk", or "No computer may compare" beside "Desk may compare".
+const OWN_WORDS: [&str; 3] = ["This computer", "The other computer", "No computer"];
+
+/// What the app calls a computer it has no name for, before the start of
+/// that computer's id (`or_unnamed`).
+const UNNAMED: &str = "Unnamed computer";
+
+/// Whether `name` reads as the app's own words for a computer, so that
+/// one called by it would pass for another computer, or for none. A full
+/// stop after the words, or brackets around them, makes them no other
+/// words, so what is neither a letter nor a digit counts as a space.
+pub fn own_words(name: &str) -> bool {
+    let spaced = |c: char| if c.is_alphanumeric() { c } else { ' ' };
+    let bare: String = name.chars().map(spaced).collect();
+    let alike =
+        |own: &&str| crate::proposals::alike(name, own) || crate::proposals::alike(&bare, own);
+    // Whatever follows these two words: the app puts the start of an id
+    // there, and a name with another computer's would pass for that one.
+    let start: Vec<&str> = bare.split_whitespace().take(2).collect();
+    OWN_WORDS.iter().any(alike) || crate::proposals::alike(&start.join(" "), UNNAMED)
+}
+
+/// Why this computer's user can't call it `name`, or None where they can.
+/// Other computers would show it under its id instead (`computer`).
+pub fn refused(name: &str) -> Option<String> {
+    own_words(&self::name(name)).then(|| {
+        format!(
+            "\"{name}\" is what the app calls a computer in its own words, so other \
+             computers could not tell this one by it. Enter another name."
+        )
+    })
+}
+
+/// A computer's name as this one keeps it. One that reads as the app's
+/// own words for a computer is no name to tell it by.
 pub fn computer(name: &str, id: Uuid) -> String {
-    or_unnamed(name, "computer", id)
+    match own_words(&self::name(name)) {
+        true => or_unnamed("", "computer", id),
+        false => or_unnamed(name, "computer", id),
+    }
 }
 
 /// A project's name as this computer keeps it.

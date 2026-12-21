@@ -91,6 +91,11 @@ impl Core {
         if name.is_empty() {
             bail!("Enter a name for this computer.");
         }
+        // Settings says so in its sheet, before it saves. The title bar's
+        // field comes here with what was typed.
+        if let Some(why) = crate::plain::refused(&name) {
+            bail!(why);
+        }
         let n = name.clone();
         self.update_settings(|s| s.name = n).await?;
         if let Some(d) = lock(&self.discovery).as_ref()
