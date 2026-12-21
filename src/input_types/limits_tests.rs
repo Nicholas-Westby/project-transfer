@@ -78,3 +78,47 @@ fn only_a_shell_that_reads_names_in_any_case_takes_two_spellings_for_one_input()
     assert_eq!(unfit(&types, line).is_some(), cfg!(windows));
     assert_eq!(refusal(&types, line, &given, None).is_some(), cfg!(windows));
 }
+
+/// Windows PowerShell hands a value with a double quote in it to a program
+/// in pieces, so one that another computer chose is turned away there, by
+/// its input's name and without the value.
+#[test]
+fn a_value_from_another_computer_that_powershell_would_split_is_refused_on_windows() {
+    let line = "git commit -m \"Release $INPUT_MESSAGE\"; node read.js $INPUT_DATA $INPUT_NOTES";
+    let types = [typed("INPUT_DATA", "json"), typed("INPUT_NOTES", "file")];
+    let given = |message: &str, data: &str| {
+        vec![
+            ("INPUT_MESSAGE".to_string(), message.to_string()),
+            ("INPUT_DATA".to_string(), data.to_string()),
+            // A path this computer made, which the rule leaves alone.
+            ("INPUT_NOTES".to_string(), "C:\\run files\\".to_string()),
+            // No input of the command, so nothing reads it.
+            ("INPUT_OTHER".to_string(), "\"".to_string()),
+        ]
+    };
+    let on_windows = |message: &str, data: &str| unsent(true, &types, line, &given(message, data));
+    assert_eq!(on_windows("Fix the login page", "[1, 2]"), None);
+    assert_eq!(on_windows("C:\\notes\\today", "1"), None);
+    let split = on_windows("x\\\" --amend \\\"y", "1").unwrap();
+    assert_eq!(
+        split,
+        "Message can't hold a double quote: the computer that runs this command has Windows, \
+         where PowerShell hands a program such a value in pieces, or without its quotes. Leave \
+         the quotes out. For text that needs them, the command can take a file instead."
+    );
+    assert!(!split.contains("amend"), "{split}");
+    // One quote joins what follows to the value, and no type is spared:
+    // a program would not get this JSON whole either.
+    assert!(on_windows("it\"s", "1").is_some());
+    let json = on_windows("1.2", "{\"name\": \"Ada Lovelace\"}").unwrap();
+    assert!(json.starts_with("Data can't hold a double quote"), "{json}");
+    // The script put a space before the value, so its own needs none.
+    assert_eq!(
+        on_windows("1.2\\", "1").unwrap(),
+        "Message can't end with a backslash: the computer that runs this command has Windows, \
+         where PowerShell can hand a program such a value joined to the argument after it. \
+         Leave the last backslash out."
+    );
+    // Every other system hands a value over whole.
+    assert_eq!(unsent(false, &types, line, &given("x\" \"y\\", "1")), None);
+}

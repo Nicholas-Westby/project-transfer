@@ -971,6 +971,7 @@ aes
 aes-128
 aes-256
 af
+afar
 aff0d5
 affect
 affected
@@ -1045,6 +1046,7 @@ am
 amber
 ambiguous
 amd
+amend
 among
 amp
 an
@@ -4022,6 +4024,7 @@ lost
 lot
 loud
 loudest
+lovelace
 low
 lower
 lower-case
@@ -4190,6 +4193,7 @@ milliseconds
 mimics
 min
 mind
+minding
 mine
 mini
 miniaturized
@@ -6113,6 +6117,7 @@ span
 spanning
 spans
 spare
+spared
 spark
 sparkle
 sparkles
@@ -6900,6 +6905,7 @@ unsaid
 unsaved
 unscanned
 unseen
+unsent
 unset
 unsettled
 unshared

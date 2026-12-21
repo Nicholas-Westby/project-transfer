@@ -24,7 +24,7 @@ pub use custom::{
     CustomType, InputTypeId, MAX_CUSTOM_TYPES, MAX_EXAMPLE_CHARS, MAX_EXAMPLES, MAX_NAME_CHARS,
 };
 pub use flaws::{Flaw, Part};
-pub use limits::{MAX_TYPED_INPUTS, refusal, too_many, unfit};
+pub use limits::{MAX_TYPED_INPUTS, from_afar, refusal, too_many, unfit};
 pub use pattern::MAX_PATTERN_CHARS;
 
 use crate::command_inputs::{self, Input};

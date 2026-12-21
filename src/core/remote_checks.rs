@@ -150,6 +150,11 @@ fn values_for(
     }
     let env = command_inputs::values_for(&command.line, given)
         .map_err(|missing| format!("it needs a value for {}.", missing.label))?;
+    // Another computer chose these, so what this system would hand a
+    // program in pieces is turned away, whatever the types take.
+    if let Some(why) = input_types::from_afar(&command.input_types, &command.line, given) {
+        return Err(why);
+    }
     // The asking computer checks too, to say so sooner; only this check
     // decides, from this computer's own copy of the types.
     match input_types::refusal(&command.input_types, &command.line, &env, Some(cwd)) {

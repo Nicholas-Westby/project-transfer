@@ -62,6 +62,56 @@ fn written_two_ways(types: &[TypedInput], asked: &[Input]) -> Option<String> {
     })
 }
 
+const QUOTE: &str = "can't hold a double quote: the computer that runs this command has Windows, \
+    where PowerShell hands a program such a value in pieces, or without its quotes. Leave the \
+    quotes out. For text that needs them, the command can take a file instead.";
+
+const BACKSLASH: &str = "can't end with a backslash: the computer that runs this command has \
+    Windows, where PowerShell can hand a program such a value joined to the argument after it. \
+    Leave the last backslash out.";
+
+/// Why a value another computer gave can't go to a command on this one,
+/// whatever its type takes, in a sentence that names the input and never
+/// its value. None on a system other than Windows.
+pub fn from_afar(types: &[TypedInput], line: &str, given: &[(String, String)]) -> Option<String> {
+    unsent(cfg!(windows), types, line, given)
+}
+
+/// Windows PowerShell 5.1, which runs commands on Windows, hands a value
+/// to a program without minding its double quotes: one arrives as several
+/// arguments, or as another value than the one its type was held to. A
+/// backslash at the end of an argument with a space in it takes the quote
+/// PowerShell closes it with, and so the next argument, and a script may
+/// have put the space there. However a script quotes a value, it can't
+/// keep either from happening, so such a value is turned away where
+/// another computer chose it. Text that needs quotes, JSON among it, can
+/// come as a file.
+fn unsent(
+    windows: bool,
+    types: &[TypedInput],
+    line: &str,
+    given: &[(String, String)],
+) -> Option<String> {
+    if !windows {
+        return None;
+    }
+    command_inputs::inputs(line).into_iter().find_map(|input| {
+        let (_, value) = given.iter().find(|(var, _)| *var == input.var)?;
+        // A file's value is a path this computer makes.
+        if super::type_of(types, &input.var).files().is_some() {
+            return None;
+        }
+        let why = if value.contains('"') {
+            QUOTE
+        } else if value.ends_with('\\') {
+            BACKSLASH
+        } else {
+            return None;
+        };
+        Some(format!("{} {why}", input.label))
+    })
+}
+
 #[cfg(test)]
 #[path = "limits_tests.rs"]
 mod tests;

@@ -21,6 +21,13 @@ value before the script starts, including values sent by a peer.
 | File | One file, chosen with a button, or given by its full path | `/home/me/notes/pr.md`, `C:\Users\me\pr.md` | `pr.md`, `~/notes/pr.md`, an empty value |
 | Files | Any number of files, chosen with a button, or given by their full paths | `/home/me/shots/login.png` | `shots/login.png`, `~/shots/login.png` |
 
+On a computer that runs Windows, a value that another computer sends can't
+hold a double quote or end with a backslash, whatever its type. Windows
+PowerShell hands a program such a value in pieces, without its quotes or
+joined to the argument after it, however the script quotes it. So a JSON
+value with text in it can't come from another computer there: have the
+command take a **File** for it.
+
 **Path in the project folder** is relative to the command's working folder.
 A new path is fine. The app rejects paths that escape through a symlink,
 start with a dash, contain `..` components or have names ending in a space

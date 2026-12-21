@@ -22,6 +22,7 @@ mod files;
 mod history;
 mod keep;
 mod pair_again;
+mod quotes;
 mod revoke;
 mod stall;
 mod sync;
