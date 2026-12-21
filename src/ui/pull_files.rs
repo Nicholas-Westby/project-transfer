@@ -11,7 +11,8 @@ use crate::core::GrantKind;
 use crate::core::{Action, UiState, name_list};
 use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
 use crate::remote_commands::{
-    PULL_FILES, PUSH_FILES, STATUS_DESCRIPTION, TRANSFER_STATUS, TRANSFER_STATUS_LABEL, builtin,
+    COMPARE_DESCRIPTION, COMPARE_PROJECT, COMPARE_PROJECT_LABEL, PULL_FILES, PUSH_FILES,
+    STATUS_DESCRIPTION, TRANSFER_STATUS, TRANSFER_STATUS_LABEL, builtin,
 };
 use egui::{RichText, Ui};
 
@@ -80,6 +81,11 @@ impl App {
         let (kind, label, save) = match builtin(c) {
             Some(PUSH_FILES) => (GrantKind::Push, "Push files", "Save who may push"),
             Some(PULL_FILES) => (GrantKind::Pull, "Pull files", "Save who may pull"),
+            Some(COMPARE_PROJECT) => (
+                GrantKind::Compare,
+                COMPARE_PROJECT_LABEL,
+                "Save who may compare",
+            ),
             Some(TRANSFER_STATUS) => (
                 GrantKind::Status,
                 TRANSFER_STATUS_LABEL,
@@ -99,7 +105,9 @@ impl App {
             (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
             (_, Some(true)) => {
                 if d != was {
-                    self.act(if kind == GrantKind::Status {
+                    self.act(if kind == GrantKind::Compare {
+                        Action::ConfigureCompare(d.project, d.grant)
+                    } else if kind == GrantKind::Status {
                         Action::ConfigureStatus(d.project, d.grant)
                     } else {
                         Action::ConfigureFiles(d.project, kind == GrantKind::Push, d.grant)
@@ -116,7 +124,11 @@ impl App {
     pub(super) fn builtin_row(&mut self, ui: &mut Ui, s: &UiState, p: &Project, c: &Command) {
         let pal = Palette::of(ui.ctx());
         let push = builtin(c) == Some(PUSH_FILES);
-        let known = push || matches!(builtin(c), Some(PULL_FILES | TRANSFER_STATUS));
+        let known = push
+            || matches!(
+                builtin(c),
+                Some(PULL_FILES | TRANSFER_STATUS | COMPARE_PROJECT)
+            );
         let (_, (edit, delete)) = rows::Ends::new(ui, ("command", c.id))
             .truncate()
             .spacing(links::gap(ui))
@@ -128,6 +140,7 @@ impl App {
                         ui,
                         "Built in",
                         match known {
+                            true if builtin(c) == Some(COMPARE_PROJECT) => COMPARE_DESCRIPTION,
                             true if builtin(c) == Some(TRANSFER_STATUS) => STATUS_DESCRIPTION,
                             true if crate::remote_commands::gated(c) => GATED_DOES,
                             true if push => PUSH_DOES,
@@ -184,10 +197,30 @@ fn who_badge(ui: &mut Ui, s: &UiState, c: &Command) -> &'static str {
             "Gated",
             format!("Approve each request by {}.", name_list(&names)),
         );
-        if builtin(c) == Some(TRANSFER_STATUS) {
+        if matches!(builtin(c), Some(TRANSFER_STATUS | COMPARE_PROJECT)) {
             return "Requires approval for each check.";
         }
         return "Requires approval for each transfer.";
+    }
+    if builtin(c) == Some(COMPARE_PROJECT) {
+        let who = match names.as_slice() {
+            [] => "No computer".to_owned(),
+            [one] => one.clone(),
+            _ => format!("{} computers", names.len()),
+        };
+        super::tips::badge(
+            ui,
+            &format!("{who} may compare"),
+            match names.is_empty() {
+                true => COMPARE_DESCRIPTION.into(),
+                false => format!(
+                    "{} can list the paths that differ between the two copies. Nothing is \
+                     copied or deleted.",
+                    name_list(&names)
+                ),
+            },
+        );
+        return "Lists differences without copying files.";
     }
     if builtin(c) == Some(TRANSFER_STATUS) {
         let text = match names.len() {

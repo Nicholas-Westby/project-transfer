@@ -24,7 +24,10 @@ impl Core {
         started: Instant,
         by: tokio::time::Instant,
     ) -> Reply {
-        if cmd.command.builtin.as_deref() == Some(crate::remote_commands::TRANSFER_STATUS) {
+        if matches!(
+            cmd.command.builtin.as_deref(),
+            Some(crate::remote_commands::TRANSFER_STATUS | crate::remote_commands::COMPARE_PROJECT)
+        ) {
             return self.status_reply(ask, &cmd, started, by).await;
         }
         let (label, name) = (&cmd.command.label, &cmd.computer_name);

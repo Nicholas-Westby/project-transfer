@@ -1,4 +1,4 @@
-//! The same status-only operation for the remote row and the Control API.
+//! The two read-only project checks share an approval and scan path.
 use super::Core;
 use crate::control::commands::{Offered, pick};
 use crate::control::http::Reply;
@@ -6,27 +6,126 @@ use crate::control::run::{Collected, Ended, Reached, RunBody, never_started, res
 use crate::model::{Direction, Os};
 use crate::net::{Connection, Printed};
 use crate::protocol::{Request, Response};
+use crate::transfer::inventory::Unfit;
 use crate::transfer::status;
 use anyhow::{bail, ensure};
 use serde_json::json;
 use std::time::Instant;
 
-/// Said in place of why a scan here failed, which could name a path.
-const NOT_SCANNED: &str =
-    "Could not check all local project folders. Check their locations and try again.";
+/// Said in place of why a scan here failed, which could name a path, where
+/// the scan gave no reason that names none (`Unfit`). The log has the
+/// scan's own words.
+const NOT_SCANNED: &str = "Could not read all of this computer's project folders: a folder may \
+                           be missing, or a file in one could not be read. The log says more \
+                           (Settings, Open log folder).";
 
-pub(super) fn report(direction: Option<Direction>) -> Printed {
-    let text = match direction {
-        None => "No transfer needed.",
-        Some(Direction::Push) => "Transfer needed. Likely direction is push to the other computer.",
-        Some(Direction::Pull) => {
-            "Transfer needed. Likely direction is pull from the other computer."
-        }
+/// Why this computer's own copy couldn't be read, for its own user: the
+/// reason both computers are told, and with it the file a scan named.
+fn unscanned(e: &anyhow::Error) -> String {
+    let Some(unfit) = e.downcast_ref::<Unfit>() else {
+        return NOT_SCANNED.into();
     };
-    Printed {
-        stderr: false,
-        text: text.into(),
-        open: false,
+    let said = unfit.said(true);
+    let odd = e
+        .downcast_ref::<crate::manifest::Unopenable>()
+        .map(|f| &f.0);
+    let held = e.downcast_ref::<crate::transfer::inventory::Held>();
+    match odd.or(held.map(|f| &f.0)) {
+        Some(file) => format!("{said} The file is `{}`.", crate::plain::line(file)),
+        None => said,
+    }
+}
+
+pub(super) enum Report {
+    Status(Option<Direction>),
+    Compared(crate::transfer::inventory::Differences),
+}
+
+impl Report {
+    pub(super) fn lines(&self) -> Vec<Printed> {
+        let line = |text: String| Printed {
+            stderr: false,
+            text,
+            open: false,
+        };
+        match self {
+            Self::Status(direction) => {
+                let text = match direction {
+                    None => "No transfer needed.",
+                    Some(Direction::Push) => {
+                        "Transfer needed. Likely direction is push to the other computer."
+                    }
+                    Some(Direction::Pull) => {
+                        "Transfer needed. Likely direction is pull from the other computer."
+                    }
+                };
+                vec![line(text.into())]
+            }
+            Self::Compared(d) => {
+                let mut lines = vec![];
+                if d.missing {
+                    lines.push(line("This computer has no matching project.".into()));
+                } else if d.description {
+                    lines.push(line("The project descriptions differ.".into()));
+                }
+                // The app's own words for both: a computer may be named
+                // anything, "this computer" too.
+                for (title, paths) in [
+                    ("Only on this computer", &d.here),
+                    ("Only on the other computer", &d.there),
+                    ("Different on both computers", &d.different),
+                ] {
+                    if paths.count > 0 {
+                        let all = crate::units::count(paths.count);
+                        lines.push(line(format!("{title} ({all})")));
+                        for path in &paths.listed {
+                            lines.push(line(format!("  {}", crate::plain::line(path))));
+                        }
+                        // The rest are counted and not listed, or one list
+                        // could push the others out of what a run keeps.
+                        if paths.count > paths.listed.len() {
+                            let shown = paths.listed.len();
+                            lines.push(line(format!("Showing {shown} of these {all} paths.")));
+                        }
+                    }
+                }
+                if lines.is_empty() {
+                    lines.push(line("The project files and description match.".into()));
+                }
+                lines
+            }
+        }
+    }
+
+    fn fields(&self, value: &mut serde_json::Value) {
+        match self {
+            Self::Status(direction) => {
+                value["transfer_needed"] = json!(direction.is_some());
+                value["direction"] = json!(direction.map(|d| match d {
+                    Direction::Push => "push",
+                    Direction::Pull => "pull",
+                }));
+            }
+            Self::Compared(d) => {
+                value["here"] = json!(!d.missing);
+                value["description_changed"] = json!(d.description);
+                value["same"] = json!(
+                    !d.missing
+                        && !d.description
+                        && d.here.count + d.there.count + d.different.count == 0
+                );
+                for (key, paths) in [
+                    ("only_here", &d.here),
+                    ("only_there", &d.there),
+                    ("different", &d.different),
+                ] {
+                    value[key] = json!({"count": paths.count, "paths": paths.listed});
+                    if paths.count > paths.listed.len() {
+                        value["truncated"] = json!(true);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -39,7 +138,7 @@ impl Core {
         by: tokio::time::Instant,
     ) -> Reply {
         if !ask.inputs.is_empty() {
-            return Reply::error(400, "Transfer status takes no inputs.");
+            return Reply::error(400, format!("{} takes no inputs.", cmd.command.label));
         }
         if let Some(off) = self.transfers_off().await {
             return off;
@@ -56,7 +155,7 @@ impl Core {
             self.check_status(conn, cmd, true).await.map_err(failed)
         };
         let record = super::PastRun::status(cmd).track(&self.ui);
-        let direction = match tokio::time::timeout_at(by, check).await {
+        let report = match tokio::time::timeout_at(by, check).await {
             Ok(Ok(d)) => d,
             Ok(Err(reply)) => {
                 record.finish(super::Outcome::Failed);
@@ -71,14 +170,12 @@ impl Core {
         if let Some(off) = self.transfers_off().await {
             return off;
         }
-        let mut out = Collected::with_room(512);
-        out.push(report(direction));
+        let mut out = Collected::with_room(crate::control::run::OUTPUT_ROOM);
+        for line in report.lines() {
+            out.push(line);
+        }
         let mut value = result(cmd, &out, &Ended::Exited(Some(0)), started.elapsed());
-        value["transfer_needed"] = json!(direction.is_some());
-        value["direction"] = json!(direction.map(|d| match d {
-            Direction::Push => "push",
-            Direction::Pull => "pull",
-        }));
+        report.fields(&mut value);
         Reply::json(200, &value)
     }
 
@@ -87,7 +184,7 @@ impl Core {
         mut conn: Connection,
         cmd: &Offered,
         program: bool,
-    ) -> anyhow::Result<Option<Direction>> {
+    ) -> anyhow::Result<Report> {
         let peer = cmd.computer;
         let (project, command) = (cmd.command.project, cmd.command.id);
         let local = {
@@ -120,10 +217,19 @@ impl Core {
                 _ => bail!("The other computer did not approve the status check."),
             }
         }
-        let summary = match local {
+        let detailed =
+            cmd.command.builtin.as_deref() == Some(crate::remote_commands::COMPARE_PROJECT);
+        let scan = match local {
             Some(p) => {
-                let scanned = status::summarize(&self.shared, &p, peer, cmd.command.os).await;
-                Some(scanned.map_err(|_| anyhow::anyhow!(NOT_SCANNED))?)
+                let scanned =
+                    status::summarize(&self.shared, &p, peer, cmd.command.os, detailed).await;
+                Some(scanned.map_err(|e| {
+                    // What the user is told may name no file; this does.
+                    let why = format!("{e:#}");
+                    let why = crate::logging::one_line(&why);
+                    tracing::warn!("could not read {:?} for a check: {why}", p.name);
+                    anyhow::anyhow!(unscanned(&e))
+                })?)
             }
             None => None,
         };
@@ -135,16 +241,36 @@ impl Core {
             self.shared.peers.read().await.iter().any(|p| p.id == peer),
             "The computer is no longer paired."
         );
+        if detailed {
+            let req = Request::CompareProject {
+                project,
+                command,
+                from_os: Os::current(),
+            };
+            let other = match conn.request(&req).await? {
+                Response::Compared(inventory) => inventory,
+                Response::Refused { reason } => bail!("{reason}"),
+                _ => bail!("The other computer did not return a comparison."),
+            };
+            let here = scan.and_then(|(_, inventory)| inventory);
+            let compared =
+                tokio::task::spawn_blocking(move || other.compare(here.as_ref())).await?;
+            return Ok(Report::Compared(compared));
+        }
         let request = Request::TransferStatus {
             project,
             command,
             from_os: Os::current(),
-            summary,
+            summary: scan.map(|(summary, _)| summary),
         };
         match conn.request(&request).await? {
-            Response::TransferStatus(d) => Ok(d),
+            Response::TransferStatus(d) => Ok(Report::Status(d)),
             Response::Refused { reason } => bail!("{reason}"),
             _ => bail!("The other computer did not return a transfer status."),
         }
     }
 }
+
+#[cfg(test)]
+#[path = "transfer_status_tests.rs"]
+mod tests;

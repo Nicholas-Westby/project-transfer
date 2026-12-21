@@ -26,7 +26,12 @@ pub(super) async fn ask(
             remote_commands::gated(c)
                 && matches!(
                     remote_commands::builtin(c),
-                    Some(PULL_FILES | PUSH_FILES | remote_commands::TRANSFER_STATUS)
+                    Some(
+                        PULL_FILES
+                            | PUSH_FILES
+                            | remote_commands::TRANSFER_STATUS
+                            | remote_commands::COMPARE_PROJECT
+                    )
                 )
         }) else {
             return Ok(refused(

@@ -30,7 +30,7 @@ fn everything() -> Matcher {
 
 fn scanned(p: &Project, both: Option<&Baselines>) -> Summary {
     let cancel = CancellationToken::new();
-    scan(p, Os::current(), &everything(), both, &cancel).unwrap()
+    scan(p, Os::current(), &everything(), both, &cancel, None).unwrap()
 }
 
 /// The record of a transfer that left the folder as it is now.

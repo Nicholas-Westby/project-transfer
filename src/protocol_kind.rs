@@ -13,6 +13,7 @@ impl Request {
             Request::Status => "Status",
             Request::Relay { .. } => "Relay",
             Request::Park => "Park",
+            Request::CompareProject { .. } => "CompareProject",
             Request::TransferStatus { .. } => "TransferStatus",
             Request::ApproveFiles { .. } => "ApproveFiles",
             Request::ProjectInfo { .. } => "ProjectInfo",

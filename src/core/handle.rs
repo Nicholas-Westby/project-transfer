@@ -216,6 +216,9 @@ impl Core {
                 self.allow_remote_runs(p, c, computers).await
             }
             Action::LetCommandTravel(p, c) => self.let_command_travel(p, c).await,
+            Action::ConfigureCompare(p, grant) => {
+                self.let_files(p, grant, super::GrantKind::Compare).await
+            }
             Action::ConfigureStatus(p, grant) => {
                 self.let_files(p, grant, super::pull_files::GrantKind::Status)
                     .await

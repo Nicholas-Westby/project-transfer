@@ -8,6 +8,9 @@ use crate::model::{Command, CommandId, InstanceId, Os, Project, ProjectId, Remot
 use crate::protocol::RemoteCommand;
 
 /// What `RemoteRuns::builtin` and `RemoteCommand::builtin` call it.
+pub const COMPARE_PROJECT: &str = "compare_project";
+pub const COMPARE_PROJECT_LABEL: &str = "Compare project";
+pub const COMPARE_DESCRIPTION: &str = "Lists paths that differ between the two copies and checks the description. Each computer uses its own ignore rules. Nothing is copied or deleted.";
 pub const TRANSFER_STATUS: &str = "transfer_status";
 pub const TRANSFER_STATUS_LABEL: &str = "Transfer status";
 pub const STATUS_DESCRIPTION: &str = "Checks whether the project differs and suggests a direction. It lists no files and copies nothing.";
@@ -51,6 +54,10 @@ pub fn pull_files(computers: &[InstanceId], now_ms: i64) -> Command {
 
 pub fn push_files(computers: &[InstanceId], now_ms: i64) -> Command {
     built_in_command(computers, now_ms, PUSH_FILES, PUSH_FILES_LABEL)
+}
+
+pub fn compare_project(computers: &[InstanceId], now_ms: i64) -> Command {
+    built_in_command(computers, now_ms, COMPARE_PROJECT, COMPARE_PROJECT_LABEL)
 }
 
 pub fn transfer_status(computers: &[InstanceId], now_ms: i64) -> Command {

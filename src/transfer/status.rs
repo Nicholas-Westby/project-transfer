@@ -1,8 +1,8 @@
-//! A read-only comparison for peers without permission to see a manifest.
-//! No remote path, pattern or folder hint selects what a computer reads.
-//! The caller supplies one digest for the whole project and tie breakers.
-//! Only a direction (or no difference) goes back to it.
+//! The read-only checks share one scanner. Transfer status exchanges only
+//! a summary and a direction. Compare project has its own grant for paths
+//! and fingerprints. Neither lets a peer choose what this computer reads.
 use super::baseline::Baseline;
+use super::inventory::{self, Inventory, Unfit};
 use super::sync_count::{SyncChoice, Tally};
 use crate::ignore_rules::{IgnoreSpec, Matcher};
 use crate::manifest::{self, Kind};
@@ -31,14 +31,16 @@ pub(crate) async fn summarize(
     project: &Project,
     peer: InstanceId,
     os: Os,
-) -> anyhow::Result<Summary> {
+    detailed: bool,
+) -> anyhow::Result<(Summary, Option<Inventory>)> {
     let spec = IgnoreSpec::for_project(&*shared.settings.read().await, project.id);
     let p = project.clone();
     let store = shared.store.clone();
     let cancel = CancellationToken::new();
     let _guard = cancel.clone().drop_guard();
     let slot = SCANS.acquire().await?;
-    tokio::task::spawn_blocking(move || {
+    let original_rules = detailed.then(|| spec.clone());
+    let result = tokio::task::spawn_blocking(move || {
         let _slot = slot;
         let last = p.last_transfer.as_ref().filter(|r| r.peer == peer);
         let baseline = last.filter(|t| !t.by_peer).and_then(|t| {
@@ -52,11 +54,25 @@ pub(crate) async fn summarize(
             store.recovery.check_root(root)?;
         }
         let matcher = Matcher::new(&spec)?;
-        let mut summary = scan(&p, os, &matcher, baseline.as_ref(), &cancel)?;
+        let mut inventory = detailed.then(|| Inventory::new(&p.description.text));
+        let mut summary = scan(
+            &p,
+            os,
+            &matcher,
+            baseline.as_ref(),
+            &cancel,
+            inventory.as_mut(),
+        )?;
         summary.last = last.map(|t| t.at_ms);
-        Ok(summary)
+        anyhow::Ok((summary, inventory))
     })
-    .await?
+    .await??;
+    // An ignore rule added during a long scan may now hide a path.
+    if let Some(before) = original_rules {
+        let current = IgnoreSpec::for_project(&*shared.settings.read().await, project.id);
+        ensure!(current == before, Unfit::RulesChanged);
+    }
+    Ok(result)
 }
 
 fn scan(
@@ -65,9 +81,11 @@ fn scan(
     matcher: &Matcher,
     baseline: Option<&Baselines>,
     cancel: &CancellationToken,
+    mut inventory: Option<&mut Inventory>,
 ) -> anyhow::Result<Summary> {
     let windows = cfg!(windows) || peer == Os::Windows;
     let mut hash = blake3::Hasher::new();
+    let mut inventory_bytes = 0;
     let mut files = 0;
     let mut newest = None;
     let mut changes = 0;
@@ -85,8 +103,12 @@ fn scan(
             .as_deref()
             .context("A folder has no location.")?;
         ensure!(root.is_dir(), "A project folder is unavailable.");
-        let m = manifest::scan(root, matcher, manifest::compose_for(peer))?;
-        serde_json::to_writer(&mut hash, &("folder", name))?;
+        let m = manifest::scan(root, matcher, manifest::compose_for(peer)).map_err(Unfit::named)?;
+        serde_json::to_writer(&mut hash, &("folder", &name))?;
+        let mut details = inventory
+            .as_mut()
+            .map(|list| list.folder(&f.name))
+            .transpose()?;
         let recorded = baseline
             .and_then(|b| b.folders.get(&f.id))
             .map_or(&[][..], Vec::as_slice);
@@ -97,6 +119,10 @@ fn scan(
             let rel = &e.rel;
             if windows && !super::unholdable::windows_holds(rel) {
                 continue;
+            }
+            if details.is_some() {
+                inventory_bytes += inventory::json_len(rel) + inventory::ENTRY_BYTES;
+                ensure!(inventory_bytes <= inventory::MAX_BYTES, Unfit::TooManyPaths);
             }
             match e.kind {
                 Kind::File {
@@ -109,7 +135,12 @@ fn scan(
                         file.symlink_metadata()?.is_file(),
                         "A file changed during the scan."
                     );
-                    let digest = manifest::hash_file(&file)?;
+                    let digest = manifest::hash_file(&file)
+                        .map_err(|e| Unfit::held(e, cfg!(windows), rel))?;
+                    if let Some(entries) = details.as_mut() {
+                        let kind = if exec && !windows { "x" } else { "f" };
+                        entries.add(rel.clone(), format!("{kind}{digest}"));
+                    }
                     serde_json::to_writer(&mut hash, &("file", rel, exec && !windows, digest))?;
                     files += 1;
                     newest = newest.max(Some(mtime_ms));
@@ -119,8 +150,17 @@ fn scan(
                         fresh += 1;
                     }
                 }
-                Kind::Dir => serde_json::to_writer(&mut hash, &("dir", rel))?,
+                Kind::Dir => {
+                    if let Some(entries) = details.as_mut() {
+                        entries.add(format!("{rel}/"), String::new());
+                    }
+                    serde_json::to_writer(&mut hash, &("dir", rel))?;
+                }
                 Kind::Symlink { target } if !windows => {
+                    if let Some(entries) = details.as_mut() {
+                        let fingerprint = blake3::hash(target.as_bytes());
+                        entries.add(rel.clone(), format!("l{fingerprint}"));
+                    }
                     serde_json::to_writer(&mut hash, &("link", rel, &target))?;
                     files += 1;
                     if before.link_fingerprint_of(rel, &target).is_some() {

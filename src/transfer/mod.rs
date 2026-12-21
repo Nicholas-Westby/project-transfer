@@ -12,6 +12,7 @@ mod details;
 mod execute;
 pub mod home;
 pub mod ignored;
+pub mod inventory;
 mod leftovers;
 pub mod link;
 mod look;

@@ -96,6 +96,12 @@ fn review(ui: &mut Ui, ask: &Approval, reveal: &mut bool) {
     }
     let builtin = remote_commands::builtin(c);
     match builtin {
+        Some(remote_commands::COMPARE_PROJECT) => {
+            widgets::caution(
+                ui,
+                "This comparison shares relative paths and fingerprints of included files. Fingerprints can reveal predictable contents.",
+            );
+        }
         Some(remote_commands::TRANSFER_STATUS) => {
             widgets::muted(ui, remote_commands::STATUS_DESCRIPTION);
         }

@@ -23,6 +23,7 @@ mod command_descriptions;
 mod command_output;
 mod command_search;
 mod commands;
+mod compare;
 mod corners;
 mod description;
 mod details;

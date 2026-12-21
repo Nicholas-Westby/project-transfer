@@ -1,2 +1,7 @@
-+dOCS
-+SuggestPaths
++CompareProject
++ConfigureCompare
++FolderNames
++InUse
++ResourceBusy
++RulesChanged
++TooManyPaths

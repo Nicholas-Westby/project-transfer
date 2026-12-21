@@ -92,6 +92,12 @@ pub enum Request {
         project: ProjectId,
         command: crate::model::CommandId,
     },
+    /// Only offered by the Compare project built-in.
+    CompareProject {
+        project: ProjectId,
+        command: crate::model::CommandId,
+        from_os: Os,
+    },
     /// The caller gives only an aggregate comparison, never a path to scan.
     TransferStatus {
         project: ProjectId,

@@ -71,6 +71,23 @@ fn names_read_the_same_whatever_was_left_out_of_either() {
     assert!(!same("", ""));
 }
 
+#[test]
+fn a_listed_path_is_one_line_that_hides_nothing() {
+    // A path reads as it is: its quotes, its spaces, an emoji's joiner.
+    for path in ["src/it's \"here\".txt", "docs/Äpfel ❤️/👨‍👩‍👧.md", "a b/c"] {
+        assert_eq!(line(path), path);
+    }
+    // A name on a disk can hold what ends a line or turns text around.
+    assert_eq!(
+        line("docs/a\nOnly on this computer (9)"),
+        "docs/a\\u{a}Only on this computer (9)"
+    );
+    assert_eq!(line("gpj\u{202e}.exe"), "gpj\\u{202e}.exe");
+    assert_eq!(line("a\u{200b}b\tc\u{2028}"), "a\\u{200b}b\\u{9}c\\u{2028}");
+    // A backslash stays one, as the name has it on the disk.
+    assert_eq!(line("notes\\2024.txt"), "notes\\2024.txt");
+}
+
 /// The app says "this computer" beside a computer's name, where one so
 /// named would read as the wrong one of the two.
 #[test]

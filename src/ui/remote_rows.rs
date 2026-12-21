@@ -51,7 +51,13 @@ impl App {
     ) {
         // One the app has built in has no text and nothing to run there.
         if c.builtin.is_some()
-            && c.builtin.as_deref() != Some(crate::remote_commands::TRANSFER_STATUS)
+            && !matches!(
+                c.builtin.as_deref(),
+                Some(
+                    crate::remote_commands::TRANSFER_STATUS
+                        | crate::remote_commands::COMPARE_PROJECT
+                )
+            )
         {
             return self.offer_row(ui, s, peer, c, in_list);
         }
@@ -116,7 +122,13 @@ impl App {
                                 ui,
                                 "Built in",
                                 &row,
-                                crate::remote_commands::STATUS_DESCRIPTION,
+                                if c.builtin.as_deref()
+                                    == Some(crate::remote_commands::COMPARE_PROJECT)
+                                {
+                                    crate::remote_commands::COMPARE_DESCRIPTION
+                                } else {
+                                    crate::remote_commands::STATUS_DESCRIPTION
+                                },
                             );
                         }
                         None => {

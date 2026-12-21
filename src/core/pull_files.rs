@@ -6,7 +6,9 @@ use super::projects::project;
 use super::{Core, name_list};
 use crate::model::{Command, InstanceId, ProjectId};
 use crate::remote_commands::{self, PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL};
-use crate::remote_commands::{TRANSFER_STATUS, TRANSFER_STATUS_LABEL};
+use crate::remote_commands::{
+    COMPARE_PROJECT, COMPARE_PROJECT_LABEL, TRANSFER_STATUS, TRANSFER_STATUS_LABEL,
+};
 use crate::transfer::projects::now_ms;
 
 #[derive(Default, Clone, Debug, PartialEq)]
@@ -21,6 +23,7 @@ pub(crate) enum GrantKind {
     Pull,
     Push,
     Status,
+    Compare,
 }
 
 impl Core {
@@ -53,6 +56,7 @@ fn configure(
     let (builtin, label) = match kind {
         GrantKind::Pull => (PULL_FILES, PULL_FILES_LABEL),
         GrantKind::Push => (PUSH_FILES, PUSH_FILES_LABEL),
+        GrantKind::Compare => (COMPARE_PROJECT, COMPARE_PROJECT_LABEL),
         GrantKind::Status => (TRANSFER_STATUS, TRANSFER_STATUS_LABEL),
     };
     let push = kind == GrantKind::Push;
@@ -66,6 +70,9 @@ fn configure(
         remote_commands::allow(c, &ids, now_ms());
         c
     } else {
+        if ids.is_empty() && kind == GrantKind::Compare {
+            return Err("Tick a paired computer to let it compare this project.".into());
+        }
         if ids.is_empty() && kind == GrantKind::Status {
             return Err("Tick a paired computer to let it check transfer status.".into());
         }
@@ -79,6 +86,7 @@ fn configure(
         let make = match kind {
             GrantKind::Pull => remote_commands::pull_files,
             GrantKind::Push => remote_commands::push_files,
+            GrantKind::Compare => remote_commands::compare_project,
             GrantKind::Status => remote_commands::transfer_status,
         };
         p.commands.push(make(&ids, now_ms()));
@@ -94,6 +102,13 @@ fn configure(
         r.gated = grant.gated;
     }
     let who = name_list(&names);
+    if kind == GrantKind::Compare {
+        return Ok(if names.is_empty() {
+            format!("No computer may compare {name} now.")
+        } else {
+            format!("{who} may compare {name}.")
+        });
+    }
     if kind == GrantKind::Status {
         return Ok(if names.is_empty() {
             format!("No computer may check transfer status for `{name}` now.")
@@ -143,7 +158,10 @@ pub(super) fn not_for(c: &Command, what: Not) -> Option<String> {
             "{label} is a local built-in. Use its button to choose a configuration file."
         ));
     }
-    if remote_commands::builtin(c) == Some(TRANSFER_STATUS) {
+    if matches!(
+        remote_commands::builtin(c),
+        Some(TRANSFER_STATUS | COMPARE_PROJECT)
+    ) {
         return Some(format!(
             "`{label}` is built in. Edit it to choose who may check for changes."
         ));

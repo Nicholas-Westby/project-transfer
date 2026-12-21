@@ -222,6 +222,7 @@ pub enum Action {
     /// do here. Adds the command to a project that doesn't have it yet.
     LetPullFiles(ProjectId, Vec<InstanceId>),
     ConfigureFiles(ProjectId, bool, super::FileGrant),
+    ConfigureCompare(ProjectId, super::FileGrant),
     ConfigureStatus(ProjectId, super::FileGrant),
     LetPushFiles(ProjectId, Vec<InstanceId>),
     /// Runs a command another computer keeps for this one, there.

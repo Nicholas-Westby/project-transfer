@@ -182,9 +182,11 @@ CommandsWithShared
 CommandText
 ComObject
 CompareBody
+CompareProject
 CompositeAlgorithmSignatures2025
 ComputerMut
 ConfigurationCommand
+ConfigureCompare
 ConfigureFiles
 ConfigureStatus
 ConfirmPairCode
@@ -299,6 +301,7 @@ FnOnce
 FocusDirection
 FolderId
 FolderMissing
+FolderNames
 FolderPicker
 FolderPreview
 FolderScan
@@ -379,6 +382,7 @@ InstanceSettings
 Inter-SemiBold
 IntoAtoms
 IntoIterator
+InUse
 InvalidInput
 Invoke-WebRequest
 iOS
@@ -688,12 +692,14 @@ ResizeNeSw
 ResizeNwSe
 ResizeVertical
 ResizeWest
+ResourceBusy
 respondsToSelector
 RevealFolder
 RgbaImage
 RichText
 RollingFileAppender
 RootDir
+RulesChanged
 RunBody
 RunChain
 RunCommand
@@ -876,6 +882,7 @@ TlsStream
 ToCharArray
 TokenUser
 TooLong
+TooManyPaths
 TooMuch
 TouchPhase
 TrailingDotOrSpace

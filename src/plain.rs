@@ -78,6 +78,27 @@ pub fn name(name: &str) -> String {
     tidy(name, MAX_NAME_CHARS)
 }
 
+/// `text` as one line that hides nothing, for a path either computer
+/// lists: a name on a disk may hold a line break, or a mark that turns the
+/// text around, and the line would then read as two, or as another path.
+/// Such a character is given as its code, the way Rust writes it. All
+/// else stays as it is, a backslash too, so that a name reads as it is on
+/// the disk: the line tells where a path ends and hides nothing, and the
+/// lists a program reads have every name as it is.
+pub fn line(text: &str) -> String {
+    let mut shown = String::with_capacity(text.len());
+    let mut one = [0; 4];
+    for c in text.chars() {
+        match c {
+            c if crate::proposals::unseen(c.encode_utf8(&mut one), &[]).is_some() => {
+                shown.push_str(&format!("\\u{{{:x}}}", u32::from(c)));
+            }
+            c => shown.push(c),
+        }
+    }
+    shown
+}
+
 /// Whether two names read the same: case, spaces at either end and what
 /// `name` leaves out aside, so a name kept from before still matches the
 /// same name made plain. A name that shows nothing matches none.

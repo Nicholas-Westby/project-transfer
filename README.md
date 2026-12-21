@@ -199,6 +199,16 @@ must not overlap the recovery folder.
   approve each transfer, including its preview. A push can replace or delete
   files. General push and pull permissions still grant independent access.
   Turn those off for a peer if it should use only gated transfers.
+- **Compare project** lists paths found only here, only on the other
+  computer, or with different contents, and reports description changes.
+  Under **Add command → Built-in commands**, tick the computers allowed to
+  compare. On a ticked computer, run **Compare project** in the remote
+  command list. Each copy uses its own ignore rules. This grants access to
+  relative paths and fingerprints of included files, which can reveal
+  predictable contents. It grants no push or pull permission. You can
+  require approval for every comparison. It reads every file, so it also
+  finds one that changed while keeping its size and time, which a transfer
+  takes as unchanged and leaves as it is.
 - **Transfer status** lets a paired computer check whether files or the
   description differ. It suggests a push or pull without listing files or
   granting transfer access. Each computer uses its own ignore rules. A

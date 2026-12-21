@@ -44,6 +44,7 @@ pub enum Response {
         #[serde(default)]
         run_events: bool,
     },
+    Compared(crate::transfer::inventory::Inventory),
     TransferStatus(Option<crate::model::Direction>),
     RunEvents {
         cursor: uuid::Uuid,

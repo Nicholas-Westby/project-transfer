@@ -52,13 +52,25 @@ impl Core {
             o.computer == ask.peer
                 && o.command.project == ask.run.project
                 && o.command.id == ask.run.command
-                && o.command.builtin.as_deref() == Some(crate::remote_commands::TRANSFER_STATUS)
+                && matches!(
+                    o.command.builtin.as_deref(),
+                    Some(
+                        crate::remote_commands::TRANSFER_STATUS
+                            | crate::remote_commands::COMPARE_PROJECT
+                    )
+                )
         }) {
             let mut tell = tell;
             tell(RunEvent::Asked);
-            let direction = self.check_status(conn, &cmd, false).await?;
+            anyhow::ensure!(
+                ask.run.inputs.is_empty() && ask.files.is_empty(),
+                "Project checks take no inputs."
+            );
+            let report = self.check_status(conn, &cmd, false).await?;
             tell(RunEvent::Started);
-            tell(RunEvent::Printed(super::transfer_status::report(direction)));
+            for line in report.lines() {
+                tell(RunEvent::Printed(line));
+            }
             return Ok(Some(0));
         }
         self.follow_remote(conn, ask, tell).await

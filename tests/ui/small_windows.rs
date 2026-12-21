@@ -115,6 +115,16 @@ const SCREENS: &[Screen] = &[
         open: &["Add command"],
     },
     Screen {
+        name: "Compare project",
+        set: none,
+        open: &[
+            "Add command",
+            "Built-in commands",
+            "Compare project",
+            "Desktop Swift Heron",
+        ],
+    },
+    Screen {
         name: "Delete project",
         set: none,
         open: &["Delete project"],

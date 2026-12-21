@@ -7,8 +7,9 @@ use crate::backup::Operation;
 use crate::core::{FileGrant, GrantKind, UiState};
 use crate::model::Project;
 use crate::remote_commands::{
-    PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL, STATUS_DESCRIPTION,
-    TRANSFER_STATUS, TRANSFER_STATUS_LABEL, builtin,
+    COMPARE_DESCRIPTION, COMPARE_PROJECT, COMPARE_PROJECT_LABEL, PULL_FILES, PULL_FILES_LABEL,
+    PUSH_FILES, PUSH_FILES_LABEL, STATUS_DESCRIPTION, TRANSFER_STATUS, TRANSFER_STATUS_LABEL,
+    builtin,
 };
 use egui::Ui;
 
@@ -21,6 +22,7 @@ pub(super) fn built_in(ui: &mut Ui, s: &UiState, p: &Project, d: &mut Draft) -> 
                 (GrantKind::Pull, PULL_FILES_LABEL),
                 (GrantKind::Push, PUSH_FILES_LABEL),
                 (GrantKind::Status, TRANSFER_STATUS_LABEL),
+                (GrantKind::Compare, COMPARE_PROJECT_LABEL),
             ] {
                 if super::marks::choice(ui, d.configuration.is_none() && d.grant == kind, label)
                     .clicked()
@@ -63,6 +65,7 @@ pub(super) fn built_in(ui: &mut Ui, s: &UiState, p: &Project, d: &mut Draft) -> 
     let (kind, label, ticked) = match d.grant {
         GrantKind::Pull => (PULL_FILES, PULL_FILES_LABEL, &mut d.pulls),
         GrantKind::Push => (PUSH_FILES, PUSH_FILES_LABEL, &mut d.pushes),
+        GrantKind::Compare => (COMPARE_PROJECT, COMPARE_PROJECT_LABEL, &mut d.compare),
         GrantKind::Status => (TRANSFER_STATUS, TRANSFER_STATUS_LABEL, &mut d.status),
     };
     let has = p
@@ -101,8 +104,11 @@ pub(super) fn file_box(
 ) {
     let push = kind == GrantKind::Push;
     let status = kind == GrantKind::Status;
+    let compare = kind == GrantKind::Compare;
     let ticked = &mut grant.computers;
-    if status {
+    if compare {
+        widgets::small_muted(ui, COMPARE_DESCRIPTION);
+    } else if status {
         widgets::small_muted(ui, STATUS_DESCRIPTION);
     } else if grant.gated {
         widgets::small_muted(
@@ -115,7 +121,9 @@ pub(super) fn file_box(
     super::command_fields::description_box(
         ui,
         &mut grant.description,
-        if status {
+        if compare {
+            "Lists changes without transferring files"
+        } else if status {
             "Checks for changes before syncing"
         } else if push {
             "Receives changes from the build computer"
@@ -124,11 +132,13 @@ pub(super) fn file_box(
         },
     );
     ui.add_space(10.0);
-    covered(ui, p, status);
+    covered(ui, p, kind);
     ui.add_space(10.0);
     widgets::muted(
         ui,
-        if status {
+        if compare {
+            "May compare this project"
+        } else if status {
             "May check transfer status"
         } else if push {
             "May push"
@@ -141,7 +151,9 @@ pub(super) fn file_box(
     if s.peers.is_empty() {
         widgets::small_muted(
             ui,
-            if status {
+            if compare {
+                "Pair a computer to let it compare this project."
+            } else if status {
                 "Pair a computer to let it check for changes."
             } else if push {
                 "Pair a computer to let it push files here."
@@ -165,7 +177,9 @@ pub(super) fn file_box(
         super::remote_box::approval(ui, ticked, &mut grant.gated);
         widgets::caution(
             ui,
-            if status {
+            if compare {
+                "A ticked computer can see relative paths and fingerprints of included files. Fingerprints can reveal predictable contents. Only you can place these folders. This grants no push or pull permission."
+            } else if status {
                 "Checks compare the project description and files using each computer's ignore rules. A check can read large folders. By asking many times, a ticked computer can work out how many files the project has and when it last changed. It grants no permission to push or pull."
             } else if push && grant.gated {
                 "An approved push can replace or delete any file in these folders."
@@ -180,12 +194,14 @@ pub(super) fn file_box(
 
 /// The folders a ticked computer copies from, by where they are here: the
 /// names alone wouldn't show one that isn't where its user thinks it is.
-fn covered(ui: &mut Ui, p: &Project, status: bool) {
+fn covered(ui: &mut Ui, p: &Project, kind: GrantKind) {
     widgets::muted(ui, "Folders it covers");
     // A computer that may push can have set one up, at a place it named.
     widgets::small_muted(
         ui,
-        if status {
+        if kind == GrantKind::Compare {
+            "The other computer can see names and fingerprints in these folders."
+        } else if kind == GrantKind::Status {
             "Only the overall result goes to the requesting computer."
         } else {
             "Check that each is a folder you mean to share, all of it."
@@ -197,11 +213,11 @@ fn covered(ui: &mut Ui, p: &Project, status: bool) {
                 let at = widgets::display_path(path);
                 ui.label(widgets::small_mono(at));
             }
-            None if status => {
+            None if matches!(kind, GrantKind::Status | GrantKind::Compare) => {
                 widgets::small_muted(
                     ui,
                     format!(
-                        "Choose a location for {} before checking transfer status.",
+                        "Choose a location for {} before checking for changes.",
                         f.name
                     ),
                 );

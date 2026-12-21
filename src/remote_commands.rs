@@ -23,10 +23,10 @@ mod built_in;
 mod hidden;
 use crate::model::FolderId;
 pub use built_in::{
-    PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL, STATUS_DESCRIPTION,
-    TRANSFER_STATUS, TRANSFER_STATUS_LABEL, builtin, configuration, file_description, may_pull,
-    may_push, pull_files, pull_offers, pulled_by_others, push_files, push_offers, pushed_by_others,
-    transfer_status,
+    COMPARE_DESCRIPTION, COMPARE_PROJECT, COMPARE_PROJECT_LABEL, PULL_FILES, PULL_FILES_LABEL,
+    PUSH_FILES, PUSH_FILES_LABEL, STATUS_DESCRIPTION, TRANSFER_STATUS, TRANSFER_STATUS_LABEL,
+    builtin, compare_project, configuration, file_description, may_pull, may_push, pull_files,
+    pull_offers, pulled_by_others, push_files, push_offers, pushed_by_others, transfer_status,
 };
 pub use hidden::HIDDEN;
 pub(crate) use hidden::{public_line, stands_in};
@@ -61,6 +61,12 @@ pub fn placed_by_user(p: &Project, folder: FolderId) -> Option<&'static str> {
     }
     if pulled_by_others(p) {
         return Some("other computers pull this project's files from this computer");
+    }
+    if p.commands
+        .iter()
+        .any(|c| builtin(c) == Some(COMPARE_PROJECT) && runs_for_others(c))
+    {
+        return Some("other computers compare this project's files");
     }
     if p.commands
         .iter()
@@ -115,8 +121,11 @@ pub fn offered(projects: &[Project], computer: InstanceId) -> Vec<RemoteCommand>
         for c in p.commands.iter().filter(|c| allowed(p, c, computer)) {
             let description = match builtin(c) {
                 None => c.description.clone(),
+                Some(COMPARE_PROJECT) if c.description.is_empty() => COMPARE_DESCRIPTION.into(),
                 Some(TRANSFER_STATUS) if c.description.is_empty() => STATUS_DESCRIPTION.into(),
-                Some(PUSH_FILES | PULL_FILES | TRANSFER_STATUS) if !c.description.is_empty() => {
+                Some(PUSH_FILES | PULL_FILES | TRANSFER_STATUS | COMPARE_PROJECT)
+                    if !c.description.is_empty() =>
+                {
                     c.description.clone()
                 }
                 Some(PUSH_FILES) => built_in::PUSH_OLDER.into(),

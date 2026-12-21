@@ -35,6 +35,7 @@ pub struct Draft {
     pub pulls: crate::core::FileGrant,
     pub(crate) grant: GrantKind,
     pub status: crate::core::FileGrant,
+    pub compare: crate::core::FileGrant,
     pub pushes: crate::core::FileGrant,
     pub picked: Option<SharedCommandId>,
     /// Add the picked one linked rather than as a separate copy.
@@ -68,6 +69,7 @@ impl Draft {
             pushes: Default::default(),
             grant: GrantKind::Pull,
             status: Default::default(),
+            compare: Default::default(),
             picked: None,
             linked: true,
             editing: None,
@@ -101,7 +103,7 @@ impl App {
         }
         d.from_shared &= !list.is_empty();
         let clean = *d.chain == super::chain_editor::Draft::new(d.project);
-        let r = dialogs::sheet(ui, "add_command", 560.0, clean, |ui| {
+        let r = dialogs::sheet(ui, "add_command", 640.0, clean, |ui| {
             if let Some(e) = &mut d.editing {
                 return edit_shared(ui, s, e);
             }
@@ -189,6 +191,9 @@ fn adding(d: &Draft) -> Option<Action> {
                 op,
                 text.clone(),
             ));
+        }
+        if d.grant == GrantKind::Compare {
+            return Some(Action::ConfigureCompare(d.project, d.compare.clone()));
         }
         if d.grant == GrantKind::Status {
             return Some(Action::ConfigureStatus(d.project, d.status.clone()));

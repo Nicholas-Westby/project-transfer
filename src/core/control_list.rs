@@ -33,7 +33,12 @@ impl Core {
             !(off
                 && matches!(
                     o.command.builtin.as_deref(),
-                    Some(PULL_FILES | PUSH_FILES | TRANSFER_STATUS)
+                    Some(
+                        PULL_FILES
+                            | PUSH_FILES
+                            | TRANSFER_STATUS
+                            | crate::remote_commands::COMPARE_PROJECT
+                    )
                 ))
         };
         let all = known.iter().filter(answered).filter(runs);

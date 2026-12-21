@@ -37,9 +37,12 @@ impl Core {
         let label = &c.label;
         // Asked for as a run by a version that doesn't know it copies
         // files: a newer one pulls instead (`net::offer`).
-        if remote_commands::builtin(c) == Some(remote_commands::TRANSFER_STATUS) {
+        if matches!(
+            remote_commands::builtin(c),
+            Some(remote_commands::TRANSFER_STATUS | remote_commands::COMPARE_PROJECT)
+        ) {
             return Err(Refusal::same(
-                "Transfer status uses a separate read-only check. Update Project Transfer and try again.",
+                "This command uses a separate read-only check. Update Project Transfer and try again.",
             ));
         }
         if remote_commands::builtin(c).is_some() {
