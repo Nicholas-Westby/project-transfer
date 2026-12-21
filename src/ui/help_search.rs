@@ -1,0 +1,218 @@
+//! Search the same paragraphs that Help displays. The guide also gives
+//! common names for features people may not know by their menu labels.
+use super::preview_view::ticks;
+use super::theme::{self, Palette};
+use super::{command_search::matches, help::Asked, help_keys, said, widgets};
+use crate::control::help::{Info, instructions};
+use crate::core::{ControlState, UiState};
+use egui::{Frame, Label, Margin, Ui};
+
+const RECOVER: &str = "Recover files after a transfer";
+const GUIDE: &[(&str, &str, &str)] = &[
+    (
+        RECOVER,
+        "rollback roll back undo revert deleted overwrite history",
+        "On the computer that received the transfer, open Settings → Advanced → Recovery history. Search by project or file and choose a saved version. Restore puts it back in its original folder, adding (recovered) if the name is taken. Save copy lets you choose another folder. Recovery works one file at a time. It cannot undo an entire transfer or remove newly added files. Older versions expire at the size limit under File recovery.",
+    ),
+    (
+        "Pair computers",
+        "network address discovery",
+        "Run Project Transfer on both computers. Open the menu at the top of the window, choose the other computer and pair it. If it isn't listed, choose Pair another computer… and add it by the address that Settings shows on that computer.",
+    ),
+    (
+        "Projects and folders",
+        "finder explorer reveal file manager",
+        "Choose New project and pick a folder. Use Add folder for additional folders. Open the … menu on a folder row to show it in the file manager, change its location or make it the primary folder for commands.",
+    ),
+    (
+        "Push, pull and sync",
+        "mirror transfer preview newer",
+        "Push sends the selected project to the other computer. Pull brings its copy here. Sync suggests one direction. Review the preview before continuing. Click a file to compare copies or untick it to keep the destination version. A transfer can replace or delete files.",
+    ),
+    (
+        "Ignore rules and Explain a path",
+        "include exclude skipped patterns",
+        "Open Project ignores, Settings → Ignore list or a transfer preview and choose Explain a path. Start inside the selected folder, for example src/main.rs or build/. Type a file name to find matching paths. Choose a suggestion or press Check path to see which rule applies.",
+    ),
+    (
+        "Compare project",
+        "built-in differences status",
+        "Under Add command → Built-in commands, choose Compare project and tick a paired computer. Run it on that computer to list file and description differences without copying anything. It reads every file, so it also lists one that changed while keeping its size and time, which a transfer leaves as it is. Transfer status gives just the likely direction.",
+    ),
+    (
+        "Remote commands and approvals",
+        "gated proposal revise script chain",
+        "Edit a command to choose who can run it. Tick Require approval for every remote run to review each request. For proposed Push files or Pull files, choose Revise before accepting. General push and pull permissions still apply independently.",
+    ),
+    (
+        "Scratchpad",
+        "notes text clipboard rename send clear",
+        "Open Scratchpad beside Activity. Name a note, enter text and save it or send a copy to a paired computer. Open note lists a note from another computer as From and that computer's name. A note holds only what shows, and Remove hidden characters takes out what would not. Clear removes the local copy. Notes last until you quit. Programs can use the Control API to work with notes.",
+    ),
+    (
+        "Configuration backups",
+        "restore settings",
+        "Open Settings → General → Backup and restore to save or restore configuration for all projects. Backups contain commands and saved values. Keep them private. Use Recovery history for project files.",
+    ),
+];
+
+pub(super) fn guide(ui: &mut Ui, query: &str) -> Option<Asked> {
+    let mut asked = None;
+    for &(title, aliases, text) in GUIDE {
+        if matches(query, &[title, aliases, text]) {
+            widgets::section(ui, title);
+            ui.label(text);
+            if title == RECOVER && ui.button("Open recovery history").clicked() {
+                asked = Some(Asked::Recovery);
+            }
+            ui.add_space(10.);
+        }
+    }
+    asked
+}
+
+/// A piece of the API's help as a search shows it.
+enum Piece<'a> {
+    /// A heading and how many `#` it has.
+    Heading(usize, &'a str),
+    Line(&'a str),
+    /// An example, which the help sets apart by indenting it: its lines
+    /// together, as it would run.
+    Example(String),
+}
+
+fn pieces(text: &str) -> Vec<Piece<'_>> {
+    let mut out = Vec::new();
+    let mut block: Vec<&str> = Vec::new();
+    // `lines` also reads a file checked out with Windows line ends.
+    for line in text.lines().chain([""]) {
+        if !line.trim().is_empty() {
+            block.push(line);
+            continue;
+        }
+        let indent = |l: &&str| l.len() - l.trim_start().len();
+        let least = block.iter().map(indent).min().unwrap_or(0);
+        if least >= 4 {
+            let code: Vec<&str> = block.iter().map(|l| &l[least..]).collect();
+            out.push(Piece::Example(code.join("\n")));
+        } else {
+            out.extend(block.iter().map(|line| {
+                let line = line.trim();
+                let title = line.trim_start_matches('#');
+                match line.len() - title.len() {
+                    0 => Piece::Line(line),
+                    level => Piece::Heading(level, title.trim()),
+                }
+            }));
+        }
+        block.clear();
+    }
+    out
+}
+
+pub(super) fn results(ui: &mut Ui, s: &UiState, query: &str) -> Option<Asked> {
+    let asked = guide(ui, query);
+    let mut found = GUIDE
+        .iter()
+        .any(|&(title, aliases, text)| matches(query, &[title, aliases, text]));
+    let mut last = String::new();
+    // A text is found by its own words or by those of the heading it
+    // stands under.
+    let mut show = |section: &str, under: &str, text: &str, example: bool| {
+        if !matches(query, &[under, text]) {
+            return;
+        }
+        found = true;
+        if section != last {
+            widgets::section(ui, section);
+            last = section.to_owned();
+        }
+        let pal = Palette::of(ui.ctx());
+        if example {
+            let frame = Frame::new()
+                .fill(pal.field)
+                .corner_radius(theme::form(ui.ctx()).radius)
+                .inner_margin(Margin::same(8));
+            let shown = frame.show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.add(Label::new(widgets::mono(text).color(pal.ink)).wrap())
+            });
+            // An example starts with a bracket or a sign more often than
+            // with a word.
+            said::label(&shown.inner, &format!("Example: {text}"));
+        } else {
+            // The help marks names with backticks, which show as type.
+            ui.label(ticks(text, ui.visuals().text_color()));
+        }
+        ui.add_space(8.);
+    };
+    for (title, text) in help_keys::paragraphs() {
+        show(title, title, &text, false);
+    }
+    let (url, file) = match &s.control {
+        ControlState::On { url, file } => (url.as_str(), file.as_path()),
+        _ => (
+            "the address in control-api.json when enabled",
+            std::path::Path::new("control-api.json"),
+        ),
+    };
+    let api = instructions(&Info {
+        url,
+        file,
+        computer: &s.me.name,
+    });
+    // Each piece shows under its own heading of the API's help. Found by
+    // the topic's name as well, every piece would be there for "api".
+    let (mut section, mut under) = ("Control API".to_owned(), "");
+    for piece in pieces(&api) {
+        match piece {
+            Piece::Heading(level, title) => {
+                under = title;
+                section = match level {
+                    1 => "Control API".to_owned(),
+                    _ => format!("Control API: {title}"),
+                };
+            }
+            Piece::Line(line) => show(&section, under, line, false),
+            Piece::Example(code) => show(&section, under, &code, true),
+        }
+    }
+    if !found {
+        let r = widgets::muted(
+            ui,
+            "No matching help. Try another word or clear the search.",
+        );
+        said::polite(ui, &r);
+    }
+    asked
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_apis_help_comes_in_headings_lines_and_whole_examples() {
+        let text = "# Title\r\n\r\nOne line.\r\n\r\n## Part\n\n- First\n- Second:\n\n      {\n        \"a\": 1\n      }\n\n  More of the second.\n";
+        let seen: Vec<String> = pieces(text)
+            .iter()
+            .map(|p| match p {
+                Piece::Heading(level, title) => format!("{level} {title}"),
+                Piece::Line(line) => format!("line {line}"),
+                Piece::Example(code) => format!("example {code}"),
+            })
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                "1 Title",
+                "line One line.",
+                "2 Part",
+                "line - First",
+                "line - Second:",
+                "example {\n  \"a\": 1\n}",
+                "line More of the second.",
+            ]
+        );
+    }
+}

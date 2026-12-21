@@ -207,3 +207,46 @@ fn settings_only_save_whole_minutes_in_range() {
             .contains(&Action::SetRemoteTimeout(15.try_into().unwrap()))
     );
 }
+
+#[test]
+fn search_across_topics_opens_file_recovery_even_with_the_api_off() {
+    let fake = turned_off();
+    let mut h = ui_harness(fake.clone());
+    open_help(&mut h);
+    enter(&mut h, "Search help", "shift tab");
+    h.get_by_label_contains("Shift and Tab to the one before");
+    enter(&mut h, "Search help", "/v1/notify");
+    h.get_by_label_contains("sends plain text to one paired computer");
+    enter(&mut h, "Search help", "xyzzy");
+    h.get_by_label_contains("No matching help");
+    click(&mut h, "Clear search help");
+    h.get_by_label_contains("The control API is off");
+    enter(&mut h, "Search help", "RollBack");
+    h.get_by_label_contains("Settings → Advanced → Recovery history");
+    click(&mut h, "Open recovery history");
+    h.get_by_label("Recovery history");
+    assert_eq!(fake.actions(), vec![Action::ShowRecovery]);
+}
+
+/// The API's help is found by its lines and their headings. Found by the
+/// topic's name too, "api" listed every line of it.
+#[test]
+fn a_search_finds_the_apis_help_by_line_and_heading_not_by_its_topic() {
+    let mut h = ui_harness(turned_off());
+    open_help(&mut h);
+    let notify = "sends plain text to one paired computer";
+    enter(&mut h, "Search help", "api");
+    h.get_by_label_contains("With this API a program on this computer");
+    assert!(h.query_by_label_contains(notify).is_none());
+    // A heading brings its whole section, under its own name.
+    enter(&mut h, "Search help", "scratchpad notes");
+    h.get_by_label("Control API: Work with scratchpad notes");
+    h.get_by_label_contains("Clear one local note");
+    assert!(h.query_by_label_contains(notify).is_none());
+    enter(&mut h, "Search help", "notify plain");
+    h.get_by_label("Control API: Send a notification");
+    h.get_by_label_contains(notify);
+    // The guide names the controls as the window does.
+    enter(&mut h, "Search help", "discovery");
+    h.get_by_label_contains("choose Pair another computer… and add it by the address");
+}

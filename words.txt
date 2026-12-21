@@ -796,6 +796,9 @@
 672c
 6f1c2a9e-5b7d-4c3a-9e21-0d4f8a7b6c55
 6f63
+70-help-search
+70b-help-search-api
+70c-help-search-example
 71-suggestions
 72-gated-proposal
 73-compare
@@ -995,6 +998,7 @@ alert
 algorithm
 algorithms
 alias
+aliases
 align
 align2
 aligned
@@ -1085,6 +1089,7 @@ anywhere
 apart
 api
 api's
+apis
 apostrophe
 apostrophes
 app
@@ -1960,6 +1965,7 @@ contiguous
 continue
 continued
 continues
+continuing
 continuous
 contract
 contractions
@@ -2673,6 +2679,7 @@ exchange
 exchanged
 exchanges
 exchanging
+exclude
 excluded
 excludes
 exclusion
@@ -3529,6 +3536,7 @@ incremental
 indefinitely
 indent
 indented
+indenting
 independent
 independently
 index
@@ -5514,6 +5522,7 @@ revealed
 revealing
 reveals
 reverse
+revert
 review
 reviewable
 reviewed
@@ -5582,7 +5591,6 @@ rocky
 role
 roles
 roll
-rollback
 rolling
 rolls
 room
@@ -7282,6 +7290,7 @@ xtask
 xtask-00000000000000b3
 xtask-abc
 xy-0000
+xyzzy
 xé
 y
 y0

@@ -697,6 +697,7 @@ respondsToSelector
 RevealFolder
 RgbaImage
 RichText
+RollBack
 RollingFileAppender
 RootDir
 RulesChanged

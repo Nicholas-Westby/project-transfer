@@ -50,6 +50,10 @@ Star projects to check for changes automatically. Use **Select** to transfer
 several at once. Use the **…** menu on any local folder to reveal it
 in Finder or File Explorer, or open it in your Linux file manager.
 
+Open **Help** and type in **Search help** to search the project guide,
+keyboard shortcuts and Control API instructions. Search for `rollback`
+to open file recovery on the computer that received a transfer.
+
 ### Choose what to ignore
 
 - Use **Settings → Ignore list** for rules that apply to every project.

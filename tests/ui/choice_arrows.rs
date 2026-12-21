@@ -169,7 +169,11 @@ fn the_arrows_stay_among_help_topics_and_kinds_of_command() {
     click(&mut h, "Help");
     let topics = named(
         &h,
-        &["Control API", "Keyboard, screen readers and text size"],
+        &[
+            "Control API",
+            "Keyboard, screen readers and text size",
+            "Project guide",
+        ],
     );
     keeps(&mut h, "help topics", &topics);
     let fake = FakeBackend::seeded();

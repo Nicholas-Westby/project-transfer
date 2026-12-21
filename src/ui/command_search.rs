@@ -9,7 +9,7 @@ use egui::{Align, Key, Modifiers, TextEdit, Ui};
 use std::collections::HashSet;
 use uuid::Uuid;
 
-#[derive(Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Search {
     scope: Option<Uuid>,
     text: String,

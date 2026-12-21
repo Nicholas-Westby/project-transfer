@@ -158,6 +158,10 @@ fn help_opens_with_the_keyboard_on_its_topics_then_its_text() {
     press(&mut h, Key::Tab);
     assert_eq!(focused_name(&h), "Keyboard, screen readers and text size");
     press(&mut h, Key::Tab);
+    assert_eq!(focused_name(&h), "Project guide");
+    press(&mut h, Key::Tab);
+    assert_eq!(focused_name(&h), "Search help");
+    press(&mut h, Key::Tab);
     assert_eq!(focused_name(&h), "Help text");
     press(&mut h, Key::Tab);
     assert_eq!(focused_name(&h), "Copy instructions");

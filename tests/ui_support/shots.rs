@@ -6,6 +6,7 @@ mod commands;
 mod compare;
 mod file_grants;
 mod files;
+mod help_search;
 mod ignores;
 mod inputs;
 mod menus;
@@ -229,6 +230,7 @@ pub fn all(dir: &Path) {
     });
     chains::all(dir);
     notifications::all(dir);
+    help_search::all(dir);
     suggestions::all(dir);
     file_grants::all(dir);
     compare::all(dir);

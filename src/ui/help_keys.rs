@@ -15,65 +15,54 @@ fn command() -> &'static str {
     }
 }
 
-pub(super) fn help(ui: &mut Ui) {
-    widgets::section(ui, "Keyboard");
-    paragraph(
-        ui,
-        "Tab moves to the next control and Shift and Tab to the one before, in the order \
+pub(super) fn paragraphs() -> [(&'static str, String); 7] {
+    [
+        ("Keyboard", "Tab moves to the next control and Shift and Tab to the one before, in the order \
          they read. Space or Enter presses a button, ticks a box or opens a menu; in a menu, \
          Up and Down move and Escape closes it. Escape also closes a sheet with no work under \
          way, and the keyboard goes back to where it was. In a group of choices, such as the \
          themes or the text sizes in Settings, the arrow keys move from one to another and stop \
-         at the group's edge; Tab leaves it.",
-    );
-    paragraph(
-        ui,
-        "In a list that scrolls, the arrow keys, Page Up, Page Down, Home and End scroll it. In \
+         at the group's edge; Tab leaves it.".into()),
+        ("Keyboard", "In a list that scrolls, the arrow keys, Page Up, Page Down, Home and End scroll it. In \
          a transfer's preview, Up and Down move through the lines, Space ticks or unticks one \
-         and Enter opens its file.",
-    );
-    paragraph(
-        ui,
-        &format!(
+         and Enter opens its file.".into()),
+        ("Keyboard", format!(
             "To move a project in the list, press {alt} and Up or Down on its row. When the \
              project list's width is Resizable in Settings, Tab to its edge and press Left or \
              Right to make it wider or narrower; Home and End make it narrowest or widest.",
             alt = alt()
-        ),
-    );
-    widgets::section(ui, "Screen readers");
-    paragraph(
-        ui,
-        "Every control has a name and says what it is: a button, a box to tick, a list, a \
+        )),
+        ("Screen readers", "Every control has a name and says what it is: a button, a box to tick, a list, a \
          heading. A sheet is a dialog named by its title. Buttons that repeat on every row \
          are named after their row, such as \"Edit Fetch dependencies\". A screen reader \
          says without being asked the latest line of the activity, an error under a field \
-         and when a pairing request has less than 30 seconds left.",
-    );
-    paragraph(
-        ui,
-        "A pairing request waits 2 minutes for an answer, and More time adds 2 minutes as \
+         and when a pairing request has less than 30 seconds left.".into()),
+        ("Screen readers", "A pairing request waits 2 minutes for an answer, and More time adds 2 minutes as \
          often as you need. An older copy of the app on the other computer still stops \
-         after 2 minutes.",
-    );
-    paragraph(
-        ui,
-        &format!(
-            "Press {} and F to search the project's commands or the open list of remote commands. Escape clears the search while you type. Collapse all hides the output for this list without stopping any runs.",
+         after 2 minutes.".into()),
+        ("Screen readers", format!(
+            "Press {} and F to search Help, the project's commands or the open list of remote commands. Escape clears the search while you type. Collapse all hides the output for this list without stopping any runs.",
             command()
-        ),
-    );
-    widgets::section(ui, "Text size");
-    paragraph(
-        ui,
-        &format!(
+        )),
+        ("Text size", format!(
             "Choose a text size under Appearance in Settings: 100, 125, 150 or 200 percent. Or \
              press {key} and + to make everything larger, {key} and - to make it smaller, and \
              {key} and 0 to go back to 100 percent. The window keeps the size you leave it at, \
              also the next time it opens.",
             key = command()
-        ),
-    );
+        )),
+    ]
+}
+
+pub(super) fn help(ui: &mut Ui) {
+    let mut last = "";
+    for (section, text) in paragraphs() {
+        if section != last {
+            widgets::section(ui, section);
+            last = section;
+        }
+        paragraph(ui, &text);
+    }
 }
 
 /// The key that moves a project with Up and Down: Option on a Mac.
