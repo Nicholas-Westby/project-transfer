@@ -9,6 +9,7 @@ use super::job::Job;
 use super::pull::{Gone, LISTED, Planned, Took};
 use super::pull_notes::{first_line, notes, places};
 use crate::net::Place;
+use crate::plain::line;
 use crate::transfer::{OnlyHere, Summary};
 
 /// What the answer's `stdout` and `stderr` say.
@@ -49,7 +50,9 @@ impl Said {
             out.push_str(&format!("Left out folder `{}`: {}\n", l.name, l.reason));
         }
         let reasons = |all: &[(String, String)]| {
-            let lines = all.iter().map(|(rel, why)| format!("  {rel}: {why}"));
+            let lines = all
+                .iter()
+                .map(|(rel, why)| format!("  {}: {why}", line(rel)));
             lines.collect::<Vec<_>>()
         };
         let items = count(plan.skipped.len() as u64, "item", "items");
@@ -81,7 +84,8 @@ impl Said {
                 Place::Peer => format!("on {name}"),
                 Place::Connection => format!("in the connection to {name}"),
             };
-            format!("  {}/{}: {} ({on})", f.folder, f.rel, one_line(&f.why))
+            let path = line(&format!("{}/{}", f.folder, f.rel));
+            format!("  {path}: {} ({on})", one_line(&f.why))
         });
         let items = count(s.failures.len() as u64, "item", "items");
         cut |= section(
@@ -131,8 +135,8 @@ impl Said {
 /// or for a pull that stopped, set out to take.
 fn gone(all: &[(&Gone, Option<&str>)], name: &str) -> Vec<String> {
     let line = |(gone, by): &(&Gone, Option<&str>)| match by {
-        Some(by) => format!("  {}: {name} has {by} of that name", gone.named()),
-        None => format!("  {}", gone.named()),
+        Some(by) => format!("  {}: {name} has {by} of that name", line(&gone.named())),
+        None => format!("  {}", line(&gone.named())),
     };
     all.iter().map(line).collect()
 }
@@ -148,7 +152,10 @@ fn only_here(o: &OnlyHere, done: bool) -> String {
         (false, true, false) => "to be removed",
         (false, false, false) => "to be replaced",
     };
-    format!("  {}/{}{slash}: {fate}", o.folder, o.rel)
+    format!(
+        "  {}: {fate}",
+        line(&format!("{}/{}{slash}", o.folder, o.rel))
+    )
 }
 
 /// Says what this computer's ignore list left out on the computer the
@@ -177,7 +184,7 @@ fn ignored(to: &mut String, job: &Job, plan: &Planned) -> bool {
          this computer, or {verb} in its window with Send everything ticked{end}\n",
         what.join(" and ")
     ));
-    let lines = plan.ignored.iter().map(|dir| format!("  {dir}"));
+    let lines = plan.ignored.iter().map(|dir| format!("  {}", line(dir)));
     list(to, lines.collect())
 }
 

@@ -202,3 +202,36 @@ fn a_long_list_is_cut_and_says_so() {
     assert_eq!(a["changed_here"]["added"].as_array().unwrap().len(), LISTED);
     assert!(a["stdout"].as_str().unwrap().contains("\n  and 5 more\n"));
 }
+
+/// A name on a disk may hold a line break, or a mark that turns the text
+/// around. In words each path is one line that hides nothing, so none
+/// reads as two entries; the lists have every name as it is.
+#[test]
+fn a_path_is_one_line_in_words_and_as_it_is_in_the_lists() {
+    let odd = "app/a\n  app/secret.txt: removed";
+    let found = Compared {
+        paths: Paths {
+            there: Edits {
+                added: list(&[odd, "app/\u{202e}txt.exe", "app/back\\slash"]),
+                ..Default::default()
+            },
+            on_both: list(&[odd]),
+            ..Default::default()
+        },
+        ..on_both_sides()
+    };
+    let a = answer_of(&named(true, true), &found);
+    let said = a["stdout"].as_str().unwrap();
+    for line in [
+        "\n  app/a\\u{a}  app/secret.txt: removed: added\n",
+        "\n  app/\\u{202e}txt.exe: added\n",
+        "\n  app/back\\slash: added\n",
+        // Under "Changed on both computers".
+        "\n  app/a\\u{a}  app/secret.txt: removed\n",
+    ] {
+        assert!(said.contains(line), "{line:?} in {said}");
+    }
+    assert!(!said.contains("\n  app/secret.txt: removed\n"), "{said}");
+    let added = a["changed_there"]["added"].as_array().unwrap();
+    assert!(added.contains(&json!(odd)), "{added:?}");
+}

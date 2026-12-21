@@ -4,6 +4,7 @@
 
 use super::pull::LISTED;
 use crate::model::{InstanceId, ProjectId};
+use crate::plain::line;
 use crate::transfer::changed::Edits;
 use crate::transfer::check::Side;
 use crate::transfer::compare::Compared;
@@ -114,7 +115,7 @@ fn said(n: &Named, found: &Compared) -> (String, bool) {
         out.push_str("Changed on both computers, each listed above where its copy is later:\n");
         cut |= list(
             &mut out,
-            p.on_both.iter().map(|x| format!("  {x}")).collect(),
+            p.on_both.iter().map(|x| format!("  {}", line(x))).collect(),
         );
     }
     advice(&mut out, n, found);
@@ -207,7 +208,7 @@ fn side(out: &mut String, heading: &str, edits: &Edits) -> bool {
         out,
         lines
             .iter()
-            .map(|(p, what)| format!("  {p}: {what}"))
+            .map(|(p, what)| format!("  {}: {what}", line(p)))
             .collect(),
     )
 }

@@ -259,3 +259,31 @@ fn what_this_computer_cannot_hold_is_listed_with_the_reason() {
         "{out}"
     );
 }
+
+/// A name the other computer gave may hold a line break, or a mark that
+/// turns the text around: each path stays one line that hides nothing, so
+/// no part of a name reads as a line of the report's own.
+#[test]
+fn a_path_is_one_line_that_hides_nothing() {
+    let mut p = plan();
+    p.skipped = vec![(
+        "garden/a\nRemoved from this computer:".into(),
+        "`a` is already there.".into(),
+    )];
+    p.ignored = vec!["garden/dist\u{202e}".into()];
+    let s = Summary {
+        failures: vec![failed("garden", "b\nc", "Access is denied.")],
+        ..Default::default()
+    };
+    let a = answer(&p, &PullEnd::Done(s));
+    let (out, err) = (a["stdout"].as_str().unwrap(), a["stderr"].as_str().unwrap());
+    assert!(
+        out.contains("\n  garden/a\\u{a}Removed from this computer:: `a` is already there.\n"),
+        "{out}"
+    );
+    assert!(out.contains("\n  garden/dist\\u{202e}\n"), "{out}");
+    assert!(
+        err.contains("\n  garden/b\\u{a}c: Access is denied. (on this computer)\n"),
+        "{err}"
+    );
+}
