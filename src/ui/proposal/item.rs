@@ -226,17 +226,18 @@ fn decided(ui: &mut Ui, a: &Asked, item: &Item) {
     };
     let mut text = text;
     if let State::Accepted { command } = item.state
-        && matches!(
-            item.what,
-            What::New(_) | What::NewChain(_) | What::Change(_) | What::ChangeChain(_)
-        )
+        && !matches!(item.what, What::Delete { .. } | What::Groups(_))
         && let Some(c) = crate::proposals::command(&a.s.projects, item, command)
         && (c.label != name
             || !crate::remote_commands::ticked(c, a.from)
             || crate::remote_commands::gated(c))
     {
+        // Pull files and Push files run nothing: they transfer.
+        let files = matches!(item.what, What::PushFiles | What::PullFiles);
         let who = if !crate::remote_commands::ticked(c, a.from) {
             "cannot run it directly"
+        } else if crate::remote_commands::gated(c) && files {
+            "needs your approval for each transfer"
         } else if crate::remote_commands::gated(c) {
             "can request a run with your approval"
         } else {

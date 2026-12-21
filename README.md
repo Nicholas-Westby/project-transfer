@@ -211,7 +211,9 @@ must not overlap the recovery folder.
   The host reviews the moves before saving. Use `/v1/events` to wait
   for a command or chain to finish on a paired computer.
   Proposals require approval on the host. Choose **Revise** before accepting
-  to change the script, settings, or who can run it directly. Decided items
+  to change the script, settings, or who can run it directly. For **Push
+  files** and **Pull files**, choose **Revise → Require approval for every
+  remote run** to approve each future transfer individually. Decided items
   collapse and **Show details** reopens them. **API transfers skip the
   preview.** Send notifications with `POST /v1/notify`. Choose chimes, spoken
   labels or silence under **Settings → General → Notifications** on the receiving

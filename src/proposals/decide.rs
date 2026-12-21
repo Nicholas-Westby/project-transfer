@@ -67,8 +67,7 @@ impl Shown {
 
 /// What accepting the item of `r` at `at` would save, as `projects` are
 /// now and with the types this computer's user made as `custom`, their
-/// Settings, has them: None for Pull files, which saves no text, and for a
-/// change to a command that is gone.
+/// Settings, has them. File grants cover every folder shown in the sheet.
 pub fn shown(
     r: &Received,
     at: usize,
@@ -140,23 +139,29 @@ pub fn shown(
                 .map(|is| shown_chain(r, p, &placed_now(is), (&[], &[]), custom));
             Some(s)
         }
-        What::PushFiles => {
-            // Write permission covers the folders shown on this computer.
+        What::PushFiles | What::PullFiles => {
+            use crate::remote_commands::{PULL_FILES_LABEL, PUSH_FILES_LABEL};
+            let label = if item.what == What::PushFiles {
+                PUSH_FILES_LABEL
+            } else {
+                PULL_FILES_LABEL
+            };
+            // Permission covers the folders shown on this computer.
             // Moving or adding one invalidates a decision still in flight.
             let p = project(projects, item)?;
-            let bytes = serde_json::to_vec(&("push_files", p.id, &p.name, &p.folders)).ok()?;
+            let bytes = serde_json::to_vec(&(label, p.id, &p.name, &p.folders)).ok()?;
             Some(Shown {
                 before: None,
-                after: CommandText::new(crate::remote_commands::PUSH_FILES_LABEL, ""),
+                after: CommandText::new(label, ""),
                 hash: blake3::hash(&bytes).to_hex().to_string(),
                 gone: Vec::new(),
                 chain: None,
             })
         }
-        What::PullFiles | What::Groups(_) => None,
+        What::Groups(_) => None,
     }?;
     if let Some(p) = project(projects, item)
-        && !matches!(item.what, What::PushFiles)
+        && !matches!(item.what, What::PushFiles | What::PullFiles)
     {
         let target = super::parts::changes(item).and_then(|id| command(projects, item, id));
         let deletion = matches!(item.what, What::Delete { .. });

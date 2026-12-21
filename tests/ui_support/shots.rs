@@ -3,6 +3,7 @@
 mod batch;
 mod chains;
 mod commands;
+mod file_grants;
 mod files;
 mod ignores;
 mod inputs;
@@ -227,6 +228,7 @@ pub fn all(dir: &Path) {
     chains::all(dir);
     notifications::all(dir);
     suggestions::all(dir);
+    file_grants::all(dir);
     commands::all(dir);
     inputs::all(dir);
     types::all(dir);

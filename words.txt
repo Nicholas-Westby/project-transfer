@@ -794,6 +794,7 @@
 6f1c2a9e-5b7d-4c3a-9e21-0d4f8a7b6c55
 6f63
 71-suggestions
+72-gated-proposal
 733x480
 74dda0
 74ffbe
@@ -2567,6 +2568,7 @@ endorse
 endpoints
 ends
 enforce
+enforced
 engine
 engineer
 english
@@ -3519,6 +3521,7 @@ indices
 indigo
 indirect
 individual
+individually
 indoors
 inet
 inf

@@ -272,3 +272,26 @@ fn a_revision_is_sent_by_the_sheets_accept_button() {
     assert!(!revision.remote);
     assert_eq!(revision.text.label, "Tag release");
 }
+
+#[test]
+fn revising_push_files_can_require_approval_but_cannot_change_the_script() {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| {
+        proposals::new_one(s);
+        s.proposals[0].items[0].what = project_transfer::proposals::What::PushFiles;
+    });
+    let mut h = ui_harness(fake.clone());
+    tab_to(&mut h, "Revise for Push files for garden-planner");
+    press(&mut h, Key::Enter);
+    assert!(h.query_by_label("Command").is_none());
+    tab_to(&mut h, "Require approval for every remote run");
+    press(&mut h, Key::Space);
+    tab_to(&mut h, "Allow Push files");
+    settle(&mut h);
+    press(&mut h, Key::Enter);
+    let d = decided(&fake);
+    let Decision::Revise(revision) = &d.items[0].1 else {
+        panic!("missing revision")
+    };
+    assert!(revision.gated && revision.remote && revision.text.line.is_empty());
+}

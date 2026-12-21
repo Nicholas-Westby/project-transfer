@@ -186,7 +186,7 @@ pub fn pull_files(ui: &mut Ui, from: &str, p: &Project) {
         ui,
         &format!(
             "If you accept, {from} can copy every file in this project's folders from this \
-             computer whenever it or a program on it asks, also the ones the ignore list leaves \
+             computer, including through a program. This includes files the ignore list leaves \
              out, even if it may not pull otherwise. It gets none of the commands and nothing \
              outside these folders, and it can't move them: only you choose where they are."
         ),
@@ -201,7 +201,7 @@ pub fn push_files(ui: &mut Ui, from: &str, p: &Project) {
     widgets::caution(
         ui,
         &format!(
-            "If you accept, {from} or a program on it can replace and delete files here without asking again. This includes scripts run by commands and files shared by other projects. Only allow computers you trust."
+            "If you accept, {from} or a program on it can replace and delete files here. This includes scripts run by commands and files shared by other projects. Only allow computers you trust."
         ),
     );
     widgets::muted(ui, "Folders it could change");

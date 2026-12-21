@@ -113,7 +113,7 @@ pub(super) fn apply(
             | What::Delete { .. },
             None,
         ) => Err("The command this change is to is gone from this computer. Reject it.".into()),
-        (What::PushFiles, None) | (What::Groups(_), _) => Err(CHANGED.into()),
+        (What::PushFiles | What::PullFiles, None) | (What::Groups(_), _) => Err(CHANGED.into()),
         (What::PushFiles, Some(_)) => {
             if p.commands.iter().any(|c| {
                 !c.deleted && remote_commands::builtin(c) == Some(remote_commands::PUSH_FILES)
@@ -132,7 +132,7 @@ pub(super) fn apply(
                 ),
             ))
         }
-        (What::PullFiles, _) => {
+        (What::PullFiles, Some(_)) => {
             let has = |c: &Command| !c.deleted && remote_commands::builtin(c) == Some(PULL_FILES);
             if p.commands.iter().any(has) {
                 return Err(format!(
@@ -197,6 +197,21 @@ pub(super) fn revise(
     let remote = c.remote.as_mut().ok_or(CHANGED)?;
     if revision.remote || remote.computers.iter().any(|id| *id != by.id) {
         remote.gated = revision.gated;
+    }
+    if let Some(kind) = &remote.builtin {
+        // What accepting it as proposed says, and how this one differs.
+        let does = match kind.as_str() {
+            remote_commands::PUSH_FILES => "replace and delete project files",
+            _ => "copy its files from this computer",
+        };
+        let when = match remote.gated {
+            true => "once you approve each transfer",
+            false => "without asking again",
+        };
+        return Ok(format!(
+            "Added `{}` to `{name}`, as you revised it. {} can {does} {when}.",
+            c.label, by.name
+        ));
     }
     if !revision.remote {
         remote.computers.retain(|i| *i != by.id);

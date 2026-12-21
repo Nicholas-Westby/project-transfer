@@ -35,6 +35,14 @@ impl Revision {
         if self.base != s.hash {
             return Err("This changed while you were revising it. Discard the revision and review the proposal again.".into());
         }
+        // The host may require approval, never turn a file grant into a
+        // script, rename it or change its recipient.
+        if matches!(what, What::PushFiles | What::PullFiles) {
+            if !self.remote || self.text != s.after {
+                return Err("Only the approval setting can change for a file transfer.".into());
+            }
+            return Ok(s.after.clone());
+        }
         let mut saved = self.text.tidied();
         if let Some(why) =
             text::label(&saved.label).or_else(|| text::description(&self.text.description))

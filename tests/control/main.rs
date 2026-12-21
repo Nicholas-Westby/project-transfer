@@ -22,6 +22,7 @@ mod access;
 mod chains;
 mod compare;
 mod events;
+mod file_revision;
 mod groups;
 mod names;
 mod notifications;

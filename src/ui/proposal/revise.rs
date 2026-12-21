@@ -32,7 +32,7 @@ pub fn editor(
     s: &Shown,
 ) -> Option<String> {
     let prior = match &item.what {
-        What::New(_) | What::NewChain(_) => None,
+        What::New(_) | What::NewChain(_) | What::PushFiles | What::PullFiles => None,
         What::Change(c) => command(&a.s.projects, item, c.command),
         What::ChangeChain(c) => command(&a.s.projects, item, c.command),
         _ => return None,
@@ -56,8 +56,37 @@ pub fn editor(
             );
         }
     }
-    let draft = seen.revisions.get_mut(&key)?;
+    let file_grant = matches!(item.what, What::PushFiles | What::PullFiles);
+    let Some(draft) = seen.revisions.get_mut(&key) else {
+        if file_grant {
+            widgets::caution(
+                ui,
+                "Transfers will start without asking again. Choose Revise to require approval each time.",
+            );
+        }
+        return None;
+    };
     widgets::muted(ui, "Your revision");
+    if file_grant {
+        tick_mark::checkbox(
+            ui,
+            &mut draft.gated,
+            "Require approval for every remote run",
+        );
+        widgets::small_muted(
+            ui,
+            "Approval covers one transfer through this command, including its preview. General push and pull permissions stay separate.",
+        );
+        widgets::caution(
+            ui,
+            if draft.gated {
+                "Each transfer through this command will need your approval."
+            } else {
+                "Transfers will start without asking again."
+            },
+        );
+        return draft.check(&item.what, s, &a.s.me.input_types).err();
+    }
     let name = a.from_name;
     tick_mark::checkbox(
         ui,
