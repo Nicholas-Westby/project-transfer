@@ -20,6 +20,7 @@ pub type Markers = BTreeMap<String, BTreeMap<usize, String>>;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Evidence {
+    pub(crate) paths: Vec<String>,
     here: Markers,
     there: Markers,
     active: Active,
@@ -29,6 +30,7 @@ impl Evidence {
     pub fn pair(src: &Manifest, dst: &Manifest, local_src: bool) -> Self {
         let (here, there) = if local_src { (src, dst) } else { (dst, src) };
         Self {
+            paths: super::suggest::pair(src, dst),
             here: here.markers.clone(),
             there: plain(&there.markers),
             active: src.conditions.clone().unwrap_or_default(),

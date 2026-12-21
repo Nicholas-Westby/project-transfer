@@ -30,6 +30,7 @@ mod control_routes;
 mod control_transfer;
 mod control_unattended;
 mod details;
+mod explain;
 mod file_manager;
 mod found;
 mod handle;
@@ -163,6 +164,8 @@ struct Core {
     viewer: Arc<Mutex<Option<tokio::task::AbortHandle>>>,
     /// Counts files opened, so a late read of an earlier one is dropped.
     opened: Arc<std::sync::atomic::AtomicU64>,
+    /// Counts the requests for suggested paths, likewise.
+    suggesting: Arc<std::sync::atomic::AtomicU64>,
     /// None for a copy that doesn't update itself.
     updates: Option<Arc<update::Updater>>,
     /// What is asked of the checks for changes.

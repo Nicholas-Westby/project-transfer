@@ -65,6 +65,7 @@ mod pair_prompt;
 mod pair_time;
 mod pairing;
 mod path_cut;
+mod path_suggestions;
 mod patterns;
 mod peer_folder;
 mod peer_picker;

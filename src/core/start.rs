@@ -123,6 +123,7 @@ impl AppCore {
             poll_problems: Arc::new(Mutex::new(HashMap::new())),
             viewer: Default::default(),
             opened: Default::default(),
+            suggesting: Default::default(),
             updates,
             watcher: Default::default(),
             run_files: crate::run_files::Store::open(shared.store.root()),

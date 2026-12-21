@@ -35,6 +35,9 @@ pub enum Action {
     SetTheme(ThemeChoice),
     SetRecovery(crate::recovery::Preferences),
     ShowRecovery,
+    /// Paths in a folder for the text typed so far, under the ID the
+    /// answer comes back with.
+    SuggestPaths(uuid::Uuid, PathBuf, String),
     ExplainPath(Box<crate::ignore_rules::explain::Query>),
     ClearRecovery,
     RecoverFile(u64, Option<PathBuf>),

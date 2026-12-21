@@ -49,6 +49,7 @@ pub struct UiState {
     pub recovery: Option<Arc<crate::recovery::Listing>>,
     pub recovery_note: Option<Result<String, String>>,
     pub recovery_busy: bool,
+    pub suggestions: Option<(uuid::Uuid, Arc<[String]>)>,
     pub(super) checking_path: Option<uuid::Uuid>,
     pub explanation: Option<(
         uuid::Uuid,
@@ -124,6 +125,7 @@ impl UiState {
             recovery_note: None,
             recovery_busy: false,
             checking_path: None,
+            suggestions: None,
             explanation: None,
             command_runs: HashMap::new(),
             remote_commands: HashMap::new(),

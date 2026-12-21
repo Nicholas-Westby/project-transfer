@@ -1,5 +1,5 @@
 //! The editor checks a draft locally, while the preview checks exactly
-//! the folder pair it scanned. Neither walks the tree again.
+//! the folder pair it scanned. Only the editor samples local paths.
 use super::{App, command_fields, dialogs, focus, menu, patterns, said, widgets};
 use crate::core::{Action, UiState};
 use crate::ignore_rules::IgnoreSpec;
@@ -10,6 +10,7 @@ use egui::{CollapsingHeader, TextEdit, Ui};
 #[derive(Default, Clone, Debug, PartialEq)]
 pub struct Panel {
     folder: usize,
+    suggestions: Box<super::path_suggestions::Suggestions>,
     path: String,
     asked: Option<Box<Query>>,
     result: Option<Result<Answer, String>>,
@@ -74,13 +75,19 @@ impl App {
                     "Uses these edits and files on this computer. A transfer preview checks both computers.",
                 );
             }
-            let check = panel.input(ui);
+            let mut check = panel.input(ui);
             if panel
                 .asked
                 .as_ref()
                 .is_some_and(|q| q.rules != rules || q.root != root || q.path != panel.path)
             {
                 panel.asked = None;
+            }
+            if !check
+                && panel.asked.is_none()
+                && let Some(dir) = root.as_deref()
+            {
+                check = panel.suggestions.local(self, ui, s, dir, &mut panel.path);
             }
             if check {
                 let q = Box::new(Query {
@@ -124,6 +131,8 @@ impl Panel {
                     for (i, name) in names.iter().enumerate() {
                         if super::marks::choice(ui, self.folder == i, name).clicked() {
                             self.folder = i;
+                            self.asked = None;
+                            *self.suggestions = Default::default();
                             self.result = None;
                             ui.close();
                         }
@@ -133,7 +142,10 @@ impl Panel {
     }
 
     fn input(&mut self, ui: &mut Ui) -> bool {
-        widgets::small_muted(ui, "Enter a relative path. End a folder name with /.");
+        widgets::small_muted(
+            ui,
+            "Start inside the selected folder, for example src/main.rs. No leading / is needed. End folders with /. Type a file name to find its path.",
+        );
         let (r, pressed) = ui
             .horizontal_wrapped(|ui| {
                 let width = (ui.available_width() - 115.).max(140.);
@@ -196,6 +208,9 @@ impl Panel {
                     format!("Using this preview's scan of both copies, here and on {peer}."),
                 );
                 let mut check = self.input(ui);
+                if !check && self.result.is_none() {
+                    check = self.suggestions.preview(ui, f, &mut self.path);
+                }
                 if !f.ignored.dirs.is_empty() {
                     ui.add_space(8.);
                     focus::collapsing(

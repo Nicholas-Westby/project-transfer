@@ -156,6 +156,11 @@ const SCREENS: &[Screen] = &[
         open: &[],
     },
     Screen {
+        name: "Explain a path",
+        set: preview,
+        open: &["Explain a path…"],
+    },
+    Screen {
         name: "Ignore files",
         set: preview,
         open: &["Ignore files…"],

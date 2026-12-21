@@ -83,8 +83,14 @@ Removing a parent folder still removes its ignored contents.
 ### Find out why a path was skipped
 
 Open **Explain a path** in **Project ignores**, **Settings → Ignore list**
-or a transfer preview. Choose the project folder, then paste a relative
-path such as `src/App/bin/tool.dll`. Use a trailing slash for folders.
+or a transfer preview. Choose the project folder to see up to ten suggested
+paths. Type a file name or part of a path to find the paths that have it,
+then choose one to check it. An editor searches the folder as you type, up
+to a limit in a very large one: type a folder and `/` to search inside it.
+A transfer preview suggests from a limited sample of what the two computers
+scanned. You can always enter a relative path such as
+`src/App/bin/tool.dll`. Omit the project folder and leading slash. End
+folder names with `/`.
 The result identifies the rule, its scope and the first folder skipped.
 For a conditional rule it also shows a file that activated it.
 

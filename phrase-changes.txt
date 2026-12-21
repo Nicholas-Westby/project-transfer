@@ -1,1 +1,2 @@
-+RevealFolder
++dOCS
++SuggestPaths

@@ -4,6 +4,7 @@ mod conditions;
 pub mod explain;
 #[cfg(test)]
 mod explain_tests;
+pub(crate) mod suggest;
 use crate::model::{InstanceSettings, ProjectId};
 use anyhow::Context;
 pub(crate) use conditions::Active;

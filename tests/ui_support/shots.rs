@@ -14,6 +14,7 @@ mod proposals;
 mod pull;
 mod remote;
 mod small;
+mod suggestions;
 mod themes;
 mod types;
 mod update;
@@ -225,6 +226,7 @@ pub fn all(dir: &Path) {
     });
     chains::all(dir);
     notifications::all(dir);
+    suggestions::all(dir);
     commands::all(dir);
     inputs::all(dir);
     types::all(dir);

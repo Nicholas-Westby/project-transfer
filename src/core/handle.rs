@@ -17,21 +17,12 @@ impl Core {
             Action::SetProjectsFolder(p) => self.set_projects_folder(p).await,
             Action::SetTheme(t) => self.set_theme(t).await,
             Action::SetRecovery(prefs) => self.set_recovery(prefs).await,
+            Action::SuggestPaths(id, root, typed) => {
+                self.suggest_paths(id, root, typed);
+                Ok(())
+            }
             Action::ExplainPath(query) => {
-                let ui = self.ui.clone();
-                ui.lock().checking_path = Some(query.id);
-                tokio::task::spawn_blocking(move || {
-                    let answer = query
-                        .rules
-                        .local(&query.path, query.root.as_deref())
-                        .map_err(|e| format!("{e:#}"));
-                    ui.update(|s| {
-                        if s.checking_path == Some(query.id) {
-                            s.explanation = Some((query.id, answer));
-                            s.checking_path = None;
-                        }
-                    });
-                });
+                self.explain_path(*query);
                 Ok(())
             }
             Action::ShowRecovery => self.recovery_action(None, false),
