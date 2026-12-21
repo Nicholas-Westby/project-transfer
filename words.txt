@@ -2091,6 +2091,7 @@ d2
 d3
 d55c
 d6dce8
+d800
 d9ccff
 da
 dacl
@@ -2247,6 +2248,7 @@ design
 designer
 desired
 desk
+desk-2
 desktop
 desktop's
 desktops
@@ -2449,6 +2451,7 @@ drive
 drive's
 driven
 driver
+driver's
 drives
 drop
 dropbox
@@ -2981,6 +2984,7 @@ flowing
 flush
 flushes
 flushing
+fly
 fmt
 fn
 fname
@@ -3262,6 +3266,7 @@ gzip
 h
 h1
 h2
+habit
 had
 hadn't
 hair
@@ -3449,6 +3454,7 @@ hunter2
 hurries
 hurry
 hush
+hyper
 hyperlink
 hyphen
 hyphenated
@@ -4016,6 +4022,7 @@ loud
 loudest
 low
 lower
+lower-case
 lowercase
 lowercased
 lowercases
@@ -4322,6 +4329,7 @@ narrowest
 narrowing
 narrows
 narwhal
+nas
 nasm
 nat
 native
@@ -4610,6 +4618,7 @@ our
 ours
 out
 outbound
+outbox
 outcome
 outer
 outermost
@@ -4762,6 +4771,7 @@ patent
 path
 path's
 paths
+patience
 pattern
 pattern's
 patterns
@@ -5882,6 +5892,7 @@ shaped
 shapes
 shaping
 share
+share's
 shareable
 shared
 shared-commands
@@ -6711,6 +6722,7 @@ trusts
 try
 trying
 ttf
+tthree
 ttl
 tty
 tuesday
@@ -6958,6 +6970,7 @@ usr
 usual
 usually
 utc
+utf-16
 utf-8
 utf16
 utf8

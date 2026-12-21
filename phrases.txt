@@ -198,6 +198,7 @@ ConvertSecurityDescriptorToStringSecurityDescriptorW
 ConvertSidToStringSidW
 ConvertStringSecurityDescriptorToSecurityDescriptorW
 CoolThings
+CopyImage
 CopySharedCommand
 CopyText
 CoreServices
@@ -457,6 +458,7 @@ MiB
 MlDsa65
 MlDsaKey
 MlDsaPublic
+ModifiersChanged
 ModifierSymbol
 MorePairTime
 MouseWheel
@@ -540,6 +542,7 @@ OpenProcess
 OpenProcessToken
 OpenSettings
 OpenStandardInput
+OpenUrl
 OrderCommands
 OsStr
 OsStrExt
@@ -855,6 +858,7 @@ TextEdit
 TextFormat
 TextInput
 TextRun
+TextSelectionSettled
 TextSize
 TextStyle
 TextureDescriptor

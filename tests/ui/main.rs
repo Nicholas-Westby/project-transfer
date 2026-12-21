@@ -29,6 +29,7 @@ mod description;
 mod details;
 mod dock;
 mod doodles;
+mod drive;
 mod expand;
 mod explain;
 mod file_inputs;

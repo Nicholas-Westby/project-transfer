@@ -151,6 +151,72 @@ frame time with Dark in a separate release run using
 `cargo test --release --test ui frame_time -- --ignored --nocapture`. A
 theme whose frames take more than half as long again as Dark's fails it.
 
+To test by hand without a window, work copies of the app through a folder.
+`UI_DRIVE_DIR=<folder> cargo test --test ui drive::serve -- --exact --nocapture`
+answers each command file put into `<folder>/in` with a file of the same name
+in `<folder>/out`, until one says `quit` (`tests/ui_support/drive`). The
+copies are the real app, each over a core of its own on `127.0.0.1`, with the
+window laid out and drawn by the UI tests' harness. Nothing shows on the
+desktop, takes the pointer, the keyboard or the clipboard, opens a dialog of
+the system's or plays a sound, so this is how to test while someone uses the
+computer. Each copy keeps its data home, its user's home and its Projects
+folder under `<folder>/copies/<name>`, and its control API answers as usual
+(`home/control-api.json`). Write a command file as UTF-8 under a new name
+each time, as `<name>.tmp`, and rename it to `<name>.txt`. It holds one
+command a line, and a line that fails ends its file:
+
+```
+start a                    start the copy named a, new or as it was left
+stop a                     stop it
+wait 2                     every copy goes on for 2 seconds
+quit                       stop the driver
+a tree                     what a's window holds: roles, names, states, places
+a tree note                only what has "note" in its name or role
+a value Note text          a field's whole value
+a click Save note          click the control so named
+a click #2 Restore         the second of them
+a click at 300 420         a point, in points from the top left
+a double …   a right …     likewise, and "a hover …" moves the pointer there
+a press Accept             press it as a screen reader does, with no pointer
+a focus Note name          move the keyboard to it as a screen reader does
+a focused                  what the keyboard is on
+a type one\ntwo            type text into the field the keyboard is on
+a paste text               paste text, as it is
+a key Cmd+A                a key, with Ctrl, Shift, Alt or Cmd held
+a scroll 0 200             turn the wheel: the view goes 200 points down
+a drag 300 200 300 320     press at one point and let go at another
+a pick /work/seeds         what the next folder or file picker answers
+a size 900 600             the window's size in points ("a scale 2" for 2x)
+a shot name                save <folder>/shots/name.png
+a step 4                   four frames and no more
+a until Saved. within 20   wait until something so named shows
+a gone Working             wait until nothing is so named
+```
+
+A name is a control's accessible name, whole, or failing that a part of it,
+and a control comes before a text that reads the same. So `#2` counts what
+a click could take: where a control has the name, the texts that `tree`
+lists by it don't count, and a click by a name that several have answers
+with each one's number. In quotes a name is that very name: `"Pair"` is not
+`Pair a computer`. A click by name fails where it
+would not reach the control, behind a sheet for one, and `type` and `paste`
+fail where no field has the keyboard. Text takes `\n`, `\r`, `\t`, `\\` and
+`\u{200b}`. `Cmd` is Ctrl off a Mac. `pick` takes `a | b` for several files,
+each path as it is with no escapes, and `nothing` to cancel. `until` and
+`gone` wait 10 seconds unless `within` says. A line of `tree` stops a name or
+a value at 120 characters and says how long it is; `value` gives a field's
+whole. An answer tells what the app copied or opened (`copied:`, `opened:`)
+and what each picker was asked. A copy starts no file manager: where the app
+would, as for a folder's menu or **Open log folder**, the answer has
+`opened:` and the command it would have run. A copy that is stopped and
+started again keeps its data and its port. A
+copy's clock adds 0.05 seconds a frame and stands still between commands,
+and each answer ends with it: a click at a point takes three frames, a click
+by name seven, and `step` counts them out to time something, such as the
+second a proposal's Accept waits. What only a
+real window has still needs one: the system's own keys, clipboard and emoji
+panel, the title bar, and what a file manager shows.
+
 `words.txt` lists every word in the files git tracks, one per line, and
 `word-changes.txt` lists the words a commit added (`+word`) or removed
 (`-word`). A word that mixes cases, such as `ActivityKind` or `macOS` (not

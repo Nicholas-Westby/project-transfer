@@ -1,1 +1,4 @@
-+RollBack
++CopyImage
++ModifiersChanged
++OpenUrl
++TextSelectionSettled
