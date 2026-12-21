@@ -1,13 +1,22 @@
-//! What Windows PowerShell would hand a program in pieces, and what a
-//! batch file would read as an instruction of its own: a computer that
-//! runs Windows takes no such value from another one, whatever its script
-//! does with it.
+//! What Windows PowerShell would hand a program in pieces, what a batch
+//! file would read as an instruction of its own, and what a program that
+//! reads text in the computer's code page would get as either: a
+//! computer that runs Windows takes no such value from another one,
+//! whatever its script does with it.
 #![cfg(windows)]
 
 use crate::core_support::wait;
 use crate::remote_support::*;
+use project_transfer::code_page::{ascii_for, named};
 use project_transfer::command_text::CommandText;
 use project_transfer::core::RunStatus;
+use project_transfer::input_types::{InputType, TypedInput};
+
+/// A character that this computer's code page hands a program as `to`.
+/// None where it has every character, or nothing like that one.
+fn like(to: char) -> Option<char> {
+    ('\u{80}'..='\u{FFFF}').find(|c| ascii_for(*c) == Some(to))
+}
 
 #[test]
 fn a_windows_host_takes_no_value_that_powershell_would_split() {
@@ -85,4 +94,67 @@ fn a_windows_host_takes_no_value_that_a_batch_file_would_read_as_its_own() {
     });
     let run = pair.finished(say);
     assert_eq!(printed(&run), [(false, "said Fix (a), b; c=d!")]);
+}
+
+/// The host asks its own code page what each character becomes, so the
+/// look-alikes here are whichever it has: on a computer that has none
+/// for a quote, there is nothing to turn away.
+#[test]
+fn a_windows_host_takes_no_value_that_its_code_page_would_split() {
+    let Some(quote) = like('"') else {
+        return;
+    };
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired(dh.path(), ds.path());
+    let garden = project(&pair.host, dh.path(), "garden");
+    let say = pair.offered_with(garden, CommandText::new("Say", "\"said $INPUT_MESSAGE\""));
+    let path = TypedInput {
+        var: "INPUT_ARCHIVE".into(),
+        kind: InputType::builtin("path"),
+    };
+    let list = CommandText::new("List", "\"listed $INPUT_ARCHIVE\"").typed(vec![path]);
+    let list = pair.offered_with(garden, list);
+    let refused = |command, var: &str, value: String, why: String| {
+        pair.run(garden, command, &[(var, &value)]);
+        wait(&pair.sandbox, "the host's refusal", |s| {
+            s.remote_runs
+                .get(&(pair.host_id, command))
+                .is_some_and(|r| matches!(&r.status, RunStatus::Failed(t) if t.contains(&why)))
+        });
+        let run = pair.finished(command);
+        assert!(run.lines.is_empty(), "{value:?} ran: {run:?}");
+    };
+
+    let hold = format!("`Say` did not run: Message can't hold {}: ", named(quote));
+    refused(
+        say,
+        "INPUT_MESSAGE",
+        format!("a{quote} --amend {quote}b"),
+        hold,
+    );
+    if let Some(slash) = like('\\') {
+        let end = format!(
+            "`Say` did not run: Message can't end with {}: ",
+            named(slash)
+        );
+        refused(say, "INPUT_MESSAGE", format!("my notes{slash}"), end);
+    }
+    // A path that only such a program reads as one out of the folder.
+    if let (Some(dot), Some(slash)) = (like('.'), like('/')) {
+        let out = "`List` did not run: Archive, as some programs on the computer that runs \
+                   this command get it, must be a path in the project folder";
+        let value = format!("{dot}{dot}{slash}{dot}{dot}{slash}keys.tar");
+        refused(list, "INPUT_ARCHIVE", value, out.to_string());
+    }
+    assert!(pair.host.state().command_runs.is_empty());
+    assert!(!said(&pair.host, "amend"));
+
+    // A letter with an accent is no look-alike of anything a program
+    // reads as its own, whatever the code page makes of it.
+    pair.run(garden, say, &[("INPUT_MESSAGE", "Fix the caf\u{E9} page")]);
+    wait(&pair.sandbox, "the run that fits to end", |s| {
+        s.remote_runs
+            .get(&(pair.host_id, say))
+            .is_some_and(|r| r.status == RunStatus::Exited(Some(0)))
+    });
 }

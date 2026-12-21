@@ -1,7 +1,8 @@
 //! What stops a command with typed inputs whatever values it is given,
 //! and with it the one question a computer asks before it runs anything.
 
-use super::{TypedInput, problem};
+use super::{TypedInput, problem, reading};
+use crate::code_page::Fit;
 use crate::command_inputs::{self, Input};
 use std::path::Path;
 
@@ -86,9 +87,16 @@ fn batch(read: char) -> String {
 
 /// Why a value another computer gave can't go to a command on this one,
 /// whatever its type takes, in a sentence that names the input and never
-/// its value. None on a system other than Windows.
-pub fn from_afar(types: &[TypedInput], line: &str, given: &[(String, String)]) -> Option<String> {
-    unsent(cfg!(windows), types, line, given)
+/// its value. None on a system other than Windows. `folder` is where the
+/// command runs.
+pub fn from_afar(
+    types: &[TypedInput],
+    line: &str,
+    given: &[(String, String)],
+    folder: Option<&Path>,
+) -> Option<String> {
+    let host = cfg!(windows).then_some(crate::code_page::ascii_for as Fit);
+    unsent(host, types, line, given, folder)
 }
 
 /// Windows PowerShell 5.1, which runs commands on Windows, hands a value
@@ -107,29 +115,37 @@ pub fn from_afar(types: &[TypedInput], line: &str, given: &[(String, String)]) -
 /// nobody offered. No script can keep that from happening either, and
 /// nothing tells which of the programs a script names is such a file, so
 /// these go the same way.
-fn unsent(
-    windows: bool,
+///
+/// `host` says what a character becomes for a program that reads text in
+/// the code page of a computer with Windows, and is None for any other:
+/// what gets past these rules is read once more as such a program gets
+/// it (`reading`).
+pub(super) fn unsent(
+    host: Option<Fit>,
     types: &[TypedInput],
     line: &str,
     given: &[(String, String)],
+    folder: Option<&Path>,
 ) -> Option<String> {
-    if !windows {
-        return None;
-    }
+    let fit = host?;
     command_inputs::inputs(line).into_iter().find_map(|input| {
         let (_, value) = given.iter().find(|(var, _)| *var == input.var)?;
+        let kind = super::type_of(types, &input.var);
         // A file's value is a path this computer makes.
-        if super::type_of(types, &input.var).files().is_some() {
+        if kind.files().is_some() {
             return None;
         }
         let why = if value.contains('"') {
-            QUOTE.to_string()
+            Some(QUOTE.to_string())
         } else if value.ends_with('\\') {
-            BACKSLASH.to_string()
+            Some(BACKSLASH.to_string())
         } else {
-            batch(value.chars().find(|c| BATCH.contains(c))?)
+            value.chars().find(|c| BATCH.contains(c)).map(batch)
         };
-        Some(format!("{} {why}", input.label))
+        match why {
+            Some(why) => Some(format!("{} {why}", input.label)),
+            None => reading::refusal(fit, &input.label, &kind, value, folder),
+        }
     })
 }
 

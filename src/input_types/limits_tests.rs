@@ -17,6 +17,10 @@ fn numbers(count: usize) -> (String, Vec<TypedInput>) {
     (format!("sum {}", line.join(" ")), types)
 }
 
+/// A computer with Windows whose code page turns no character into
+/// another: `reading_tests.rs` has one that does.
+const WINDOWS: Option<crate::code_page::Fit> = Some(|_| None);
+
 fn all(line: &str, value: &str) -> Vec<(String, String)> {
     let asked = inputs(line).into_iter();
     asked.map(|i| (i.var, value.to_string())).collect()
@@ -96,7 +100,8 @@ fn a_value_from_another_computer_that_powershell_would_split_is_refused_on_windo
             ("INPUT_OTHER".to_string(), "\"".to_string()),
         ]
     };
-    let on_windows = |message: &str, data: &str| unsent(true, &types, line, &given(message, data));
+    let on_windows =
+        |message: &str, data: &str| unsent(WINDOWS, &types, line, &given(message, data), None);
     assert_eq!(on_windows("Fix the login page", "[1, 2]"), None);
     assert_eq!(on_windows("C:\\notes\\today", "1"), None);
     let split = on_windows("x\\\" --amend \\\"y", "1").unwrap();
@@ -120,7 +125,10 @@ fn a_value_from_another_computer_that_powershell_would_split_is_refused_on_windo
          Leave the last backslash out."
     );
     // Every other system hands a value over whole.
-    assert_eq!(unsent(false, &types, line, &given("x\" \"y\\", "1")), None);
+    assert_eq!(
+        unsent(None, &types, line, &given("x\" \"y\\", "1"), None),
+        None
+    );
 }
 
 /// A batch file's line is read by `cmd.exe`, which takes these for its own
@@ -138,7 +146,8 @@ fn a_value_from_another_computer_that_a_batch_file_would_read_as_its_own_is_refu
             ("INPUT_NOTES".to_string(), "C:\\R&D\\100%\\".to_string()),
         ]
     };
-    let on_windows = |task: &str, page: &str| unsent(true, &types, line, &given(task, page));
+    let on_windows =
+        |task: &str, page: &str| unsent(WINDOWS, &types, line, &given(task, page), None);
     assert_eq!(on_windows("build", "https://example.com/?page=2"), None);
     assert_eq!(on_windows("a^b (c), d; e=f!", "https://example.com/"), None);
     assert_eq!(
@@ -167,5 +176,5 @@ fn a_value_from_another_computer_that_a_batch_file_would_read_as_its_own_is_refu
     // What PowerShell would split is said first, as that rule came first.
     let both = on_windows("a&b\"", "https://example.com/").unwrap();
     assert!(both.starts_with("Task can't hold a double quote"), "{both}");
-    assert_eq!(unsent(false, &types, line, &given("R&D", "x|y")), None);
+    assert_eq!(unsent(None, &types, line, &given("R&D", "x|y"), None), None);
 }

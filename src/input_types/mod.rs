@@ -16,6 +16,7 @@ mod flaws;
 mod limits;
 mod path;
 mod pattern;
+mod reading;
 mod stored;
 mod words;
 

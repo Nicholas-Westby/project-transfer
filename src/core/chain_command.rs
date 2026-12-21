@@ -90,7 +90,7 @@ impl Steps<'_> {
         // What another computer chose is held to what this system hands
         // a program whole, as for a command it runs by itself.
         let afar = match &self.run.asker {
-            Some(_) => input_types::from_afar(&c.input_types, &c.line, &args.values),
+            Some(_) => input_types::from_afar(&c.input_types, &c.line, &args.values, Some(&cwd)),
             None => None,
         };
         let unfit = || input_types::refusal(&c.input_types, &c.line, &env, Some(&cwd));

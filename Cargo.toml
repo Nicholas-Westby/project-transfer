@@ -48,7 +48,7 @@ opt-level = 3
 
 [package]
 name = "project-transfer"
-version = "1.0.42"
+version = "1.0.43"
 edition = "2024"
 description = "Mirror project folders between computers on a LAN"
 # Where installed copies look for updates (src/update).
@@ -177,6 +177,7 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Media_Audio",
     "Win32_NetworkManagement_IpHelper",
     "Win32_Networking_WinSock",

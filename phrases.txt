@@ -324,6 +324,7 @@ GardenPlanner-web
 GeneralCategory
 GeneralCategoryGroup
 Get-ChildItem
+GetACP
 GetCurrentProcess
 GetDiskFreeSpaceExW
 GetExitCodeProcess
@@ -397,6 +398,7 @@ Ipv6Addr
 isMiniaturized
 isPlaying
 isRunning
+IsValidCodePage
 itemAtIndex
 ItemBody
 ItemProblem
@@ -943,6 +945,7 @@ WebPEncoder
 WgpuTestRenderer
 WhatBody
 WhyStopped
+WideCharToMultiByte
 WidgetInfo
 WidgetRect
 WidgetText

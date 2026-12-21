@@ -36,6 +36,19 @@ the programs a script names is such a file, so it refuses them for every
 command. A web address with two parameters is among what this turns away:
 have the command take a **File** for it as well.
 
+Some programs there read their arguments in the computer's code page and
+not as Unicode: many written in C, and whatever starts through Java's
+launcher. Where the code page lacks a character, Windows hands such a
+program one that looks like it: a full-width quote `＂` arrives as a double
+quote, a full-width `．` as a dot. So a value from another computer is read
+a second time, as such a program gets it on the computer that runs the
+command. Read that way too, it can't hold a double quote, end with a
+backslash or come apart at a blank, and it has to fit its type: a path of
+full-width dots and slashes that such a program would follow out of the
+project folder is refused. The refusal names the characters. A letter that
+only loses its accent that way is refused nothing, and neither is a
+character the code page has nothing like, which such a program gets as `?`.
+
 What you type on that computer yourself is refused nothing, and a `.cmd` or
 `.bat` file reads it the same way. Give an input that goes to one a type
 that takes none of these characters, such as **Simple name**, **Whole

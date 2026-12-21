@@ -5,6 +5,7 @@ pub mod backup;
 mod cant_open;
 pub mod chain;
 pub mod cli;
+pub mod code_page;
 pub mod command_inputs;
 pub mod command_text;
 pub mod commands;

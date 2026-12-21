@@ -10,6 +10,7 @@
 005f59
 00634f
 00a0
+00a5
 00ad
 00data
 00fa
@@ -22,6 +23,7 @@
 020d0b
 02x
 03-empty
+030e
 034f
 04-preview
 043e
@@ -486,6 +488,7 @@
 16u8
 16x16
 17-confirm-send-everything
+17a
 17a-editor-typed-inputs
 17b-editor-type-menu
 17b4
@@ -563,6 +566,7 @@
 1x
 2-beta
 20-computers-address-error
+200a
 200b
 200c
 200d
@@ -581,6 +585,8 @@
 2054b4
 205f
 206f
+20a9
+20ac
 20d0
 20dd
 20ff
@@ -617,6 +623,7 @@
 24l-update-no-room
 255-byte
 256-bit
+25cb
 25x
 26a
 27e8
@@ -627,6 +634,7 @@
 29ea6fb6a
 29f
 29f9
+2ba
 2de2ff
 2e4666
 2e9d7c1b8a64
@@ -640,6 +648,7 @@
 30-select
 30b-select-two
 30c-select-two-light
+30e
 31-comparing
 31m
 31mb
@@ -719,6 +728,7 @@
 4c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b
 4c3a
 4d5f78
+4e2d
 4x
 4xx
 50-delete-command
@@ -819,6 +829,7 @@
 7d8b6c1e-2f4a-4b5c-9d6e-0f1a2b3c4d5e
 7d8b6c1e-2f4a-4b5c-9d6e-0f1a2b3c4d5f
 7d8b6c1e-2f4a-4b5c-9d6e-0f1a2b3c4d60
+7f
 7f4a
 7u8
 82e9ff
@@ -917,6 +928,7 @@ account's
 acd6ff
 acknowledge
 acl
+acp
 acquire
 across
 act
@@ -1005,6 +1017,7 @@ align2
 aligned
 alignment
 alike
+alikes
 alive
 all
 all-targets
@@ -1690,6 +1703,7 @@ checking
 checklist
 checkout
 checkout's
+checkpoint-action
 checks
 cheetah
 chevron
@@ -1985,6 +1999,7 @@ convenience
 conventional
 conversion
 convert
+converted
 convex
 cool
 copes
@@ -2417,6 +2432,7 @@ dotnet
 dots
 dotted
 double
+double-byte
 double-click
 double-clicked
 double-clicking
@@ -2541,6 +2557,7 @@ editors
 edits
 eds
 ee
+ef
 eff4df
 effect
 effective
@@ -2754,6 +2771,7 @@ f1
 f1f5fc
 f2048
 f2faff
+f3
 f32
 f3f3ff
 f3f6e7
@@ -2851,10 +2869,17 @@ few
 fewer
 fewest
 ff
+ff02
 ff04
+ff06
+ff0d
+ff0e
+ff0f
+ff1a
 ff1b
 ff21
 ff24
+ff3c
 ff45
 ff4c
 ff4f
@@ -3100,6 +3125,7 @@ ftp
 full
 full-screen
 full-strength
+full-width
 fuller
 fullest
 fullscreen
@@ -3185,6 +3211,7 @@ glide
 glint
 glob
 global
+globalization
 glow
 glow's
 glowing
@@ -3691,6 +3718,7 @@ jaguar
 jane
 jane's
 japanese
+java's
 javascript
 jdoe
 jet
@@ -3837,6 +3865,7 @@ leap
 learn
 learned
 learns
+lease
 least
 leather
 leave
@@ -4005,6 +4034,7 @@ longfilename-original
 look
 look's
 look-alike
+look-alikes
 look-around
 lookalike
 looked
@@ -4275,6 +4305,7 @@ more2
 morning
 moss
 most
+mostly
 motif
 mount
 mounted
@@ -4319,6 +4350,7 @@ n
 n0
 n59
 nagle
+nails
 name
 name's
 name-00000000000000a2
@@ -5267,6 +5299,7 @@ reader
 reader's
 readers
 reading
+readings
 readme
 readme's
 readme-shot
@@ -6512,6 +6545,7 @@ texts
 texture
 textured
 textures
+tf
 th
 than
 thanks
@@ -7374,6 +7408,7 @@ zzz
 ü
 über
 ünïcode
+ł
 а
 е
 о
