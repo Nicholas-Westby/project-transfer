@@ -1,7 +1,9 @@
 //! The computer that runs a command keeps the files that came with the
 //! run in a folder of the run's own, which goes once the command ends.
 
+use super::names::read_by_programs;
 use super::{FOLDER, FileInput, KEEP_FREE, MAX_WAITING, Named, Problem, rules, space};
+use crate::code_page::ascii_for;
 use crate::input_types::Files;
 use crate::model::Os;
 use crate::protocol::SentFile;
@@ -65,6 +67,13 @@ impl Store {
             .collect();
         let given = |var: &str| sent.iter().filter(|f| f.var == var).count();
         let mut found = rules(inputs, &named, given, Os::current());
+        found.extend(read_by_programs(
+            inputs,
+            &named,
+            Os::current(),
+            ascii_for,
+            me,
+        ));
         let whole = |text: String| vec![Problem::whole(text)];
         // A command gets the path as text.
         let Some(root) = self.root.to_str() else {

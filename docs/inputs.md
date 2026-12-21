@@ -69,7 +69,10 @@ or dot. Quote paths in scripts.
 **File** gives the script a path to a temporary copy. **Files** gives it a
 folder of copies. For example, `cp -R "$INPUT_SHOTS"/. docs/shots/` keeps
 the chosen files after the command exits. The app removes the temporary
-folder at the end of the run.
+folder at the end of the run. On Windows a file's name is read that second
+way too: one that a program reading in the code page would get as a path
+out of the temporary folder, such as a name of full-width dots and
+backslashes, is refused.
 
 See [Control API help](../src/control/help.md) for remote input examples
 and file limits.

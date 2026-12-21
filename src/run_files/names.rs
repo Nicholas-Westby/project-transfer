@@ -2,6 +2,8 @@
 //! the command. The sender chose it, so it is held to the rules of the
 //! system that keeps the copy, and to a few that keep a command safe.
 
+use super::{FileInput, Named, Problem};
+use crate::code_page::{Fit, Reading, parts, powershell_space};
 use crate::model::Os;
 use crate::naming::{self, NameProblem};
 
@@ -55,3 +57,52 @@ pub fn name_problem(name: &str, os: Os) -> Option<String> {
         NameProblem::CaseCollision(_) => return None,
     })
 }
+
+/// Why `name`, which can name a file's copy as it is, can't for a
+/// program that reads text in the code page of the computer that keeps
+/// the copy (`crate::code_page`), as words that follow the file in a
+/// sentence. Such a program gets the copy's path with each look-alike
+/// as the plain character, so a name of full-width dots and backslashes
+/// is to it a path out of the folder the copy is in. `there` names that
+/// computer.
+pub fn reading_problem(name: &str, os: Os, fit: Fit, there: &str) -> Option<String> {
+    let reading = Reading::by(name, fit)?;
+    // The copy's path is one argument only while PowerShell puts quotes
+    // around it, which it does for white space it knows.
+    let apart = reading
+        .fits
+        .iter()
+        .any(|(from, to)| parts(*to) && !powershell_space(*from));
+    let why = match apart {
+        true => "has a name that would reach them in pieces".to_string(),
+        false => name_problem(&reading.text, os)?,
+    };
+    Some(format!(
+        "{why}, as some programs on {there} get it: Windows hands them {}",
+        reading.said()
+    ))
+}
+
+/// The files whose names hold up as they are and not as such a program
+/// gets them. Only the computer that keeps the copies can tell, by its
+/// own code page, so this is its check alone.
+pub(super) fn read_by_programs(
+    inputs: &[FileInput],
+    files: &[Named],
+    os: Os,
+    fit: Fit,
+    there: &str,
+) -> Vec<Problem> {
+    let fine =
+        |f: &&Named| inputs.iter().any(|i| i.var == f.var) && name_problem(f.name, os).is_none();
+    let read = |f: &Named| {
+        let why = reading_problem(f.name, os, fit, there)?;
+        let text = format!("{} {why}. Rename the file, then try again.", f.shown);
+        Some(Problem::of(f.var, text))
+    };
+    files.iter().filter(fine).filter_map(read).collect()
+}
+
+#[cfg(test)]
+#[path = "names_tests.rs"]
+mod tests;

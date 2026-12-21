@@ -158,3 +158,38 @@ fn a_windows_host_takes_no_value_that_its_code_page_would_split() {
             .is_some_and(|r| r.status == RunStatus::Exited(Some(0)))
     });
 }
+
+/// The copy would have one odd name in the run's folder. A program that
+/// reads its path in the code page would open a path that climbs out.
+#[test]
+fn a_windows_host_takes_no_file_whose_name_its_code_page_makes_a_path_of() {
+    let (Some(dot), Some(slash)) = (like('.'), like('\\')) else {
+        return;
+    };
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired(dh.path(), ds.path());
+    let garden = project(&pair.host, dh.path(), "garden");
+    let notes = TypedInput {
+        var: "INPUT_NOTES".into(),
+        kind: InputType::builtin("file"),
+    };
+    let show = CommandText::new("Show", "Get-Content -LiteralPath $INPUT_NOTES");
+    let show = pair.offered_with(garden, show.typed(vec![notes]));
+    let name = format!("a{slash}{dot}{dot}{slash}{dot}{dot}{slash}keys.txt");
+    let file = ds.path().join(&name);
+    std::fs::write(&file, "notes\n").unwrap();
+
+    let files = vec![("INPUT_NOTES".to_string(), vec![file])];
+    pair.run_with_files(garden, show, &[("INPUT_NOTES", "")], files);
+    let why = format!(
+        "`Show` did not run. INPUT_NOTES: `{name}` has a slash in its name, as some programs on"
+    );
+    wait(&pair.sandbox, "the host's refusal", |s| {
+        let run = s.remote_runs.get(&(pair.host_id, show));
+        run.is_some_and(|r| matches!(&r.status, RunStatus::Failed(t) if t.contains(&why)))
+            || s.activity.iter().any(|l| l.text.contains(&why))
+    });
+    // Nothing was kept for it, and nothing ran.
+    assert!(!dh.path().join("home").join("run-files").exists());
+    assert!(pair.host.state().command_runs.is_empty());
+}

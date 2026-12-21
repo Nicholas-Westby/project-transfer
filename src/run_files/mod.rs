@@ -12,7 +12,7 @@ mod store;
 
 pub use fill::{Copied, Unkept};
 pub use gather::{Local, gather, unchanged};
-pub use names::name_problem;
+pub use names::{name_problem, reading_problem};
 pub use store::{RunFolder, Store};
 
 use crate::command_inputs;
