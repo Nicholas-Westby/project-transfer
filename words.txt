@@ -1316,6 +1316,7 @@ baselines
 bash
 basic
 basil
+bat
 batch
 batch's
 batches

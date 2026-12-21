@@ -28,6 +28,26 @@ joined to the argument after it, however the script quotes it. So a JSON
 value with text in it can't come from another computer there: have the
 command take a **File** for it.
 
+Nor can such a value hold `&`, `|`, `<`, `>` or `%` there. Windows runs a
+`.cmd` or `.bat` file through `cmd.exe`, which reads those in a value as
+instructions of its own, whatever the script does: another command to run,
+a file to write over, a variable to fill in. Nothing tells the app which of
+the programs a script names is such a file, so it refuses them for every
+command. A web address with two parameters is among what this turns away:
+have the command take a **File** for it as well.
+
+What you type on that computer yourself is refused nothing, and a `.cmd` or
+`.bat` file reads it the same way. Give an input that goes to one a type
+that takes none of these characters, such as **Simple name**, **Whole
+number** or **Date**.
+
+Three more things hold for every value there, wherever it comes from. An
+empty one is no argument at all, so the arguments after it move up. A `.cmd`
+or `.bat` file can get a value without the `^` in it. And of a value with
+several lines such a file gets the first line only, and none of the
+arguments after the value: give an input that goes to one the type **One
+line of text**.
+
 **Path in the project folder** is relative to the command's working folder.
 A new path is fine. The app rejects paths that escape through a symlink,
 start with a dash, contain `..` components or have names ending in a space

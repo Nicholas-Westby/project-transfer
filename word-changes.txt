@@ -1,6 +1,1 @@
-+afar
-+amend
-+lovelace
-+minding
-+spared
-+unsent
++bat

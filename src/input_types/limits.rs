@@ -70,6 +70,20 @@ const BACKSLASH: &str = "can't end with a backslash: the computer that runs this
     Windows, where PowerShell can hand a program such a value joined to the argument after it. \
     Leave the last backslash out.";
 
+/// What `cmd.exe` reads as its own in the command line of a `.cmd` or
+/// `.bat` file: another command to run, a file to read or to write over,
+/// and a variable of this computer's, which it fills in inside quotes too.
+const BATCH: [char; 5] = ['&', '|', '<', '>', '%'];
+
+fn batch(read: char) -> String {
+    format!(
+        "can't hold `{read}`: the computer that runs this command has Windows, where a `.cmd` \
+         or `.bat` file that the command hands the value to would read it as an instruction, \
+         not as text. Leave it out. For text that needs it, the command can take a file \
+         instead."
+    )
+}
+
 /// Why a value another computer gave can't go to a command on this one,
 /// whatever its type takes, in a sentence that names the input and never
 /// its value. None on a system other than Windows.
@@ -86,6 +100,13 @@ pub fn from_afar(types: &[TypedInput], line: &str, given: &[(String, String)]) -
 /// keep either from happening, so such a value is turned away where
 /// another computer chose it. Text that needs quotes, JSON among it, can
 /// come as a file.
+///
+/// Windows runs a `.cmd` or `.bat` file through `cmd.exe`, which reads
+/// the line PowerShell made for it as a script of its own, so a value
+/// with one of `BATCH` in it would run a command or show a variable that
+/// nobody offered. No script can keep that from happening either, and
+/// nothing tells which of the programs a script names is such a file, so
+/// these go the same way.
 fn unsent(
     windows: bool,
     types: &[TypedInput],
@@ -102,11 +123,11 @@ fn unsent(
             return None;
         }
         let why = if value.contains('"') {
-            QUOTE
+            QUOTE.to_string()
         } else if value.ends_with('\\') {
-            BACKSLASH
+            BACKSLASH.to_string()
         } else {
-            return None;
+            batch(value.chars().find(|c| BATCH.contains(c))?)
         };
         Some(format!("{} {why}", input.label))
     })

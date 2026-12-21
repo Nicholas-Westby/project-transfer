@@ -122,3 +122,50 @@ fn a_value_from_another_computer_that_powershell_would_split_is_refused_on_windo
     // Every other system hands a value over whole.
     assert_eq!(unsent(false, &types, line, &given("x\" \"y\\", "1")), None);
 }
+
+/// A batch file's line is read by `cmd.exe`, which takes these for its own
+/// whatever the script does, so a value that another computer chose holds
+/// none of them on Windows.
+#[test]
+fn a_value_from_another_computer_that_a_batch_file_would_read_as_its_own_is_refused_on_windows() {
+    let line = "npm.cmd run $INPUT_TASK; .\\fetch.exe $INPUT_PAGE $INPUT_NOTES";
+    let types = [typed("INPUT_PAGE", "url"), typed("INPUT_NOTES", "file")];
+    let given = |task: &str, page: &str| {
+        vec![
+            ("INPUT_TASK".to_string(), task.to_string()),
+            ("INPUT_PAGE".to_string(), page.to_string()),
+            // A path this computer made.
+            ("INPUT_NOTES".to_string(), "C:\\R&D\\100%\\".to_string()),
+        ]
+    };
+    let on_windows = |task: &str, page: &str| unsent(true, &types, line, &given(task, page));
+    assert_eq!(on_windows("build", "https://example.com/?page=2"), None);
+    assert_eq!(on_windows("a^b (c), d; e=f!", "https://example.com/"), None);
+    assert_eq!(
+        on_windows("R&D", "https://example.com/").unwrap(),
+        "Task can't hold `&`: the computer that runs this command has Windows, where a `.cmd` \
+         or `.bat` file that the command hands the value to would read it as an instruction, \
+         not as text. Leave it out. For text that needs it, the command can take a file \
+         instead."
+    );
+    for (value, read) in [
+        ("a|b", '|'),
+        ("a<b", '<'),
+        ("a -> b", '>'),
+        ("50% done", '%'),
+    ] {
+        let why = on_windows(value, "https://example.com/").unwrap();
+        assert!(
+            why.starts_with(&format!("Task can't hold `{read}`: ")),
+            "{why}"
+        );
+    }
+    // No type is spared: this one fits a web address.
+    let page = on_windows("build", "https://example.com/?page=2&sort=name").unwrap();
+    assert!(page.starts_with("Page can't hold `&`: "), "{page}");
+    assert!(!page.contains("example"), "{page}");
+    // What PowerShell would split is said first, as that rule came first.
+    let both = on_windows("a&b\"", "https://example.com/").unwrap();
+    assert!(both.starts_with("Task can't hold a double quote"), "{both}");
+    assert_eq!(unsent(false, &types, line, &given("R&D", "x|y")), None);
+}
