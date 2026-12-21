@@ -3691,6 +3691,7 @@ javascript
 jdoe
 jet
 jetbrains-mono
+jlink
 jo
 job
 join
@@ -3709,6 +3710,7 @@ judge
 judged
 jump
 jumps
+junction
 jungseong
 junk
 just
@@ -4229,6 +4231,7 @@ mixed-case
 mixes
 mixing
 mkdir
+mklink
 ml
 ml-dsa
 ml-dsa's
@@ -5038,6 +5041,7 @@ private
 private-network
 private-tag
 private-use
+privilege
 prn
 pro
 probe
@@ -6228,6 +6232,7 @@ steer
 stem
 step
 step's
+stepped
 stepping
 steps
 stick

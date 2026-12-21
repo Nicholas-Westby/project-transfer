@@ -1,4 +1,1 @@
-+CopyImage
-+ModifiersChanged
-+OpenUrl
-+TextSelectionSettled
++FileTypeExt

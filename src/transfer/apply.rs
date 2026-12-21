@@ -4,6 +4,7 @@ use super::case::match_case;
 use super::mtime;
 use super::part_gone::mark;
 use super::paths::{invalid, safe_join};
+use super::unlink::unlink;
 use super::written::Written;
 use crate::ignore_rules::TEMP_SUFFIX;
 use crate::manifest::is_exec;
@@ -43,7 +44,7 @@ fn clear(path: &Path) -> io::Result<()> {
         Ok(m) if m.is_dir() => std::fs::remove_dir_all(path).map_err(mark),
         Ok(_) => {
             make_writable(path);
-            std::fs::remove_file(path)
+            unlink(path)
         }
         // A file where a parent folder should be also means nothing to remove.
         Err(e)
@@ -164,7 +165,7 @@ impl Applier {
             (Ok(()), Some(aside)) => {
                 make_writable(&aside);
                 // Left behind, it is a temp file the next transfer clears.
-                let _ = std::fs::remove_file(&aside);
+                let _ = unlink(&aside);
             }
             (Err(e), Some(aside)) => {
                 let _ = std::fs::rename(&aside, &path);
@@ -321,6 +322,9 @@ mod fold_tests;
 #[cfg(test)]
 #[path = "apply_kept_tests.rs"]
 mod kept_tests;
+#[cfg(test)]
+#[path = "apply_link_tests.rs"]
+mod link_tests;
 #[cfg(test)]
 #[path = "apply_part_tests.rs"]
 mod part_tests;

@@ -293,6 +293,7 @@ FileIdInfo
 FileInput
 FilePart
 FileSystem
+FileTypeExt
 FileView
 FilterType
 FitContent

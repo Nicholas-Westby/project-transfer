@@ -76,3 +76,14 @@ fn clearing_leftovers_never_follows_a_link() {
     assert_eq!(names(&outside.join("b")), ["f.1234.pt-tmp"]);
     assert_eq!(names(&root), ["a"]);
 }
+
+/// On Windows the link is a junction, which only goes as a folder goes.
+#[test]
+fn a_leftover_that_is_a_link_to_a_folder_goes_and_the_folder_stays() {
+    let l = crate::transfer::unlink::tests::Linked::new("jlink.0a1b2c3d.pt-tmp");
+    assert_eq!(
+        clear_leftovers(&l.root, std::slice::from_ref(&l.link)).unwrap(),
+        1
+    );
+    assert!(l.names().is_empty());
+}

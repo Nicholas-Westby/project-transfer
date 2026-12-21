@@ -38,6 +38,7 @@ pub mod sync_count;
 mod theirs;
 mod unattended;
 mod unholdable;
+mod unlink;
 mod written;
 
 pub use apply::{Applier, PendingFile};
