@@ -30,6 +30,7 @@ mod control_routes;
 mod control_transfer;
 mod control_unattended;
 mod details;
+mod file_manager;
 mod found;
 mod handle;
 mod history;
@@ -171,6 +172,8 @@ struct Core {
     proposals: Arc<proposed::Desk>,
     notification_limits: Arc<Mutex<notifications::Limits>>,
     speaker: Arc<crate::sound::Speaker>,
+    /// What shows a folder, which is nothing for a copy without a window.
+    folders: Arc<file_manager::Shower>,
 }
 
 /// A panic in one task must not wedge every other user of the lock.

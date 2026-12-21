@@ -1825,6 +1825,7 @@ combo
 come
 comes
 coming
+comma
 command
 command's
 command-line
@@ -5862,6 +5863,7 @@ show's
 show-requests
 show-window
 showed
+shower
 showing
 shown
 shows
@@ -6800,6 +6802,7 @@ unplugged
 unprotected
 unproven
 unpublished
+unquoted
 unreachability
 unreachable
 unreached

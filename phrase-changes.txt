@@ -1,12 +1,1 @@
-+ConvertSecurityDescriptorToStringSecurityDescriptorW
-+ConvertSidToStringSidW
-+ConvertStringSecurityDescriptorToSecurityDescriptorW
-+GetCurrentProcess
-+GetNamedSecurityInfoW
-+GetSecurityDescriptorControl
-+GetSecurityDescriptorDacl
-+GetTokenInformation
-+LocalFree
-+OpenProcessToken
-+SetNamedSecurityInfoW
-+TokenUser
++RevealFolder

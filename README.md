@@ -47,7 +47,8 @@ virtual machine, make sure it exposes those instructions to the guest.
    Changes that would overwrite newer work start unticked.
 
 Star projects to check for changes automatically. Use **Select** to transfer
-several at once.
+several at once. Use the **…** menu on any local folder to reveal it
+in Finder or File Explorer, or open it in your Linux file manager.
 
 ### Choose what to ignore
 

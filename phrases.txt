@@ -688,6 +688,7 @@ ResizeNwSe
 ResizeVertical
 ResizeWest
 respondsToSelector
+RevealFolder
 RgbaImage
 RichText
 RollingFileAppender

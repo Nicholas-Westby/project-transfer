@@ -254,26 +254,6 @@ impl Core {
         }
         Ok(())
     }
-
-    pub(super) fn open_log_folder(&self) -> anyhow::Result<()> {
-        let dir = self.shared.store.logs_dir();
-        // Linux desktops answer to xdg-open; `open` there is another program,
-        // if there is one at all.
-        let opener = match crate::model::Os::current() {
-            crate::model::Os::Windows => "explorer",
-            crate::model::Os::MacOs => "open",
-            crate::model::Os::Linux => "xdg-open",
-        };
-        let mut child = std::process::Command::new(opener)
-            .arg(&dir)
-            .spawn()
-            .with_context(|| format!("Could not open the log folder {}", dir.display()))?;
-        // Reaped off the runtime so the opener never lingers as a zombie.
-        std::thread::spawn(move || {
-            let _ = child.wait();
-        });
-        Ok(())
-    }
 }
 
 /// What the activity strip says once `theme` is chosen.

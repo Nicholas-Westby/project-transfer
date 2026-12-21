@@ -72,6 +72,7 @@ impl Core {
             } => self.add_ignore(project, pattern, alongside).await,
             Action::SetProjectIgnores(id, list) => self.set_project_ignores(id, list).await,
             Action::OpenLogFolder => self.open_log_folder(),
+            Action::RevealFolder(p, f) => self.reveal_folder(p, f).await,
             Action::CheckForUpdate => {
                 self.check_for_update();
                 Ok(())

@@ -71,6 +71,7 @@ pub enum Action {
     },
     SetProjectIgnores(ProjectId, crate::ignore_rules::ProjectIgnores),
     OpenLogFolder,
+    RevealFolder(ProjectId, FolderId),
     /// Asks GitHub whether there is a newer version (`UiState::update`).
     CheckForUpdate,
     /// Downloads and installs the newer version on offer. The installer

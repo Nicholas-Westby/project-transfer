@@ -133,6 +133,7 @@ impl AppCore {
             } else {
                 crate::sound::Speaker::silent()
             }),
+            folders: Arc::new(super::file_manager::Shower::new(window)),
         };
 
         for listener in listeners {
