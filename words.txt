@@ -1865,6 +1865,7 @@ communities
 community-allotment
 compact
 compare
+compare's
 compared
 compares
 comparing

@@ -108,6 +108,8 @@ impl Theirs {
     }
 }
 
+mod look;
+
 #[cfg(test)]
 mod tests {
     use super::*;

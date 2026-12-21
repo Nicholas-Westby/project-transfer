@@ -3,7 +3,7 @@
 //! would be allowed, and nothing changes on either.
 
 use crate::api_support::api;
-use crate::core_support::ALL;
+use crate::core_support::{ALL, wait};
 use crate::pull_support::*;
 use crate::remote_support::*;
 use project_transfer::core::Action;
@@ -199,4 +199,56 @@ fn a_compare_that_fails_says_which_computer_it_happened_on() {
         let why = a["error"].as_str().unwrap();
         assert!(why.ends_with(&place), "{why}");
     }
+}
+
+/// A compare reads the other computer's copy, which a file command that
+/// needs approval lets nobody do unasked. Asked for none, that computer
+/// turned the compare away in words for one it had never allowed.
+#[test]
+fn a_compare_by_a_file_command_that_needs_approval_asks_for_it() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired_with_api(dh.path(), ds.path());
+    let (p, _) = garden(&pair, dh.path());
+    let api = api(&pair.sandbox);
+    let grant = |push: bool, computers, gated| {
+        let grant = project_transfer::core::FileGrant {
+            computers,
+            gated,
+            description: String::new(),
+        };
+        pair.host.act(Action::ConfigureFiles(p, push, grant));
+        pair.host.settle();
+    };
+    let asked = |approve: bool| {
+        std::thread::scope(|scope| {
+            let job = scope.spawn(|| compare(&api, "garden"));
+            wait(&pair.host, "the approval request", |s| {
+                !s.approvals.is_empty()
+            });
+            let ask = pair.host.state().approvals[0].clone();
+            pair.host.act(Action::AnswerRun(ask.id, approve));
+            (ask.command.label.clone(), job.join().unwrap())
+        })
+    };
+    // A push goes only to a project both have.
+    pull(&api);
+    // Pull files alone, then Push files alone.
+    for push in [false, true] {
+        grant(!push, vec![], false);
+        grant(push, vec![pair.sandbox_id], true);
+        let name = if push { "Push files" } else { "Pull files" };
+        let (by, (status, a)) = asked(true);
+        assert_eq!((by.as_str(), status), (name, 200), "{a}");
+        assert_eq!((&a["push"], &a["pull"]), (&json!(push), &json!(!push)));
+        assert_eq!(a["same"], true, "{a}");
+        let (_, (status, a)) = asked(false);
+        assert_eq!(status, 502, "{a}");
+        let said = a["error"].as_str().unwrap();
+        assert!(said.contains("declined"), "{said}");
+        assert!(!said.contains("permissions"), "{said}");
+    }
+    // A grant that needs no approval reads the same, so nobody is asked.
+    grant(false, vec![pair.sandbox_id], false);
+    assert_eq!(compare(&api, "garden").0, 200);
+    assert!(pair.host.state().approvals.is_empty());
 }

@@ -46,6 +46,16 @@ pub async fn compare(
         direction: Direction::Push,
         send_everything: false,
     };
+    // Where that copy can be read only by a file command that needs its
+    // user's approval, they are asked first, as for a transfer.
+    let status = super::theirs::status(conn).await?;
+    let there = {
+        let projects = shared.projects.read().await;
+        let mine = projects.iter().find(|p| p.id == project);
+        let there = mine.and_then(|p| super::link::counterpart(&projects, p, &status.projects));
+        there.unwrap_or(project)
+    };
+    status.approve_look(conn, there).await?;
     // As a check for changes does: it won't read a folder gone from here as
     // one emptied, and the other computer logs it as a check.
     let mut known = Known::default();

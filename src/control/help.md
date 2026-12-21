@@ -340,7 +340,7 @@ The answer comes once the transfer has ended. It is the answer `Pull files` gets
 
 ## Compare a project
 
-A program can see what differs between this computer's copy of a project and a paired computer's, file by file: before it pushes or pulls, or instead. A compare reads both copies and changes neither. It goes wherever a push or a pull of the project could, `Pull files` included, as `GET /v1/projects` lists them, and "Let programs push and pull projects" turns it off with them.
+A program can see what differs between this computer's copy of a project and a paired computer's, file by file: before it pushes or pulls, or instead. A compare reads both copies and changes neither. It goes wherever a push or a pull of the project could, `Pull files` included, as `GET /v1/projects` lists them, and "Let programs push and pull projects" turns it off with them. Where it can go only by a `Pull files` or `Push files` entry that is `gated`, the other computer's user is asked first, as for a transfer by that entry, and waiting counts toward `timeout_seconds`.
 
     printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/compare" \
       -d '{"project": "garden-planner", "computer": "Desktop Swift Heron"}'
@@ -379,7 +379,7 @@ The answer:
 - `recorded` is false when no record of what both computers held after a transfer between them told which one changed what. Then where two copies of a file differ, the later one counts as changed. `unrecorded` counts the files one computer lacks that count as added on the other only because no record says whether the first removed them.
 - `stdout` says it all in words. Each list, there and in the JSON, stops at 200 entries; `stdout` then says how many more there are, `truncated` is true, and `count` is still all of them. In `stdout` each path is one line that hides nothing, written as for `Pull files`; the JSON has every name as it is.
 - A push or a pull through `POST /v1/transfer` is the whole transfer, and undoes what changed on the computer it goes to. To keep what changed on both, transfer in Project Transfer's window, where each line can be looked over and unticked first.
-- 400: the body is wrong, or `computer` is left out where this computer is paired with more than one. 403: the other computer lets this one transfer the project neither way, or this computer's user turned programs' transfers off; the error says which, and what to ask for. 404: no paired computer, or no project, of that name or id. 409: a name fits more than one, or a folder of the project isn't where this computer keeps it. 502: the other computer can't be reached, or refused, or one of the two copies could not be read; the error ends with the computer it happened on. 504: the time ran out.
+- 400: the body is wrong, or `computer` is left out where this computer is paired with more than one. 403: the other computer lets this one transfer the project neither way, or this computer's user turned programs' transfers off; the error says which, and what to ask for. 404: no paired computer, or no project, of that name or id. 409: a name fits more than one, or a folder of the project isn't where this computer keeps it. 502: the other computer can't be reached, or refused, as when its user declines, or one of the two copies could not be read; the error ends with the computer it happened on. 504: the time ran out.
 
 ## Send a notification
 

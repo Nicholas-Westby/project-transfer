@@ -1,1 +1,1 @@
-+bat
++compare's
