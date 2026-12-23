@@ -41,6 +41,7 @@ mod enter_in_fields;
 mod expand;
 mod explain;
 mod file_inputs;
+mod first_result;
 mod focus_marks;
 mod frame_cost;
 mod frame_time;

@@ -82,6 +82,7 @@ impl App {
         self.set_command_view(view);
         list.filter(ui, &order, &self.view.command_search.query());
         ui.add_space(4.0);
+        let found = self.view.command_search.enter.results(ui);
         let mut draw = |ui: &mut Ui, items: Vec<organize::Item<'_>>| {
             for item in items {
                 let row = |app: &mut App, ui: &mut Ui| match item {
@@ -110,6 +111,8 @@ impl App {
             widgets::section(ui, "Ungrouped");
         }
         draw(ui, items);
+        let enter = &mut self.view.command_search.enter;
+        enter.lead(ui, found, !compact);
     }
 
     fn command_row(&mut self, ui: &mut Ui, s: &UiState, p: &Project, c: &Command) {

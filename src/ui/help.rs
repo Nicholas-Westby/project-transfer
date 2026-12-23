@@ -76,6 +76,7 @@ impl App {
             ui.horizontal_wrapped(|ui| d.search.field(ui, uuid::Uuid::nil(), "Search help"));
             ui.add_space(8.);
             let query = d.search.query();
+            let found = d.search.enter.results(ui);
             let asked = dialogs::sheet_text(ui, "Help text", |ui| {
                 if before.0 != d.topic || before.1 != query {
                     ui.scroll_to_cursor(Some(egui::Align::Min));
@@ -90,6 +91,7 @@ impl App {
                     }
                 }
             });
+            d.search.enter.lead(ui, found, false);
             ui.add_space(12.0);
             let close = dialogs::right_row(ui, |ui| ui.button("Close").clicked()).inner;
             (asked, close)

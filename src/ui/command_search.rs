@@ -1,6 +1,7 @@
 //! One filter for the project and one for the list of remote commands.
 //! Never change the saved order or fold the output of a future run.
 use super::command_fields::named;
+use super::first_result::Enter;
 use super::tips::Tips as _;
 use super::{said, widgets};
 use crate::core::UiState;
@@ -13,6 +14,7 @@ use uuid::Uuid;
 pub(super) struct Search {
     scope: Option<Uuid>,
     text: String,
+    pub enter: Enter,
 }
 
 impl Search {
@@ -43,6 +45,7 @@ impl Search {
                 .desired_width((ui.available_width() - 10.).clamp(80., 178.)),
         );
         named(&r, label, &self.text);
+        self.enter.field(ui, &r);
         if front && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::F)) {
             r.request_focus();
             r.scroll_to_me(Some(Align::Min));

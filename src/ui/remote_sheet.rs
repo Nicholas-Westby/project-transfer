@@ -153,6 +153,7 @@ impl App {
                 if !query.is_empty() {
                     super::command_search::count(ui, filtered.len(), list.len());
                 }
+                let found = self.view.remote_search.enter.results(ui);
                 let mut project = None;
                 for c in filtered {
                     if project != Some(c.project) {
@@ -169,6 +170,8 @@ impl App {
                     row(self, ui);
                     ui.add_space(6.0);
                 }
+                let enter = &mut self.view.remote_search.enter;
+                enter.lead(ui, found, !compact);
             });
             ui.add_space(12.0);
             dialogs::right_row(ui, |ui| ui.button("Close").clicked()).inner

@@ -146,7 +146,8 @@ must not overlap the recovery folder.
   other computers.
 - **Search commands** (Ctrl+F or ⌘F) filters by name, description, group
   and computer. In a computer's remote command list you can search by
-  project too. Clear the search to see all commands again. **Collapse all**
+  project too. Enter goes to the first command found. Clear the search to
+  see all commands again. **Collapse all**
   hides output even on filtered rows. You can still stop a running command,
   and the next run opens its own output.
 - **Compact**, beside **Organize**, lists the groups and the commands by

@@ -12,6 +12,7 @@ pub struct Draft {
     enabled: bool,
     limit: String,
     query: String,
+    enter: super::first_result::Enter,
     page: usize,
     clearing: bool,
 }
@@ -191,6 +192,7 @@ impl App {
                 .desired_width(f32::INFINITY),
         );
         command_fields::named(&r, "Search recovery history", &d.query);
+        d.enter.field(ui, &r);
         if r.changed() {
             d.page = 0;
         }
@@ -209,11 +211,13 @@ impl App {
         if records.peek().is_none() {
             widgets::muted(ui, "No matching files.");
         }
+        let found = d.enter.results(ui);
         for v in records.by_ref().take(PAGE) {
             ui.add_space(4.0);
             ui.separator();
             self.version(ui, s, v);
         }
+        d.enter.lead(ui, found, true);
         if d.page > 0 || records.peek().is_some() {
             ui.horizontal(|ui| {
                 if ui

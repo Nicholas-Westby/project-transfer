@@ -42,7 +42,7 @@ pub(super) fn paragraphs() -> [(&'static str, String); 7] {
          often as you need. An older copy of the app on the other computer still stops \
          after 2 minutes.".into()),
         ("Screen readers", format!(
-            "Press {} and F to search Help, the project's commands or the open list of remote commands. Escape clears the search while you type. Collapse all hides the output for this list without stopping any runs.",
+            "Press {} and F to search Help, the project's commands or the open list of remote commands. Enter goes to the first result, and Escape clears the search while you type. Collapse all hides the output for this list without stopping any runs.",
             command()
         )),
         ("Text size", format!(

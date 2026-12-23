@@ -42,6 +42,7 @@ mod file_pair;
 mod file_panes;
 mod file_strip;
 mod file_view;
+mod first_result;
 mod focus;
 mod folder_columns;
 mod folders;

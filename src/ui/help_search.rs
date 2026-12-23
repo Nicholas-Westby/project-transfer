@@ -47,7 +47,7 @@ const GUIDE: &[(&str, &str, &str)] = &[
     (
         "Find a command",
         "compact view names list filter search groups organize",
-        "Press Ctrl+F or ⌘F to search a project's commands. Tick Compact above them to list the groups and the commands by name only. Choose a name to open its command under it, and again to fold it. Choosing a name never runs anything. Use Organize to put commands in groups.",
+        "Press Ctrl+F or ⌘F to search a project's commands, and Enter to go to the first one found. Tick Compact above them to list the groups and the commands by name only. Choose a name to open its command under it, and again to fold it. Choosing a name never runs anything. Use Organize to put commands in groups.",
     ),
     (
         "Remote commands and approvals",
