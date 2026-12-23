@@ -4461,6 +4461,7 @@ mute
 muted
 mutes
 mutex
+mv
 my
 my-app
 myers
@@ -4503,6 +4504,7 @@ near
 nearby
 nearer
 nearest
+nearly
 nedition
 need
 needed

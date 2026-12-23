@@ -4,6 +4,7 @@
 
 pub mod access;
 mod chains;
+mod collected;
 pub mod commands;
 pub mod compare_body;
 pub mod compare_pick;

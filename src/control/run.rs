@@ -1,9 +1,9 @@
 //! A run asked for through the control API: what the program sends, and
 //! the answer it gets once the command has ended.
 
+pub use super::collected::{Collected, OUTPUT_ROOM, Reached, STEP_ROOM};
 use super::commands::{Offered, Want};
 use super::http::Reply;
-use crate::net::{Printed, RunEvent};
 use crate::units;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -12,9 +12,6 @@ use std::time::Duration;
 /// Standalone /transfer and /compare have their own default.
 pub const TRANSFER_SECONDS: u64 = 120;
 pub const MOST_SECONDS: u64 = 3600;
-/// The most output one answer carries. A command that prints more keeps
-/// running; the rest is dropped and the answer says so.
-pub const OUTPUT_ROOM: usize = 8 * 1024 * 1024;
 
 #[derive(Debug)]
 pub struct RunBody {
@@ -84,84 +81,6 @@ pub fn timeout_of(seconds: Option<u64>) -> Result<Duration, String> {
         ));
     }
     Ok(Duration::from_secs(seconds))
-}
-
-/// How far a run got on the other computer.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Reached {
-    /// That computer doesn't have the request yet.
-    Nothing,
-    /// It has the request, and the command waits to start.
-    Asked,
-    /// The files that go with the run are on their way: `done` of `total`
-    /// bytes, all of them once `done` is `total`.
-    Sending {
-        done: u64,
-        total: u64,
-    },
-    Started,
-}
-
-/// What a run told of itself: how far it got, and what the command
-/// printed as far as there was room for it.
-pub struct Collected {
-    pub stdout: String,
-    pub stderr: String,
-    pub truncated: bool,
-    pub reached: Reached,
-    /// The files sent with the run, for a command that takes files.
-    pub sent: Option<Value>,
-    room: usize,
-}
-
-impl Collected {
-    pub fn with_room(bytes: usize) -> Collected {
-        Collected {
-            stdout: String::new(),
-            stderr: String::new(),
-            truncated: false,
-            reached: Reached::Nothing,
-            sent: None,
-            room: bytes,
-        }
-    }
-
-    pub fn told(&mut self, event: RunEvent) {
-        match event {
-            RunEvent::Asked => self.reached = Reached::Asked,
-            RunEvent::Sending { done, total } => self.reached = Reached::Sending { done, total },
-            // The steps of a chain are in what it prints too.
-            RunEvent::Started | RunEvent::At { .. } | RunEvent::Step(_) => {
-                self.reached = Reached::Started;
-            }
-            RunEvent::Printed(piece) => {
-                // Only a command that started prints.
-                self.reached = Reached::Started;
-                self.push(piece);
-            }
-        }
-    }
-
-    /// Adds a piece as it was printed: pieces of one line end up in one
-    /// line again, and a line end goes only where the command printed one.
-    pub fn push(&mut self, piece: Printed) {
-        let needs = piece.text.len() + usize::from(!piece.open);
-        // Nothing after the first piece dropped: output with a hole in it
-        // would read as if it were whole.
-        if self.truncated || needs > self.room {
-            self.truncated = true;
-            return;
-        }
-        self.room -= needs;
-        let to = match piece.stderr {
-            true => &mut self.stderr,
-            false => &mut self.stdout,
-        };
-        to.push_str(&piece.text);
-        if !piece.open {
-            to.push('\n');
-        }
-    }
 }
 
 /// The answer to a run whose time ran out before the command was known
@@ -235,6 +154,7 @@ pub enum Ended {
     Lost(String),
 }
 
+/// `took` is how long the command ran: no time where it never started.
 pub fn result(cmd: &Offered, out: &Collected, ended: &Ended, took: Duration) -> Value {
     let (exit_code, timed_out) = match ended {
         Ended::Exited(code) => (*code, false),
@@ -252,9 +172,12 @@ pub fn result(cmd: &Offered, out: &Collected, ended: &Ended, took: Duration) -> 
         "stdout": out.stdout,
         "stderr": out.stderr,
         "timed_out": timed_out,
-        "truncated": out.truncated,
-        "duration_ms": took.as_millis() as u64,
+        "truncated": out.truncated || out.more_steps,
+        "duration_ms": units::millis(took),
     });
+    if cmd.command.chain.is_some() {
+        answer["steps"] = json!(out.steps);
+    }
     if let Some(sent) = &out.sent {
         answer["sent"] = sent.clone();
     }

@@ -1,4 +1,6 @@
 use super::*;
+use crate::net::Printed;
+use crate::protocol::StepRun;
 use serde_json::json;
 
 fn why(reply: Reply) -> (u16, String) {
@@ -49,68 +51,6 @@ fn a_body_that_is_not_what_a_run_takes_says_what_is_wrong() {
     }
 }
 
-fn line(stderr: bool, text: &str) -> Printed {
-    piece(stderr, text, false)
-}
-
-fn piece(stderr: bool, text: &str, open: bool) -> Printed {
-    Printed {
-        stderr,
-        text: text.into(),
-        open,
-    }
-}
-
-/// A program gets the output as it was printed, not as it travelled: a
-/// long line in one piece again, and no line end where none was printed.
-#[test]
-fn pieces_of_one_line_are_put_together_and_no_line_end_is_added() {
-    let mut out = Collected::with_room(1024);
-    out.push(piece(false, "aaa", true));
-    out.push(line(true, "careful"));
-    out.push(piece(false, "bbb", false));
-    out.push(piece(false, "last", true));
-    out.push(piece(true, "no end", true));
-    assert_eq!(
-        (out.stdout.as_str(), out.stderr.as_str()),
-        ("aaabbb\nlast", "careful\nno end")
-    );
-    // A piece takes the room of its text, and a line end one more.
-    let mut out = Collected::with_room(7);
-    out.push(piece(false, "abc", true));
-    out.push(piece(false, "def", false));
-    assert_eq!(out.stdout, "abcdef\n");
-    assert!(!out.truncated);
-}
-
-#[test]
-fn what_a_command_prints_is_kept_apart_by_where_it_printed_it() {
-    let mut out = Collected::with_room(1024);
-    out.push(line(false, "one"));
-    out.push(line(true, "careful"));
-    out.push(line(false, "two"));
-    assert_eq!(
-        (out.stdout.as_str(), out.stderr.as_str()),
-        ("one\ntwo\n", "careful\n")
-    );
-    assert!(!out.truncated);
-}
-
-#[test]
-fn output_past_the_room_for_it_is_dropped_and_said_to_be() {
-    let mut out = Collected::with_room(10);
-    out.push(line(false, "12345"));
-    out.push(line(true, "abc"));
-    // Would end past the room: dropped whole, with all that follows.
-    out.push(line(false, "x"));
-    out.push(line(false, ""));
-    assert_eq!(
-        (out.stdout.as_str(), out.stderr.as_str()),
-        ("12345\n", "abc\n")
-    );
-    assert!(out.truncated);
-}
-
 fn token_on_host() -> crate::control::commands::Offered {
     crate::control::commands::Offered {
         computer: uuid::Uuid::from_u128(1),
@@ -129,22 +69,6 @@ fn token_on_host() -> crate::control::commands::Offered {
             chain: None,
         },
     }
-}
-
-#[test]
-fn a_run_is_known_to_have_started_once_it_says_so_or_prints() {
-    let mut out = Collected::with_room(1024);
-    assert_eq!(out.reached, Reached::Nothing);
-    out.told(RunEvent::Asked);
-    assert_eq!(out.reached, Reached::Asked);
-    out.told(RunEvent::Started);
-    assert_eq!(out.reached, Reached::Started);
-    let mut out = Collected::with_room(1024);
-    out.told(RunEvent::Printed(line(false, "one")));
-    assert_eq!(
-        (out.reached, out.stdout.as_str()),
-        (Reached::Started, "one\n")
-    );
 }
 
 /// Neither is a run cut short, and why differs. Only the first is sure
@@ -209,7 +133,11 @@ fn a_run_out_of_time_before_its_command_was_found_says_how_to_be_quicker() {
 #[test]
 fn the_answer_to_a_run_says_how_it_went() {
     let mut out = Collected::with_room(1024);
-    out.push(line(false, "token"));
+    out.push(Printed {
+        stderr: false,
+        text: "token".into(),
+        open: false,
+    });
     let cmd = token_on_host();
     let ended = Ended::Exited(Some(3));
     let took = Duration::from_millis(412);
@@ -244,6 +172,41 @@ fn the_answer_to_a_run_says_how_it_went() {
         (&lost["exit_code"], &lost["timed_out"], &lost["stdout"]),
         (&serde_json::Value::Null, &json!(false), &json!("token\n"))
     );
+}
+
+/// Its steps are listed only where the other computer times them: none
+/// of them having run is no news from an older version.
+#[test]
+fn the_answer_to_a_chain_lists_its_steps() {
+    let steps = |out: &Collected, cmd: &Offered| {
+        let took = Duration::from_millis(412);
+        result(cmd, out, &Ended::Exited(Some(0)), took)
+            .get("steps")
+            .cloned()
+    };
+    let mut cmd = token_on_host();
+    let mut out = Collected::with_room(1024);
+    assert_eq!(steps(&out, &cmd), None, "a command has none");
+    cmd.command.chain = Some(crate::chain::Outline {
+        stamp: "seen".into(),
+        chain: Default::default(),
+    });
+    assert_eq!(steps(&out, &cmd), Some(json!(null)));
+    out.steps = Some(vec![StepRun {
+        step: "2.1".into(),
+        run: "Build".into(),
+        nth: 3,
+        exit_code: None,
+        duration_ms: Some(812),
+    }]);
+    let ran = json!([{
+        "step": "2.1",
+        "run": "Build",
+        "try": 3,
+        "exit_code": null,
+        "duration_ms": 812,
+    }]);
+    assert_eq!(steps(&out, &cmd), Some(ran));
 }
 
 #[test]

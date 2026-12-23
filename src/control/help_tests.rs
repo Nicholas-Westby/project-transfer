@@ -220,6 +220,18 @@ fn the_examples_are_json_a_program_could_send_and_get() {
     assert_eq!(keys(&blocks[2]), keys(&answer));
 }
 
+/// A step in a chain's answer, which stands in the text.
+#[test]
+fn the_example_of_a_step_has_what_an_answer_gives() {
+    let text = text();
+    let start = r#"{"step": "2.2", "run": "Deploy", "try""#;
+    let shown = &text[text.find(start).unwrap()..];
+    let shown = shown.split('`').next().unwrap();
+    let step: crate::protocol::StepRun = serde_json::from_str(shown).unwrap();
+    let shown: Value = serde_json::from_str(shown).unwrap();
+    assert_eq!(serde_json::to_value(&step).unwrap(), shown);
+}
+
 /// A run with files is sent as any run is, and a program that gave wrong
 /// ones hears of each in the shape the help shows.
 #[test]
