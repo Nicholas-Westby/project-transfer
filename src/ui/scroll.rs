@@ -29,7 +29,7 @@ const ALL: f32 = 1.0e7;
 /// A scroll that is asked for happens at once. egui's animation, even one
 /// of no length, ends a frame after the content was last placed, and
 /// asks for no frame to place it again.
-fn prompt(area: ScrollArea) -> ScrollArea {
+pub(super) fn prompt(area: ScrollArea) -> ScrollArea {
     area.animated(false)
 }
 
@@ -55,7 +55,7 @@ fn note_width<R>(ui: &Ui, key: Id, out: &ScrollAreaOutput<R>) {
 /// track: egui draws a handle in a control's fill, which barely differs
 /// from the ground the track is. What is inside the area keeps the style
 /// it had (`inside`).
-fn handles<R>(ui: &mut Ui, show: impl FnOnce(&mut Ui, &Widgets) -> R) -> R {
+pub(super) fn handles<R>(ui: &mut Ui, show: impl FnOnce(&mut Ui, &Widgets) -> R) -> R {
     let kept = ui.visuals().widgets.clone();
     let pal = super::theme::Palette::of(ui.ctx());
     let w = &mut ui.visuals_mut().widgets;
@@ -68,7 +68,7 @@ fn handles<R>(ui: &mut Ui, show: impl FnOnce(&mut Ui, &Widgets) -> R) -> R {
 }
 
 /// Gives what is inside a scrolling area the style it had outside.
-fn inside(ui: &mut Ui, kept: &Widgets) {
+pub(super) fn inside(ui: &mut Ui, kept: &Widgets) {
     ui.visuals_mut().widgets = kept.clone();
 }
 
@@ -120,7 +120,7 @@ pub fn text<R>(
         })
     });
     note_width(ui, key, &out);
-    after(ui, stop, &out);
+    after(ui, stop, more(&out), out.inner_rect);
     through(ui, within, out.inner_rect);
     out
 }
@@ -149,43 +149,48 @@ pub fn text_rows<R>(
             })
         })
     });
-    after(ui, stop, &out);
+    after(ui, stop, more(&out), out.inner_rect);
     let within = ui.memory(|m| m.has_focus(stop)).then_some(stop);
     through(ui, within, out.inner_rect);
     out
 }
 
-fn stop_id(ui: &Ui, salt: impl Hash + Debug) -> Id {
+pub(super) fn stop_id(ui: &Ui, salt: impl Hash + Debug) -> Id {
     ui.make_persistent_id(("text that scrolls", salt))
 }
 
 /// Draws text as one thing. While there is more of it than shows, that
 /// is a stop called `name`, which the keys scroll, an arrow by `line`.
-fn stop_at<R>(ui: &mut Ui, stop: Id, name: &str, line: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+pub(super) fn stop_at<R>(
+    ui: &mut Ui,
+    stop: Id,
+    name: &str,
+    line: f32,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> R {
     let [across, down]: [bool; 2] = ui.data(|d| d.get_temp(stop)).unwrap_or_default();
     let more = across || down;
     let sense = match more {
         true => Sense::focusable_noninteractive(),
         false => Sense::hover(),
     };
-    // egui clips an area only the ways it scrolls: across, a vertical one
-    // shows as wide as it is.
-    let clip = ui.clip_rect();
-    let view = clip.intersect(Rect::from_x_y_ranges(
-        ui.max_rect().x_range(),
-        clip.y_range(),
-    ));
+    let (clip, given) = (ui.clip_rect(), ui.max_rect());
     // Its id stays the same from frame to frame, or the keyboard would
     // drop out of it.
     let scope = UiBuilder::new().scope_id(stop).sense(sense);
     let drawn = ui.scope_builder(scope, |ui| {
         let r = ui.response();
         if more && r.has_focus() {
-            keys(ui, &r, across, line, view.size());
+            keys(ui, &r, across, line, clip.height());
         }
         add(ui)
     });
     if more {
+        // egui clips an area only the ways it scrolls: across, a vertical
+        // one shows as wide as it is, and one that is scrolled sideways as
+        // far as its content goes.
+        let wide = given.union(drawn.response.rect).x_range();
+        let view = clip.intersect(Rect::from_x_y_ranges(wide, clip.y_range()));
         // egui makes a `Ui` a container with no name, as large as its
         // content: this is what shows of it.
         let named = || WidgetInfo::labeled(Role::ScrollView, true, name);
@@ -199,24 +204,28 @@ fn stop_at<R>(ui: &mut Ui, stop: Id, name: &str, line: f32, add: impl FnOnce(&mu
     drawn.inner
 }
 
-/// Once the text is laid out: notes whether there is more of it than
-/// shows, across and down, and marks it while it has the keyboard.
-fn after<R>(ui: &Ui, stop: Id, out: &ScrollAreaOutput<R>) {
-    let more = out.content_size - out.inner_rect.size();
+/// How much more there is in an area than shows, across and down.
+fn more<R>(out: &ScrollAreaOutput<R>) -> Vec2 {
+    out.content_size - out.inner_rect.size()
+}
+
+/// Once the text is laid out: notes whether there is `more` of it than
+/// `shows`, across and down, and marks it while it has the keyboard.
+pub(super) fn after(ui: &Ui, stop: Id, more: Vec2, shows: Rect) {
     // A stop from the next pass on.
     ui.data_mut(|d| d.insert_temp(stop, [more.x > 0.5, more.y > 0.5]));
     if ui.memory(|m| m.has_focus(stop)) {
         // Outside the text, which runs to the area's edges.
         let ring = ui.spacing().item_spacing.x.min(4.0);
-        focus::around(ui, out.inner_rect.expand(ring));
+        focus::around(ui, shows.expand(ring));
     }
 }
 
-/// Scrolls the text `r`, which has the keyboard and shows `view` of
-/// itself, by this frame's keys.
-fn keys(ui: &Ui, r: &Response, across: bool, line: f32, view: Vec2) {
+/// Scrolls the text `r`, which has the keyboard and shows `view` points
+/// of its height, by this frame's keys.
+fn keys(ui: &Ui, r: &Response, across: bool, line: f32, view: f32) {
     hold_arrows(ui, r, across);
-    let page = (view - Vec2::splat(line)).max(Vec2::splat(line));
+    let page = (view - line).max(line);
     let keys = pressed(ui).into_iter();
     let by = keys.fold(Vec2::ZERO, |by, key| by + moved(key, line, page));
     let by = vec2(if across { by.x } else { 0.0 }, by.y);
@@ -228,14 +237,14 @@ fn keys(ui: &Ui, r: &Response, across: bool, line: f32, view: Vec2) {
 /// How far a key, with or without Shift, moves text with lines `line`
 /// high and a page of `page`: up for a key that shows what is further
 /// down.
-fn moved((key, shift): (Key, bool), line: f32, page: Vec2) -> Vec2 {
+fn moved((key, shift): (Key, bool), line: f32, page: f32) -> Vec2 {
     match (key, shift) {
         (Key::ArrowDown, false) => vec2(0.0, -line),
         (Key::ArrowUp, false) => vec2(0.0, line),
         (Key::ArrowRight, false) => vec2(-line, 0.0),
         (Key::ArrowLeft, false) => vec2(line, 0.0),
-        (Key::PageDown, false) | (Key::Space, false) => vec2(0.0, -page.y),
-        (Key::PageUp, false) | (Key::Space, true) => vec2(0.0, page.y),
+        (Key::PageDown, false) | (Key::Space, false) => vec2(0.0, -page),
+        (Key::PageUp, false) | (Key::Space, true) => vec2(0.0, page),
         (Key::End, false) => vec2(0.0, -ALL),
         (Key::Home, false) => vec2(0.0, ALL),
         _ => Vec2::ZERO,

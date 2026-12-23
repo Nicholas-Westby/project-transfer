@@ -1,4 +1,5 @@
 use super::*;
+use egui::accesskit::Node;
 use egui::{Context, Modifiers, RawInput, Rect, pos2};
 
 pub(in crate::ui) const VIEW: f32 = 100.0;
@@ -197,22 +198,42 @@ fn text_that_takes_the_keyboard_comes_into_view_in_the_area_it_is_in() {
     assert!(shows.top() >= 0.0 && shows.bottom() <= VIEW, "{shows:?}");
 }
 
-#[test]
-fn a_screen_reader_hears_text_that_scrolls_as_a_scroll_view_it_can_scroll() {
-    use egui::accesskit::{Node, NodeId, Role};
-    let ctx = Context::default();
-    ctx.enable_accesskit();
-    after(&ctx, vec![], lines);
+/// What a screen reader hears of the text called `name` that `add` draws.
+fn told<T>(ctx: &Context, name: &str, mut add: impl FnMut(&mut Ui) -> T) -> Node {
     let input = RawInput {
         screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 300.0))),
         ..Default::default()
     };
     let full = ctx.run_ui(input, |ui| {
-        lines(ui);
+        add(ui);
     });
     let update = full.platform_output.accesskit_update.expect("a tree");
-    let named = |n: &&(NodeId, Node)| n.1.label() == Some("Lines to read");
-    let (_, node) = update.nodes.iter().find(named).expect("the text's node");
+    let mut nodes = update.nodes.into_iter().map(|(_, node)| node);
+    let node = nodes.find(|n| n.label() == Some(name));
+    node.expect("the text's node")
+}
+
+#[test]
+fn text_scrolled_sideways_is_told_to_be_where_it_was() {
+    let ctx = Context::default();
+    ctx.enable_accesskit();
+    after(&ctx, vec![], rows);
+    after(&ctx, press(Key::Tab), rows);
+    let before = told(&ctx, "Rows to read", rows).bounds();
+    for _ in 0..12 {
+        after(&ctx, press(Key::ArrowRight), rows);
+    }
+    let (_, at) = after(&ctx, vec![], rows);
+    assert_eq!(at.x, 12.0 * 18.0, "more than it is wide");
+    assert_eq!(told(&ctx, "Rows to read", rows).bounds(), before);
+}
+
+#[test]
+fn a_screen_reader_hears_text_that_scrolls_as_a_scroll_view_it_can_scroll() {
+    let ctx = Context::default();
+    ctx.enable_accesskit();
+    after(&ctx, vec![], lines);
+    let node = told(&ctx, "Lines to read", lines);
     assert_eq!(node.role(), Role::ScrollView);
     assert!(node.supports_action(Action::ScrollDown) && node.supports_action(Action::Focus));
     let bounds = node.bounds().expect("where it is");
