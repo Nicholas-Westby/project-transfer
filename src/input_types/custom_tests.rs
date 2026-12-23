@@ -225,3 +225,17 @@ fn an_older_file_without_the_choices_reads_as_the_usual_ones() {
     assert!(!t.ignore_case && !t.several_lines && !t.allow_empty);
     assert!(t.valid.is_empty() && t.invalid.is_empty());
 }
+
+/// Its pattern has the say over blanks only where it takes nothing at all.
+#[test]
+fn a_type_that_takes_no_empty_value_takes_no_blank_one() {
+    let mut t = with("[a-z ]*");
+    for blank in [" ", "\t", "\u{A0}", "\u{200B}"] {
+        let why = "It has nothing to read in it.".to_string();
+        assert_eq!(t.check(blank), Err(why), "{blank:?}");
+    }
+    assert_eq!(t.check(" a "), Ok(()));
+    t.allow_empty = true;
+    assert_eq!((t.check(""), t.check("  ")), (Ok(()), Ok(())));
+    assert_eq!(t.check("\t"), Err(String::new()));
+}

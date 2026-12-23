@@ -34,7 +34,7 @@ pub use after::{Mark, after, line_marks, shown_hash};
 pub use book::{Book, FILE};
 pub use chains::{ChainChange, NewChain, Runs};
 pub use chars::{MAX_MARKS, alike, hides};
-pub(crate) use chars::{is_mark, shows, shows_nothing, stacked, unseen};
+pub(crate) use chars::{blank, is_mark, shows, shows_nothing, stacked, unseen};
 pub use check::{Here, count, take_in, words as item_words};
 pub use decide::{Decide, Decision, Shown, command, offered, shown};
 pub use limits::{Later, room};

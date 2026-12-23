@@ -246,8 +246,8 @@ impl Builtin {
         if self.kind == Kind::Text {
             return Ok(());
         }
-        if value.is_empty() {
-            return Err("It is empty.".into());
+        if let Some(why) = checks::no_answer(value) {
+            return Err(why.into());
         }
         if !self.several_lines() && value.contains(checks::LINE_ENDS) {
             return Err("It has more than one line.".into());

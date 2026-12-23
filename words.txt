@@ -402,6 +402,7 @@
 0xfffaff
 0xfffcf4
 0xfffcff
+0xfffe
 0xfffeed
 0xffffff
 10-pair-setup
@@ -412,6 +413,7 @@
 103f70
 105c73
 10fffd
+10ffff
 10u64
 11-pair-confirm
 115f
@@ -432,6 +434,7 @@
 12i-pair-again-setup-550x360
 13-settings
 132c29
+1343f
 13b-settings-patterns
 13c-conditional-defaults
 13d-project-ignores
@@ -473,6 +476,7 @@
 16d-add-shared-linked-here
 16e-edit-shared-from-list
 16f-delete-shared
+16fe4
 16g-edit-linked-command
 16h-new-command-share
 16i-add-from-shared-light
@@ -559,6 +563,7 @@
 1f469
 1f600
 1f680
+1fffe
 1u128
 1u16
 1u64
@@ -646,6 +651,7 @@
 2x
 3's
 30-select
+303f
 30b-select-two
 30c-select-two-light
 30e
@@ -1892,6 +1898,7 @@ communities
 community-allotment
 compact
 compactly
+company's
 compare
 compare's
 compared
@@ -2587,6 +2594,7 @@ eggs
 egui
 egui's
 egui-winit
+egyptian
 eight
 eighteen
 either
@@ -2803,6 +2811,7 @@ f6f9ff
 f6fcff
 f7f4e8
 f8faff
+f8ff
 f9e497
 fa
 fa10
@@ -2858,6 +2867,7 @@ fd
 fd00
 fdc16b
 fdd0
+fdef
 fe00
 fe0e
 fe0f
@@ -2939,12 +2949,16 @@ fff5c9
 fff7e4
 fff8
 fff8e9
+fff9
+fffa
 fffade
 fffaff
+fffb
 fffc
 fffcf4
 fffcff
 fffd
+fffe
 fffeed
 ffff
 ffffff
@@ -3437,6 +3451,7 @@ hide
 hides
 hiding
 hierarchy
+hieroglyphs
 high
 highest
 highlight
@@ -3790,6 +3805,7 @@ keyboard-focused
 keycap
 keyed
 keys
+khitan
 khmer
 kids
 kill

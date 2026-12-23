@@ -169,3 +169,35 @@ fn what_could_pass_for_ascii_in_a_command_is_told() {
         assert!(!mimics(c), "U+{:04X}", u32::from(c));
     }
 }
+
+#[test]
+fn a_text_with_nothing_to_read_in_it_is_blank() {
+    for text in [
+        "",
+        " ",
+        "\t\r\n",
+        "\u{A0}\u{3000}\u{2028}",
+        "\u{200B}\u{FEFF}\u{E0041}",
+        "\u{3164}\u{2800}",
+        "\0\u{1B}",
+        // What sets a note apart from its text, and hieroglyphs in place.
+        "\u{FFF9}\u{FFFA}\u{FFFB}",
+        "\u{13430}\u{13438}\u{1343F}",
+        // Fillers of two scripts.
+        "\u{16FE4}",
+        "\u{13441}\u{13442}",
+        // Unicode never gives these a meaning.
+        "\u{FDD0}\u{FDEF}\u{FFFE}\u{FFFF}\u{1FFFE}\u{10FFFF}",
+    ] {
+        assert!(blank(text), "{text:?}");
+    }
+    assert!(!shows("\u{16FE4}\u{13441}\u{13442}"));
+    // The last three show where a font has them, or on what they follow.
+    for text in ["a", " . ", "\u{200D}é", "\u{F8FF}", "\u{0378}", "\u{0301}"] {
+        assert!(!blank(text), "{text:?}");
+    }
+    // Drawn, one to stand for half a blank and one around a number.
+    for text in ["\u{303F}", "\u{0600}"] {
+        assert!(!blank(text), "{text:?}");
+    }
+}

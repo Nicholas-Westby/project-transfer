@@ -3,7 +3,7 @@
 //! ticked otherwise, upper and lower case differ, a value is one line, and
 //! it can't be empty.
 
-use super::checks::{LINE_ENDS, lines};
+use super::checks::{LINE_ENDS, lines, no_answer};
 use super::pattern;
 use serde::{Deserialize, Serialize};
 
@@ -49,11 +49,12 @@ impl CustomType {
     /// sentence, or nothing when all there is to say is that it doesn't
     /// fit the pattern. It never repeats the value.
     pub fn check(&self, value: &str) -> Result<(), String> {
-        if value.is_empty() {
-            return match self.allow_empty {
-                true => Ok(()),
-                false => Err("It is empty.".into()),
-            };
+        match no_answer(value) {
+            None => {}
+            Some(why) if !self.allow_empty => return Err(why.into()),
+            Some(_) if value.is_empty() => return Ok(()),
+            // The pattern says which blanks fit.
+            Some(_) => {}
         }
         let several = value.contains(LINE_ENDS);
         if several && !self.several_lines {

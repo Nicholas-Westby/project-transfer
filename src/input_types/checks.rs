@@ -37,14 +37,18 @@ pub(super) fn lines(value: &str) -> Vec<&str> {
     lines
 }
 
-/// Something to read: not blank, and no control characters, such as the
-/// one that ends a value for most programs. Characters that only shape
-/// the text around them stay: some languages and emoji are written with
-/// them.
-pub(super) fn line(v: &str) -> Result<(), String> {
-    if v.trim().is_empty() {
-        return Err("It has nothing but spaces.".into());
+/// Why `value` is no answer, for a type that takes no empty value.
+pub(super) fn no_answer(value: &str) -> Option<&'static str> {
+    if value.is_empty() {
+        return Some("It is empty.");
     }
+    crate::proposals::blank(value).then_some("It has nothing to read in it.")
+}
+
+/// Text that shows: no control characters, such as the one that ends a
+/// value for most programs. Characters that only shape the text around
+/// them stay: some languages and emoji are written with them.
+pub(super) fn line(v: &str) -> Result<(), String> {
     if v.chars().any(|c| c.is_control() && c != '\t') {
         return Err("It has a character that can't be shown.".into());
     }

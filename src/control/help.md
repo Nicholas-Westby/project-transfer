@@ -404,7 +404,7 @@ Whoever set a command up can hold each of its inputs to a type, so that a value 
   - `pattern`: the regular expression, in the syntax of Rust's `regex` crate, which has no look-around and no back-references. The whole value has to fit it, with or without `^` and `$`. `\d`, `\w` and `\s` take only the digits 0 to 9, the letters a to z in either case with digits and the underscore, and the space, tab and line-break characters.
   - `ignore_case`: when true, upper and lower case are alike, for letters of every language. By Unicode's pairing, `k` then also takes the Kelvin sign and `s` the long s.
   - `several_lines`: when false, a value with a line break doesn't fit. When true, each line has to fit the pattern on its own.
-  - `allow_empty`: when true, an empty value fits whatever the pattern; when false, none does.
+  - `allow_empty`: when true, an empty value fits whatever the pattern. When false, neither an empty value nor one of only spaces or line breaks does.
 - `unknown`, or any other `type`, is one a newer version of Project Transfer has than this copy. This copy lets every value for it through, and the other computer decides. So it does for a `custom` type whose pattern this copy can't read, and for every input of a command that has more than 64 with a type, which no copy runs.
 
 Values are checked as they are sent: a space or a line break at either end is part of the value, and most types don't take one. For `path`, this computer checks how the value is written, and the other computer then follows it in the command's folder as the run starts, where a link that leads out of the folder is refused.

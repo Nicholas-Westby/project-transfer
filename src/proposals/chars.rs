@@ -29,8 +29,21 @@ const DEFAULT_IGNORABLE: [(char, char); 17] = [
     ('\u{E0000}', '\u{E0FFF}'),
 ];
 
-/// Assigned and drawn, but as a blank or a box with nothing in it.
-const BLANK: [char; 3] = ['\u{2800}', '\u{FFFC}', '\u{1D159}'];
+/// Assigned and drawn, but as a blank or a box with nothing in it. The
+/// last three fill a place in Egyptian and in Khitan writing.
+const BLANK: [char; 6] = [
+    '\u{2800}',
+    '\u{FFFC}',
+    '\u{1D159}',
+    '\u{13441}',
+    '\u{13442}',
+    '\u{16FE4}',
+];
+
+/// The format characters that are never drawn and that the list above
+/// leaves out: what sets a note apart from its text, and what puts
+/// hieroglyphs in place. The rest are drawn, around a number.
+const UNDRAWN: [(char, char); 2] = [('\u{FFF9}', '\u{FFFB}'), ('\u{13430}', '\u{1343F}')];
 
 /// Whether `c` shows nothing of itself where it is written: a default-
 /// ignorable code point, any other format character, one with nothing
@@ -43,7 +56,20 @@ pub fn shows_nothing(c: char) -> bool {
             | GeneralCategory::PrivateUse
             | GeneralCategory::Surrogate
     );
-    category || BLANK.contains(&c) || DEFAULT_IGNORABLE.iter().any(|&(a, b)| (a..=b).contains(&c))
+    category || BLANK.contains(&c) || ignorable(c)
+}
+
+fn ignorable(c: char) -> bool {
+    let mut ranges = DEFAULT_IGNORABLE.iter();
+    ranges.any(|&(a, b)| (a..=b).contains(&c))
+}
+
+/// Whether `c` shows nothing in any version of Unicode, which never gives
+/// a meaning to the last two of each 65,536 code points and to 32 more.
+fn never_drawn(c: char) -> bool {
+    let no_character = u32::from(c) & 0xFFFE == 0xFFFE || ('\u{FDD0}'..='\u{FDEF}').contains(&c);
+    let undrawn = UNDRAWN.iter().any(|&(a, b)| (a..=b).contains(&c));
+    ignorable(c) || BLANK.contains(&c) || undrawn || no_character
 }
 
 /// The four that show nothing where they stand and that writing needs
@@ -67,6 +93,15 @@ pub fn unseen(text: &str, kept: &[char]) -> Option<char> {
 pub fn shows(text: &str) -> bool {
     text.chars()
         .any(|c| !c.is_whitespace() && !shows_nothing(c))
+}
+
+/// Whether there is nothing in `text` that anyone could read: white space,
+/// control characters and characters that are never drawn. One that this
+/// version of Unicode has no shape for, such as a new emoji or a company's
+/// own sign, counts as something here, though `shows` can't tell.
+pub fn blank(text: &str) -> bool {
+    text.chars()
+        .all(|c| c.is_whitespace() || c.is_control() || never_drawn(c))
 }
 
 /// Whether `c` is a space other than the plain one, such as a no-break

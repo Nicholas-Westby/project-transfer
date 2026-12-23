@@ -92,8 +92,10 @@ fn one_line_keeps_its_spaces_but_nothing_that_ends_a_line() {
 
 #[test]
 fn one_line_is_something_to_read() {
-    assert_eq!(reason("line", "   "), "It has nothing but spaces.");
-    assert_eq!(reason("line", "\t"), "It has nothing but spaces.");
+    assert_eq!(reason("line", "   "), "It has nothing to read in it.");
+    assert_eq!(reason("line", "\t"), "It has nothing to read in it.");
+    // A zero-width space shows no more than a plain one does.
+    assert_eq!(reason("line", "\u{200B}"), "It has nothing to read in it.");
     // No program gets a value with one of these in it.
     assert_eq!(
         reason("line", "a\0b"),
@@ -149,6 +151,17 @@ fn a_file_is_named_by_its_full_path_on_either_kind_of_system() {
                 "It isn't a full path: give it from the top of the disk.",
                 "{id} {v:?}"
             );
+        }
+    }
+}
+
+/// Also one that reads a space as part of what it takes, as a path does.
+#[test]
+fn no_type_but_any_text_takes_a_value_with_nothing_to_read_in_it() {
+    let text = |t: &&Builtin| matches!(t.kind, Kind::Text | Kind::Files);
+    for t in BUILTINS.iter().filter(|t| !text(t)) {
+        for blank in ["", " ", "\t", "\u{A0}\u{3000}", "\u{200B}\u{FEFF}"] {
+            assert!(t.check(blank, None).is_err(), "{} {blank:?}", t.id);
         }
     }
 }
