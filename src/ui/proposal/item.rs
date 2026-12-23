@@ -231,21 +231,8 @@ fn decided(ui: &mut Ui, a: &Asked, item: &Item) {
             || !crate::remote_commands::ticked(c, a.from)
             || crate::remote_commands::gated(c))
     {
-        // Pull files and Push files run nothing: they transfer.
-        let files = matches!(item.what, What::PushFiles | What::PullFiles);
-        let who = if !crate::remote_commands::ticked(c, a.from) {
-            "cannot run it directly"
-        } else if crate::remote_commands::gated(c) && files {
-            "needs your approval for each transfer"
-        } else if crate::remote_commands::gated(c) {
-            "can request a run with your approval"
-        } else {
-            "can run it directly"
-        };
-        text = format!(
-            "Accepted and saved as {} in {project}. {} {who}.",
-            c.label, a.from_name
-        );
+        let who = words::may_run(a.s, c, a.from, a.from_name);
+        text = format!("Accepted and saved as {} in {project}. {who}.", c.label);
     }
     let pal = Palette::of(ui.ctx());
     let color = match item.state {

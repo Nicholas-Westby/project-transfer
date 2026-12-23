@@ -86,6 +86,44 @@ fn several_ticked_at_once_are_named_together() {
     );
 }
 
+/// The two that `pair` lets push and pull every project aren't held up by it.
+#[test]
+fn approval_is_promised_only_for_those_it_holds_up() {
+    let h = host();
+    let grant = |f: &[&Fixture]| FileGrant {
+        computers: f.iter().map(|f| id(f)).collect(),
+        gated: true,
+        ..Default::default()
+    };
+    let both = [&h.sandbox, &h.laptop];
+    let may = |f: &Fixture, pull| {
+        let mut peers = h.me.core.core.shared.peers.blocking_write();
+        let peer = peers.iter_mut().find(|p| p.id == id(f)).unwrap();
+        peer.allows.may_pull_from_me = pull;
+    };
+    let (sandbox, laptop) = (name(&h.sandbox), name(&h.laptop));
+    let anyway = "can pull from this computer anyway, without your approval.";
+
+    h.me.act(Action::ConfigureFiles(h.project, false, grant(&both[..1])));
+    assert_eq!(
+        h.said(),
+        format!("Saved `Pull files` for `garden`. {sandbox} {anyway}")
+    );
+    may(&h.laptop, false);
+    h.me.act(Action::ConfigureFiles(h.project, false, grant(&both)));
+    let waits = "needs your approval.";
+    assert_eq!(
+        h.said(),
+        format!("Each use of `Pull files` in `garden` by {laptop} {waits} {sandbox} {anyway}")
+    );
+    may(&h.sandbox, false);
+    h.me.act(Action::ConfigureFiles(h.project, false, grant(&both[..1])));
+    assert_eq!(
+        h.said(),
+        format!("Each use of `Pull files` in `garden` by {sandbox} {waits}")
+    );
+}
+
 #[test]
 fn ticking_others_changes_the_one_command_the_project_has() {
     let h = host();

@@ -1,5 +1,5 @@
 //! Local revisions are kept apart from the framed, untrusted proposal.
-use super::super::{command_fields, said, tick_mark, widgets};
+use super::super::{between, command_fields, said, tick_mark, widgets};
 use super::item::{Asked, about};
 use super::{Seen, text};
 use crate::proposals::{Item, ProposalId, Revision, Shown, What, command, fold::Reader};
@@ -56,18 +56,23 @@ pub fn editor(
             );
         }
     }
-    let file_grant = matches!(item.what, What::PushFiles | What::PullFiles);
+    let file_grant = match &item.what {
+        What::PushFiles => Some(remote_commands::PUSH_FILES),
+        What::PullFiles => Some(remote_commands::PULL_FILES),
+        _ => None,
+    };
     let Some(draft) = seen.revisions.get_mut(&key) else {
-        if file_grant {
+        if let Some(kind) = file_grant {
             widgets::caution(
                 ui,
                 "Transfers will start without asking again. Choose Revise to require approval each time.",
             );
+            between::unasked(ui, a.s, &[a.from], kind);
         }
         return None;
     };
     widgets::muted(ui, "Your revision");
-    if file_grant {
+    if let Some(kind) = file_grant {
         tick_mark::checkbox(
             ui,
             &mut draft.gated,
@@ -85,6 +90,7 @@ pub fn editor(
                 "Transfers will start without asking again."
             },
         );
+        between::unasked(ui, a.s, &[a.from], kind);
         return draft.check(&item.what, s, &a.s.me.input_types).err();
     }
     let name = a.from_name;

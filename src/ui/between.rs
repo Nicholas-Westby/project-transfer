@@ -4,23 +4,50 @@
 
 use super::theme::Palette;
 use crate::core::{PeerView, UiState};
-use crate::model::{Command, ProjectId, groups::Row};
+use crate::model::{Command, InstanceId, ProjectId, groups::Row};
 use crate::protocol::RemoteCommand;
-use crate::remote_commands::{Between, builtin, gated};
+use crate::remote_commands::{self, Between, builtin, gated, may_anyway};
 use egui::text::LayoutJob;
 use egui::{Label, RichText, TextFormat, TextStyle, Ui};
 
 /// For one this computer keeps, with every computer ticked for it.
 pub(super) fn here(s: &UiState, c: &Command) -> Option<String> {
     let between = Between::of(builtin(c)?, true)?;
-    Some(between.for_ticked(&ticked(s, c), gated(c)))
+    Some(between.for_ticked(&ticked(s, c), &waits(s, c)))
 }
 
 /// The names of the computers ticked for `c`.
 pub(super) fn ticked(s: &UiState, c: &Command) -> Vec<String> {
+    ticked_peers(s, c).map(|p| p.peer.name.clone()).collect()
+}
+
+fn ticked_peers<'a>(s: &'a UiState, c: &'a Command) -> impl Iterator<Item = &'a PeerView> {
     let all = c.remote.iter().flat_map(|r| &r.computers);
-    let known = all.filter_map(|id| s.peer(*id));
-    known.map(|v| v.peer.name.clone()).collect()
+    all.filter_map(|id| s.peer(*id))
+}
+
+/// The names of those among them whose requests by `c` wait for this
+/// computer's user.
+pub(super) fn waits(s: &UiState, c: &Command) -> Vec<String> {
+    if !gated(c) {
+        return vec![];
+    }
+    let kind = builtin(c).unwrap_or_default();
+    let wait = ticked_peers(s, c).filter(|p| !may_anyway(p.peer.allows, kind));
+    wait.map(|p| p.peer.name.clone()).collect()
+}
+
+/// Which of the computers `ids` need no approval for the built-in command
+/// `kind`, under a tick that asks for it, and how to change that.
+pub(super) fn unasked(ui: &mut Ui, s: &UiState, ids: &[InstanceId], kind: &str) {
+    let peers = ids.iter().filter_map(|id| s.peer(*id));
+    let those = peers.filter(|p| may_anyway(p.peer.allows, kind));
+    let names: Vec<String> = those.map(|p| p.peer.name.clone()).collect();
+    if !names.is_empty() {
+        let anyway = remote_commands::anyway(&names, kind);
+        let how = "Turn that off under Manage paired computers.";
+        super::widgets::caution(ui, &format!("{anyway}. {how}"));
+    }
 }
 
 /// For one that `peer` keeps for this computer.

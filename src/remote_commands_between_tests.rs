@@ -22,6 +22,35 @@ fn both_computers_read_the_same_two_ends() {
     }
 }
 
+/// By a permission for every project, which only the two commands that
+/// copy files have.
+#[test]
+fn who_may_transfer_anyway_is_said_by_the_way_the_files_go() {
+    let may = |push, pull| Permissions {
+        may_push_to_me: push,
+        may_pull_from_me: pull,
+    };
+    for (kind, push, pull) in [
+        (PULL_FILES, false, true),
+        (PUSH_FILES, true, false),
+        (COMPARE_PROJECT, false, false),
+        (TRANSFER_STATUS, false, false),
+    ] {
+        assert_eq!(may_anyway(may(true, false), kind), push, "{kind}");
+        assert_eq!(may_anyway(may(false, true), kind), pull, "{kind}");
+        assert!(!may_anyway(may(false, false), kind), "{kind}");
+    }
+    let two = ["Laptop", "Studio"].map(String::from);
+    assert_eq!(
+        anyway(&two, PULL_FILES),
+        "Laptop and Studio can pull from this computer anyway, without your approval"
+    );
+    assert_eq!(
+        anyway(&two[..1], PUSH_FILES),
+        "Laptop can push to this computer anyway, without your approval"
+    );
+}
+
 #[test]
 fn a_command_that_goes_between_no_computers_says_none() {
     for kind in ["backup", "restore", "mirror_files", ""] {
@@ -32,44 +61,49 @@ fn a_command_that_goes_between_no_computers_says_none() {
 
 #[test]
 fn where_it_is_kept_every_ticked_computer_is_named_and_starts_it() {
-    let said = |between: Between, names: &[&str], gated| {
-        let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
-        between.for_ticked(&names, gated)
-    };
+    let all = |names: &[&str]| -> Vec<String> { names.iter().map(|n| n.to_string()).collect() };
     use Between::*;
-    for (between, names, gated, words) in [
+    for (between, names, waits, words) in [
         (
             FromHere,
             &["Laptop"][..],
-            false,
+            &[][..],
             "From this computer to Laptop, when that computer asks",
         ),
         (
             ToHere,
             &["Laptop"],
-            true,
+            &["Laptop"],
             "From Laptop to this computer, when that computer asks and you approve",
         ),
         (
             FromHere,
             &["Laptop", "Sandbox"],
-            false,
+            &[],
             "From this computer to Laptop or Sandbox, when one of them asks",
         ),
         (
             Copies,
             &["Laptop", "Sandbox", "Studio"],
-            true,
+            &["Laptop", "Sandbox", "Studio"],
             "Between the copies on this computer and Laptop, Sandbox or Studio, when one of \
              them asks and you approve",
+        ),
+        // The others may do the same without the command.
+        (
+            FromHere,
+            &["Laptop", "Sandbox", "Studio"],
+            &["Laptop", "Studio"],
+            "From this computer to Laptop, Sandbox or Studio, when one of them asks and, for \
+             Laptop or Studio, you approve",
         ),
         (
             ToHere,
             &[],
-            true,
+            &[],
             "From another computer to this computer, once you tick one in Edit",
         ),
     ] {
-        assert_eq!(said(between, names, gated), words);
+        assert_eq!(between.for_ticked(&all(names), &all(waits)), words);
     }
 }

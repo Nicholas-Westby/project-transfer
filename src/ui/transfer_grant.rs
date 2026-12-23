@@ -2,7 +2,7 @@
 //! switching tabs in the editor.
 use super::add_command::{Asked, Draft, added};
 use super::pull_files::{PUSH_DOES, PUSH_GIVES, WHAT_IT_DOES, WHAT_IT_GIVES};
-use super::{dialogs, tick_mark, widgets};
+use super::{between, dialogs, tick_mark, widgets};
 use crate::backup::Operation;
 use crate::core::{FileGrant, GrantKind, UiState};
 use crate::model::Project;
@@ -174,6 +174,9 @@ pub(super) fn file_box(
     }
     if !ticked.is_empty() {
         super::remote_box::approval(ui, ticked, &mut grant.gated);
+        if grant.gated {
+            between::unasked(ui, s, ticked, kind.command().0);
+        }
         widgets::caution(
             ui,
             if compare {

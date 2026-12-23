@@ -31,6 +31,26 @@ fn the_sheet_that_adds_one_says_it_of_each_computer_ticked() {
     }
 }
 
+const WITHOUT: &str = ", without your approval. Turn that off under Manage paired computers.";
+
+/// The tick for approval doesn't hold for a computer that may do it anyway.
+#[test]
+fn a_sheet_that_asks_for_approval_names_who_does_without() {
+    for (row, does) in [("Pull files", "pull from"), ("Push files", "push to")] {
+        for (gated, may) in [(true, true), (true, false), (false, true)] {
+            let (_, mut h) = window(|s| {
+                kept_for(s, &[DESKTOP], gated);
+                s.peers[0].peer.allows.may_push_to_me = may;
+                s.peers[0].peer.allows.may_pull_from_me = may;
+            });
+            click(&mut h, &format!("Edit {row}"));
+            let said = format!("Desktop Swift Heron can {does} this computer anyway{WITHOUT}");
+            let shown = h.query_by_label(&said).is_some();
+            assert_eq!(shown, gated && may, "{row}, gated {gated}, may {may}");
+        }
+    }
+}
+
 /// Its user decides there by which way the files go.
 #[test]
 fn a_request_to_approve_says_it() {
@@ -63,6 +83,28 @@ fn a_proposed_one_says_it_before_it_is_accepted() {
             propose(s, waits(what, "So the build has the newest files."));
         });
         h.get_by_label(&format!("Files go: {ends}"));
+    }
+}
+
+/// Accepting it gives such a computer nothing it lacks, revised or not.
+#[test]
+fn a_proposed_one_says_when_its_computer_needs_no_approval() {
+    for (what, name, does) in [
+        (What::PullFiles, "Pull files", "pull from"),
+        (What::PushFiles, "Push files", "push to"),
+    ] {
+        for may in [true, false] {
+            let (_, mut h) = window(|s| {
+                propose(s, waits(what.clone(), "So the build has the newest files."));
+                s.peers[0].peer.allows.may_push_to_me = may;
+                s.peers[0].peer.allows.may_pull_from_me = may;
+            });
+            let said = format!("Desktop Swift Heron can {does} this computer anyway{WITHOUT}");
+            assert_eq!(h.query_by_label(&said).is_some(), may, "{does}");
+            click(&mut h, &format!("Revise for {name} for garden-planner"));
+            click(&mut h, "Require approval for every remote run");
+            assert_eq!(h.query_by_label(&said).is_some(), may, "{does}, revised");
+        }
     }
 }
 

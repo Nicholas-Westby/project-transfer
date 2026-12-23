@@ -9,7 +9,9 @@ use crate::ui_support::built_in::{kept_for, offered};
 use crate::ui_support::remote::{DESKTOP, LAPTOP};
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT, Queryable};
+use project_transfer::core::UiState;
 use project_transfer::model::CommandView;
+use uuid::Uuid;
 
 pub(super) const TO_DESKTOP: &str = "From this computer to Desktop Swift Heron";
 pub(super) const FROM_DESKTOP: &str = "From Desktop Swift Heron to this computer";
@@ -48,14 +50,39 @@ fn the_row_of_one_kept_here_says_who_starts_it_and_where_files_go() {
     }
 }
 
+/// Lets the paired computers `may` push and pull any project, and no other.
+fn allowed(s: &mut UiState, may: &[Uuid]) {
+    for p in &mut s.peers {
+        let may = may.contains(&p.peer.id);
+        p.peer.allows.may_push_to_me = may;
+        p.peer.allows.may_pull_from_me = may;
+    }
+}
+
+/// One that may pull anyway does it by that, and nobody here is asked.
 #[test]
-fn it_names_every_ticked_computer_and_your_approval() {
-    let (_, h) = window(|s| kept_for(s, &[DESKTOP, LAPTOP], true));
-    assert_eq!(
-        said_of(&h, "Pull files"),
-        "From this computer to Desktop Swift Heron or Laptop Quiet Finch, when one of them \
-         asks and you approve"
-    );
+fn it_names_every_ticked_computer_and_whose_transfers_you_approve() {
+    let ends = "From this computer to Desktop Swift Heron or Laptop Quiet Finch, when one of \
+                them asks";
+    let approve = " and you approve";
+    for (may, of_files, of_copies) in [
+        (&[][..], approve, approve),
+        (
+            &[DESKTOP],
+            " and, for Laptop Quiet Finch, you approve",
+            approve,
+        ),
+        (&[DESKTOP, LAPTOP], "", approve),
+    ] {
+        let (_, h) = window(|s| {
+            kept_for(s, &[DESKTOP, LAPTOP], true);
+            allowed(s, may);
+        });
+        assert_eq!(said_of(&h, "Pull files"), format!("{ends}{of_files}"));
+        assert!(said_of(&h, "Push files").ends_with(&format!("asks{of_files}")));
+        // Looking at both copies is a leave of its own.
+        assert!(said_of(&h, "Compare project").ends_with(&format!("asks{of_copies}")));
+    }
     let (_, h) = window(|s| kept_for(s, &[], false));
     assert_eq!(
         said_of(&h, "Push files"),

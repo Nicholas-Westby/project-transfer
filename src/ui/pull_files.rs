@@ -12,7 +12,7 @@ use crate::core::{Action, UiState, name_list};
 use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
 use crate::remote_commands::{
     COMPARE_DESCRIPTION, COMPARE_PROJECT, PULL_FILES, PUSH_FILES, STATUS_DESCRIPTION,
-    TRANSFER_STATUS, builtin, gated,
+    TRANSFER_STATUS, anyway, builtin, gated,
 };
 use egui::{RichText, Ui};
 
@@ -124,7 +124,10 @@ impl App {
                 super::tips::row_badge(ui, "Built in", &c.label, what_it_does(c));
                 let ticked = between::ticked(s, c);
                 if gated(c) && !ticked.is_empty() {
-                    let about = format!("Approve each request by {}.", name_list(&ticked));
+                    let about = match between::waits(s, c).as_slice() {
+                        [] => anyway(&ticked, builtin(c).unwrap_or_default()) + ".",
+                        waits => format!("Approve each request by {}.", name_list(waits)),
+                    };
                     super::tips::row_badge(ui, "Gated", &c.label, about);
                 }
                 if ends.is_none() {

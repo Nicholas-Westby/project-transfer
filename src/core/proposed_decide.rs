@@ -150,6 +150,10 @@ impl Core {
     ) -> Result<CommandId, String> {
         let mut made = None;
         let mut deleted_chain = false;
+        let peers = self.shared.peers.read().await;
+        let peer = peers.iter().find(|p| p.id == r.from);
+        let allows = peer.map(|p| p.allows).unwrap_or_default();
+        drop(peers);
         let done = self
             .edit_commands(|all, library| {
                 let now = shown(r, at, all, custom);
@@ -173,6 +177,7 @@ impl Core {
                 let by = By {
                     id: r.from,
                     name: &r.from_name,
+                    allows,
                 };
                 let (id, mut said) = apply(all, r, at, saved, by)?;
                 if let Decision::Revise(rev) = decision {

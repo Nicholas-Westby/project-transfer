@@ -4,10 +4,10 @@
 use super::chain_save::not_a_command;
 use super::projects::project;
 use super::{Core, name_list};
-use crate::model::{Command, InstanceId, ProjectId};
+use crate::model::{Command, InstanceId, Peer, ProjectId};
 use crate::remote_commands::{self, PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL};
 use crate::remote_commands::{
-    COMPARE_PROJECT, COMPARE_PROJECT_LABEL, TRANSFER_STATUS, TRANSFER_STATUS_LABEL,
+    COMPARE_PROJECT, COMPARE_PROJECT_LABEL, TRANSFER_STATUS, TRANSFER_STATUS_LABEL, may_anyway,
 };
 use crate::transfer::projects::now_ms;
 
@@ -47,23 +47,23 @@ impl Core {
         grant: FileGrant,
         kind: GrantKind,
     ) -> anyhow::Result<()> {
-        let paired = self.paired_among(&grant.computers).await;
-        self.edit_commands(|all, _| {
-            let p = project(all, id)?;
-            let (ids, names): (Vec<InstanceId>, Vec<String>) = paired.into_iter().unzip();
-            configure(p, ids, names, grant, kind)
-        })
-        .await
+        // One that isn't paired is left out: nothing could ask as it.
+        let paired = self.shared.peers.read().await.clone();
+        let ticked = |p: &Peer| grant.computers.contains(&p.id);
+        let ticked: Vec<Peer> = paired.into_iter().filter(ticked).collect();
+        self.edit_commands(|all, _| configure(project(all, id)?, &ticked, grant, kind))
+            .await
     }
 }
 
 fn configure(
     p: &mut crate::model::Project,
-    ids: Vec<InstanceId>,
-    names: Vec<String>,
+    ticked: &[Peer],
     grant: FileGrant,
     kind: GrantKind,
 ) -> Result<String, String> {
+    let ids: Vec<InstanceId> = ticked.iter().map(|p| p.id).collect();
+    let names: Vec<String> = ticked.iter().map(|p| p.name.clone()).collect();
     let name = &p.name;
     let (builtin, label) = kind.command();
     let push = kind == GrantKind::Push;
@@ -132,7 +132,22 @@ fn configure(
             )
         }
         (_, false, true, _) => {
-            format!("Each use of `{label}` in `{name}` by {who} needs your approval.")
+            let named = |anyway| -> Vec<String> {
+                let may = |p: &&Peer| may_anyway(p.allows, builtin) == anyway;
+                ticked.iter().filter(may).map(|p| p.name.clone()).collect()
+            };
+            let (waits, anyway) = (named(false), named(true));
+            let mut said = match waits.is_empty() {
+                true => format!("Saved `{label}` for `{name}`."),
+                false => {
+                    let who = name_list(&waits);
+                    format!("Each use of `{label}` in `{name}` by {who} needs your approval.")
+                }
+            };
+            if !anyway.is_empty() {
+                said += &format!(" {}.", remote_commands::anyway(&anyway, builtin));
+            }
+            said
         }
         (true, false, false, _) => {
             format!(

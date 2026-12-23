@@ -228,7 +228,8 @@ must not overlap the recovery folder.
   computer to Laptop, when that computer asks". Give each a description and
   choose whether to approve each transfer, including its preview. A push can
   replace or delete files. General push and pull permissions still grant
-  independent access. Turn those off for a peer if it should use only gated
+  independent access, and the app names the computers that need no approval
+  because of them. Turn those off for a peer if it should use only gated
   transfers.
 - **Compare project** lists paths found only here, only on the other
   computer, or with different contents, and reports description changes.

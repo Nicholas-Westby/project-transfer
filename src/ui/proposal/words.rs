@@ -5,8 +5,10 @@
 use super::super::theme::Palette;
 use super::super::{dialogs, said, widgets};
 use crate::core::UiState;
+use crate::model::{Command, InstanceId};
 use crate::proposals::ended::{Ended, How};
 use crate::proposals::{Kind, MAX_REPLY_CHARS, Received, State, What, command_name, kinds_said};
+use crate::remote_commands::{self, PULL_FILES, PUSH_FILES, may_anyway};
 use crate::transfer::projects::now_ms;
 use egui::{Align2, Frame, Id, Label, Margin, Order, RichText, TextEdit, Ui};
 
@@ -42,6 +44,24 @@ pub fn decided(state: State, kind: Kind, name: &str, project: &str, from: &str) 
         (State::Withdrawn, _) => format!("Withdrawn: {from} took this back."),
         (State::TurnedAway, _) => "Turned away: proposals were turned off.".into(),
     })
+}
+
+/// What `c`, saved from a proposal, lets `from`, called `name`, do.
+pub fn may_run(s: &UiState, c: &Command, from: InstanceId, name: &str) -> String {
+    let gated = remote_commands::gated(c);
+    // Pull files and Push files run nothing: they transfer.
+    let files = remote_commands::builtin(c).filter(|k| matches!(*k, PULL_FILES | PUSH_FILES));
+    if !remote_commands::ticked(c, from) {
+        return format!("{name} cannot run it directly");
+    }
+    match files {
+        Some(kind) if gated && (s.peer(from)).is_some_and(|p| may_anyway(p.peer.allows, kind)) => {
+            remote_commands::anyway(&[name.to_string()], kind)
+        }
+        Some(_) if gated => format!("{name} needs your approval for each transfer"),
+        _ if gated => format!("{name} can request a run with your approval"),
+        _ => format!("{name} can run it directly"),
+    }
 }
 
 /// "Laptop proposes a new command: Tag release", "Laptop proposes 2 new

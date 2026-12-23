@@ -9,7 +9,7 @@ use super::proposed_chain;
 use super::proposed_decide::CHANGED;
 use crate::chain;
 use crate::command_text::CommandText;
-use crate::model::{Command, CommandId, InstanceId, Os, Project};
+use crate::model::{Command, CommandId, InstanceId, Os, Permissions, Project};
 use crate::proposals::{Received, What, alike};
 use crate::remote_commands::{self, PULL_FILES, PULL_FILES_LABEL};
 use crate::shared_commands::stamp_after;
@@ -20,6 +20,8 @@ use crate::transfer::projects::now_ms;
 pub(super) struct By<'a> {
     pub id: InstanceId,
     pub name: &'a str,
+    /// What it may do here without any command.
+    pub allows: Permissions,
 }
 
 /// Makes the change the item of `r` at `at` asks for: for a command,
@@ -205,13 +207,16 @@ pub(super) fn revise(
             remote_commands::PUSH_FILES => "replace and delete project files",
             _ => "copy its files from this computer",
         };
-        let when = match remote.gated {
-            true => "once you approve each transfer",
-            false => "without asking again",
+        let then = match remote.gated {
+            true if remote_commands::may_anyway(by.allows, kind) => {
+                remote_commands::anyway(&[by.name.to_string()], kind)
+            }
+            true => format!("{} can {does} once you approve each transfer", by.name),
+            false => format!("{} can {does} without asking again", by.name),
         };
         return Ok(format!(
-            "Added `{}` to `{name}`, as you revised it. {} can {does} {when}.",
-            c.label, by.name
+            "Added `{}` to `{name}`, as you revised it. {then}.",
+            c.label
         ));
     }
     if !revision.remote {
