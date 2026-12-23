@@ -1,8 +1,9 @@
 //! Running a project's commands here and collecting their output for the UI.
 //! Output goes only to the UI, never to the log.
 
+use super::history_tracking::Tracking;
 use super::state::{OutputLine, RunStatus, StateHandle};
-use super::{Core, RunClock, lock};
+use super::{Core, lock};
 use crate::commands::{CommandOutput, Running};
 use crate::model::{CommandId, InstanceId};
 use crate::run_files::RunFolder;
@@ -11,6 +12,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 
 /// The commands running here: one run of each at a time, whoever asked.
 #[derive(Clone, Default)]
@@ -188,32 +190,31 @@ impl Live {
     }
 }
 
+/// A command that started here, and where what it prints goes.
+pub(super) struct Shown {
+    pub(super) cmd: CommandId,
+    /// Its place in the history, which counts its time too.
+    pub(super) record: Tracking,
+    /// The chain it is a step of, and that one's place in the history. A
+    /// chain shares one output panel across all of its steps, and keeps
+    /// what they print beside what each of them does.
+    pub(super) chain: Option<(CommandId, Uuid)>,
+}
+
 impl Core {
-    /// Shows what a started command prints until it ends, with `clock`
-    /// counting how long that takes. `each` sees every event first, and
-    /// `ended` says how it went.
+    /// Shows what a started command prints until it ends. `each` sees
+    /// every event first, and `ended` says how it went. Only a chain
+    /// itself finishes its panel.
     pub(super) fn follow(
         &self,
-        cmd: CommandId,
-        clock: RunClock,
-        rx: Receiver<CommandOutput>,
-        each: impl FnMut(&CommandOutput) + Send + 'static,
-        ended: impl FnOnce(&StateHandle, &RunStatus) + Send + 'static,
-    ) {
-        self.follow_into((cmd, cmd), clock, rx, each, ended);
-    }
-
-    /// A chain shares one output panel across all of its steps, so what
-    /// runs and whose panel shows it are two. Only the chain itself
-    /// finishes that panel.
-    pub(super) fn follow_into(
-        &self,
-        (cmd, panel): (CommandId, CommandId),
-        clock: RunClock,
+        shown: Shown,
         rx: Receiver<CommandOutput>,
         mut each: impl FnMut(&CommandOutput) + Send + 'static,
         ended: impl FnOnce(&StateHandle, &RunStatus) + Send + 'static,
     ) {
+        let Shown { cmd, record, chain } = shown;
+        let panel = chain.map_or(cmd, |(id, _)| id);
+        let clock = record.clock().clone();
         let (ui, runs) = (self.ui.clone(), self.runs.clone());
         let live = lock(&runs.live).get(&cmd).map(|l| l.run.clone());
         if let Some(run) = live {
@@ -230,20 +231,17 @@ impl Core {
                 each(&out);
                 let status = match out {
                     CommandOutput::Line { stderr, text, open } => {
+                        let line = OutputLine::new(stderr, text);
                         ui.update(|s| {
                             if let Some(r) = s.command_runs.get_mut(&panel) {
-                                if continued
-                                    && let Some(last) = r.lines.last_mut()
-                                    && last.stderr == stderr
-                                    && last.text.len() + text.len() <= crate::commands::MAX_LINE
-                                {
-                                    last.text.push_str(&text);
-                                } else {
-                                    r.push(OutputLine { stderr, text });
-                                }
-                                continued = open;
+                                r.print(&line, continued);
+                            }
+                            s.history.print(record.id(), &line, continued);
+                            if let Some((_, whole)) = chain {
+                                s.history.print(whole, &line, continued);
                             }
                         });
+                        continued = open;
                         continue;
                     }
                     CommandOutput::At { .. } | CommandOutput::Step { .. } => continue,
@@ -265,6 +263,7 @@ impl Core {
                     }
                 });
                 runs.remove(cmd);
+                record.ended(&status);
                 ended(&ui, &status);
                 break;
             }

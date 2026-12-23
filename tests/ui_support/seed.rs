@@ -228,10 +228,7 @@ pub fn seeded_state() -> UiState {
             last_with_you: false,
         },
     );
-    let out = |t: &str, stderr| OutputLine {
-        stderr,
-        text: t.into(),
-    };
+    let out = |t: &str, stderr| OutputLine::new(stderr, t);
     s.command_runs.insert(
         id(30),
         CommandRun {

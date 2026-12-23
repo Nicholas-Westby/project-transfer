@@ -106,10 +106,7 @@ fn output_keeps_only_the_newest_lines() {
         clock: Default::default(),
     };
     for i in 0..OUTPUT_CAP + 5 {
-        run.push(OutputLine {
-            stderr: false,
-            text: i.to_string(),
-        });
+        run.push(OutputLine::new(false, i.to_string()));
     }
     assert_eq!(run.lines.len(), OUTPUT_CAP);
     assert_eq!(run.lines[0].text, "5");

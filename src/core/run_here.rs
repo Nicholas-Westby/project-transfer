@@ -5,7 +5,7 @@ use super::Core;
 use super::commands::live_command;
 use super::pull_files::{Not, not_for};
 use super::run_files_here::with_files;
-use super::runs::Reservation;
+use super::runs::{Reservation, Shown};
 use super::state::{CommandRun, RunStatus};
 use crate::command_inputs;
 use crate::commands;
@@ -208,8 +208,8 @@ impl Core {
         let running = match commands::run_with_input(&command.line, &cwd, &env, tx, true) {
             Ok(r) => r,
             Err(e) => {
-                record.finish(super::Outcome::Failed);
                 let why = format!("Could not run `{}`: {e:#}", command.label);
+                record.ended(&RunStatus::Failed(why.clone()));
                 self.ui.update(|s| {
                     if let Some(r) = s.command_runs.get_mut(&cmd) {
                         r.status = RunStatus::Failed(why.clone());
@@ -252,13 +252,16 @@ impl Core {
             .info(format!("Running `{}` in `{project}`{with}.", command.label));
         let finished = self.shared.run_events.started(id, &command);
         let label = command.label;
-        self.follow(
+        let shown = Shown {
             cmd,
-            clock.clone(),
+            record,
+            chain: None,
+        };
+        self.follow(
+            shown,
             rx,
             |_| {},
             move |ui, status| {
-                record.finish(status.into());
                 finished(status, clock.read());
                 match status {
                     RunStatus::Exited(Some(code)) => {

@@ -614,7 +614,7 @@ Local and remote starts of offered scripts and chains count. Only the chain as a
 
 ## Output in the desktop app
 
-When a program runs a script or chain, both computers show its output. The requesting window can stop the run. Hiding output folds the current run. A new run opens automatically. **Copy output** copies the retained lines, including error output.
+When a program runs a script or chain, both computers show its output. The requesting window can stop the run. Hiding output folds the current run. A new run opens automatically. **Copy output** copies the retained lines, including error output. Both computers also keep a run's output in the command's **History** until the app quits, for their users alone.
 
 ## Hidden scripts and saved settings
 

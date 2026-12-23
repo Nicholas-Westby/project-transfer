@@ -50,6 +50,7 @@ pub mod help;
 mod help_keys;
 mod help_search;
 pub mod history;
+mod history_output;
 mod ignore_effect;
 mod ignore_settings;
 mod ignore_sheet;

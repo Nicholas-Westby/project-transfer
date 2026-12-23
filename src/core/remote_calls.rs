@@ -171,6 +171,7 @@ impl Core {
         tokio::spawn(async move {
             let ui = core.ui.clone();
             let shown = |event| {
+                record.told(&event);
                 ui.update(|s| {
                     if let Some(r) = s.remote_runs.get_mut(&key) {
                         r.told(event);
@@ -187,7 +188,7 @@ impl Core {
                 Ok(end) => RunStatus::Exited(end.code),
                 Err(e) => RunStatus::Failed(format!("{e:#}")),
             };
-            record.finish((&status).into());
+            record.ended(&status);
             match &status {
                 RunStatus::Exited(Some(code)) => core
                     .ui

@@ -28,10 +28,7 @@ fn rounded_otherwise() -> Vec<ThemeChoice> {
 }
 
 fn output(s: &mut UiState) {
-    let line = OutputLine {
-        stderr: false,
-        text: "resolving packages".into(),
-    };
+    let line = OutputLine::new(false, "resolving packages");
     let run = CommandRun {
         id: uuid::Uuid::new_v4(),
         lines: vec![line],

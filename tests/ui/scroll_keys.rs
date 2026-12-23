@@ -272,10 +272,7 @@ fn a_commands_output_takes_the_keyboard_once_it_has_more_than_shows() {
     let mut h = app(|s| {
         let run = s.command_runs.get_mut(&id(30)).expect("the seeded run");
         run.lines = (0..40)
-            .map(|n| OutputLine {
-                stderr: false,
-                text: format!("output line {n}"),
-            })
+            .map(|n| OutputLine::new(false, format!("output line {n}")))
             .collect();
     });
     let first = |h: &H| h.get_by_label("output line 0").rect().top();

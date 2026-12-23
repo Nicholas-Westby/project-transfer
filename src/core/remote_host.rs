@@ -174,9 +174,13 @@ impl Core {
             // Does nothing once the command has ended.
             running.stop();
         });
-        self.follow(
+        let shown = runs::Shown {
             cmd,
-            clock.clone(),
+            record,
+            chain: None,
+        };
+        self.follow(
+            shown,
             rx,
             move |out: &CommandOutput| {
                 // An asker that left is no reason to stop reading: the
@@ -184,7 +188,6 @@ impl Core {
                 let _ = to_asker.blocking_send(out.clone());
             },
             move |ui, status| {
-                record.finish(status.into());
                 finished(status, clock.read());
                 match status {
                     RunStatus::Exited(Some(code)) => ui.info(format!(

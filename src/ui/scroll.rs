@@ -252,6 +252,11 @@ fn keys(ui: &Ui, r: &Response, across: bool, line: f32, view: f32) {
     }
 }
 
+/// Scrolls the area `ui` is in to its end, as the End key does.
+pub(super) fn to_end(ui: &Ui) {
+    ui.scroll_with_delta_animation(vec2(0.0, -ALL), ScrollAnimation::none());
+}
+
 /// How far a key, with or without Shift, moves text with lines `line`
 /// high and a page of `page`: up for a key that shows what is further
 /// down.

@@ -162,11 +162,18 @@ must not overlap the recovery folder.
   the wait for approval, an earlier run or files. A chain's includes the
   pauses between its repeats. The line under a command's output shows it
   too, with a clock while the command runs. **Show inputs**
-  reveals the values supplied for one run and the names of files. Treat
-  these values as sensitive. File contents, saved configuration values and
-  interactive replies stay out of history. **Clear history** removes the
-  entries for that command. Quitting clears all history. It lives in memory
-  only, up to 50 runs per command, 512 overall and 64 KiB of inputs per run.
+  reveals the values supplied for one run and the names of files. **Show
+  output** opens what it printed, so far if it still runs, and **Copy
+  output** there puts it on the clipboard. Treat both as sensitive: the
+  inputs hide again when the window goes into the background, and an output
+  shows until you go back to the history. File contents, saved
+  configuration values and interactive replies stay out of history, unless
+  the command prints them. **Clear history** removes the entries for that
+  command. Quitting clears all history. It lives in memory only, up to 50
+  runs per command, 512 overall and 64 KiB of inputs per run. Of a long
+  output it keeps the last 2,000 lines, up to 1 MiB. Once all output
+  together passes 16 MiB, the oldest runs lose theirs. The history says when
+  some of it is gone.
 - **Inputs** such as `$INPUT_VERSION` prompt at run time. Choose an
   [input type](docs/inputs.md) for validation or to pass files. Tick
   **Required** for one that must not be left empty: the command doesn't

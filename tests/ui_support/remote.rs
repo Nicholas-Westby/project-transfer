@@ -57,10 +57,7 @@ pub fn offered(s: &mut UiState, token_line: &str) {
 
 /// A run of `API token` on Desktop Swift Heron that printed `lines`.
 pub fn token_run(s: &mut UiState, lines: &[&str], status: RunStatus) {
-    let lines = lines.iter().map(|t| OutputLine {
-        stderr: false,
-        text: t.to_string(),
-    });
+    let lines = lines.iter().map(|t| OutputLine::new(false, *t));
     let run = CommandRun {
         id: uuid::Uuid::new_v4(),
         lines: lines.collect(),
@@ -140,6 +137,8 @@ pub fn pull_offered(s: &mut UiState) {
     s.remote_commands.insert(DESKTOP, vec![c]);
 }
 
+/// Two runs of the seed's Install git hooks: one that failed, and a newer
+/// one with more output than shows at once.
 pub fn history(s: &mut UiState) {
     use project_transfer::core::{Outcome, PastRun};
     use project_transfer::model::groups::Row;
@@ -155,6 +154,19 @@ pub fn history(s: &mut UiState) {
         run.parameter("INPUT_BRANCH", "main");
         let id = run.id;
         s.history.start(run);
+        let mut print = |stderr: bool, text: &str| {
+            s.history.print(id, &OutputLine::new(stderr, text), false);
+        };
+        print(false, &format!("Fetching hooks {version}"));
+        if code == 0 {
+            for hook in 1..=30 {
+                print(false, &format!("Installed hook {hook} of 30"));
+            }
+            print(true, "warning: pre-push was there already");
+            print(false, "All hooks are in place.");
+        } else {
+            print(true, &format!("error: there is no {version}"));
+        }
         s.history.finish(id, Outcome::Exited(code));
     }
 }

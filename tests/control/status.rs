@@ -55,13 +55,10 @@ fn transfer_status_reports_a_direction_without_transferring_or_listing_files() {
     wait(&pair.host, "history of four status checks", |s| {
         s.history.recent(garden, Row::Here(id)).count() == 4
     });
-    for (history, row) in [
-        (pair.host.state().history.clone(), Row::Here(id)),
-        (
-            pair.sandbox.state().history.clone(),
-            Row::There(pair.host_id, id),
-        ),
-    ] {
+    let host = pair.host.state().history.clone();
+    let sandbox = pair.sandbox.state().history.clone();
+    let asked = Row::There(pair.host_id, id);
+    for (history, row) in [(&host, Row::Here(id)), (&sandbox, asked)] {
         let checks: Vec<_> = history.recent(garden, row).collect();
         assert_eq!(checks.len(), 4);
         assert!(
@@ -70,6 +67,16 @@ fn transfer_status_reports_a_direction_without_transferring_or_listing_files() {
                 .all(|r| r.parameters.is_empty() && r.outcome == Outcome::Completed)
         );
     }
+    // What each check found is for the computer that asked.
+    let last = sandbox.recent(garden, asked).next().unwrap();
+    let found: Vec<_> = last.output.lines().map(|l| l.text.as_str()).collect();
+    let push = format!(
+        "Transfer needed. Likely direction is push, from this computer to {}.",
+        pair.host.state().me.name
+    );
+    assert_eq!(found, [push]);
+    let theirs = host.recent(garden, Row::Here(id));
+    assert!(theirs.into_iter().all(|r| r.output.is_empty()));
     assert!(!there.join("local").exists());
     assert!(
         pair.host

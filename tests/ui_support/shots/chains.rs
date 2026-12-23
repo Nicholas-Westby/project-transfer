@@ -154,10 +154,7 @@ fn runs(dir: &Path) {
 
 /// `Release` on its third look whether the server is up.
 fn run() -> CommandRun {
-    let said = |text: &str| OutputLine {
-        stderr: false,
-        text: text.into(),
-    };
+    let said = |text: &str| OutputLine::new(false, text);
     let lines = [
         "2.1 Build",
         "Build passed in 41s309ms.",

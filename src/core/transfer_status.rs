@@ -159,6 +159,7 @@ impl Core {
         let report = match tokio::time::timeout_at(by, check).await {
             Ok(Ok(d)) => d,
             Ok(Err(reply)) => {
+                record.print(true, reply.why());
                 record.finish(super::Outcome::Failed);
                 return reply;
             }
@@ -167,13 +168,14 @@ impl Core {
                 return never_started(cmd, Reached::Nothing, ask.timeout);
             }
         };
+        let mut out = Collected::with_room(crate::control::run::OUTPUT_ROOM);
+        for line in report.lines(&cmd.computer_name) {
+            record.print(line.stderr, line.text.as_str());
+            out.push(line);
+        }
         record.finish(super::Outcome::Completed);
         if let Some(off) = self.transfers_off().await {
             return off;
-        }
-        let mut out = Collected::with_room(crate::control::run::OUTPUT_ROOM);
-        for line in report.lines(&cmd.computer_name) {
-            out.push(line);
         }
         let took = clock.read().unwrap_or_default();
         let mut value = result(cmd, &out, &Ended::Exited(Some(0)), took);

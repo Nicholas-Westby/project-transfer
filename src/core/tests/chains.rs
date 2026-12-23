@@ -259,7 +259,7 @@ fn stopping_a_chain_ends_the_wait_before_the_next_try() {
 }
 
 #[test]
-fn only_the_current_step_receives_the_reply_and_no_reply_goes_in_the_log() {
+fn only_the_current_step_receives_the_reply_and_neither_log_nor_history_keeps_it() {
     #[cfg(unix)]
     let line = "printf 'Continue? '; read -r x; test \"$x\" = choice";
     #[cfg(windows)]
@@ -294,4 +294,12 @@ fn only_the_current_step_receives_the_reply_and_no_reply_goes_in_the_log() {
             .all(|l| !l.text.contains("choice"))
     );
     assert!(s.activity.iter().all(|l| !l.text.contains("choice")));
+    // The history of the chain and of its step has the prompt alone.
+    for of in [c.id, id] {
+        let mut runs = s.history.recent(p.id, crate::model::groups::Row::Here(of));
+        let kept = runs.next().unwrap().output.lines();
+        let kept: Vec<_> = kept.map(|l| l.text.as_str()).collect();
+        assert!(kept.iter().any(|l| l.ends_with("Continue? ")), "{kept:?}");
+        assert!(kept.iter().all(|l| !l.contains("choice")), "{kept:?}");
+    }
 }

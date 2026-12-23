@@ -2,7 +2,9 @@
 //! stands, here or on another computer.
 
 use super::RunClock;
+use crate::commands::MAX_LINE;
 use crate::net::{Printed, RunEvent};
+use std::sync::Arc;
 
 /// Output lines kept per command; the oldest go first.
 pub const OUTPUT_CAP: usize = 2000;
@@ -11,7 +13,8 @@ pub const OUTPUT_CAP: usize = 2000;
 pub struct CommandRun {
     /// Stable across snapshots, even if two runs print the same lines between frames.
     pub id: uuid::Uuid,
-    pub lines: Vec<OutputLine>,
+    /// Shared with the history and with every frame that draws them.
+    pub lines: Vec<Arc<OutputLine>>,
     pub input: Option<crate::commands::Replies>,
     pub status: RunStatus,
     /// The paired computer this one runs the command for, when it does.
@@ -32,6 +35,23 @@ pub struct CommandRun {
 pub struct OutputLine {
     pub stderr: bool,
     pub text: String,
+}
+
+impl OutputLine {
+    pub fn new(stderr: bool, text: impl Into<String>) -> Arc<OutputLine> {
+        let text = text.into();
+        Arc::new(OutputLine { stderr, text })
+    }
+
+    /// Adds `more` to this line, unless it is of the other output or makes
+    /// the line too long. Whoever else has the line keeps it as it was.
+    pub(super) fn join(self: &mut Arc<Self>, more: &OutputLine) -> bool {
+        let joins = self.stderr == more.stderr && self.text.len() + more.text.len() <= MAX_LINE;
+        if joins {
+            Arc::make_mut(self).text.push_str(&more.text);
+        }
+        joins
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -85,12 +105,20 @@ impl CommandRun {
             RunEvent::Printed(Printed { stderr, text, .. }) => {
                 // Only a command that started prints.
                 (self.waiting, self.sending) = (false, None);
-                self.push(OutputLine { stderr, text });
+                self.push(OutputLine::new(stderr, text));
             }
         }
     }
 
-    pub fn push(&mut self, line: OutputLine) {
+    /// Adds what a command here printed, which goes on in the last line
+    /// when it is `continued`.
+    pub(super) fn print(&mut self, line: &Arc<OutputLine>, continued: bool) {
+        if !continued || !self.lines.last_mut().is_some_and(|last| last.join(line)) {
+            self.push(line.clone());
+        }
+    }
+
+    pub fn push(&mut self, line: Arc<OutputLine>) {
         self.lines.push(line);
         if self.lines.len() > OUTPUT_CAP {
             let extra = self.lines.len() - OUTPUT_CAP;

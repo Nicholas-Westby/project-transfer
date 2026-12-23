@@ -5,7 +5,7 @@ use super::chains::click;
 use crate::ui_support::remote::{self, HOOKS};
 use crate::ui_support::{FakeBackend, ui_harness};
 use egui_kittest::kittest::Queryable;
-use project_transfer::core::Action;
+use project_transfer::core::{Action, OutputLine, PastRun};
 use project_transfer::model::groups::Row;
 use project_transfer::ui::Backend;
 
@@ -81,4 +81,39 @@ fn inputs_shown_when_the_window_was_minimized_are_hidden_once_it_is_back() {
     assert!(h.query_by_label_contains("v2.3.1").is_none());
     h.get_by_label_contains("Show inputs for run 2");
     assert!(fake.actions().is_empty());
+}
+
+/// Beside who asked for the run or, where that name is long, under it.
+#[test]
+fn the_buttons_of_a_run_stay_side_by_side() {
+    for name in [
+        "Desk",
+        "Studio Computer Amber Otter",
+        "Managed’s Virtual Machine Swift Wombat",
+    ] {
+        let fake = FakeBackend::seeded();
+        fake.update(|s| {
+            for inputs in [1, 0] {
+                let source = format!("Requested by {name}");
+                let mut run = PastRun::new(s.projects[0].id, Row::Here(HOOKS), source);
+                for _ in 0..inputs {
+                    run.parameter("INPUT_VERSION", "v2.3.1");
+                }
+                let id = run.id;
+                s.history.start(run);
+                let line = OutputLine::new(false, "Fetching hooks");
+                s.history.print(id, &line, false);
+            }
+        });
+        let mut h = ui_harness(fake);
+        click(&mut h, "History of Install git hooks");
+        let middle = |of: &str| h.get_by_label_contains(of).rect().center().y;
+        for (left, right) in [
+            ("Show inputs for run 1", "Show output for run 1"),
+            ("No inputs", "Show output for run 2"),
+        ] {
+            let off = middle(left) - middle(right);
+            assert!(off.abs() < 1.0, "{left} is {off} beside {right}, {name}");
+        }
+    }
 }

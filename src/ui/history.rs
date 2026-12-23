@@ -1,10 +1,10 @@
-//! A command's session history. Reveal one run's parameters at a time,
-//! and hide them when the window goes into the background.
+//! A command's session history. Reveal one run's parameters or output at a
+//! time, and hide the parameters when the window goes into the background.
 use super::proposal::text;
 use super::run_status::tick;
 use super::theme::Palette;
 use super::tips::Tips as _;
-use super::{App, Sheet, between, dialogs, said, widgets};
+use super::{App, Sheet, between, dialogs, history_output, said, widgets};
 use crate::core::{Action, Outcome, PastRun, UiState};
 use crate::model::{ProjectId, groups::Row};
 use crate::proposals::fold::Reader;
@@ -20,6 +20,8 @@ pub struct Draft {
     label: String,
     in_list: bool,
     reveal: Option<Uuid>,
+    /// The run whose output shows, in a sheet of its own.
+    output: Option<Uuid>,
     clearing: bool,
     /// The button just pressed gave way to another, which takes the
     /// keyboard from it.
@@ -49,7 +51,7 @@ impl App {
         }
         .unwrap_or_else(|| label.into());
         let b = widgets::quiet(ui, "History", None)
-            .tip("See recent runs and the inputs supplied since the app opened.");
+            .tip("See the runs since the app opened, with their inputs and output.");
         if said::named(b, &format!("History of {label}")).clicked() {
             self.view.sheet = Sheet::History(Draft {
                 project,
@@ -57,6 +59,7 @@ impl App {
                 label,
                 in_list,
                 reveal: None,
+                output: None,
                 clearing: false,
                 moved: false,
             });
@@ -66,16 +69,21 @@ impl App {
     pub(super) fn history_sheet(&mut self, ui: &mut Ui, s: &UiState, mut d: Draft) {
         let mut all: Vec<_> = s.history.recent(d.project, d.row).collect();
         all.sort_by_key(|r| std::cmp::Reverse(r.at_ms));
-        if !dialogs::in_front(ui) || !s.approvals.is_empty() {
+        if !dialogs::in_front(ui) {
             d.reveal = None;
         }
-        let r = dialogs::sheet(ui, ("run history", d.project, d.row), 540., true, |ui| {
-            let compact = ui.ctx().content_rect().height() < 400. || d.label.chars().count() > 65;
-            if compact {
-                dialogs::sheet_title(ui, "Run history");
-            } else {
-                dialogs::sheet_title(ui, &format!("Run history for {}", d.label));
+        // Newer runs can take its place, or the room of what it printed.
+        let shown = all.iter().position(|r| d.output == Some(r.id));
+        if let Some(at) = shown.filter(|at| !all[*at].output.is_empty()) {
+            if history_output::sheet(ui, all[at], all.len() - at, &d.label) {
+                d.output = None;
             }
+            self.view.sheet = Sheet::History(d);
+            return;
+        }
+        d.output = None;
+        let r = dialogs::sheet(ui, ("run history", d.project, d.row), 540., true, |ui| {
+            let compact = title(ui, "Run history", "for", &d.label);
             dialogs::sheet_text(ui, "Recent runs", |ui| {
                 if compact {
                     ui.strong(&d.label);
@@ -85,13 +93,13 @@ impl App {
                 }
                 widgets::muted(
                     ui,
-                    "Newest first. History clears when you quit. Inputs and file names stay hidden until you show them.",
+                    "Newest first. History clears when you quit. Inputs, file names and output stay hidden until you show them.",
                 );
                 ui.add_space(8.);
                 for (n, run) in all.iter().enumerate() {
                     ui.push_id(run.id, |ui| {
                         ui.separator();
-                        entry(ui, run, all.len() - n, &mut d.reveal);
+                        entry(ui, run, all.len() - n, &mut d);
                         ui.add_space(6.);
                     });
                 }
@@ -140,7 +148,21 @@ impl App {
     }
 }
 
-fn entry(ui: &mut Ui, run: &PastRun, n: usize, reveal: &mut Option<Uuid>) {
+/// Titles a sheet `what`, such as "Run history", "for" or "of" the command
+/// `label`. A long name or a short window leaves the command out, and it is
+/// for the text under the title to name it: whether that is so.
+pub(super) fn title(ui: &mut Ui, what: &str, of: &str, label: &str) -> bool {
+    let compact = ui.ctx().content_rect().height() < 400. || label.chars().count() > 65;
+    if compact {
+        dialogs::sheet_title(ui, what);
+    } else {
+        dialogs::sheet_title(ui, &format!("{what} {of} {label}"));
+    }
+    compact
+}
+
+/// When `run` started, how it stands and how long it took.
+pub(super) fn head(ui: &mut Ui, run: &PastRun) {
     let pal = Palette::of(ui.ctx());
     let (status, color) = match run.outcome {
         Outcome::Running => ("Running".into(), pal.route),
@@ -151,13 +173,12 @@ fn entry(ui: &mut Ui, run: &PastRun, n: usize, reveal: &mut Option<Uuid>) {
         Outcome::Completed => ("Completed".into(), pal.added),
         Outcome::Exited(code) => (format!("Failed · Exit {code}"), pal.removed),
     };
-    let when = date_time(run.at_ms);
     let time = run.clock.read().map(|time| match run.outcome {
         Outcome::Running => run_clock(time),
         _ => run_time(time),
     });
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(&when).strong());
+        ui.label(RichText::new(date_time(run.at_ms)).strong());
         ui.label(RichText::new(status).color(color));
         if let Some(time) = time {
             let said = widgets::small_muted(ui, time);
@@ -166,29 +187,49 @@ fn entry(ui: &mut Ui, run: &PastRun, n: usize, reveal: &mut Option<Uuid>) {
             }
         }
     });
+}
+
+fn entry(ui: &mut Ui, run: &PastRun, n: usize, d: &mut Draft) {
+    head(ui, run);
+    let pal = Palette::of(ui.ctx());
+    let of = format!("run {n} at {}", date_time(run.at_ms));
     let mut opened = false;
     ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = super::links::gap(ui);
+        let gap = super::links::gap(ui);
+        ui.spacing_mut().item_spacing.x = gap;
         widgets::muted(ui, &run.source);
+        // Both go under a long name, not one of them.
+        let wide = |label: &str| widgets::text_width(ui, label);
+        super::rows::room_for(ui, wide("Show inputs") + gap + wide("Show output"));
+        // A line is as tall as what it starts with, which may be small print.
+        ui.set_row_height(ui.spacing().interact_size.y);
         if !run.parameters.is_empty() {
-            let open = *reveal == Some(run.id);
+            let open = d.reveal == Some(run.id);
             let label = if open { "Hide inputs" } else { "Show inputs" };
             let b = said::named(
                 widgets::quiet(ui, label, Some(pal.route)),
-                &format!("{label} for run {n} at {when}"),
+                &format!("{label} for {of}"),
             );
             said::expanded(&b, open);
             if let Some(show) =
                 said::expansion(ui.ctx(), b.id).or_else(|| b.clicked().then_some(!open))
             {
                 opened = show && !open;
-                *reveal = show.then_some(run.id);
+                d.reveal = show.then_some(run.id);
             }
         } else if !run.truncated {
             widgets::small_muted(ui, "No inputs");
         }
+        if !run.output.is_empty() {
+            let show = widgets::quiet(ui, "Show output", Some(pal.route));
+            if said::named(show, &format!("Show output for {of}")).clicked() {
+                d.output = Some(run.id);
+            }
+        } else if run.outcome != Outcome::Running && !run.output.cut() {
+            widgets::small_muted(ui, "No output");
+        }
     });
-    if *reveal == Some(run.id) {
+    if d.reveal == Some(run.id) {
         let inputs = egui::Frame::new()
             .fill(pal.field)
             .inner_margin(10)
@@ -209,6 +250,9 @@ fn entry(ui: &mut Ui, run: &PastRun, n: usize, reveal: &mut Option<Uuid>) {
             ui,
             "Some inputs exceeded the history limit and were omitted.",
         );
+    }
+    if run.output.is_empty() && run.output.cut() {
+        widgets::small_muted(ui, "Its output was dropped to make room for newer runs.");
     }
 }
 

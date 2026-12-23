@@ -61,8 +61,8 @@ const GUIDE: &[(&str, &str, &str)] = &[
     ),
     (
         "Run history and run times",
-        "log past runs duration how long timer clock elapsed seconds milliseconds",
-        "Choose History beside a command to see its runs since the app opened: who asked for each, when it started, how long it took and how it ended. The time is the command's own, without the wait for approval, for an earlier run or for files. The line under a command's output shows it too, with a clock while the command runs. Show inputs reveals the values of one run. Quitting the app clears the history.",
+        "log past runs output printed duration how long timer clock elapsed seconds milliseconds",
+        "Choose History beside a command to see its runs since the app opened: who asked for each, when it started, how long it took and how it ended. The time is the command's own, without the wait for approval, for an earlier run or for files. The line under a command's output shows it too, with a clock while the command runs. Show inputs reveals the values of one run, and Show output opens what it printed, which Copy output puts on the clipboard. Of a long output the end is kept. Quitting the app clears the history.",
     ),
     (
         "Scratchpad",

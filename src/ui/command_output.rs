@@ -7,8 +7,11 @@ use super::run_status::{status, tick};
 use super::theme::{self, Palette};
 use super::widgets::{self, mono};
 use super::{links, rows, said};
-use crate::core::{CommandRun, RunStatus};
+use crate::core::{CommandRun, OutputLine, RunStatus};
 use egui::{Frame, Margin, RichText, ScrollArea, Ui};
+use std::fmt::Debug;
+use std::hash::Hash;
+use std::sync::Arc;
 
 /// Room left of each output line for the mark of error output.
 const GUTTER: i8 = 10;
@@ -44,35 +47,9 @@ pub(super) fn output_panel(
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             let ends = rows::Ends::new(ui, ("output", panel));
-            super::scroll::text(
-                ui,
-                ("output", panel),
-                &format!("Output of {label}"),
-                ScrollArea::vertical()
-                    .max_height(120.0)
-                    .stick_to_bottom(true)
-                    .auto_shrink([false, true]),
-                |ui| {
-                    for line in &run.lines {
-                        let color = if line.stderr { pal.changed } else { pal.ink };
-                        // A gutter on every line, where a bar marks what the
-                        // command wrote as an error: its colour alone was
-                        // all that told it.
-                        let gutter = Margin {
-                            left: GUTTER,
-                            ..Margin::ZERO
-                        };
-                        Frame::new().inner_margin(gutter).show(ui, |ui| {
-                            let r = ui.label(mono(&line.text).color(color));
-                            if line.stderr {
-                                super::marks::error_line(ui, r.rect);
-                                let said = format!("Error output: {}", line.text);
-                                super::said::label(&r, &said);
-                            }
-                        });
-                    }
-                },
-            );
+            let printed = run.lines.iter().map(Arc::as_ref);
+            let name = format!("Output of {label}");
+            lines(ui, ("output", panel), &name, 120.0, printed);
             ui.add_space(4.0);
             if let Some(input) = &run.input {
                 view.replies
@@ -100,7 +77,8 @@ pub(super) fn output_panel(
                     if !run.lines.is_empty() {
                         let copy = widgets::quiet(ui, "Copy output", None);
                         if said::named(copy, &format!("Copy output of {label}")).clicked() {
-                            ui.ctx().copy_text(copied(run));
+                            let printed = run.lines.iter().map(Arc::as_ref);
+                            ui.ctx().copy_text(copied(printed));
                         }
                     }
                     run.status != RunStatus::Running && toggle(ui, label, true)
@@ -114,6 +92,47 @@ pub(super) fn output_panel(
     }
 }
 
+/// What a command printed, called `name`: in a part of the window `tall`
+/// points high at most, which stays at the end of it as more comes.
+pub(super) fn lines<'a>(
+    ui: &mut Ui,
+    salt: impl Hash + Debug,
+    name: &str,
+    tall: f32,
+    printed: impl Iterator<Item = &'a OutputLine>,
+) {
+    let pal = Palette::of(ui.ctx());
+    let area = ScrollArea::vertical()
+        .max_height(tall)
+        // In a sheet too, which gives its content no more room than it had.
+        .min_scrolled_height(tall)
+        .stick_to_bottom(true)
+        .auto_shrink([false, true]);
+    // Its sheet may have closed with the output scrolled back.
+    let opens = super::sheets::opens(ui.ctx());
+    super::scroll::text(ui, salt, name, area, |ui| {
+        if opens {
+            super::scroll::to_end(ui);
+        }
+        for line in printed {
+            let color = if line.stderr { pal.changed } else { pal.ink };
+            // A gutter on every line, where a bar marks what the command
+            // wrote as an error: its colour alone was all that told it.
+            let gutter = Margin {
+                left: GUTTER,
+                ..Margin::ZERO
+            };
+            Frame::new().inner_margin(gutter).show(ui, |ui| {
+                let r = ui.label(mono(&line.text).color(color));
+                if line.stderr {
+                    super::marks::error_line(ui, r.rect);
+                    said::label(&r, &format!("Error output: {}", line.text));
+                }
+            });
+        }
+    });
+}
+
 fn toggle(ui: &mut Ui, label: &str, open: bool) -> bool {
     let verb = if open { "Hide output" } else { "Show output" };
     let r = said::named(
@@ -124,12 +143,10 @@ fn toggle(ui: &mut Ui, label: &str, open: bool) -> bool {
     said::expansion(ui.ctx(), r.id).map_or_else(|| r.clicked(), |want| want != open)
 }
 
-fn copied(run: &CommandRun) -> String {
-    run.lines
-        .iter()
-        .map(|line| line.text.as_str())
-        .collect::<Vec<_>>()
-        .join("\n")
+/// What the clipboard gets of it: the text of both outputs, as it came.
+pub(super) fn copied<'a>(printed: impl Iterator<Item = &'a OutputLine>) -> String {
+    let texts: Vec<&str> = printed.map(|line| line.text.as_str()).collect();
+    texts.join("\n")
 }
 
 #[cfg(test)]
@@ -145,11 +162,9 @@ mod tests {
             (false, ""),
             (false, "three"),
         ] {
-            run.push(crate::core::OutputLine {
-                stderr,
-                text: text.into(),
-            });
+            run.push(crate::core::OutputLine::new(stderr, text));
         }
-        assert_eq!(copied(&run), "one\nerror\n\nthree");
+        let printed = run.lines.iter().map(Arc::as_ref);
+        assert_eq!(copied(printed), "one\nerror\n\nthree");
     }
 }

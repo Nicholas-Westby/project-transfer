@@ -4,6 +4,7 @@
 //! transfer and a compare. Who is let in is `control::access`'s to say, and
 //! the server is in `control.rs`.
 
+use super::history_tracking::Tracking;
 use super::remote_offers::{Asking, Silent};
 use super::state::ControlState;
 use super::{Core, RemoteAsk, RunClock};
@@ -171,6 +172,9 @@ impl Core {
         };
         let took = clock.end(None).unwrap_or_default();
         if let Some(record) = record {
+            if let Ended::Lost(why) = &ended {
+                record.print(true, why.as_str());
+            }
             record.finish(match &ended {
                 Ended::Exited(Some(code)) => super::Outcome::Exited(*code),
                 Ended::Exited(None) => super::Outcome::Stopped,
@@ -227,7 +231,7 @@ impl Core {
         ask: &RunBody,
         cmd: &mut Offered,
         out: &mut Collected,
-        (clock, record): (&RunClock, &mut Option<super::history::Tracking>),
+        (clock, record): (&RunClock, &mut Option<Tracking>),
     ) -> Result<Ended, Reply> {
         let failed = |cmd: &Offered, e: anyhow::Error| {
             let (label, name) = (&cmd.command.label, &cmd.computer_name);
@@ -268,6 +272,9 @@ impl Core {
             if event == crate::net::RunEvent::Started && record.is_none() {
                 let source = format!("Control API · On {}", cmd.computer_name);
                 *record = Some(super::PastRun::remote(&call, source).track(&self.ui, clock));
+            }
+            if let Some(record) = record {
+                record.told(&event);
             }
             out.told(event);
         });

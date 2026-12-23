@@ -57,6 +57,7 @@ test "$CONFIG_PASSWORD" = 'secret$exact' && echo "Ready $INPUT_VERSION""#,
         ] {
             let run = history.recent(garden, row).next().unwrap();
             assert_eq!(run.outcome, Outcome::Exited(0));
+            assert!(run.output.lines().any(|l| l.text == "Ready 2"));
             assert_eq!(run.parameters, [(key.into(), "2".into())]);
         }
     }

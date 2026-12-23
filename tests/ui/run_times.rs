@@ -108,10 +108,7 @@ fn a_clock_under_the_edge_of_the_window_costs_nothing() {
         // The page doesn't move to a run for someone else.
         let mut going = run(counting(), RunStatus::Running);
         going.asked_by = Some("Laptop".into());
-        let text = |n| project_transfer::core::OutputLine {
-            stderr: false,
-            text: format!("line {n}"),
-        };
+        let text = |n| project_transfer::core::OutputLine::new(false, format!("line {n}"));
         going.lines = (0..60).map(text).collect();
         s.command_runs.insert(HOOKS, going);
     });

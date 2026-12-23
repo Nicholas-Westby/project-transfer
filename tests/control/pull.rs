@@ -8,6 +8,7 @@ use crate::pull_support::*;
 use crate::remote_support::*;
 use project_transfer::core::{Action, TransferState};
 use project_transfer::model::Direction;
+use project_transfer::model::groups::Row;
 use project_transfer::transfer::TransferRequest;
 use serde_json::{Value, json};
 
@@ -72,14 +73,14 @@ fn a_program_pulls_the_files_a_computer_lets_it() {
     let s = pair.sandbox.state().clone();
     assert_eq!(s.transfer, TransferState::Idle);
     assert!(s.project(garden).is_some());
-    assert!(
-        said(
-            &pair.sandbox,
-            "A program on this computer pulled 2 files of `garden` from"
-        ),
-        "{:#?}",
-        s.activity
-    );
+    let pulled = "A program on this computer pulled 2 files of `garden` from";
+    assert!(said(&pair.sandbox, pulled), "{:#?}", s.activity);
+    // The history says the same of the run.
+    let id = pair.host.state().project(garden).unwrap().commands[0].id;
+    let mut runs = s.history.recent(garden, Row::There(pair.host_id, id));
+    let printed: Vec<_> = runs.next().unwrap().output.lines().collect();
+    assert_eq!(printed.len(), 1);
+    assert!(printed[0].text.starts_with(pulled) && !printed[0].stderr);
 
     // Again, with nothing new: said as such, and still a success.
     let (status, answer) = api.run(json!({ "command": "Pull files" }));

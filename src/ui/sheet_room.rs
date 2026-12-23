@@ -55,7 +55,8 @@ pub fn filled<R>(
 /// what is said of it, called `name`. `main` is told how tall
 /// to make it: all the room that is left. Neither scrolls inside the other:
 /// in a window that would leave the main part less than `least`, what is
-/// over it scrolls by itself, as text does.
+/// over it scrolls by itself, as text does. Only one without room for half
+/// of that, as with very large text, scrolls the body too.
 pub fn split<R>(
     ui: &mut Ui,
     name: &str,
@@ -64,8 +65,15 @@ pub fn split<R>(
     main: impl FnOnce(&mut Ui, f32) -> R,
 ) -> R {
     let (area, room) = body_area(ui);
-    let bottom = ui.cursor().top() + room;
     let most = (room - least).max(LEAST_OVER);
+    if room - most < least / 2.0 {
+        let both = |ui: &mut Ui| {
+            over(ui);
+            main(ui, least)
+        };
+        return scroll::show(ui, area, both).inner;
+    }
+    let bottom = ui.cursor().top() + room;
     let area = area.max_height(most).min_scrolled_height(most);
     scroll::text(ui, "over the main part", name, area, over);
     main(ui, (bottom - ui.cursor().top()).floor())

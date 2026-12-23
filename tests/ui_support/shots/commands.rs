@@ -93,6 +93,13 @@ pub fn all(dir: &Path) {
         h.get_by_label_contains("Show inputs for run 2")
             .click_accesskit();
     });
+    shot(dir, "16-history-output", history.clone(), |h| {
+        h.get_by_label("History of Install git hooks")
+            .click_accesskit();
+        h.run_ok();
+        h.get_by_label_contains("Show output for run 2")
+            .click_accesskit();
+    });
     shot(dir, "16-history-clear", history.clone(), |h| {
         h.get_by_label("History of Install git hooks")
             .click_accesskit();
@@ -119,6 +126,19 @@ pub fn all(dir: &Path) {
                 .click_accesskit();
             h.run_ok();
             h.get_by_label_contains("Show inputs for run 2")
+                .click_accesskit();
+        },
+    );
+    super::shot_at(
+        dir,
+        "16-history-output-narrow",
+        narrow.clone(),
+        [450., 300.],
+        |h| {
+            h.get_by_label("History of Install git hooks")
+                .click_accesskit();
+            h.run_ok();
+            h.get_by_label_contains("Show output for run 1")
                 .click_accesskit();
         },
     );

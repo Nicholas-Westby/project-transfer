@@ -7,6 +7,7 @@ use super::chain_run::{Asking, ChainRun};
 use super::chain_steps::{Halt, Steps, Turn, Went};
 use super::remote_host::LINES_AHEAD;
 use super::run_files_here::with_files;
+use super::runs::Shown;
 use super::state::RunStatus;
 use crate::chain::{Args, Chain, member};
 use crate::commands;
@@ -161,13 +162,16 @@ impl Steps<'_> {
         }
         let (send, mut ended) = oneshot::channel();
         let mut asker = Pieces::to(self.run.asker.as_ref().map(|a| a.out.clone()));
-        self.core.follow_into(
-            (c.id, self.run.id),
-            clock.clone(),
+        let shown = Shown {
+            cmd: c.id,
+            record,
+            chain: Some((self.run.id, self.run.entry)),
+        };
+        self.core.follow(
+            shown,
             rx,
             move |out| asker.pass(out),
             move |_, status| {
-                record.finish(status.into());
                 let _ = send.send(status.clone());
             },
         );

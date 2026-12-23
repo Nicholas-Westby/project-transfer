@@ -172,29 +172,33 @@ impl Core {
             let peer = core.peer_name(req.peer);
             let record = core.track_files(&req);
             let result = transfer::execute(&mut conn, &core.shared, preview, tx, cancel).await;
-            if let Some(record) = record {
-                record.finish((&result).into());
-            }
-            core.after_transfer(req.project, link.as_ref()).await;
-            let state = match result {
-                Ok(summary) => {
-                    let text = done_sentence(req.direction, &peer, &summary);
-                    // A warning stands out in the strip and in the log.
-                    if summary.failures.is_empty() {
-                        core.ui.info(text);
-                    } else {
-                        core.ui.warn(text);
-                    }
-                    TransferState::Finished(summary)
-                }
+            let outcome = (&result).into();
+            let (text, state) = match result {
+                Ok(summary) => (
+                    done_sentence(req.direction, &peer, &summary),
+                    TransferState::Finished(summary),
+                ),
                 Err(e) => {
                     let stopped = Stopped::of(&e, true);
                     let (verb, said) = (verb(req.direction, false), stopped.said(&peer));
-                    core.ui
-                        .error(format!("The {verb} with {peer} stopped: {said}"));
-                    TransferState::Failed(stopped)
+                    (
+                        format!("The {verb} with {peer} stopped: {said}"),
+                        TransferState::Failed(stopped),
+                    )
                 }
             };
+            let whole = matches!(&state, TransferState::Finished(s) if s.failures.is_empty());
+            if let Some(record) = record {
+                record.print(!whole, text.as_str());
+                record.finish(outcome);
+            }
+            core.after_transfer(req.project, link.as_ref()).await;
+            match &state {
+                TransferState::Failed(_) => core.ui.error(text),
+                // A warning stands out in the strip and in the log.
+                _ if !whole => core.ui.warn(text),
+                _ => core.ui.info(text),
+            }
             let mut slot = lock(&core.transfer);
             slot.cancel = None;
             if slot.generation == generation {

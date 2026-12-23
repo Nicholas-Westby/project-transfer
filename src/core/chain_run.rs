@@ -13,6 +13,7 @@ use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
 use crate::run_files::RunFolder;
 use anyhow::{Context, bail};
 use tokio::sync::mpsc;
+use uuid::Uuid;
 
 /// A chain as whoever asked for this run of it saw it.
 pub(super) struct ChainRun {
@@ -25,6 +26,8 @@ pub(super) struct ChainRun {
     pub(super) asker: Option<Asking>,
     /// Counts the chain's own time, which every part of it can hold.
     pub(super) clock: RunClock,
+    /// Its place in the history, which keeps what every part of it prints.
+    pub(super) entry: Uuid,
 }
 
 impl ChainRun {
@@ -99,6 +102,7 @@ impl Core {
                 args,
                 asker: None,
                 clock: shown.clock.clone(),
+                entry: Uuid::new_v4(),
             };
             (c.label.clone(), run)
         };
@@ -150,10 +154,12 @@ impl Core {
                     // Its own window says why where it says how the run
                     // went; who asked from elsewhere reads it here.
                     let why = format!("{why:#}");
+                    record.print(true, why.as_str());
                     steps.tell_asker(why.clone(), true).await;
                     RunStatus::Failed(why)
                 }
             };
+            // What a step failed for is in its output already.
             record.finish((&status).into());
             core.ui.update(|s| {
                 if let Some(r) = s.command_runs.get_mut(&run.id) {

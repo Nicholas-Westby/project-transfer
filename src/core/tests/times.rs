@@ -16,17 +16,17 @@ fn at_least(time: Option<Duration>, ms: u64) -> Duration {
 }
 
 /// What the history has of the runs of `id`, newest first.
-fn past(f: &Fixture, project: ProjectId, id: CommandId) -> Vec<PastRun> {
+pub(super) fn past(f: &Fixture, project: ProjectId, id: CommandId) -> Vec<PastRun> {
     let s = f.core.state();
     s.history.recent(project, Row::Here(id)).cloned().collect()
 }
 
-fn command(line: &str) -> (Fixture, ProjectId, Command) {
+pub(super) fn command(line: &str) -> (Fixture, ProjectId, Command) {
     let (f, p) = setup(&[line]);
     (f, p.id, p.commands[0].clone())
 }
 
-fn start(f: &Fixture, p: ProjectId, c: &Command) {
+pub(super) fn start(f: &Fixture, p: ProjectId, c: &Command) {
     let hash = Some(command_hash(c));
     f.act(Action::RunCommand(p, c.id, hash, vec![], vec![]));
 }

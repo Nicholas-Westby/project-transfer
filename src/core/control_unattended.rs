@@ -91,13 +91,15 @@ impl Core {
             let record = super::PastRun::transfer(&job, &core.ui, &clock);
             let went = core.unattended(&job, conn, req, &theirs, run).await;
             clock.end(None);
+            let (wrong, text) = told(&job, &went, timeout);
             if let Some(record) = record {
+                record.print(wrong, text.as_str());
                 record.finish((&went).into());
             }
             // Said here, so it is said when the program has left too.
-            match told(&job, &went, timeout) {
-                (true, text) => core.ui.warn(text),
-                (false, text) => core.ui.info(text),
+            match wrong {
+                true => core.ui.warn(text),
+                false => core.ui.info(text),
             }
             unsaid.said();
             let _ = tx.send(Step::Went(went));

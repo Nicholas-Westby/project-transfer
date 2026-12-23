@@ -12,6 +12,7 @@ use crate::net::RemoteRun;
 use crate::run_files::RunFolder;
 use tokio_util::sync::CancellationToken;
 use tracing::info;
+use uuid::Uuid;
 
 impl Core {
     /// Nothing here waits, so a chain that started is always listed.
@@ -63,6 +64,7 @@ impl Core {
                 _files: files,
             }),
             clock,
+            entry: Uuid::new_v4(),
         };
         let ui = self.ui.clone();
         self.run_steps(run, held, move |status| match status {

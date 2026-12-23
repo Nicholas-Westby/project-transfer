@@ -125,10 +125,10 @@ fn a_run_past_its_time_is_stopped_on_the_other_computer() {
     assert_eq!(ran["timed_out"], true);
     let row = project_transfer::model::groups::Row::There(pair.host_id, serve);
     let caller = pair.sandbox.state().history.clone();
-    assert_eq!(
-        caller.recent(garden, row).next().unwrap().outcome,
-        project_transfer::core::Outcome::TimedOut
-    );
+    let kept = caller.recent(garden, row).next().unwrap();
+    assert_eq!(kept.outcome, project_transfer::core::Outcome::TimedOut);
+    let printed: Vec<_> = kept.output.lines().map(|l| l.text.as_str()).collect();
+    assert_eq!(printed, ["up"]);
     assert_eq!(ran["exit_code"], Value::Null);
     assert_eq!(ran["stdout"], "up\n", "what it printed until then");
     wait(&pair.host, "the command to end on the host", |s| {

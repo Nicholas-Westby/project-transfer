@@ -3,7 +3,7 @@
 //! who started it: which computers it goes between, the history says once,
 //! above them all.
 use super::control_pull_words::{By, Went};
-use super::history::Tracking;
+use super::history_tracking::Tracking;
 use super::{Core, Outcome, PastRun, RunClock, StateHandle};
 use crate::control::commands::Offered;
 use crate::control::job::Job;

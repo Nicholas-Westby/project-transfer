@@ -227,11 +227,12 @@ impl<'s> Steps<'s> {
     }
 
     fn show(&self, text: &str, stderr: bool) {
+        let line = OutputLine::new(stderr, text);
         self.core.ui.update(|s| {
             if let Some(r) = s.command_runs.get_mut(&self.run.id) {
-                let text = text.to_string();
-                r.push(OutputLine { stderr, text });
+                r.push(line.clone());
             }
+            s.history.print(self.run.entry, &line, false);
         });
     }
 

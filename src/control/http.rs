@@ -68,6 +68,12 @@ impl Reply {
         Reply::json(status, &json!({ "error": message.into() }))
     }
 
+    /// What an error says went wrong.
+    pub fn why(&self) -> String {
+        let body: serde_json::Value = serde_json::from_slice(&self.body).unwrap_or_default();
+        body["error"].as_str().unwrap_or_default().into()
+    }
+
     pub fn text(content_type: &'static str, body: String) -> Reply {
         Reply {
             status: 200,

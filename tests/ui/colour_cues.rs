@@ -131,10 +131,7 @@ fn the_shown_project_is_marked_by_more_than_its_tint() {
 
 #[test]
 fn a_line_a_command_wrote_as_an_error_is_marked_and_said() {
-    let out = |stderr: bool, text: &str| OutputLine {
-        stderr,
-        text: text.into(),
-    };
+    let out = OutputLine::new;
     let run = |s: &mut UiState| {
         let run = CommandRun {
             id: uuid::Uuid::new_v4(),

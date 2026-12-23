@@ -26,11 +26,10 @@ impl Core {
             Operation::Backup => self.backup(path, settings).await,
             Operation::Restore => self.restore(path, settings),
         };
-        record.finish(if result.is_ok() {
-            super::Outcome::Completed
-        } else {
-            super::Outcome::Failed
-        });
+        match &result {
+            Ok(()) => record.finish(super::Outcome::Completed),
+            Err(e) => record.ended(&RunStatus::Failed(format!("{e:#}"))),
+        }
         result
     }
 

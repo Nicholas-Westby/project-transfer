@@ -36,12 +36,9 @@ fn visible(h: &Window, button: &str, status: &str) {
     );
 }
 
-fn lines(n: usize) -> Vec<OutputLine> {
+fn lines(n: usize) -> Vec<Arc<OutputLine>> {
     (0..n)
-        .map(|i| OutputLine {
-            stderr: false,
-            text: format!("line {i}"),
-        })
+        .map(|i| OutputLine::new(false, format!("line {i}")))
         .collect()
 }
 
@@ -132,7 +129,7 @@ fn a_line_shows_as_soon_as_it_is_printed() {
     });
     for n in 1..=30 {
         fake.update(|s| s.command_runs.get_mut(&HOOKS).unwrap().lines = lines(n));
-        h.run_ok();
+        assert!(h.run_ok().is_some(), "{n} lines are drawn again for ever");
     }
     let part = h.get_by_label("Output of Install git hooks").rect();
     let last = h.get_by_label("line 29").rect();

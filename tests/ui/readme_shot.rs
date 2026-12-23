@@ -16,10 +16,7 @@ fn readme_screenshot() {
         for run in s.command_runs.values_mut() {
             run.status = RunStatus::Exited(Some(0));
             run.lines.retain(|l| !l.stderr);
-            run.lines.push(OutputLine {
-                stderr: false,
-                text: "Done.".into(),
-            });
+            run.lines.push(OutputLine::new(false, "Done."));
         }
         // Both projects starred: the one shown has changes waiting on the
         // other computer, which its row in the list marks too.

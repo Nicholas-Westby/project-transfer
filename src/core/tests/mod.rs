@@ -23,6 +23,7 @@ mod offers;
 mod pair_again;
 mod pair_ran_out;
 mod paired;
+mod printed;
 mod projects;
 mod proposals;
 mod pull_files;
