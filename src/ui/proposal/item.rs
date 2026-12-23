@@ -127,8 +127,7 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
         _ => None,
     };
     let mut hash = shown.as_ref().map(|s| &s.hash);
-    let first = shown.as_ref().and_then(|s| s.chain.as_ref()?.first.clone());
-    let mut first = first.map(|name| format!("This chain runs `{name}`. Accept that one first."));
+    let mut first = shown.as_ref().and_then(|s| s.chain.as_ref()?.waits());
     let layout;
     match (project, &item.what, &shown) {
         (Some(_), What::Groups(plan), _) => {
@@ -137,7 +136,7 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
                     Ok(review) => {
                         layout = review;
                         hash = Some(&layout.hash);
-                        first.clone_from(&layout.first);
+                        first = layout.waits();
                         super::parts::groups(ui, a.from_name, &layout.lines);
                     }
                     // What it asked for still shows, beside why it can't be.

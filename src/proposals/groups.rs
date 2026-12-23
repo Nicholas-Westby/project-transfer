@@ -22,8 +22,17 @@ pub struct Plan {
 pub struct Review {
     pub hash: String,
     pub lines: Vec<String>,
-    pub first: Option<String>,
+    /// The names of the commands it moves that other items, still waiting,
+    /// add or change: those have to be accepted first.
+    pub first: Vec<String>,
     pub order: CommandOrder,
+}
+
+impl Review {
+    /// Why it can't be accepted yet.
+    pub fn waits(&self) -> Option<String> {
+        super::words::waits("This moves", &self.first)
+    }
 }
 
 /// Why a plan can't be made of the layout as it is.
@@ -117,7 +126,7 @@ impl Plan {
         let mut order = before.cloned().unwrap_or_default();
         let mut rows = super::layout::own_rows(p);
         let mut pending = HashMap::new();
-        let mut first = None;
+        let mut first = vec![];
         let mut moves = vec![];
         for target in &self.targets {
             let id = match *target {
@@ -139,9 +148,9 @@ impl Plan {
                                 }
                                 _ => command_name(item, std::slice::from_ref(p)),
                             };
-                            first.get_or_insert_with(|| {
-                                format!("Accept item {} first, or accept all together.", at + 1)
-                            });
+                            if !first.contains(&label) {
+                                first.push(label.clone());
+                            }
                             // Temporary row only for the preview. The host refuses
                             // to save while any dependency is still waiting.
                             let id = super::parts::changes(item).unwrap_or_else(|| {

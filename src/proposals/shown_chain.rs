@@ -20,11 +20,18 @@ pub struct ShownChain {
     /// As accepting the item saves them.
     pub after: Chain<Shown>,
     pub lets: Vec<Lets>,
-    /// The name of a new command that another item, still waiting, adds
-    /// and that this chain runs: that one has to be accepted first.
-    pub first: Option<String>,
+    /// The names of the new commands that other items, still waiting, add
+    /// and that this chain runs: those have to be accepted first.
+    pub first: Vec<String>,
     /// Why it can't be accepted any more.
     pub broken: Option<String>,
+}
+
+impl ShownChain {
+    /// Why it can't be accepted yet.
+    pub fn waits(&self) -> Option<String> {
+        super::words::waits("This chain runs", &self.first)
+    }
 }
 
 /// The commands a chain lets a computer run that it can't run by itself.
@@ -61,7 +68,7 @@ pub(super) fn shown_chain(
             names: Vec::new(),
         })
         .collect();
-    let (mut first, mut broken) = (None, None);
+    let (mut first, mut broken) = (Vec::new(), None);
     let after = steps.map(|step, runs| {
         let stands = stands(r, p, step, runs, custom);
         let (shown, runs_for): (Shown, &dyn Fn(InstanceId) -> bool) = match &stands {
@@ -71,7 +78,9 @@ pub(super) fn shown_chain(
             }
             // A new command runs for the computer that proposes it alone.
             Stands::Waiting(shown) => {
-                first.get_or_insert_with(|| shown.label.clone());
+                if !first.contains(&shown.label) {
+                    first.push(shown.label.clone());
+                }
                 (shown.clone(), &|id| id == r.from)
             }
             Stands::Gone(why) => {

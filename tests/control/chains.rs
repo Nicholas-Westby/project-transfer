@@ -150,7 +150,7 @@ fn a_program_proposes_a_chain_with_a_new_command_in_it() {
     let item = waiting(&pair.host).items[1].clone();
     assert_eq!(
         item.problem.as_deref(),
-        Some("This chain runs `Is it up`. Accept that one first.")
+        Some("This chain runs `Is it up`. Accept that one first, or accept all together.")
     );
 
     decide(&pair.host, &r, &[0, 1], "");

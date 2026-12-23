@@ -33,6 +33,8 @@ fn a_group_that_needs_a_new_command_can_be_accepted_together_with_it() {
     let mut h = ui_harness(fake.clone());
     settle(&mut h);
     h.get_by_label_contains("Move “Package” from “Ungrouped”");
+    // By name: only the edits above are numbered.
+    h.get_by_label("This moves Package. Accept that one first, or accept all together.");
     assert!(
         h.get_by_label("Accept Command groups for garden-planner")
             .accesskit_node()

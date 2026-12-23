@@ -110,7 +110,7 @@ impl Core {
         self.update_settings(|s| {
             result = (|| {
                 let review = crate::proposals::groups::review(r, at, &projects, s)?;
-                if let Some(why) = review.first {
+                if let Some(why) = review.waits() {
                     return Err(why);
                 }
                 if review.hash != shown || s.proposals == crate::model::TakeProposals::Off {
@@ -156,9 +156,8 @@ impl Core {
                 if let Some(why) = now.as_ref().and_then(|s| s.unacceptable()) {
                     return Err(why);
                 }
-                let first = now.as_ref().and_then(|s| s.chain.as_ref()?.first.clone());
-                if let Some(first) = first {
-                    return Err(format!("This chain runs `{first}`. Accept that one first."));
+                if let Some(why) = now.as_ref().and_then(|s| s.chain.as_ref()?.waits()) {
+                    return Err(why);
                 }
                 deleted_chain = matches!(r.items[at].what, What::Delete { .. })
                     && now.as_ref().is_some_and(|s| s.chain.is_some());

@@ -5,6 +5,7 @@ pub use super::links::{frameless, frameless_if, icon_button, quiet};
 use super::theme::decor;
 use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
+pub use crate::plain::code;
 use egui::{
     Atom, Button, Color32, CornerRadius, FontId, IdSalt, Response, RichText, Role, Sense, Stroke,
     TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText, vec2,
@@ -77,12 +78,6 @@ pub fn error_text(ui: &mut Ui, text: &str) -> Response {
 pub fn caution(ui: &mut Ui, text: &str) -> Response {
     let c = Palette::of(ui.ctx()).changed;
     ui.add(egui::Label::new(super::preview_view::small_ticks(text, c)).wrap())
-}
-
-/// `name` to stand in a text as code. Were one of its characters the mark
-/// of code, the rest of it would read as the app's own words.
-pub fn code(name: &str) -> String {
-    format!("`{}`", name.replace('`', "'"))
 }
 
 pub fn mono(text: impl Into<String>) -> RichText {

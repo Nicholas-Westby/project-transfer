@@ -138,6 +138,12 @@ fn or_unnamed(raw: &str, what: &str, id: Uuid) -> String {
     format!("Unnamed {what} {start}")
 }
 
+/// `name` to stand in a text as code. Were one of its characters the mark
+/// of code, the rest of it would read as the app's own words.
+pub fn code(name: &str) -> String {
+    format!("`{}`", name.replace('`', "'"))
+}
+
 #[cfg(test)]
 #[path = "plain_tests.rs"]
 mod tests;

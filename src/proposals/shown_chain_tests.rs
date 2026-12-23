@@ -91,8 +91,32 @@ fn every_step_shows_its_text_and_the_chain_what_else_it_lets_run() {
             names: vec!["Deploy".into()]
         }]
     );
-    assert_eq!(shown.first.as_deref(), Some("Lint"));
+    assert_eq!(shown.first, ["Lint"]);
     assert_eq!(s.unacceptable(), None);
+}
+
+#[test]
+fn a_chain_names_every_new_command_it_waits_for() {
+    let mut r = proposal();
+    let What::New(mut build) = r.items[0].what.clone() else {
+        unreachable!()
+    };
+    build.label = "Build".into();
+    let steps = chain([
+        step(Runs::Item(0)).on(When::Always),
+        step(Runs::Item(1)).on(When::Always),
+        step(Runs::Item(0)),
+    ]);
+    let What::NewChain(all) = &mut r.items[1].what else {
+        unreachable!()
+    };
+    all.steps = steps;
+    r.items.insert(1, waiting(What::New(build)));
+    let s = shown(&r, 2, &[site()], &[]).unwrap();
+    assert_eq!(
+        s.chain.unwrap().waits().as_deref(),
+        Some("This chain runs `Lint` and `Build`. Accept those first, or accept all together.")
+    );
 }
 
 /// Accept all sends what the sheet showed of every item at once: once the
@@ -104,7 +128,7 @@ fn accepting_the_command_a_chain_needs_changes_nothing_of_what_it_showed() {
     accepted(&mut r, &mut p);
     let after = sheet(&r, &p);
     assert_eq!(after.hash, before.hash);
-    assert_eq!(after.chain.unwrap().first, None);
+    assert_eq!(after.chain.unwrap().waits(), None);
     let What::NewChain(n) = &r.items[1].what else {
         unreachable!()
     };

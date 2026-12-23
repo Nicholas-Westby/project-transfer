@@ -90,7 +90,7 @@ fn a_chain_waits_for_the_command_it_needs_unless_all_are_accepted() {
     assert!(off(&h, accept));
     assert!(shows(
         &h,
-        "This chain runs Smoke test. Accept that one first."
+        "This chain runs Smoke test. Accept that one first, or accept all together."
     ));
     let both = vec![
         (
@@ -113,7 +113,7 @@ fn a_chain_waits_for_the_command_it_needs_unless_all_are_accepted() {
     let made = DEPLOY;
     fake.update(|s| s.proposals[0].items[0].state = State::Accepted { command: made });
     settled(&mut h);
-    assert!(!shows(&h, "Accept that one first."));
+    assert!(!shows(&h, "Accept that one first"));
     // It is the only one left, so the button at the end accepts it.
     assert!(!off(&h, "Accept"));
 

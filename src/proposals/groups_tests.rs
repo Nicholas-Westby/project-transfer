@@ -181,6 +181,58 @@ fn elsewhere_a_group_that_is_there_reads_as_one_that_is_not() {
     assert!(first("Release").contains("position starting at 1"));
 }
 
+/// Items have no numbers where they show, and the edits above have.
+#[test]
+fn a_move_names_every_new_command_it_waits_for() {
+    let p = site();
+    let item = |what: Proposed| ProposedItem {
+        project: SITE,
+        note: "So releases are together.".into(),
+        what,
+    };
+    let new = |label: &str| {
+        item(Proposed::New {
+            label: label.into(),
+            line: "make".into(),
+            description: String::new(),
+            inputs: vec![],
+        })
+    };
+    let waits = |names: &[&str]| {
+        let edits = names.iter().map(|name| to(name, "Ungrouped")).collect();
+        let proposed = [
+            new("Build"),
+            new("Quick one"),
+            item(Proposed::Groups(edits)),
+        ];
+        let here = Here {
+            orders: &Default::default(),
+            projects: std::slice::from_ref(&p),
+            custom: &[],
+            from: LAPTOP,
+            me: "Desktop",
+            both: &[SITE],
+        };
+        let Ok(items) = take_in(&proposed, &here) else {
+            panic!("turned away")
+        };
+        let What::Groups(plan) = &items[2].what else {
+            panic!("not groups")
+        };
+        let review = plan.preview(&p, LAPTOP, &items[..2], None);
+        review.map_err(Unfit::for_user).unwrap().waits()
+    };
+    assert_eq!(waits(&["API token"]), None);
+    assert_eq!(
+        waits(&["API token", "Quick one"]).as_deref(),
+        Some("This moves `Quick one`. Accept that one first, or accept all together.")
+    );
+    assert_eq!(
+        waits(&["Build", "Quick one", "Build"]).as_deref(),
+        Some("This moves `Build` and `Quick one`. Accept those first, or accept all together.")
+    );
+}
+
 /// The names of the groups in `order`, as the other computer's list has
 /// them.
 fn read(p: &Project, order: &CommandOrder) -> Vec<String> {

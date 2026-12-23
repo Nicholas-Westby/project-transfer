@@ -113,3 +113,19 @@ pub fn kinds_said(kinds: &[Kind]) -> String {
     }
     crate::core::name_list(&parts)
 }
+
+/// Why an item can't be accepted yet that `does` something with the
+/// commands `names`, which other items add or change. By name: items have
+/// no numbers where they show.
+pub(super) fn waits(does: &str, names: &[String]) -> Option<String> {
+    let those = match names {
+        [] => return None,
+        [_] => "that one",
+        _ => "those",
+    };
+    let names: Vec<String> = names.iter().map(|n| crate::plain::code(n)).collect();
+    let names = crate::core::name_list(&names);
+    Some(format!(
+        "{does} {names}. Accept {those} first, or accept all together."
+    ))
+}
