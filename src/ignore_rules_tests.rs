@@ -177,6 +177,7 @@ fn spec_from_settings_applies_removals_and_extras() {
         project_sort: Default::default(),
         project_order: Vec::new(),
         command_order: Default::default(),
+        command_view: Default::default(),
         watch: Default::default(),
         list_width: Default::default(),
         text_size: Default::default(),

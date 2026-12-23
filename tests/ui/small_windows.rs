@@ -6,6 +6,7 @@
 
 use crate::ui_support::a11y::{dialogs, focused, focused_name, name, nodes};
 use crate::ui_support::batch::{id, push_batch};
+use crate::ui_support::compact::{compact, every_kind};
 use crate::ui_support::{
     FakeBackend, NoPicker, build, sample_preview, with_older_pairing, with_pair_again_prompt,
 };
@@ -115,6 +116,25 @@ const SCREENS: &[Screen] = &[
         name: "main window",
         set: none,
         open: &[],
+    },
+    Screen {
+        name: "commands of every kind",
+        set: every_kind,
+        open: &[],
+    },
+    Screen {
+        name: "compact commands",
+        set: compact,
+        open: &["API token · Desktop Swift Heron", "Fetch dependencies"],
+    },
+    Screen {
+        name: "compact remote commands",
+        set: compact,
+        open: &[
+            "Desktop Swift Heron, choose a computer",
+            "Remote commands on Desktop Swift Heron…",
+            "Tail logs in ops",
+        ],
     },
     Screen {
         name: "Settings",

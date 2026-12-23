@@ -186,6 +186,7 @@ CommandOutput
 CommandRun
 CommandsWithShared
 CommandText
+CommandView
 ComObject
 CompareBody
 CompareProject
@@ -774,6 +775,7 @@ ServiceRemoved
 ServiceResolved
 SessionState
 SetAllows
+SetCommandView
 SetControlApi
 SetControlTransfers
 setDelegate

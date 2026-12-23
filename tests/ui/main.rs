@@ -23,6 +23,8 @@ mod command_descriptions;
 mod command_output;
 mod command_search;
 mod commands;
+mod compact;
+mod compact_keys;
 mod compare;
 mod corners;
 mod description;

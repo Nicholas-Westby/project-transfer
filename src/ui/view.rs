@@ -68,6 +68,8 @@ pub struct View {
     pub(super) command_search: super::command_search::Search,
     pub(super) remote_search: super::command_search::Search,
     pub(super) hidden_output: HashSet<uuid::Uuid>,
+    /// The commands whose rows are open in the compact view.
+    pub(super) opened: HashSet<super::output_reveal::Panel>,
     pub(super) replies: std::collections::HashMap<uuid::Uuid, super::replies::Draft>,
     pub(super) reveal_output: Option<super::output_reveal::Reveal>,
     /// The request behind the current transfer, for the running sheet's

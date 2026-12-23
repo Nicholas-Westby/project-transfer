@@ -4,14 +4,15 @@
 
 use super::chain_view::{StepValues, steps_with_boxes};
 use super::input_values::{Judge, Values};
+use super::organize::Item;
 use super::remote_rows::offered;
 use super::run_sheet::{description, script};
 use super::theme::Palette;
 use super::widgets;
-use super::{App, Sheet, dialogs, pull_offer};
+use super::{App, Sheet, dialogs, pull_offer, rows};
 use crate::chain::Sent;
 use crate::core::UiState;
-use crate::model::{CommandId, InstanceId};
+use crate::model::{CommandId, CommandView, InstanceId};
 use crate::protocol::RemoteCommand;
 use egui::Ui;
 
@@ -114,15 +115,30 @@ impl App {
                     ),
                 );
                 ui.add_space(6.);
-                ui.horizontal_wrapped(|ui| {
+                let compact = s.me.command_view == CommandView::Compact;
+                let mut search = |ui: &mut Ui| {
                     self.view
                         .remote_search
                         .field(ui, peer.peer.id, "Search remote commands");
                     let rows = list
                         .iter()
                         .map(|c| crate::model::groups::Row::There(peer.peer.id, c.id));
-                    super::command_search::collapse(ui, s, rows, &mut self.view.hidden_output);
-                });
+                    if !compact {
+                        super::command_search::collapse(ui, s, rows, &mut self.view.hidden_output);
+                    }
+                };
+                let toggle = |ui: &mut Ui| super::compact::toggle(ui, s.me.command_view);
+                let view = if ui.available_width() < 470. {
+                    ui.horizontal_wrapped(search);
+                    toggle(ui)
+                } else {
+                    ui.horizontal(|ui| {
+                        search(ui);
+                        rows::at_end(ui, "compact view", 0.0, toggle)
+                    })
+                    .inner
+                };
+                self.set_command_view(view);
                 let query = self.view.remote_search.query();
                 let filtered: Vec<_> = list
                     .iter()
@@ -144,7 +160,12 @@ impl App {
                         widgets::section(ui, &c.project_name);
                         ui.add_space(2.0);
                     }
-                    self.remote_row(ui, s, peer, c, true);
+                    let row = |app: &mut App, ui: &mut Ui| app.remote_row(ui, s, peer, c, true);
+                    if compact {
+                        self.compact_row(ui, s, Item::There(peer, c), true, row);
+                        continue;
+                    }
+                    row(self, ui);
                     ui.add_space(6.0);
                 }
             });

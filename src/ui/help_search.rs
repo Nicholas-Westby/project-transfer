@@ -40,6 +40,11 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Under Add command → Built-in commands, choose Compare project and tick a paired computer. Run it on that computer to list file and description differences without copying anything. It reads every file, so it also lists one that changed while keeping its size and time, which a transfer leaves as it is. Transfer status gives just the likely direction.",
     ),
     (
+        "Find a command",
+        "compact view names list filter search groups organize",
+        "Press Ctrl+F or ⌘F to search a project's commands. Tick Compact above them to list the groups and the commands by name only. Choose a name to open its command under it, and again to fold it. Choosing a name never runs anything. Use Organize to put commands in groups.",
+    ),
+    (
         "Remote commands and approvals",
         "gated proposal revise script chain",
         "Edit a command to choose who can run it. Tick Require approval for every remote run to review each request. For proposed Push files or Pull files, choose Revise before accepting. General push and pull permissions still apply independently.",

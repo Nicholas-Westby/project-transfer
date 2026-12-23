@@ -27,6 +27,20 @@ fn proposals_and_sounds_are_on_unless_turned_off() {
     assert_eq!(back, off);
 }
 
+#[test]
+fn the_commands_show_in_full_unless_the_compact_view_is_chosen() {
+    assert_eq!(read("").command_view, CommandView::Full);
+    let mut compact = read("");
+    compact.command_view = CommandView::Compact;
+    let saved = serde_json::to_string(&compact).unwrap();
+    let back: InstanceSettings = serde_json::from_str(&saved).unwrap();
+    assert_eq!(back, compact);
+    for unknown in [r#""Tiles""#, "null", r#"{"columns":2}"#] {
+        let newer = read(&format!(r#","command_view":{unknown}"#));
+        assert_eq!(newer.command_view, CommandView::Full, "{unknown}");
+    }
+}
+
 /// A value a newer version wrote reads as off for proposals, which lets
 /// nothing in unasked, and as the default for sounds.
 #[test]

@@ -80,6 +80,21 @@ fn the_main_window_has_no_small_crowded_targets() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// Names close together are the point of the compact view.
+#[test]
+fn the_compact_commands_have_no_small_crowded_targets_in_any_theme() {
+    for (tag, theme) in crate::ui_support::pixels::themes() {
+        let fake = FakeBackend::seeded();
+        fake.update(|s| {
+            s.me.theme = theme;
+            crate::ui_support::compact::compact(s);
+        });
+        let h = ui_harness(fake);
+        let bad = small_and_crowded(&targets(&h));
+        assert!(bad.is_empty(), "{tag}: {}", bad.join("\n"));
+    }
+}
+
 #[test]
 fn a_preview_has_no_small_crowded_targets() {
     let fake = FakeBackend::seeded();

@@ -1,6 +1,6 @@
 use super::*;
 use crate::command_text::CommandText;
-use crate::model::{Command, ListWidth, Os, ProjectSort};
+use crate::model::{Command, CommandView, ListWidth, Os, ProjectSort};
 
 #[test]
 fn create_project_makes_the_first_folder_primary_and_saves() {
@@ -147,6 +147,17 @@ fn the_list_width_is_kept() {
     f.act(Action::SetListWidth(ListWidth::FitContent));
     assert_eq!(saved().list_width, ListWidth::FitContent);
     assert_eq!(f.core.state().me, saved());
+}
+
+#[test]
+fn the_view_of_the_commands_is_kept() {
+    let f = Fixture::new();
+    let saved = || f.store().load_or_create_instance().unwrap();
+    for view in [CommandView::Compact, CommandView::Full] {
+        f.act(Action::SetCommandView(view));
+        assert_eq!(saved().command_view, view);
+        assert_eq!(f.core.state().me, saved());
+    }
 }
 
 #[test]

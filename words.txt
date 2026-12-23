@@ -667,6 +667,13 @@
 36f
 37e
 38b060a751ac96384cd9327eb1b1e36a21fdb71114be0743
+39-compact
+39b-compact-open
+39c-compact-open-light
+39d-compact-narrow
+39e-compact-text-150
+39f-compact-remote-list
+39g-compact-remote-list-narrow
 3bf
 3c2
 3c3
@@ -1884,6 +1891,7 @@ commonest
 communities
 community-allotment
 compact
+compactly
 compare
 compare's
 compared
@@ -3215,6 +3223,7 @@ give
 given
 gives
 giving
+glance
 glass
 gleam
 glide
@@ -6148,6 +6157,7 @@ sooner
 sort
 sort-object
 sorted
+sorting
 sorts
 sound
 sound's
@@ -7112,6 +7122,7 @@ viewer's
 viewers
 viewing
 viewport
+views
 vignette
 vine
 violation

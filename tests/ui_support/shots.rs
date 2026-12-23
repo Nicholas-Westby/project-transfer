@@ -3,6 +3,7 @@
 mod batch;
 mod chains;
 mod commands;
+mod compact;
 mod compare;
 mod file_grants;
 mod files;
@@ -236,6 +237,7 @@ pub fn all(dir: &Path) {
     compare::all(dir);
     scratchpad::all(dir);
     commands::all(dir);
+    compact::all(dir);
     inputs::all(dir);
     types::all(dir);
     files::all(dir);

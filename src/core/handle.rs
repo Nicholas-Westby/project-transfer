@@ -45,6 +45,10 @@ impl Core {
                 .await?;
                 Ok(())
             }
+            Action::SetCommandView(view) => self
+                .update_settings(|s| s.command_view = view)
+                .await
+                .map(drop),
             Action::SetProjectOrder(order) => self.set_project_order(order).await,
             Action::SetIgnores {
                 extra,

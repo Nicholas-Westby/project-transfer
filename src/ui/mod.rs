@@ -24,6 +24,7 @@ mod command_fields;
 mod command_output;
 mod command_search;
 mod commands_view;
+mod compact;
 mod computers;
 pub mod configuration;
 mod confirmations;

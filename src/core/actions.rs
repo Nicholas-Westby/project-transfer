@@ -56,6 +56,8 @@ pub enum Action {
     /// that way.
     SetProjectOrder(Vec<ProjectId>),
     OrderCommands(ProjectId, crate::model::groups::CommandOrder),
+    /// Whether the lists of commands show them in full or by name.
+    SetCommandView(crate::model::CommandView),
     SetIgnores {
         extra: Vec<String>,
         conditional: Vec<crate::ignore_rules::Conditional>,

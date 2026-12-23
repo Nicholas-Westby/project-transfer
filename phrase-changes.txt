@@ -1,2 +1,2 @@
-+AlwaysHidden
-+ScrollBarVisibility
++CommandView
++SetCommandView

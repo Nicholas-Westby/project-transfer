@@ -35,6 +35,17 @@ pub enum Sounds {
     Muted,
 }
 
+/// How the lists of commands show them: a project's, and what a paired
+/// computer runs for this one.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum CommandView {
+    /// Each command's row in full.
+    #[default]
+    Full,
+    /// The groups and the commands by name.
+    Compact,
+}
+
 /// Minutes allowed for an incoming approval, and the default for /v1/run.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(try_from = "u16")]

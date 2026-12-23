@@ -140,6 +140,9 @@ pub struct InstanceSettings {
         skip_serializing_if = "std::collections::BTreeMap::is_empty"
     )]
     pub command_order: std::collections::BTreeMap<ProjectId, super::groups::CommandOrder>,
+    /// Whether the lists of commands show them in full or by name.
+    #[serde(default, deserialize_with = "forgiving")]
+    pub command_view: super::CommandView,
     /// Which projects this computer checks for changes by itself, and how
     /// often.
     #[serde(default, deserialize_with = "forgiving")]

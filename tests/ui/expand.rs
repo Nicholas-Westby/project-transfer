@@ -63,4 +63,9 @@ fn expand_and_collapse_set_the_state_even_when_repeated() {
     h.get_by_label("Advanced").click_accesskit();
     h.run_ok();
     exercise(&mut h, Role::DisclosureTriangle, "The app's own types");
+    let fake = FakeBackend::seeded();
+    fake.update(crate::ui_support::compact::compact);
+    let mut h = ui_harness(fake.clone());
+    exercise(&mut h, Role::Button, "Fetch dependencies");
+    assert!(fake.actions().is_empty());
 }

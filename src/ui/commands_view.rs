@@ -1,6 +1,7 @@
 //! A project's commands: run, stop, read the output, add, edit, unlink,
 //! delete. Under them come the ones the selected computer runs for this
-//! one (`remote_rows`).
+//! one (`remote_rows`). The compact view shows their names alone
+//! (`compact`).
 
 use super::command_output::output_panel;
 use super::input_values::Chosen;
@@ -9,10 +10,11 @@ use super::said;
 use super::theme::Palette;
 use super::widgets::{self, mono};
 use super::{
-    App, Confirm, Sheet, add_command, command_editor, links, organize, remote_box, rows, run_sheet,
+    App, Confirm, Sheet, add_command, command_editor, compact, links, organize, remote_box, rows,
+    run_sheet,
 };
 use crate::core::{Action, RunStatus, UiState};
-use crate::model::{Command, CommandId, Os, Project, ProjectId};
+use crate::model::{Command, CommandId, CommandView, Os, Project, ProjectId};
 use egui::{Label, RichText, Ui};
 
 impl App {
@@ -20,23 +22,29 @@ impl App {
         let mut list = organize::List::new(s, p);
         let order = list.order(s, p);
         let has_rows = list.keys().next().is_some();
-        let wide = ui.available_width() >= 680.;
+        let wide = ui.available_width() >= 760.;
+        let compact = s.me.command_view == CommandView::Compact;
         let buttons = |ui: &mut Ui| {
+            let view = has_rows.then(|| {
+                let view = compact::toggle(ui, s.me.command_view);
+                links::room(ui);
+                view
+            });
             let organize = widgets::quiet(ui, "Organize", None).clicked();
             ui.add_space(6.);
-            (organize, ui.button("Add command").clicked())
+            (view.flatten(), organize, ui.button("Add command").clicked())
         };
         let mut search = |ui: &mut Ui| {
             self.view.command_search.field(ui, p.id, "Search commands");
-            super::command_search::collapse(ui, s, list.keys(), &mut self.view.hidden_output);
+            // A folded command shows no output to hide.
+            if !compact {
+                super::command_search::collapse(ui, s, list.keys(), &mut self.view.hidden_output);
+            }
         };
-        let (organize, add) = if ui.available_width() < 340.0 {
+        let (view, organize, add) = if ui.available_width() < 400.0 {
             widgets::section(ui, "Commands");
             if ui.available_width() < 212. {
-                (
-                    widgets::quiet(ui, "Organize", None).clicked(),
-                    ui.button("Add command").clicked(),
-                )
+                buttons(ui)
             } else {
                 ui.horizontal_wrapped(buttons).inner
             }
@@ -71,14 +79,20 @@ impl App {
         if !wide {
             ui.horizontal_wrapped(search);
         }
+        self.set_command_view(view);
         list.filter(ui, &order, &self.view.command_search.query());
         ui.add_space(4.0);
         let mut draw = |ui: &mut Ui, items: Vec<organize::Item<'_>>| {
             for item in items {
-                match item {
-                    organize::Item::Here(c) => self.command_row(ui, s, p, c),
-                    organize::Item::There(peer, c) => self.remote_row(ui, s, peer, c, false),
+                let row = |app: &mut App, ui: &mut Ui| match item {
+                    organize::Item::Here(c) => app.command_row(ui, s, p, c),
+                    organize::Item::There(peer, c) => app.remote_row(ui, s, peer, c, false),
+                };
+                if compact {
+                    self.compact_row(ui, s, item, false, row);
+                    continue;
                 }
+                row(self, ui);
                 ui.add_space(6.0);
             }
         };
