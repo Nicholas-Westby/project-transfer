@@ -73,6 +73,20 @@ fn the_editor_lists_the_inputs_as_they_are_typed() {
     h.get_by_label("Notes");
 }
 
+/// Pasted text can bring one along, and nothing shows of it.
+#[test]
+fn a_value_no_command_can_be_given_is_told_under_its_box() {
+    let (fake, _) = with_release(RELEASE, true);
+    let mut h = ui_harness(fake.clone());
+    h.get_by_label("Run Release").click();
+    h.run();
+    type_into(&mut h, "Release notes", "Fixes\0 it");
+    assert!(h.query_by_label_contains("U+0000").is_none());
+    click_last_button(&mut h, "Run Release");
+    h.get_by_label_contains("Can't hold U+0000, a character that doesn't show");
+    assert!(fake.actions().is_empty());
+}
+
 #[test]
 fn running_a_command_asks_for_its_inputs_and_sends_them() {
     let (fake, c) = with_release(RELEASE, true);

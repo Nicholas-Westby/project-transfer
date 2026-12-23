@@ -7,7 +7,7 @@ use super::preview_view::small_ticks;
 use super::theme::Palette;
 use super::widgets;
 use crate::command_inputs::Input;
-use crate::input_types::{InputType, Kind, TEXT};
+use crate::input_types::{InputType, Kind};
 use egui::{Align, Label, Response, RichText, Role, TextEdit, Ui, WidgetInfo};
 
 /// Under a box whose type this computer would have to judge and can't.
@@ -63,9 +63,6 @@ pub(super) fn value_box(
         r.request_focus();
     }
     let has_keyboard = r.has_focus();
-    if *kind == InputType::builtin(TEXT) {
-        return r;
-    }
     let pal = Palette::of(ui.ctx());
     let sent = as_sent(kind, value);
     // Not while it is being typed: half a date is not a mistake yet.
@@ -73,7 +70,9 @@ pub(super) fn value_box(
     let wrong = match judge.check(kind, sent) {
         Ok(()) => None,
         // No value would fit, so there is no waiting for one.
-        Err(_) if !kind.judged_here() => Some(NOT_HERE.to_string()),
+        Err(_) if !kind.judged_here() && matches!(judge, Judge::Here(_)) => {
+            Some(NOT_HERE.to_string())
+        }
         Err(_) if sent.is_empty() => shown.tried.then(|| kind.ask()),
         Err(why) => (shown.tried || left).then(|| capitalized(&why)),
     };

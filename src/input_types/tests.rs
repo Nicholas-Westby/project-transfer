@@ -39,6 +39,31 @@ fn an_input_without_a_type_takes_anything() {
     assert_eq!(problem(&[], LINE, &given, None), None);
 }
 
+/// It ends a value for every system, so no shell could be started with it.
+#[test]
+fn no_value_holds_the_character_with_the_code_zero() {
+    let said = "can't hold U+0000, a character that doesn't show and that no command can be \
+                given. Remove it, or type the value again.";
+    let any = CustomType {
+        pattern: ".*".into(),
+        ..ticket()
+    };
+    for kind in [
+        InputType::builtin(TEXT),
+        InputType::builtin("line"),
+        InputType::builtin("ip"),
+        InputType::Custom(any),
+    ] {
+        assert_eq!(kind.check("10.0.0.5\0", None).unwrap_err(), said);
+    }
+    // Nor does one of an input without a type, there or here.
+    let given = env(&[("INPUT_NOTES", "a\0b")]);
+    let said = format!("Notes {said}");
+    assert_eq!(refusal(&[], "x $INPUT_NOTES", &given, None).unwrap(), said);
+    let asking = asking_problem(&[], "x $INPUT_NOTES", &given, Os::MacOs).unwrap();
+    assert_eq!(asking.to_string(), said);
+}
+
 #[test]
 fn the_first_value_that_does_not_fit_is_named_without_showing_it() {
     let types = [typed("INPUT_COUNT", "integer"), typed("INPUT_DAY", "date")];
@@ -153,10 +178,10 @@ fn a_computer_that_only_asks_leaves_what_it_cannot_judge_to_the_one_that_runs() 
     ];
     let line = "moon \"$INPUT_PHASE\" \"$INPUT_COUNT\"";
     let values = env(&[("INPUT_PHASE", "full"), ("INPUT_COUNT", "x")]);
-    let found = asking_problem(&types, line, &values).unwrap();
+    let found = asking_problem(&types, line, &values, Os::MacOs).unwrap();
     assert_eq!(found.input.var, "INPUT_COUNT");
     let values = env(&[("INPUT_PHASE", "full"), ("INPUT_COUNT", "3")]);
-    assert_eq!(asking_problem(&types, line, &values), None);
+    assert_eq!(asking_problem(&types, line, &values, Os::MacOs), None);
     // The computer that runs it stops at the type it doesn't know.
     assert_eq!(
         problem(&types, line, &values, None).unwrap().input.var,

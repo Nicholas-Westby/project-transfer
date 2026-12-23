@@ -36,6 +36,11 @@ pub enum Files {
     Any,
 }
 
+/// What a value is told that holds the character with the code zero,
+/// which ends a value for every system.
+const NUL: &str = "can't hold U+0000, a character that doesn't show and that no command can be \
+    given. Remove it, or type the value again.";
+
 /// What a value is told when this version can't judge its type.
 const NOT_KNOWN: &str = "has a type this version of Project Transfer does not know. Update \
      Project Transfer on the computer that runs the command.";
@@ -160,6 +165,9 @@ impl InputType {
     /// as 42. It is empty.", and never repeats the value, which may be a
     /// secret.
     pub fn check(&self, value: &str, folder: Option<&Path>) -> Result<(), String> {
+        if value.contains('\0') {
+            return Err(NUL.to_string());
+        }
         let (must, reason) = if let Some(c) = self.custom() {
             let Err(reason) = c.check(value) else {
                 return Ok(());

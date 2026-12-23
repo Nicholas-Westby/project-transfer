@@ -60,7 +60,7 @@ fn nothing_runs_here_with_a_type_this_version_cannot_read() {
         let p = problem(&types, line, &env, None).unwrap();
         assert_eq!(p.why, NOT_RUN);
         // A computer that only asks leaves it to the one that runs it.
-        assert_eq!(asking_problem(&types, line, &env), None);
+        assert_eq!(asking_problem(&types, line, &env, Os::MacOs), None);
         assert!(!types[0].kind.judged_here());
         // The text still has the input, so its type stays with it.
         assert_eq!(for_line(&types, line), types);

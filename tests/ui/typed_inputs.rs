@@ -6,14 +6,22 @@ use crate::ui_support::typed::{
 };
 use crate::ui_support::{FakeBackend, ui_harness};
 use egui::accesskit::Role;
+use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::command_text::CommandText;
 use project_transfer::commands::command_hash;
 use project_transfer::core::Action;
 use project_transfer::input_types::{InputType, TypedInput};
-use project_transfer::ui::{Backend, Sheet};
+use project_transfer::ui::{App, Backend, Sheet};
 
 const RELEASE: &str = "./release.sh \"$INPUT_COUNT\" \"$INPUT_NOTES\"";
+
+/// The editor of the seed's last command, which is Release.
+fn open_edit(h: &mut Harness<'static, App>) {
+    let edits = crate::ui_support::buttons(h, "Edit");
+    edits.last().unwrap().click();
+    h.run();
+}
 
 #[test]
 fn the_editor_gives_an_input_a_type_and_says_what_fits_it() {
@@ -53,11 +61,7 @@ fn the_editor_gives_an_input_a_type_and_says_what_fits_it() {
 fn choosing_any_text_again_takes_the_type_away() {
     let (fake, c) = with_release(RELEASE, vec![typed("INPUT_COUNT", "integer")]);
     let mut h = ui_harness(fake.clone());
-    crate::ui_support::buttons(&h, "Edit")
-        .last()
-        .unwrap()
-        .click();
-    h.run();
+    open_edit(&mut h);
     h.get_by_label("Type of Count: Whole number").click();
     h.run();
     h.get_by_label("Any text").click();
@@ -69,6 +73,43 @@ fn choosing_any_text_again_takes_the_type_away() {
     assert_eq!(fake.actions(), vec![Action::EditCommand(p, c.id, text)]);
 }
 
+/// In sh `$INPUT_NAME` and `$INPUT_name` are two inputs.
+#[test]
+fn two_inputs_that_read_the_same_are_told_apart() {
+    let line = "./release.sh \"$INPUT_NAME\" \"$INPUT_name\"";
+    let (fake, _) = with_release(line, vec![]);
+    let mut h = ui_harness(fake);
+    open_edit(&mut h);
+    for var in ["INPUT_NAME", "INPUT_name"] {
+        h.get_by_label(&format!("Type of Name ({var}): Any text"));
+        h.get_by_label(&format!("Required, Name ({var})"));
+    }
+    click_last_button(&mut h, "Cancel");
+    open_run(&mut h);
+    for var in ["INPUT_NAME", "INPUT_name"] {
+        h.get_by_role_and_label(Role::TextInput, &format!("Name ({var})"));
+    }
+}
+
+#[test]
+fn the_editor_says_what_stops_every_run() {
+    let vars: Vec<String> = (0..65).map(|n| format!("INPUT_N{n}")).collect();
+    let line = format!("count ${}", vars.join(" $"));
+    let types = vars.iter().map(|v| typed(v, "integer")).collect();
+    let (fake, _) = with_release(&line, types);
+    let mut h = ui_harness(fake);
+    open_edit(&mut h);
+    h.get_by_label_contains("More than 64 of this command's inputs have a type");
+
+    // PowerShell reads names in any case, sh does not.
+    let line = "count $INPUT_NUMBER $INPUT_number";
+    let (fake, _) = with_release(line, vec![typed("INPUT_NUMBER", "integer")]);
+    let mut h = ui_harness(fake);
+    open_edit(&mut h);
+    let said = h.query_by_label_contains("are one input to PowerShell");
+    assert_eq!(said.is_some(), cfg!(windows));
+}
+
 #[test]
 fn a_type_the_command_brought_along_stays_on_offer() {
     // Made on another computer, so Settings here doesn't list it.
@@ -78,11 +119,7 @@ fn a_type_the_command_brought_along_stays_on_offer() {
     }];
     let (fake, _) = with_release(RELEASE, own);
     let mut h = ui_harness(fake);
-    crate::ui_support::buttons(&h, "Edit")
-        .last()
-        .unwrap()
-        .click();
-    h.run();
+    open_edit(&mut h);
     h.get_by_label("Type of Count: Ticket number").click();
     h.run();
     h.get_by_label("Ticket number (this command's copy)");

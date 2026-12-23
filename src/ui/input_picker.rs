@@ -29,6 +29,11 @@ pub(super) fn typed_inputs(ui: &mut Ui, text: &mut CommandText, custom: &[Custom
     let muted = Palette::of(ui.ctx()).muted();
     ui.add_space(4.0);
     widgets::small_muted(ui, "Asks when it runs");
+    // What no value gets past, here as on the run sheet.
+    if let Some(why) = input_types::unfit(&text.types, &text.line) {
+        let said = widgets::caution(ui, &why);
+        said::polite(ui, &said);
+    }
     for input in &asked {
         let current = input_types::type_of(&text.types, &input.var);
         let picked = ui

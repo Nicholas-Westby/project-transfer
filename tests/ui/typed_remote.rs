@@ -8,6 +8,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::Action;
+use project_transfer::model::Os;
 use project_transfer::protocol::RunOf;
 use project_transfer::ui::{App, Backend};
 use std::sync::Arc;
@@ -63,6 +64,32 @@ fn a_remote_commands_values_are_held_to_its_types_before_they_are_sent() {
     type_into(&mut h, "Days", "7");
     run_token(&mut h);
     assert_eq!(fake.actions(), sent(&fake, "7"));
+}
+
+/// Once sent, the sheet is gone and what was typed with it. A computer with
+/// Windows would turn this value down (`input_types::from_afar`).
+#[test]
+fn a_value_that_windows_takes_from_no_other_computer_is_said_before_it_is_sent() {
+    let fake = offered("text");
+    let on = |os| {
+        fake.update(|s| s.remote_commands.get_mut(&DESKTOP).unwrap()[0].os = os);
+    };
+    on(Os::Windows);
+    let mut h = ui_harness(fake.clone());
+    h.get_by_label("Run API token").click();
+    h.run();
+    type_into(&mut h, "Days", "7!");
+    run_token(&mut h);
+    assert!(fake.actions().is_empty(), "it would be turned down there");
+    h.get_by_label_contains("Can't hold `!`: the computer that runs this command has Windows");
+    let field = h.get_by_role_and_label(Role::TextInput, "Days");
+    assert_eq!(field.value().as_deref(), Some("7!"));
+
+    // Any other system takes it.
+    on(Os::Linux);
+    h.run();
+    run_token(&mut h);
+    assert_eq!(fake.actions(), sent(&fake, "7!"));
 }
 
 #[test]

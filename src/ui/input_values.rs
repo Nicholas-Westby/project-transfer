@@ -59,7 +59,7 @@ impl Judge<'_> {
     pub(super) fn check(self, kind: &InputType, value: &str) -> Result<(), String> {
         match self {
             Judge::Here(folder) => kind.check(value, folder),
-            Judge::There(_) => kind.check_asking(value),
+            Judge::There(os) => input_types::check_sent(kind, value, os),
         }
     }
 
@@ -263,7 +263,7 @@ impl Values {
             .collect();
         let stopped = match judge {
             Judge::Here(folder) => input_types::refusal(types, line, &values, folder).is_some(),
-            Judge::There(_) => input_types::asking_problem(types, line, &values).is_some(),
+            Judge::There(os) => input_types::asking_problem(types, line, &values, os).is_some(),
         };
         // Looked at again: a file may have gone while the sheet was open.
         let file_inputs = run_files::file_inputs(line, read(types));

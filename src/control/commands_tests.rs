@@ -263,6 +263,20 @@ fn a_value_too_long_to_send_is_said_before_anything_runs() {
     );
 }
 
+#[test]
+fn a_value_no_command_can_be_given_is_said_before_anything_runs() {
+    let deploy = &all()[1].command;
+    let reply = inputs_for(deploy, &given(json!({ "INPUT_ENV": "a\0b" }))).unwrap_err();
+    let body: serde_json::Value = serde_json::from_slice(&reply.body).unwrap();
+    assert_eq!(reply.status, 400);
+    assert_eq!(
+        body["error"],
+        "The value for INPUT_ENV can't hold U+0000, a character that doesn't show and that no \
+         command can be given. Remove it, or type the value again. GET /v1/commands lists what \
+         each input takes."
+    );
+}
+
 /// A program names a computer, project or command as it reads: what
 /// shows nothing in either name aside.
 #[test]

@@ -29,10 +29,11 @@ pub use custom::{
 };
 pub use flaws::{Flaw, Part};
 pub use kind::{Files, InputType};
-pub use limits::{BATCH, MAX_TYPED_INPUTS, from_afar, refusal, too_many, unfit};
+pub use limits::{BATCH, MAX_TYPED_INPUTS, check_sent, from_afar, refusal, too_many, unfit};
 pub use pattern::MAX_PATTERN_CHARS;
 
 use crate::command_inputs::{self, Input};
+use crate::model::Os;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::path::Path;
@@ -75,7 +76,8 @@ pub fn type_of(types: &[TypedInput], var: &str) -> InputType {
         .unwrap_or_else(|| InputType::builtin(TEXT))
 }
 
-/// The first of `line`'s inputs whose value in `env` doesn't fit its type.
+/// The first of `line`'s inputs whose value in `env` doesn't fit its type,
+/// any text where it was given none.
 /// A typed input without a value is held to its type as an empty one.
 /// A run asks `refusal`, which also knows what stops a command whole. An
 /// input that takes files is left out: its value is a path the computer
@@ -86,31 +88,40 @@ fn problem(
     env: &[(String, String)],
     folder: Option<&Path>,
 ) -> Option<Problem> {
+    first_problem(types, line, env, |kind, value| kind.check(value, folder))
+}
+
+fn first_problem(
+    types: &[TypedInput],
+    line: &str,
+    env: &[(String, String)],
+    check: impl Fn(&InputType, &str) -> Result<(), String>,
+) -> Option<Problem> {
     command_inputs::inputs(line).into_iter().find_map(|input| {
-        let kind = of(types, &input.var).filter(|k| k.files().is_none())?;
+        let kind = type_of(types, &input.var);
+        if kind.files().is_some() {
+            return None;
+        }
         let value = env.iter().find(|(var, _)| *var == input.var);
         let value = value.map_or("", |(_, v)| v.as_str());
-        let why = kind.check(value, folder).err()?;
+        let why = check(&kind, value).err()?;
         Some(Problem { input, why })
     })
 }
 
-/// `problem` as a computer that only asks for the run sees it
-/// (`InputType::check_asking`).
+/// `problem` as a computer sees it that only asks one with the system
+/// `there` for the run (`check_sent`).
 pub fn asking_problem(
     types: &[TypedInput],
     line: &str,
     env: &[(String, String)],
+    there: Os,
 ) -> Option<Problem> {
     if too_many(types) {
         return None;
     }
-    command_inputs::inputs(line).into_iter().find_map(|input| {
-        let kind = of(types, &input.var).filter(|k| k.files().is_none())?;
-        let value = env.iter().find(|(var, _)| *var == input.var);
-        let value = value.map_or("", |(_, v)| v.as_str());
-        let why = kind.check_asking(value).err()?;
-        Some(Problem { input, why })
+    first_problem(types, line, env, |kind, value| {
+        check_sent(kind, value, there)
     })
 }
 

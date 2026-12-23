@@ -164,6 +164,12 @@ pub(crate) fn run_with_input(
             cwd.display()
         );
     }
+    if line.contains('\0') {
+        anyhow::bail!(
+            "Its script holds U+0000, a character that doesn't show and that no shell can \
+             read. Remove it, or type the script again."
+        );
+    }
     #[cfg(not(windows))]
     let mut shell = shell_command(line);
     #[cfg(windows)]

@@ -263,9 +263,11 @@ fn a_command_keeps_that_an_input_is_required_and_does_not_run_without_an_answer(
         "Notes must not be left empty. It has nothing to read in it."
     );
     assert_eq!(refusal(&kept, line, &with("Fixes"), None), None);
-    assert_eq!(asking_problem(&kept, line, &with("Fixes")), None);
+    assert_eq!(asking_problem(&kept, line, &with("Fixes"), Os::MacOs), None);
     assert_eq!(
-        asking_problem(&kept, line, &with("")).unwrap().why,
+        asking_problem(&kept, line, &with(""), Os::MacOs)
+            .unwrap()
+            .why,
         "must not be left empty."
     );
     // Part of what other computers were allowed to run.

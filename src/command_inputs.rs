@@ -4,13 +4,17 @@
 //! variable. The shell never reads the typed text as code, so quotes,
 //! backticks, `$` and new lines arrive exactly as typed.
 
+use std::collections::HashMap;
+
 pub const PREFIX: &str = "INPUT_";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Input {
     /// The variable, such as `INPUT_RELEASE_NOTES`.
     pub var: String,
-    /// What the run sheet calls it, such as "Release notes".
+    /// What the run sheet calls it, such as "Release notes". Where two
+    /// of a command's inputs would be called the same, each has its
+    /// variable with it, as in "Name (INPUT_NAME)".
     pub label: String,
 }
 
@@ -49,6 +53,14 @@ fn variables(line: &str, prefix: &str) -> Vec<Input> {
                 var,
             });
         }
+    }
+    // `$INPUT_NAME` and `$INPUT_name` would both read "Name".
+    let mut called: HashMap<String, usize> = HashMap::new();
+    for input in &found {
+        *called.entry(input.label.clone()).or_default() += 1;
+    }
+    for input in found.iter_mut().filter(|i| called[&i.label] > 1) {
+        input.label = format!("{} ({})", input.label, input.var);
     }
     found
 }
@@ -135,6 +147,22 @@ mod tests {
             .map(|i| i.label)
             .collect();
         assert_eq!(labels, ["Release notes", "Version", "Api key"]);
+    }
+
+    #[test]
+    fn labels_that_would_be_the_same_name_their_variables() {
+        let line = "$INPUT_NAME $INPUT_name $INPUT_TAG $INPUT_API_KEY $INPUT_API__KEY";
+        let labels: Vec<String> = inputs(line).into_iter().map(|i| i.label).collect();
+        assert_eq!(
+            labels,
+            [
+                "Name (INPUT_NAME)",
+                "Name (INPUT_name)",
+                "Tag",
+                "Api key (INPUT_API_KEY)",
+                "Api key (INPUT_API__KEY)"
+            ]
+        );
     }
 
     #[test]

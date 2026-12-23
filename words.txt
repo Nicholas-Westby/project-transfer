@@ -5656,6 +5656,7 @@ remain
 remainder
 remaining
 remains
+remedy
 remember
 remembered
 remembers

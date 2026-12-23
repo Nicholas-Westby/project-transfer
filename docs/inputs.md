@@ -35,11 +35,18 @@ A value can look right and be refused all the same: with full-width digits
 or dots, which some input methods type, with a letter of another alphabet
 that looks like a plain one, or with a character that doesn't show, which
 pasted text can bring along. The refusal then says which of these it is.
+Whatever the type, no value can hold U+0000, a character that no command can
+be given.
 
 A command or chain that other computers may run pauses for them when an
 input's type or its **Required** tick changes other than by your own edit. A
 copy of the app from before inputs could be required refuses to run a command
 that has one, so update Project Transfer on the computers that keep it.
+
+Write an input's name one way. To PowerShell `$INPUT_NAME` and `$INPUT_name`
+are one input. A command with both doesn't run on Windows once either has a
+type or is required, and its editor there says so. To other shells they are
+two inputs, each listed with its variable.
 
 On a computer that runs Windows, a value that another computer sends can't
 hold a double quote or end with a backslash, whatever its type. Windows
@@ -55,7 +62,8 @@ file to write over, a variable to fill in (`!` in a file that turns delayed
 expansion on). Nothing tells the app which of the programs a script names is
 such a file, so it refuses them for every command. A web address with two
 parameters is among what this turns away: have the command take a **File**
-for it as well.
+for it as well. The sheet that asks for the values says so before it sends
+them.
 
 Some programs there read their arguments in the computer's code page and not
 as Unicode: many written in C, and whatever starts through Java's launcher.

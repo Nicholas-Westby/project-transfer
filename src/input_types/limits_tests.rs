@@ -1,6 +1,6 @@
 use super::*;
 use crate::command_inputs::inputs;
-use crate::input_types::{InputType, asking_problem};
+use crate::input_types::asking_problem;
 
 fn typed(var: &str, id: &str) -> TypedInput {
     TypedInput {
@@ -48,7 +48,10 @@ fn more_typed_inputs_than_are_checked_stop_the_run_whatever_the_values() {
     assert!(too_many(&types) && !too_many(&types[1..]));
     // A computer that only asks reads none of them and leaves it to the
     // one that runs the command.
-    assert_eq!(asking_problem(&types, &line, &all(&line, "seven")), None);
+    assert_eq!(
+        asking_problem(&types, &line, &all(&line, "seven"), Os::MacOs),
+        None
+    );
 }
 
 #[test]
@@ -133,6 +136,33 @@ fn a_value_from_another_computer_that_powershell_would_split_is_refused_on_windo
         unsent(None, &types, line, &given("x\" \"y\\", "1"), None),
         None
     );
+}
+
+/// Once a value is sent, the sheet it was typed in is gone.
+#[test]
+fn a_value_for_a_computer_with_windows_is_held_to_its_rules_before_it_is_sent() {
+    let text = InputType::builtin(crate::input_types::TEXT);
+    let wrong = |value: &str, there| check_sent(&text, value, there).err();
+    for value in ["7!", "a & b", "%PATH%", "say \"hi\"", "C:\\notes\\"] {
+        let said = wrong(value, Os::Windows).expect(value);
+        // The same words as there, after the input's name.
+        let given = [("INPUT_NOTE".to_string(), value.to_string())];
+        let there = unsent(WINDOWS, &[], "tool $INPUT_NOTE", &given, None).unwrap();
+        assert_eq!(there, format!("Note {said}"));
+        assert_eq!(wrong(value, Os::MacOs), None, "{value}");
+        assert_eq!(wrong(value, Os::Linux), None, "{value}");
+    }
+    assert_eq!(wrong("C:\\notes\\today", Os::Windows), None);
+    // Only that computer knows what its code page makes of this one.
+    assert_eq!(wrong("7\u{ff01}", Os::Windows), None);
+    // A type of its own comes first, and what this version can't judge is
+    // still held to this.
+    let number = InputType::builtin("integer");
+    let said = check_sent(&number, "7!", Os::Windows).unwrap_err();
+    assert_eq!(said, "must be a whole number, such as 42.");
+    let newer = InputType::builtin("phase_of_the_moon");
+    assert!(check_sent(&newer, "waxing", Os::Windows).is_ok());
+    assert!(check_sent(&newer, "waxing!", Os::Windows).is_err());
 }
 
 /// A batch file's line is read by `cmd.exe`, which takes these for its own

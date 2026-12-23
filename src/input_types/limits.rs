@@ -1,9 +1,10 @@
 //! What stops a command with typed inputs whatever values it is given,
 //! and with it the one question a computer asks before it runs anything.
 
-use super::{TypedInput, problem, reading};
+use super::{InputType, TypedInput, problem, reading};
 use crate::code_page::Fit;
 use crate::command_inputs::{self, Input};
+use crate::model::Os;
 use std::path::Path;
 
 /// More inputs with a type than a command a person writes has. A command
@@ -88,6 +89,29 @@ fn batch(read: char) -> String {
     )
 }
 
+/// Why no program gets such a value whole from another computer on
+/// Windows, as far as the value itself shows it.
+fn as_typed(value: &str) -> Option<String> {
+    if value.contains('"') {
+        Some(QUOTE.to_string())
+    } else if value.ends_with('\\') {
+        Some(BACKSLASH.to_string())
+    } else {
+        value.chars().find(|c| BATCH.contains(c)).map(batch)
+    }
+}
+
+/// `InputType::check_asking` for a value that goes to a computer with the
+/// system `there`. What its code page makes of a character only that
+/// computer can tell.
+pub fn check_sent(kind: &InputType, value: &str, there: Os) -> Result<(), String> {
+    kind.check_asking(value)?;
+    match there {
+        Os::Windows => as_typed(value).map_or(Ok(()), Err),
+        Os::MacOs | Os::Linux => Ok(()),
+    }
+}
+
 /// Why a value another computer gave can't go to a command on this one,
 /// whatever its type takes, in a sentence that names the input and never
 /// its value. None on a system other than Windows. `folder` is where the
@@ -139,14 +163,7 @@ pub(super) fn unsent(
         if kind.files().is_some() {
             return None;
         }
-        let why = if value.contains('"') {
-            Some(QUOTE.to_string())
-        } else if value.ends_with('\\') {
-            Some(BACKSLASH.to_string())
-        } else {
-            value.chars().find(|c| BATCH.contains(c)).map(batch)
-        };
-        match why {
+        match as_typed(value) {
             Some(why) => Some(format!("{} {why}", input.label)),
             None => reading::refusal(fit, &input.label, &kind, value, folder),
         }

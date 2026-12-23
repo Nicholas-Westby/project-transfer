@@ -256,6 +256,20 @@ fn missing_folder_fails_clearly() {
     assert!(rx.try_recv().is_err());
 }
 
+/// The system's own words for it name neither the script nor a remedy.
+#[test]
+fn a_script_no_shell_can_read_fails_clearly() {
+    let dir = tempfile::tempdir().unwrap();
+    let (tx, rx) = mpsc::channel();
+    let err = run("echo hi\0", dir.path(), &[], tx).err().unwrap();
+    assert_eq!(
+        err.to_string(),
+        "Its script holds U+0000, a character that doesn't show and that no shell can read. \
+         Remove it, or type the script again."
+    );
+    assert!(rx.try_recv().is_err());
+}
+
 #[cfg(unix)]
 #[test]
 fn input_values_arrive_exactly_as_typed() {
