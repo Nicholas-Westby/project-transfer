@@ -2,9 +2,16 @@
 
 ```
 cargo fmt --check
-cargo clippy --all-targets --workspace -- -D warnings
-cargo test --workspace
+cargo clippy --all-targets -- -D warnings
+cargo test
 ```
+
+After a change in `xtask/`, also run
+`cargo clippy -p xtask --all-targets -- -D warnings` and `cargo test -p xtask`.
+Leave `--workspace` out: with it, Cargo builds the `image` crate with xtask's
+features as well as the app's, and with it the library and every test a
+second way beside the first. A checkout that uses both ways compiles
+everything twice and keeps both.
 
 Each file straight in `tests/` is linked into a program of its own, at some
 80 MB, so most tests are in a few groups that share one: `tests/ui`,

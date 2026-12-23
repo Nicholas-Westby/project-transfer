@@ -49,4 +49,4 @@ How to do local development: `DEVELOPMENT.md`.
 
 ## Before calling anything done
 
-Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`.
+Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`. After a change in `xtask/`, also `cargo clippy -p xtask --all-targets -- -D warnings` and `cargo test -p xtask`. Not `--workspace`, which builds the library and every test a second way (`DEVELOPMENT.md`).
