@@ -224,12 +224,13 @@ impl App {
             return;
         }
         self.view.follow_output(ui);
-        self.view.hidden_output.retain(|id| {
-            s.command_runs
-                .values()
-                .chain(s.remote_runs.values())
-                .any(|r| r.id == *id)
-        });
+        let runs = || s.command_runs.values().chain(s.remote_runs.values());
+        let hidden = &mut self.view.hidden_output;
+        hidden.retain(|id| runs().any(|r| r.id == *id));
+        // Once another app was in front, the clipboard may hold anything.
+        if !dialogs::in_front(ui) {
+            self.view.copied_output = None;
+        }
         self.view.replies.retain(|id, _| {
             s.command_runs
                 .values()

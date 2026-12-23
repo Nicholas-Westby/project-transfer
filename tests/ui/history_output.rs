@@ -128,6 +128,11 @@ fn both_outputs_are_copied_as_they_came() {
     }
     let both = "Fetching hooks v2.3.0\nerror: there is no v2.3.0";
     assert_eq!(copied.as_deref(), Some(both));
+    // It says so, until the sheet closes.
+    assert!(shows(&h, "Copied."));
+    click(&mut h, "Back to history");
+    press(&mut h, "Show output for run 1");
+    assert!(!shows(&h, "Copied."));
 }
 
 #[test]

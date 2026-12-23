@@ -21,6 +21,7 @@ const SHARE: f32 = 1.0 / 3.0;
 /// "Finished with exit code 0 in 5m25s400ms · asked by Desktop". Longer
 /// ones, such as why it failed, go on under themselves there.
 const BESIDE: f32 = 360.0;
+const COPIED: &str = "Copied.";
 
 /// Draws `run` of the command `label`, which happens on the computer
 /// named `on` when it isn't this one.
@@ -62,7 +63,7 @@ pub(super) fn output_panel(
                     .or_default()
                     .field(ui, input, label);
             }
-            foot(ui, panel, label, run, on)
+            foot(ui, &mut view.copied_output, panel, label, run, on)
         });
     view.reveal_panel(ui, panel, run, output.response.rect);
     if output.inner {
@@ -71,13 +72,22 @@ pub(super) fn output_panel(
 }
 
 /// The line under an output: how the run stands, and what can be done with
-/// the output beside that or, where there is no room, under it. Returns
-/// whether to hide the output.
-fn foot(ui: &mut Ui, panel: Panel, label: &str, run: &CommandRun, on: Option<&str>) -> bool {
+/// the output beside that or, where there is no room, under it. `last` is
+/// the run whose output was copied last. Returns whether to hide this one.
+fn foot(
+    ui: &mut Ui,
+    last: &mut Option<uuid::Uuid>,
+    panel: Panel,
+    label: &str,
+    run: &CommandRun,
+    on: Option<&str>,
+) -> bool {
     let gap = links::gap(ui);
     let color = color(run, Palette::of(ui.ctx()));
     let words = RichText::new(status(run, on)).small().color(color);
-    let buttons: f32 = ["Copy output", "Hide output"]
+    // With room for "Copied." from the start: the words would break anew at
+    // the click that brings it.
+    let buttons: f32 = [COPIED, "Copy output", "Hide output"]
         .map(|text| gap + widgets::text_width(ui, text))
         .iter()
         .sum();
@@ -87,6 +97,7 @@ fn foot(ui: &mut Ui, panel: Panel, label: &str, run: &CommandRun, on: Option<&st
         None => widgets::text_width(ui, words.clone()).min(BESIDE),
     };
     let beside = line + buttons <= ui.available_width();
+    let copied_now = *last == Some(run.id);
     let said = |ui: &mut Ui| {
         let said = ui.label(words);
         if run.status == RunStatus::Running {
@@ -95,14 +106,23 @@ fn foot(ui: &mut Ui, panel: Panel, label: &str, run: &CommandRun, on: Option<&st
     };
     let does = |ui: &mut Ui| {
         ui.spacing_mut().item_spacing.x = gap;
+        // On the side where it moves nothing: the row ends at the right.
+        if copied_now && beside {
+            say_copied(ui);
+        }
         if !run.lines.is_empty() {
             let copy = widgets::quiet(ui, "Copy output", None);
             if said::named(copy, &format!("Copy output of {label}")).clicked() {
                 ui.ctx()
                     .copy_text(copied(run.lines.iter().map(Arc::as_ref)));
+                *last = Some(run.id);
             }
         }
-        run.status != RunStatus::Running && toggle(ui, label, true)
+        let hide = run.status != RunStatus::Running && toggle(ui, label, true);
+        if copied_now && !beside {
+            say_copied(ui);
+        }
+        hide
     };
     if beside {
         let row = rows::Ends::new(ui, ("output", panel)).wrap().spacing(gap);
@@ -110,6 +130,12 @@ fn foot(ui: &mut Ui, panel: Panel, label: &str, run: &CommandRun, on: Option<&st
     }
     said(ui);
     ui.horizontal_wrapped(does).inner
+}
+
+/// Tells that an output is on the clipboard, which nothing else shows.
+pub(super) fn say_copied(ui: &mut Ui) {
+    let r = widgets::small_muted(ui, COPIED);
+    said::polite(ui, &r);
 }
 
 /// What a command printed, called `name`: in a part of the window `tall`

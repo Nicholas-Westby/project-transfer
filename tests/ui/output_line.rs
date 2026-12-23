@@ -1,11 +1,13 @@
 //! The line under what a command printed: how its run stands, and what can
 //! be done with the output, beside that or under it.
 
+use super::chains::click;
 use crate::ui_support::remote::HOOKS;
 use crate::ui_support::{FakeBackend, NoPicker, SIZE, build};
 use egui::Rect;
+use egui::accesskit::Live;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::{CommandRun, OutputLine, RunClock, RunStatus};
 use project_transfer::ui::App;
 use std::sync::Arc;
@@ -104,4 +106,54 @@ fn the_steps_of_a_chain_dont_move_the_buttons() {
         at(&h, COPY)
     });
     assert_eq!(places[0], places[1]);
+}
+
+/// Nothing else shows that the click did anything. What was clicked stays
+/// where it is, under the pointer.
+#[test]
+fn copy_output_says_that_it_copied_and_moves_nothing() {
+    // At 900 the words would just fit beside the buttons without it.
+    for wide in [1100.0, 900.0, 600.0, 450.0] {
+        let ended = run(RunStatus::Exited(Some(0)), Some("Desktop"));
+        let (_, mut h) = window(sized(wide), ended);
+        let places = |h: &Window| [ENDED, COPY, HIDE].map(|name| at(h, name));
+        let before = places(&h);
+        assert!(h.query_by_label("Copied.").is_none());
+        click(&mut h, COPY);
+        let said = h.get_by_label("Copied.").accesskit_node().live();
+        assert_eq!(said, Live::Polite);
+        assert_eq!(places(&h), before, "at {wide}");
+        // Another app can have put something else on the clipboard by now.
+        h.input_mut().focused = false;
+        h.run_ok();
+        h.input_mut().focused = true;
+        h.run_ok();
+        assert!(h.query_by_label("Copied.").is_none());
+    }
+}
+
+#[test]
+fn only_the_output_copied_last_says_so() {
+    let (fake, mut h) = window(SIZE, run(RunStatus::Exited(Some(0)), None));
+    fake.update(|s| {
+        let other = s.projects[0].commands[1].id;
+        let ended = run(RunStatus::Exited(Some(0)), None);
+        s.command_runs.insert(other, ended);
+    });
+    h.run_ok();
+    let other = "Copy output of Fetch dependencies";
+    for button in [COPY, other] {
+        click(&mut h, button);
+        let said = at(&h, "Copied.");
+        let beside = |b: &str| at(&h, b).y_range().contains(said.center().y);
+        assert!(beside(button), "{said:?} for {button}");
+    }
+    // A new run has printed something else.
+    fake.update(|s| {
+        let other = s.projects[0].commands[1].id;
+        let ended = run(RunStatus::Exited(Some(0)), None);
+        s.command_runs.insert(other, ended);
+    });
+    h.run_ok();
+    assert!(h.query_by_label("Copied.").is_none());
 }

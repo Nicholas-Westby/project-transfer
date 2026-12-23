@@ -52,6 +52,14 @@ pub fn all(dir: &Path) {
     let f = FakeBackend::seeded();
     f.update(|s| s.me.text_size = TextSize(150));
     shot_at(dir, "66-main-text-150", f, super::SIZE, |_| {});
+    // The end of a command's output in the smallest window at 150 percent,
+    // with the output just copied.
+    let f = FakeBackend::seeded();
+    shot_at(dir, "67-output-600x400", f, [600.0, 400.0], |h| {
+        let copy = h.get_by_label("Copy output of Install git hooks");
+        copy.scroll_to_me();
+        copy.click_accesskit();
+    });
     let size = [550.0, 360.0];
     shot_at(dir, "64-help-550x360", FakeBackend::seeded(), size, |h| {
         h.get_by_label("Help").click_accesskit();

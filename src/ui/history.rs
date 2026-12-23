@@ -75,8 +75,9 @@ impl App {
         // Newer runs can take its place, or the room of what it printed.
         let shown = all.iter().position(|r| d.output == Some(r.id));
         if let Some(at) = shown.filter(|at| !all[*at].output.is_empty()) {
-            if history_output::sheet(ui, all[at], all.len() - at, &d.label) {
-                d.output = None;
+            let last = &mut self.view.copied_output;
+            if history_output::sheet(ui, last, all[at], all.len() - at, &d.label) {
+                (d.output, *last) = (None, None);
             }
             self.view.sheet = Sheet::History(d);
             return;

@@ -68,6 +68,9 @@ pub struct View {
     pub(super) command_search: super::command_search::Search,
     pub(super) remote_search: super::command_search::Search,
     pub(super) hidden_output: HashSet<uuid::Uuid>,
+    /// The run whose output was copied last, while that is surely still on
+    /// the clipboard.
+    pub(super) copied_output: Option<uuid::Uuid>,
     /// The commands whose rows are open in the compact view, and the one
     /// just chosen there.
     pub(super) opened: HashSet<super::output_reveal::Panel>,

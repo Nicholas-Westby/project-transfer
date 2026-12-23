@@ -1,12 +1,13 @@
 //! What one run of a command printed, over the command's history. It can be
 //! long, so it has a sheet to itself, where one bar moves it.
 
-use super::command_output::{copied, lines};
+use super::command_output::{copied, lines, say_copied};
 use super::history::{date_time, head, title};
 use super::theme::Palette;
 use super::{dialogs, links, sheet_room, widgets};
 use crate::core::PastRun;
 use egui::{Frame, Ui};
+use uuid::Uuid;
 
 /// Around the lines, in their box.
 const PAD: f32 = 10.;
@@ -14,9 +15,16 @@ const PAD: f32 = 10.;
 /// lines.
 const LEAST: f32 = 3. * 23. + 2. * PAD;
 
-/// Draws what `run` printed, the `n`th run of the command `label`. Returns
-/// whether to go back to the history.
-pub(super) fn sheet(ui: &Ui, run: &PastRun, n: usize, label: &str) -> bool {
+/// Draws what `run` printed, the `n`th run of the command `label`. `last`
+/// is the run whose output was copied last. Returns whether to go back to
+/// the history.
+pub(super) fn sheet(
+    ui: &Ui,
+    last: &mut Option<Uuid>,
+    run: &PastRun,
+    n: usize,
+    label: &str,
+) -> bool {
     let wide = dialogs::wide(ui);
     let r = dialogs::sheet(ui, ("run output", run.id), wide, true, |ui| {
         let compact = title(ui, "Output", "of", label);
@@ -46,14 +54,20 @@ pub(super) fn sheet(ui: &Ui, run: &PastRun, n: usize, label: &str) -> bool {
                 });
         });
         ui.add_space(12.);
-        dialogs::right_row(ui, |ui| {
+        let copied_now = *last == Some(run.id);
+        let status = |ui: &mut Ui| {
+            if copied_now {
+                say_copied(ui);
+            }
+        };
+        dialogs::status_row(ui, status, |ui| {
             ui.spacing_mut().item_spacing.x = links::gap(ui);
             if widgets::quiet(ui, "Copy output", None).clicked() {
                 ui.ctx().copy_text(copied(run.output.lines()));
+                *last = Some(run.id);
             }
             ui.button("Back to history").clicked()
         })
-        .inner
     });
     r.inner || r.dismissed
 }
