@@ -6,7 +6,7 @@
 use super::http::Reply;
 use crate::input_types::Files;
 use crate::protocol::RemoteCommand;
-use crate::run_files::{self, Local};
+use crate::run_files::{self, Local, Origin};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
@@ -55,7 +55,7 @@ pub fn missing(label: &str, var: &str, takes: Files) -> Reply {
 /// The files given for `c`'s inputs, looked at for the system the command
 /// runs on.
 pub fn gathered(c: &RemoteCommand, chosen: &[(String, Vec<PathBuf>)]) -> Result<Vec<Local>, Reply> {
-    run_files::gather(&c.file_inputs(), chosen, c.os).map_err(|found| {
+    run_files::gather(&c.file_inputs(), chosen, c.os, Origin::Afar).map_err(|found| {
         let each: Vec<Value> = found
             .iter()
             .map(|p| json!({ "input": p.var, "problem": p.text }))

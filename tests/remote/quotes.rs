@@ -72,6 +72,7 @@ fn a_windows_host_takes_no_value_that_a_batch_file_would_read_as_its_own() {
         ("a<b", '<'),
         ("a -> b", '>'),
         ("50% done", '%'),
+        ("a!OS!b", '!'),
     ] {
         pair.run(garden, say, &[("INPUT_MESSAGE", value)]);
         let refusal = format!("`Say` did not run: Message can't hold `{read}`: ");
@@ -86,14 +87,14 @@ fn a_windows_host_takes_no_value_that_a_batch_file_would_read_as_its_own() {
     assert!(pair.host.state().command_runs.is_empty());
 
     // What `cmd.exe` leaves alone still goes through.
-    pair.run(garden, say, &[("INPUT_MESSAGE", "Fix (a), b; c=d!")]);
+    pair.run(garden, say, &[("INPUT_MESSAGE", "Fix (a), b; c=d")]);
     wait(&pair.sandbox, "the run that fits to end", |s| {
         s.remote_runs
             .get(&(pair.host_id, say))
             .is_some_and(|r| r.status == RunStatus::Exited(Some(0)))
     });
     let run = pair.finished(say);
-    assert_eq!(printed(&run), [(false, "said Fix (a), b; c=d!")]);
+    assert_eq!(printed(&run), [(false, "said Fix (a), b; c=d")]);
 }
 
 /// The host asks its own code page what each character becomes, so the

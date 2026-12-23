@@ -48,38 +48,42 @@ joined to the argument after it, however the script quotes it. So a JSON
 value with text in it can't come from another computer there: have the
 command take a **File** for it.
 
-Nor can such a value hold `&`, `|`, `<`, `>` or `%` there. Windows runs a
-`.cmd` or `.bat` file through `cmd.exe`, which reads those in a value as
-instructions of its own, whatever the script does: another command to run,
-a file to write over, a variable to fill in. Nothing tells the app which of
-the programs a script names is such a file, so it refuses them for every
-command. A web address with two parameters is among what this turns away:
-have the command take a **File** for it as well.
+Nor can such a value hold `&`, `|`, `<`, `>`, `%` or `!` there. Windows runs
+a `.cmd` or `.bat` file through `cmd.exe`, which reads those in a value as
+instructions of its own, whatever the script does: another command to run, a
+file to write over, a variable to fill in (`!` in a file that turns delayed
+expansion on). Nothing tells the app which of the programs a script names is
+such a file, so it refuses them for every command. A web address with two
+parameters is among what this turns away: have the command take a **File**
+for it as well.
 
-Some programs there read their arguments in the computer's code page and
-not as Unicode: many written in C, and whatever starts through Java's
-launcher. Where the code page lacks a character, Windows hands such a
-program one that looks like it: a full-width quote `＂` arrives as a double
-quote, a full-width `．` as a dot. So a value from another computer is read
-a second time, as such a program gets it on the computer that runs the
-command. Read that way too, it can't hold a double quote, end with a
-backslash or come apart at a blank, and it has to fit its type: a path of
-full-width dots and slashes that such a program would follow out of the
-project folder is refused. The refusal names the characters. A letter that
-only loses its accent that way is refused nothing, and neither is a
-character the code page has nothing like, which such a program gets as `?`.
+Some programs there read their arguments in the computer's code page and not
+as Unicode: many written in C, and whatever starts through Java's launcher.
+Where the code page lacks a character, Windows hands such a program one that
+looks like it: a full-width quote `＂` arrives as a double quote, a
+full-width `．` as a dot. So a value from another computer is read a second
+time, as such a program gets it on the computer that runs the command. Read
+that way too, it can't hold a double quote or a sign that a `.cmd` or `.bat`
+file reads as an instruction, end with a backslash or come apart at a blank,
+and it has to fit its type: a path of full-width dots and slashes that such
+a program would follow out of the project folder is refused. The refusal
+names the characters. A letter that only loses its accent that way is
+refused nothing, and neither is a character the code page has nothing like,
+which such a program gets as `?`.
 
 What you type on that computer yourself is refused nothing, and a `.cmd` or
 `.bat` file reads it the same way. Give an input that goes to one a type
 that takes none of these characters, such as **Simple name**, **Whole
 number** or **Date**.
 
-Three more things hold for every value there, wherever it comes from. An
+Four more things hold for every value there, wherever it comes from. An
 empty one is no argument at all, so the arguments after it move up. A `.cmd`
-or `.bat` file can get a value without the `^` in it. And of a value with
-several lines such a file gets the first line only, and none of the
-arguments after the value: give an input that goes to one the type **One
-line of text**.
+or `.bat` file can get a value without the `^` in it, and one with no blank
+in it comes apart there at each `,`, `;` and `=`. Written as
+``"`"$env:INPUT_NAME`""``, a value reaches such a file whole, also an empty
+one. And of a value with several lines such a file gets the first line only,
+and none of the arguments after the value: give an input that goes to one
+the type **One line of text**.
 
 **Path in the project folder** is relative to the command's working folder.
 A new path is fine. The app rejects paths that escape through a symlink,
@@ -93,6 +97,14 @@ folder at the end of the run. On Windows a file's name is read that second
 way too: one that a program reading in the code page would get as a path
 out of the temporary folder, such as a name of full-width dots and
 backslashes, is refused.
+
+The path ends in the file's own name. So a file that another computer sends
+to one with Windows can't have `&`, `%` or `!` in its name, which a `.cmd`
+or `.bat` file would read as in any other value, nor a look-alike that some
+programs there get as one of them: rename it first. A file you choose on
+that computer yourself can be called `Q&A.txt`, and a `.cmd` or `.bat` file
+reads its name the same way. Give a command that hands files to one the
+folder from **Files**, which the app names.
 
 See [Control API help](../src/control/help.md) for remote input examples
 and file limits.

@@ -1,7 +1,7 @@
 //! The asking side: the files named for a run, looked at before anything
 //! is sent, so that whoever named them hears of every problem at once.
 
-use super::{FileInput, Named, Problem, rules, too_many};
+use super::{FileInput, Named, Origin, Problem, rules, too_many};
 use crate::input_types::Files;
 use crate::model::Os;
 use std::fs;
@@ -19,12 +19,13 @@ pub struct Local {
 }
 
 /// Looks at the files named for each of `inputs`, by their full paths on
-/// this computer, for a run on a computer that runs `os`. Inputs left out
-/// of `chosen` have none.
+/// this computer, for a run on a computer that runs `os`, to which they
+/// are of `origin`. Inputs left out of `chosen` have none.
 pub fn gather(
     inputs: &[FileInput],
     chosen: &[(String, Vec<PathBuf>)],
     os: Os,
+    origin: Origin,
 ) -> Result<Vec<Local>, Vec<Problem>> {
     let count: usize = chosen.iter().map(|(_, paths)| paths.len()).sum();
     if let Some(p) = too_many(count) {
@@ -80,7 +81,7 @@ pub fn gather(
         let paths = chosen.iter().filter(|(v, _)| v == var);
         paths.map(|(_, p)| p.len()).sum()
     };
-    found.extend(rules(inputs, &named, given, os));
+    found.extend(rules(inputs, &named, given, os, origin));
     match found.is_empty() {
         true => Ok(locals),
         false => Err(found),

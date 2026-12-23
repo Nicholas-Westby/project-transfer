@@ -5,7 +5,7 @@
 //! path of full-width dots and slashes leads out of the folder its type
 //! kept the value in. The value is held to both readings.
 
-use super::InputType;
+use super::{BATCH, InputType};
 use crate::code_page::{Fit, Reading, named, parts, plain, powershell_space};
 use std::path::Path;
 
@@ -36,6 +36,17 @@ fn split(c: char, at: char) -> String {
     )
 }
 
+fn batch(c: char, read: char) -> String {
+    format!(
+        "can't hold {}: the computer that runs this command has Windows, where some programs \
+         get {} in its place, and a `.cmd` or `.bat` file they hand it on to would read it as \
+         an instruction, not as text. Leave it out. For text that needs it, the command can \
+         take a file instead.",
+        named(c),
+        plain(read)
+    )
+}
+
 /// Why `value`, which the rules for a value from another computer let
 /// through as it is, can't go to a command on this computer as such a
 /// program would get it, in a sentence that starts with its input's
@@ -62,6 +73,10 @@ pub(super) fn refusal(
     let apart = || reading.fits.iter().find(|(_, to)| parts(*to));
     if let Some((c, at)) = apart().filter(|_| !value.chars().any(powershell_space)) {
         return Some(format!("{label} {}", split(*c, *at)));
+    }
+    let mut fits = reading.fits.iter();
+    if let Some((c, read)) = fits.find(|(_, to)| BATCH.contains(to)) {
+        return Some(format!("{label} {}", batch(*c, *read)));
     }
     if kind.check(value, folder).is_err() {
         return None;

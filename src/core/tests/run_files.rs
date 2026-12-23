@@ -1,12 +1,14 @@
 //! Files chosen for a command that runs on this computer, and what the
 //! host makes of a run that should have brought files and didn't.
 
+use super::paired::{id, pair};
 use super::*;
 use crate::command_text::CommandText;
 use crate::commands::command_hash;
-use crate::core::remote_checks::Allowed;
+use crate::core::remote_checks::{Allowed, Asker};
 use crate::input_types::{InputType, TypedInput};
 use crate::model::{Command, ProjectId};
+use crate::protocol::{RunOf, SentFile};
 
 /// `c` as a paired computer that may run it on Desk.
 fn allowed(f: &Fixture, c: &Command) -> Allowed {
@@ -55,7 +57,8 @@ fn a_command_here_gets_copies_of_the_files_chosen_for_it() {
     std::fs::create_dir_all(&work).unwrap();
     let notes = work.join("notes.md");
     std::fs::write(&notes, "ready\n").unwrap();
-    let shot = work.join("a.png");
+    // Its own user's files keep the names they have, on Windows too.
+    let shot = work.join("Q&A 100%.png");
     std::fs::write(&shot, [1u8, 2, 3]).unwrap();
     let files = vec![
         ("INPUT_NOTES".to_string(), vec![notes.clone()]),
@@ -71,7 +74,7 @@ fn a_command_here_gets_copies_of_the_files_chosen_for_it() {
     let run = f.core.state().command_runs[&c.id].clone();
     assert_eq!(run.status, RunStatus::Exited(Some(0)), "{:?}", run.lines);
     let lines: Vec<&str> = run.lines.iter().map(|l| l.text.as_str()).collect();
-    assert_eq!(lines[..2], ["ready", "a.png"]);
+    assert_eq!(lines[..2], ["ready", "Q&A 100%.png"]);
     let copy = PathBuf::from(lines[2]);
     assert!(copy.starts_with(run_files(&f)), "{copy:?}");
     assert!(copy.ends_with(Path::new("1").join("notes.md")), "{copy:?}");
@@ -98,6 +101,54 @@ fn a_command_here_does_not_start_without_the_files_it_takes() {
     });
     assert!(f.core.state().command_runs.is_empty());
     assert!(!run_files(&f).exists());
+}
+
+/// The computer that runs the command decides, whatever the one that asks
+/// let through.
+#[test]
+fn a_file_from_another_computer_has_no_name_a_batch_file_would_run() {
+    let (f, laptop) = (Fixture::new(), Fixture::new());
+    pair(&f, &laptop, None, None);
+    let (p, c) = publish(&f);
+    f.act(Action::AllowRemoteRuns(p, c.id, vec![id(&laptop)]));
+    let who = Asker {
+        id: id(&laptop),
+        name: "Laptop",
+    };
+    let run = RunOf {
+        project: p,
+        command: c.id,
+        chain: None,
+        inputs: vec![
+            ("INPUT_NOTES".to_string(), String::new()),
+            ("INPUT_SHOTS".to_string(), String::new()),
+        ],
+    };
+    let room = |var: &str, name: &str| {
+        let notes = SentFile {
+            var: "INPUT_NOTES".into(),
+            name: "notes.md".into(),
+            size: 0,
+        };
+        let shot = SentFile {
+            var: var.into(),
+            name: name.into(),
+            size: 0,
+        };
+        let sent = match var {
+            "INPUT_NOTES" => vec![shot],
+            _ => vec![notes, shot],
+        };
+        let runtime = f.core.runtime.as_ref().unwrap();
+        runtime.block_on(f.core.core.room_for(&who, &run, &sent))
+    };
+    for var in ["INPUT_NOTES", "INPUT_SHOTS"] {
+        assert!(room(var, "Fix (a), b=c.md").is_ok());
+        for name in ["a&ver&.txt", "%OS%.txt", "a!OS!b.txt"] {
+            // Only Windows has such files.
+            assert_eq!(room(var, name).is_err(), cfg!(windows), "{var} {name}");
+        }
+    }
 }
 
 #[test]

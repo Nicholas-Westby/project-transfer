@@ -625,6 +625,7 @@
 20b
 20d0
 20dd
+20done
 20ff
 20with
 21-hover-push
@@ -1143,6 +1144,7 @@ alternation
 alternative
 alters
 although
+altogether
 always
 am
 amber
@@ -1708,6 +1710,7 @@ card
 card's
 cards
 careful
+caret
 cargo
 cargo's
 cargo-lock
@@ -2301,6 +2304,7 @@ defaults
 define
 definitions
 delay
+delayed
 delegate
 delegate's
 delet
@@ -2989,8 +2993,10 @@ few
 fewer
 fewest
 ff
+ff01
 ff02
 ff04
+ff05
 ff06
 ff0d
 ff0e
@@ -2998,6 +3004,8 @@ ff0f
 ff11
 ff1a
 ff1b
+ff1c
+ff1e
 ff20
 ff21
 ff24
@@ -3495,6 +3503,7 @@ hasher
 hashes
 hashing
 hasn't
+hat
 have
 haven't
 having
@@ -7246,6 +7255,7 @@ vello
 velvet
 vendor
 veof
+ver
 verb
 verbose
 verification

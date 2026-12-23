@@ -63,7 +63,7 @@ fn the_files_named_are_looked_at_before_anything_is_sent() {
         ("INPUT_BODY".to_string(), vec![body.clone()]),
         ("INPUT_SHOTS".to_string(), vec![shot.clone()]),
     ];
-    let locals = gather(&inputs(), &chosen, Os::Linux).unwrap();
+    let locals = gather(&inputs(), &chosen, Os::Linux, Origin::Afar).unwrap();
     assert_eq!(
         locals,
         [
@@ -88,11 +88,16 @@ fn a_files_input_may_take_none_and_a_file_input_needs_one() {
     let dir = tempfile::tempdir().unwrap();
     let body = write(dir.path(), "pr.md", b"x");
     let none = vec![("INPUT_BODY".to_string(), vec![body.clone()])];
-    assert_eq!(gather(&inputs(), &none, Os::MacOs).unwrap().len(), 1);
-    let problems = gather(&inputs(), &[], Os::MacOs).unwrap_err();
+    assert_eq!(
+        gather(&inputs(), &none, Os::MacOs, Origin::Afar)
+            .unwrap()
+            .len(),
+        1
+    );
+    let problems = gather(&inputs(), &[], Os::MacOs, Origin::Afar).unwrap_err();
     assert_eq!(texts(&problems), ["INPUT_BODY: It needs a file."]);
     let two = vec![("INPUT_BODY".to_string(), vec![body.clone(), body])];
-    let problems = gather(&inputs(), &two, Os::MacOs).unwrap_err();
+    let problems = gather(&inputs(), &two, Os::MacOs, Origin::Afar).unwrap_err();
     assert_eq!(
         texts(&problems)[0],
         "INPUT_BODY: It takes one file, and 2 were given."
@@ -112,7 +117,7 @@ fn every_problem_is_told_at_once_with_the_path_it_is_about() {
             vec![folder.clone(), PathBuf::from("shots/a.png")],
         ),
     ];
-    let problems = gather(&inputs(), &chosen, Os::Linux).unwrap_err();
+    let problems = gather(&inputs(), &chosen, Os::Linux, Origin::Afar).unwrap_err();
     assert_eq!(
         texts(&problems),
         [
@@ -143,8 +148,8 @@ fn names_are_held_to_the_rules_of_the_computer_that_runs_the_command() {
         ),
         ("INPUT_SHOTS".to_string(), vec![colon.clone()]),
     ];
-    assert!(gather(&inputs(), &chosen, Os::MacOs).is_ok());
-    let problems = gather(&inputs(), &chosen, Os::Windows).unwrap_err();
+    assert!(gather(&inputs(), &chosen, Os::MacOs, Origin::Afar).is_ok());
+    let problems = gather(&inputs(), &chosen, Os::Windows, Origin::Afar).unwrap_err();
     assert_eq!(
         texts(&problems),
         [format!(
@@ -210,7 +215,7 @@ fn two_files_of_an_input_need_names_the_disk_there_tells_apart() {
             vec![write(&a, "shot.png", b"1"), write(&b, "shot.png", b"2")],
         ),
     ];
-    let problems = gather(&inputs(), &same, Os::Linux).unwrap_err();
+    let problems = gather(&inputs(), &same, Os::Linux, Origin::Afar).unwrap_err();
     assert_eq!(
         texts(&problems),
         [
@@ -225,8 +230,8 @@ fn two_files_of_an_input_need_names_the_disk_there_tells_apart() {
             vec![write(&a, "Shot.png", b"1"), write(&b, "SHOT.png", b"2")],
         ),
     ];
-    assert!(gather(&inputs(), &cased, Os::Linux).is_ok());
-    let problems = gather(&inputs(), &cased, Os::MacOs).unwrap_err();
+    assert!(gather(&inputs(), &cased, Os::Linux, Origin::Afar).is_ok());
+    let problems = gather(&inputs(), &cased, Os::MacOs, Origin::Afar).unwrap_err();
     assert_eq!(
         texts(&problems),
         [
@@ -248,7 +253,7 @@ fn announced(files: &[(&str, String, u64)]) -> Vec<Problem> {
         })
         .collect();
     let count = |var: &str| files.iter().filter(|f| f.0 == var).count();
-    rules(&inputs(), &named, count, Os::Linux)
+    rules(&inputs(), &named, count, Os::Linux, Origin::Afar)
 }
 
 #[test]

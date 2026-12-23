@@ -37,7 +37,9 @@ fn sizes_that_overflow_when_added_are_refused_as_too_much() {
         sent("INPUT_SHOTS", "a.png", huge),
         sent("INPUT_SHOTS", "b.png", huge),
     ];
-    let problems = store.room(&inputs(), &files, "Desk").unwrap_err();
+    let problems = store
+        .room(&inputs(), &files, "Desk", Origin::Afar)
+        .unwrap_err();
     assert!(said(&problems).contains("more than the 1.0 GB a run takes"));
 }
 
@@ -47,7 +49,9 @@ fn too_many_files_is_said_alone_and_briefly() {
     let store = Store::open(home.path());
     let mut files = vec![sent("INPUT_BODY", "pr.md", 1)];
     files.extend((0..100_000).map(|i| sent("INPUT_SHOTS", &format!("-{i}"), 1)));
-    let problems = store.room(&inputs(), &files, "Desk").unwrap_err();
+    let problems = store
+        .room(&inputs(), &files, "Desk", Origin::Afar)
+        .unwrap_err();
     assert_eq!(
         said(&problems),
         "That is 100001 files, and a run takes at most 100."
@@ -65,7 +69,9 @@ fn what_a_peer_named_is_cut_short_and_the_list_of_problems_too() {
         sent(&long, "b.png", 1),
     ];
     files.extend((0..90).map(|i| sent("INPUT_SHOTS", &format!("-{i}{long}"), 1)));
-    let problems = store.room(&inputs(), &files, "Desk").unwrap_err();
+    let problems = store
+        .room(&inputs(), &files, "Desk", Origin::Afar)
+        .unwrap_err();
     let text = said(&problems);
     assert!(text.len() < 4_000, "{} bytes", text.len());
     // One for the input it doesn't take, however many files came for it.
@@ -82,7 +88,7 @@ fn too_many_paths_are_refused_before_any_is_looked_at() {
         .map(|i| PathBuf::from(format!("/nowhere/at/all/{i}.png")))
         .collect();
     let chosen = vec![("INPUT_SHOTS".to_string(), paths)];
-    let problems = gather(&inputs(), &chosen, Os::Linux).unwrap_err();
+    let problems = gather(&inputs(), &chosen, Os::Linux, Origin::Afar).unwrap_err();
     assert_eq!(
         said(&problems),
         "That is 101 files, and a run takes at most 100."
@@ -103,7 +109,7 @@ fn a_path_given_more_than_once_is_said_to_be() {
             vec![shot.clone(), shot.clone(), shot.clone()],
         ),
     ];
-    let problems = gather(&inputs(), &chosen, Os::Linux).unwrap_err();
+    let problems = gather(&inputs(), &chosen, Os::Linux, Origin::Afar).unwrap_err();
     assert_eq!(
         said(&problems),
         format!(
@@ -121,7 +127,9 @@ fn too_many_files_with_long_names_is_said_alone_on_any_system() {
     let files: Vec<SentFile> = (0..1000)
         .map(|i| sent("INPUT_SHOTS", &format!("{i}{long}.png"), 1))
         .collect();
-    let problems = store.room(&inputs(), &files, "Desk").unwrap_err();
+    let problems = store
+        .room(&inputs(), &files, "Desk", Origin::Afar)
+        .unwrap_err();
     assert_eq!(
         said(&problems),
         "That is 1000 files, and a run takes at most 100."

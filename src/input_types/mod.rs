@@ -29,7 +29,7 @@ pub use custom::{
 };
 pub use flaws::{Flaw, Part};
 pub use kind::{Files, InputType};
-pub use limits::{MAX_TYPED_INPUTS, from_afar, refusal, too_many, unfit};
+pub use limits::{BATCH, MAX_TYPED_INPUTS, from_afar, refusal, too_many, unfit};
 pub use pattern::MAX_PATTERN_CHARS;
 
 use crate::command_inputs::{self, Input};

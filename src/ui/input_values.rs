@@ -11,7 +11,7 @@ use super::widgets;
 use crate::command_inputs;
 use crate::input_types::{self, InputType, TypedInput};
 use crate::model::Os;
-use crate::run_files::{self, FileInput, Problem};
+use crate::run_files::{self, FileInput, Origin, Problem};
 use egui::{Align, Ui};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -63,11 +63,12 @@ impl Judge<'_> {
         }
     }
 
-    /// The system whose rules for names the files' copies keep.
-    fn os(self) -> Os {
+    /// The system whose rules for names the files' copies keep, and where
+    /// the files come from as the computer with it sees them.
+    fn rules(self) -> (Os, Origin) {
         match self {
-            Judge::Here(_) => Os::current(),
-            Judge::There(os) => os,
+            Judge::Here(_) => (Os::current(), Origin::Here),
+            Judge::There(os) => (os, Origin::Afar),
         }
     }
 }
@@ -76,7 +77,7 @@ impl Judge<'_> {
 #[derive(Clone, Debug, PartialEq)]
 struct Looked {
     files: BTreeMap<String, Vec<PathBuf>>,
-    os: Os,
+    rules: (Os, Origin),
     problems: Vec<Problem>,
     sizes: BTreeMap<PathBuf, u64>,
 }
@@ -112,17 +113,18 @@ impl Values {
     }
 
     /// Looks at the files chosen, once for each choice.
-    fn look(&mut self, inputs: &[FileInput], os: Os) {
+    fn look(&mut self, inputs: &[FileInput], rules: (Os, Origin)) {
         // Files for an input that no longer takes them, which no box would
         // show, and none of which would go.
         self.files
             .retain(|var, _| inputs.iter().any(|i| i.var == *var));
         let same = self.looked.as_ref();
-        if same.is_some_and(|l| l.files == self.files && l.os == os) {
+        if same.is_some_and(|l| l.files == self.files && l.rules == rules) {
             return;
         }
         let chosen: Chosen = self.files.clone().into_iter().collect();
-        let problems = run_files::gather(inputs, &chosen, os)
+        let (os, origin) = rules;
+        let problems = run_files::gather(inputs, &chosen, os, origin)
             .err()
             .unwrap_or_default();
         let all = self.files.values().flatten();
@@ -131,7 +133,7 @@ impl Values {
             .collect();
         self.looked = Some(Looked {
             files: self.files.clone(),
-            os,
+            rules,
             problems,
             sizes,
         });
@@ -170,7 +172,7 @@ impl Values {
                 }
             }
         }
-        self.look(&file_inputs, judge.os());
+        self.look(&file_inputs, judge.rules());
         let looked = self.looked.as_ref().expect("just looked");
         let sizes = |p: &Path| looked.sizes.get(p).copied();
         self.at = None;
@@ -266,7 +268,7 @@ impl Values {
         // Looked at again: a file may have gone while the sheet was open.
         let file_inputs = run_files::file_inputs(line, read(types));
         self.looked = None;
-        self.look(&file_inputs, judge.os());
+        self.look(&file_inputs, judge.rules());
         let unfit = self.looked.as_ref().is_some_and(|l| !l.problems.is_empty());
         if stopped || unfit {
             (self.tried, self.jump) = (true, true);

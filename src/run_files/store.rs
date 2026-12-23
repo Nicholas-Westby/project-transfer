@@ -2,7 +2,7 @@
 //! run in a folder of the run's own, which goes once the command ends.
 
 use super::names::read_by_programs;
-use super::{FOLDER, FileInput, KEEP_FREE, MAX_WAITING, Named, Problem, rules, space};
+use super::{FOLDER, FileInput, KEEP_FREE, MAX_WAITING, Named, Origin, Problem, rules, space};
 use crate::code_page::ascii_for;
 use crate::input_types::Files;
 use crate::model::Os;
@@ -51,6 +51,7 @@ impl Store {
         inputs: &[FileInput],
         sent: &[SentFile],
         me: &str,
+        origin: Origin,
     ) -> Result<RunFolder, Vec<Problem>> {
         if let Some(p) = super::too_many(sent.len()) {
             return Err(vec![p]);
@@ -66,11 +67,12 @@ impl Store {
             })
             .collect();
         let given = |var: &str| sent.iter().filter(|f| f.var == var).count();
-        let mut found = rules(inputs, &named, given, Os::current());
+        let mut found = rules(inputs, &named, given, Os::current(), origin);
         found.extend(read_by_programs(
             inputs,
             &named,
             Os::current(),
+            origin,
             ascii_for,
             me,
         ));

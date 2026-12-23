@@ -1,4 +1,4 @@
-use super::super::{FileInput, Store, file_inputs};
+use super::super::{FileInput, Origin, Store, file_inputs};
 use super::*;
 use crate::input_types::{InputType, TypedInput};
 use crate::protocol::{FILES_END, SentFile};
@@ -45,7 +45,9 @@ fn copying_stops_between_files_when_its_user_stops_the_run() {
         sent("INPUT_BODY", "pr.md", 5),
         sent("INPUT_SHOTS", "login.png", 3),
     ];
-    let folder = store.room(&inputs(), &announced, "this computer").unwrap();
+    let folder = store
+        .room(&inputs(), &announced, "this computer", Origin::Here)
+        .unwrap();
     let mut heard = Vec::new();
     let copied = folder.copy_in(&locals, |done| {
         heard.push(done);
@@ -65,7 +67,12 @@ async fn a_sender_that_trickles_is_taken_for_gone() {
     let home = tempfile::tempdir().unwrap();
     let store = Store::open(home.path());
     let folder = store
-        .room(&inputs(), &[sent("INPUT_BODY", "pr.md", 5)], "Desk")
+        .room(
+            &inputs(),
+            &[sent("INPUT_BODY", "pr.md", 5)],
+            "Desk",
+            Origin::Afar,
+        )
         .unwrap();
     let (mut asker, mut host) = tokio::io::duplex(64);
     // A byte at a time, each well within the wait for one, and all of
@@ -90,7 +97,12 @@ async fn what_this_computer_couldnt_keep_names_it() {
     let home = tempfile::tempdir().unwrap();
     let store = Store::open(home.path());
     let folder = store
-        .room(&inputs(), &[sent("INPUT_BODY", "pr.md", 5)], "Desk")
+        .room(
+            &inputs(),
+            &[sent("INPUT_BODY", "pr.md", 5)],
+            "Desk",
+            Origin::Afar,
+        )
         .unwrap();
     // The folder for the input is gone, so the file can't be made.
     let body = std::path::PathBuf::from(&folder.values()[0].1);
@@ -121,7 +133,12 @@ async fn every_byte_without_the_end_is_a_run_given_up() {
     let store = Store::open(home.path());
     for end in [None, Some(b'x')] {
         let folder = store
-            .room(&inputs(), &[sent("INPUT_BODY", "pr.md", 5)], "Desk")
+            .room(
+                &inputs(),
+                &[sent("INPUT_BODY", "pr.md", 5)],
+                "Desk",
+                Origin::Afar,
+            )
             .unwrap();
         let (mut asker, mut host) = tokio::io::duplex(64);
         asker.write_all(b"# Fix").await.unwrap();

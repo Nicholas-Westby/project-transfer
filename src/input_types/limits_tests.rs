@@ -153,7 +153,7 @@ fn a_value_from_another_computer_that_a_batch_file_would_read_as_its_own_is_refu
     let on_windows =
         |task: &str, page: &str| unsent(WINDOWS, &types, line, &given(task, page), None);
     assert_eq!(on_windows("build", "https://example.com/?page=2"), None);
-    assert_eq!(on_windows("a^b (c), d; e=f!", "https://example.com/"), None);
+    assert_eq!(on_windows("a^b (c), d; e=f", "https://example.com/"), None);
     assert_eq!(
         on_windows("R&D", "https://example.com/").unwrap(),
         "Task can't hold `&`: the computer that runs this command has Windows, where a `.cmd` \
@@ -166,6 +166,8 @@ fn a_value_from_another_computer_that_a_batch_file_would_read_as_its_own_is_refu
         ("a<b", '<'),
         ("a -> b", '>'),
         ("50% done", '%'),
+        ("a!OS!b", '!'),
+        ("Done!", '!'),
     ] {
         let why = on_windows(value, "https://example.com/").unwrap();
         assert!(

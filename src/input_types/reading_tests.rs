@@ -62,6 +62,26 @@ fn a_value_that_some_programs_would_get_with_a_backslash_at_its_end_is_refused()
     assert_eq!(afar("a＼b ∖ c", "a.tar"), None);
 }
 
+/// Such a program can hand the value on to a batch file, or be one that
+/// starts others through `cmd.exe`.
+#[test]
+fn a_value_that_some_programs_would_get_with_a_batch_files_sign_in_it_is_refused() {
+    assert_eq!(
+        afar("a＆calc", "a.tar").unwrap(),
+        "Message can't hold `＆` (U+FF06): the computer that runs this command has Windows, \
+         where some programs get `&` in its place, and a `.cmd` or `.bat` file they hand it on \
+         to would read it as an instruction, not as text. Leave it out. For text that needs \
+         it, the command can take a file instead."
+    );
+    for sign in ['｜', '＜', '＞', '％', '！'] {
+        let said = afar(&format!("a{sign}b c"), "a.tar").unwrap();
+        assert!(said.starts_with("Message can't hold "), "{sign}: {said}");
+        // No type is spared.
+        let said = afar("Release", &format!("a{sign}b.tar")).unwrap();
+        assert!(said.starts_with("Archive can't hold "), "{sign}: {said}");
+    }
+}
+
 /// PowerShell puts quotes around a value for the white space it knows,
 /// so only a blank that comes of something else parts a value.
 #[test]
@@ -154,6 +174,6 @@ fn a_link_on_the_way_counts_in_the_second_reading_as_in_the_first() {
 
 #[test]
 fn a_computer_without_windows_reads_a_value_one_way() {
-    let given = vec![("INPUT_MESSAGE".to_string(), "a＂ ＂b＼".to_string())];
+    let given = vec![("INPUT_MESSAGE".to_string(), "a＂ ＂b＆c＼".to_string())];
     assert_eq!(unsent(None, &[], LINE, &given, None), None);
 }

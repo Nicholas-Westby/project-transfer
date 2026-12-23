@@ -42,6 +42,7 @@ fn each_input_gets_a_folder_and_the_command_a_path_in_it() {
             &inputs(),
             &[sent("INPUT_BODY", "pr.md", 5)],
             "this computer",
+            Origin::Here,
         )
         .unwrap();
     let values = folder.values();
@@ -82,9 +83,13 @@ fn each_input_gets_a_folder_and_the_command_a_path_in_it() {
 fn room_is_kept_until_the_run_is_over() {
     let home = tempfile::tempdir().unwrap();
     let store = Store::open(home.path());
-    let first = store.room(&inputs(), &two(), "this computer").unwrap();
+    let first = store
+        .room(&inputs(), &two(), "this computer", Origin::Here)
+        .unwrap();
     assert_eq!(store.waiting(), 8);
-    let second = store.room(&inputs(), &two(), "this computer").unwrap();
+    let second = store
+        .room(&inputs(), &two(), "this computer", Origin::Here)
+        .unwrap();
     assert_eq!(store.waiting(), 16);
     drop(first);
     assert_eq!(store.waiting(), 8);
@@ -100,7 +105,7 @@ fn a_computer_holds_only_so_much_for_runs_at_once() {
     // Their bytes are only kept, never written, so a small disk serves.
     let mut held = Vec::new();
     for n in 0..4 {
-        match store.room(&inputs(), &big(n), "this computer") {
+        match store.room(&inputs(), &big(n), "this computer", Origin::Here) {
             Ok(folder) => held.push(folder),
             // A disk without 2 GB free says so first.
             Err(p) => {
@@ -109,7 +114,9 @@ fn a_computer_holds_only_so_much_for_runs_at_once() {
             }
         }
     }
-    let problems = store.room(&inputs(), &big(4), "this computer").unwrap_err();
+    let problems = store
+        .room(&inputs(), &big(4), "this computer", Origin::Here)
+        .unwrap_err();
     assert_eq!(
         said(&problems),
         "This computer already holds 4.0 GB of files for other runs, and keeps at most 4.0 GB \
@@ -122,7 +129,12 @@ fn files_that_break_the_rules_get_no_folder() {
     let home = tempfile::tempdir().unwrap();
     let store = Store::open(home.path());
     let problems = store
-        .room(&inputs(), &[sent("INPUT_SHOTS", "..", 1)], "this computer")
+        .room(
+            &inputs(),
+            &[sent("INPUT_SHOTS", "..", 1)],
+            "this computer",
+            Origin::Here,
+        )
         .unwrap_err();
     assert_eq!(
         said(&problems),
@@ -147,7 +159,9 @@ fn what_an_earlier_start_left_goes() {
 async fn the_bytes_of_each_file_land_in_its_place() {
     let home = tempfile::tempdir().unwrap();
     let store = Store::open(home.path());
-    let folder = store.room(&inputs(), &two(), "this computer").unwrap();
+    let folder = store
+        .room(&inputs(), &two(), "this computer", Origin::Here)
+        .unwrap();
     let (mut asker, mut host) = tokio::io::duplex(64);
     let send = tokio::spawn(async move {
         asker.write_all(b"hello").await.unwrap();
@@ -170,7 +184,9 @@ async fn the_bytes_of_each_file_land_in_its_place() {
 async fn an_asker_that_stops_sending_loses_the_run() {
     let home = tempfile::tempdir().unwrap();
     let store = Store::open(home.path());
-    let folder = store.room(&inputs(), &two(), "this computer").unwrap();
+    let folder = store
+        .room(&inputs(), &two(), "this computer", Origin::Here)
+        .unwrap();
     let (mut asker, mut host) = tokio::io::duplex(64);
     asker.write_all(b"hel").await.unwrap();
     drop(asker);
@@ -198,7 +214,9 @@ async fn a_file_that_would_take_another_ones_place_is_not_written_over_it() {
         sent("INPUT_SHOTS", "a.png", 2),
         sent("INPUT_SHOTS", "b.png", 2),
     ];
-    let folder = store.room(&inputs(), &files, "this computer").unwrap();
+    let folder = store
+        .room(&inputs(), &files, "this computer", Origin::Here)
+        .unwrap();
     let shots = std::path::PathBuf::from(&folder.values()[1].1);
     // As if the disk took `b.png` for `a.png`'s name.
     std::os::unix::fs::symlink(shots.join("a.png"), shots.join("b.png")).unwrap();
@@ -234,6 +252,7 @@ fn files_from_this_computer_are_copied_in() {
             &inputs(),
             &[sent("INPUT_BODY", "pr.md", 5)],
             "this computer",
+            Origin::Here,
         )
         .unwrap();
     folder.copy_in(&locals, |_| true).unwrap();
@@ -245,6 +264,7 @@ fn files_from_this_computer_are_copied_in() {
             &inputs(),
             &[sent("INPUT_BODY", "pr.md", 5)],
             "this computer",
+            Origin::Here,
         )
         .unwrap();
     assert_eq!(

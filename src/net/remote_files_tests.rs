@@ -9,7 +9,7 @@ use crate::net::server::{Side, session};
 use crate::net::test_support::{addr, shared};
 use crate::protocol::SentFile;
 use crate::protocol::{PROTOCOL_VERSION, read_msg, write_msg};
-use crate::run_files::{self, Local, Store, file_inputs};
+use crate::run_files::{self, Local, Origin, Store, file_inputs};
 
 /// Whether the host's core is asked to start a run whose file was `before`
 /// when looked at and `after` when sent, and what the asker said.
@@ -72,7 +72,7 @@ async fn sent_after_change(before: &[u8], after: &[u8]) -> (String, Option<Optio
             let ev = tokio::time::timeout(Duration::from_secs(3), events.recv()).await;
             match ev {
                 Ok(Some(NetEvent::RunFiles(ask))) => {
-                    let room = store.room(&inputs, &ask.files, "Desk");
+                    let room = store.room(&inputs, &ask.files, "Desk", Origin::Afar);
                     let _ = ask.reply.send(room.map_err(|p| run_files::said(&p)));
                 }
                 Ok(Some(NetEvent::RunRemote(ask))) => {

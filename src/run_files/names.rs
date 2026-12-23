@@ -2,8 +2,9 @@
 //! the command. The sender chose it, so it is held to the rules of the
 //! system that keeps the copy, and to a few that keep a command safe.
 
-use super::{FileInput, Named, Problem};
+use super::{FileInput, Named, Origin, Problem};
 use crate::code_page::{Fit, Reading, parts, powershell_space};
+use crate::input_types::BATCH;
 use crate::model::Os;
 use crate::naming::{self, NameProblem};
 
@@ -58,14 +59,46 @@ pub fn name_problem(name: &str, os: Os) -> Option<String> {
     })
 }
 
-/// Why `name`, which can name a file's copy as it is, can't for a
-/// program that reads text in the code page of the computer that keeps
-/// the copy (`crate::code_page`), as words that follow the file in a
-/// sentence. Such a program gets the copy's path with each look-alike
-/// as the plain character, so a name of full-width dots and backslashes
-/// is to it a path out of the folder the copy is in. `there` names that
-/// computer.
-pub fn reading_problem(name: &str, os: Os, fit: Fit, there: &str) -> Option<String> {
+/// Why `name`, which another computer chose and can name a file's copy as
+/// it is, can't be handed to a command on one that runs `os`, as words that
+/// follow the file in a sentence. The copy's path ends in it, and Windows
+/// runs a `.cmd` or `.bat` file through `cmd.exe`, which reads `BATCH` in
+/// a path as in any other value (`input_types::from_afar`). Not asked of
+/// the files its own user chooses: `Q&A.txt` is a usual name.
+pub fn batch_problem(name: &str, os: Os) -> Option<String> {
+    if os != Os::Windows {
+        return None;
+    }
+    let read = name.chars().find(|c| BATCH.contains(c))?;
+    Some(format!(
+        "has {read} in its name, which a `.cmd` or `.bat` file would read as an instruction, \
+         and the command runs on Windows"
+    ))
+}
+
+/// Why `name`, which someone on the computer `origin` says chose, can't go
+/// to a command on one that runs `os`, as words that follow the file in a
+/// sentence.
+pub(super) fn problem(name: &str, os: Os, origin: Origin) -> Option<String> {
+    name_problem(name, os).or_else(|| match origin {
+        Origin::Afar => batch_problem(name, os),
+        Origin::Here => None,
+    })
+}
+
+/// Why `name`, which has no `problem` as it is, has one for a program
+/// that reads text in the code page of the computer that keeps the copy
+/// (`crate::code_page`), as words that follow the file in a sentence.
+/// Such a program gets the copy's path with each look-alike as the plain
+/// character, so a name of full-width dots and backslashes is to it a
+/// path out of the folder the copy is in. `there` names that computer.
+pub fn reading_problem(
+    name: &str,
+    os: Os,
+    origin: Origin,
+    fit: Fit,
+    there: &str,
+) -> Option<String> {
     let reading = Reading::by(name, fit)?;
     // The copy's path is one argument only while PowerShell puts quotes
     // around it, which it does for white space it knows.
@@ -75,7 +108,7 @@ pub fn reading_problem(name: &str, os: Os, fit: Fit, there: &str) -> Option<Stri
         .any(|(from, to)| parts(*to) && !powershell_space(*from));
     let why = match apart {
         true => "has a name that would reach them in pieces".to_string(),
-        false => name_problem(&reading.text, os)?,
+        false => problem(&reading.text, os, origin)?,
     };
     Some(format!(
         "{why}, as some programs on {there} get it: Windows hands them {}",
@@ -90,13 +123,14 @@ pub(super) fn read_by_programs(
     inputs: &[FileInput],
     files: &[Named],
     os: Os,
+    origin: Origin,
     fit: Fit,
     there: &str,
 ) -> Vec<Problem> {
     let fine =
-        |f: &&Named| inputs.iter().any(|i| i.var == f.var) && name_problem(f.name, os).is_none();
+        |f: &&Named| inputs.iter().any(|i| i.var == f.var) && problem(f.name, os, origin).is_none();
     let read = |f: &Named| {
-        let why = reading_problem(f.name, os, fit, there)?;
+        let why = reading_problem(f.name, os, origin, fit, there)?;
         let text = format!("{} {why}. Rename the file, then try again.", f.shown);
         Some(Problem::of(f.var, text))
     };

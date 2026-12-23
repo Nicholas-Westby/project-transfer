@@ -10,7 +10,7 @@ use crate::input_types::Files;
 use crate::model::{Command, CommandId, InstanceId, Os};
 use crate::net::{Refusal, RunFilesRequest};
 use crate::protocol::{RunOf, SentFile};
-use crate::run_files::{self, Copied, FileInput, Local, Problem, RunFolder};
+use crate::run_files::{self, Copied, FileInput, Local, Origin, Problem, RunFolder};
 use crate::units;
 use anyhow::{anyhow, bail};
 use std::path::PathBuf;
@@ -30,10 +30,11 @@ impl Core {
         let inputs = run_files::file_inputs(&command.line, &command.input_types);
         let label = &command.label;
         let refused = |p: Vec<Problem>| anyhow!("`{label}` did not run. {}", run_files::said(&p));
-        let locals = run_files::gather(&inputs, chosen, Os::current()).map_err(refused)?;
+        let locals =
+            run_files::gather(&inputs, chosen, Os::current(), Origin::Here).map_err(refused)?;
         let folder = self
             .run_files
-            .room(&inputs, &announced(&locals), "this computer")
+            .room(&inputs, &announced(&locals), "this computer", Origin::Here)
             .map_err(refused)?;
         let total = folder.bytes();
         // Nothing to wait for when no file has a byte in it.
@@ -103,7 +104,7 @@ impl Core {
                 self.peer_name(peer)
             );
         };
-        run_files::gather(&c.file_inputs(), chosen, c.os)
+        run_files::gather(&c.file_inputs(), chosen, c.os, Origin::Afar)
             .map_err(|p| anyhow!("`{}` did not run. {}", c.label, run_files::said(&p)))
     }
 
@@ -128,7 +129,7 @@ impl Core {
 
     /// Room for the files `sent` for a run, once everything else about the
     /// run is right too: none of them travels for a run that won't start.
-    async fn room_for(
+    pub(super) async fn room_for(
         &self,
         who: &Asker<'_>,
         run: &RunOf,
@@ -138,7 +139,7 @@ impl Core {
         let label = &allowed.command.label;
         let folder = self
             .run_files
-            .room(&allowed.file_inputs(), sent, &allowed.me)
+            .room(&allowed.file_inputs(), sent, &allowed.me, Origin::Afar)
             .map_err(|p| unfit(label, &p))?;
         allowed.values(&run.inputs, Some(&folder))?;
         // They can take a while, and room on the disk: how many and how
@@ -177,7 +178,7 @@ impl Core {
                 if let Some(input) = typed_instead(&wanted, inputs).or(needed) {
                     return Err(none_came(label, input, me));
                 }
-                let folder = self.run_files.room(&wanted, &[], me);
+                let folder = self.run_files.room(&wanted, &[], me, Origin::Afar);
                 *files = Some(folder.map_err(|p| unfit(label, &p))?);
                 Ok(())
             }

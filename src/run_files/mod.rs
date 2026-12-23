@@ -12,7 +12,7 @@ mod store;
 
 pub use fill::{Copied, Unkept};
 pub use gather::{Local, gather, unchanged};
-pub use names::{name_problem, reading_problem};
+pub use names::{batch_problem, name_problem, reading_problem};
 pub use store::{RunFolder, Store};
 
 use crate::command_inputs;
@@ -61,6 +61,16 @@ pub fn file_inputs(line: &str, types: &[TypedInput]) -> Vec<FileInput> {
             })
         })
         .collect()
+}
+
+/// Where the files for a run come from, as the computer that runs the
+/// command sees it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Origin {
+    /// Its own user chose them.
+    Here,
+    /// Another computer sends them, and is held to more.
+    Afar,
 }
 
 /// Something wrong with the files for a run, for whoever named them.
@@ -144,6 +154,7 @@ fn rules(
     files: &[Named],
     given: impl Fn(&str) -> usize,
     os: Os,
+    origin: Origin,
 ) -> Vec<Problem> {
     if let Some(p) = too_many(files.len()) {
         return vec![p];
@@ -173,7 +184,7 @@ fn rules(
             _ => {}
         }
         for f in &mine {
-            if let Some(why) = name_problem(f.name, os) {
+            if let Some(why) = names::problem(f.name, os, origin) {
                 found.push(Problem::of(
                     &input.var,
                     format!("{} {why}. Rename the file, then try again.", f.shown),

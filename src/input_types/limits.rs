@@ -75,7 +75,9 @@ const BACKSLASH: &str = "can't end with a backslash: the computer that runs this
 /// What `cmd.exe` reads as its own in the command line of a `.cmd` or
 /// `.bat` file: another command to run, a file to read or to write over,
 /// and a variable of this computer's, which it fills in inside quotes too.
-const BATCH: [char; 5] = ['&', '|', '<', '>', '%'];
+/// `!` names one only in a file that turns delayed expansion on, as many
+/// do, and may find its other half in the next value or in the file.
+pub const BATCH: [char; 6] = ['&', '|', '<', '>', '%', '!'];
 
 fn batch(read: char) -> String {
     format!(
@@ -132,7 +134,8 @@ pub(super) fn unsent(
     command_inputs::inputs(line).into_iter().find_map(|input| {
         let (_, value) = given.iter().find(|(var, _)| *var == input.var)?;
         let kind = super::type_of(types, &input.var);
-        // A file's value is a path this computer makes.
+        // A file's value is a path this computer makes, and the name at its
+        // end is held to as much (`run_files::batch_problem`).
         if kind.files().is_some() {
             return None;
         }

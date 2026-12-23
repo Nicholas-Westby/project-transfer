@@ -1,7 +1,8 @@
 use super::*;
 
 /// What code page 1252 makes of these, and of the circle what 874 does:
-/// measured on Windows 11 on 2026-12-20.
+/// measured on Windows 11 on 2026-12-20, the signs a batch file reads on
+/// 2026-12-23.
 pub(crate) fn measured(c: char) -> Option<char> {
     Some(match c {
         '\u{FF02}' | '\u{2033}' | '\u{30E}' => '"',
@@ -10,6 +11,12 @@ pub(crate) fn measured(c: char) -> Option<char> {
         '\u{FF0F}' | '\u{2215}' => '/',
         '\u{FF0D}' | '\u{2010}' => '-',
         '\u{FF1A}' => ':',
+        '\u{FF06}' => '&',
+        '\u{FF5C}' => '|',
+        '\u{FF1C}' => '<',
+        '\u{FF1E}' => '>',
+        '\u{FF05}' => '%',
+        '\u{FF01}' => '!',
         '\u{3000}' | '\u{2003}' => ' ',
         '\u{25CB}' => '\t',
         '\u{142}' => 'l',
@@ -127,6 +134,11 @@ fn windows_fits_look_alikes_to_what_a_program_reads_as_its_own() {
             ('\u{2215}', Some('/')),
             ('\u{FF0D}', Some('-')),
             ('\u{FF06}', Some('&')),
+            ('\u{FF5C}', Some('|')),
+            ('\u{FF1C}', Some('<')),
+            ('\u{FF1E}', Some('>')),
+            ('\u{FF05}', Some('%')),
+            ('\u{FF01}', Some('!')),
             ('\u{3000}', Some(' ')),
             // Its own characters stay, and what it has nothing like is
             // lost.
