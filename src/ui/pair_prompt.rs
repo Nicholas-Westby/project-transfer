@@ -93,10 +93,7 @@ impl App {
                 _ => {
                     dialogs::sheet_title(ui, &format!("Pairing with {name}"));
                     code(ui, &p.code);
-                    ui.horizontal(|ui| {
-                        said::busy(ui);
-                        widgets::muted(ui, format!("Waiting for {name} to confirm the code."));
-                    });
+                    said::busy(ui, format!("Waiting for {name} to confirm the code."));
                 }
             }
             ui.add_space(12.0);

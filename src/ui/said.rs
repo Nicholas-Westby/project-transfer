@@ -3,8 +3,9 @@
 //! by the words beside it, texts that change by themselves, an error tied
 //! to its field, markers and groups.
 
+use super::theme::Palette;
 use egui::accesskit::{Action, Invalid, Live};
-use egui::{Context, Id, Popup, Response, Role, Spinner, Ui, WidgetInfo};
+use egui::{Context, Id, Label, Popup, Response, RichText, Role, Spinner, Ui, WidgetInfo};
 
 /// `r`, a button whose words ("Delete") repeat on every row, named after
 /// what it acts on ("Delete Fetch dependencies"). The name starts with the
@@ -61,11 +62,17 @@ pub fn expanded(r: &Response, open: bool) {
     });
 }
 
-/// A spinner beside the words that say what it waits for: its name is
+/// A spinner and beside it `words`, which say what it waits for, on as
+/// many lines as they need: in a row a label stays on one unless told, and
+/// a long name in it made a sheet too wide. The spinner's own name is
 /// short, so a screen reader does not say those words twice.
-pub fn busy(ui: &mut Ui) -> Response {
-    let size = ui.spacing().interact_size.y;
-    spinner(ui, size, "Working")
+pub fn busy(ui: &mut Ui, words: impl Into<String>) {
+    let ink = Palette::of(ui.ctx()).muted();
+    ui.horizontal(|ui| {
+        let size = ui.spacing().interact_size.y;
+        spinner(ui, size, "Working");
+        ui.add(Label::new(RichText::new(words).color(ink)).wrap());
+    });
 }
 
 /// A spinner of `size`, named by what it waits for.

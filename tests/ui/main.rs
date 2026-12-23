@@ -117,6 +117,7 @@ mod viewer;
 mod viewer_differences;
 mod viewer_scroll;
 mod viewer_strip;
+mod waiting;
 mod window;
 mod window_drag;
 mod window_under_sheet;

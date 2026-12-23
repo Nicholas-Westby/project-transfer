@@ -56,10 +56,7 @@ impl App {
             .filter(|d| d.id != s.me.id && s.peer(d.id).is_none())
             .collect();
         if new.is_empty() {
-            ui.horizontal(|ui| {
-                said::busy(ui);
-                widgets::muted(ui, NO_PEERS);
-            });
+            said::busy(ui, NO_PEERS);
             return;
         }
         for d in new {

@@ -190,10 +190,7 @@ fn wait_body(ui: &mut Ui, out: &OutgoingPairView) -> Option<Action> {
     let name = &out.target_name;
     match &out.state {
         PairState::Connecting => {
-            ui.horizontal(|ui| {
-                said::busy(ui);
-                widgets::muted(ui, "Connecting…");
-            });
+            said::busy(ui, "Connecting…");
         }
         PairState::Confirm => {
             if let Some(c) = &out.code {
@@ -206,10 +203,7 @@ fn wait_body(ui: &mut Ui, out: &OutgoingPairView) -> Option<Action> {
             if let Some(c) = &out.code {
                 code(ui, c);
             }
-            ui.horizontal(|ui| {
-                said::busy(ui);
-                widgets::muted(ui, format!("Waiting for someone to accept on {name}."));
-            });
+            said::busy(ui, format!("Waiting for someone to accept on {name}."));
         }
         PairState::Done => {
             let ink = Palette::of(ui.ctx()).ink;

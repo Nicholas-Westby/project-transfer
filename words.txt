@@ -419,6 +419,7 @@
 101e34
 103f70
 105c73
+10b-computers-nobody-new
 10fffd
 10ffff
 10u64
@@ -1340,6 +1341,7 @@ attack
 attempt
 attempts
 attention
+attic
 attr
 attribute
 au
@@ -6444,6 +6446,7 @@ spells
 spends
 spin
 spinner
+spinner's
 spinning
 splat
 splice

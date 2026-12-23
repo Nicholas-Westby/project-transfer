@@ -126,7 +126,6 @@ impl App {
 
 /// True when Cancel was clicked.
 fn comparing(ui: &mut Ui, b: &Batch, peer: &str) -> bool {
-    let pal = Palette::of(ui.ctx());
     dialogs::sheet_title(ui, "Comparing projects");
     let total = b.items.len();
     let compared = b
@@ -142,15 +141,12 @@ fn comparing(ui: &mut Ui, b: &Batch, peer: &str) -> bool {
         ),
         None => format!("Reaching {peer}. Nothing is written yet."),
     };
-    ui.horizontal(|ui| {
-        said::busy(ui);
-        ui.add(Label::new(RichText::new(text).color(pal.muted())).wrap());
-    });
+    said::busy(ui, text);
     ui.add_space(6.0);
     let done = compared as f32 / total.max(1) as f32;
     // The accent, 3:1 against the track and the sheet; egui's own fill
     // is a tint that stood out from neither.
-    let route = super::theme::Palette::of(ui.ctx()).route;
+    let route = Palette::of(ui.ctx()).route;
     let bar = ui.add(ProgressBar::new(done).desired_height(8.0).fill(route));
     said::progress(ui, &bar, "Projects compared");
     cancel_row(ui, "Cancel")

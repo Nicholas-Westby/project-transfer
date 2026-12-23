@@ -93,10 +93,7 @@ fn loading(ui: &mut Ui, copies: Copies, peer: &str) {
         (false, _) => format!("Reading the file on {peer}…"),
         (true, false) => "Reading the file here…".to_string(),
     };
-    ui.horizontal(|ui| {
-        said::busy(ui);
-        widgets::muted(ui, what);
-    });
+    said::busy(ui, what);
 }
 
 #[cfg(test)]

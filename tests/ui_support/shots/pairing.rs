@@ -17,6 +17,12 @@ pub fn all(dir: &Path) {
         h.get_by_label("Pair Mini Brisk Lynx").click_accesskit();
     });
     let f = FakeBackend::seeded();
+    f.update(|s| s.discovered.clear());
+    shot(dir, "10b-computers-nobody-new", f, |h| {
+        super::super::open_computers(h);
+        super::fixed_address(h);
+    });
+    let f = FakeBackend::seeded();
     f.update(|s| {
         s.pairing = Some(OutgoingPairView {
             target_name: "Mini Brisk Lynx".into(),

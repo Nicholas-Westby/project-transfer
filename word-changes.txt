@@ -1,7 +1,3 @@
-+condvar
-+fionread
-+output's
--piles
-+pollfd
-+pollin
-+revents
++10b-computers-nobody-new
++attic
++spinner's

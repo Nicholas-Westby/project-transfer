@@ -195,7 +195,8 @@ pub fn open_computers(h: &mut Harness<'static, App>) {
     h.get_by_role(egui::accesskit::Role::ComboBox).click();
     h.run();
     h.get_by_label("Manage paired computers…").click();
-    h.run();
+    // With nobody new on the network a spinner keeps it from coming to rest.
+    h.run_ok();
 }
 
 /// A state the test sets directly, recording the actions the UI sends.

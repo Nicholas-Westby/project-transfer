@@ -87,10 +87,7 @@ impl<'a> Copied<'a> {
             }
             (Some(here), None) if shown.waiting => ui.columns(2, |cols| {
                 self.header(&mut cols[0], Side::Here, here);
-                cols[1].horizontal(|ui| {
-                    said::busy(ui);
-                    widgets::muted(ui, format!("Reading the copy on {peer}…"));
-                });
+                said::busy(&mut cols[1], format!("Reading the copy on {peer}…"));
             }),
             (Some(here), None) => self.header(ui, Side::Here, here),
             (None, Some(there)) => self.header(ui, Side::There, there),

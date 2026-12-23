@@ -67,15 +67,10 @@ impl App {
             TransferState::Preparing => {
                 let r = dialogs::sheet(ui, "transfer_preparing", width, true, |ui| {
                     title(ui, s, "Comparing folders");
-                    ui.horizontal(|ui| {
-                        said::busy(ui);
-                        widgets::muted(
-                            ui,
-                            format!(
-                                "Scanning {project} here and on {peer}. Nothing is written yet."
-                            ),
-                        );
-                    });
+                    said::busy(
+                        ui,
+                        format!("Scanning {project} here and on {peer}. Nothing is written yet."),
+                    );
                     pull_offer::by_program(ui, s, 6.0, 0.0);
                     cancel_row(ui, "Cancel")
                 });
