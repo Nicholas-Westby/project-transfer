@@ -5,10 +5,12 @@
 use crate::approval::{last_said, pending};
 use crate::core_support::wait;
 use crate::remote_support::*;
-use project_transfer::core::{Action, ActivityKind, AppCore, FileGrant, Outcome, TransferState};
+use project_transfer::core::{
+    Action, ActivityKind, AppCore, BatchStep, FileGrant, ItemState, Outcome, TransferState,
+};
 use project_transfer::model::groups::Row;
-use project_transfer::model::{Direction, ProjectId};
-use project_transfer::transfer::TransferRequest;
+use project_transfer::model::{Direction, ProjectId, TransferKind};
+use project_transfer::transfer::{BatchRequest, TransferRequest};
 use std::path::Path;
 
 /// A project of the host whose files the sandbox may pull, asking each
@@ -73,4 +75,47 @@ fn a_pull_that_is_denied_says_who_denied_it_and_is_listed() {
     // It never started, so it took no time.
     let run = listed(&pair.sandbox, p, row);
     assert_eq!(run, (Outcome::Failed, false, vec![denied]));
+}
+
+/// Each project of several, as its own button would have it.
+#[test]
+fn pulls_of_several_projects_at_once_are_listed_too() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired(dh.path(), ds.path());
+    let (garden, garden_row) = offered(&pair, dh.path(), "garden", false);
+    let (shed, shed_row) = offered(&pair, dh.path(), "shed", true);
+    std::fs::write(dh.path().join("src/garden/plan.txt"), "beds").unwrap();
+    pair.sandbox.act(Action::PrepareBatch(BatchRequest {
+        peer: pair.host_id,
+        kind: TransferKind::Pull,
+        projects: vec![garden, shed],
+        send_everything: false,
+    }));
+    let ask = pending(&pair, None);
+    pair.host.act(Action::AnswerRun(ask, false));
+    let step = |what: &str, is: fn(&BatchStep) -> bool| {
+        wait(
+            &pair.sandbox,
+            what,
+            |s| matches!(&s.transfer, TransferState::Batch(b) if is(&b.step)),
+        );
+        let TransferState::Batch(b) = pair.sandbox.state().transfer.clone() else {
+            unreachable!("it was one just now");
+        };
+        b
+    };
+    let compared = step("both to be compared", |s| *s == BatchStep::Ready);
+    let host = pair.sandbox.state().peers[0].peer.name.clone();
+    let denied = format!("Someone on {host} denied the request.");
+    assert_eq!(compared.items[1].state, ItemState::LeftOut(denied.clone()));
+    let run = listed(&pair.sandbox, shed, shed_row);
+    assert_eq!(run, (Outcome::Failed, false, vec![denied]));
+
+    pair.sandbox.act(Action::Execute);
+    step("the other to be pulled", |s| {
+        matches!(s, BatchStep::Finished { .. })
+    });
+    let (outcome, timed, said) = listed(&pair.sandbox, garden, garden_row);
+    assert_eq!((outcome, timed), (Outcome::Completed, true));
+    assert!(said[0].starts_with("garden: Pulled"), "{said:?}");
 }

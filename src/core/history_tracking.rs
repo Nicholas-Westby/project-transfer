@@ -62,6 +62,13 @@ impl Tracking {
         self.outcome = outcome;
     }
 
+    /// The same for a transfer, which prints nothing of its own: `text`
+    /// is what the window says of its end.
+    pub(super) fn said(self, outcome: Outcome, text: impl Into<String>) {
+        self.print(outcome != Outcome::Completed, text);
+        self.finish(outcome);
+    }
+
     /// The same by how the run stands. Why it failed ends its output, as
     /// the entry itself says only that it did.
     pub(super) fn ended(self, status: &RunStatus) {

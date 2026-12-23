@@ -50,8 +50,7 @@ impl Core {
             && let Some(run) = self.files_run(req)
         {
             let run = run.track(&self.ui, &RunClock::default());
-            run.print(true, stopped.said(&self.peer_name(req.peer)));
-            run.finish(Outcome::Failed);
+            run.said(Outcome::Failed, stopped.said(&self.peer_name(req.peer)));
         }
     }
 

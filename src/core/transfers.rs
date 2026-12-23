@@ -193,8 +193,7 @@ impl Core {
             };
             let whole = matches!(&state, TransferState::Finished(s) if s.failures.is_empty());
             if let Some(record) = record {
-                record.print(!whole, text.as_str());
-                record.finish(outcome);
+                record.said(outcome, text.as_str());
             }
             core.after_transfer(req.project, link.as_ref()).await;
             match &state {

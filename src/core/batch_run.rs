@@ -7,6 +7,7 @@ use super::progress::Pace;
 use super::state::{StateHandle, TransferState};
 use super::transfer_words::{done_sentence, name_list, verb};
 use super::{Core, Stopped, lock};
+use crate::model::Direction;
 use crate::net::Connection;
 use crate::transfer::{self, Preview, Progress, Summary};
 use anyhow::bail;
@@ -86,12 +87,16 @@ impl Core {
             self.change_batch(run.generation, |b| b.items[i].state = ItemState::Running);
             let (direction, link) = (preview.request.direction, preview.link.clone());
             let (project, bytes) = (preview.request.project, preview.totals().1);
+            let record = self.track_files(&preview.request);
             let result = run_one(&mut run, &self, preview, &tx, before).await;
+            let text = said(&name, direction, &peer, &result);
+            if let Some(record) = record {
+                record.said((&result).into(), text.as_str());
+            }
             before += bytes;
             self.after_transfer(project, link.as_ref()).await;
             let state = match result {
                 Ok(summary) => {
-                    let text = format!("{name}: {}", done_sentence(direction, &peer, &summary));
                     if summary.failures.is_empty() {
                         self.ui.info(text);
                     } else {
@@ -100,16 +105,13 @@ impl Core {
                     ItemState::Done(summary)
                 }
                 Err(e) => {
-                    let why = Stopped::of(&e, true).said(&peer);
-                    let verb = verb(direction, false);
-                    self.ui
-                        .error(format!("{name}: the {verb} with {peer} stopped: {why}"));
+                    self.ui.error(text);
                     // A refusal leaves the rest to go on; a cancel or a lost
                     // connection doesn't.
                     if run.cancel.is_cancelled() || !answers(&mut run.conn).await {
                         stopped_at = Some(name);
                     }
-                    ItemState::Failed(why)
+                    ItemState::Failed(Stopped::of(&e, true).said(&peer))
                 }
             };
             self.change_batch(run.generation, |b| b.items[i].state = state);
@@ -146,6 +148,17 @@ struct Run {
     started: Instant,
     /// Each project's name, in the batch's order.
     names: Vec<String>,
+}
+
+/// What is said of the project `name` once its transfer is over.
+fn said(name: &str, way: Direction, peer: &str, result: &anyhow::Result<Summary>) -> String {
+    match result {
+        Ok(summary) => format!("{name}: {}", done_sentence(way, peer, summary)),
+        Err(e) => {
+            let (verb, why) = (verb(way, false), Stopped::of(e, true).said(peer));
+            format!("{name}: the {verb} with {peer} stopped: {why}")
+        }
+    }
 }
 
 /// Runs one project, reporting its bytes after the `before` of the

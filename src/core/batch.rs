@@ -103,7 +103,7 @@ impl Core {
                 send_everything: req.send_everything,
             };
             let result = match req.kind {
-                TransferKind::Sync => transfer::prepare_sync(&mut conn, &self.shared, one)
+                TransferKind::Sync => transfer::prepare_sync(&mut conn, &self.shared, one.clone())
                     .await
                     .map(|(mut p, choice)| {
                         // With nothing to do, neither way moves anything.
@@ -115,7 +115,7 @@ impl Core {
                         p
                     }),
                 TransferKind::Push | TransferKind::Pull => {
-                    transfer::prepare(&mut conn, &self.shared, one).await
+                    transfer::prepare(&mut conn, &self.shared, one.clone()).await
                 }
             };
             // A project's own problem leaves the connection as it was; a
@@ -141,6 +141,9 @@ impl Core {
             });
             if !changed {
                 return;
+            }
+            if let Err(e) = &result {
+                self.list_unapproved(&one, e);
             }
             previews.push(result.ok());
         }
