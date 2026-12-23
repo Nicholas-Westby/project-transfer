@@ -290,11 +290,25 @@ impl StateHandle {
         out
     }
 
+    /// Whether its user looks elsewhere: the window is behind another one,
+    /// minimized or covered, or there is none. One that is hidden draws
+    /// nothing and keeps the input of its last frame, so that this goes by
+    /// what the system said since.
+    pub(crate) fn away(&self) -> bool {
+        self.ctx.as_ref().is_none_or(|ctx| {
+            ctx.input(|i| {
+                let window = i.viewport();
+                let hidden = [window.minimized, window.occluded];
+                !i.raw.focused || hidden.contains(&Some(true))
+            })
+        })
+    }
+
     /// Ask the window manager once on arrival, even for a minimized
     /// window that isn't drawing. Never bring it to the front.
     pub(crate) fn attention_if_away(&self) {
         if let Some(ctx) = &self.ctx
-            && !ctx.input(|i| i.focused)
+            && self.away()
         {
             ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
                 egui::UserAttentionType::Informational,

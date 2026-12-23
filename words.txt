@@ -4177,6 +4177,7 @@ log
 log2
 logged
 logging
+logic
 login
 login-error
 logo
@@ -7294,6 +7295,7 @@ viewer's
 viewers
 viewing
 viewport
+viewports
 views
 vignette
 vine

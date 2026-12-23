@@ -1,6 +1,2 @@
-+agent's
-+claudecode
-+codex
-+coding
-+home's
-+impossible
++logic
++viewports

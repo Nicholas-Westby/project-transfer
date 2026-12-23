@@ -73,6 +73,26 @@ fn attention_is_informational_and_only_when_the_window_is_in_the_background() {
     }
 }
 
+/// Once minimized it draws no frame that would say it lost the keyboard.
+#[test]
+fn a_window_minimized_from_the_front_is_in_the_background_at_once() {
+    let f = Fixture::new();
+    let ctx = egui::Context::default();
+    let state = StateHandle::new(f.core.state().clone(), Some(ctx.clone()));
+    let mut input = egui::RawInput {
+        focused: true,
+        ..Default::default()
+    };
+    ctx.run_ui(input.clone(), |_| {}).textures_delta.clear();
+    input.focused = false;
+    let window = input.viewports.entry(egui::ViewportId::ROOT).or_default();
+    window.minimized = Some(true);
+    let _ = ctx.run_logic(&input, |_| {});
+    state.attention_if_away();
+    let asked = ctx.run_logic(&input, |_| {}).viewport_commands;
+    assert_eq!(asked.values().flatten().count(), 1);
+}
+
 /// A sound can wait seconds for its turn: one heard after its user muted
 /// them would say the choice hadn't taken.
 #[test]
