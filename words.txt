@@ -771,6 +771,10 @@
 47-viewer
 476d
 47b-viewer-light
+47c-viewer-long
+47d-viewer-long-light
+47e-viewer-long-short
+47f-viewer-long-shortest
 4937b6
 49bb
 4a
@@ -4592,6 +4596,7 @@ nonempty
 noninfringement
 nonsense
 nonspacing
+noon
 noop
 nope
 nor
@@ -6073,6 +6078,7 @@ shared-commands
 shares
 sharing
 sharpest
+shed
 sheet
 sheet's
 sheets
@@ -6096,6 +6102,7 @@ shorten
 shortened
 shortens
 shorter
+shortest
 shortly
 shot
 shots

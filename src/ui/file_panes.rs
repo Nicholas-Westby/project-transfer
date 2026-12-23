@@ -1,6 +1,7 @@
-//! The viewer's text panes: only the rows in sight are drawn, lines never
-//! wrap, and both panes scroll as one. Each line has its number, and a
-//! sign where it differs from the other copy, so neither rests on colour.
+//! The lines of the viewer's text panes, and a pane of one copy alone
+//! (`file_pair` has two). Only the rows in sight are drawn and lines never
+//! wrap. Each has its number, and a sign where it differs from the other
+//! copy, so neither rests on colour.
 
 use super::theme::Palette;
 use crate::viewer::rows::Row;
@@ -21,7 +22,7 @@ const PAD: f32 = 6.0;
 
 /// What a line is beside the other copy.
 #[derive(Clone, Copy, PartialEq)]
-enum Mark {
+pub(super) enum Mark {
     Same,
     /// The other copy has this line otherwise.
     Changed,
@@ -30,7 +31,7 @@ enum Mark {
 }
 
 impl Mark {
-    fn of(row: Row, other_has: bool) -> Mark {
+    pub(super) fn of(row: Row, other_has: bool) -> Mark {
         match (row.differs, other_has) {
             (false, _) => Mark::Same,
             (true, true) => Mark::Changed,
@@ -50,15 +51,15 @@ impl Mark {
 }
 
 /// One line to draw: its number from 1, what it is, and its text.
-struct Line<'a> {
-    number: usize,
-    mark: Mark,
-    text: &'a str,
+pub(super) struct Line<'a> {
+    pub number: usize,
+    pub mark: Mark,
+    pub text: &'a str,
 }
 
 /// The gutter before the lines: the widest number, a space and the sign.
-struct Gutter {
-    width: f32,
+pub(super) struct Gutter {
+    pub width: f32,
     glyph: f32,
 }
 
@@ -71,48 +72,11 @@ impl Gutter {
             glyph,
         }
     }
-}
 
-/// Draws two copies side by side, called `names`, `height` tall, lined up
-/// by `rows` and scrolled to `offset`. `whose` says whose each copy is in
-/// a line's words ("here", "on Desktop Swift Heron"). Returns the offset
-/// for the next frame: wherever the user moved either pane, so both
-/// follow.
-pub fn side_by_side(
-    ui: &mut Ui,
-    texts: [&Text; 2],
-    rows: &[Row],
-    names: [&str; 2],
-    whose: [&str; 2],
-    offset: Vec2,
-    height: f32,
-) -> Vec2 {
-    let pal = Palette::of(ui.ctx());
-    let gutter = Gutter::for_lines(ui, texts[0].len().max(texts[1].len()));
-    // Both as wide as the wider, so they scroll the same way sideways too.
-    let width = content_width(ui, texts[0].widest.max(texts[1].widest)) + gutter.width;
-    let mut seen = [offset; 2];
-    ui.columns(2, |cols| {
-        for (i, ui) in cols.iter_mut().enumerate() {
-            let text = texts[i];
-            seen[i] = pane(ui, names[i], offset, height, rows.len(), width, |ui, r| {
-                let row = rows[r];
-                let (this, other) = if i == 0 {
-                    (row.left, row.right)
-                } else {
-                    (row.right, row.left)
-                };
-                let fill = tint(&pal, row.differs, this.is_some());
-                let line = this.map(|n| Line {
-                    number: n + 1,
-                    mark: Mark::of(row, other.is_some()),
-                    text: text.line(n),
-                });
-                draw_line(ui, line, whose[i], &gutter, width, fill);
-            });
-        }
-    });
-    if seen[0] != offset { seen[0] } else { seen[1] }
+    /// One for two copies side by side, as wide in both.
+    pub(super) fn for_both(ui: &Ui, texts: [&Text; 2]) -> Gutter {
+        Gutter::for_lines(ui, texts[0].len().max(texts[1].len()))
+    }
 }
 
 /// Draws one copy's lines, called `name`, `height` tall, scrolled to
@@ -130,8 +94,8 @@ pub fn single(ui: &mut Ui, text: &Text, name: &str, offset: Vec2, height: f32) -
     })
 }
 
-/// One scrolling pane, called `name`, which also tells it from the other,
-/// that lays out only the rows in sight. The keys scroll it once it has the keyboard.
+/// One scrolling pane, called `name`, that lays out only the rows in
+/// sight. The keys scroll it once it has the keyboard.
 fn pane(
     ui: &mut Ui,
     name: &str,
@@ -147,6 +111,9 @@ fn pane(
         let area = ScrollArea::both()
             .auto_shrink([false, false])
             .max_height(height)
+            // A sheet has the height it had last frame: this gives the
+            // lines theirs at once.
+            .min_scrolled_height(height)
             .scroll_offset(offset);
         super::scroll::text_rows(
             ui,
@@ -168,7 +135,7 @@ fn pane(
 }
 
 /// How wide a pane's content is for lines `columns` wide.
-fn content_width(ui: &Ui, columns: usize) -> f32 {
+pub(super) fn content_width(ui: &Ui, columns: usize) -> f32 {
     columns.min(LONGEST + 1) as f32 * glyph_width(ui) + 2.0 * PAD
 }
 
@@ -179,7 +146,7 @@ fn glyph_width(ui: &Ui) -> f32 {
 
 /// A changed line, or one only this side has, in the change color; the gap
 /// that faces a line only the other side has in a neutral one.
-fn tint(pal: &Palette, differs: bool, has_line: bool) -> Option<Color32> {
+pub(super) fn tint(pal: &Palette, differs: bool, has_line: bool) -> Option<Color32> {
     match (differs, has_line) {
         (false, _) => None,
         (true, true) => Some(pal.band_changed),
@@ -197,7 +164,7 @@ fn said(line: &Line<'_>, whose: &str, shown: &str) -> String {
     }
 }
 
-fn draw_line(
+pub(super) fn draw_line(
     ui: &mut Ui,
     line: Option<Line<'_>>,
     whose: &str,
@@ -268,4 +235,4 @@ fn cut(line: Cow<'_, str>) -> Cow<'_, str> {
 
 #[cfg(test)]
 #[path = "file_panes_tests.rs"]
-mod tests;
+pub(super) mod tests;

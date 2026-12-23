@@ -1,29 +1,25 @@
 //! The viewer over a transfer's preview: one file, as each computer has
 //! it.
 
-use super::dialogs;
 use super::file_diffs;
 use super::file_header::{Side, header};
 use super::file_notes::{alike_note, endings_note, note, text_of};
-use super::file_panes::{ROW, side_by_side, single};
+use super::file_pair::{Room, side_by_side};
+use super::file_panes::{ROW, single};
 use super::preview::Tick;
-use super::said;
 use super::theme::Palette;
-use super::tick_mark;
 use super::tips::Tips as _;
-use super::widgets;
+use super::{dialogs, said, sheet_room, tick_mark, widgets};
 use crate::core::Action;
 use crate::model::Direction;
 use crate::units::size;
-use crate::viewer::text::Body;
+use crate::viewer::text::{Body, Text};
 use crate::viewer::{Copies, FileView, Pane, Shown};
 use egui::{Id, RichText, Ui, Vec2};
 
-/// Room the sheet keeps around the panes for its title, notes, headers and
-/// button, so the button stays in the window.
-const AROUND_PANES: f32 = 330.0;
-/// The lines a pane keeps in a window too short for more.
-const LEAST_ROWS: f32 = 4.0;
+/// The least room the copies keep in a window too short for more: four
+/// lines, the bar that moves them sideways and the buttons over them.
+const LEAST: f32 = 4.0 * ROW + 50.0;
 
 /// Draws the viewer for `view` over a preview going `direction`; `folder`
 /// names the file's folder when the project has several, and `tick` is
@@ -45,19 +41,38 @@ pub fn sheet(
     let mut ticked = None;
     let r = dialogs::sheet(ui, "file_view", dialogs::wide(ui), true, |ui| {
         dialogs::sheet_title(ui, &title);
-        // In a short window the panes keep a few lines, and the rest of
-        // the sheet scrolls past them, so Close stays in the window.
-        dialogs::sheet_body(ui, |ui| {
-            match &view.shown {
-                None => loading(ui, view.ask.copies, peer),
-                Some(shown) => body(ui, view, shown, direction, peer, unticked),
+        let copied = view.shown.as_deref().map(|shown| {
+            let runs = file_diffs::runs(&shown.rows);
+            let differs = file_diffs::sentence(&shown.rows, &runs, peer);
+            Copied {
+                view,
+                shown,
+                direction,
+                peer,
+                unticked,
+                beside: file_diffs::fits(ui, &differs),
+                differs: (!runs.is_empty()).then_some(differs),
             }
+        });
+        match copied {
+            None => dialogs::sheet_body(ui, |ui| loading(ui, view.ask.copies, peer)),
+            // The lines get the room the rest leaves, and only they scroll.
+            Some(c) if has_lines(c.shown) => {
+                let name = "About these copies";
+                sheet_room::split(ui, name, LEAST, |ui| c.about(ui), |ui, h| c.copies(ui, h));
+            }
+            Some(c) => dialogs::sheet_body(ui, |ui| {
+                c.about(ui);
+                c.copies(ui, 0.0);
+            }),
+        }
+        ui.add_space(12.0);
+        let include = |ui: &mut Ui| {
             if let Some(t) = tick {
                 ticked = include_box(ui, t, direction);
             }
-        });
-        ui.add_space(12.0);
-        dialogs::right_row(ui, |ui| widgets::primary(ui, "Close").clicked()).inner
+        };
+        dialogs::status_row(ui, include, |ui| widgets::primary(ui, "Close").clicked())
     });
     if let Some(on) = ticked {
         return Some(Action::Tick {
@@ -78,7 +93,6 @@ fn include_box(ui: &mut Ui, tick: Tick, direction: Direction) -> Option<bool> {
         Direction::Pull => "pull",
     };
     let mut on = tick == Tick::On;
-    ui.add_space(8.0);
     let label = format!("Include this file in the {verb}");
     let ticked = on;
     // `tick_mark::checkbox` has no off state; this fills the box as it does.
@@ -102,118 +116,143 @@ fn loading(ui: &mut Ui, copies: Copies, peer: &str) {
     });
 }
 
-fn body(
-    ui: &mut Ui,
-    view: &FileView,
-    shown: &Shown,
+/// Whether any lines show, which take all the room there is.
+fn has_lines(shown: &Shown) -> bool {
+    let copies = [&shown.here, &shown.there].into_iter().flatten();
+    copies.filter_map(text_of).any(|t| !t.is_empty())
+}
+
+/// The copies the sheet shows, and what the transfer does to them.
+struct Copied<'a> {
+    view: &'a FileView,
+    shown: &'a Shown,
     direction: Direction,
-    peer: &str,
+    peer: &'a str,
     unticked: bool,
-) {
-    let copies = view.ask.copies;
-    let endings = endings_note(shown, peer);
-    let alike = alike_note(shown, endings.is_some()).map(String::from);
-    for line in [note(copies, direction, peer, unticked), endings, alike]
-        .into_iter()
-        .flatten()
-    {
-        ui.add(egui::Label::new(RichText::new(line).color(Palette::of(ui.ctx()).muted())).wrap());
-    }
-    ui.add_space(6.0);
-    let height = (ui.ctx().content_rect().height() - AROUND_PANES).max(LEAST_ROWS * ROW);
-    // Each opening starts at the top, even of a file opened before.
-    let id = Id::unique(("file_view_scroll", view.opened));
-    let offset = ui
-        .ctx()
-        .data(|d| d.get_temp::<Vec2>(id))
-        .unwrap_or_default();
-    let rel = &view.ask.rel;
-    let names = [format!("{rel} here"), format!("{rel} on {peer}")];
-    let names = [names[0].as_str(), names[1].as_str()];
-    let next = match (&shown.here, &shown.there) {
-        (Some(here), Some(there)) => {
-            ui.columns(2, |cols| {
-                header(
-                    &mut cols[0],
-                    Side::Here,
-                    here,
-                    view,
-                    direction,
-                    peer,
-                    unticked,
-                );
-                header(
-                    &mut cols[1],
-                    Side::There,
-                    there,
-                    view,
-                    direction,
-                    peer,
-                    unticked,
-                );
-            });
-            match (text_of(here), text_of(there)) {
-                (Some(a), Some(b)) => {
-                    // A button's place wins over where the panes were.
-                    let asked = file_diffs::bar(ui, &shown.rows, peer, offset);
-                    let at = asked.unwrap_or(offset);
-                    let there = format!("on {peer}");
-                    let whose = ["here", there.as_str()];
-                    let moved = side_by_side(ui, [a, b], &shown.rows, names, whose, at, height);
-                    if asked.is_some() { at } else { moved }
-                }
-                _ => {
-                    let mut next = offset;
-                    ui.columns(2, |cols| {
-                        for ((ui, pane), name) in cols.iter_mut().zip([here, there]).zip(names) {
-                            next = content(ui, pane, name, offset, height).unwrap_or(next);
-                        }
-                    });
-                    next
-                }
-            }
+    /// The sentence on what differs, and whether it fits beside its
+    /// buttons. If not, it goes over them with the rest of what is said.
+    differs: Option<String>,
+    beside: bool,
+}
+
+impl Copied<'_> {
+    /// What the transfer does to the file, what the copies differ in that
+    /// their lines don't show, and whose each copy is.
+    fn about(&self, ui: &mut Ui) {
+        let (shown, peer) = (self.shown, self.peer);
+        let note = note(self.view.ask.copies, self.direction, peer, self.unticked);
+        let endings = endings_note(shown, peer);
+        let alike = alike_note(shown, endings.is_some()).map(String::from);
+        let muted = Palette::of(ui.ctx()).muted();
+        let differs = self.differs.clone().filter(|_| !self.beside);
+        for line in [note, endings, alike, differs].into_iter().flatten() {
+            ui.add(egui::Label::new(RichText::new(line).color(muted)).wrap());
         }
-        (Some(here), None) if shown.waiting => {
-            let mut next = offset;
-            ui.columns(2, |cols| {
-                header(
-                    &mut cols[0],
-                    Side::Here,
-                    here,
-                    view,
-                    direction,
-                    peer,
-                    unticked,
-                );
-                next = content(&mut cols[0], here, names[0], offset, height).unwrap_or(offset);
+        ui.add_space(6.0);
+        match (&shown.here, &shown.there) {
+            (Some(here), Some(there)) => {
+                // Over their copies, beside which there may be a bar.
+                let beside = last_room(ui).map_or(0.0, |r| r.beside());
+                ui.scope(|ui| {
+                    ui.set_max_width(ui.available_width() - beside);
+                    ui.columns(2, |cols| {
+                        self.header(&mut cols[0], Side::Here, here);
+                        self.header(&mut cols[1], Side::There, there);
+                    });
+                });
+            }
+            (Some(here), None) if shown.waiting => ui.columns(2, |cols| {
+                self.header(&mut cols[0], Side::Here, here);
                 cols[1].horizontal(|ui| {
                     said::busy(ui);
                     widgets::muted(ui, format!("Reading the copy on {peer}…"));
                 });
-            });
-            next
+            }),
+            (Some(here), None) => self.header(ui, Side::Here, here),
+            (None, Some(there)) => self.header(ui, Side::There, there),
+            (None, None) => {}
         }
-        (Some(only), None) | (None, Some(only)) => {
-            let side = if shown.here.is_some() {
-                Side::Here
-            } else {
-                Side::There
-            };
-            header(ui, side, only, view, direction, peer, unticked);
-            let name = if side == Side::Here {
-                names[0]
-            } else {
-                names[1]
-            };
-            content(ui, only, name, offset, height).unwrap_or(offset)
-        }
-        (None, None) => offset,
-    };
-    if next != offset {
-        ui.ctx().data_mut(|d| d.insert_temp(id, next));
-        // The other pane catches up on the next frame.
-        ui.ctx().request_repaint();
     }
+
+    fn header(&self, ui: &mut Ui, side: Side, pane: &Result<Pane, String>) {
+        let (view, peer) = (self.view, self.peer);
+        header(ui, side, pane, view, self.direction, peer, self.unticked);
+    }
+
+    /// The copies' lines, `tall` points of them, with the buttons that go
+    /// from one difference to the next.
+    fn copies(&self, ui: &mut Ui, tall: f32) {
+        // Each opening starts at the top, even of a file opened before.
+        let id = Id::unique(("file_view_scroll", self.view.opened));
+        let offset: Vec2 = ui.data(|d| d.get_temp(id)).unwrap_or_default();
+        let rel = &self.view.ask.rel;
+        let names = [format!("{rel} here"), format!("{rel} on {}", self.peer)];
+        let names = [names[0].as_str(), names[1].as_str()];
+        let one = |ui: &mut Ui, pane, name| content(ui, pane, name, offset, tall);
+        let next = match (&self.shown.here, &self.shown.there) {
+            (Some(here), Some(there)) => match text_of(here).zip(text_of(there)) {
+                Some((a, b)) => Some(self.both(ui, [a, b], names, offset, tall)),
+                None => ui.columns(2, |cols| {
+                    let left = one(&mut cols[0], here, names[0]);
+                    one(&mut cols[1], there, names[1]).or(left)
+                }),
+            },
+            (Some(here), None) if self.shown.waiting => {
+                ui.columns(2, |cols| one(&mut cols[0], here, names[0]))
+            }
+            (Some(here), None) => one(ui, here, names[0]),
+            (None, Some(there)) => one(ui, there, names[1]),
+            (None, None) => None,
+        };
+        if let Some(next) = next.filter(|next| *next != offset) {
+            ui.data_mut(|d| d.insert_temp(id, next));
+            // What was drawn before the lines moved catches up.
+            ui.ctx().request_repaint();
+        }
+    }
+
+    /// Both copies side by side, called `names`, in `tall` points with the
+    /// buttons over them. Returns where they are scrolled to now.
+    fn both(
+        &self,
+        ui: &mut Ui,
+        texts: [&Text; 2],
+        names: [&str; 2],
+        offset: Vec2,
+        tall: f32,
+    ) -> Vec2 {
+        let rows = &self.shown.rows;
+        let bottom = ui.cursor().top() + tall;
+        let last = last_room(ui);
+        let end = last.map_or(f32::INFINITY, |r| r.end());
+        let differs = self.differs.as_deref().filter(|_| self.beside);
+        let asked = file_diffs::bar(ui, rows, differs, offset, end);
+        let left = (bottom - ui.cursor().top()).max(2.0 * ROW);
+        let room = Room::new(ui, texts, rows.len(), left);
+        if last != Some(room) {
+            ui.data_mut(|d| d.insert_temp(room_id(), room));
+            // The frame a sheet opens in goes unseen: the next has it right.
+            if ui.is_visible() {
+                super::rows::again(ui.ctx(), "the copies got other room");
+            }
+        }
+        // A button's place wins over where the panes were.
+        let at = asked.unwrap_or(offset);
+        let there = format!("on {}", self.peer);
+        let whose = ["here", there.as_str()];
+        let moved = side_by_side(ui, texts, rows, names, whose, at, &room);
+        asked.unwrap_or(moved)
+    }
+}
+
+/// The room two copies had when they were last drawn, for what goes over
+/// them: the headers, and the buttons that move them.
+fn last_room(ui: &Ui) -> Option<Room> {
+    ui.data(|d| d.get_temp(room_id()))
+}
+
+fn room_id() -> Id {
+    Id::unique("file view, the room for two copies")
 }
 
 /// A pane's lines, called `name`, or what stands in for them. Returns the

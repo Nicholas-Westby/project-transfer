@@ -79,6 +79,7 @@ AlreadyExists
 AlwaysHidden
 AlwaysResolvesClientRawPublicKeys
 AlwaysResolvesServerRawPublicKeys
+AlwaysVisible
 AnswerPair
 AnswerRun
 AnyCert

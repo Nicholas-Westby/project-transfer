@@ -8,6 +8,10 @@ use egui::scroll_area::ScrollBarVisibility::AlwaysHidden;
 use egui::{Id, Ui};
 use std::hash::Hash;
 
+/// The least of what is over a sheet's main part: a line and a half, so
+/// that it looks cut.
+const LEAST_OVER: f32 = 26.0;
+
 /// A body with one part, such as a long text, that scrolls by itself
 /// and takes all the room the others leave: `add` is told how tall to make
 /// it. The others are measured as they are drawn, and a pass that finds
@@ -45,4 +49,24 @@ pub fn filled<R>(
         }
     }
     out.inner
+}
+
+/// A body whose main part scrolls by itself, such as a file's lines, under
+/// what is said of it, called `name`. `main` is told how tall
+/// to make it: all the room that is left. Neither scrolls inside the other:
+/// in a window that would leave the main part less than `least`, what is
+/// over it scrolls by itself, as text does.
+pub fn split<R>(
+    ui: &mut Ui,
+    name: &str,
+    least: f32,
+    over: impl FnOnce(&mut Ui),
+    main: impl FnOnce(&mut Ui, f32) -> R,
+) -> R {
+    let (area, room) = body_area(ui);
+    let bottom = ui.cursor().top() + room;
+    let most = (room - least).max(LEAST_OVER);
+    let area = area.max_height(most).min_scrolled_height(most);
+    scroll::text(ui, "over the main part", name, area, over);
+    main(ui, (bottom - ui.cursor().top()).floor())
 }

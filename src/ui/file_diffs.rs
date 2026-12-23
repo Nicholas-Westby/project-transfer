@@ -3,9 +3,9 @@
 //! view. The tint shows the same thing to the eye alone.
 
 use super::file_panes::ROW;
-use super::theme::Palette;
+use super::widgets;
 use crate::viewer::rows::Row;
-use egui::{Label, RichText, Ui, Vec2};
+use egui::{Ui, Vec2};
 use std::ops::Range;
 
 /// Lines of the copies kept in view above a difference brought into view.
@@ -78,15 +78,33 @@ fn showing(row: usize) -> f32 {
     ((row as f32 - ABOVE) * ROW).max(0.0)
 }
 
-/// The sentence, and Previous difference and Next difference, for panes
-/// scrolled to `offset`. Returns the offset a button moved them to.
-pub fn bar(ui: &mut Ui, rows: &[Row], peer: &str, offset: Vec2) -> Option<Vec2> {
+/// The buttons that go from one difference to the next.
+const BUTTONS: [&str; 2] = ["Previous difference", "Next difference"];
+
+/// Whether `sentence` fits on one line with the buttons.
+pub fn fits(ui: &Ui, sentence: &str) -> bool {
+    let (gap, pad) = (ui.spacing().item_spacing.x, ui.spacing().button_padding.x);
+    let button = |text| gap + widgets::text_width(ui, text) + 2.0 * pad;
+    let buttons: f32 = BUTTONS.into_iter().map(button).sum();
+    widgets::text_width(ui, sentence) + buttons <= ui.available_width()
+}
+
+/// The buttons, after `sentence` if it goes there, for panes scrolled to
+/// `offset`, which goes no further than `end`. Returns the offset a button
+/// moved them to.
+pub fn bar(
+    ui: &mut Ui,
+    rows: &[Row],
+    sentence: Option<&str>,
+    offset: Vec2,
+    end: f32,
+) -> Option<Vec2> {
     let runs = runs(rows);
     if runs.is_empty() {
         return None;
     }
-    let muted = Palette::of(ui.ctx()).muted();
-    let tops: Vec<f32> = runs.iter().map(|r| showing(r.start)).collect();
+    // Those on the last page are all in view at its end.
+    let tops: Vec<f32> = runs.iter().map(|r| showing(r.start).min(end)).collect();
     // Half a line either way: where a button left the panes counts as at it.
     let before = tops
         .iter()
@@ -96,12 +114,14 @@ pub fn bar(ui: &mut Ui, rows: &[Row], peer: &str, offset: Vec2) -> Option<Vec2> 
     let after = tops.iter().find(|t| **t > offset.y + ROW / 2.0).copied();
     let mut to = None;
     ui.horizontal_wrapped(|ui| {
-        ui.add(Label::new(RichText::new(sentence(rows, &runs, peer)).color(muted)).wrap());
-        let previous = egui::Button::new("Previous difference");
+        if let Some(sentence) = sentence {
+            widgets::muted(ui, sentence);
+        }
+        let previous = egui::Button::new(BUTTONS[0]);
         if super::held::button(ui, before.is_some(), previous).clicked() {
             to = before;
         }
-        let next = egui::Button::new("Next difference");
+        let next = egui::Button::new(BUTTONS[1]);
         if super::held::button(ui, after.is_some(), next).clicked() {
             to = after;
         }

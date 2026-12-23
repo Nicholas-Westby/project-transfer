@@ -1,8 +1,8 @@
 //! A file of a preview open in the viewer beside the other computer's
 //! copy: what differs, marked and counted.
 
-use super::super::sample_preview;
-use super::{FakeBackend, shot};
+use super::super::{SIZE, sample_preview};
+use super::{FakeBackend, shot, shot_at};
 use project_transfer::core::TransferState;
 use project_transfer::model::ThemeChoice;
 use project_transfer::net::FilePart;
@@ -38,7 +38,30 @@ fn there() -> String {
         )
 }
 
-fn viewing(theme: ThemeChoice) -> Arc<FakeBackend> {
+/// A longer pair, with lines wider than a copy's half of the window, a few
+/// differences of each kind and one far below the rest.
+fn long() -> [String; 2] {
+    let line = |n: usize| {
+        let more = [
+            "",
+            ", which is the bed by the shed and gets the sun from noon on",
+        ];
+        format!("Bed {n}: water it every second evening{}.", more[n % 7 / 6])
+    };
+    let here: Vec<String> = (1..=640).map(line).collect();
+    let mut there = here.clone();
+    for n in [30, 31, 32, 118, 263, 264, 589] {
+        there[n] = there[n].replace("second", "third");
+    }
+    there.drain(180..196);
+    there.splice(
+        396..396,
+        (1..=9).map(|n| format!("New bed {n}: nothing in it yet.")),
+    );
+    [here, there].map(|t| t.join("\n"))
+}
+
+fn viewing(theme: ThemeChoice, texts: [String; 2]) -> Arc<FakeBackend> {
     let fake = FakeBackend::seeded();
     let part = |t: &str, ago_ms: i64| {
         Some(Ok(FilePart {
@@ -47,7 +70,8 @@ fn viewing(theme: ThemeChoice) -> Arc<FakeBackend> {
             bytes: t.as_bytes().to_vec(),
         }))
     };
-    let shown = Shown::build(part(HERE, 180_000), part(&there(), 7_200_000));
+    let [here, there] = texts;
+    let shown = Shown::build(part(&here, 180_000), part(&there, 7_200_000));
     fake.update(|s| {
         s.me.theme = theme;
         s.transfer = TransferState::Ready(sample_preview(s));
@@ -68,6 +92,20 @@ fn viewing(theme: ThemeChoice) -> Arc<FakeBackend> {
 }
 
 pub fn all(dir: &Path) {
-    shot(dir, "47-viewer", viewing(ThemeChoice::Dark), |_| {});
-    shot(dir, "47b-viewer-light", viewing(ThemeChoice::Light), |_| {});
+    let short = |theme| viewing(theme, [HERE.to_string(), there()]);
+    shot(dir, "47-viewer", short(ThemeChoice::Dark), |_| {});
+    shot(dir, "47b-viewer-light", short(ThemeChoice::Light), |_| {});
+    // Text at 200% in the smallest window lays out as in one this size.
+    for (name, theme, size) in [
+        ("47c-viewer-long", ThemeChoice::Dark, SIZE),
+        ("47d-viewer-long-light", ThemeChoice::Light, SIZE),
+        ("47e-viewer-long-short", ThemeChoice::Dark, [600.0, 400.0]),
+        (
+            "47f-viewer-long-shortest",
+            ThemeChoice::Light,
+            [450.0, 300.0],
+        ),
+    ] {
+        shot_at(dir, name, viewing(theme, long()), size, |_| {});
+    }
 }

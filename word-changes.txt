@@ -1,2 +1,7 @@
-+shells
-+unhurried
++47c-viewer-long
++47d-viewer-long-light
++47e-viewer-long-short
++47f-viewer-long-shortest
++noon
++shed
++shortest

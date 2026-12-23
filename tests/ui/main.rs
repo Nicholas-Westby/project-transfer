@@ -106,6 +106,7 @@ mod untick;
 mod update;
 mod viewer;
 mod viewer_differences;
+mod viewer_scroll;
 mod window;
 mod window_drag;
 mod window_under_sheet;
