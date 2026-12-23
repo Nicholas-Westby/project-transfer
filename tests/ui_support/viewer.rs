@@ -5,7 +5,7 @@ use super::{FakeBackend, NoPicker, build, sample_preview};
 use egui::{Event, Modifiers, MouseWheelUnit, Pos2, Rect, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use project_transfer::core::TransferState;
+use project_transfer::core::{Action, TransferState};
 use project_transfer::net::FilePart;
 use project_transfer::ui::App;
 use project_transfer::viewer::{Copies, FileAsk, FileView, Shown};
@@ -128,6 +128,11 @@ impl Reading {
     /// Both have.
     pub fn both(&self) {
         self.show(self.view.shown.as_deref().cloned());
+    }
+
+    /// What the window has asked the core for.
+    pub fn asked(&self) -> Vec<Action> {
+        self.fake.actions()
     }
 }
 

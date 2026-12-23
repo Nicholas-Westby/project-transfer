@@ -4,7 +4,7 @@
 //! answers. egui's modal stops the pointer and Tab at a sheet's edge, but
 //! not a screen reader's click, an arrow key, or Enter on what kept focus.
 
-use egui::{Context, Event, FocusDirection, Id, LayerId, Ui};
+use egui::{Context, Event, FocusDirection, Id, Key, LayerId, Ui};
 use std::collections::HashSet;
 
 #[derive(Clone)]
@@ -25,6 +25,8 @@ struct Open {
     /// What the keyboard was put on while the sheet was still being filled
     /// (`fills`), and whether it is whole since.
     waits: Option<(Id, bool)>,
+    /// A key that presses has been held down since before it opened.
+    held: bool,
 }
 
 /// A sheet that gave way to another, as Settings does to a type's editor,
@@ -85,8 +87,14 @@ fn under_top(s: &Sheets) -> Vec<LayerId> {
     layers
 }
 
+/// Whether a key that presses a control is down.
+fn pressing(ctx: &Context) -> bool {
+    ctx.input(|i| i.key_down(Key::Enter) || i.key_down(Key::Space))
+}
+
 /// Before anything is drawn: what lies under an open sheet neither takes
-/// a screen reader's request nor keeps the keyboard.
+/// a screen reader's request nor keeps the keyboard, and a key that is
+/// held down since it opened the sheet presses nothing in it.
 pub(super) fn begin(ctx: &Context) {
     let focus = ctx.memory(|m| m.focused());
     let click = ctx.input(|i| i.pointer.any_click());
@@ -100,6 +108,13 @@ pub(super) fn begin(ctx: &Context) {
     if under.is_empty() {
         return;
     }
+    let down = pressing(ctx);
+    let held = state(ctx, |s| {
+        s.open.last_mut().is_some_and(|o| {
+            o.held &= down;
+            o.held
+        })
+    });
     let nodes: HashSet<_> = ctx.viewport(|v| {
         let layers = under.iter().flat_map(|l| v.prev_pass.widgets.get_layer(*l));
         layers.map(|w| w.id.accesskit_id()).collect()
@@ -107,6 +122,11 @@ pub(super) fn begin(ctx: &Context) {
     ctx.input_mut(|i| {
         i.events.retain(|e| match e {
             Event::AccessKitActionRequest(r) => !nodes.contains(&r.target_node),
+            Event::Key {
+                key: Key::Enter | Key::Space,
+                repeat: true,
+                ..
+            } => !held,
             _ => true,
         });
     });
@@ -140,6 +160,7 @@ pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
     // what had it then was dropped by the click. Giving the keyboard back
     // there would scroll a sheet under it away from where the click was.
     let clicked = ctx.input(|i| i.pointer.any_click());
+    let held = pressing(ctx);
     let (pull, back, waited) = state(ctx, |s| {
         s.drawn.push(id);
         if !s.open.iter().any(|o| o.id == id) {
@@ -161,6 +182,7 @@ pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
                 restore,
                 returned: away.is_some(),
                 waits: None,
+                held,
             });
         }
         // Only the top sheet: one under it stays as it was. And not in the

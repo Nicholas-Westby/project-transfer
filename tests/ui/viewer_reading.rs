@@ -4,7 +4,8 @@
 use crate::ui_support::SIZE;
 use crate::ui_support::a11y::focused_name;
 use crate::ui_support::viewer::{HERE, full, plain, reading, viewing};
-use egui::Key;
+use egui::{Event, Key, Modifiers};
+use egui_kittest::kittest::Queryable;
 
 const BOX: &str = "Include this file in the push";
 
@@ -52,4 +53,36 @@ fn a_keyboard_that_was_moved_while_the_file_is_read_stays_there() {
     file.both();
     h.run_ok();
     assert_eq!(focused_name(&h), "Close");
+}
+
+/// Held a moment too long on the file's line, Enter comes again and again
+/// while the viewer has the keyboard, on the box that unticks the file.
+#[test]
+fn enter_held_as_the_viewer_opens_presses_nothing_in_it() {
+    let (here, there) = full(300, 0);
+    let (file, mut h) = reading(SIZE, &here, &there);
+    let mut key = |pressed, repeat| {
+        h.input_mut().events.push(Event::Key {
+            key: Key::Enter,
+            physical_key: None,
+            pressed,
+            repeat,
+            modifiers: Modifiers::NONE,
+        });
+        h.step();
+        h.step();
+    };
+    file.opens();
+    key(true, false);
+    for step in 0..6 {
+        if step == 3 {
+            file.both();
+        }
+        key(true, true);
+    }
+    key(false, false);
+    assert_eq!(file.asked(), []);
+    h.run_ok();
+    assert_eq!(focused_name(&h), "Next difference");
+    h.get_by_label("Line 6, changed: line 6 ");
 }
