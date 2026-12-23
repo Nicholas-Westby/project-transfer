@@ -257,6 +257,7 @@ DistinguishedName
 DockItem
 dOCS
 DropGuard
+dSYM
 DTDs
 DuplexStream
 dwForwardDest

@@ -33,10 +33,12 @@ fn note(target: &Path, limit: u64) -> Option<String> {
                 "hookEventName": "PostToolUse",
                 "additionalContext": format!(
                     "target/ holds {}, more than the {} this project aims for. `cargo xtask \
-                     tidy` clears this project's old builds and keeps the compiled dependencies, \
-                     so the next build compiles this project again and little else. It does \
-                     nothing while something is building or running from target/. Whether and \
-                     when to run it is up to you: between two tasks is a good moment, and \
+                     tidy` clears this project's builds that later ones have replaced and keeps \
+                     the ones in use, so nothing has to be compiled again. If target/ is still \
+                     too big after that, `cargo xtask tidy --all` clears the ones in use too, and \
+                     the next build compiles this project again but not its dependencies. Neither \
+                     does anything while something is building or running from target/. Whether \
+                     and when to run one is up to you: between two tasks is a good moment, and \
                      leaving it for later is fine.",
                     gigabytes(size),
                     gigabytes(limit)
@@ -79,7 +81,9 @@ mod tests {
         let said = &said["hookSpecificOutput"];
         assert_eq!(said["hookEventName"], "PostToolUse");
         let text = said["additionalContext"].as_str().unwrap();
-        assert!(text.contains("`cargo xtask tidy`"), "{text}");
+        for command in ["`cargo xtask tidy`", "`cargo xtask tidy --all`"] {
+            assert!(text.contains(command), "{text}");
+        }
         assert_eq!(note(target.path(), 4000), None);
 
         let last = target.path().join(".tidy-reminder");

@@ -28,15 +28,20 @@ pub fn clear(folder: &Path) -> Result<()> {
         .try_for_each(|r| remove(r))
 }
 
-fn entries(dir: &Path) -> Vec<PathBuf> {
+pub(super) fn entries(dir: &Path) -> Vec<PathBuf> {
     let found = std::fs::read_dir(dir).into_iter().flatten().flatten();
     found.map(|e| e.path()).collect()
 }
 
-/// The hash that the record of one of this project's builds is named after.
+/// The hash that the record of one of the app's builds is named after.
 pub(super) fn our_hash(record: &Path) -> Option<String> {
+    record_hash(record, PACKAGE)
+}
+
+/// The hash that the record of a build of `package` is named after.
+pub(super) fn record_hash(record: &Path, package: &str) -> Option<String> {
     let name = record.file_name()?.to_str()?;
-    let hash = name.strip_prefix(PACKAGE)?.strip_prefix('-')?;
+    let hash = name.strip_prefix(package)?.strip_prefix('-')?;
     // Not that of a package whose name only starts the same.
     let is_hash = hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_hexdigit());
     is_hash.then(|| hash.to_string())
@@ -49,7 +54,7 @@ fn hash(path: &Path) -> Option<String> {
     Some(hash.to_string())
 }
 
-fn remove(path: &Path) -> Result<()> {
+pub(super) fn remove(path: &Path) -> Result<()> {
     match path.is_dir() {
         true => std::fs::remove_dir_all(path),
         false => std::fs::remove_file(path),

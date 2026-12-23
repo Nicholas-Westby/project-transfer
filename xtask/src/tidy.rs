@@ -1,17 +1,25 @@
-//! `cargo xtask tidy`: clears this project's own old builds out of target/.
+//! `cargo xtask tidy`: clears this project's replaced builds out of target/.
 //! Each commit counts the version up, and cargo builds every version anew
 //! without clearing the one before, which comes to about 5 GB a version.
-//! The compiled dependencies stay, as they change little and take longest.
+//! With `--all`, all of the app's builds go, also those in use. Either way
+//! the compiled dependencies stay, as they change little and take longest.
 
+#[cfg(test)]
+mod fake;
 mod incremental;
 mod older_cargo;
+mod records;
 pub mod reminder;
+mod replaced;
 mod running;
+mod workspace;
 
 use crate::{run as run_command, target_dir, toolchain};
 use anyhow::{Context, Result, bail};
+use replaced::Cleared;
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
+use workspace::Workspace;
 
 const PACKAGE: &str = "project-transfer";
 
@@ -24,24 +32,101 @@ struct Builds {
     system: Option<String>,
 }
 
-pub fn run(root: &Path) -> Result<()> {
+pub fn run(root: &Path, all: bool) -> Result<()> {
+    let workspace = (!all).then(|| Workspace::read(root)).transpose()?;
     let target = target_dir(root)?;
     let builds = build_folders(&target);
     check_idle(&target, &builds)?;
     let before = size(&target);
     // Measuring takes a moment, and between two test programs none runs.
     check_idle(&target, &builds)?;
-    for folder in &builds {
-        clear(root, &target, folder)?;
-    }
+    let Some(workspace) = workspace else {
+        for folder in &builds {
+            clear(root, &target, folder)?;
+        }
+        let after = size(&target);
+        println!("{}", said_of_all(before, after));
+        return Ok(());
+    };
+    let (cleared, whole) = clear_replaced(root, &target, &builds, &workspace)?;
     let after = size(&target);
-    println!(
+    println!("{}", said(&cleared, &whole, before, after));
+    Ok(())
+}
+
+/// Clears the replaced builds, and returns the folders where they can't be
+/// told from the others, in which all of this project's builds went.
+fn clear_replaced<'a>(
+    root: &Path,
+    target: &Path,
+    builds: &'a [Builds],
+    workspace: &Workspace,
+) -> Result<(Cleared, Vec<&'a Path>)> {
+    let xtask = std::env::current_exe().ok();
+    let (mut cleared, mut whole) = (Cleared::default(), Vec::new());
+    for folder in builds {
+        if newer_layout(&folder.path, &workspace.packages) {
+            clear(root, target, folder)?;
+            whole.push(folder.path.as_path());
+            continue;
+        }
+        let _held = hold(&folder.path)?;
+        let own = is_own(root, target);
+        let here = replaced::clear(&folder.path, workspace, own, xtask.as_deref())?;
+        cleared.builds += here.builds;
+        cleared.incremental += here.incremental;
+    }
+    Ok((cleared, whole))
+}
+
+/// Whether cargo 1.100 or later built any of `packages` in `folder`. It keeps
+/// each package's builds, records included, in a folder of the package's own.
+fn newer_layout(folder: &Path, packages: &[String]) -> bool {
+    packages
+        .iter()
+        .flat_map(|package| folders_in(&folder.join("build").join(package)))
+        .any(|build| build.join("fingerprint").is_dir())
+}
+
+/// Whether no other workspace builds in `target`.
+fn is_own(root: &Path, target: &Path) -> bool {
+    target == root.join("target") && !target.is_symlink()
+}
+
+fn said_of_all(before: u64, after: u64) -> String {
+    format!(
         "Cleared {} of this project's old builds. target/ now takes up {}, with the compiled \
          dependencies kept.",
         gigabytes(before.saturating_sub(after)),
         gigabytes(after)
-    );
-    Ok(())
+    )
+}
+
+fn said(cleared: &Cleared, whole: &[&Path], before: u64, after: u64) -> String {
+    if !whole.is_empty() {
+        let whole: Vec<_> = whole.iter().map(|p| p.display().to_string()).collect();
+        return format!(
+            "{} The Rust that built in {} keeps its builds in a way that tidy can't tell the \
+             replaced ones by yet, so all of the app's builds there went, and the next build \
+             compiles the project again.",
+            said_of_all(before, after),
+            whole.join(" and ")
+        );
+    }
+    if *cleared == Cleared::default() {
+        return "Nothing to clear: no build of this project is known to be replaced. `cargo xtask \
+                tidy --all` clears every build of the app."
+            .to_string();
+    }
+    let count = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
+    format!(
+        "Cleared {}: {} and {}. target/ now takes up {}. The builds in use were kept, so nothing \
+         has to be compiled again.",
+        gigabytes(before.saturating_sub(after)),
+        count(cleared.builds, "replaced build"),
+        count(cleared.incremental, "incremental folder"),
+        gigabytes(after)
+    )
 }
 
 /// The folders cargo has built in: each profile's, and those under a folder
@@ -137,12 +222,13 @@ fn hold(folder: &Path) -> Result<File> {
     Ok(file)
 }
 
+/// Clears every build of the app in `folder`.
 fn clear(root: &Path, target: &Path, folder: &Builds) -> Result<()> {
     {
         let _held = hold(&folder.path)?;
         // Cargo knows the current targets. Older test names are still
         // in the fingerprints, which both cleanups below remove.
-        if target == root.join("target") && !target.is_symlink() {
+        if is_own(root, target) {
             incremental::clear(&folder.path)?;
         }
         older_cargo::clear(&folder.path)?;

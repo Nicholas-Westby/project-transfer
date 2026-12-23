@@ -19,15 +19,32 @@ Tests that need multicast are ignored by default. Run them with
 
 Each commit counts the version up, and Cargo builds every version anew beside
 the one before, so `target/` grows by about 5 GB with each version that is
-tested. `cargo xtask tidy` clears this project's own old builds, incremental
-ones included, and keeps the compiled dependencies. In a custom or linked
-target directory, it leaves the incremental builds of renamed tests alone
-because another workspace may use the same names. It stops if a build folder
+tested. `cargo xtask tidy` clears the builds of this project that Cargo's own
+records show to be replaced: a newer one was made with other dependencies or
+for another version, or they need a crate that no manifest declares any more.
+The builds in use stay, so nothing has to be compiled again. The newest build
+counts as the one in use, also after you check out an older commit, whose own
+builds may then go.
+`cargo xtask tidy --all` clears every build of the app, incremental ones
+included, and the next build compiles it again. Both keep the compiled
+dependencies.
+
+After a change to a `[profile]` section, Cargo builds what the change reaches
+anew too, and tidy can't tell the builds from before: their records differ
+only in the builds they were made from, as those of `--workspace` and of one
+package do, which are both in use. Only `--all` clears them.
+
+Cargo 1.100 and later keeps its records elsewhere, where tidy can't tell the
+replaced builds yet: there it clears all of them, as with `--all`, and says so.
+In a custom or linked target directory, tidy clears only builds of the app and
+leaves some incremental ones alone (without `--all`, every one), because
+another workspace may use the same names. It stops if a build folder
 such as `debug/deps` is a symbolic link or if something is building or
-running from `target/`. For sessions in Claude Code, a
-hook in `.claude/settings.json` measures `target/` after a terminal command,
-at most every 10 minutes, and above 18 GB tells Claude about `tidy`. The hook
-itself clears nothing.
+running from `target/`.
+
+For sessions in Claude Code, a hook in `.claude/settings.json` measures
+`target/` after a terminal command, at most every 10 minutes, and above 18 GB
+tells Claude about `tidy`. The hook itself clears nothing.
 
 On Linux, building needs a C compiler (`build-essential` on Debian and
 Ubuntu), though only to link with, as Apple's tools do on a Mac and the

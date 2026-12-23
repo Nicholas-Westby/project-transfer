@@ -19,7 +19,7 @@ use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const USAGE: &str = "usage: cargo xtask <command>\n\n  install [--dest <folder>]   build the app and install it\n          [--all-users]       on Linux, for everyone, under /usr/local (as root)\n          [--reopen]          open the app again if the install closed it (updates do)\n  icon                        render assets/icon.png (and icon.ico)\n  screenshot                  render the README screenshot from mock data\n  tidy                        clear this project's own old builds out of target/\n  tidy-reminder               what Claude Code's hook runs: says when target/ is big\n  bump-version                count the version up and stage it\n  words                       rewrite the word and phrase lists and stage them\n  pre-commit                  bump-version, then words (the pre-commit hook runs this)\n  hooks                       turn on the pre-commit hook for this clone";
+const USAGE: &str = "usage: cargo xtask <command>\n\n  install [--dest <folder>]   build the app and install it\n          [--all-users]       on Linux, for everyone, under /usr/local (as root)\n          [--reopen]          open the app again if the install closed it (updates do)\n  icon                        render assets/icon.png (and icon.ico)\n  screenshot                  render the README screenshot from mock data\n  tidy                        clear this project's replaced builds out of target/\n          [--all]             clear all of the app's builds, also those in use\n  tidy-reminder               what Claude Code's hook runs: says when target/ is big\n  bump-version                count the version up and stage it\n  words                       rewrite the word and phrase lists and stage them\n  pre-commit                  bump-version, then words (the pre-commit hook runs this)\n  hooks                       turn on the pre-commit hook for this clone";
 
 #[derive(Debug, PartialEq)]
 enum Task {
@@ -31,7 +31,10 @@ enum Task {
     },
     Icon,
     Screenshot,
-    Tidy,
+    Tidy {
+        /// Clears the builds in use too.
+        all: bool,
+    },
     TidyReminder,
     BumpVersion,
     Words,
@@ -43,7 +46,8 @@ fn parse_args(args: &[String]) -> Result<Task> {
     match args.first().map(String::as_str) {
         Some("icon") if args.len() == 1 => Ok(Task::Icon),
         Some("screenshot") if args.len() == 1 => Ok(Task::Screenshot),
-        Some("tidy") if args.len() == 1 => Ok(Task::Tidy),
+        Some("tidy") if args.len() == 1 => Ok(Task::Tidy { all: false }),
+        Some("tidy") if args[1..] == ["--all"] => Ok(Task::Tidy { all: true }),
         Some("tidy-reminder") if args.len() == 1 => Ok(Task::TidyReminder),
         Some("bump-version") if args.len() == 1 => Ok(Task::BumpVersion),
         Some("words") if args.len() == 1 => Ok(Task::Words),
@@ -78,7 +82,7 @@ fn main() -> Result<()> {
     match parse_args(&args)? {
         Task::Icon => icon::render_files(&repo_root()),
         Task::Screenshot => screenshot::render(&repo_root()),
-        Task::Tidy => tidy::run(&repo_root()),
+        Task::Tidy { all } => tidy::run(&repo_root(), all),
         Task::TidyReminder => {
             tidy::reminder::run(&repo_root().join("target"));
             Ok(())
@@ -264,7 +268,9 @@ mod tests {
             parse_args(&args(&["bump-version"])).unwrap(),
             Task::BumpVersion
         );
-        assert_eq!(parse_args(&args(&["tidy"])).unwrap(), Task::Tidy);
+        for (given, all) in [(&["tidy"][..], false), (&["tidy", "--all"], true)] {
+            assert_eq!(parse_args(&args(given)).unwrap(), Task::Tidy { all });
+        }
         assert_eq!(parse_args(&args(&["hooks"])).unwrap(), Task::Hooks);
         assert_eq!(parse_args(&args(&["words"])).unwrap(), Task::Words);
         assert_eq!(parse_args(&args(&["pre-commit"])).unwrap(), Task::PreCommit);
@@ -322,5 +328,7 @@ mod tests {
         assert!(parse_args(&args(&["install", "--bogus"])).is_err());
         assert!(parse_args(&args(&["nope"])).is_err());
         assert!(parse_args(&args(&["screenshot", "x"])).is_err());
+        assert!(parse_args(&args(&["tidy", "--al"])).is_err());
+        assert!(parse_args(&args(&["tidy", "--all", "x"])).is_err());
     }
 }
