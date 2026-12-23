@@ -49,7 +49,8 @@ pub fn off(r: Response, why: impl Into<WidgetText>) -> Response {
 
 /// Why a control is off, in small words where it can be read.
 pub fn reason(ui: &mut Ui, why: &str) -> Response {
-    super::widgets::small_muted(ui, why)
+    let muted = Palette::of(ui.ctx()).muted();
+    super::rows::words(ui, RichText::new(why).small().color(muted))
 }
 
 /// A badge such as "Primary" whose meaning `about` is said nowhere else: a
@@ -58,7 +59,10 @@ pub fn reason(ui: &mut Ui, why: &str) -> Response {
 pub fn badge(ui: &mut Ui, text: &str, about: impl Into<String>) -> Response {
     let about = about.into();
     let badge = Palette::of(ui.ctx()).badge;
-    let button = Button::new(RichText::new(text).small().color(badge.text))
+    let words = RichText::new(text).small().color(badge.text);
+    let wide = super::widgets::text_width(ui, words.clone()) + 2.0 * f32::from(BADGE_PAD);
+    super::rows::room_for(ui, wide.min(ui.max_rect().width()));
+    let button = Button::new(words)
         .fill(badge.fill)
         .corner_radius(theme::form(ui.ctx()).radius);
     let r = ui

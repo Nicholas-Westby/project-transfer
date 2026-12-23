@@ -6,7 +6,7 @@
 
 use crate::ui_support::a11y::{dialogs, focused, focused_name, name, nodes};
 use crate::ui_support::batch::{id, push_batch};
-use crate::ui_support::compact::{compact, every_kind};
+use crate::ui_support::compact::{compact, crowded, every_kind};
 use crate::ui_support::{
     FakeBackend, NoPicker, build, sample_preview, with_older_pairing, with_pair_again_prompt,
 };
@@ -130,6 +130,11 @@ const SCREENS: &[Screen] = &[
     Screen {
         name: "commands of every kind",
         set: every_kind,
+        open: &[],
+    },
+    Screen {
+        name: "crowded commands",
+        set: crowded,
         open: &[],
     },
     Screen {

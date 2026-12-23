@@ -23,6 +23,7 @@ mod choice_arrows;
 mod colour_cues;
 mod command_descriptions;
 mod command_output;
+mod command_rows;
 mod command_search;
 mod commands;
 mod compact;

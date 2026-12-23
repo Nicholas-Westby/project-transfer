@@ -722,6 +722,9 @@
 39e-compact-text-150
 39f-compact-remote-list
 39g-compact-remote-list-narrow
+39h-rows-text-125
+39i-rows-text-150
+39j-remote-rows-text-150
 3bf
 3c
 3c2
@@ -2199,6 +2202,7 @@ crowding
 crowds
 crs
 crypto
+crème
 cs
 csproj
 cst
@@ -6771,6 +6775,7 @@ test-integration-test-old
 test-integration-test-peer-names
 test-path
 test-rust
+test-threads
 test-util
 testdata
 tested
@@ -7327,6 +7332,7 @@ veof
 ver
 verb
 verbose
+verbs
 verification
 verified
 verifier

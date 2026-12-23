@@ -5,7 +5,7 @@ use super::said;
 use super::theme::Palette;
 use super::transfer_grant::file_box;
 use super::widgets;
-use super::{App, Confirm, Sheet, between, dialogs, links, rows};
+use super::{App, Confirm, Sheet, between, dialogs, rows};
 use crate::core::FileGrant;
 use crate::core::GrantKind;
 use crate::core::{Action, UiState, name_list};
@@ -116,42 +116,39 @@ impl App {
     pub(super) fn builtin_row(&mut self, ui: &mut Ui, s: &UiState, p: &Project, c: &Command) {
         let pal = Palette::of(ui.ctx());
         let ends = between::here(s, c);
-        let (_, (edit, delete)) = rows::Ends::new(ui, ("command", c.id))
-            .truncate()
-            .spacing(links::gap(ui))
-            .command(
-                ui,
-                |ui| {
-                    ui.label(RichText::new(&c.label).strong());
-                    super::tips::row_badge(ui, "Built in", &c.label, what_it_does(c));
-                    let ticked = between::ticked(s, c);
-                    if gated(c) && !ticked.is_empty() {
-                        let about = format!("Approve each request by {}.", name_list(&ticked));
-                        super::tips::row_badge(ui, "Gated", &c.label, about);
-                    }
-                    if ends.is_none() {
-                        let update = "Update Project Transfer on this computer to use it.";
-                        ui.label(RichText::new(update).color(pal.muted()));
-                    }
-                },
-                |ui| {
-                    ui.spacing_mut().item_spacing.x = links::gap(ui);
-                    let of = |verb: &str| format!("{verb} {}", c.label);
-                    self.history_button(
-                        ui,
-                        s,
-                        p.id,
-                        crate::model::groups::Row::Here(c.id),
-                        &c.label,
-                        false,
-                    );
-                    let edit = ends.is_some()
-                        && said::named(widgets::quiet(ui, "Edit", None), &of("Edit")).clicked();
-                    let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
-                    let delete = said::named(delete, &of("Delete")).clicked();
-                    (edit, delete)
-                },
-            );
+        let (_, (edit, delete)) = rows::command(
+            ui,
+            ("command", c.id),
+            |ui, _| {
+                ui.label(RichText::new(&c.label).strong());
+                super::tips::row_badge(ui, "Built in", &c.label, what_it_does(c));
+                let ticked = between::ticked(s, c);
+                if gated(c) && !ticked.is_empty() {
+                    let about = format!("Approve each request by {}.", name_list(&ticked));
+                    super::tips::row_badge(ui, "Gated", &c.label, about);
+                }
+                if ends.is_none() {
+                    let update = "Update Project Transfer on this computer to use it.";
+                    rows::words(ui, RichText::new(update).color(pal.muted()));
+                }
+            },
+            |ui| {
+                let of = |verb: &str| format!("{verb} {}", c.label);
+                self.history_button(
+                    ui,
+                    s,
+                    p.id,
+                    crate::model::groups::Row::Here(c.id),
+                    &c.label,
+                    false,
+                );
+                let edit = ends.is_some()
+                    && said::named(widgets::quiet(ui, "Edit", None), &of("Edit")).clicked();
+                let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
+                let delete = said::named(delete, &of("Delete")).clicked();
+                (edit, delete)
+            },
+        );
         if let Some(ends) = &ends {
             between::line(ui, ends);
         }

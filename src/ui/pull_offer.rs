@@ -9,7 +9,7 @@ use super::theme::Palette;
 use super::tips::Tips as _;
 use super::transfer_bar::peer_stops;
 use super::widgets;
-use super::{App, Sheet, between, links, rows};
+use super::{App, Sheet, between, rows};
 use crate::core::{PeerView, TransferState, UiState, name_list};
 use crate::model::{Direction, ProjectId, TransferKind};
 use crate::protocol::RemoteCommand;
@@ -131,48 +131,57 @@ impl App {
             }
             _ => None,
         };
-        let (start, _) = rows::Ends::new(ui, ("remote command", peer.peer.id, c.project, c.id))
-            .truncate()
-            .spacing(links::gap(ui))
-            .command(
-                ui,
-                |ui| {
-                    let button = Button::new(format!("▶ {}", c.label));
-                    let r = ui.add_enabled(why_not.is_none(), button);
-                    // A list of a computer's commands has one of each project's.
-                    let run = match in_list {
-                        true => format!("Run {} in {}", c.label, c.project_name),
-                        false => format!("Run {}", c.label),
-                    };
-                    let r = said::named(r, &run);
-                    let r = match &why_not {
-                        Some(why) => r.off(why),
-                        None => r,
-                    };
-                    if let (None, Some(ends)) = (&why_not, &ends) {
-                        said::described(&r, ends);
-                    }
-                    super::tips::row_badge(
-                        ui,
-                        "Built in",
-                        &row_of(peer, c, in_list),
-                        match pulls(c) {
-                            true => format!(
-                                "{name} lets this computer copy this project's files from it, \
+        let (start, _) = rows::command(
+            ui,
+            ("remote command", peer.peer.id, c.project, c.id),
+            |ui, _| {
+                let button = Button::new(format!("▶ {}", c.label));
+                let r = ui.add_enabled(why_not.is_none(), button);
+                // A list of a computer's commands has one of each project's.
+                let run = match in_list {
+                    true => format!("Run {} in {}", c.label, c.project_name),
+                    false => format!("Run {}", c.label),
+                };
+                let r = said::named(r, &run);
+                let r = match &why_not {
+                    Some(why) => r.off(why),
+                    None => r,
+                };
+                if let (None, Some(ends)) = (&why_not, &ends) {
+                    said::described(&r, ends);
+                }
+                super::tips::row_badge(
+                    ui,
+                    "Built in",
+                    &row_of(peer, c, in_list),
+                    match pulls(c) {
+                        true => format!(
+                            "{name} lets this computer copy this project's files from it, \
                              whatever else is allowed there. It runs nothing on {name}."
-                            ),
-                            false if push => format!("Preview a push to this project on {name}. It can replace or delete files there."),
-                            false => NEWER.to_string(),
-                        },
-                    );
-                    if ends.is_none() {
-                        let update = "Update Project Transfer on this computer to use it.";
-                        ui.label(RichText::new(update).color(pal.muted()));
-                    }
-                    r.clicked()
-                },
-                |ui| self.history_button(ui, s, c.project, crate::model::groups::Row::There(peer.peer.id,c.id), &format!("{} on {name}", c.label), in_list),
-            );
+                        ),
+                        false if push => format!(
+                            "Preview a push to this project on {name}. It can replace or delete files there."
+                        ),
+                        false => NEWER.to_string(),
+                    },
+                );
+                if ends.is_none() {
+                    let update = "Update Project Transfer on this computer to use it.";
+                    rows::words(ui, RichText::new(update).color(pal.muted()));
+                }
+                r.clicked()
+            },
+            |ui| {
+                self.history_button(
+                    ui,
+                    s,
+                    c.project,
+                    crate::model::groups::Row::There(peer.peer.id, c.id),
+                    &format!("{} on {name}", c.label),
+                    in_list,
+                )
+            },
+        );
         if let Some(ends) = &ends {
             between::line(ui, ends);
         }

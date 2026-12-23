@@ -1,8 +1,9 @@
 //! The compact view of the commands: the project's own list and the sheet
-//! that lists a computer's, folded and with a command open.
+//! that lists a computer's, folded and with a command open. And the rows of
+//! both lists in the whole view, where they have little room.
 
 use super::{FakeBackend, shot, shot_at};
-use crate::ui_support::compact::{PULL, compact};
+use crate::ui_support::compact::{PULL, compact, crowded};
 use crate::ui_support::remote;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -13,6 +14,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 type Window = Harness<'static, App>;
+
+/// How a narrow window opens the list of a computer's commands.
+const FROM_MENU: [&str; 2] = [
+    "Desktop Swift Heron, choose a computer",
+    "Remote commands on Desktop Swift Heron…",
+];
 
 /// Tall enough to show a project's commands.
 const TALL: [f32; 2] = [1100.0, 1040.0];
@@ -69,9 +76,26 @@ pub fn all(dir: &Path) {
         "39g-compact-remote-list-narrow",
         with(sheet),
         [450.0, 600.0],
-        |h| {
-            let menu = "Desktop Swift Heron, choose a computer";
-            choose(h, &[menu, "Remote commands on Desktop Swift Heron…"]);
-        },
+        |h| choose(h, &FROM_MENU),
     );
+    // As wide as the smallest window.
+    for (name, size, height) in [
+        ("39h-rows-text-125", 125, 1700.0),
+        ("39i-rows-text-150", 150, 2500.0),
+    ] {
+        let f = FakeBackend::seeded();
+        f.update(|s| {
+            crowded(s);
+            s.me.text_size = TextSize(size);
+        });
+        shot_at(dir, name, f, [900.0, height], |_| {});
+    }
+    let f = FakeBackend::seeded();
+    f.update(|s| {
+        crowded(s);
+        s.me.text_size = TextSize(150);
+    });
+    shot_at(dir, "39j-remote-rows-text-150", f, [900.0, 900.0], |h| {
+        choose(h, &FROM_MENU);
+    });
 }

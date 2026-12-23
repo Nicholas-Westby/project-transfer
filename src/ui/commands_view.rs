@@ -124,76 +124,72 @@ impl App {
         let running = run.is_some_and(|r| r.status == RunStatus::Running);
         let linked = c.linked_to.is_some();
         // The command line gives way to the buttons on the right.
-        let (start, (stop, unlink, edit, delete)) = rows::Ends::new(ui, ("command", c.id))
-            .truncate()
-            .spacing(links::gap(ui))
-            .command(
-                ui,
-                |ui| {
-                    let button = egui::Button::new(format!("▶ {}", c.label));
-                    let r = super::held::button(ui, !running, button);
-                    let r = said::named(r, &format!("Run {}", c.label));
-                    if linked {
-                        super::tips::row_badge(
-                            ui,
-                            "Shared",
-                            &c.label,
-                            "Linked to a shared command: editing it changes every project that \
-                             uses it.",
-                        );
-                    }
-                    if c.chain.is_some() {
-                        super::tips::row_badge(
-                            ui,
-                            "Chain",
-                            &c.label,
-                            "Runs commands of this project, one after another.",
-                        );
-                    }
-                    remote_box::kept_badge(ui, s, p, c);
-                    let note = (c.created_on != Os::current()).then(|| {
-                        let text = format!("Made on {}", os_name(c.created_on));
-                        RichText::new(text).small().color(pal.muted())
-                    });
-                    let room = note.as_ref().map_or(0.0, |n| {
-                        widgets::text_width(ui, n.clone()) + ui.spacing().item_spacing.x
-                    });
-                    ui.scope(|ui| {
-                        ui.set_max_width((ui.available_width() - room).max(0.0));
-                        if let Some(chain) = &c.chain {
-                            let summary = super::chain_editor::summary(chain);
-                            ui.label(RichText::new(summary).color(pal.muted()));
-                        } else {
-                            ui.label(mono(&c.line).color(pal.muted()));
-                        }
-                    });
-                    if let Some(n) = note {
-                        ui.label(n);
-                    }
-                    r.clicked()
-                },
-                |ui| {
-                    ui.spacing_mut().item_spacing.x = links::gap(ui);
-                    let of = |verb: &str| format!("{verb} {}", c.label);
-                    let stop = running
-                        && said::named(widgets::quiet(ui, "Stop", Some(pal.removed)), &of("Stop"))
-                            .clicked();
-                    self.history_button(
+        let (start, (stop, unlink, edit, delete)) = rows::command(
+            ui,
+            ("command", c.id),
+            |ui, after| {
+                let button = egui::Button::new(format!("▶ {}", c.label));
+                let r = super::held::button(ui, !running, button);
+                let r = said::named(r, &format!("Run {}", c.label));
+                if linked {
+                    super::tips::row_badge(
                         ui,
-                        s,
-                        p.id,
-                        crate::model::groups::Row::Here(c.id),
+                        "Shared",
                         &c.label,
-                        false,
+                        "Linked to a shared command: editing it changes every project that \
+                             uses it.",
                     );
-                    let unlink = linked
-                        && said::named(widgets::quiet(ui, "Unlink", None), &of("Unlink")).clicked();
-                    let edit = said::named(widgets::quiet(ui, "Edit", None), &of("Edit")).clicked();
-                    let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
-                    let delete = said::named(delete, &of("Delete")).clicked();
-                    (stop, unlink, edit, delete)
-                },
-            );
+                }
+                if c.chain.is_some() {
+                    super::tips::row_badge(
+                        ui,
+                        "Chain",
+                        &c.label,
+                        "Runs commands of this project, one after another.",
+                    );
+                }
+                remote_box::kept_badge(ui, s, p, c);
+                let note = (c.created_on != Os::current()).then(|| {
+                    let text = format!("Made on {}", os_name(c.created_on));
+                    RichText::new(text).small().color(pal.muted())
+                });
+                let behind = note.as_ref().map_or(0.0, |n| {
+                    widgets::text_width(ui, n.clone()) + ui.spacing().item_spacing.x
+                });
+                let after = behind + after;
+                if let Some(chain) = &c.chain {
+                    let summary = super::chain_editor::summary(chain);
+                    let look = |t: &str| RichText::new(t).color(pal.muted());
+                    rows::script(ui, &summary, look, after);
+                } else {
+                    rows::script(ui, &c.line, |t| mono(t).color(pal.muted()), after);
+                }
+                if let Some(n) = note {
+                    rows::words(ui, n);
+                }
+                r.clicked()
+            },
+            |ui| {
+                let of = |verb: &str| format!("{verb} {}", c.label);
+                let stop = running
+                    && said::named(widgets::quiet(ui, "Stop", Some(pal.removed)), &of("Stop"))
+                        .clicked();
+                self.history_button(
+                    ui,
+                    s,
+                    p.id,
+                    crate::model::groups::Row::Here(c.id),
+                    &c.label,
+                    false,
+                );
+                let unlink = linked
+                    && said::named(widgets::quiet(ui, "Unlink", None), &of("Unlink")).clicked();
+                let edit = said::named(widgets::quiet(ui, "Edit", None), &of("Edit")).clicked();
+                let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
+                let delete = said::named(delete, &of("Delete")).clicked();
+                (stop, unlink, edit, delete)
+            },
+        );
         if !c.description.is_empty() {
             let text = RichText::new(&c.description).small().color(pal.muted());
             ui.add(Label::new(text).wrap());

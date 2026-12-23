@@ -1,10 +1,10 @@
 //! One local file picker and confirmation for Settings and command rows.
 use super::theme::Palette;
-use super::{App, Confirm, Sheet, command_fields, dialogs, links, rows, said, tick_mark, widgets};
+use super::{App, Confirm, Sheet, command_fields, dialogs, rows, said, tick_mark, widgets};
 use crate::backup::Operation;
 use crate::core::Action;
 use crate::model::{Command, CommandId, Project, ProjectId};
-use egui::{TextEdit, Ui};
+use egui::{RichText, TextEdit, Ui};
 use std::path::PathBuf;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -90,44 +90,41 @@ impl App {
         op: Operation,
     ) {
         let pal = Palette::of(ui.ctx());
-        let (run, (edit, delete)) = rows::Ends::new(ui, ("command", c.id))
-            .truncate()
-            .spacing(links::gap(ui))
-            .command(
-                ui,
-                |ui| {
-                    let run = said::named(
-                        ui.button(format!("▶ {}", op.label())),
-                        &format!("Run {}", op.label()),
-                    )
-                    .clicked();
-                    super::tips::row_badge(ui, "Built in", op.label(), op.description());
-                    widgets::muted(ui, "All projects");
-                    run
-                },
-                |ui| {
-                    ui.spacing_mut().item_spacing.x = links::gap(ui);
-                    self.history_button(
-                        ui,
-                        s,
-                        p.id,
-                        crate::model::groups::Row::Here(c.id),
-                        op.label(),
-                        false,
-                    );
-                    let edit = said::named(
-                        widgets::quiet(ui, "Edit", None),
-                        &format!("Edit {}", op.label()),
-                    )
-                    .clicked();
-                    let delete = said::named(
-                        widgets::quiet(ui, "Delete", Some(pal.removed)),
-                        &format!("Delete {}", op.label()),
-                    )
-                    .clicked();
-                    (edit, delete)
-                },
-            );
+        let (run, (edit, delete)) = rows::command(
+            ui,
+            ("command", c.id),
+            |ui, _| {
+                let run = said::named(
+                    ui.button(format!("▶ {}", op.label())),
+                    &format!("Run {}", op.label()),
+                )
+                .clicked();
+                super::tips::row_badge(ui, "Built in", op.label(), op.description());
+                rows::words(ui, RichText::new("All projects").color(pal.muted()));
+                run
+            },
+            |ui| {
+                self.history_button(
+                    ui,
+                    s,
+                    p.id,
+                    crate::model::groups::Row::Here(c.id),
+                    op.label(),
+                    false,
+                );
+                let edit = said::named(
+                    widgets::quiet(ui, "Edit", None),
+                    &format!("Edit {}", op.label()),
+                )
+                .clicked();
+                let delete = said::named(
+                    widgets::quiet(ui, "Delete", Some(pal.removed)),
+                    &format!("Delete {}", op.label()),
+                )
+                .clicked();
+                (edit, delete)
+            },
+        );
         widgets::small_muted(
             ui,
             if c.description.is_empty() {

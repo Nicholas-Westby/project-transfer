@@ -78,96 +78,91 @@ impl App {
         // Only one the app has built in looks at both computers.
         let ends = between::there(peer, c);
         // The command line gives way to the button on the right.
-        let (start, stop) = rows::Ends::new(ui, ("remote command", peer.peer.id, c.project, c.id))
-            .truncate()
-            .spacing(links::gap(ui))
-            .command(
-                ui,
-                |ui| {
-                    let button = Button::new(format!("▶ {}", c.label));
-                    let r = super::held::button(ui, peer.online && !running, button);
-                    // A list of a computer's commands has one of each project's.
-                    let row = match in_list {
-                        true => format!("{} in {}", c.label, c.project_name),
-                        false => c.label.clone(),
-                    };
-                    let r =
-                        said::named(r, &format!("Run {row}")).off(match (peer.online, waiting) {
-                            (false, _) => format!("{name} is offline."),
-                            (true, true) => format!("It is waiting to start on {name}."),
-                            (true, false) => format!("It is running on {name}."),
-                        });
-                    if let (true, false, Some(ends)) = (peer.online, running, &ends) {
-                        said::described(&r, ends);
-                    }
-                    // An off button takes no focus: its reason in words.
-                    if !peer.online {
-                        super::tips::reason(ui, &format!("{name} is offline."));
-                    }
-                    // The list is of one computer's commands, and says so.
-                    if !in_list && ends.is_none() {
-                        super::tips::row_badge(
-                            ui,
-                            &format!("Runs on {name}"),
-                            &row,
-                            format!(
-                                "{name} keeps this command and runs it there. It can only be \
-                             changed on {name}."
-                            ),
-                        );
-                    }
-                    if c.gated {
-                        super::tips::row_badge(
-                            ui,
-                            "Gated",
-                            &row_of(peer, c, in_list),
-                            "Someone on that computer must approve each run.",
-                        );
-                    }
-                    // In full on hover: there is no editor to read it in.
-                    match &c.chain {
-                        Some(outline) => {
-                            super::tips::row_badge(ui, "Chain", &row_of(peer, c, in_list), CHAIN);
-                            let text = RichText::new(summary(&outline.chain)).color(pal.muted());
-                            ui.label(text).tip(outlined(&outline.chain));
-                        }
-                        None if c.builtin.is_some() => {
-                            super::tips::row_badge(
-                                ui,
-                                "Built in",
-                                &row_of(peer, c, in_list),
-                                if c.builtin.as_deref()
-                                    == Some(crate::remote_commands::COMPARE_PROJECT)
-                                {
-                                    crate::remote_commands::COMPARE_DESCRIPTION
-                                } else {
-                                    crate::remote_commands::STATUS_DESCRIPTION
-                                },
-                            );
-                        }
-                        None => {
-                            ui.label(mono(&c.line).color(pal.muted()))
-                                .tip(mono(&c.line));
-                        }
-                    }
-                    r.clicked()
-                },
-                |ui| {
-                    ui.spacing_mut().item_spacing.x = links::gap(ui);
-                    self.history_button(
+        let (start, stop) = rows::command(
+            ui,
+            ("remote command", peer.peer.id, c.project, c.id),
+            |ui, after| {
+                let button = Button::new(format!("▶ {}", c.label));
+                let r = super::held::button(ui, peer.online && !running, button);
+                // A list of a computer's commands has one of each project's.
+                let row = match in_list {
+                    true => format!("{} in {}", c.label, c.project_name),
+                    false => c.label.clone(),
+                };
+                let r = said::named(r, &format!("Run {row}")).off(match (peer.online, waiting) {
+                    (false, _) => format!("{name} is offline."),
+                    (true, true) => format!("It is waiting to start on {name}."),
+                    (true, false) => format!("It is running on {name}."),
+                });
+                if let (true, false, Some(ends)) = (peer.online, running, &ends) {
+                    said::described(&r, ends);
+                }
+                // An off button takes no focus: its reason in words.
+                if !peer.online {
+                    super::tips::reason(ui, &format!("{name} is offline."));
+                }
+                // The list is of one computer's commands, and says so.
+                if !in_list && ends.is_none() {
+                    super::tips::row_badge(
                         ui,
-                        s,
-                        c.project,
-                        crate::model::groups::Row::There(key.0, key.1),
-                        &format!("{} on {name}", c.label),
-                        in_list,
+                        &format!("Runs on {name}"),
+                        &row,
+                        format!(
+                            "{name} keeps this command and runs it there. It can only be \
+                             changed on {name}."
+                        ),
                     );
-                    let stop = format!("Stop {}", c.label);
-                    running
-                        && said::named(widgets::quiet(ui, "Stop", Some(pal.removed)), &stop)
-                            .clicked()
-                },
-            );
+                }
+                if c.gated {
+                    super::tips::row_badge(
+                        ui,
+                        "Gated",
+                        &row_of(peer, c, in_list),
+                        "Someone on that computer must approve each run.",
+                    );
+                }
+                // In full on hover: there is no editor to read it in.
+                match &c.chain {
+                    Some(outline) => {
+                        super::tips::row_badge(ui, "Chain", &row_of(peer, c, in_list), CHAIN);
+                        let look = |t: &str| RichText::new(t).color(pal.muted());
+                        rows::script(ui, &summary(&outline.chain), look, after)
+                            .tip(outlined(&outline.chain));
+                    }
+                    None if c.builtin.is_some() => {
+                        super::tips::row_badge(
+                            ui,
+                            "Built in",
+                            &row_of(peer, c, in_list),
+                            if c.builtin.as_deref() == Some(crate::remote_commands::COMPARE_PROJECT)
+                            {
+                                crate::remote_commands::COMPARE_DESCRIPTION
+                            } else {
+                                crate::remote_commands::STATUS_DESCRIPTION
+                            },
+                        );
+                    }
+                    None => {
+                        rows::script(ui, &c.line, |t| mono(t).color(pal.muted()), after)
+                            .tip(mono(&c.line));
+                    }
+                }
+                r.clicked()
+            },
+            |ui| {
+                self.history_button(
+                    ui,
+                    s,
+                    c.project,
+                    crate::model::groups::Row::There(key.0, key.1),
+                    &format!("{} on {name}", c.label),
+                    in_list,
+                );
+                let stop = format!("Stop {}", c.label);
+                running
+                    && said::named(widgets::quiet(ui, "Stop", Some(pal.removed)), &stop).clicked()
+            },
+        );
         if let Some(ends) = &ends {
             between::line(ui, ends);
         }

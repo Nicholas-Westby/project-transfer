@@ -11,6 +11,9 @@ use egui::{Align, Context, Id, InnerResponse, Layout, NumExt as _, Rect, TextWra
 use std::fmt::Debug;
 use std::hash::Hash;
 
+mod command;
+pub use command::{command, script, words};
+
 fn row() -> Layout {
     Layout::left_to_right(Align::Center)
 }
@@ -114,6 +117,23 @@ pub fn at_right<R>(
     ui.allocate_ui_with_layout(size, row(), |ui| at_end(ui, salt, 0.0, add))
 }
 
+/// Goes on to the next line of a row that wraps, unless this one still has
+/// room for `wide`. egui does that by itself for a widget, but a part of a
+/// row gets what is left of the line, however little.
+pub fn room_for(ui: &mut Ui, wide: f32) {
+    let begun = ui.cursor().left() > ui.max_rect().left() + 0.5;
+    if begun && ui.layout().main_wrap() && ui.available_size_before_wrap().x < wide {
+        ui.end_row();
+        // As tall as the first line, and part of the row before anything is
+        // on it: egui puts a part of a line without a height half a gap too
+        // high.
+        let tall = ui.spacing().interact_size.y;
+        ui.set_row_height(tall);
+        let line = Rect::from_min_size(ui.cursor().min, egui::vec2(0.0, tall));
+        ui.expand_to_include_rect(line);
+    }
+}
+
 /// A row with something at each end. What is on the left gives way to
 /// what is on the right, as with egui's `Sides`, but is made first.
 pub struct Ends {
@@ -163,21 +183,6 @@ impl Ends {
     pub fn least(mut self, width: f32) -> Ends {
         self.least = Some(width);
         self
-    }
-
-    /// A command's Stop and History must leave its run button visible.
-    /// At high zoom the actions themselves can need more than one line.
-    pub fn command<L, R>(
-        self,
-        ui: &mut Ui,
-        left: impl FnOnce(&mut Ui) -> L,
-        actions: impl FnOnce(&mut Ui) -> R,
-    ) -> (L, R) {
-        if ui.available_width() < 275. {
-            let (left, ()) = self.show(ui, left, |_| {});
-            return (left, ui.horizontal_wrapped(actions).inner);
-        }
-        self.least(156.).show(ui, left, actions)
     }
 
     pub fn show<L, R>(

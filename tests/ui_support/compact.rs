@@ -9,6 +9,7 @@ use project_transfer::core::UiState;
 use project_transfer::model::CommandView;
 use project_transfer::model::groups::{Group, Row};
 use project_transfer::remote_commands::configuration;
+use uuid::Uuid;
 
 /// The one Pull files, which says whose files go where although it is folded.
 pub const PULL: &str =
@@ -54,4 +55,22 @@ pub fn every_kind(s: &mut UiState) {
 pub fn compact(s: &mut UiState) {
     every_kind(s);
     s.me.command_view = CommandView::Compact;
+}
+
+/// `every_kind`, with rows that hold much for a narrow list: a long name,
+/// badges that name a computer, and all there is to do with a command that
+/// runs and ran before.
+pub fn crowded(s: &mut UiState) {
+    every_kind(s);
+    remote::kept_for(s, &[DESKTOP]);
+    remote::kept_too(s, &[DESKTOP]);
+    remote::history(s);
+    let commands = &mut s.projects[0].commands;
+    let kept = commands.iter().find(|c| c.id == HOOKS);
+    let mut names = kept.expect("the seed has it").clone();
+    names.id = Uuid::from_u128(71);
+    names.label = "Café crème and names".into();
+    names.line = "printf '%s\\n' \"Café crème\" >> names.txt".into();
+    names.remote = None;
+    commands.push(names);
 }

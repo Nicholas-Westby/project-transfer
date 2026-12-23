@@ -3,7 +3,11 @@ use egui::{Event, Key, RawInput, Response, pos2, vec2};
 
 /// Runs `add` for `frames` frames in a window 400 points wide. Returns
 /// what the last frame made and how many passes that frame took.
-fn frames<T>(ctx: &Context, frames: usize, mut add: impl FnMut(&mut Ui) -> T) -> (T, usize) {
+pub(super) fn frames<T>(
+    ctx: &Context,
+    frames: usize,
+    mut add: impl FnMut(&mut Ui) -> T,
+) -> (T, usize) {
     let mut last = None;
     for _ in 0..frames {
         last = Some(frame(ctx, RawInput::default(), &mut add));
