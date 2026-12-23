@@ -46,9 +46,13 @@ pub fn gap(ui: &Ui) -> f32 {
 }
 
 /// Widens the usual space between a link and the text beside it to `gap`.
+/// Where a line that wraps has no room for that, the link goes on to the
+/// next one, and a gap past the edge would widen all that comes after.
 pub fn room(ui: &mut Ui) {
-    let more = gap(ui) - ui.spacing().item_spacing.x;
-    ui.add_space(more.max(0.0));
+    let more = (gap(ui) - ui.spacing().item_spacing.x).max(0.0);
+    if !ui.layout().main_wrap() || ui.available_size_before_wrap().x >= more {
+        ui.add_space(more);
+    }
 }
 
 fn backdropped(
