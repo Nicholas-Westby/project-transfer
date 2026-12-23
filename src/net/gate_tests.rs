@@ -215,6 +215,11 @@ fn every_request_has_the_expected_need() {
     }
 }
 
+/// What this computer says of it: nobody here turned it away themselves.
+fn ours(refusal: &Refusal) -> &str {
+    refusal.ours.as_deref().expect("words for this computer")
+}
+
 #[test]
 fn unpaired_may_only_hello_and_pair() {
     for (req, n) in all_requests() {
@@ -224,7 +229,7 @@ fn unpaired_may_only_hello_and_pair() {
         } else {
             let r = r.unwrap_err();
             assert_eq!(r.theirs, UNPAIRED, "{req:?}");
-            assert_eq!(r.ours, "it isn't paired with this computer.", "{req:?}");
+            assert_eq!(ours(&r), "it isn't paired with this computer.", "{req:?}");
         }
     }
 }
@@ -264,12 +269,12 @@ fn refusals_name_the_missing_permission() {
     };
     let r = check(&get, Some(&peer(true, false)), "Desk").unwrap_err();
     assert!(
-        r.theirs.contains("pull") && r.ours.contains("pull"),
+        r.theirs.contains("pull") && ours(&r).contains("pull"),
         "{r:?}"
     );
     let r = check(&Request::EndPush, Some(&peer(false, true)), "Desk").unwrap_err();
     assert!(
-        r.theirs.contains("push") && r.ours.contains("push"),
+        r.theirs.contains("push") && ours(&r).contains("push"),
         "{r:?}"
     );
 }
@@ -286,14 +291,14 @@ fn each_side_reads_a_refusal_from_where_it_sits() {
         r.theirs
     );
     assert_eq!(
-        r.ours,
+        ours(&r),
         "it asked about a project, but you haven't allowed it to push to or pull from this \
          computer. Allow it under Manage paired computers if you meant to."
     );
     for (req, _) in all_requests() {
         for p in [peer(false, false), peer(true, false), peer(false, true)] {
             if let Err(r) = check(&req, Some(&p), "Desk") {
-                assert!(!r.ours.contains("Desk"), "{r:?}");
+                assert!(!ours(&r).contains("Desk"), "{r:?}");
             }
         }
     }

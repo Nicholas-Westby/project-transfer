@@ -194,9 +194,11 @@ fn a_run_that_brought_no_files_gets_an_empty_folder_or_is_turned_away() {
         .unwrap_err();
     assert_eq!(refused.theirs, NONE.replace("Notes", "Shots"));
     assert_eq!(
-        refused.ours,
-        "it asked to run `Publish` without the files Shots takes. The command may have changed \
-         since that computer read it, or its copy of Project Transfer may be older."
+        refused.ours.as_deref(),
+        Some(
+            "it asked to run `Publish` without the files Shots takes. The command may have \
+             changed since that computer read it, or its copy of Project Transfer may be older."
+        )
     );
 
     let mut files = None;

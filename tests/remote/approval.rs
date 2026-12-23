@@ -179,3 +179,20 @@ fn the_asking_computer_says_that_someone_there_has_to_approve_the_run() {
     assert!(said(&pair.sandbox, &format!("Running `Test` on {host}.")));
     assert!(!pair.finished(free).gated);
 }
+
+#[test]
+fn whoever_denies_a_run_is_not_warned_of_it() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired(dh.path(), ds.path());
+    let p = project(&pair.host, dh.path(), "garden");
+    let id = gated(&pair, p);
+    let asker = pair.host.state().peers[0].peer.name.clone();
+    pair.run(p, id, &[]);
+    let ask = pending(&pair, None);
+    pair.host.act(Action::AnswerRun(ask, false));
+    let why = RunStatus::Failed("The host declined this request.".into());
+    assert_eq!(pair.finished(id).status, why);
+    let denied = format!("Denied {asker}'s request to run `Build`.");
+    assert_eq!(last_said(&pair.host), (ActivityKind::Info, denied));
+    assert!(!said(&pair.host, "Turned away"));
+}

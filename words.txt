@@ -2371,6 +2371,7 @@ demo
 den
 denial
 denied
+denies
 denim
 denim's
 dense
@@ -3677,6 +3678,7 @@ hundreds
 hung
 hunt
 hunter2
+hurried
 hurries
 hurry
 hush

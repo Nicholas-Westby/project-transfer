@@ -1,4 +1,2 @@
-+16-approval-inputs
-+16-approval-inputs-light
-+16-approval-inputs-small
-+release-notes
++denies
++hurried

@@ -43,8 +43,10 @@ impl Core {
                 _ = reply.closed() => return,
                 s = core.start_for(&who, &run, files) => s,
             };
-            if let Err(refusal) = &started {
-                let ours = &refusal.ours;
+            if let Err(Refusal {
+                ours: Some(ours), ..
+            }) = &started
+            {
                 core.ui.warn(format!("Turned away {peer_name}: {ours}"));
             }
             // A run nobody takes is dropped here, which stops it.
@@ -133,7 +135,9 @@ impl Core {
         let running = commands::run(&command.line, &cwd, &command.environment(env.clone()), tx)
             .map_err(|e| Refusal {
                 theirs: format!("`{label}` could not start on {me}: {e:#}"),
-                ours: format!("it asked to run `{label}`, which could not start: {e:#}"),
+                ours: Some(format!(
+                    "it asked to run `{label}`, which could not start: {e:#}"
+                )),
             })?;
         let shown = CommandRun::started(Some(who.name.to_string()));
         let clock = shown.clock.clone();

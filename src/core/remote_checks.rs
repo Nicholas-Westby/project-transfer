@@ -29,9 +29,11 @@ impl Core {
                     "{me} doesn't run that command for this computer. On {me}, edit the \
                      command and tick this computer under Remote runs."
                 ),
-                ours: "it asked to run a command you don't run for it. Tick it under Remote \
+                ours: Some(
+                    "it asked to run a command you don't run for it. Tick it under Remote \
                        runs in that command's editor if you meant to."
-                    .into(),
+                        .into(),
+                ),
             });
         };
         let label = &c.label;
@@ -51,10 +53,10 @@ impl Core {
                     "`{label}` on {me} copies files and runs nothing. Update Project Transfer \
                      on this computer to use it."
                 ),
-                ours: format!(
+                ours: Some(format!(
                     "it asked to run `{label}`, which copies files and runs nothing. Its \
                      version of Project Transfer is older: update it there."
-                ),
+                )),
             });
         }
         let steps = match &c.chain {
@@ -70,7 +72,9 @@ impl Core {
                     "`{label}` changed on {me}, so it did not run. Look it over as it is now, \
                      then run it again."
                 ),
-                ours: format!("it asked to run `{label}` as it was before it changed."),
+                ours: Some(format!(
+                    "it asked to run `{label}` as it was before it changed."
+                )),
             });
         }
         let primary = p.folders.iter().find(|f| f.id == p.primary);
@@ -81,11 +85,11 @@ impl Core {
                      there.",
                     p.name
                 ),
-                ours: format!(
+                ours: Some(format!(
                     "it asked to run `{label}`, but `{}` has no primary folder on this \
                      computer. Choose one, then it can.",
                     p.name
-                ),
+                )),
             });
         };
         Ok(Allowed {

@@ -118,8 +118,10 @@ impl Core {
                 name: &ask.peer_name,
             };
             let room = core.room_for(&who, &ask.run, &ask.files).await;
-            if let Err(refusal) = &room {
-                let ours = &refusal.ours;
+            if let Err(Refusal {
+                ours: Some(ours), ..
+            }) = &room
+            {
                 core.ui
                     .warn(format!("Turned away {}: {ours}", ask.peer_name));
             }
@@ -227,10 +229,10 @@ fn none_came(label: &str, input: &FileInput, me: &str) -> Refusal {
              for may have just changed, so run it again and choose the files. If it doesn't ask \
              for files then, update Project Transfer on this computer."
         ),
-        ours: format!(
+        ours: Some(format!(
             "it asked to run `{label}` without the files {name} takes. The command may have \
              changed since that computer read it, or its copy of Project Transfer may be older."
-        ),
+        )),
     }
 }
 

@@ -291,10 +291,12 @@ pub(super) async fn refuse<S: AsyncWrite + Unpin>(
 ) -> anyhow::Result<()> {
     // The user's activity line records the refusal at warn level already.
     debug!("refused {peer_name}: {}", refusal.theirs);
-    let _ = shared.events.send(NetEvent::Refused {
-        peer_name: peer_name.to_string(),
-        reason: refusal.ours.clone(),
-    });
+    if let Some(ours) = &refusal.ours {
+        let _ = shared.events.send(NetEvent::Refused {
+            peer_name: peer_name.to_string(),
+            reason: ours.clone(),
+        });
+    }
     let reply = Response::Refused {
         reason: refusal.theirs.clone(),
     };

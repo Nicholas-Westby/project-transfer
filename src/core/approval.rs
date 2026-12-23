@@ -160,6 +160,8 @@ impl Core {
         }
     }
 
+    /// Waits for this computer's user to allow `request`. A no, or no
+    /// answer in time, is said here, whatever it was that asked.
     pub(super) async fn approve(&self, mut request: Arc<Approval>) -> Result<(), Refusal> {
         let me = self.shared.settings.read().await.clone();
         let limit = me.remote_timeout.duration();
@@ -187,11 +189,25 @@ impl Core {
         loop {
             tokio::select! {
                 biased;
-                _ = &mut expired => return Err(Refusal::same("The approval request expired. Ask again when someone is there.")),
-                choice = reply.changed() => return match choice {
-                    Ok(()) if *reply.borrow() => Ok(()),
-                    _ => Err(Refusal::same("The host declined this request.")),
-                },
+                _ = &mut expired => {
+                    self.ui.warn(format!(
+                        "Turned away {}: it asked to run `{}`, and nobody here answered in time.",
+                        request.computer, request.command.label
+                    ));
+                    return Err(Refusal::told(
+                        "The approval request expired. Ask again when someone is there.",
+                    ));
+                }
+                choice = reply.changed() => {
+                    if choice.is_ok() && *reply.borrow() {
+                        return Ok(());
+                    }
+                    self.ui.info(format!(
+                        "Denied {}'s request to run `{}`.",
+                        request.computer, request.command.label
+                    ));
+                    return Err(Refusal::told("The host declined this request."));
+                }
                 _ = check.tick() => {
                     let all = self.shared.projects.read().await;
                     let live = all.iter().find(|p| p.id == request.project).is_some_and(|p| {

@@ -15,8 +15,9 @@ pub const IDENTITY_CHANGED_THERE: &str = "its identity changed since you paired.
 pub struct Refusal {
     /// Sent back to the computer that asked.
     pub theirs: String,
-    /// Shown here, after "Turned away <name>: ".
-    pub ours: String,
+    /// Shown here, after "Turned away <name>: ". None where this
+    /// computer's user knows of it already, as when they said no.
+    pub ours: Option<String>,
 }
 
 impl Refusal {
@@ -25,14 +26,22 @@ impl Refusal {
         let text = text.into();
         Refusal {
             theirs: text.clone(),
-            ours: text,
+            ours: Some(text),
+        }
+    }
+
+    /// For one this computer's user has been told of.
+    pub fn told(theirs: impl Into<String>) -> Refusal {
+        Refusal {
+            theirs: theirs.into(),
+            ours: None,
         }
     }
 
     pub fn identity_changed() -> Refusal {
         Refusal {
             theirs: IDENTITY_CHANGED.into(),
-            ours: IDENTITY_CHANGED_THERE.into(),
+            ours: Some(IDENTITY_CHANGED_THERE.into()),
         }
     }
 }
@@ -109,7 +118,7 @@ pub fn check(req: &Request, peer: Option<&Peer>, me: &str) -> Result<(), Refusal
     let Some(peer) = peer else {
         return Err(Refusal {
             theirs: UNPAIRED.into(),
-            ours: "it isn't paired with this computer.".into(),
+            ours: Some("it isn't paired with this computer.".into()),
         });
     };
     if permits(&n, peer.allows) {
@@ -138,7 +147,9 @@ pub fn check(req: &Request, peer: Option<&Peer>, me: &str) -> Result<(), Refusal
     };
     Err(Refusal {
         theirs,
-        ours: format!("{tried} Allow it under Manage paired computers if you meant to."),
+        ours: Some(format!(
+            "{tried} Allow it under Manage paired computers if you meant to."
+        )),
     })
 }
 
