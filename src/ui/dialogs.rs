@@ -3,8 +3,7 @@
 use super::preview_view::ticks;
 use super::theme::decor::{self, Part};
 use super::theme::{self, Palette};
-use super::widgets;
-use super::{rows, sheets};
+use super::{rows, sheets, widgets};
 use egui::{Frame, Id, Label, Margin, Modal, RichText, ScrollArea, Ui};
 use std::hash::Hash;
 
@@ -36,6 +35,11 @@ const GAP_UNDER: f32 = 16.0;
 const GAP_BESIDE: f32 = 8.0;
 /// The least a sheet's body keeps, in a window too short for more.
 const LEAST_BODY: f32 = 48.0;
+
+/// How wide a sheet is whose text gains by every bit of the window.
+pub fn wide(ui: &Ui) -> f32 {
+    (ui.ctx().content_rect().width() - 96.0).max(400.0)
+}
 
 pub fn sheet_frame(ui: &Ui) -> Frame {
     let pal = Palette::of(ui.ctx());
@@ -130,7 +134,7 @@ pub fn sheet_title_unasked(ui: &mut Ui, title: &str) {
 /// A sheet's content between its title and its buttons. It scrolls once
 /// the window is too short for all of it, so the buttons stay on the window.
 pub fn sheet_body<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    let area = body_area(ui);
+    let area = body_area(ui).0;
     super::scroll::show(ui, area, add).inner
 }
 
@@ -138,9 +142,10 @@ pub fn sheet_body<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 /// the area remembers where it was scrolled to, also from the last time
 /// the sheet was open.
 pub fn sheet_tab<R>(ui: &mut Ui, from_top: bool, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let area = body_area(ui).0;
     let area = match from_top {
-        true => body_area(ui).vertical_scroll_offset(0.0),
-        false => body_area(ui),
+        true => area.vertical_scroll_offset(0.0),
+        false => area,
     };
     super::scroll::show(ui, area, add).inner
 }
@@ -148,24 +153,26 @@ pub fn sheet_tab<R>(ui: &mut Ui, from_top: bool, add: impl FnOnce(&mut Ui) -> R)
 /// `sheet_body` for text to read, called `name`, such as Help's: while it
 /// is taller than its room it is a stop, which the keys scroll.
 pub fn sheet_text<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
-    let area = body_area(ui);
+    let area = body_area(ui).0;
     super::scroll::text(ui, "sheet text", name, area, add).inner
 }
 
-fn body_area(ui: &Ui) -> ScrollArea {
+/// The area a sheet's body scrolls in, and how tall it may get.
+pub(super) fn body_area(ui: &Ui) -> (ScrollArea, f32) {
     let spacing = ui.spacing();
     let row = right_row_height(ui);
     let under = 2.0 * spacing.item_spacing.y + ROW_GAP + row + f32::from(MARGIN) + GAP_UNDER;
     // A window too short even for that still shows a little of it, and
     // the rest by scrolling.
     let room = (ui.ctx().content_rect().bottom() - ui.cursor().top() - under).max(LEAST_BODY);
-    ScrollArea::vertical()
+    let area = ScrollArea::vertical()
         .id_salt("sheet body")
         .max_height(room)
         // A sheet's content only has the height the sheet had last frame;
         // this lets a sheet whose content grew reach its room at once.
         .min_scrolled_height(room)
-        .auto_shrink([false, true])
+        .auto_shrink([false, true]);
+    (area, room)
 }
 
 fn right_row_height(ui: &Ui) -> f32 {
@@ -207,10 +214,20 @@ pub(super) fn save_row(
 ) -> Option<bool> {
     let fill = Palette::of(ui.ctx()).primary;
     ui.add_space(ROW_GAP);
+    status_row(ui, status, |ui| buttons(ui, enabled, save, fill))
+}
+
+/// `right_row` with a short status on its left. There it is in sight
+/// wherever the body is scrolled to, and moves nothing as it comes and goes.
+pub(super) fn status_row<R>(
+    ui: &mut Ui,
+    status: impl FnOnce(&mut Ui),
+    add: impl FnOnce(&mut Ui) -> R,
+) -> R {
     rows::Ends::new(ui, "buttons")
         .height(right_row_height(ui))
         .truncate()
-        .show(ui, status, |ui| buttons(ui, enabled, save, fill))
+        .show(ui, status, add)
         .1
 }
 

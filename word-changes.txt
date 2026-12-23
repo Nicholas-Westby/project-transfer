@@ -1,2 +1,11 @@
-+en0
-+ff11
++600x400
++74e-scratchpad-long
++74f-scratchpad-long
++door
++empty-looking
++pots
++roomy
++triple
++upright
++visibility
++weed

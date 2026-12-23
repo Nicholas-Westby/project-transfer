@@ -1,6 +1,6 @@
 //! The scratchpad: a received note, the list of notes, the question
 //! before one is cleared and a note that holds what doesn't show.
-use super::{FakeBackend, shot};
+use super::{FakeBackend, shot, shot_at};
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 use project_transfer::scratchpad::{Entry, Note};
@@ -36,6 +36,24 @@ fn with_notes() -> Arc<FakeBackend> {
     f
 }
 
+/// A note longer than any window shows at once.
+fn with_long_note() -> Arc<FakeBackend> {
+    let f = with_notes();
+    f.update(|s| {
+        let mut notes = s.scratchpad.to_vec();
+        let week = |n| {
+            format!(
+                "Week {n}\nWater the south bed every second evening, and the pots by the kitchen \
+                 door every morning while it is dry.\n- Tie up the tomatoes\n- Weed between the \
+                 rows before the seedlings come up, or they are hard to tell apart\n\n"
+            )
+        };
+        notes[0].note.text = (1..=12).map(week).collect();
+        s.scratchpad = notes.into();
+    });
+    f
+}
+
 pub fn all(dir: &Path) {
     shot(dir, "74-scratchpad", with_notes(), |h| {
         h.get_by_label("Scratchpad (2)").click_accesskit();
@@ -64,4 +82,16 @@ pub fn all(dir: &Path) {
             h.run_ok();
         }
     });
+    let open = |h: &mut egui_kittest::Harness<'static, project_transfer::ui::App>| {
+        h.get_by_label("Scratchpad (2)").click_accesskit();
+    };
+    shot(dir, "74e-scratchpad-long", with_long_note(), open);
+    for (tag, size) in [
+        ("733x480", [733.0, 480.0]),
+        ("600x400", [600.0, 400.0]),
+        ("550x360", [550.0, 360.0]),
+    ] {
+        let name = format!("74f-scratchpad-long-{tag}");
+        shot_at(dir, &name, with_long_note(), size, open);
+    }
 }

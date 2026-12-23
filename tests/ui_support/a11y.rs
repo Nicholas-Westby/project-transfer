@@ -50,6 +50,22 @@ pub fn dialogs<'a>(h: &'a Harness<'static, App>) -> Vec<Node<'a>> {
     nodes(h).into_iter().filter(dialog).collect()
 }
 
+/// Where the bars are that scroll the sheet on top, or a part of it, up
+/// and down; the window's, without a sheet.
+pub fn upright_bars(h: &Harness<'static, App>) -> Vec<egui::Rect> {
+    let top = dialogs(h).pop();
+    let within = |n: &Node<'_>| match &top {
+        Some(d) => n.accesskit_node().is_descendant_of(&d.accesskit_node()),
+        None => true,
+    };
+    nodes(h)
+        .into_iter()
+        .filter(|n| n.accesskit_node().role() == Role::ScrollBar && within(n))
+        .map(|n| n.rect())
+        .filter(|r| r.height() > r.width())
+        .collect()
+}
+
 /// Whether `n` is part of a dialog named `title`.
 pub fn in_dialog(n: &Node<'_>, title: &str) -> bool {
     let mut at = Some(n.accesskit_node());

@@ -792,6 +792,7 @@
 6-digit
 60-main
 600u64
+600x400
 61-preview
 61c
 61dfab
@@ -820,6 +821,8 @@
 74c-scratchpad-notes
 74d-scratchpad-hidden
 74dda0
+74e-scratchpad-long
+74f-scratchpad-long
 74ffbe
 763a0d
 78420e
@@ -2429,6 +2432,7 @@ domain
 don't
 done
 doodles
+door
 doorbell's
 dot
 dotnet
@@ -2596,6 +2600,7 @@ emoji
 emoji's
 emptied
 empty
+empty-looking
 en
 en0
 enable
@@ -5019,6 +5024,7 @@ possibly
 post
 post-quantum
 posts
+pots
 power
 powf
 powi
@@ -5656,6 +5662,7 @@ rolling
 rolls
 room
 rooms
+roomy
 root
 root's
 root-owned
@@ -6761,6 +6768,7 @@ trimming
 trims
 trio
 trip
+triple
 trips
 tris
 tritone
@@ -6997,6 +7005,7 @@ uploads
 upon
 upper
 uppercase
+upright
 upstairs
 ureq
 ureq's
@@ -7109,6 +7118,7 @@ violation
 violations
 violet
 virtual
+visibility
 visible
 vision
 visit
@@ -7188,6 +7198,7 @@ weather-log
 web
 webp
 wedge
+weed
 week
 weighs
 weight

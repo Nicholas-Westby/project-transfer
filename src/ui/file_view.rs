@@ -37,14 +37,13 @@ pub fn sheet(
     folder: Option<&str>,
     tick: Option<Tick>,
 ) -> Option<Action> {
-    let wide = (ui.ctx().content_rect().width() - 96.0).max(400.0);
     let title = match folder {
         Some(folder) => format!("{} in {folder}", view.ask.rel),
         None => view.ask.rel.clone(),
     };
     let unticked = tick.is_some_and(|t| t != Tick::On);
     let mut ticked = None;
-    let r = dialogs::sheet(ui, "file_view", wide, true, |ui| {
+    let r = dialogs::sheet(ui, "file_view", dialogs::wide(ui), true, |ui| {
         dialogs::sheet_title(ui, &title);
         // In a short window the panes keep a few lines, and the rest of
         // the sheet scrolls past them, so Close stays in the window.

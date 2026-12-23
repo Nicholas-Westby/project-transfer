@@ -1,6 +1,6 @@
 //! The editor keeps its draft when a new note arrives. Sending a copy
 //! and saving the local note are independent actions.
-use super::{App, Sheet, dialogs, said, widgets};
+use super::{App, Sheet, dialogs, said, sheet_room, widgets};
 use crate::core::{Action, UiState};
 use crate::model::InstanceId;
 use crate::scratchpad::{Change, Done, Entry, Note};
@@ -8,6 +8,10 @@ use egui::{Button, Ui};
 use uuid::Uuid;
 
 mod parts;
+
+/// How tall the window has to be for the sheet to say what it is for. In a
+/// shorter one a note's text and its buttons need the room.
+const ROOMY: f32 = 440.;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Draft {
@@ -66,44 +70,48 @@ impl App {
         // in it must not take the keyboard whenever it next shows.
         d.spot = d.next.take();
         let busy = d.waiting.is_some();
-        let r = dialogs::sheet(ui, "scratchpad", 600., !busy && !d.dirty(), |ui| {
+        let wide = dialogs::wide(ui);
+        let r = dialogs::sheet(ui, "scratchpad", wide, !busy && !d.dirty(), |ui| {
             dialogs::sheet_title(ui, "Scratchpad");
-            dialogs::sheet_body(ui, |ui| {
-                widgets::small_muted(
-                    ui,
-                    "Save notes here until you quit, or send a copy to a paired computer. Local programs with Control API access can read and edit saved notes.",
-                );
-                ui.add_space(8.);
+            // Two lines, where that keeps the buttons in sight.
+            let least = (parts::lines(ui, 2.), parts::lines(ui, 4.));
+            sheet_room::filled(ui, "scratchpad", least, |ui, tall| {
+                if ui.ctx().content_rect().height() >= ROOMY {
+                    widgets::small_muted(
+                        ui,
+                        "Save notes here until you quit, or send a copy to a paired computer. Local programs with Control API access can read and edit saved notes.",
+                    );
+                    ui.add_space(6.);
+                }
                 ui.add_enabled_ui(!busy, |ui| {
                     d.choose(ui, s);
-                    ui.add_space(6.);
-                    if let Some(sender) = d.original.as_ref().and_then(|e| e.sender.as_ref()) {
-                        widgets::muted(ui, format!("Received from {sender}"));
+                    ui.add_space(4.);
+                    ui.push_id(d.fields, |ui| d.fields(ui, tall));
+                    ui.add_space(4.);
+                    // Over the buttons, which stay where they are as it
+                    // comes and goes: the text gives way to it.
+                    if !busy && let Some(Err(why)) = &d.message {
+                        widgets::error_text(ui, why);
                     }
-                    ui.push_id(d.fields, |ui| d.fields(ui));
-                    ui.add_space(6.);
                     match d.clearing {
                         true => d.confirm_clear(self, ui),
                         false => d.actions(self, ui, s),
                     }
                 });
-                ui.add_space(6.);
-                if busy {
-                    widgets::muted(ui, "Waiting for confirmation…");
-                } else if let Some(message) = &d.message {
-                    match message {
-                        Ok(text) => {
-                            let r = widgets::muted(ui, text);
-                            said::polite(ui, &r);
-                        }
-                        Err(why) => {
-                            widgets::error_text(ui, why);
-                        }
-                    }
-                }
             });
-            ui.add_space(10.);
-            dialogs::right_row(ui, |ui| {
+            ui.add_space(12.);
+            let said = match &d.message {
+                _ if busy => Some("Waiting for confirmation…"),
+                Some(Ok(done)) => Some(done.as_str()),
+                _ => None,
+            };
+            let status = |ui: &mut Ui| {
+                if let Some(said) = said {
+                    let r = widgets::muted(ui, said);
+                    said::polite(ui, &r);
+                }
+            };
+            dialogs::status_row(ui, status, |ui| {
                 let close = if d.dirty() {
                     "Discard and close"
                 } else {
@@ -111,7 +119,6 @@ impl App {
                 };
                 ui.add_enabled(!busy, Button::new(close)).clicked()
             })
-            .inner
         });
         self.view.sheet = if r.dismissed || r.inner {
             Sheet::None

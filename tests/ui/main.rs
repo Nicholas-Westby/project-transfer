@@ -78,6 +78,7 @@ mod remote_only;
 mod remote_runs;
 mod reveal;
 mod scratchpad;
+mod scratchpad_size;
 mod scripts;
 mod scroll_keys;
 mod settings_tabs;

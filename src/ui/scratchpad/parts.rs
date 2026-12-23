@@ -1,10 +1,38 @@
 //! What the scratchpad's sheet draws for a draft: the list of notes, the
 //! two fields and what can be done with the note.
 use super::{Draft, Spot};
-use crate::core::UiState;
+use crate::core::{PeerView, UiState};
 use crate::scratchpad::{Change, MAX_BYTES, MAX_NAME_CHARS};
 use crate::ui::{App, command_fields::named, marks, menu, said, scroll, widgets};
-use egui::{Button, RichText, ScrollArea, TextEdit, Ui};
+use egui::{Button, Color32, RichText, ScrollArea, TextEdit, TextStyle, Ui, vec2};
+
+/// Between the buttons for the note here and those that send a copy of it.
+const APART: f32 = 16.;
+
+/// How tall the field for a note's text is with `count` lines.
+pub(super) fn lines(ui: &Ui, count: f32) -> f32 {
+    (count * ui.text_style_height(&TextStyle::Body) + 4.).ceil()
+}
+
+/// How wide `text` is on one line.
+fn text_width(ui: &Ui, text: &str, style: &TextStyle) -> f32 {
+    let font = style.resolve(ui.style());
+    let text = ui
+        .painter()
+        .layout_no_wrap(text.into(), font, Color32::PLACEHOLDER);
+    text.size().x
+}
+
+/// Whether the line of a wrapping row has room for `wide` more points. If
+/// not, the next thing starts a new line, where egui would have cut it
+/// short or broken it to fit this one.
+fn room_for(ui: &mut Ui, wide: f32) -> bool {
+    let fits = ui.available_rect_before_wrap().width() >= wide;
+    if !fits {
+        ui.end_row();
+    }
+    fits
+}
 
 impl Draft {
     pub(super) fn choose(&mut self, ui: &mut Ui, s: &UiState) {
@@ -49,36 +77,50 @@ impl Draft {
                 self.open(self.original.clone().as_ref());
                 self.next = Some(Spot::Name);
             }
+            if let Some(sender) = self.original.as_ref().and_then(|e| e.sender.as_ref()) {
+                let from = format!("Received from {sender}");
+                let wide = text_width(ui, &from, &TextStyle::Body);
+                room_for(ui, wide);
+                widgets::muted(ui, from);
+            }
         });
     }
 
-    pub(super) fn fields(&mut self, ui: &mut Ui) {
-        widgets::muted(ui, "Note name");
-        let name = widgets::field(
-            ui,
-            TextEdit::singleline(&mut self.note.name)
-                .desired_width(f32::INFINITY)
-                .char_limit(MAX_NAME_CHARS),
-        );
+    /// The note's name, and its text in a field `tall` points tall.
+    pub(super) fn fields(&mut self, ui: &mut Ui, tall: f32) {
+        let name = ui.horizontal(|ui| {
+            widgets::muted(ui, "Note name");
+            widgets::field(
+                ui,
+                TextEdit::singleline(&mut self.note.name)
+                    .desired_width(f32::INFINITY)
+                    .char_limit(MAX_NAME_CHARS),
+            )
+        });
+        let name = name.inner;
         named(&name, "Note name", &self.note.name);
         self.land(Spot::Name, &name);
-        ui.add_space(6.);
         widgets::muted(ui, "Note text");
-        let text = scroll::show(
-            ui,
-            ScrollArea::vertical().max_height(200.).id_salt("note"),
-            |ui| {
-                // No note holds more, and a paste of far more would be laid
-                // out on every frame.
-                widgets::field(
-                    ui,
-                    TextEdit::multiline(&mut self.note.text)
-                        .desired_width(f32::INFINITY)
-                        .desired_rows(6)
-                        .char_limit(MAX_BYTES),
-                )
-            },
-        )
+        let area = ScrollArea::vertical()
+            .id_salt("note")
+            .max_height(tall)
+            // A sheet has the height it had last frame: this gives the text
+            // its own at once.
+            .min_scrolled_height(tall)
+            .auto_shrink([false, false]);
+        let text = scroll::show(ui, area, |ui| {
+            // No note holds more, and a paste of far more would be laid out
+            // on every frame. A short one's field is as tall as the area, so
+            // that a click anywhere there is one in the text.
+            widgets::field(
+                ui,
+                TextEdit::multiline(&mut self.note.text)
+                    .desired_width(f32::INFINITY)
+                    .desired_rows(1)
+                    .min_size(vec2(0., tall))
+                    .char_limit(MAX_BYTES),
+            )
+        })
         .inner;
         named(&text, "Note text", &self.note.text);
         if name.changed() || text.changed() {
@@ -100,6 +142,8 @@ impl Draft {
             }
         }
         let fine = self.fault.is_none();
+        let ready = s.peers.iter().filter(|p| !p.peer.must_pair_again());
+        let ready: Vec<&PeerView> = ready.collect();
         ui.horizontal_wrapped(|ui| {
             let id = self.original.as_ref().map(|e| e.id);
             let save = ui.add_enabled(fine && self.dirty(), Button::new("Save note"));
@@ -120,9 +164,19 @@ impl Draft {
                 self.clearing = true;
                 self.next = Some(Spot::Keep);
             }
+            if !ready.is_empty() {
+                self.send(app, ui, &ready, fine);
+            }
         });
-        ui.add_space(8.);
-        self.send(app, ui, s, fine);
+        if ready.is_empty() {
+            let why = match s.peers.is_empty() {
+                true => "Pair a computer to send a copy.",
+                false => {
+                    "To send a copy, pair a computer again first. Open the menu in the bar above."
+                }
+            };
+            widgets::small_muted(ui, why);
+        }
     }
 
     /// What stands in for the row of buttons once Clear note is pressed.
@@ -139,7 +193,12 @@ impl Draft {
                 self.clearing = false;
                 self.next = Some(Spot::Clear);
             }
-            if ui.button("Confirm clear").clicked()
+            // It comes up where the buttons before it were: the second half
+            // of a double-click on Clear note must not land on it.
+            let clear = ui.button("Confirm clear");
+            if clear.clicked()
+                && !clear.double_clicked()
+                && !clear.triple_clicked()
                 && let Some(entry) = &self.original
             {
                 self.ask(app, Change::Clear(entry.id), Spot::Clear);
@@ -147,43 +206,40 @@ impl Draft {
         });
     }
 
-    fn send(&mut self, app: &App, ui: &mut Ui, s: &UiState, fine: bool) {
-        let ready = || s.peers.iter().filter(|p| !p.peer.must_pair_again());
-        if ready().next().is_none() {
-            widgets::small_muted(
-                ui,
-                match s.peers.is_empty() {
-                    true => "Pair a computer to send a copy.",
-                    false => {
-                        "To send a copy, pair a computer again first. Open the menu in the bar \
-                         above."
-                    }
-                },
-            );
-            return;
+    /// Whom to send a copy to, and the button that does, on the row of the
+    /// note's own buttons or, without the room there, on a line under them.
+    fn send(&mut self, app: &App, ui: &mut Ui, ready: &[&PeerView], fine: bool) {
+        let peer = ready.iter().find(|p| Some(p.peer.id) == self.peer);
+        let label = peer.map_or("Choose a computer".to_owned(), |p| {
+            format!("To {}", p.peer.name)
+        });
+        // The list cuts a name to the rest of its line, and would take what
+        // Send copy needs of it.
+        let button = |text: &str| {
+            let pad = 2. * ui.spacing().button_padding.x + ui.spacing().item_spacing.x;
+            text_width(ui, text, &TextStyle::Button) + pad
+        };
+        let mark = 20.;
+        let both = button(&label) + mark + button("Send copy");
+        if room_for(ui, APART + both) {
+            ui.add_space(APART);
         }
-        ui.horizontal_wrapped(|ui| {
-            let peer = ready().find(|p| Some(p.peer.id) == self.peer);
-            let label = peer.map_or("Choose a computer".to_owned(), |p| {
-                format!("To {}", p.peer.name)
-            });
-            let button = widgets::dropdown(ui, RichText::new(&label), true);
-            menu::under(&button, &label).show(|ui| {
-                for p in ready() {
-                    if marks::choice(ui, Some(p.peer.id) == self.peer, &p.peer.name).clicked() {
-                        self.peer = Some(p.peer.id);
-                        self.message = None;
-                        ui.close();
-                    }
+        let list = widgets::dropdown(ui, RichText::new(&label), true);
+        menu::under(&list, &label).show(|ui| {
+            for p in ready {
+                if marks::choice(ui, Some(p.peer.id) == self.peer, &p.peer.name).clicked() {
+                    self.peer = Some(p.peer.id);
+                    self.message = None;
+                    ui.close();
                 }
-            });
-            let send = ui.add_enabled(fine && peer.is_some(), Button::new("Send copy"));
-            self.land(Spot::Send, &send);
-            if send.clicked()
-                && let Some(to) = peer
-            {
-                self.ask(app, Change::Send(to.peer.id, self.note.clone()), Spot::Send);
             }
         });
+        let send = ui.add_enabled(fine && peer.is_some(), Button::new("Send copy"));
+        self.land(Spot::Send, &send);
+        if send.clicked()
+            && let Some(to) = peer
+        {
+            self.ask(app, Change::Send(to.peer.id, self.note.clone()), Spot::Send);
+        }
     }
 }

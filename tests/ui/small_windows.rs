@@ -14,6 +14,7 @@ use egui::{Id, Key, LayerId, Order, Pos2, Rect, WidgetRect};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::{Harness, Node};
 use project_transfer::core::{OutgoingPairView, PairState, TransferState, UiState};
+use project_transfer::scratchpad::{Entry, Note};
 use project_transfer::transfer::projects::now_ms;
 use project_transfer::ui::App;
 use project_transfer::viewer::{Copies, FileAsk, FileView, Shown};
@@ -77,6 +78,22 @@ fn viewer(s: &mut UiState) {
 }
 
 /// With time running out, which is when its answer matters most.
+/// A note that takes more room than any of these windows has.
+fn long_note(s: &mut UiState) {
+    let from = &s.peers[0].peer;
+    s.scratchpad = vec![Entry {
+        id: id(20),
+        from: Some(from.id),
+        sender: Some(from.name.clone()),
+        at_ms: 0,
+        note: Note {
+            name: "Garden plan".into(),
+            text: "Water the tomatoes every second evening.\n".repeat(80),
+        },
+    }]
+    .into();
+}
+
 fn code_check(s: &mut UiState) {
     s.pairing = Some(OutgoingPairView {
         target_name: "Desktop Swift Heron".into(),
@@ -113,6 +130,11 @@ const SCREENS: &[Screen] = &[
         name: "Scratchpad",
         set: none,
         open: &["Scratchpad"],
+    },
+    Screen {
+        name: "Scratchpad with a long note",
+        set: long_note,
+        open: &["Scratchpad (1)"],
     },
     Screen {
         name: "Add command",

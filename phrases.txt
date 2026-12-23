@@ -71,6 +71,7 @@ AllowedText
 AllowRemoteRuns
 AllPassed
 AlreadyExists
+AlwaysHidden
 AlwaysResolvesClientRawPublicKeys
 AlwaysResolvesServerRawPublicKeys
 AnswerPair
@@ -742,6 +743,7 @@ ScrollAnimation
 ScrollArea
 ScrollAreaOutput
 ScrollBar
+ScrollBarVisibility
 ScrollDown
 ScrollStyle
 ScrollUp

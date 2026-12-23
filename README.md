@@ -239,7 +239,8 @@ Open **Scratchpad** beside Activity. Give a note a name and enter up to
 64 KiB of text. **Save note** keeps it on this computer. Choose a paired
 computer and **Send copy** to put a separate copy in its scratchpad.
 Sending works without saving first. The recipient can turn off delivery
-under **Settings → General → Scratchpad**.
+under **Settings → General → Scratchpad**. The scratchpad fills most of
+the window, so a larger window shows more of a note at once.
 
 **Open note** selects a saved or received note. A received one reads
 **From** and the computer that sent it until you edit and save it, which

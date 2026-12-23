@@ -104,6 +104,7 @@ mod session_bar;
 mod settings;
 mod settings_name;
 mod shared_list;
+mod sheet_room;
 mod sheets;
 mod text_size;
 pub mod theme;
