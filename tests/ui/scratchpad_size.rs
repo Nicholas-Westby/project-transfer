@@ -16,6 +16,9 @@ use std::sync::Arc;
 
 type H = Harness<'static, App>;
 
+/// The smallest window with text at 150%.
+const LOW: [f32; 2] = [600.0, 400.0];
+
 /// A note as long as one may be, received from the first computer.
 fn long() -> Entry {
     let line = "Water the tomatoes every second evening.\n";
@@ -83,7 +86,7 @@ fn only_the_text_scrolls(h: &mut H, state: &str) {
 
 #[test]
 fn nothing_but_a_long_note_scrolls_whatever_else_the_sheet_says() {
-    for size in [SIZE, SMALLEST] {
+    for size in [SIZE, SMALLEST, LOW] {
         let (f, mut h) = open(size, long());
         only_the_text_scrolls(&mut h, "as opened");
         click(&mut h, "Clear note");
@@ -131,19 +134,43 @@ fn with_larger_text_the_note_still_shows_several_lines() {
     }
 }
 
-/// Text at 150% in the smallest window: what can be done with the note is in
-/// sight all the same, and only the note scrolls.
+/// A long note with this many links in it.
+fn linking(links: usize) -> Entry {
+    let link = |n| format!("Bed {n}: https://beds.example/{n}\n");
+    let links: String = (1..=links).map(link).collect();
+    let line = "Water the tomatoes every second evening.\n";
+    received(&(links + &line.repeat(60)))
+}
+
+/// Text at 150% in the smallest window and in ones a little larger, and at
+/// 200% in a narrow one: what can be done with the note is in sight all the
+/// same, with links in it or without, named or not, and only the note
+/// scrolls.
 #[test]
 fn with_larger_text_in_the_smallest_window_every_button_shows() {
-    let (_, mut h) = open([600.0, 400.0], long());
-    only_the_text_scrolls(&mut h, "as opened");
-    let close = h.get_by_label("Close").rect();
-    for name in ["Save note", "Clear note", "Send copy"] {
-        let button = h.get_by_label(name).rect();
-        assert!(button.bottom() <= close.top(), "{name}: {button:?}");
+    for size in [LOW, [600.0, 460.0], [733.0, 480.0], [450.0, 480.0]] {
+        for links in [0, 1, 5] {
+            let (_, mut h) = open(size, linking(links));
+            let all = format!("All links ({links})");
+            let mut names = vec!["Save note", "Clear note", "Send copy"];
+            names.extend((links > 0).then_some(all.as_str()));
+            for (end, named) in [("Close", true), ("Discard and close", false)] {
+                let state = format!("{links} links at {size:?}, named: {named}");
+                if !named {
+                    enter(&mut h, "Note name", " ");
+                    names.push("Give the note a name.");
+                }
+                only_the_text_scrolls(&mut h, &state);
+                let end = h.get_by_label(end).rect();
+                for name in &names {
+                    let at = h.get_by_label(name).rect();
+                    assert!(at.bottom() <= end.top(), "{state}, {name}: {at:?}");
+                }
+                let shows = field(&mut h);
+                assert!(shows.height() >= 2.0 * 17.0, "{state}: {shows:?}");
+            }
+        }
     }
-    let shows = field(&mut h);
-    assert!(shows.height() >= 2.0 * 17.0, "{shows:?}");
 }
 
 #[test]
@@ -174,7 +201,8 @@ fn saving_a_note_moves_nothing_on_the_sheet() {
 
 /// Two clicks at `pos` as quick as a double-click, each press and release
 /// in a frame of its own, so the second meets what the first put there.
-fn double_click(h: &mut H, pos: Pos2) {
+/// `each` looks at every frame.
+pub fn double_click(h: &mut H, pos: Pos2, mut each: impl FnMut(&H)) {
     let mut now = h.ctx.input(|i| i.time) + 1.0;
     for pressed in [true, false, true, false] {
         h.input_mut().events.push(Event::PointerButton {
@@ -187,6 +215,7 @@ fn double_click(h: &mut H, pos: Pos2) {
             now += 0.03;
             h.input_mut().time = Some(now);
             h.step();
+            each(h);
         }
     }
     h.input_mut().time = None;
@@ -204,7 +233,8 @@ fn a_double_click_on_clear_note_asks_and_clears_nothing() {
         h.run_ok();
         let clear = h.get_by_label("Clear note").rect();
         // The end of it that Confirm clear takes the place of.
-        double_click(&mut h, pos2(clear.left() + 5.0, clear.center().y));
+        let at = pos2(clear.left() + 5.0, clear.center().y);
+        double_click(&mut h, at, |_| ());
         assert!(f.actions().is_empty(), "{percent}%: {:?}", f.actions());
         h.get_by_label("Confirm clear");
     }

@@ -24,6 +24,7 @@
 172.31.255.254
 172.32.0.1
 192.168.1.1
+192.168.1.10
 192.168.1.20
 192.168.1.30
 192.168.1.4
@@ -33,10 +34,12 @@
 192.168.1.77
 192.168.127.254
 192.168.65.254
+192.168.8.1
 198.51.100.7
 2001:4860::8888
 2001:db8:0:0:0:0:0:1
 255.255.255.255
+2Eexample
 2Jxxx
 8.8.8.8
 ::1
@@ -287,6 +290,7 @@ fd00::7
 fd12:3456::1
 fdb3:6408:73da:0:10ca:fc9e:86f1:b94d
 fe80::
+FE80::0:1
 FE80::1
 fe80::1
 fe80::4721:9d4c:2f7a:b09c
@@ -602,6 +606,7 @@ PastRun
 PathBuf
 PathShape
 PaWrite
+paypaI
 PCs
 PeerFolder
 PeerFolderDraft
@@ -876,6 +881,7 @@ TextFormat
 TextInput
 TextRun
 TextSelectionSettled
+TextShape
 TextSize
 TextStyle
 TextureDescriptor

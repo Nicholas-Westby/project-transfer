@@ -3,6 +3,7 @@
 use super::{FakeBackend, shot, shot_at};
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
+use project_transfer::model::ThemeChoice;
 use project_transfer::scratchpad::{Entry, Note};
 use std::path::Path;
 use std::sync::Arc;
@@ -36,7 +37,7 @@ fn with_notes() -> Arc<FakeBackend> {
     f
 }
 
-/// A note longer than any window shows at once.
+/// A note longer than any window shows at once, with a link in it.
 fn with_long_note() -> Arc<FakeBackend> {
     let f = with_notes();
     f.update(|s| {
@@ -48,7 +49,26 @@ fn with_long_note() -> Arc<FakeBackend> {
                  rows before the seedlings come up, or they are hard to tell apart\n\n"
             )
         };
-        notes[0].note.text = (1..=12).map(week).collect();
+        let weeks: String = (1..=12).map(week).collect();
+        notes[0].note.text = format!("Plan: https://garden.example/south-bed\n\n{weeks}");
+        s.scratchpad = notes.into();
+    });
+    f
+}
+
+/// A note with `count` links besides one cut short and one that isn't the
+/// place it looks like.
+fn with_links(count: usize) -> Arc<FakeBackend> {
+    let f = with_notes();
+    f.update(|s| {
+        let mut notes = s.scratchpad.to_vec();
+        let long = "catalogue/vegetables/tomatoes/heirloom/".repeat(4);
+        let more = |n| format!("Bed {n}: https://beds.example/{n}\n");
+        let more: String = (1..=count).map(more).collect();
+        notes[0].note.text = format!(
+            "Seeds: https://seeds.example/{long}?sort=price&in-stock=yes\n\
+             Pay at https://p\u{430}y.example/garden (ask Marcus first).\n{more}"
+        );
         s.scratchpad = notes.into();
     });
     f
@@ -94,4 +114,21 @@ pub fn all(dir: &Path) {
         let name = format!("74f-scratchpad-long-{tag}");
         shot_at(dir, &name, with_long_note(), size, open);
     }
+    shot(dir, "74g-scratchpad-links", with_links(1), open);
+    let light = with_links(1);
+    light.update(|s| s.me.theme = ThemeChoice::Light);
+    shot(dir, "74g-scratchpad-links-light", light, open);
+    let every = |h: &mut egui_kittest::Harness<'static, project_transfer::ui::App>| {
+        open(h);
+        h.run_ok();
+        h.get_by_label("All links (12)").click_accesskit();
+    };
+    shot(dir, "74h-scratchpad-all-links", with_links(10), every);
+    shot_at(
+        dir,
+        "74h-scratchpad-all-links-733x480",
+        with_links(10),
+        [733.0, 480.0],
+        every,
+    );
 }

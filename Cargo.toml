@@ -48,7 +48,7 @@ opt-level = 3
 
 [package]
 name = "project-transfer"
-version = "1.0.51"
+version = "1.0.52"
 edition = "2024"
 description = "Mirror project folders between computers on a LAN"
 # Where installed copies look for updates (src/update).
@@ -127,6 +127,9 @@ gethostname = "1"
 if-addrs = "0.16"
 socket2 = "0.6"
 similar = "3.2"
+# The addresses a note's links open. What hands one to the browser reads it
+# with this library too, so both take it for the same place.
+url = "2"
 # Updates: GitHub over the rustls and Graviola the app already has, and its
 # tar.gz. ureq's own `rustls` feature would build aws-lc as well, a C library
 # that can ask for cmake and NASM, so the app hands it Graviola

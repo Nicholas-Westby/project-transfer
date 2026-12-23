@@ -3,25 +3,41 @@
 use super::{App, Sheet, dialogs, said, sheet_room, widgets};
 use crate::core::{Action, UiState};
 use crate::model::InstanceId;
+use crate::scratchpad::links::Link;
 use crate::scratchpad::{Change, Done, Entry, Note};
 use egui::{Button, Ui};
+use std::sync::Arc;
 use uuid::Uuid;
 
+mod links;
 mod parts;
 
-/// How tall the window has to be for the sheet to say what it is for. In a
-/// shorter one a note's text and its buttons need the room.
-const ROOMY: f32 = 440.;
+/// How tall the window has to be for what comes and goes to have lines of
+/// its own: a note's links, and what is wrong with it. In a lower one it
+/// goes on lines that are there anyway, so that the buttons stay in sight.
+const LINED: f32 = 520.;
+
+fn lined(ui: &Ui) -> bool {
+    ui.ctx().content_rect().height() >= LINED
+}
+
+/// Whether the window has room for the sheet to say what it is for, which
+/// takes more lines in a narrow one.
+fn roomy(ui: &Ui) -> bool {
+    let window = ui.ctx().content_rect();
+    window.height() >= if window.width() < 500. { LINED } else { 440. }
+}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Draft {
     original: Option<Entry>,
     note: Note,
-    /// The note that `fault` and `hides` are of. A long note is read
-    /// through when it changes, not on every frame.
+    /// The note that `fault`, `hides` and `links` are of. A long note is
+    /// read through when it changes, not on every frame.
     judged: Option<Note>,
     fault: Option<String>,
     hides: bool,
+    links: Arc<[Link]>,
     peer: Option<InstanceId>,
     waiting: Option<Uuid>,
     message: Option<Result<String, String>>,
@@ -76,7 +92,7 @@ impl App {
             // Two lines, where that keeps the buttons in sight.
             let least = (parts::lines(ui, 2.), parts::lines(ui, 4.));
             sheet_room::filled(ui, "scratchpad", least, |ui, tall| {
-                if ui.ctx().content_rect().height() >= ROOMY {
+                if roomy(ui) {
                     widgets::small_muted(
                         ui,
                         "Save notes here until you quit, or send a copy to a paired computer. Local programs with Control API access can read and edit saved notes.",
@@ -84,14 +100,20 @@ impl App {
                     ui.add_space(6.);
                 }
                 ui.add_enabled_ui(!busy, |ui| {
+                    let lined = lined(ui);
+                    let gap = if lined { 4. } else { 0. };
                     d.choose(ui, s);
-                    ui.add_space(4.);
+                    ui.add_space(gap);
                     ui.push_id(d.fields, |ui| d.fields(ui, tall));
-                    ui.add_space(4.);
-                    // Over the buttons, which stay where they are as it
-                    // comes and goes: the text gives way to it.
-                    if !busy && let Some(Err(why)) = &d.message {
-                        widgets::error_text(ui, why);
+                    ui.add_space(gap);
+                    d.judge();
+                    if lined {
+                        links::show(ui, &d.links);
+                        // Over the buttons, which stay where they are as it
+                        // comes and goes: the text gives way to it.
+                        if let Some(why) = d.trouble() {
+                            widgets::error_text(ui, why);
+                        }
                     }
                     match d.clearing {
                         true => d.confirm_clear(self, ui),
@@ -138,14 +160,25 @@ impl Draft {
         self.fields = Uuid::new_v4();
     }
 
-    /// What keeps the note as it stands from being saved or sent.
+    /// What keeps the note as it stands from being saved or sent, and the
+    /// links in it.
     fn judge(&mut self) {
         if self.judged.as_ref() == Some(&self.note) {
             return;
         }
         self.fault = self.note.clone().checked().err();
         self.hides = self.note.hides();
+        self.links = crate::scratchpad::links::links(&self.note.text).into();
         self.judged = Some(self.note.clone());
+    }
+
+    /// What went wrong with saving or sending the note, or what keeps it
+    /// from both.
+    fn trouble(&self) -> Option<&str> {
+        match &self.message {
+            Some(Err(why)) if self.waiting.is_none() => Some(why),
+            _ => self.fault.as_deref().filter(|_| self.dirty()),
+        }
     }
 
     fn dirty(&self) -> bool {

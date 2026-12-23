@@ -119,6 +119,8 @@ fn a_character_that_does_not_show_is_named_and_one_button_takes_it_out() {
     }
     click(&mut h, "Remove hidden characters");
     assert!(h.query_by_label("Remove hidden characters").is_none());
+    let save = h.get_by_label("Save note");
+    assert!(save.accesskit_node().is_focused(), "the button has gone");
     click(&mut h, "Save note");
     let [Action::Scratchpad(_, Change::Save(None, saved))] = &f.actions()[..] else {
         panic!("{:?}", f.actions())

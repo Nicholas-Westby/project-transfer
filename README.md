@@ -261,6 +261,15 @@ and unpairing a computer clears the notes it sent. Local programs with the
 Control API token can read, edit, clear and send notes using
 `/v1/scratchpad`. A paired computer can only send new notes.
 
+The web addresses in a note are listed under its text, or in a low window
+by **All links** beside the buttons. Click one to open it in your browser.
+The site it leads to always shows. A letter in it that could pass for
+another shows as its code, such as `‹U+0430›`, and a capital as a small
+letter, since a capital i looks like a small L. Look before you open a link
+that someone else sent. An address with a name or password before the site,
+as in `https://name@site`, is not listed, as it can read like another site
+than it opens.
+
 ## Back up and restore configuration
 
 Open **Settings → General → Backup and restore** or add **Backup** and **Restore**

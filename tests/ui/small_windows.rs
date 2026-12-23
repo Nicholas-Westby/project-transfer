@@ -78,7 +78,6 @@ fn viewer(s: &mut UiState) {
     });
 }
 
-/// With time running out, which is when its answer matters most.
 /// A note that takes more room than any of these windows has.
 fn long_note(s: &mut UiState) {
     let from = &s.peers[0].peer;
@@ -95,6 +94,17 @@ fn long_note(s: &mut UiState) {
     .into();
 }
 
+/// The same with links, one cut short and more than are listed at once.
+fn note_with_links(s: &mut UiState) {
+    long_note(s);
+    let mut notes = s.scratchpad.to_vec();
+    let long = "tomatoes/".repeat(60);
+    let each = |n| format!("https://beds.example/{n}/{long}\n");
+    notes[0].note.text += &(1..=5).map(each).collect::<String>();
+    s.scratchpad = notes.into();
+}
+
+/// With time running out, which is when its answer matters most.
 fn code_check(s: &mut UiState) {
     s.pairing = Some(OutgoingPairView {
         target_name: "Desktop Swift Heron".into(),
@@ -155,6 +165,16 @@ const SCREENS: &[Screen] = &[
         name: "Scratchpad with a long note",
         set: long_note,
         open: &["Scratchpad (1)"],
+    },
+    Screen {
+        name: "Scratchpad with links",
+        set: note_with_links,
+        open: &["Scratchpad (1)"],
+    },
+    Screen {
+        name: "Every link of a note",
+        set: note_with_links,
+        open: &["Scratchpad (1)", "All links (5)"],
     },
     Screen {
         name: "Add command",

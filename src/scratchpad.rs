@@ -4,6 +4,8 @@ use crate::model::InstanceId;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+pub mod links;
+
 pub const MAX_BYTES: usize = 64 * 1024;
 pub const MAX_NOTES: usize = 32;
 pub const MAX_NAME_CHARS: usize = 80;

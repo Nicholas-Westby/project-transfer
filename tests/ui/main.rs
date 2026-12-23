@@ -81,6 +81,8 @@ mod remote_runs;
 mod required_inputs;
 mod reveal;
 mod scratchpad;
+mod scratchpad_links;
+mod scratchpad_lists;
 mod scratchpad_size;
 mod scripts;
 mod scroll_keys;

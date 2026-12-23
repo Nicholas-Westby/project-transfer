@@ -1,6 +1,6 @@
 //! What the scratchpad's sheet draws for a draft: the list of notes, the
 //! two fields and what can be done with the note.
-use super::{Draft, Spot};
+use super::{Draft, Spot, lined, links};
 use crate::core::{PeerView, UiState};
 use crate::scratchpad::{Change, MAX_BYTES, MAX_NAME_CHARS};
 use crate::ui::{App, command_fields::named, marks, menu, said, scroll, widgets};
@@ -8,6 +8,8 @@ use egui::{Button, Color32, RichText, ScrollArea, TextEdit, TextStyle, Ui, vec2}
 
 /// Between the buttons for the note here and those that send a copy of it.
 const APART: f32 = 16.;
+/// What the mark of a button that opens a list takes.
+const MARK: f32 = 20.;
 
 /// How tall the field for a note's text is with `count` lines.
 pub(super) fn lines(ui: &Ui, count: f32) -> f32 {
@@ -21,6 +23,12 @@ fn text_width(ui: &Ui, text: &str, style: &TextStyle) -> f32 {
         .painter()
         .layout_no_wrap(text.into(), font, Color32::PLACEHOLDER);
     text.size().x
+}
+
+/// How wide a button is that says `text`, with the gap after it.
+fn button_width(ui: &Ui, text: &str) -> f32 {
+    let pad = 2. * ui.spacing().button_padding.x + ui.spacing().item_spacing.x;
+    text_width(ui, text, &TextStyle::Button) + pad
 }
 
 /// Whether the line of a wrapping row has room for `wide` more points. If
@@ -45,8 +53,9 @@ impl Draft {
                         widgets::dropdown(ui, RichText::new(&label), true)
                     })
                     .inner;
+                let tall = menu::room(ui, &r).y;
                 menu::under(&r, "Open note").width(330.).show(|ui| {
-                    menu::list(ui, 220., |ui| {
+                    menu::list(ui, tall, |ui| {
                         for e in s.scratchpad.iter() {
                             // Only a note that came from another computer
                             // starts with "From", whatever that computer or
@@ -77,7 +86,10 @@ impl Draft {
                 self.open(self.original.clone().as_ref());
                 self.next = Some(Spot::Name);
             }
-            if let Some(sender) = self.original.as_ref().and_then(|e| e.sender.as_ref()) {
+            // An edit makes it this computer's own, and in a low window its
+            // text needs the line that Discard edits leaves no room on.
+            let as_sent = self.original.as_ref().filter(|_| lined(ui) || !dirty);
+            if let Some(sender) = as_sent.and_then(|e| e.sender.as_ref()) {
                 let from = format!("Received from {sender}");
                 let wide = text_width(ui, &from, &TextStyle::Body);
                 room_for(ui, wide);
@@ -100,7 +112,19 @@ impl Draft {
         let name = name.inner;
         named(&name, "Note name", &self.note.name);
         self.land(Spot::Name, &name);
-        widgets::muted(ui, "Note text");
+        match self.trouble().filter(|_| !lined(ui)) {
+            None => {
+                widgets::muted(ui, "Note text");
+            }
+            // Beside what is there anyway: a line of its own would push a
+            // button out of sight.
+            Some(why) => {
+                ui.horizontal_top(|ui| {
+                    widgets::muted(ui, "Note text");
+                    widgets::error_text(ui, why);
+                });
+            }
+        }
         let area = ScrollArea::vertical()
             .id_salt("note")
             .max_height(tall)
@@ -126,21 +150,12 @@ impl Draft {
         if name.changed() || text.changed() {
             self.message = None;
             self.clearing = false;
+            // What is wrong with it may show over the text.
+            ui.ctx().request_repaint();
         }
     }
 
     pub(super) fn actions(&mut self, app: &App, ui: &mut Ui, s: &UiState) {
-        self.judge();
-        if let Some(why) = &self.fault
-            && self.dirty()
-        {
-            widgets::error_text(ui, why);
-            // Nobody finds by hand what doesn't show.
-            if self.hides && ui.button("Remove hidden characters").clicked() {
-                self.note = self.note.without_hidden();
-                self.judge();
-            }
-        }
         let fine = self.fault.is_none();
         let ready = s.peers.iter().filter(|p| !p.peer.must_pair_again());
         let ready: Vec<&PeerView> = ready.collect();
@@ -163,6 +178,24 @@ impl Draft {
             if clear.clicked() {
                 self.clearing = true;
                 self.next = Some(Spot::Keep);
+            }
+            // After the others, which stay where they are as this one comes
+            // and goes. Nobody finds by hand what doesn't show.
+            let hidden = "Remove hidden characters";
+            if self.hides && self.fault.is_some() && self.dirty() {
+                let wide = button_width(ui, hidden);
+                room_for(ui, wide);
+                if ui.button(hidden).clicked() {
+                    self.note = self.note.without_hidden();
+                    self.judge();
+                    self.next = Some(Spot::Save);
+                }
+            }
+            // There is no room for both.
+            else if !self.links.is_empty() && !lined(ui) {
+                let wide = button_width(ui, &links::label(&self.links)) + MARK;
+                room_for(ui, wide);
+                links::list(ui, &self.links);
             }
             if !ready.is_empty() {
                 self.send(app, ui, &ready, fine);
@@ -215,12 +248,7 @@ impl Draft {
         });
         // The list cuts a name to the rest of its line, and would take what
         // Send copy needs of it.
-        let button = |text: &str| {
-            let pad = 2. * ui.spacing().button_padding.x + ui.spacing().item_spacing.x;
-            text_width(ui, text, &TextStyle::Button) + pad
-        };
-        let mark = 20.;
-        let both = button(&label) + mark + button("Send copy");
+        let both = button_width(ui, &label) + MARK + button_width(ui, "Send copy");
         if room_for(ui, APART + both) {
             ui.add_space(APART);
         }

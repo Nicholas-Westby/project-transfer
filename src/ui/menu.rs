@@ -14,8 +14,11 @@
 use super::{scroll, widgets};
 use egui::accesskit::{Action, HasPopup, Role};
 use egui::containers::menu::menu_style;
-use egui::{Context, Frame, Id, InnerResponse, Key, LayerId, Margin, Popup, Response, ScrollArea};
-use egui::{Style, Ui};
+use egui::{Context, Frame, Id, InnerResponse, Key, LayerId, Margin, Popup, Response, Style, Ui};
+use egui::{ScrollArea, Vec2, vec2};
+
+/// What a menu leaves free at the window's edge.
+const EDGE: f32 = 8.0;
 
 /// A menu under a button, made by `under`.
 pub struct Menu<'a> {
@@ -46,6 +49,17 @@ pub fn under<'a>(button: &Response, name: &str) -> Menu<'a> {
         button: button.clone(),
         start: 0,
     }
+}
+
+/// The most room a menu under `button` can have and still show whole: egui
+/// puts it over or under the button, from either of its ends, wherever it
+/// fits.
+pub fn room(ui: &Ui, button: &Response) -> Vec2 {
+    let (window, at) = (ui.ctx().content_rect().shrink(EDGE), button.rect);
+    let frame = ui.spacing().menu_margin.sum() + Vec2::splat(2.0);
+    let wide = (window.right() - at.left()).max(at.right() - window.left());
+    let tall = (window.bottom() - at.bottom()).max(at.top() - window.top());
+    vec2(wide, tall) - frame
 }
 
 /// A menu's items in a list that scrolls once it is taller than `tall`.

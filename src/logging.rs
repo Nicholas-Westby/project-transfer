@@ -26,6 +26,9 @@ fn init_with_filter(logs_dir: &Path, filter: EnvFilter) -> anyhow::Result<Worker
         .build(logs_dir)
         .with_context(|| format!("could not open a log file in {}", logs_dir.display()))?;
     let (writer, guard) = tracing_appender::non_blocking(file);
+    // What opens a note's link logs the address below this level, and notes
+    // stay out of the log, also with `RUST_LOG=debug`.
+    let filter = filter.add_directive("webbrowser=info".parse()?);
     // A second init (another test, say) keeps the first subscriber; that is
     // harmless, so it is not an error.
     let _ = tracing_subscriber::registry()
@@ -75,9 +78,13 @@ mod tests {
     #[test]
     fn writes_events_to_a_dated_file_in_the_logs_folder() {
         let dir = tempfile::tempdir().unwrap();
-        let guard =
-            init_with_filter(dir.path(), EnvFilter::new("project_transfer::logging=info")).unwrap();
+        let guard = init_with_filter(
+            dir.path(),
+            EnvFilter::new("project_transfer::logging=info,webbrowser=trace"),
+        )
+        .unwrap();
         tracing::info!("logging test marker");
+        tracing::debug!(target: "webbrowser::common", "https://seeds.example/tomato");
         // An installed copy has no terminal: a fault in a task is only
         // ever seen if the log has it.
         let fault = std::thread::spawn(|| panic!("a fault\nwith two lines"));
@@ -95,6 +102,7 @@ mod tests {
         );
         let body = std::fs::read_to_string(&files[0]).unwrap();
         assert!(body.contains("logging test marker"), "{body}");
+        assert!(!body.contains("seeds.example"), "{body}");
         let fault = body.lines().find(|l| l.contains("a fault"));
         let fault = fault.unwrap_or_else(|| panic!("the log has no word of the fault: {body}"));
         assert!(

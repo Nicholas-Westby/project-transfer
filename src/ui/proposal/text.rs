@@ -79,7 +79,7 @@ fn format(ui: &Ui, color: Color32, mono: bool) -> TextFormat {
 }
 
 /// What a marker is drawn in: no text is.
-fn marker(ui: &Ui) -> TextFormat {
+pub(in crate::ui) fn marker(ui: &Ui) -> TextFormat {
     let tag = Palette::of(ui.ctx()).tag;
     let mut f = format(ui, tag.text, false);
     f.italics = true;
