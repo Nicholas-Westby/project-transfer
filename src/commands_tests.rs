@@ -223,10 +223,8 @@ fn stop_ends_what_the_shell_started_on_windows() {
     let t = Instant::now();
     running.stop();
     let got = collect(&rx, 5);
-    assert!(
-        matches!(got.last(), Some(CommandOutput::Exited(_))),
-        "{got:?}"
-    );
+    // Not a code, which would read as the command's own.
+    assert_eq!(got.last(), Some(&CommandOutput::Exited(None)), "{got:?}");
     assert!(t.elapsed() < Duration::from_secs(5));
 }
 

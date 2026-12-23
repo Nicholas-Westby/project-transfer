@@ -4,11 +4,21 @@
 
 use std::io;
 use std::os::windows::io::AsRawHandle;
-use std::process::Child;
+use std::process::{Child, ExitStatus};
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, TerminateJobObject,
 };
+
+/// What the processes of a job that Stop ended exit with. Windows has no
+/// signals to tell a stopped command by, and any code a program is likely
+/// to end with by itself would read as its own.
+const STOPPED: u32 = 0x5054_5354;
+
+/// What a command exited with. None when Stop ended it.
+pub fn code(status: &ExitStatus) -> Option<i32> {
+    status.code().filter(|c| *c != STOPPED as i32)
+}
 
 pub struct Job(HANDLE);
 
@@ -43,7 +53,7 @@ impl Job {
     pub fn terminate(&self) {
         // SAFETY: the handle stays open until drop.
         unsafe {
-            TerminateJobObject(self.0, 1);
+            TerminateJobObject(self.0, STOPPED);
         }
     }
 }

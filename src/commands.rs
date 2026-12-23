@@ -25,7 +25,7 @@ pub enum CommandOutput {
     },
     /// What a chain of commands is at now. No command says this.
     At(String),
-    /// None when the process was ended by a signal, for example by Stop.
+    /// None when Stop or a signal ended the process.
     Exited(Option<i32>),
     Failed(String),
 }
@@ -262,8 +262,12 @@ pub(crate) fn run_with_input(
             let _ = r.join();
         }
         d.store(true, Ordering::SeqCst);
+        #[cfg(unix)]
+        let code = std::process::ExitStatus::code;
+        #[cfg(windows)]
+        let code = job::code;
         out.put(match status {
-            Ok(s) => CommandOutput::Exited(s.code()),
+            Ok(s) => CommandOutput::Exited(code(&s)),
             Err(e) => CommandOutput::Failed(e),
         });
     });

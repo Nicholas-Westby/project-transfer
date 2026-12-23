@@ -275,6 +275,7 @@ EventFilter
 ExchangeCommands
 ExecutableFileBusy
 ExecutionPolicy
+ExitStatus
 ExplainPath
 ExtendedColorType
 FailedToGetRandomBytes
