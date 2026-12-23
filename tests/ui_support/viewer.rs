@@ -12,7 +12,7 @@ use project_transfer::viewer::{Copies, FileAsk, FileView, Shown};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-type H = Harness<'static, App>;
+pub type H = Harness<'static, App>;
 
 pub const HERE: &str = "README.md here";
 pub const THERE: &str = "README.md on Desktop Swift Heron";
@@ -128,6 +128,16 @@ impl Reading {
     /// Both have.
     pub fn both(&self) {
         self.show(self.view.shown.as_deref().cloned());
+    }
+
+    /// The viewer is closed, and `rel` is the next file to open: two copies
+    /// of it, `here` and `there`.
+    pub fn next(&mut self, rel: &str, here: &str, there: &str) {
+        self.fake.update(|s| s.file_view = None);
+        let opened = self.view.opened + 1;
+        self.view = view(here, there);
+        self.view.opened = opened;
+        self.view.ask.rel = rel.into();
     }
 
     /// What the window has asked the core for.

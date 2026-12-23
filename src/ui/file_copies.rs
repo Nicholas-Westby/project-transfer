@@ -78,7 +78,9 @@ impl<'a> Copied<'a> {
         match (&shown.here, &shown.there) {
             (Some(here), Some(there)) => {
                 // Over their copies, beside which there may be a bar.
-                let beside = last_room(ui).map_or(0.0, |r| r.beside());
+                let lines = text_of(here).zip(text_of(there));
+                let beside = lines.and_then(|_| last_room(ui));
+                let beside = beside.map_or(0.0, |r| r.beside());
                 ui.scope(|ui| {
                     ui.set_max_width(ui.available_width() - beside);
                     ui.columns(2, |cols| {

@@ -1,13 +1,1 @@
-+47g-viewer-wide
-+47h-viewer-wide-short
-+47i-viewer-many
-+a8
-+beans
-+c4
-+cafè
-+fourth
-+key38
-+underlined
-+xĩ
-+è
-+ĩ
++a-folder-of-many

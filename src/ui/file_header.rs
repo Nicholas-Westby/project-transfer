@@ -1,13 +1,47 @@
-//! The viewer's header over each copy: whose it is, its size and age, and
-//! what the transfer does to it.
+//! The viewer's title, and its header over each copy: whose it is, its size
+//! and age, and what the transfer does to it.
 
 use super::theme::Palette;
+use super::tips::Tips as _;
+use super::transfer_running::fit;
 use super::widgets::{self, ago};
+use super::{dialogs, said};
 use crate::model::Direction;
 use crate::transfer::projects::now_ms;
 use crate::units::size;
 use crate::viewer::{Copies, FileView, Pane};
-use egui::{Color32, RichText, Ui};
+use egui::text::TextWrapping;
+use egui::{Align, Color32, FontSelection, Label, RichText, Ui, WidgetText};
+use std::sync::Arc;
+
+/// A window lower than this has room for one line of a title.
+const LOW: f32 = 340.0;
+
+/// The viewer's title, `text`, in two lines at most: a long path would push
+/// the buttons off a small window. Its middle goes, as its end is the file.
+/// All of it shows on hover, and a screen reader says it.
+pub(super) fn title(ui: &mut Ui, text: &str) {
+    let max_width = ui.available_width();
+    let low = ui.ctx().content_rect().height() < LOW;
+    let galley = fit(text, |text| {
+        let text = WidgetText::from(RichText::new(text).heading());
+        let job = text.into_layout_job(ui.style(), FontSelection::Default, Align::Min);
+        let mut job = Arc::unwrap_or_clone(job);
+        job.wrap = TextWrapping {
+            max_width,
+            max_rows: if low { 1 } else { 2 },
+            ..Default::default()
+        };
+        ui.ctx().fonts_mut(|f| f.layout_job(job))
+    });
+    let cut = galley.text() != text;
+    let r = ui.add(Label::new(galley));
+    said::heading(ui, &r, text, 1);
+    dialogs::titled(ui, &r);
+    if cut {
+        r.tip(text);
+    }
+}
 
 /// Which computer's copy a pane shows.
 #[derive(Clone, Copy, PartialEq)]

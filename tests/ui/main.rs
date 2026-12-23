@@ -121,6 +121,7 @@ mod types_settings;
 mod untick;
 mod update;
 mod viewer;
+mod viewer_about;
 mod viewer_current;
 mod viewer_differences;
 mod viewer_reading;

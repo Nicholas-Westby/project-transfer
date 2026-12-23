@@ -96,7 +96,7 @@ fn path_box(ui: &mut Ui, path: &str) {
 
 /// `path` laid out whole if it fits, else with characters taken from the
 /// middle so its start and its file name both stay.
-fn fit(path: &str, layout: impl Fn(String) -> Arc<Galley>) -> Arc<Galley> {
+pub(super) fn fit(path: &str, layout: impl Fn(String) -> Arc<Galley>) -> Arc<Galley> {
     let whole = layout(path.to_string());
     if !whole.elided {
         return whole;

@@ -2,6 +2,7 @@
 //! it.
 
 use super::file_copies::Copied;
+use super::file_header;
 use super::file_line::ROW;
 use super::preview::Tick;
 use super::tips::Tips as _;
@@ -36,7 +37,7 @@ pub fn sheet(
     let reading = view.shown.as_ref().is_none_or(|s| s.waiting);
     sheets::fills(ui.ctx(), reading);
     let r = dialogs::sheet(ui, "file_view", dialogs::wide(ui), true, |ui| {
-        dialogs::sheet_title(ui, &title);
+        file_header::title(ui, &title);
         let of = |shown| Copied::new(ui, view, shown, (direction, unticked), peer);
         let copied = view.shown.as_deref().map(of);
         match copied {
@@ -44,7 +45,11 @@ pub fn sheet(
             // The lines get the room the rest leaves, and only they scroll.
             Some(c) if c.has_lines() => {
                 let name = "About these copies";
-                sheet_room::split(ui, name, LEAST, |ui| c.about(ui), |ui, h| c.copies(ui, h));
+                let (about, copies) = (|ui: &mut Ui| c.about(ui), |ui: &mut Ui, h| c.copies(ui, h));
+                // Each opening starts anew, what is over the lines too.
+                ui.push_id(view.opened, |ui| {
+                    sheet_room::split(ui, name, LEAST, about, copies)
+                });
             }
             Some(c) => dialogs::sheet_body(ui, |ui| {
                 c.about(ui);

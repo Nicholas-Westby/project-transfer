@@ -112,6 +112,11 @@ pub fn sheet<T>(
 /// sheet as a dialog of that name.
 pub fn sheet_title(ui: &mut Ui, title: &str) {
     let r = widgets::heading(ui, title);
+    titled(ui, &r);
+}
+
+/// Makes the heading `r` its sheet's title, with space under it.
+pub(super) fn titled(ui: &mut Ui, r: &Response) {
     sheets::named_by(ui.ctx(), r.id);
     decor::title(ui, r.rect);
     ui.add_space(8.0 + theme::form(ui.ctx()).title_room);
@@ -126,9 +131,7 @@ pub fn sheet_title_unasked(ui: &mut Ui, title: &str) {
     let label = egui::Label::new(text).sense(egui::Sense::focusable_noninteractive());
     let r = ui.add(label);
     super::said::heading(ui, &r, title, 1);
-    sheets::named_by(ui.ctx(), r.id);
-    decor::title(ui, r.rect);
-    ui.add_space(8.0 + theme::form(ui.ctx()).title_room);
+    titled(ui, &r);
 }
 
 /// A sheet's content between its title and its buttons. It scrolls once
