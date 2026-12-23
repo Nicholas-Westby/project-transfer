@@ -1,6 +1,6 @@
 //! What an instance answers a request with.
 
-use super::{FolderScan, ProjectSummary, Reachable, RemoteCommand, RemoteProject};
+use super::{FolderScan, ProjectSummary, Reachable, RemoteCommand, RemoteProject, StepRun};
 use crate::model::{Command, InstanceId, Permissions, SharedCommand};
 use crate::proposals::{Answer, Heard, Layouts};
 use serde::{Deserialize, Serialize};
@@ -94,15 +94,30 @@ pub enum Response {
         stderr: bool,
         text: String,
         open: bool,
+        /// On the line that says how a step of a chain went. Missing from
+        /// a version that didn't time them.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        step: Option<StepRun>,
     },
     /// What a chain run by `RunRemote` is at now, for as long as that
     /// lasts: the step it runs, and which time that is.
     RemoteAt {
         at: String,
+        /// How long the chain has run by then, without what it waited for:
+        /// its turn, someone's approval, its files. Missing from a version
+        /// that didn't time runs, as in `RemoteExit`.
+        #[serde(default)]
+        ran_ms: Option<u64>,
+        /// It waits for one of those now, so that time stands still until
+        /// the next of these.
+        #[serde(default)]
+        still: bool,
     },
-    /// That command ended. None when something stopped it.
+    /// That command ended. `code` is None when something stopped it.
     RemoteExit {
         code: Option<i32>,
+        #[serde(default)]
+        duration_ms: Option<u64>,
     },
     CommandGroups(Layouts),
     /// What became of `Propose`.

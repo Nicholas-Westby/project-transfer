@@ -1,13 +1,14 @@
 //! A command's session history. Reveal one run's parameters at a time,
 //! and hide them when the window goes into the background.
 use super::proposal::text;
+use super::run_status::tick;
 use super::theme::Palette;
 use super::tips::Tips as _;
 use super::{App, Sheet, dialogs, said, widgets};
 use crate::core::{Action, Outcome, PastRun, UiState};
 use crate::model::{ProjectId, groups::Row};
 use crate::proposals::fold::Reader;
-use crate::units;
+use crate::units::{run_clock, run_time};
 use egui::{RichText, Ui};
 use time::{OffsetDateTime, UtcOffset};
 use uuid::Uuid;
@@ -148,11 +149,18 @@ fn entry(ui: &mut Ui, run: &PastRun, n: usize, reveal: &mut Option<Uuid>) {
         Outcome::Exited(code) => (format!("Failed · Exit {code}"), pal.removed),
     };
     let when = date_time(run.at_ms);
+    let time = run.clock.read().map(|time| match run.outcome {
+        Outcome::Running => run_clock(time),
+        _ => run_time(time),
+    });
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new(&when).strong());
         ui.label(RichText::new(status).color(color));
-        if let Some(duration) = run.took {
-            widgets::small_muted(ui, units::took(duration));
+        if let Some(time) = time {
+            let said = widgets::small_muted(ui, time);
+            if run.outcome == Outcome::Running {
+                tick(ui, &said, &run.clock);
+            }
         }
     });
     let mut opened = false;

@@ -21,7 +21,7 @@ impl Core {
             run.parameter("File", &name.to_string_lossy());
         }
         run.parameter("Include settings", if settings { "Yes" } else { "No" });
-        let record = run.track(&self.ui);
+        let record = run.track_now(&self.ui);
         let result = match op {
             Operation::Backup => self.backup(path, settings).await,
             Operation::Restore => self.restore(path, settings),

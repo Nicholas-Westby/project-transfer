@@ -60,6 +60,9 @@ pub struct SessionState {
     /// scan; older versions don't say.
     peer_os: Option<Os>,
     push: Option<push::PushState>,
+    /// The project of the pull that goes on, and when it read its first
+    /// file. One whose end was refused leaves this behind.
+    pull_began: Option<(ProjectId, Instant)>,
 }
 
 impl SessionState {
@@ -140,7 +143,12 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             project,
             folder,
             rel,
-        } => return pull::get_file(ctx, stream, project, folder, &rel).await,
+        } => {
+            if state.pull_began.is_none_or(|(of, _)| of != project) {
+                state.pull_began = Some((project, Instant::now()));
+            }
+            return pull::get_file(ctx, stream, project, folder, &rel).await;
+        }
         Request::ReadFile {
             project,
             folder,
@@ -149,12 +157,14 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
         } => return peek::read_file(ctx, stream, project, folder, &rel, max).await,
         Request::EndPull { project, files } => {
             let response = pull::end_pull(ctx, project, files).await;
+            let began = state.pull_began.take().filter(|(of, _)| *of == project);
             approve_files::used(
                 ctx,
                 state,
                 project,
                 crate::remote_commands::PULL_FILES,
                 !matches!(response, Response::Ok),
+                began.map(|(_, at)| at.elapsed()),
             )
             .await;
             response

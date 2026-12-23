@@ -8,10 +8,11 @@ use crate::ui_support::chains::{BUILD, DEPLOY, RELEASE, offered, with_plain, wit
 use crate::ui_support::remote::{DESKTOP, LAPTOP};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use project_transfer::core::{CommandRun, OutputLine, RunStatus, UiState};
+use project_transfer::core::{CommandRun, OutputLine, RunClock, RunStatus, UiState};
 use project_transfer::ui::App;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 type Window = Harness<'static, App>;
 
@@ -159,13 +160,13 @@ fn run() -> CommandRun {
     };
     let lines = [
         "2.1 Build",
-        "Build passed.",
+        "Build passed in 41s309ms.",
         "2.2 Deploy",
         "Deployed to staging",
-        "Deploy passed.",
+        "Deploy passed in 18s77ms.",
         "Group 2.3, Wait until it's up",
         "2.3.1 Is it up · try 1 of at most 30",
-        "Is it up failed with exit code 22.",
+        "Is it up failed with exit code 22 after 214ms.",
         "Runs again in 10 seconds.",
         "2.3.1 Is it up · try 2 of at most 30",
     ];
@@ -178,5 +179,6 @@ fn run() -> CommandRun {
         waiting: false,
         sending: None,
         at: Some("Running 2.3.1 Is it up · try 2 of at most 30".into()),
+        clock: RunClock::at(Duration::from_secs(74)),
     }
 }

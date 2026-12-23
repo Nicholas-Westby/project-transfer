@@ -33,7 +33,7 @@ fn a_run() -> RunOf {
 }
 
 /// Asks Studio, which answers with `answers`, for a run.
-async fn told(answers: Vec<Response>) -> (anyhow::Result<Option<i32>>, Vec<RunEvent>) {
+async fn told(answers: Vec<Response>) -> (anyhow::Result<RunEnd>, Vec<RunEvent>) {
     let (ours, mut theirs) = duplex(64 * 1024);
     tokio::spawn(async move {
         let asked: Request = read_msg(&mut theirs).await.unwrap();
@@ -52,19 +52,28 @@ async fn told(answers: Vec<Response>) -> (anyhow::Result<Option<i32>>, Vec<RunEv
     (ended, events)
 }
 
-/// The same, with only what the command printed.
+/// The same, with only the exit code and what the command printed.
 async fn followed(answers: Vec<Response>) -> (anyhow::Result<Option<i32>>, Lines) {
     let (ended, events) = told(answers).await;
     let printed = events.into_iter().filter_map(|e| match e {
         RunEvent::Printed(p) => Some((p.stderr, p.text)),
         _ => None,
     });
-    (ended, printed.collect())
+    (ended.map(|end| end.code), printed.collect())
+}
+
+fn exit(code: Option<i32>) -> Response {
+    let duration_ms = Some(2);
+    Response::RemoteExit { code, duration_ms }
 }
 
 fn line(stderr: bool, text: impl Into<String>) -> Response {
-    let (text, open) = (text.into(), false);
-    Response::RemoteLine { stderr, text, open }
+    Response::RemoteLine {
+        stderr,
+        text: text.into(),
+        open: false,
+        step: None,
+    }
 }
 
 /// What a program is told of a run rests on both: whether the command
@@ -75,15 +84,16 @@ async fn a_run_says_when_it_started_and_which_text_its_line_goes_on_after() {
         stderr: false,
         text: text.into(),
         open,
+        step: None,
     };
     let answers = vec![
         Response::RemoteStarted,
         piece("aaa", true),
         piece("bbb", false),
-        Response::RemoteExit { code: Some(0) },
+        exit(Some(0)),
     ];
     let (ended, events) = told(answers).await;
-    assert_eq!(ended.unwrap(), Some(0));
+    assert_eq!(ended.unwrap().code, Some(0));
     let printed = |text: &str, open| {
         RunEvent::Printed(Printed {
             stderr: false,
@@ -103,11 +113,7 @@ async fn a_run_says_when_it_started_and_which_text_its_line_goes_on_after() {
 
 #[tokio::test]
 async fn what_the_command_prints_arrives_in_order_with_its_exit_code() {
-    let answers = vec![
-        line(false, "one"),
-        line(true, "careful"),
-        Response::RemoteExit { code: Some(3) },
-    ];
+    let answers = vec![line(false, "one"), line(true, "careful"), exit(Some(3))];
     let (ended, printed) = followed(answers).await;
     assert_eq!(ended.unwrap(), Some(3));
     let want = [(false, "one".to_string()), (true, "careful".to_string())];
@@ -123,7 +129,7 @@ async fn the_longest_lines_a_command_prints_arrive_whole() {
     let answers = vec![
         line(false, marks.clone()),
         line(false, bells.clone()),
-        Response::RemoteExit { code: Some(0) },
+        exit(Some(0)),
     ];
     let (ended, printed) = followed(answers).await;
     assert_eq!(ended.unwrap(), Some(0));
@@ -138,15 +144,90 @@ async fn a_line_longer_than_a_command_prints_is_cut_between_characters() {
     // One byte, then two-byte characters, so the limit falls inside one.
     let long = format!("a{}", "é".repeat(LINE_ROOM / 2 + 100));
     assert!(long.len() > LINE_ROOM);
-    let answers = vec![
-        line(false, long.clone()),
-        Response::RemoteExit { code: None },
-    ];
+    let answers = vec![line(false, long.clone()), exit(None)];
     let (ended, printed) = followed(answers).await;
     assert_eq!(ended.unwrap(), None);
     let kept = &printed[0].1;
     assert_eq!(kept.len(), LINE_ROOM - 1);
     assert!(long.starts_with(kept.as_str()));
+}
+
+/// How a step went, which stands on the line that says so.
+fn went(run: &str) -> StepRun {
+    StepRun {
+        step: "2.1".into(),
+        run: run.into(),
+        nth: 3,
+        exit_code: Some(1),
+        duration_ms: Some(1_204),
+    }
+}
+
+#[tokio::test]
+async fn how_long_it_all_took_is_the_other_computers_word() {
+    let text = "Build failed with exit code 1 after 1s204ms.";
+    let answers = vec![
+        Response::RemoteStarted,
+        Response::RemoteAt {
+            at: "Waiting for approval".into(),
+            ran_ms: Some(700),
+            still: true,
+        },
+        Response::RemoteLine {
+            stderr: true,
+            text: text.into(),
+            open: false,
+            step: Some(went("Build")),
+        },
+        Response::RemoteExit {
+            code: Some(1),
+            duration_ms: Some(5_400),
+        },
+    ];
+    let (ended, events) = told(answers).await;
+    let end = RunEnd {
+        code: Some(1),
+        took: Some(Duration::from_millis(5_400)),
+    };
+    assert_eq!(ended.unwrap(), end);
+    let want = [
+        RunEvent::Asked,
+        RunEvent::Started,
+        RunEvent::At {
+            at: "Waiting for approval".into(),
+            ran: Some(Duration::from_millis(700)),
+            still: true,
+        },
+        RunEvent::Printed(Printed {
+            stderr: true,
+            text: text.into(),
+            open: false,
+        }),
+        RunEvent::Step(went("Build")),
+    ];
+    assert_eq!(events, want);
+}
+
+/// A program lists them, and paired is not trusted with its memory.
+#[tokio::test]
+async fn the_names_of_a_step_are_one_short_line_each() {
+    let long = "x".repeat(LINE_ROOM);
+    let step = StepRun {
+        step: long.clone(),
+        ..went(&format!("Build\nit {long}"))
+    };
+    let said = Response::RemoteLine {
+        stderr: false,
+        text: "Build passed.".into(),
+        open: false,
+        step: Some(step),
+    };
+    let (_, events) = told(vec![said, exit(Some(0))]).await;
+    let Some(RunEvent::Step(step)) = events.last() else {
+        panic!("{events:?}");
+    };
+    assert!(step.step.len() <= AT_ROOM && step.run.len() <= AT_ROOM);
+    assert!(!step.run.contains('\n'), "{:?}", &step.run[..20]);
 }
 
 #[tokio::test]

@@ -155,7 +155,11 @@ must not overlap the recovery folder.
   list has the same box.
 - **History** beside a command lists this session's runs, newest first.
   Check who requested a run, when it started, how long it took and how it
-  ended. Each chain step has its own entry, including retries. **Show inputs**
+  ended. Each chain step has its own entry, including retries. The time is
+  the command's own, such as `5m25s400ms`, by the computer that ran it: not
+  the wait for approval, an earlier run or files. A chain's includes the
+  pauses between its repeats. The line under a command's output shows it
+  too, with a clock while the command runs. **Show inputs**
   reveals the values supplied for one run and the names of files. Treat
   these values as sensitive. File contents, saved configuration values and
   interactive replies stay out of history. **Clear history** removes the

@@ -731,8 +731,10 @@ RootDir
 RulesChanged
 RunBody
 RunChain
+RunClock
 RunCommand
 RunConfiguration
+RunEnd
 RunEvent
 RunEvents
 RunFiles
@@ -847,6 +849,7 @@ StartupWMClass
 StateHandle
 StdRng
 StepInput
+StepRun
 StepValues
 StopCommand
 StopRemote

@@ -47,6 +47,20 @@ impl<C> Item<C> {
     }
 }
 
+/// `line` with `<time>` for how long something took, which is another each
+/// time it runs: "Build passed in <time>.".
+pub fn untimed(line: &str) -> String {
+    let is_time = |s: &str| {
+        s.starts_with(|c: char| c.is_ascii_digit())
+            && s.ends_with(['s', 'm', 'h'])
+            && s.chars().all(|c| c.is_ascii_digit() || "hms".contains(c))
+    };
+    match line.strip_suffix('.').and_then(|l| l.rsplit_once(' ')) {
+        Some((before, time)) if is_time(time) => format!("{before} <time>."),
+        _ => line.into(),
+    }
+}
+
 /// The end of a command that fails, for the shell of this system. It counts
 /// its runs in a file where it runs and fails when there were as many as
 /// `op`, such as `-lt`, and `runs` say: sh and PowerShell both know those.

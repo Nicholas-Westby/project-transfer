@@ -10,6 +10,7 @@ use crate::model::InstanceId;
 use crate::net::NetEvent;
 use crate::protocol::{Response, RunOf, SentFile, write_msg};
 use crate::run_files::{RunFolder, Unkept};
+use crate::units::millis;
 use anyhow::bail;
 use std::pin::Pin;
 use std::time::Duration;
@@ -168,10 +169,37 @@ pub async fn run<S: AsyncRead + AsyncWrite + Unpin + Send>(
         };
         let (reply, last) = match out {
             Some(CommandOutput::Line { stderr, text, open }) => {
-                (Response::RemoteLine { stderr, text, open }, false)
+                let step = None;
+                (
+                    Response::RemoteLine {
+                        stderr,
+                        text,
+                        open,
+                        step,
+                    },
+                    false,
+                )
             }
-            Some(CommandOutput::At(at)) => (Response::RemoteAt { at }, false),
-            Some(CommandOutput::Exited(code)) => (Response::RemoteExit { code }, true),
+            Some(CommandOutput::Step { stderr, text, run }) => {
+                let (open, step) = (false, Some(run));
+                (
+                    Response::RemoteLine {
+                        stderr,
+                        text,
+                        open,
+                        step,
+                    },
+                    false,
+                )
+            }
+            Some(CommandOutput::At { at, ran, still }) => {
+                let ran_ms = ran.map(millis);
+                (Response::RemoteAt { at, ran_ms, still }, false)
+            }
+            Some(CommandOutput::Exited { code, took }) => {
+                let duration_ms = Some(millis(took));
+                (Response::RemoteExit { code, duration_ms }, true)
+            }
             Some(CommandOutput::Failed(e)) => (refused(format!("The command failed: {e}")), true),
             None => (
                 refused("What the command printed stopped coming. Run it again."),

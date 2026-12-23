@@ -66,7 +66,7 @@ pub fn answer(n: &Named, found: &Compared, took: Duration) -> Value {
         "unrecorded": found.unrecorded,
         "truncated": cut || long,
         "stdout": stdout,
-        "duration_ms": took.as_millis() as u64,
+        "duration_ms": crate::units::millis(took),
     })
 }
 

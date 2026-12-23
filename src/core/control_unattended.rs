@@ -8,7 +8,7 @@
 use super::control_pull_reply::{Waited, reply};
 use super::control_pull_words::{Unsaid, Went, WhyStopped, told};
 use super::state::TransferState;
-use super::{Core, lock, progress};
+use super::{Core, RunClock, lock, progress};
 use crate::control::http::Reply;
 use crate::control::job::Job;
 use crate::control::pull::{Planned, PullEnd};
@@ -54,9 +54,9 @@ impl Core {
             req,
             theirs,
             timeout,
-            started,
             by,
         } = asked;
+        let clock = RunClock::default();
         let why = WhyStopped::default();
         let (generation, stop) = match self.claim_transfer(&req, &why) {
             Ok(claimed) => claimed,
@@ -70,9 +70,12 @@ impl Core {
             return off;
         }
         let (tx, mut rx) = mpsc::unbounded_channel();
-        let (core, task) = (self.clone(), (job.clone(), stop.clone(), why.clone()));
+        let (core, task) = (
+            self.clone(),
+            (job.clone(), stop.clone(), why.clone(), clock.clone()),
+        );
         tokio::spawn(async move {
-            let (job, stop, why) = task;
+            let (job, stop, why, clock) = task;
             // Also when this task ends some other way than by its last
             // line, or the window would show a transfer that never ends,
             // and say nothing of one that may have removed things.
@@ -83,9 +86,11 @@ impl Core {
                 stop: &stop,
                 why: &why,
                 tell: &tx,
+                clock: &clock,
             };
-            let record = super::PastRun::transfer(&job, &core.ui);
+            let record = super::PastRun::transfer(&job, &core.ui, &clock);
             let went = core.unattended(&job, conn, req, &theirs, run).await;
+            clock.end(None);
             if let Some(record) = record {
                 record.finish((&went).into());
             }
@@ -130,7 +135,7 @@ impl Core {
             plan,
             out_of_time,
         };
-        reply(&job, waited, timeout, started.elapsed())
+        reply(&job, waited, timeout, clock.read().unwrap_or_default())
     }
 }
 
@@ -140,8 +145,6 @@ pub(super) struct Asked {
     pub(super) req: TransferRequest,
     pub(super) theirs: Vec<ProjectSummary>,
     pub(super) timeout: Duration,
-    /// When the program's request arrived.
-    pub(super) started: Instant,
     /// When its time runs out.
     pub(super) by: tokio::time::Instant,
 }
@@ -153,6 +156,8 @@ struct Run<'a> {
     stop: &'a CancellationToken,
     why: &'a WhyStopped,
     tell: &'a mpsc::UnboundedSender<Step>,
+    /// Counts from when nobody's approval is waited for any more.
+    clock: &'a RunClock,
 }
 
 /// Gives the window's place for a transfer back when dropped.
@@ -182,11 +187,12 @@ impl Core {
             stop,
             why,
             tell,
+            clock,
         } = run;
         let started = Instant::now();
         let (name, direction) = (self.peer_name(req.peer), req.direction);
         let compared = tokio::select! {
-            p = transfer::prepare_unseen(&mut conn, &self.shared, req) => p,
+            p = transfer::prepare_unseen(&mut conn, &self.shared, req, || clock.start()) => p,
             _ = stop.cancelled() => Err(Cancelled.into()),
         };
         let mut preview = match compared {

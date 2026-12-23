@@ -19,7 +19,6 @@ use crate::remote_commands::pull_offers;
 use crate::transfer::TransferRequest;
 use anyhow::bail;
 use serde_json::{Value, json};
-use std::time::Instant;
 
 /// Why a program's transfer is refused while they are turned off.
 pub(super) const OFF: &str = "Programs can't push, pull or compare projects through this \
@@ -58,7 +57,6 @@ impl Core {
             Err(reply) => return reply,
         };
         // The program's time is for all of it, as for a run.
-        let started = Instant::now();
         let by = tokio::time::Instant::now() + ask.timeout;
         let peer = {
             let peers = self.shared.peers.read().await;
@@ -88,7 +86,6 @@ impl Core {
             req,
             theirs,
             timeout: ask.timeout,
-            started,
             by,
         };
         self.for_program(job, conn, asked).await

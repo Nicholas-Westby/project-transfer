@@ -263,7 +263,8 @@ async fn end(ctx: &Ctx<'_>, state: &mut SessionState) -> Response {
     let peer = ctx.peer.id;
     let (project, files, failed) = (push.project, push.files, push.failed);
     let mb = push.bytes as f64 / 1e6;
-    let secs = push.started.elapsed().as_secs_f64();
+    let took = push.started.elapsed();
+    let secs = took.as_secs_f64();
     if let Err(e) = record_transfer(
         ctx.shared,
         project,
@@ -293,6 +294,7 @@ async fn end(ctx: &Ctx<'_>, state: &mut SessionState) -> Response {
         project,
         crate::remote_commands::PUSH_FILES,
         failed != 0,
+        Some(took),
     )
     .await;
     let _ = ctx.shared.events.send(NetEvent::Received {

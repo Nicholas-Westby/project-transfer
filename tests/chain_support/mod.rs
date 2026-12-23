@@ -44,6 +44,20 @@ pub fn again<C>(until: Until, times: u32, wait_s: u32, mut item: Item<C>) -> Ite
     item
 }
 
+/// `line` with `<time>` for how long something took, which is another each
+/// time it runs: "Build passed in <time>.".
+pub fn untimed(line: &str) -> String {
+    let is_time = |s: &str| {
+        s.starts_with(|c: char| c.is_ascii_digit())
+            && s.ends_with(['s', 'm', 'h'])
+            && s.chars().all(|c| c.is_ascii_digit() || "hms".contains(c))
+    };
+    match line.strip_suffix('.').and_then(|l| l.rsplit_once(' ')) {
+        Some((before, time)) if is_time(time) => format!("{before} <time>."),
+        _ => line.into(),
+    }
+}
+
 /// `sh` where commands run in the login shell, and `powershell` where they
 /// run in that.
 pub fn here<'a>(sh: &'a str, powershell: &'a str) -> &'a str {

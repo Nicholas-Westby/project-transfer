@@ -8,10 +8,11 @@ use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::command_text::CommandText;
-use project_transfer::core::{Action, CommandRun, RunStatus};
+use project_transfer::core::{Action, CommandRun, RunClock, RunStatus};
 use project_transfer::model::Command;
 use project_transfer::ui::{App, Backend};
 use std::sync::Arc;
+use std::time::Duration;
 use uuid::Uuid;
 
 fn garden(fake: &FakeBackend) -> Uuid {
@@ -287,7 +288,7 @@ fn a_kept_command_whose_text_changed_some_other_way_says_it_is_paused() {
 #[test]
 fn the_output_says_which_computer_asked_for_a_run() {
     let fake = kept_for(&[LAPTOP]);
-    let asked = |status| CommandRun {
+    let asked = |status, millis| CommandRun {
         id: uuid::Uuid::new_v4(),
         lines: vec![],
         status,
@@ -296,18 +297,20 @@ fn the_output_says_which_computer_asked_for_a_run() {
         waiting: false,
         sending: None,
         at: None,
+        clock: RunClock::at(Duration::from_millis(millis)),
     };
     fake.update(|s| {
-        s.command_runs.insert(DEPS, asked(RunStatus::Running));
+        s.command_runs
+            .insert(DEPS, asked(RunStatus::Running, 65_900));
     });
     let h = ui_harness(fake.clone());
-    h.get_by_label("Running for Laptop Quiet Finch…");
+    h.get_by_label("Running for Laptop Quiet Finch · 1m5s…");
     fake.update(|s| {
         s.command_runs
-            .insert(DEPS, asked(RunStatus::Exited(Some(0))));
+            .insert(DEPS, asked(RunStatus::Exited(Some(0)), 325_400));
     });
     let h = ui_harness(fake);
-    h.get_by_label("Finished with exit code 0 · asked by Laptop Quiet Finch");
+    h.get_by_label("Finished with exit code 0 in 5m25s400ms · asked by Laptop Quiet Finch");
 }
 
 #[test]

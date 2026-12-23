@@ -6,7 +6,7 @@
 
 use super::remote_offers::{Asking, Silent};
 use super::state::ControlState;
-use super::{Core, RemoteAsk};
+use super::{Core, RemoteAsk, RunClock};
 use crate::control;
 use crate::control::access::Access;
 use crate::control::commands::{Offered, Want, inputs_for, pick};
@@ -131,7 +131,6 @@ impl Core {
         };
         // The program's time is for all of it: it may give the call a
         // time of its own, only a little longer.
-        let started = Instant::now();
         let by = tokio::time::Instant::now() + ask.timeout;
         let mut cmd = match tokio::time::timeout_at(by, self.find(&ask.want)).await {
             Ok(Ok(cmd)) => cmd,
@@ -148,11 +147,12 @@ impl Core {
         };
         // One the app has built in runs no text there: it pulls files here.
         if cmd.command.builtin.is_some() {
-            return self.builtin_reply(&ask, cmd, started, by).await;
+            return self.builtin_reply(&ask, cmd, by).await;
         }
         let mut out = Collected::with_room(OUTPUT_ROOM);
+        let clock = RunClock::default();
         let mut record = None;
-        let run = self.run_found(&ask, &mut cmd, &mut out, &mut record);
+        let run = self.run_found(&ask, &mut cmd, &mut out, (&clock, &mut record));
         // Leaving the call hangs up, which stops the command there.
         let ran = tokio::time::timeout_at(by, run).await;
         let (label, name) = (&cmd.command.label, &cmd.computer_name);
@@ -169,6 +169,7 @@ impl Core {
             }
             Err(_) => Ended::TimedOut,
         };
+        let took = clock.end(None).unwrap_or_default();
         if let Some(record) = record {
             record.finish(match &ended {
                 Ended::Exited(Some(code)) => super::Outcome::Exited(*code),
@@ -187,7 +188,7 @@ impl Core {
             )),
             Ended::Lost(why) => self.ui.warn(format!("{ran}, and lost the run: {why}")),
         }
-        Reply::json(200, &result(&cmd, &out, &ended, started.elapsed()))
+        Reply::json(200, &result(&cmd, &out, &ended, took))
     }
 
     /// The command a program means, among what paired computers say they
@@ -219,13 +220,14 @@ impl Core {
     /// Runs `cmd` on its computer for a program. That computer says what
     /// it runs once more first, a moment before the command starts, and
     /// `cmd` becomes the command as it is then: one renamed since the
-    /// program read the list is no longer the one it named.
+    /// program read the list is no longer the one it named. The run is
+    /// timed, and has its place in the history, once it starts.
     async fn run_found(
         &self,
         ask: &RunBody,
         cmd: &mut Offered,
         out: &mut Collected,
-        record: &mut Option<super::history::Tracking>,
+        (clock, record): (&RunClock, &mut Option<super::history::Tracking>),
     ) -> Result<Ended, Reply> {
         let failed = |cmd: &Offered, e: anyhow::Error| {
             let (label, name) = (&cmd.command.label, &cmd.computer_name);
@@ -262,10 +264,10 @@ impl Core {
             },
             files: given.files,
         };
-        let ran = self.follow_program(conn, &call, |event| {
+        let ran = self.follow_program(conn, &call, clock, |event| {
             if event == crate::net::RunEvent::Started && record.is_none() {
                 let source = format!("Control API · On {}", cmd.computer_name);
-                *record = Some(super::PastRun::remote(&call, source).track(&self.ui));
+                *record = Some(super::PastRun::remote(&call, source).track(&self.ui, clock));
             }
             out.told(event);
         });

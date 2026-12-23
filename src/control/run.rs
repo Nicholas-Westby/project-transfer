@@ -131,7 +131,9 @@ impl Collected {
             RunEvent::Asked => self.reached = Reached::Asked,
             RunEvent::Sending { done, total } => self.reached = Reached::Sending { done, total },
             // The steps of a chain are in what it prints too.
-            RunEvent::Started | RunEvent::At(_) => self.reached = Reached::Started,
+            RunEvent::Started | RunEvent::At { .. } | RunEvent::Step(_) => {
+                self.reached = Reached::Started;
+            }
             RunEvent::Printed(piece) => {
                 // Only a command that started prints.
                 self.reached = Reached::Started;

@@ -32,12 +32,14 @@ pub struct Compared {
 
 /// Compares the two computers' copies of `project`: this computer's id for
 /// it, or the other computer's when it isn't here. `theirs` is that
-/// computer's list of projects.
+/// computer's list of projects. `begins` is called once nobody's approval
+/// is waited for any more.
 pub async fn compare(
     conn: &mut Connection,
     shared: &Shared,
     project: ProjectId,
     theirs: &[ProjectSummary],
+    begins: impl FnOnce(),
 ) -> anyhow::Result<Compared> {
     let req = TransferRequest {
         peer: conn.peer_id(),
@@ -56,6 +58,7 @@ pub async fn compare(
         there.unwrap_or(project)
     };
     status.approve_look(conn, there).await?;
+    begins();
     // As a check for changes does: it won't read a folder gone from here as
     // one emptied, and the other computer logs it as a check.
     let mut known = Known::default();

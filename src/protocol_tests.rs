@@ -186,6 +186,31 @@ fn a_remote_command_from_a_version_without_descriptions_has_none() {
     assert_eq!(c.id, uuid::Uuid::from_u128(11));
 }
 
+/// This computer times such a run itself.
+#[test]
+fn a_run_on_an_older_version_says_no_times() {
+    let read = |text: &str| serde_json::from_str::<Response>(text).unwrap();
+    let ended = read(r#"{"RemoteExit":{"code":3}}"#);
+    let (code, duration_ms) = (Some(3), None);
+    assert_eq!(ended, Response::RemoteExit { code, duration_ms });
+    let at = read(r#"{"RemoteAt":{"at":"Running 2 Build"}}"#);
+    let (ran_ms, still) = (None, false);
+    let running = "Running 2 Build".to_string();
+    assert_eq!(
+        at,
+        Response::RemoteAt {
+            at: running,
+            ran_ms,
+            still
+        }
+    );
+    // Most lines are no step's, and go as they always did.
+    let line = r#"{"RemoteLine":{"stderr":false,"text":"built","open":false}}"#;
+    let said = read(line);
+    assert!(matches!(&said, Response::RemoteLine { step: None, .. }));
+    assert_eq!(serde_json::to_string(&said).unwrap(), line);
+}
+
 #[test]
 fn a_run_names_a_command_and_never_carries_text_to_run() {
     let ask = Request::RunRemote {

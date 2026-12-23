@@ -8,7 +8,9 @@ use super::client::Connection;
 use super::fault::{lost, on_peer};
 use crate::commands::MAX_LINE;
 use crate::proposals::tidy;
-use crate::protocol::{FILES_END, Request, Response, RunOf, SentFile, TooLong, read_msg_limited};
+use crate::protocol::{
+    FILES_END, Request, Response, RunOf, SentFile, StepRun, TooLong, read_msg_limited,
+};
 use crate::run_files::{self, Local};
 use anyhow::{anyhow, bail};
 use std::time::{Duration, Instant};
@@ -56,21 +58,39 @@ pub enum RunEvent {
     /// The command started.
     Started,
     /// What a chain is at now: the step it runs, and which time that is.
-    At(String),
+    /// And how long the chain has run by then, unless that computer has a
+    /// version that doesn't say, and whether that stands `still` for now.
+    At {
+        at: String,
+        ran: Option<Duration>,
+        still: bool,
+    },
     Printed(Printed),
+    /// How a step of a chain went, after the line that says so.
+    Step(StepRun),
+}
+
+/// How a run on another computer ended. As it stands by default, this one
+/// stopped it and heard no more.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct RunEnd {
+    /// None when something stopped the command.
+    pub code: Option<i32>,
+    /// How long it ran, by that computer's clock. None from a version that
+    /// doesn't say.
+    pub took: Option<Duration>,
 }
 
 impl Connection {
     /// Has the other computer do `run` with copies of `files`, and tells
-    /// `tell` how the run goes, each piece of what it prints included. The
-    /// exit code at the end is None when something stopped the command.
+    /// `tell` how the run goes, each piece of what it prints included.
     /// Dropping this hangs up, which stops the command there.
     pub async fn follow_run(
         &mut self,
         run: &RunOf,
         files: &[Local],
         mut tell: impl FnMut(RunEvent),
-    ) -> anyhow::Result<Option<i32>> {
+    ) -> anyhow::Result<RunEnd> {
         let announced = files.iter().map(|f| SentFile {
             var: f.var.clone(),
             name: f.name.clone(),
@@ -100,15 +120,28 @@ impl Connection {
                     stderr,
                     mut text,
                     open,
+                    step,
                 } => {
                     cut(&mut text, LINE_ROOM);
                     tell(RunEvent::Printed(Printed { stderr, text, open }));
+                    if let Some(step) = step {
+                        tell(RunEvent::Step(StepRun {
+                            step: tidy(&step.step, AT_ROOM),
+                            run: tidy(&step.run, AT_ROOM),
+                            ..step
+                        }));
+                    }
                 }
-                // It stands beside this computer's own words.
-                Response::RemoteAt { at } => tell(RunEvent::At(tidy(&at, AT_ROOM))),
-                Response::RemoteExit { code } => {
+                Response::RemoteAt { at, ran_ms, still } => tell(RunEvent::At {
+                    // It stands beside this computer's own words.
+                    at: tidy(&at, AT_ROOM),
+                    ran: ran_ms.map(Duration::from_millis),
+                    still,
+                }),
+                Response::RemoteExit { code, duration_ms } => {
                     self.close().await;
-                    return Ok(code);
+                    let took = duration_ms.map(Duration::from_millis);
+                    return Ok(RunEnd { code, took });
                 }
                 Response::Refused { reason } => bail!("{reason}"),
                 _ => bail!(

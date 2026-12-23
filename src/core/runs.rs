@@ -2,7 +2,7 @@
 //! Output goes only to the UI, never to the log.
 
 use super::state::{OutputLine, RunStatus, StateHandle};
-use super::{Core, lock};
+use super::{Core, RunClock, lock};
 use crate::commands::{CommandOutput, Running};
 use crate::model::{CommandId, InstanceId};
 use crate::run_files::RunFolder;
@@ -189,34 +189,38 @@ impl Live {
 }
 
 impl Core {
-    /// Shows what a started command prints until it ends. `each` sees every
-    /// event first, and `ended` says how it went.
+    /// Shows what a started command prints until it ends, with `clock`
+    /// counting how long that takes. `each` sees every event first, and
+    /// `ended` says how it went.
     pub(super) fn follow(
         &self,
         cmd: CommandId,
+        clock: RunClock,
         rx: Receiver<CommandOutput>,
         each: impl FnMut(&CommandOutput) + Send + 'static,
         ended: impl FnOnce(&StateHandle, &RunStatus) + Send + 'static,
     ) {
-        self.follow_into(cmd, cmd, rx, each, ended);
+        self.follow_into((cmd, cmd), clock, rx, each, ended);
     }
 
-    /// A chain shares one output panel across all of its steps. Only
-    /// the chain itself finishes that panel.
+    /// A chain shares one output panel across all of its steps, so what
+    /// runs and whose panel shows it are two. Only the chain itself
+    /// finishes that panel.
     pub(super) fn follow_into(
         &self,
-        cmd: CommandId,
-        panel: CommandId,
+        (cmd, panel): (CommandId, CommandId),
+        clock: RunClock,
         rx: Receiver<CommandOutput>,
         mut each: impl FnMut(&CommandOutput) + Send + 'static,
         ended: impl FnOnce(&StateHandle, &RunStatus) + Send + 'static,
     ) {
         let (ui, runs) = (self.ui.clone(), self.runs.clone());
-        let input = lock(&runs.live).get(&cmd).and_then(|l| l.run.input.clone());
-        if input.is_some() {
+        let live = lock(&runs.live).get(&cmd).map(|l| l.run.clone());
+        if let Some(run) = live {
+            clock.start_at(run.started);
             ui.update(|s| {
                 if let Some(r) = s.command_runs.get_mut(&panel) {
-                    r.input = input;
+                    r.input = run.input.clone();
                 }
             });
         }
@@ -242,9 +246,15 @@ impl Core {
                         });
                         continue;
                     }
-                    CommandOutput::At(_) => continue,
-                    CommandOutput::Exited(code) => RunStatus::Exited(code),
-                    CommandOutput::Failed(e) => RunStatus::Failed(e),
+                    CommandOutput::At { .. } | CommandOutput::Step { .. } => continue,
+                    CommandOutput::Exited { code, took } => {
+                        clock.end(Some(took));
+                        RunStatus::Exited(code)
+                    }
+                    CommandOutput::Failed(e) => {
+                        clock.end(None);
+                        RunStatus::Failed(e)
+                    }
                 };
                 ui.update(|s| {
                     if let Some(r) = s.command_runs.get_mut(&panel) {

@@ -59,6 +59,7 @@
 0e5a42
 0e7
 0f32
+0ms
 0o000
 0o077
 0o100
@@ -73,6 +74,7 @@
 0o755
 0o775
 0o777
+0s
 0u16
 0u32
 0u64
@@ -433,6 +435,7 @@
 12g-pair-again-prompt
 12h-pair-again-main-550x360
 12i-pair-again-setup-550x360
+12s400ms
 13-settings
 132c29
 1343f
@@ -524,6 +527,7 @@
 18-activity-open
 180b
 180f
+18s77ms
 18u64
 19-peer-menu
 192c49
@@ -576,6 +580,16 @@
 1f680
 1faff
 1fffe
+1h
+1h0m0s
+1h0m5s
+1h5m
+1h5m25s
+1m0s
+1m5s
+1m5s400ms
+1s204ms
+1s999ms
 1u128
 1u16
 1u64
@@ -612,6 +626,7 @@
 21-hover-push
 212b
 2148a2
+214ms
 21b-hover-quiet
 21c-hover-row
 21d-hover-button
@@ -642,11 +657,14 @@
 255-byte
 256-bit
 25cb
+25s
+25s400ms
 25x
 26a
 26c
 27e8
 27e9
+27h26m5s
 28f
 294b42
 29c
@@ -701,8 +719,10 @@
 3c2
 3c3
 3c6f9a42-8d1e-4b7a-a5f0-2e9d7c1b8a64
+3s
 3x
 40-remote-rows
+400ms
 405a4f
 40b-remote-rows-running-light
 40c-remote-list
@@ -721,6 +741,7 @@
 41h-kept-for-nobody-editor
 41i-let-it-travel
 41j-saved-value-stays
+41s309ms
 42-help
 42b-help-copied-light
 42c-help-off
@@ -817,6 +838,11 @@
 5b7d
 5c
 5e3
+5m
+5m0s
+5m0s400ms
+5m25s
+5m25s400ms
 5x
 5xx
 6-digit
@@ -872,6 +898,8 @@
 7d8b6c1e-2f4a-4b5c-9d6e-0f1a2b3c4d60
 7f
 7f4a
+7ms
+7s
 7u8
 82e9ff
 850-entry
@@ -3513,6 +3541,7 @@ history
 hit
 hits
 hm
+hms
 hold
 holdable
 holder
@@ -4296,6 +4325,7 @@ method
 methods
 metric
 metric1
+micros
 microsoft
 microsoft's
 mid
@@ -6223,6 +6253,7 @@ some
 some-dependency
 some-dependency-00000000000000b2
 some-dependency-00000000000000b4
+somebody
 someone
 someone's
 something
@@ -6352,6 +6383,7 @@ stat
 state
 state's
 statement
+statements
 states
 static
 statistics
@@ -6456,6 +6488,7 @@ submodule
 subscribe
 subscriber
 subscription
+subsec
 substantial
 substituting
 subsystem
@@ -7068,6 +7101,7 @@ unticked
 unticking
 unticks
 until
+untimed
 untouched
 untracked
 untrackedword

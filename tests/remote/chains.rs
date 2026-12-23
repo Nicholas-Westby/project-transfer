@@ -1,7 +1,7 @@
 //! Chains end to end: one computer runs a chain another keeps, with every
 //! command in it, though it may run none of them alone.
 
-use crate::chain_support::{again, chain, group, here, on, step};
+use crate::chain_support::{again, chain, group, here, on, step, untimed};
 use crate::core_support::wait;
 use crate::remote_support::*;
 use project_transfer::chain::{Until, When};
@@ -52,26 +52,28 @@ fn a_computer_runs_a_chain_whose_commands_it_can_not_run_alone() {
     // As the first step that failed did.
     assert_eq!(run.status, RunStatus::Exited(Some(3)));
     // A step that ends in the middle of a line has it to itself.
-    assert_eq!(
-        printed(&run),
-        [
-            (false, "1 Build"),
-            (false, "built"),
-            (false, "half"),
-            (false, "Build passed."),
-            (false, "Group 2, Ship"),
-            (false, "2.1 Deploy"),
-            (true, "deployed"),
-            (true, "Deploy failed with exit code 3."),
-            (
-                false,
-                "Skipped 2.2 Build: it runs only if all earlier steps in this group passed."
-            ),
-            (false, "3 Notify"),
-            (false, "notified"),
-            (false, "Notify passed."),
-        ]
-    );
+    let lines: Vec<_> = printed(&run)
+        .into_iter()
+        .map(|(stderr, text)| (stderr, untimed(text)))
+        .collect();
+    let want = [
+        (false, "1 Build"),
+        (false, "built"),
+        (false, "half"),
+        (false, "Build passed in <time>."),
+        (false, "Group 2, Ship"),
+        (false, "2.1 Deploy"),
+        (true, "deployed"),
+        (true, "Deploy failed with exit code 3 after <time>."),
+        (
+            false,
+            "Skipped 2.2 Build: it runs only if all earlier steps in this group passed.",
+        ),
+        (false, "3 Notify"),
+        (false, "notified"),
+        (false, "Notify passed in <time>."),
+    ];
+    assert_eq!(lines, want.map(|(stderr, text)| (stderr, text.to_string())));
     // The host shows the same, and who asked.
     let sandbox = pair.sandbox.state().me.name.clone();
     wait(&pair.host, "the host to show the run", |s| {

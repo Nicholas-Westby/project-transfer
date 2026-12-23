@@ -96,6 +96,7 @@ fn running(s: &mut project_transfer::core::UiState) {
         waiting: false,
         sending: None,
         at: None,
+        clock: Default::default(),
     };
     s.command_runs.insert(HOOKS, run);
 }

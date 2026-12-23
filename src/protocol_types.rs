@@ -123,6 +123,22 @@ pub struct RunOf {
     pub inputs: Vec<(String, String)>,
 }
 
+/// How a step of a chain went, one of the times it ran.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct StepRun {
+    /// Its number in the chain, such as "2.1".
+    pub step: String,
+    /// The name of the command it runs.
+    pub run: String,
+    /// Which time this was in the chain's run, from 1.
+    #[serde(rename = "try")]
+    pub nth: u32,
+    /// None when it could not start or something stopped it.
+    pub exit_code: Option<i32>,
+    /// None when it could not start.
+    pub duration_ms: Option<u64>,
+}
+
 /// A file that goes with a run, as `RunRemote` announces it. Its bytes
 /// follow once the receiver answers `TakeFiles`.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]

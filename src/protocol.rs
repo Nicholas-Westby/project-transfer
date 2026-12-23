@@ -24,7 +24,7 @@ mod types;
 pub use response::Response;
 pub use types::{
     FILES_END, FolderScan, Parked, ProjectSummary, Reachable, RemoteCommand, RemoteFolder,
-    RemoteProject, RunOf, SentFile,
+    RemoteProject, RunOf, SentFile, StepRun,
 };
 
 /// 6 made the key exchange post-quantum, and what computers prove who they are

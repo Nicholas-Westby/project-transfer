@@ -3,7 +3,7 @@
 
 use project_transfer::core::{
     ActivityKind, ActivityLine, CommandRun, ControlState, OutputLine, PairPromptView, PeerView,
-    PromptState, RunStatus, UiState,
+    PromptState, RunClock, RunStatus, UiState,
 };
 use project_transfer::manifest::{Change, Entry, Kind, Plan};
 use project_transfer::model::{
@@ -13,6 +13,7 @@ use project_transfer::model::{
 use project_transfer::protocol::{RemoteFolder, RemoteProject};
 use project_transfer::transfer::{FolderPreview, LeftOut, Preview, TransferRequest};
 use std::path::PathBuf;
+use std::time::Duration;
 use uuid::Uuid;
 
 const ALL: Permissions = Permissions {
@@ -245,6 +246,7 @@ pub fn seeded_state() -> UiState {
             waiting: false,
             sending: None,
             at: None,
+            clock: RunClock::at(Duration::from_secs(12)),
         },
     );
     let line = |ago: i64, text: &str, kind| ActivityLine {

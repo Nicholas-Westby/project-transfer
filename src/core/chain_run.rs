@@ -3,10 +3,10 @@
 //! among the runs for as long as it goes on, which Stop ends, and each of
 //! its commands has one only while it runs (`chain_steps`).
 
-use super::Core;
 use super::chain_steps::{Halt, Steps};
 use super::runs::Reservation;
 use super::state::{CommandRun, RunStatus};
+use super::{Core, RunClock};
 use crate::chain::{Args, Chain};
 use crate::commands::CommandOutput;
 use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
@@ -23,6 +23,8 @@ pub(super) struct ChainRun {
     pub(super) args: Vec<Args>,
     /// The paired computer it is for, when it isn't for this one's user.
     pub(super) asker: Option<Asking>,
+    /// Counts the chain's own time, which every part of it can hold.
+    pub(super) clock: RunClock,
 }
 
 impl ChainRun {
@@ -69,6 +71,7 @@ impl Core {
         if self.runs.running(id) {
             bail!("This chain is running. Stop it first.");
         }
+        let shown = CommandRun::started(None);
         let (label, run) = {
             let all = self.shared.projects.read().await;
             let p = all
@@ -95,12 +98,13 @@ impl Core {
                 steps: chain.filled(p).map_err(anyhow::Error::msg)?,
                 args,
                 asker: None,
+                clock: shown.clock.clone(),
             };
             (c.label.clone(), run)
         };
         let held = self.runs.reserve(id, None);
         self.ui.update(|s| {
-            s.command_runs.insert(id, CommandRun::started(None));
+            s.command_runs.insert(id, shown);
         });
         self.ui.info(format!("Started chain `{label}`."));
         let ui = self.ui.clone();
@@ -123,7 +127,8 @@ impl Core {
         held: Reservation,
         ended: impl FnOnce(&RunStatus) + Send + 'static,
     ) {
-        let record = super::PastRun::chain(&run).track(&self.ui);
+        run.clock.start();
+        let record = super::PastRun::chain(&run).track(&self.ui, &run.clock);
         let core = self.clone();
         tokio::spawn(async move {
             let chain = run
@@ -133,12 +138,9 @@ impl Core {
                 .find(|c| c.id == run.id)
                 .expect("reviewed chain");
             let finished = core.shared.run_events.started(run.project.id, chain);
-            let steps = Steps {
-                core: &core,
-                run: &run,
-                stop: &held.stop,
-            };
+            let steps = Steps::new(&core, &run, &held.stop);
             let went = steps.run().await;
+            let took = run.clock.end(None);
             let status = match went {
                 _ if held.stop.is_cancelled() => RunStatus::Exited(None),
                 Ok(None) => RunStatus::Exited(Some(0)),
@@ -159,7 +161,7 @@ impl Core {
                     (r.sending, r.at) = (None, None);
                 }
             });
-            finished(&status);
+            finished(&status, took);
             ended(&status);
             if let Some(asker) = &run.asker {
                 // Why it failed is in what it printed.
@@ -167,7 +169,8 @@ impl Core {
                     RunStatus::Exited(code) => code,
                     _ => Some(1),
                 };
-                let _ = asker.out.send(CommandOutput::Exited(code)).await;
+                let took = took.unwrap_or_default();
+                let _ = asker.out.send(CommandOutput::Exited { code, took }).await;
             }
         });
     }

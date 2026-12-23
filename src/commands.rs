@@ -7,63 +7,30 @@ use std::path::Path;
 use std::process::Stdio;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Sender, SyncSender};
+use std::time::Instant;
 
 /// The longest piece of output handed on as one line. A line that never
 /// ends would otherwise be held whole, however much the command prints.
 pub const MAX_LINE: usize = 64 * 1024;
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum CommandOutput {
-    /// A line, or a piece of one too long to hand on whole. `open` when
-    /// no line end followed the text: the line goes on in the next piece,
-    /// or the output ended without one.
-    Line {
-        stderr: bool,
-        text: String,
-        open: bool,
-    },
-    /// What a chain of commands is at now. No command says this.
-    At(String),
-    /// None when Stop or a signal ended the process.
-    Exited(Option<i32>),
-    Failed(String),
-}
-
-/// Where a command's output goes.
-pub trait Sink: Clone + Send + 'static {
-    /// False once nobody reads it any more.
-    fn put(&self, out: CommandOutput) -> bool;
-}
-
-impl Sink for Sender<CommandOutput> {
-    fn put(&self, out: CommandOutput) -> bool {
-        self.send(out).is_ok()
-    }
-}
-
-/// Holds the command back while its reader falls behind: it waits to
-/// print, as it would at a full pipe, and nothing piles up here.
-impl Sink for SyncSender<CommandOutput> {
-    fn put(&self, out: CommandOutput) -> bool {
-        self.send(out).is_ok()
-    }
-}
 
 #[path = "commands_interactive.rs"]
 mod interactive;
 #[cfg(windows)]
 #[path = "commands_job.rs"]
 mod job;
+#[path = "commands_output.rs"]
+mod output;
 #[path = "commands_pieces.rs"]
 mod pieces;
 #[cfg(any(windows, test))]
 #[path = "commands_powershell.rs"]
 mod powershell;
 pub use interactive::Replies;
+pub use output::{CommandOutput, Sink};
 
 pub struct Running {
     pub(crate) input: Option<Replies>,
+    pub(crate) started: Instant,
     /// Unix stops the command's process group by its id.
     #[cfg(unix)]
     pid: u32,
@@ -228,6 +195,7 @@ pub(crate) fn run_with_input(
             shell.stdin(Stdio::piped());
         }
     }
+    let started = Instant::now();
     let mut child = shell.spawn().context("could not start the shell")?;
     drop(shell);
     #[cfg(windows)]
@@ -262,17 +230,23 @@ pub(crate) fn run_with_input(
             let _ = r.join();
         }
         d.store(true, Ordering::SeqCst);
+        // Before it is told, which can take a slow reader a while.
+        let took = started.elapsed();
         #[cfg(unix)]
         let code = std::process::ExitStatus::code;
         #[cfg(windows)]
         let code = job::code;
         out.put(match status {
-            Ok(s) => CommandOutput::Exited(code(&s)),
+            Ok(s) => CommandOutput::Exited {
+                code: code(&s),
+                took,
+            },
             Err(e) => CommandOutput::Failed(e),
         });
     });
     Ok(Running {
         input,
+        started,
         #[cfg(unix)]
         pid,
         #[cfg(windows)]

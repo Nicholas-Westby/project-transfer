@@ -65,7 +65,7 @@ pub use pair_server::PairSlot;
 pub use park::Parking;
 pub use parker::Parker;
 pub use peek::{FilePart, PartError};
-pub use remote_call::{Printed, RunEvent};
+pub use remote_call::{Printed, RunEnd, RunEvent};
 pub use server::serve;
 pub use writers::{Busy, Way, Writer, Writers, Writing};
 
@@ -135,6 +135,9 @@ pub enum NetEvent {
         command: crate::model::CommandId,
         peer: InstanceId,
         failed: bool,
+        /// How long this computer had a part in it. None for a pull that
+        /// read no file.
+        took: Option<std::time::Duration>,
     },
     Received {
         project: ProjectId,

@@ -26,7 +26,7 @@ pub(super) fn collect(rx: &mpsc::Receiver<CommandOutput>, secs: u64) -> Vec<Comm
     while let Some(left) = end.checked_duration_since(Instant::now()) {
         match rx.recv_timeout(left) {
             Ok(o) => {
-                let last = matches!(o, CommandOutput::Exited(_) | CommandOutput::Failed(_));
+                let last = matches!(o, CommandOutput::Exited { .. } | CommandOutput::Failed(_));
                 all.push(o);
                 if last {
                     break;
@@ -36,6 +36,14 @@ pub(super) fn collect(rx: &mpsc::Receiver<CommandOutput>, secs: u64) -> Vec<Comm
         }
     }
     all
+}
+
+/// What the command exited with, which is the last it says.
+pub(super) fn code(got: &[CommandOutput]) -> Option<i32> {
+    match got.last() {
+        Some(CommandOutput::Exited { code, .. }) => *code,
+        _ => panic!("it hasn't ended: {got:?}"),
+    }
 }
 
 #[test]
@@ -86,7 +94,7 @@ fn streams_output_then_exit_code() {
         text: "oops".into(),
         open: false,
     }));
-    assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))));
+    assert_eq!(code(&got), Some(0));
 }
 
 /// A script of several lines, saved as the command box leaves it: what
@@ -115,7 +123,7 @@ fn the_lines_of_a_command_run_as_one_script() {
         open: false,
     };
     assert!(got.contains(&said), "{got:?}");
-    assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))));
+    assert_eq!(code(&got), Some(0));
 }
 
 #[cfg(unix)]
@@ -124,10 +132,7 @@ fn reports_exit_code() {
     let dir = tempfile::tempdir().unwrap();
     let (tx, rx) = mpsc::channel();
     run("exit 3", dir.path(), &[], tx).unwrap();
-    assert_eq!(
-        collect(&rx, 10).last(),
-        Some(&CommandOutput::Exited(Some(3)))
-    );
+    assert_eq!(code(&collect(&rx, 10)), Some(3));
 }
 
 #[cfg(unix)]
@@ -156,7 +161,7 @@ fn stop_kills_children_too() {
     running.stop();
     let got = collect(&rx, 2);
     assert!(
-        matches!(got.last(), Some(CommandOutput::Exited(_))),
+        matches!(got.last(), Some(CommandOutput::Exited { .. })),
         "{got:?}"
     );
     assert!(t.elapsed() < Duration::from_secs(2));
@@ -183,7 +188,7 @@ fn invalid_utf8_does_not_end_the_stream() {
         text: "after".into(),
         open: false,
     }));
-    assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))));
+    assert_eq!(code(&got), Some(0));
 }
 
 #[cfg(unix)]
@@ -201,7 +206,7 @@ fn stop_works_while_a_background_child_holds_the_pipes() {
     running.stop();
     let got = collect(&rx, 2);
     assert!(
-        matches!(got.last(), Some(CommandOutput::Exited(_))),
+        matches!(got.last(), Some(CommandOutput::Exited { .. })),
         "{got:?}"
     );
     assert!(t.elapsed() < Duration::from_secs(2));
@@ -224,7 +229,7 @@ fn stop_ends_what_the_shell_started_on_windows() {
     running.stop();
     let got = collect(&rx, 5);
     // Not a code, which would read as the command's own.
-    assert_eq!(got.last(), Some(&CommandOutput::Exited(None)), "{got:?}");
+    assert_eq!(code(&got), None, "{got:?}");
     assert!(t.elapsed() < Duration::from_secs(5));
 }
 

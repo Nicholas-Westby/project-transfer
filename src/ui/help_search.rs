@@ -55,6 +55,11 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Write a variable that starts with INPUT_, such as \"$INPUT_NOTES\", in a command's script and the command asks for it each time it runs. In the command's editor, choose a type for each input under Asks when it runs. Tick Required for one that must not be left empty. Most types take no empty value, so their inputs are always required. The computer that runs the command checks every value before the script starts.",
     ),
     (
+        "Run history and run times",
+        "log past runs duration how long timer clock elapsed seconds milliseconds",
+        "Choose History beside a command to see its runs since the app opened: who asked for each, when it started, how long it took and how it ended. The time is the command's own, without the wait for approval, for an earlier run or for files. The line under a command's output shows it too, with a clock while the command runs. Show inputs reveals the values of one run. Quitting the app clears the history.",
+    ),
+    (
         "Scratchpad",
         "notes text clipboard rename send clear links urls website browser",
         "Open Scratchpad beside Activity. Name a note, enter text and save it or send a copy to a paired computer. The web addresses in a note are listed under its text, and a click opens one in your browser. Open note lists a note from another computer as From and that computer's name. A note holds only what shows, and Remove hidden characters takes out what would not. Clear removes the local copy. Notes last until you quit. Programs can use the Control API to work with notes.",

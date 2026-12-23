@@ -1,12 +1,11 @@
 //! Recent runs are private to this window. Keep parameters out of Debug,
 //! the log, backups and the wire, and share them across frame snapshots.
-use super::{RunStatus, StateHandle, chain_run::ChainRun, remote_calls::RemoteAsk};
+use super::{RunClock, RunStatus, StateHandle, chain_run::ChainRun, remote_calls::RemoteAsk};
 use crate::model::{CommandId, InstanceId, ProjectId, groups::Row};
 use crate::run_files::RunFolder;
 use crate::transfer::projects::now_ms;
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 use uuid::Uuid;
 
 const PER_COMMAND: usize = 50;
@@ -52,8 +51,9 @@ pub struct PastRun {
     pub row: Row,
     pub source: String,
     pub at_ms: i64,
-    started: Instant,
-    pub took: Option<Duration>,
+    /// How long it has gone on, or took. Whatever else shows the run
+    /// shares it.
+    pub clock: RunClock,
     pub outcome: Outcome,
     pub parameters: Vec<(String, String)>,
     pub truncated: bool,
@@ -68,8 +68,7 @@ impl PastRun {
             row,
             source,
             at_ms: now_ms(),
-            started: Instant::now(),
-            took: None,
+            clock: RunClock::default(),
             outcome: Outcome::Running,
             parameters: vec![],
             truncated: false,
@@ -148,14 +147,28 @@ impl PastRun {
         run
     }
 
-    pub(super) fn track(self, ui: &StateHandle) -> Tracking {
-        let id = self.id;
-        ui.update(|s| s.history.start(self));
+    /// Keeps it in the history from now on, with the time that `clock`
+    /// counts.
+    pub(super) fn track(self, ui: &StateHandle, clock: &RunClock) -> Tracking {
+        let run = Self {
+            clock: clock.clone(),
+            ..self
+        };
+        let id = run.id;
+        ui.update(|s| s.history.start(run));
         Tracking {
             ui: ui.clone(),
             id,
+            clock: clock.clone(),
             outcome: Outcome::Stopped,
         }
+    }
+
+    /// The same for a run that starts as it is asked for.
+    pub(super) fn track_now(self, ui: &StateHandle) -> Tracking {
+        let clock = RunClock::default();
+        clock.start();
+        self.track(ui, &clock)
     }
 }
 
@@ -185,7 +198,6 @@ impl History {
         if let Some(run) = Arc::make_mut(&mut self.0).iter_mut().find(|r| r.id == id) {
             let run = Arc::make_mut(run);
             run.outcome = outcome;
-            run.took = Some(run.started.elapsed());
         }
     }
 
@@ -212,6 +224,7 @@ impl History {
 pub(super) struct Tracking {
     ui: StateHandle,
     id: Uuid,
+    clock: RunClock,
     outcome: Outcome,
 }
 
@@ -223,6 +236,8 @@ impl Tracking {
 
 impl Drop for Tracking {
     fn drop(&mut self) {
+        // Does nothing where the run said itself how long it took.
+        self.clock.end(None);
         self.ui.update(|s| s.history.finish(self.id, self.outcome));
     }
 }

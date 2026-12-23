@@ -174,6 +174,7 @@ pub fn all(dir: &Path) {
             waiting: true,
             sending: Some((120_400_000, 310_000_000)),
             at: None,
+            clock: Default::default(),
         };
         s.remote_runs.insert((DESKTOP, TOKEN), run);
     });

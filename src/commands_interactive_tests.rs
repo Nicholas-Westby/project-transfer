@@ -1,5 +1,8 @@
 use super::*;
-use crate::commands::{run_with_input, tests::collect};
+use crate::commands::{
+    run_with_input,
+    tests::{code, collect},
+};
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -25,7 +28,7 @@ fn a_prompt_is_visible_before_the_command_has_a_reply() {
                 break;
             }
         }
-        if matches!(event, CommandOutput::Exited(_)) {
+        if matches!(event, CommandOutput::Exited { .. }) {
             panic!("missing prompt: {lines:?}, {event:?}");
         }
         lines.push(event);
@@ -35,7 +38,7 @@ fn a_prompt_is_visible_before_the_command_has_a_reply() {
     input.send(Some("second option".into())).unwrap();
     let got = collect(&rx, 5);
     running.stop();
-    assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))), "{got:?}");
+    assert_eq!(code(&got), Some(0), "{got:?}");
     assert!(!format!("{got:?}").contains("second option"));
 }
 
@@ -53,7 +56,7 @@ fn an_empty_reply_and_end_of_input_are_different() {
     input.send(None).unwrap();
     let got = collect(&rx, 5);
     running.stop();
-    assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))), "{got:?}");
+    assert_eq!(code(&got), Some(0), "{got:?}");
 }
 
 #[cfg(windows)]
@@ -82,7 +85,7 @@ Write-Output 'done'
     }
     let got = collect(&rx, 10);
     running.stop();
-    assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))), "{got:?}");
+    assert_eq!(code(&got), Some(0), "{got:?}");
     printed.push_str(&format!("{got:?}"));
     assert!(
         !printed.contains("größer") && !printed.contains("tésté1"),
@@ -105,7 +108,7 @@ exit 17
     let running = run_with_input(script, dir.path(), &env, out, true).unwrap();
     let got = collect(&rx, 10);
     running.stop();
-    assert_eq!(got, vec![CommandOutput::Exited(Some(17))]);
+    assert_eq!((got.len(), code(&got)), (1, Some(17)), "{got:?}");
 }
 
 #[cfg(windows)]
@@ -119,7 +122,7 @@ fn native_output_and_error_text_use_utf8_for_local_and_remote_runs() {
         assert_eq!(running.input.is_some(), local);
         let got = collect(&rx, 10);
         running.stop();
-        assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))), "{got:?}");
+        assert_eq!(code(&got), Some(0), "{got:?}");
         let mut stdout = String::new();
         let mut stderr = String::new();
         for event in got {

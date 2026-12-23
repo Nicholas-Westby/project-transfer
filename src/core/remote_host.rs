@@ -142,7 +142,9 @@ impl Core {
                 theirs: format!("`{label}` could not start on {me}: {e:#}"),
                 ours: format!("it asked to run `{label}`, which could not start: {e:#}"),
             })?;
-        let record = record.track(&self.ui);
+        let shown = CommandRun::started(Some(who.name.to_string()));
+        let clock = shown.clock.clone();
+        let record = record.track(&self.ui, &clock);
         let stopped_here = CancellationToken::new();
         let asker = runs::Asker {
             id: who.id,
@@ -153,8 +155,7 @@ impl Core {
         let running = self.runs.add(cmd, running, Some(asker), files);
         let asker = who.name.to_string();
         self.ui.update(|s| {
-            s.command_runs
-                .insert(cmd, CommandRun::started(Some(asker.clone())));
+            s.command_runs.insert(cmd, shown);
         });
         // Names only: the values can be anything, secrets included.
         let asked: Vec<&str> = env
@@ -175,6 +176,7 @@ impl Core {
         });
         self.follow(
             cmd,
+            clock.clone(),
             rx,
             move |out: &CommandOutput| {
                 // An asker that left is no reason to stop reading: the
@@ -183,7 +185,7 @@ impl Core {
             },
             move |ui, status| {
                 record.finish(status.into());
-                finished(status);
+                finished(status, clock.read());
                 match status {
                     RunStatus::Exited(Some(code)) => ui.info(format!(
                         "{asker} ran `{label}` in `{project}`{with}: exit code {code}."

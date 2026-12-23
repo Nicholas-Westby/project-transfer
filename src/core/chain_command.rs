@@ -1,52 +1,87 @@
 //! One command of a chain, each time it runs: whether it is still what was
 //! looked over, its files, its turn and its output.
 
+use super::RunClock;
+use super::chain_pieces::Pieces;
 use super::chain_run::{Asking, ChainRun};
-use super::chain_steps::{Halt, Steps, Went};
+use super::chain_steps::{Halt, Steps, Turn, Went};
 use super::remote_host::LINES_AHEAD;
 use super::run_files_here::with_files;
 use super::state::RunStatus;
 use crate::chain::{Args, Chain, member};
-use crate::commands::{self, CommandOutput};
+use crate::commands;
 use crate::model::{Command, CommandId, Project};
-use crate::{command_inputs, input_types, remote_commands, run_files};
+use crate::protocol::StepRun;
+use crate::{command_inputs, input_types, remote_commands, run_files, units};
 use anyhow::{Context, anyhow};
 use std::path::PathBuf;
-use tokio::sync::{MutexGuard, mpsc, oneshot};
+use tokio::sync::{MutexGuard, oneshot};
 
 impl Steps<'_> {
-    pub(super) async fn command(&self, c: &Command, args: &Args) -> Result<Went, Halt> {
-        let status = self.ran(c, args).await?;
-        if self.stop.is_cancelled() {
+    pub(super) async fn command(&self, turn: Turn<'_>) -> Result<Went, Halt> {
+        let (label, nth) = (&turn.command.label, self.count(turn.at));
+        let clock = RunClock::default();
+        let status = self.ran(&turn, &clock).await?;
+        let (stopped, took) = (self.stop.is_cancelled(), clock.read());
+        if stopped && took.is_none() {
             return Err(Halt::Stopped);
         }
-        let status = match status {
-            // Not by stopping the chain: something else ended it.
-            RunStatus::Exited(None) => RunStatus::Failed(format!("`{}` was interrupted.", c.label)),
-            status => status,
-        };
-        let passed = status == RunStatus::Exited(Some(0));
+        let after = took.map(units::run_time).unwrap_or_default();
         let said = match &status {
+            RunStatus::Exited(Some(0)) => format!("{label} passed in {after}."),
+            RunStatus::Exited(Some(code)) => {
+                format!("{label} failed with exit code {code} after {after}.")
+            }
+            RunStatus::Exited(None) if stopped => format!("{label} was stopped after {after}."),
+            // Not by stopping the chain: something else ended it.
+            RunStatus::Exited(None) => format!("`{label}` was interrupted after {after}."),
             RunStatus::Failed(why) => why.clone(),
-            RunStatus::Exited(Some(0)) => format!("{} passed.", c.label),
-            RunStatus::Exited(Some(code)) => format!("{} failed with exit code {code}.", c.label),
-            _ => return Err(anyhow!("Lost track of `{}`.", c.label).into()),
+            RunStatus::Running => return Err(anyhow!("Lost track of `{label}`.").into()),
         };
-        self.say(said, !passed).await;
-        Ok((!passed).then_some(status))
+        let exit_code = match status {
+            RunStatus::Exited(code) => code,
+            _ => None,
+        };
+        let run = StepRun {
+            step: turn.number.into(),
+            run: label.clone(),
+            nth,
+            exit_code,
+            duration_ms: took.map(units::millis),
+        };
+        let wrong = exit_code != Some(0) && !stopped;
+        self.say_went(said.clone(), wrong, run).await;
+        if stopped {
+            return Err(Halt::Stopped);
+        }
+        Ok(match status {
+            RunStatus::Exited(Some(0)) => None,
+            RunStatus::Exited(None) => Some(RunStatus::Failed(said)),
+            status => Some(status),
+        })
     }
 
-    /// Runs `c` once. A step that can't start has failed, which the steps
-    /// after it can put right; a chain that changed goes no further.
-    async fn ran(&self, c: &Command, args: &Args) -> Result<RunStatus, Halt> {
+    /// Runs the step once, with `clock` counting how long that takes. One
+    /// that can't start has failed, which the steps after it can put right;
+    /// a chain that changed goes no further.
+    async fn ran(&self, turn: &Turn<'_>, clock: &RunClock) -> Result<RunStatus, Halt> {
+        let (c, args) = (turn.command, &self.run.args[turn.at]);
         let failed = |why: String| Ok(RunStatus::Failed(why));
         let label = &c.label;
+        // What it waits for until it starts is no time of the chain's.
+        let held = self.run.clock.hold();
+        let mut waited = false;
         let folder = match run_files::file_inputs(&c.line, &c.input_types).is_empty() {
             true => None,
-            false => match self.files(c, args).await {
-                Ok(folder) => folder,
-                Err(why) => return failed(format!("{why:#}")),
-            },
+            false => {
+                waited = true;
+                let copying = format!("Copying files for {} {label}", turn.number);
+                self.now(copying).await;
+                match self.files(c, args).await {
+                    Ok(folder) => folder,
+                    Err(why) => return failed(format!("{why:#}")),
+                }
+            }
         };
         if let Some(who) = &self.run.asker
             && !who.approved
@@ -69,12 +104,15 @@ impl Steps<'_> {
                 .filter_map(|f| f.file_name())
                 .map(|n| n.to_string_lossy().into_owned())
                 .collect();
+            waited = true;
+            let asking = format!("Waiting for approval to run {} {label}", turn.number);
+            self.now(asking).await;
             tokio::select! {
                 () = self.stop.cancelled() => return Err(Halt::Stopped),
                 choice = self.core.approve(request.into()) => choice.map_err(|r| anyhow!(r.theirs))?,
             }
         }
-        let Some(starting) = self.turn(c).await? else {
+        let Some(starting) = self.turn(c, &mut waited).await? else {
             return failed(format!("`{label}` is running already."));
         };
         let all = self.core.shared.projects.read().await;
@@ -114,14 +152,18 @@ impl Steps<'_> {
                 Ok(running) => running,
                 Err(e) => return failed(format!("`{label}` could not start: {e:#}")),
             };
-        let record = record.track(&self.core.ui);
+        held.until(running.started);
+        let record = record.track(&self.core.ui, clock);
         let running = self.core.runs.add(c.id, running, None, folder);
         drop((all, starting));
+        if waited {
+            self.now(turn.running.clone()).await;
+        }
         let (send, mut ended) = oneshot::channel();
         let mut asker = Pieces::to(self.run.asker.as_ref().map(|a| a.out.clone()));
         self.core.follow_into(
-            c.id,
-            self.run.id,
+            (c.id, self.run.id),
+            clock.clone(),
             rx,
             move |out| asker.pass(out),
             move |_, status| {
@@ -158,8 +200,13 @@ impl Steps<'_> {
 
     /// Keeps every other run from starting, once none of `c` is under way.
     /// For a paired computer a step waits its turn, as a command does. This
-    /// computer's user sees that it is busy, and gets None.
-    async fn turn(&self, c: &Command) -> Result<Option<MutexGuard<'_, ()>>, Halt> {
+    /// computer's user sees that it is busy, and gets None. `waited` is set
+    /// once the chain says that it waits.
+    async fn turn(
+        &self,
+        c: &Command,
+        waited: &mut bool,
+    ) -> Result<Option<MutexGuard<'_, ()>>, Halt> {
         let mut said = false;
         loop {
             // Listening before looking, so a run that ends in between
@@ -176,11 +223,10 @@ impl Steps<'_> {
                 return Ok(None);
             }
             if !std::mem::replace(&mut said, true) {
-                self.say(
-                    format!("Waiting for another run of {} to end.", c.label),
-                    false,
-                )
-                .await;
+                *waited = true;
+                let waiting = format!("Waiting for another run of {} to end", c.label);
+                self.now(waiting.clone()).await;
+                self.say(waiting + ".", false).await;
             }
             tokio::select! {
                 () = ended => {}
@@ -245,54 +291,3 @@ fn primary(p: &Project) -> Option<PathBuf> {
     let primary = p.folders.iter().find(|f| f.id == p.primary)?;
     primary.local_path.clone()
 }
-
-/// Passes what a step prints on to the computer that asked for the chain.
-/// A step can end in the middle of a line, and what comes next, of the
-/// chain or of another step, starts a line of its own: so a piece without a
-/// line end is kept until it is known whether more of its line follows.
-struct Pieces {
-    to: Option<mpsc::Sender<CommandOutput>>,
-    /// Kept from the output, and from the error output.
-    kept: [Option<String>; 2],
-}
-
-impl Pieces {
-    fn to(to: Option<mpsc::Sender<CommandOutput>>) -> Pieces {
-        Pieces {
-            to,
-            kept: [None, None],
-        }
-    }
-
-    fn pass(&mut self, out: &CommandOutput) {
-        let Some(to) = &self.to else { return };
-        // An asker that left is no reason to stop reading: the chain is
-        // being stopped, and this computer still shows it.
-        let put = |stderr, text, open| {
-            let _ = to.blocking_send(CommandOutput::Line { stderr, text, open });
-        };
-        match out {
-            CommandOutput::Line { stderr, text, open } => {
-                let kept = &mut self.kept[usize::from(*stderr)];
-                if let Some(before) = kept.take() {
-                    put(*stderr, before, true);
-                }
-                match open {
-                    true => *kept = Some(text.clone()),
-                    false => put(*stderr, text.clone(), false),
-                }
-            }
-            _ => {
-                for (stderr, kept) in [false, true].into_iter().zip(&mut self.kept) {
-                    if let Some(last) = kept.take() {
-                        put(stderr, last, false);
-                    }
-                }
-            }
-        }
-    }
-}
-
-#[cfg(test)]
-#[path = "chain_command_tests.rs"]
-mod tests;

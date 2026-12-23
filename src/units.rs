@@ -50,6 +50,49 @@ pub fn clock(d: Duration) -> String {
     }
 }
 
+/// How long a run of a command took: "400ms", "25s400ms", "5m25s400ms",
+/// and without milliseconds from an hour on, "1h5m25s". Cut off, as
+/// `millis` is, so that a program reads the same time.
+pub fn run_time(d: Duration) -> String {
+    let mut parts = hours_down(d);
+    if parts[0].0 == 0 {
+        parts.push((d.subsec_millis().into(), "ms"));
+    }
+    let counts = |(n, _): &(u64, &str)| *n > 0;
+    let Some(last) = parts.iter().rposition(counts) else {
+        return "0ms".into();
+    };
+    parts.truncate(last + 1);
+    joined(&parts)
+}
+
+/// The same while the run goes on, in whole seconds: "25s", "5m0s".
+pub fn run_clock(d: Duration) -> String {
+    joined(&hours_down(d))
+}
+
+/// A run's time as a program gets it.
+pub fn millis(d: Duration) -> u64 {
+    d.as_millis().try_into().unwrap_or(u64::MAX)
+}
+
+fn hours_down(d: Duration) -> Vec<(u64, &'static str)> {
+    let secs = d.as_secs();
+    vec![
+        (secs / 3600, "h"),
+        (secs % 3600 / 60, "m"),
+        (secs % 60, "s"),
+    ]
+}
+
+/// From the first unit that counts, or else the last one alone.
+fn joined(parts: &[(u64, &str)]) -> String {
+    let first = parts.iter().position(|(n, _)| *n > 0);
+    let from = first.unwrap_or(parts.len() - 1);
+    let each = parts[from..].iter().map(|(n, unit)| format!("{n}{unit}"));
+    each.collect()
+}
+
 /// An estimate, rounded so it does not twitch from one second to the next.
 pub fn about(d: Duration) -> String {
     let secs = d.as_secs_f64();
@@ -127,6 +170,63 @@ mod tests {
         assert_eq!(clock(Duration::from_millis(7_900)), "7 s");
         assert_eq!(clock(s(754)), "12 min 34 s");
         assert_eq!(clock(s(3_600)), "1 h 0 min");
+    }
+
+    #[test]
+    fn a_runs_time_is_told_to_the_millisecond_until_it_takes_an_hour() {
+        let ms = Duration::from_millis;
+        for (took, said) in [
+            (ms(0), "0ms"),
+            (ms(7), "7ms"),
+            (ms(400), "400ms"),
+            (ms(25_400), "25s400ms"),
+            (ms(325_400), "5m25s400ms"),
+            (ms(3_925_400), "1h5m25s"),
+            (s(98_765), "27h26m5s"),
+        ] {
+            assert_eq!(run_time(took), said);
+        }
+    }
+
+    /// Nothing is left out from the middle, where it would be missed.
+    #[test]
+    fn a_runs_time_ends_with_the_last_unit_that_counts() {
+        let ms = Duration::from_millis;
+        for (took, said) in [
+            (s(25), "25s"),
+            (s(300), "5m"),
+            (s(3_600), "1h"),
+            (s(3_900), "1h5m"),
+            (ms(300_400), "5m0s400ms"),
+            (s(3_605), "1h0m5s"),
+            // Too short to show beside an hour.
+            (ms(3_600_400), "1h"),
+        ] {
+            assert_eq!(run_time(took), said);
+        }
+    }
+
+    /// A program reads whole milliseconds, cut off, of the same run.
+    #[test]
+    fn a_runs_time_is_cut_off_as_a_programs_is() {
+        assert_eq!(run_time(Duration::from_micros(999)), "0ms");
+        assert_eq!(run_time(Duration::from_micros(1_999_999)), "1s999ms");
+        assert_eq!(millis(Duration::from_micros(1_999_999)), 1_999);
+        assert_eq!(millis(Duration::MAX), u64::MAX);
+    }
+
+    #[test]
+    fn the_clock_of_a_run_keeps_its_seconds() {
+        let ms = Duration::from_millis;
+        for (so_far, said) in [
+            (ms(0), "0s"),
+            (ms(7_900), "7s"),
+            (s(60), "1m0s"),
+            (s(325), "5m25s"),
+            (s(3_600), "1h0m0s"),
+        ] {
+            assert_eq!(run_clock(so_far), said);
+        }
     }
 
     #[test]

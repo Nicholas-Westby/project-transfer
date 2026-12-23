@@ -7,6 +7,7 @@ use crate::net::NetEvent;
 use crate::protocol::Response;
 use crate::remote_commands::{self, PULL_FILES, PUSH_FILES};
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::oneshot;
 
@@ -68,6 +69,7 @@ pub(super) async fn used(
     project: ProjectId,
     kind: &str,
     failed: bool,
+    took: Option<Duration>,
 ) {
     if !ctx.by_offer && state.approved.is_none() {
         return;
@@ -86,6 +88,7 @@ pub(super) async fn used(
             command,
             peer,
             failed,
+            took,
         });
     }
 }

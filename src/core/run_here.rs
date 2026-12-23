@@ -195,13 +195,15 @@ impl Core {
             return Ok(false);
         }
         // In place before the first line of output can arrive.
+        let shown = CommandRun::started(None);
+        let clock = shown.clock.clone();
         self.ui.update(|s| {
-            s.command_runs.insert(cmd, CommandRun::started(None));
+            s.command_runs.insert(cmd, shown);
         });
         let (tx, rx) = std::sync::mpsc::channel();
         let record =
             super::PastRun::here(id, cmd, "You".into(), &env, files.as_ref().map(|f| &f.0))
-                .track(&self.ui);
+                .track(&self.ui, &clock);
         let env = command.environment(env);
         let running = match commands::run_with_input(&command.line, &cwd, &env, tx, true) {
             Ok(r) => r,
@@ -252,11 +254,12 @@ impl Core {
         let label = command.label;
         self.follow(
             cmd,
+            clock.clone(),
             rx,
             |_| {},
             move |ui, status| {
                 record.finish(status.into());
-                finished(status);
+                finished(status, clock.read());
                 match status {
                     RunStatus::Exited(Some(code)) => {
                         ui.info(format!("`{label}` finished with exit code {code}."))

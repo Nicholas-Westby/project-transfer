@@ -3,7 +3,7 @@
 //! which the host's user accepts or rejects.
 
 use crate::api_support::api;
-use crate::chain_support::{again, chain, group, here, on, step};
+use crate::chain_support::{again, chain, group, here, on, step, untimed};
 use crate::core_support::wait;
 use crate::proposal_support::*;
 use crate::remote_support::*;
@@ -16,6 +16,11 @@ fn command_of(core: &AppCore, project: ProjectId, id: CommandId) -> Command {
     let s = core.state();
     let p = s.project(project).unwrap();
     p.commands.iter().find(|c| c.id == id).unwrap().clone()
+}
+
+fn untimed_all(stdout: &Value) -> String {
+    let lines = stdout.as_str().unwrap().lines();
+    lines.map(|l| untimed(l) + "\n").collect()
 }
 
 #[test]
@@ -78,9 +83,10 @@ fn a_program_lists_a_chain_step_by_step_and_runs_it() {
     assert_eq!(status, 200, "{ran}");
     assert_eq!(ran["exit_code"], 0);
     assert_eq!(
-        ran["stdout"],
-        "1 Tag · 1 of 2\ntag v1\nTag passed.\n1 Tag · 2 of 2\ntag v1\nTag passed.\n\
-         Group 2, Tell\n2.1 Notify\nNotify passed.\n"
+        untimed_all(&ran["stdout"]),
+        "1 Tag · 1 of 2\ntag v1\nTag passed in <time>.\n\
+         1 Tag · 2 of 2\ntag v1\nTag passed in <time>.\n\
+         Group 2, Tell\n2.1 Notify\nNotify passed in <time>.\n"
     );
     assert_eq!(ran["stderr"], "told of v1 of garden\n");
 
@@ -163,12 +169,13 @@ fn a_program_proposes_a_chain_with_a_new_command_in_it() {
     let (status, ran) = api.run(json!({"command": "Ship"}));
     assert_eq!(status, 200, "{ran}");
     assert_eq!(ran["exit_code"], 0);
-    let stdout = ran["stdout"].as_str().unwrap();
-    assert!(stdout.contains("deployed\nDeploy passed.\n"), "{stdout}");
-    assert!(
-        stdout.contains("2.1 Is it up · try 1 of at most 5\nup\nIs it up passed.\n"),
-        "{stdout}"
-    );
+    let stdout = untimed_all(&ran["stdout"]);
+    for said in [
+        "deployed\nDeploy passed in <time>.\n",
+        "2.1 Is it up · try 1 of at most 5\nup\nIs it up passed in <time>.\n",
+    ] {
+        assert!(stdout.contains(said), "{stdout}");
+    }
 }
 
 #[test]

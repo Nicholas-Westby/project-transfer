@@ -2,7 +2,7 @@
 //! once confirmed. Standalone API transfers have no command row.
 use super::control_pull_words::{By, Went};
 use super::history::Tracking;
-use super::{Core, Outcome, PastRun, StateHandle};
+use super::{Core, Outcome, PastRun, RunClock, StateHandle};
 use crate::control::commands::Offered;
 use crate::control::job::Job;
 use crate::control::pull::PullEnd;
@@ -19,10 +19,10 @@ impl PastRun {
         )
     }
 
-    pub(super) fn transfer(job: &Job, ui: &StateHandle) -> Option<Tracking> {
+    pub(super) fn transfer(job: &Job, ui: &StateHandle, clock: &RunClock) -> Option<Tracking> {
         let row = Row::There(job.computer, job.command.as_ref()?.id);
         let source = format!("Control API · On {}", job.computer_name);
-        Some(Self::new(job.project, row, source).track(ui))
+        Some(Self::new(job.project, row, source).track(ui, clock))
     }
 }
 
@@ -46,7 +46,7 @@ impl Core {
             "Send everything",
             if req.send_everything { "Yes" } else { "No" },
         );
-        Some(run.track(&self.ui))
+        Some(run.track_now(&self.ui))
     }
 }
 

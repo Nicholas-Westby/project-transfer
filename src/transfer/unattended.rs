@@ -38,13 +38,15 @@ pub struct OnlyHere {
 /// The preview of a pull nobody will look over. A folder new to this
 /// computer goes under its Projects folder: where the other computer
 /// keeps it is that computer's word, and under home it could name a
-/// folder this computer's programs start from.
+/// folder this computer's programs start from. `begins` is called once
+/// nobody's approval is waited for any more.
 pub async fn prepare_unseen(
     conn: &mut Connection,
     shared: &Shared,
     req: TransferRequest,
+    begins: impl FnOnce(),
 ) -> anyhow::Result<Preview> {
-    prepare_with(conn, shared, req, Default::default(), false).await
+    prepare_with(conn, shared, req, Default::default(), false, begins).await
 }
 
 /// Ticks every line of `p`, so that running it leaves the receiving

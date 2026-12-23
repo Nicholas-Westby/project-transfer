@@ -12,6 +12,7 @@ mod batch_run;
 mod batch_state;
 mod chain_command;
 mod chain_library;
+mod chain_pieces;
 mod chain_run;
 mod chain_save;
 mod chain_steps;
@@ -51,6 +52,7 @@ mod pair_time;
 mod pairing;
 mod peers;
 mod poll;
+mod program_run;
 mod progress;
 mod projects;
 mod proposed;
@@ -69,6 +71,7 @@ mod remote_checks;
 mod remote_host;
 mod remote_offers;
 mod remote_offers_pulls;
+mod run_clock;
 mod run_files_here;
 mod run_here;
 mod run_state;
@@ -102,6 +105,7 @@ pub use pair_again::NEW_KEYS;
 pub use pull_files::FileGrant;
 pub(crate) use pull_files::GrantKind;
 pub use remote_calls::RemoteAsk;
+pub use run_clock::RunClock;
 pub use state::{
     ACTIVITY_CAP, ActivityKind, ActivityLine, CommandRun, ControlState, OUTPUT_CAP,
     OutgoingPairView, OutputLine, PairPromptView, PairState, PeerView, PromptState, RunStatus,

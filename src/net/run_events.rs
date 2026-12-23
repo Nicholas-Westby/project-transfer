@@ -22,6 +22,10 @@ pub struct Completion {
     pub exit_code: Option<i32>,
     pub stopped: bool,
     pub at_ms: i64,
+    /// How long it ran. None from a version that didn't time runs, and
+    /// for a run that never got as far as starting.
+    #[serde(default)]
+    pub duration_ms: Option<u64>,
 }
 
 struct History {
@@ -73,12 +77,14 @@ impl RunEvents {
         self.changed.notify_waiters();
     }
 
-    /// Capture the audience at start. A later grant cannot reveal earlier runs.
+    /// Capture the audience at start. A later grant cannot reveal earlier
+    /// runs. What this gives back takes how the run ended, and after how
+    /// long.
     pub(crate) fn started(
         &self,
         project: ProjectId,
         command: &Command,
-    ) -> impl FnOnce(&RunStatus) + use<> {
+    ) -> impl FnOnce(&RunStatus, Option<Duration>) + use<> {
         let listeners = command
             .remote
             .as_ref()
@@ -86,7 +92,7 @@ impl RunEvents {
             .unwrap_or_default();
         let cmd = command.id;
         let log = self.clone();
-        move |status| {
+        move |status, took| {
             if listeners.is_empty() {
                 return;
             }
@@ -100,6 +106,7 @@ impl RunEvents {
                 },
                 stopped: matches!(status, RunStatus::Exited(None)),
                 at_ms: crate::transfer::projects::now_ms(),
+                duration_ms: took.map(crate::units::millis),
             };
             let mut histories = log.histories.lock().unwrap();
             for id in listeners {

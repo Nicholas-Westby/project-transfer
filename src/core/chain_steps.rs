@@ -1,13 +1,15 @@
 //! The steps of a chain as they run: which come next, how often, and what
 //! is said of each in the chain's output.
 
-use super::Core;
 use super::chain_run::ChainRun;
 use super::state::{OutputLine, RunStatus};
+use super::{Core, lock};
 use crate::chain::{Before, Item, Repeat, Until, capital, number, seconds};
 use crate::commands::CommandOutput;
 use crate::model::Command;
+use crate::protocol::StepRun;
 use std::pin::Pin;
+use std::sync::Mutex;
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
@@ -31,6 +33,19 @@ pub(super) struct Steps<'a> {
     pub(super) core: &'a Core,
     pub(super) run: &'a ChainRun,
     pub(super) stop: &'a CancellationToken,
+    /// How often each of its commands ran, in the order they stand.
+    tries: Mutex<Vec<u32>>,
+}
+
+/// One command of the chain, one of the times it runs.
+pub(super) struct Turn<'a> {
+    pub(super) command: &'a Command,
+    /// Its place among the chain's commands.
+    pub(super) at: usize,
+    /// Its number, such as "2.1".
+    pub(super) number: &'a str,
+    /// What the chain is at while it runs.
+    pub(super) running: String,
 }
 
 /// The group whose steps run.
@@ -42,7 +57,17 @@ struct Within {
     times: String,
 }
 
-impl Steps<'_> {
+impl<'s> Steps<'s> {
+    pub(super) fn new(core: &'s Core, run: &'s ChainRun, stop: &'s CancellationToken) -> Self {
+        let tries = Mutex::new(vec![0; run.args.len()]);
+        Steps {
+            core,
+            run,
+            stop,
+            tries,
+        }
+    }
+
     pub(super) async fn run(&self) -> Result<Went, Halt> {
         self.list(&self.run.steps.steps, Within::default(), 0).await
     }
@@ -147,9 +172,16 @@ impl Steps<'_> {
                 self.list(&g.steps, Within { number, times }, at).await
             }
             Item::Step(s) => {
-                self.now(format!("Running {heading}{}", within.times)).await;
+                let running = format!("Running {heading}{}", within.times);
+                self.now(running.clone()).await;
                 self.say(heading, false).await;
-                self.command(&s.command, &self.run.args[at]).await
+                let turn = Turn {
+                    command: &s.command,
+                    at,
+                    number,
+                    running,
+                };
+                self.command(turn).await
             }
         }
     }
@@ -172,19 +204,39 @@ impl Steps<'_> {
         }
     }
 
+    /// Which time the command at `at` is about to run, from 1.
+    pub(super) fn count(&self, at: usize) -> u32 {
+        let mut tries = lock(&self.tries);
+        tries[at] += 1;
+        tries[at]
+    }
+
     /// Adds a line of the chain's own to its output.
     pub(super) async fn say(&self, text: String, stderr: bool) {
-        self.core.ui.update(|s| {
-            if let Some(r) = s.command_runs.get_mut(&self.run.id) {
-                let text = text.clone();
-                r.push(OutputLine { stderr, text });
-            }
-        });
+        self.show(&text, stderr);
         self.tell_asker(text, stderr).await;
     }
 
-    /// The same for the computer that asked, alone. One that left is told
-    /// nothing more, and its run is being stopped.
+    /// The same for the line that says how a step went.
+    pub(super) async fn say_went(&self, text: String, stderr: bool, run: StepRun) {
+        self.show(&text, stderr);
+        if let Some(asker) = &self.run.asker {
+            let went = CommandOutput::Step { stderr, text, run };
+            let _ = asker.out.send(went).await;
+        }
+    }
+
+    fn show(&self, text: &str, stderr: bool) {
+        self.core.ui.update(|s| {
+            if let Some(r) = s.command_runs.get_mut(&self.run.id) {
+                let text = text.to_string();
+                r.push(OutputLine { stderr, text });
+            }
+        });
+    }
+
+    /// Tells the computer that asked, alone. One that left is told nothing
+    /// more, and its run is being stopped.
     pub(super) async fn tell_asker(&self, text: String, stderr: bool) {
         if let Some(asker) = &self.run.asker {
             let line = CommandOutput::Line {
@@ -197,14 +249,16 @@ impl Steps<'_> {
     }
 
     /// Says what the chain is at, for as long as that lasts.
-    async fn now(&self, at: String) {
+    pub(super) async fn now(&self, at: String) {
         self.core.ui.update(|s| {
             if let Some(r) = s.command_runs.get_mut(&self.run.id) {
                 r.at = Some(at.clone());
             }
         });
         if let Some(asker) = &self.run.asker {
-            let _ = asker.out.send(CommandOutput::At(at)).await;
+            let (ran, still) = (self.run.clock.read(), self.run.clock.still());
+            let now = CommandOutput::At { at, ran, still };
+            let _ = asker.out.send(now).await;
         }
     }
 }

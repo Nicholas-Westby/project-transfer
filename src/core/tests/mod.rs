@@ -31,6 +31,7 @@ mod run_files;
 mod scratchpad;
 mod shared;
 mod sync;
+mod times;
 mod types;
 mod update;
 mod viewer;

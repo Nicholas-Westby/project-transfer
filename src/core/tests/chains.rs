@@ -3,7 +3,7 @@
 //! they do, in words that the shell of every system takes.
 
 use super::*;
-use crate::chain::testing::{chain, fails_when, group, step};
+use crate::chain::testing::{chain, fails_when, group, step, untimed};
 use crate::chain::{Args, Chain, Until, When};
 use crate::command_text::CommandText;
 use crate::core::ChainEdit;
@@ -109,12 +109,15 @@ fn conditions_follow_what_ran_and_every_group_remembers_failures() {
     for said in [
         "Group 1, Stage",
         "1.1 Task 0",
-        "Task 0 passed.",
-        "Task 1 failed with exit code 3.",
+        "Task 0 passed in <time>.",
+        "Task 1 failed with exit code 3 after <time>.",
         "Skipped 1.3 Task 2: it runs only if the last step passed.",
         "Skipped group 2: it runs only if the last group passed.",
     ] {
-        assert!(lines.iter().any(|l| l == said), "{said}: {lines:#?}");
+        assert!(
+            lines.iter().any(|l| untimed(l) == said),
+            "{said}: {lines:#?}"
+        );
     }
 }
 

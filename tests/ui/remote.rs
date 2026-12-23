@@ -138,7 +138,7 @@ fn a_running_remote_command_shows_what_it_prints_and_can_be_stopped() {
     fake.update(|s| remote::token_run(s, &["fetching a token"], RunStatus::Running));
     let mut h = ui_harness(fake.clone());
     h.get_by_label("fetching a token");
-    h.get_by_label("Running on Desktop Swift Heron…");
+    h.get_by_label("Running on Desktop Swift Heron · 3s…");
     let start = h.get_by_label("Run API token");
     assert!(start.accesskit_node().is_disabled(), "one run at a time");
     // The seeded local command is running too, so this is the last Stop.

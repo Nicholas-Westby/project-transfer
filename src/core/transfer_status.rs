@@ -1,5 +1,5 @@
 //! The two read-only project checks share an approval and scan path.
-use super::Core;
+use super::{Core, RunClock};
 use crate::control::commands::{Offered, pick};
 use crate::control::http::Reply;
 use crate::control::run::{Collected, Ended, Reached, RunBody, never_started, result};
@@ -10,7 +10,6 @@ use crate::transfer::inventory::Unfit;
 use crate::transfer::status;
 use anyhow::{bail, ensure};
 use serde_json::json;
-use std::time::Instant;
 
 /// Said in place of why a scan here failed, which could name a path, where
 /// the scan gave no reason that names none (`Unfit`). The log has the
@@ -134,7 +133,6 @@ impl Core {
         &self,
         ask: &RunBody,
         cmd: &Offered,
-        started: Instant,
         by: tokio::time::Instant,
     ) -> Reply {
         if !ask.inputs.is_empty() {
@@ -144,6 +142,7 @@ impl Core {
             return off;
         }
         let failed = |e: anyhow::Error| Reply::error(502, format!("{e:#}"));
+        let clock = RunClock::default();
         let check = async {
             let conn = self.reach_for_run(cmd.computer).await.map_err(failed)?;
             if pick(&self.known_offers(), &ask.want)? != cmd {
@@ -152,9 +151,10 @@ impl Core {
                     "The command changed. Read the command list again.",
                 ));
             }
-            self.check_status(conn, cmd, true).await.map_err(failed)
+            let checked = self.check_status(conn, cmd, true, || clock.start()).await;
+            checked.map_err(failed)
         };
-        let record = super::PastRun::status(cmd).track(&self.ui);
+        let record = super::PastRun::status(cmd).track(&self.ui, &clock);
         let report = match tokio::time::timeout_at(by, check).await {
             Ok(Ok(d)) => d,
             Ok(Err(reply)) => {
@@ -174,16 +174,19 @@ impl Core {
         for line in report.lines() {
             out.push(line);
         }
-        let mut value = result(cmd, &out, &Ended::Exited(Some(0)), started.elapsed());
+        let took = clock.read().unwrap_or_default();
+        let mut value = result(cmd, &out, &Ended::Exited(Some(0)), took);
         report.fields(&mut value);
         Reply::json(200, &value)
     }
 
+    /// `begins` is called once nobody's approval is waited for any more.
     pub(super) async fn check_status(
         &self,
         mut conn: Connection,
         cmd: &Offered,
         program: bool,
+        begins: impl FnOnce(),
     ) -> anyhow::Result<Report> {
         let peer = cmd.computer;
         let (project, command) = (cmd.command.project, cmd.command.id);
@@ -217,6 +220,7 @@ impl Core {
                 _ => bail!("The other computer did not approve the status check."),
             }
         }
+        begins();
         let detailed =
             cmd.command.builtin.as_deref() == Some(crate::remote_commands::COMPARE_PROJECT);
         let scan = match local {

@@ -6,11 +6,12 @@ use crate::ui_support::SMALLEST;
 use crate::ui_support::remote::{DEPS, DESKTOP, LAPTOP, TOKEN, kept_for, offered, token_run};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use project_transfer::core::{CommandRun, ControlState, RunStatus};
+use project_transfer::core::{CommandRun, ControlState, RunClock, RunStatus};
 use project_transfer::model::{ControlApi, ThemeChoice};
 use project_transfer::ui::App;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 const WITH_INPUT: &str = "./scripts/token.sh \"$INPUT_ENVIRONMENT\"";
 
@@ -97,6 +98,7 @@ pub fn all(dir: &Path) {
             waiting: false,
             sending: None,
             at: None,
+            clock: RunClock::at(Duration::from_millis(8_412)),
         };
         s.command_runs.insert(DEPS, run);
     });

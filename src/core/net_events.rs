@@ -16,6 +16,7 @@ impl Core {
                 command,
                 peer,
                 failed,
+                took,
             } => {
                 let source = format!("Requested by {}", self.peer_name(peer));
                 let mut run =
@@ -25,6 +26,7 @@ impl Core {
                 } else {
                     super::Outcome::Completed
                 };
+                run.clock.end(took);
                 self.ui.update(|s| s.history.start(run));
             }
             NetEvent::Received {

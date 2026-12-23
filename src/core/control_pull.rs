@@ -13,7 +13,6 @@ use crate::protocol::{ProjectSummary, Request, Response};
 use crate::remote_commands::{PULL_FILES, PUSH_FILES};
 use crate::transfer::{TransferRequest, link};
 use anyhow::bail;
-use std::time::Instant;
 
 impl Core {
     /// The answer to a program that ran a built-in command: Pull files or Push files.
@@ -21,14 +20,13 @@ impl Core {
         &self,
         ask: &RunBody,
         mut cmd: Offered,
-        started: Instant,
         by: tokio::time::Instant,
     ) -> Reply {
         if matches!(
             cmd.command.builtin.as_deref(),
             Some(crate::remote_commands::TRANSFER_STATUS | crate::remote_commands::COMPARE_PROJECT)
         ) {
-            return self.status_reply(ask, &cmd, started, by).await;
+            return self.status_reply(ask, &cmd, by).await;
         }
         let (label, name) = (&cmd.command.label, &cmd.computer_name);
         if !matches!(
@@ -61,7 +59,6 @@ impl Core {
             req,
             theirs,
             timeout: ask.timeout,
-            started,
             by,
         };
         self.for_program(job, conn, asked).await

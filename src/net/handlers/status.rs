@@ -5,6 +5,7 @@ use crate::protocol::Response;
 use crate::remote_commands::{self, COMPARE_PROJECT, TRANSFER_STATUS};
 use crate::transfer::inventory::Unfit;
 use crate::transfer::status::{self, Summary};
+use std::time::{Duration, Instant};
 
 /// Said of a scan that failed for a reason that could name a path, or
 /// tell more of the copy than the check is for. The host's log has the
@@ -47,13 +48,15 @@ pub(super) async fn check(
         return refused(GONE);
     };
     let compare = kind == COMPARE_PROJECT;
+    let started = Instant::now();
+    let used = |failed| used(ctx, project, command, failed, started.elapsed());
     let scanned = status::summarize(ctx.shared, &p, ctx.peer.id, os, compare).await;
     let (host, inventory) = match scanned {
         Ok(found) => found,
         Err(e) => {
             // This computer's user set the check up, so its history says
             // that one asked for didn't end well, and its log says why.
-            used(ctx, project, command, true);
+            used(true);
             let why = format!("{e:#}");
             let why = crate::logging::one_line(&why);
             tracing::warn!("could not read {:?} for {}: {why}", p.name, ctx.peer.name);
@@ -70,7 +73,7 @@ pub(super) async fn check(
     if !paired || permitted(&ctx.shared.projects.read().await).as_ref() != Some(&p) {
         return refused(GONE);
     }
-    used(ctx, project, command, false);
+    used(false);
     match (check, inventory) {
         (Check::Status(caller), _) => {
             Response::TransferStatus(status::direction(caller.as_ref(), &host))
@@ -93,12 +96,13 @@ fn unread(e: &anyhow::Error, compare: bool) -> String {
     }
 }
 
-fn used(ctx: &Ctx<'_>, project: ProjectId, command: CommandId, failed: bool) {
+fn used(ctx: &Ctx<'_>, project: ProjectId, command: CommandId, failed: bool, took: Duration) {
     let _ = ctx.shared.events.send(crate::net::NetEvent::UsedGrant {
         project,
         command,
         peer: ctx.peer.id,
         failed,
+        took: Some(took),
     });
 }
 

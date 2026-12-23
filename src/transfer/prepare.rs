@@ -50,20 +50,22 @@ pub async fn prepare(
     shared: &Shared,
     req: TransferRequest,
 ) -> anyhow::Result<Preview> {
-    prepare_with(conn, shared, req, Scans::default(), true).await
+    prepare_with(conn, shared, req, Scans::default(), true, || {}).await
 }
 
 /// `prepare`, using what `scans` holds before reading anything again. The
 /// scans must have been made over `conn`, which the other computer's
 /// answers about folders it has not set up depend on. Without `hinted`,
 /// a folder new to this computer goes under the Projects folder, wherever
-/// the other computer keeps it (`unattended::prepare_unseen`).
+/// the other computer keeps it (`unattended::prepare_unseen`). `begins` is
+/// called once nobody's approval is waited for any more.
 pub(super) async fn prepare_with(
     conn: &mut Connection,
     shared: &Shared,
     mut req: TransferRequest,
     mut scans: Scans,
     hinted: bool,
+    begins: impl FnOnce(),
 ) -> anyhow::Result<Preview> {
     check_peer(conn, &req)?;
     let status = status(conn).await?;
@@ -79,6 +81,7 @@ pub(super) async fn prepare_with(
     let there = there.unwrap_or(req.project);
     status.check(&peer, req.direction, there)?;
     status.approve_files(conn, there, req.direction).await?;
+    begins();
     let files_only = status.files_only(there, req.direction);
     let theirs = status.projects;
     let local_id = req.project;

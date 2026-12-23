@@ -3,9 +3,10 @@
 //! computer runs for others.
 
 use project_transfer::commands::command_hash;
-use project_transfer::core::{CommandRun, OutputLine, RunStatus, UiState};
+use project_transfer::core::{CommandRun, OutputLine, RunClock, RunStatus, UiState};
 use project_transfer::model::{Os, RemoteRuns};
 use project_transfer::protocol::RemoteCommand;
+use std::time::Duration;
 use uuid::Uuid;
 
 pub const DESKTOP: Uuid = Uuid::from_u128(2);
@@ -69,6 +70,7 @@ pub fn token_run(s: &mut UiState, lines: &[&str], status: RunStatus) {
         waiting: false,
         sending: None,
         at: None,
+        clock: RunClock::at(Duration::from_millis(3_120)),
     };
     s.remote_runs.insert((DESKTOP, TOKEN), run);
 }
@@ -142,12 +144,13 @@ pub fn history(s: &mut UiState) {
     use project_transfer::core::{Outcome, PastRun};
     use project_transfer::model::groups::Row;
     let p = s.projects[0].id;
-    for (n, source, version, code) in [
-        (0, "You", "v2.3.0", 1),
-        (1, "Requested by Desktop Swift Heron", "v2.3.1", 0),
+    for (n, source, version, code, millis) in [
+        (0, "You", "v2.3.0", 1, 1_204),
+        (1, "Requested by Desktop Swift Heron", "v2.3.1", 0, 325_400),
     ] {
         let mut run = PastRun::new(p, Row::Here(HOOKS), source.into());
         run.at_ms = 1_780_000_000_000 + n * 93000;
+        run.clock = RunClock::at(Duration::from_millis(millis));
         run.parameter("INPUT_VERSION", version);
         run.parameter("INPUT_BRANCH", "main");
         let id = run.id;

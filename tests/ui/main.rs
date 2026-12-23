@@ -80,6 +80,7 @@ mod remote_only;
 mod remote_runs;
 mod required_inputs;
 mod reveal;
+mod run_times;
 mod scratchpad;
 mod scratchpad_links;
 mod scratchpad_lists;

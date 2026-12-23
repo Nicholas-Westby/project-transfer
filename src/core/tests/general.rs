@@ -103,6 +103,7 @@ fn output_keeps_only_the_newest_lines() {
         waiting: false,
         sending: None,
         at: None,
+        clock: Default::default(),
     };
     for i in 0..OUTPUT_CAP + 5 {
         run.push(OutputLine {

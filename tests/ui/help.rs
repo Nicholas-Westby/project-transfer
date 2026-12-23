@@ -249,4 +249,6 @@ fn a_search_finds_the_apis_help_by_line_and_heading_not_by_its_topic() {
     // The guide names the controls as the window does.
     enter(&mut h, "Search help", "discovery");
     h.get_by_label_contains("choose Pair another computer… and add it by the address");
+    enter(&mut h, "Search help", "how long");
+    h.get_by_label_contains("Choose History beside a command");
 }

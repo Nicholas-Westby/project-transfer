@@ -2,10 +2,28 @@
 //! no faster than it is read.
 #![cfg(unix)]
 
-use super::tests::collect;
+use super::tests::{code, collect};
 use super::*;
 use std::sync::mpsc;
 use std::time::Duration;
+
+/// Until its output closed, which is when the window shows that it ended:
+/// a program it left behind may still print. Counted before the end is
+/// told, or a slow reader would add to it.
+#[test]
+fn a_run_takes_until_nothing_of_it_can_print_any_more() {
+    let dir = tempfile::tempdir().unwrap();
+    let (tx, rx) = mpsc::channel();
+    let began = std::time::Instant::now();
+    run("sleep 0.4 & exit 0", dir.path(), &[], tx).unwrap();
+    let got = collect(&rx, 10);
+    let all = began.elapsed();
+    let Some(CommandOutput::Exited { took, .. }) = got.last() else {
+        panic!("{got:?}");
+    };
+    assert!(*took >= Duration::from_millis(400), "{took:?}");
+    assert!(*took <= all, "{took:?} of {all:?}");
+}
 
 /// What the command printed, without what came as errors: the login shell
 /// that runs it may add a line of its own there on a busy computer (a
@@ -70,7 +88,7 @@ fn a_command_waits_for_a_reader_that_falls_behind() {
         "it printed over a megabyte with nobody reading"
     );
     let got = collect(&rx, 30);
-    assert_eq!(got.last(), Some(&CommandOutput::Exited(Some(0))));
+    assert_eq!(code(&got), Some(0));
     let printed = texts(&got);
     // Every line and in order, so that one lost, doubled or cut says where.
     let mut numbered = printed.iter().zip(1..);

@@ -1,6 +1,7 @@
 //! A command's run as the window shows it: what it printed and how it
 //! stands, here or on another computer.
 
+use super::RunClock;
 use crate::net::{Printed, RunEvent};
 
 /// Output lines kept per command; the oldest go first.
@@ -23,6 +24,8 @@ pub struct CommandRun {
     pub sending: Option<(u64, u64)>,
     /// What a chain is at: the step it runs, and which time that is.
     pub at: Option<String>,
+    /// How long it has gone on, or took.
+    pub clock: RunClock,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -51,6 +54,7 @@ impl CommandRun {
             waiting: false,
             sending: None,
             at: None,
+            clock: RunClock::default(),
         }
     }
 
@@ -72,11 +76,12 @@ impl CommandRun {
 
     /// Takes in what a run on another computer says of itself.
     pub fn told(&mut self, event: RunEvent) {
+        self.clock.told(&event);
         match event {
-            RunEvent::Asked => {}
+            RunEvent::Asked | RunEvent::Step(_) => {}
             RunEvent::Sending { done, total } => self.sending = Some((done, total)),
             RunEvent::Started => (self.waiting, self.sending) = (false, None),
-            RunEvent::At(at) => self.at = Some(at),
+            RunEvent::At { at, .. } => self.at = Some(at),
             RunEvent::Printed(Printed { stderr, text, .. }) => {
                 // Only a command that started prints.
                 (self.waiting, self.sending) = (false, None);

@@ -4,7 +4,7 @@
 //! neither. It goes wherever a push or a pull of the project could, and
 //! "Let programs push and pull projects" turns it off with them.
 
-use super::Core;
+use super::{Core, RunClock};
 use crate::control::compare_body::CompareBody;
 use crate::control::compare_pick::pick;
 use crate::control::compare_said::{Named, answer};
@@ -14,7 +14,6 @@ use crate::control::run::seconds;
 use crate::control::transfer_pick::computer;
 use crate::transfer::FolderMissing;
 use crate::transfer::compare::compare;
-use std::time::Instant;
 use tokio::time::timeout_at;
 use tracing::{info, warn};
 
@@ -27,7 +26,6 @@ impl Core {
             Ok(ask) => ask,
             Err(reply) => return reply,
         };
-        let started = Instant::now();
         let by = tokio::time::Instant::now() + ask.timeout;
         let time = seconds(ask.timeout);
         let peer = {
@@ -79,7 +77,9 @@ impl Core {
         // This computer's id for it, or the other's when it isn't here.
         let id = p.mine.map_or(p.id, |m| m.id);
         let theirs = reached.projects.clone();
-        let looked = compare(&mut reached.conn, &self.shared, id, &theirs);
+        let clock = RunClock::default();
+        let begins = || clock.start();
+        let looked = compare(&mut reached.conn, &self.shared, id, &theirs, begins);
         match timeout_at(by, looked).await {
             Ok(Ok(found)) => {
                 let (here, there) = (found.paths.here.count(), found.paths.there.count());
@@ -87,7 +87,8 @@ impl Core {
                     "a program compared {:?} with {name}: {here} changed here, {there} there",
                     p.name
                 );
-                Reply::json(200, &answer(&named, &found, started.elapsed()))
+                let took = clock.read().unwrap_or_default();
+                Reply::json(200, &answer(&named, &found, took))
             }
             Ok(Err(e)) if e.downcast_ref::<FolderMissing>().is_some() => {
                 Reply::error(409, format!("{e:#}"))

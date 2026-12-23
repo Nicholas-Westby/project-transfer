@@ -42,9 +42,10 @@ impl Core {
         // Hanging up stops it as Stop does.
         let stop = (*held.stop).clone().drop_guard();
         let asker = who.name.to_string();
+        let shown = CommandRun::started(Some(asker.clone()));
+        let clock = shown.clock.clone();
         self.ui.update(|s| {
-            s.command_runs
-                .insert(id, CommandRun::started(Some(asker.clone())));
+            s.command_runs.insert(id, shown);
         });
         info!("running the chain `{label}` in `{name}` for {asker}");
         let with = files_said(who, files.as_ref());
@@ -61,6 +62,7 @@ impl Core {
                 out,
                 _files: files,
             }),
+            clock,
         };
         let ui = self.ui.clone();
         self.run_steps(run, held, move |status| match status {

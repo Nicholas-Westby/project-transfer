@@ -10,6 +10,7 @@ pub use super::pull_plan::{Gone, Planned, Took};
 use super::pull_said::Said;
 use super::run::seconds;
 use crate::transfer::Summary;
+use crate::units::millis;
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -115,7 +116,7 @@ pub fn pull_result(
         "stderr": said.stderr,
         "timed_out": *end == PullEnd::TimedOut,
         "truncated": said.cut || plan.ignored.len() > LISTED,
-        "duration_ms": took.as_millis() as u64,
+        "duration_ms": millis(took),
         job.done(): done,
     });
     for (key, value) in rest.as_object().into_iter().flatten() {

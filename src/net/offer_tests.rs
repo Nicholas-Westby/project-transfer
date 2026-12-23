@@ -4,13 +4,14 @@
 
 use crate::ignore_rules::IgnoreSpec;
 use crate::model::{Folder, InstanceId, Peer, Permissions, Project};
-use crate::net::Shared;
 use crate::net::server::{Side, session};
 use crate::net::test_support::{addr, shared};
+use crate::net::{NetEvent, Shared};
 use crate::protocol::{PROTOCOL_VERSION, Request, Response, read_msg, write_msg};
 use crate::remote_commands;
 use crate::transfer::projects::update_projects;
 use tokio::io::{AsyncReadExt, DuplexStream};
+use tokio::sync::mpsc::UnboundedReceiver;
 use uuid::Uuid;
 
 const GARDEN: Uuid = Uuid::from_u128(10);
@@ -27,6 +28,8 @@ struct Desk {
     s: Shared,
     to: DuplexStream,
     sandbox: InstanceId,
+    /// What Desk's app hears of it.
+    events: UnboundedReceiver<NetEvent>,
 }
 
 fn project(id: Uuid, name: &str, folders: Vec<Folder>) -> Project {
@@ -43,7 +46,7 @@ fn project(id: Uuid, name: &str, folders: Vec<Folder>) -> Project {
 
 async fn desk(allows: Permissions) -> Desk {
     let dir = tempfile::tempdir().unwrap();
-    let (s, _events) = shared(dir.path());
+    let (s, events) = shared(dir.path());
     let folder = |id, name: &str, set_up: bool| {
         let root = dir.path().join(name);
         if set_up {
@@ -97,6 +100,7 @@ async fn desk(allows: Permissions) -> Desk {
         s,
         to,
         sandbox,
+        events,
     }
 }
 
@@ -314,6 +318,9 @@ mod push;
 
 #[path = "offer_groups_tests.rs"]
 mod groups;
+
+#[path = "offer_times_tests.rs"]
+mod times;
 
 #[tokio::test]
 async fn the_file_protocol_cannot_skip_a_gated_pull() {
