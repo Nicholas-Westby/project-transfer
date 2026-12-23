@@ -98,6 +98,13 @@ pub(super) fn marks(p: &Palette, v: &mut Vec<Pair>) {
         p.ground,
         MARK,
     );
+    pair(
+        v,
+        "a mark where two copies of a file differ",
+        p.changed,
+        p.ground,
+        MARK,
+    );
     for (what, fill) in [
         ("a ticked box", p.tick.fill),
         ("a ticked added line", p.added),

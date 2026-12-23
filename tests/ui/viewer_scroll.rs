@@ -2,17 +2,15 @@
 //! around them stays where it is.
 
 use crate::ui_support::a11y::{dialogs, name, nodes, upright_bars};
-use crate::ui_support::{FakeBackend, NoPicker, SIZE, SMALLEST, build, sample_preview};
+use crate::ui_support::viewer::{
+    HERE, THERE, full, plain, rect, text, viewing, viewing_one, wheel,
+};
+use crate::ui_support::{SIZE, SMALLEST};
 use egui::accesskit::Role;
-use egui::{Event, Key, Modifiers, MouseWheelUnit, Pos2, Rect, vec2};
+use egui::{Key, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use project_transfer::core::TransferState;
-use project_transfer::net::FilePart;
 use project_transfer::ui::App;
-use project_transfer::viewer::{Copies, FileAsk, FileView, Shown};
-use std::path::PathBuf;
-use std::sync::Arc;
 
 type H = Harness<'static, App>;
 
@@ -26,88 +24,6 @@ const SIZES: [[f32; 2]; 6] = [
     [550.0, 360.0],
     [450.0, 300.0],
 ];
-const HERE: &str = "README.md here";
-const THERE: &str = "README.md on Desktop Swift Heron";
-
-fn id(n: u128) -> uuid::Uuid {
-    uuid::Uuid::from_u128(n)
-}
-
-/// `lines` lines, each `wide` characters or so.
-fn text(lines: usize, wide: usize) -> Vec<String> {
-    let more = "and more ".repeat(wide / 9);
-    (1..=lines).map(|n| format!("line {n} {more}")).collect()
-}
-
-/// The viewer in a window of `size`, whose line is unticked, as the
-/// preview leaves a file that is newer there.
-fn open(size: [f32; 2], view: FileView) -> H {
-    let fake = FakeBackend::seeded();
-    fake.update(|s| s.transfer = TransferState::Ready(sample_preview(s)));
-    let mut h = build(fake.clone(), Box::new(NoPicker), size, 1.0, false);
-    h.run_ok();
-    fake.update(|s| s.file_view = Some(view));
-    h
-}
-
-fn view(here: &str, there: &str) -> FileView {
-    let part = |t: &str| {
-        Some(Ok(FilePart {
-            size: t.len() as u64,
-            mtime_ms: 0,
-            bytes: t.as_bytes().to_vec(),
-        }))
-    };
-    FileView {
-        ask: FileAsk {
-            peer: id(2),
-            project: id(10),
-            folder: id(20),
-            local_root: PathBuf::from("/Users/jdoe/Dev/garden-planner/app"),
-            rel: "README.md".into(),
-            copies: Copies::Both,
-        },
-        opened: 1,
-        shown: Some(Arc::new(Shown::build(part(here), part(there)))),
-    }
-}
-
-/// The viewer in a window of `size` over two copies.
-pub fn viewing(size: [f32; 2], here: &str, there: &str) -> H {
-    open(size, view(here, there))
-}
-
-/// The viewer over a file only this computer has.
-fn viewing_one(size: [f32; 2], here: &str) -> H {
-    let mut only = view(here, here);
-    only.ask.copies = Copies::Here;
-    let mut shown = Shown::clone(only.shown.as_ref().unwrap());
-    (shown.there, shown.rows, shown.alike) = (None, Vec::new(), None);
-    only.shown = Some(Arc::new(shown));
-    open(size, only)
-}
-
-/// Copies whose viewer has as much around its panes as there can be: line
-/// endings that differ too, and more differences than the sentence names.
-fn full(lines: usize, wide: usize) -> (String, String) {
-    let here = text(lines, wide);
-    let mut there = here.clone();
-    for n in (5..lines).step_by(9) {
-        there[n] = format!("now {n}");
-    }
-    (here.join("\n"), there.join("\r\n"))
-}
-
-fn plain(lines: usize, wide: usize) -> (String, String) {
-    let here = text(lines, wide);
-    let mut there = here.clone();
-    there[lines / 2] = "changed".into();
-    (here.join("\n"), there.join("\n"))
-}
-
-fn rect(h: &H, label: &str) -> Rect {
-    h.get_by_label(label).rect()
-}
 
 /// The bars that scroll the sheet, or a part of it, sideways.
 fn level_bars(h: &H) -> Vec<Rect> {
@@ -198,20 +114,6 @@ fn what_is_said_over_the_copies_scrolls_beside_them_and_not_around() {
     }
 }
 
-fn wheel(h: &mut H, pos: Pos2, x: f32, y: f32) {
-    h.input_mut().events.extend([
-        Event::PointerMoved(pos),
-        Event::MouseWheel {
-            unit: MouseWheelUnit::Point,
-            delta: vec2(x, y),
-            phase: egui::TouchPhase::Move,
-            source: egui::MouseWheelSource::Unknown,
-            modifiers: Modifiers::NONE,
-        },
-    ]);
-    h.run_ok();
-}
-
 /// Where the words of line `n` start in each copy; they are 40 lines.
 fn starts(h: &H, n: usize) -> Vec<f32> {
     let label = format!("Line {n}: line {n} {}", "and more ".repeat(44));
@@ -221,9 +123,10 @@ fn starts(h: &H, n: usize) -> Vec<f32> {
 
 #[test]
 fn turning_the_wheel_over_either_copy_moves_both_each_way() {
-    let same = text(200, 400).join("\n");
-    let there = format!("{same}\nmore");
-    let mut h = viewing(SIZE, &same, &there);
+    let here = text(200, 400).join("\n");
+    // On the first page, or it would not open there.
+    let there = here.replacen("line 3 ", "now 3 ", 1);
+    let mut h = viewing(SIZE, &here, &there);
     h.run_ok();
     let before = starts(&h, 1);
     assert_eq!(before.len(), 2);
@@ -283,11 +186,11 @@ fn next_difference_is_off_once_the_last_one_shows() {
         let next = h.get_by_role_and_label(Role::Button, "Next difference");
         next.accesskit_node().is_disabled()
     };
-    for _ in 0..2 {
-        assert!(!off(&h));
-        h.get_by_label("Next difference").click();
-        h.run_ok();
-    }
+    // It opens at the first one.
+    h.get_by_label("Line 151, changed: changed");
+    assert!(!off(&h));
+    h.get_by_label("Next difference").click();
+    h.run_ok();
     h.get_by_label("Line 298, changed: changed too");
     assert!(off(&h));
 }
@@ -316,14 +219,15 @@ fn a_line_that_differs_is_tinted_to_the_edge_of_its_copy() {
     assert!((b.right() - sheet.end()).abs() < 1.0, "{b:?}");
 }
 
-/// With all lines in sight there is no difference to go on to.
+/// With all lines in sight, or the only difference, there is none to go on
+/// to.
 #[test]
 fn the_keyboard_starts_on_a_control_that_is_on() {
-    for (lines, first) in [
-        (10, "Include this file in the push"),
-        (300, "Next difference"),
+    for ((here, there), first) in [
+        (plain(10, 0), "Include this file in the push"),
+        (plain(300, 0), HERE),
+        (full(300, 0), "Next difference"),
     ] {
-        let (here, there) = plain(lines, 0);
         let mut h = viewing(SIZE, &here, &there);
         h.run_ok();
         let all = nodes(&h).into_iter();
@@ -331,7 +235,7 @@ fn the_keyboard_starts_on_a_control_that_is_on() {
             .filter(|n| n.accesskit_node().is_focused())
             .map(|n| name(&n))
             .collect();
-        assert_eq!(on, [first], "{lines} lines");
+        assert_eq!(on, [first]);
         assert!(!h.get_by_label(first).accesskit_node().is_disabled());
     }
 }

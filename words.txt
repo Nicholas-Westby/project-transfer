@@ -6245,6 +6245,7 @@ smaller
 smallest
 smeared
 smoke
+smooth
 smoothed
 smoother
 smoothly
@@ -6630,6 +6631,7 @@ talks
 tall
 taller
 tally
+tap
 tar
 target
 target's

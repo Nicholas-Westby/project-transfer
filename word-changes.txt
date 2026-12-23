@@ -1,13 +1,2 @@
-+48-between-kept-gated
-+48b-between-both-light
-+48c-between-narrow
-+48d-between-compact
-+48e-between-compact-narrow
-+48f-between-list
-+48g-between-list-compact
-+48h-between-organize
-+48i-between-approval
-+48j-between-proposal
-+48k-between-history
-+5d1f8c3a
-+quieter
++smooth
++tap

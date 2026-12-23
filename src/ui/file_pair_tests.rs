@@ -1,3 +1,4 @@
+use super::super::file_diffs::runs;
 use super::super::file_panes::tests::{frame, text, wheel};
 use super::*;
 use crate::viewer::rows::align;
@@ -7,15 +8,19 @@ use std::time::Duration;
 fn turning_the_wheel_over_either_copy_scrolls_both() {
     let (left, right) = (text(1_000, "here"), text(1_000, "there"));
     let rows = align(&left.lines(), &right.lines(), Duration::from_secs(1));
+    let two = Two {
+        texts: [&left, &right],
+        rows: &rows,
+        runs: &runs(&rows),
+        names: ["a here", "a there"],
+        whose: ["here", "there"],
+    };
     let ctx = egui::Context::default();
     let mut offset = Vec2::ZERO;
     let draw = |events, offset: &mut Vec2| {
         frame(&ctx, events, |ui| {
-            let texts = [&left, &right];
-            let room = Room::new(ui, texts, rows.len(), 500.0);
-            let names = ["a here", "a there"];
-            let whose = ["here", "there"];
-            *offset = side_by_side(ui, texts, &rows, names, whose, *offset, &room);
+            let room = Room::new(ui, &two, 500.0);
+            *offset = side_by_side(ui, &two, *offset, &room);
         });
     };
     draw(vec![], &mut offset);
@@ -35,7 +40,16 @@ fn bars(lines: usize, word: &str, tall: f32) -> [bool; 2] {
     ctx.all_styles_mut(|s| s.spacing.scroll = egui::style::ScrollStyle::solid());
     let mut has = [false; 2];
     frame(&ctx, vec![], |ui| {
-        let room = Room::new(ui, [&copy, &copy], lines, tall);
+        let texts = [&copy, &copy];
+        let rows = align(&copy.lines(), &copy.lines(), Duration::from_secs(1));
+        let two = Two {
+            texts,
+            rows: &rows,
+            runs: &[],
+            names: ["a here", "a there"],
+            whose: ["here", "there"],
+        };
+        let room = Room::new(ui, &two, tall);
         assert_eq!(room.beside() > 0.0, room.down);
         assert_eq!(room.end() > 0.0, room.down);
         has = [room.across, room.down];

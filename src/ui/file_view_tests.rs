@@ -2,7 +2,7 @@ use super::*;
 use crate::net::FilePart;
 use crate::protocol::MAX_PART;
 use crate::transfer::projects::now_ms;
-use crate::viewer::{Alike, FileAsk};
+use crate::viewer::{Alike, FileAsk, Shown};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use std::path::PathBuf;

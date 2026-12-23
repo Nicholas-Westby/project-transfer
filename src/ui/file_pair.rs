@@ -2,11 +2,25 @@
 //! and scrolled as one.
 
 use super::file_panes::{Gutter, Line, Mark, ROW, content_width, draw_line, tint};
+use super::file_strip::{self, Strip};
 use super::scroll_pair::{self, Pair, half};
 use super::theme::Palette;
 use crate::viewer::rows::Row;
 use crate::viewer::text::Text;
-use egui::{ScrollArea, Ui, Vec2, scroll_area::ScrollBarVisibility};
+use egui::{ScrollArea, Ui, Vec2, scroll_area::ScrollBarVisibility, vec2};
+use std::ops::Range;
+
+/// Two copies of a file, lined up by `rows`.
+#[derive(Clone, Copy)]
+pub struct Two<'a> {
+    pub texts: [&'a Text; 2],
+    pub rows: &'a [Row],
+    /// The runs of rows where they differ.
+    pub runs: &'a [Range<usize>],
+    pub names: [&'a str; 2],
+    /// Whose each is in a line's words: "here", "on Desktop Swift Heron".
+    pub whose: [&'a str; 2],
+}
 
 /// How two copies and their scroll bars share the room there is for them.
 /// It is worked out before they are drawn, so that what goes over them
@@ -19,23 +33,29 @@ pub struct Room {
     wide: f32,
     /// How tall all the lines are.
     lines: f32,
-    /// How much a bar takes, with the gap before it.
+    /// How much a bar takes, with the gap before it, and the strip that
+    /// shows where the copies differ.
     bar: f32,
+    strip: f32,
     /// Whether the lines scroll sideways, and up and down.
     across: bool,
     down: bool,
 }
 
 impl Room {
-    /// The room for `texts`, lined up in `rows` rows, in what is left of
-    /// `ui`'s width and `tall` points of height.
-    pub fn new(ui: &Ui, texts: [&Text; 2], rows: usize, tall: f32) -> Room {
-        let widest = texts[0].widest.max(texts[1].widest);
+    /// The room for `two` in what is left of `ui`'s width and `tall`
+    /// points of height.
+    pub fn new(ui: &Ui, two: &Two<'_>, tall: f32) -> Room {
+        let widest = two.texts[0].widest.max(two.texts[1].widest);
         let mut room = Room {
             tall,
-            wide: content_width(ui, widest) + Gutter::for_both(ui, texts).width,
-            lines: rows as f32 * ROW,
+            wide: content_width(ui, widest) + Gutter::for_both(ui, two.texts).width,
+            lines: two.rows.len() as f32 * ROW,
             bar: ui.spacing().scroll.allocated_width(),
+            strip: match two.runs.is_empty() {
+                true => 0.0,
+                false => file_strip::BESIDE,
+            },
             across: false,
             down: false,
         };
@@ -50,11 +70,14 @@ impl Room {
 
     /// What is taken at the right of the two copies.
     pub fn beside(&self) -> f32 {
-        if self.down { self.bar } else { 0.0 }
+        match self.down {
+            true => self.bar + self.strip,
+            false => 0.0,
+        }
     }
 
     /// How tall the part of the lines is that shows.
-    fn view(&self) -> f32 {
+    pub fn view(&self) -> f32 {
         self.tall - if self.across { self.bar } else { 0.0 }
     }
 
@@ -64,19 +87,26 @@ impl Room {
     }
 }
 
-/// Draws two copies side by side, called `names`, in `room`, lined up by
-/// `rows` and scrolled to `offset`. `whose` says whose each copy is in a
-/// line's words ("here", "on Desktop Swift Heron"). Returns the offset for
-/// the next frame: where the user moved them.
-pub fn side_by_side(
-    ui: &mut Ui,
-    texts: [&Text; 2],
-    rows: &[Row],
-    names: [&str; 2],
-    whose: [&str; 2],
-    offset: Vec2,
-    room: &Room,
-) -> Vec2 {
+/// Draws two copies side by side in `room`, scrolled to `offset`, with the
+/// strip that shows where they differ if they scroll. Returns the offset
+/// for the next frame: where the user moved them.
+pub fn side_by_side(ui: &mut Ui, two: &Two<'_>, offset: Vec2, room: &Room) -> Vec2 {
+    let Two {
+        texts,
+        rows,
+        runs,
+        names,
+        whose,
+    } = *two;
+    let full = ui.available_rect_before_wrap();
+    let strip = (room.down && room.strip > 0.0).then(|| Strip {
+        rows,
+        runs,
+        at: file_strip::within(full, room.view()),
+    });
+    // Asked first, so that the lines follow the pointer in this frame.
+    let moved = strip.and_then(|s| s.moved(ui, offset.y));
+    let offset = moved.map_or(offset, |y| vec2(offset.x, y));
     let pal = Palette::of(ui.ctx());
     let gutter = Gutter::for_both(ui, texts);
     let pair = Pair {
@@ -92,7 +122,10 @@ pub fn side_by_side(
         // theirs at once.
         .min_scrolled_height(room.view())
         .scroll_offset(offset);
-    ui.scope(|ui| {
+    let now = ui.scope(|ui| {
+        if strip.is_some() {
+            ui.set_max_width(full.width() - room.strip);
+        }
         // Rows touch, so a run of tinted lines reads as one block.
         ui.spacing_mut().item_spacing.y = 0.0;
         scroll_pair::show(ui, "file panes", pair, area, |ui, i, range| {
@@ -112,8 +145,11 @@ pub fn side_by_side(
                 draw_line(ui, line, whose[i], &gutter, wide, fill);
             }
         })
-    })
-    .inner
+    });
+    if let Some(strip) = strip {
+        strip.draw(ui, now.inner.y);
+    }
+    now.inner
 }
 
 #[cfg(test)]

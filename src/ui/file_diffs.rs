@@ -74,8 +74,18 @@ pub fn sentence(rows: &[Row], runs: &[Range<usize>], peer: &str) -> String {
 }
 
 /// The offset that shows the run starting at `row`, a little above it.
-fn showing(row: usize) -> f32 {
+pub fn showing(row: usize) -> f32 {
     ((row as f32 - ABOVE) * ROW).max(0.0)
+}
+
+/// Where copies that differ in `runs` start, of which `view` points show
+/// and which scroll down to `end`: at their first difference, which is why
+/// they were opened, or at the top if all of it shows there.
+pub fn opening(runs: &[Range<usize>], view: f32, end: f32) -> f32 {
+    match runs.first() {
+        Some(run) if run.end as f32 * ROW > view => showing(run.start).min(end),
+        _ => 0.0,
+    }
 }
 
 /// The buttons that go from one difference to the next.
@@ -89,17 +99,16 @@ pub fn fits(ui: &Ui, sentence: &str) -> bool {
     widgets::text_width(ui, sentence) + buttons <= ui.available_width()
 }
 
-/// The buttons, after `sentence` if it goes there, for panes scrolled to
-/// `offset`, which goes no further than `end`. Returns the offset a button
-/// moved them to.
+/// The buttons, after `sentence` if it goes there, for copies that differ
+/// in `runs`, scrolled to `offset`, which goes no further than `end`.
+/// Returns the offset a button moved them to.
 pub fn bar(
     ui: &mut Ui,
-    rows: &[Row],
+    runs: &[Range<usize>],
     sentence: Option<&str>,
     offset: Vec2,
     end: f32,
 ) -> Option<Vec2> {
-    let runs = runs(rows);
     if runs.is_empty() {
         return None;
     }
