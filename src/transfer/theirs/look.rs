@@ -1,7 +1,7 @@
 //! The approval a compare needs: where the other computer's copy can be
 //! read only by a file command whose every use its user approves.
 
-use super::Theirs;
+use super::{Stage, Theirs};
 use crate::model::{CommandId, ProjectId};
 use crate::net::Connection;
 use crate::protocol::{RemoteCommand, Request, Response};
@@ -39,17 +39,18 @@ impl Theirs {
         &self,
         conn: &mut Connection,
         project: ProjectId,
+        told: &impl Fn(Stage),
     ) -> anyhow::Result<()> {
-        let Some(command) = self.to_approve_a_look(project) else {
-            return Ok(());
-        };
-        match conn
-            .request(&Request::ApproveFiles { project, command })
-            .await?
-        {
-            Response::Ok => Ok(()),
-            other => Err(unexpected(conn, "the compare's approval", other)),
+        if let Some(command) = self.to_approve_a_look(project) {
+            told(Stage::Asked);
+            let ask = Request::ApproveFiles { project, command };
+            match conn.request(&ask).await? {
+                Response::Ok => (),
+                other => return Err(unexpected(conn, "the compare's approval", other)),
+            }
         }
+        told(Stage::Cleared);
+        Ok(())
     }
 }
 

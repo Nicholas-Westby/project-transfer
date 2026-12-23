@@ -1,8 +1,10 @@
 //! The two read-only project checks share an approval and scan path.
-use super::{Core, RunClock};
+use super::{Core, Outcome, RunClock};
 use crate::control::commands::{Offered, pick};
 use crate::control::http::Reply;
-use crate::control::run::{Collected, Ended, Reached, RunBody, never_started, result};
+use crate::control::run::{
+    Collected, Ended, Reached, RunBody, never_started, result, still_comparing,
+};
 use crate::model::{Direction, Os};
 use crate::net::{Connection, Printed};
 use crate::protocol::{Request, Response};
@@ -10,6 +12,7 @@ use crate::transfer::inventory::Unfit;
 use crate::transfer::status;
 use anyhow::{bail, ensure};
 use serde_json::json;
+use tokio::time::timeout_at;
 
 /// Said in place of why a scan here failed, which could name a path, where
 /// the scan gave no reason that names none (`Unfit`). The log has the
@@ -142,30 +145,39 @@ impl Core {
         if let Some(off) = self.transfers_off().await {
             return off;
         }
-        let failed = |e: anyhow::Error| Reply::error(502, format!("{e:#}"));
         let clock = RunClock::default();
+        let wrong = |reply| (Outcome::Failed, reply);
+        let failed = |e: anyhow::Error| wrong(Reply::error(502, format!("{e:#}")));
+        let late = |reply| Err((Outcome::TimedOut, reply));
         let check = async {
-            let conn = self.reach_for_run(cmd.computer).await.map_err(failed)?;
-            if pick(&self.known_offers(), &ask.want)? != cmd {
-                return Err(Reply::error(
-                    409,
-                    "The command changed. Read the command list again.",
-                ));
+            let conn = match timeout_at(by, self.reach_for_run(cmd.computer)).await {
+                Ok(conn) => conn.map_err(failed)?,
+                Err(_) => return late(never_started(cmd, Reached::Nothing, ask.timeout)),
+            };
+            if pick(&self.known_offers(), &ask.want).map_err(wrong)? != cmd {
+                let changed = "The command changed. Read the command list again.";
+                return Err(wrong(Reply::error(409, changed)));
             }
-            let checked = self.check_status(conn, cmd, true, || clock.start()).await;
-            checked.map_err(failed)
+            let checked = self.check_status(conn, cmd, true, || clock.start());
+            match timeout_at(by, checked).await {
+                Ok(checked) => checked.map_err(failed),
+                // Nobody had approved it, or both copies were being read.
+                Err(_) => late(match clock.read() {
+                    None => never_started(cmd, Reached::Asked, ask.timeout),
+                    Some(_) => still_comparing(cmd, ask.timeout),
+                }),
+            }
         };
         let record = super::PastRun::status(cmd).track(&self.ui, &clock);
-        let report = match tokio::time::timeout_at(by, check).await {
-            Ok(Ok(d)) => d,
-            Ok(Err(reply)) => {
-                record.print(true, reply.why());
-                record.finish(super::Outcome::Failed);
+        let report = match check.await {
+            Ok(report) => report,
+            Err((outcome, reply)) => {
+                // That its time ran out is how it ended.
+                if outcome == Outcome::Failed {
+                    record.print(true, reply.why());
+                }
+                record.finish(outcome);
                 return reply;
-            }
-            Err(_) => {
-                record.finish(super::Outcome::TimedOut);
-                return never_started(cmd, Reached::Nothing, ask.timeout);
             }
         };
         let mut out = Collected::with_room(crate::control::run::OUTPUT_ROOM);
@@ -173,7 +185,7 @@ impl Core {
             record.print(line.stderr, line.text.as_str());
             out.push(line);
         }
-        record.finish(super::Outcome::Completed);
+        record.finish(Outcome::Completed);
         if let Some(off) = self.transfers_off().await {
             return off;
         }

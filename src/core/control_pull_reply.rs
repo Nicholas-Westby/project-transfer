@@ -1,12 +1,14 @@
 //! The answer a program gets for a pull or push, from how the wait for it
 //! ended: the transfer said how it went, or it is not going to.
 
-use super::control_pull_words::{By, Went};
+use super::control_pull_words::{By, Unapproved, Went};
 use super::control_transfer::OFF;
 use crate::control::ends::{End, with_ends};
 use crate::control::http::Reply;
 use crate::control::job::Job;
-use crate::control::pull::{Planned, PullEnd, not_compared_in_time, pull_result};
+use crate::control::pull::{
+    Planned, PullEnd, not_approved_in_time, not_compared_in_time, pull_result,
+};
 use crate::net::Busy;
 use crate::transfer::Cancelled;
 use std::time::Duration;
@@ -43,6 +45,9 @@ pub(super) fn reply(
         (Some(Went::Unstarted(e, _)), _) if e.is::<Busy>() => Reply::error(409, format!("{e}")),
         (Some(Went::Unstarted(e, _)), _) if e.downcast_ref::<Cancelled>().is_none() => {
             Reply::error(502, super::Stopped::of(&e, false).said(&job.computer_name))
+        }
+        (Some(Went::Unstarted(e, By::Time)), _) if e.is::<Unapproved>() => {
+            not_approved_in_time(job, timeout)
         }
         (Some(Went::Unstarted(_, By::Time)), _) => not_compared_in_time(job, timeout),
         (Some(Went::Unstarted(_, By::Setting)), _) => Reply::error(

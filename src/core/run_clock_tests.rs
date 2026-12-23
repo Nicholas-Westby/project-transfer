@@ -128,3 +128,21 @@ fn the_next_second_is_never_more_than_one_away() {
     let next = clock.next_second().unwrap();
     assert!(next <= secs(1) && !next.is_zero(), "{next:?}");
 }
+
+/// A transfer that someone on the other computer approves starts once they
+/// have. Until then it is known what it waits for, also after it is over.
+#[test]
+fn a_transfer_takes_no_time_while_it_waits_for_approval() {
+    let clock = RunClock::default();
+    assert!(!clock.unapproved());
+    clock.reached(Stage::Asked);
+    assert!(clock.unapproved());
+    assert_eq!((clock.read(), clock.end(None)), (None, None));
+    assert!(clock.unapproved());
+    clock.reached(Stage::Cleared);
+    assert!(!clock.unapproved() && clock.read().is_some());
+    // One that nobody has to approve starts at once.
+    let free = RunClock::default();
+    free.reached(Stage::Cleared);
+    assert!(!free.unapproved() && free.read().is_some());
+}

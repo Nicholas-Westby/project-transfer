@@ -180,6 +180,18 @@ fn a_pull_that_never_wrote_says_what_stopped_it() {
         "A program on this computer asked to pull `Garden` from Host, and stopped waiting \
          while the folders were compared. Nothing was pulled."
     );
+    // Nothing was compared either where nobody there had approved it.
+    let waited = || anyhow::Error::from(Cancelled).context(Unapproved);
+    assert_eq!(
+        said(Went::Unstarted(waited(), By::Time)).1,
+        "A program on this computer asked to pull `Garden` from Host, and its 90 seconds ran \
+         out before anyone there approved it. Nothing was pulled."
+    );
+    assert_eq!(
+        said(Went::Unstarted(waited(), By::Leaving)).1,
+        "A program on this computer asked to pull `Garden` from Host, and stopped waiting \
+         before anyone there approved it. Nothing was pulled."
+    );
     assert_eq!(
         cancelled(By::Window).1,
         "A program on this computer asked to pull `Garden` from Host, which was cancelled here \

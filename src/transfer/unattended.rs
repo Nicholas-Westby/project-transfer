@@ -7,6 +7,7 @@
 use super::Failed;
 use super::prepare::prepare_with;
 use super::preview::{Preview, TransferRequest};
+use super::theirs::Stage;
 use crate::manifest::Change;
 use crate::net::{Connection, Shared};
 use std::collections::HashMap;
@@ -38,15 +39,15 @@ pub struct OnlyHere {
 /// The preview of a pull nobody will look over. A folder new to this
 /// computer goes under its Projects folder: where the other computer
 /// keeps it is that computer's word, and under home it could name a
-/// folder this computer's programs start from. `begins` is called once
-/// nobody's approval is waited for any more.
+/// folder this computer's programs start from. `told` hears whether
+/// someone there has to approve it.
 pub async fn prepare_unseen(
     conn: &mut Connection,
     shared: &Shared,
     req: TransferRequest,
-    begins: impl FnOnce(),
+    told: impl Fn(Stage),
 ) -> anyhow::Result<Preview> {
-    prepare_with(conn, shared, req, Default::default(), false, begins).await
+    prepare_with(conn, shared, req, Default::default(), false, told).await
 }
 
 /// Ticks every line of `p`, so that running it leaves the receiving

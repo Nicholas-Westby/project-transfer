@@ -289,7 +289,7 @@ The answer comes once the pull has ended. It has the keys of any run, so a progr
 - `pulled.left_in_place`: the few names that stay on this computer although the other computer doesn't have them: one with a backslash in it, or one the other computer's system can't hold. `stdout` lists them.
 - `truncated` is true when a list in `stdout`, `stderr` or `pulled.ignored` was cut at 200 entries. The text says how many more there are.
 - `duration_ms` counts from when the pull may begin, so not while the other computer's user is asked, and has the comparing in it. The same goes for a push, a compare and the checks below.
-- `timeout_seconds` covers comparing the two computers' folders as well as copying. Allow extra time for a large project. 504: the time ran out while the folders were still being compared, and nothing was pulled.
+- `timeout_seconds` covers comparing the two computers' folders as well as copying. Allow extra time for a large project. 504: the time ran out before anyone there approved it, or while the folders were still being compared, and nothing was pulled. The error says which.
 - 400: `inputs` holds something. 403: this computer's user turned off transfers for programs (see "Push or pull a project"). 404: the other computer no longer lets this one pull the project, or never did. 409: as above, or the user cancelled the pull in the window before anything was copied. 501: the entry's `builtin` is one this copy of Project Transfer doesn't know; ask the user to update it. 502: the other computer can't be reached, or refused, or the pull stopped unexpectedly on this computer before anything was copied.
 
 ## Push or pull a project

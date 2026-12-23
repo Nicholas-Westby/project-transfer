@@ -42,7 +42,7 @@ pub async fn prepare_sync(
         looked.compared
     );
     req.direction = choice.direction;
-    let preview = prepare_with(conn, shared, req, looked.scans, true, || {})
+    let preview = prepare_with(conn, shared, req, looked.scans, true, |_| {})
         .await
         .with_context(|| format!("Sync chose to {verb}, and the {verb} can't start"))?;
     Ok((preview, choice))

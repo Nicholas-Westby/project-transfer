@@ -7,6 +7,15 @@ use crate::net::{Connection, on_peer};
 use crate::protocol::{ProjectSummary, Request, Response};
 use crate::remote_commands::{pull_offers, push_offers};
 
+/// How far a transfer or a compare came before it read anything.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    /// Someone on the other computer has to approve it first.
+    Asked,
+    /// Nobody's approval is waited for, or no longer.
+    Cleared,
+}
+
 /// What the other computer says of itself before a transfer.
 pub(super) struct Theirs {
     pub projects: Vec<ProjectSummary>,
@@ -66,16 +75,20 @@ impl Theirs {
         conn: &mut Connection,
         project: ProjectId,
         direction: Direction,
+        told: &impl Fn(Stage),
     ) -> anyhow::Result<()> {
         if let Some(command) = self.to_approve(project, direction) {
+            told(Stage::Asked);
             let ask = Request::ApproveFiles { project, command };
             match conn.request(&ask).await? {
                 Response::Ok => (),
                 other => return Err(unexpected(conn, "the file transfer approval", other)),
             }
         }
+        told(Stage::Cleared);
         Ok(())
     }
+
     /// Whether this direction relies on a project grant alone.
     pub fn files_only(&self, project: ProjectId, dir: Direction) -> bool {
         match dir {

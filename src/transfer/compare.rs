@@ -6,6 +6,7 @@ use super::changed::Paths;
 use super::check::{Known, Side, edited_later};
 use super::look::look;
 use super::preview::TransferRequest;
+use super::theirs::Stage;
 use crate::model::{Direction, ProjectId};
 use crate::net::{Connection, Shared};
 use crate::protocol::ProjectSummary;
@@ -32,14 +33,14 @@ pub struct Compared {
 
 /// Compares the two computers' copies of `project`: this computer's id for
 /// it, or the other computer's when it isn't here. `theirs` is that
-/// computer's list of projects. `begins` is called once nobody's approval
-/// is waited for any more.
+/// computer's list of projects. `told` hears whether someone there has to
+/// approve it.
 pub async fn compare(
     conn: &mut Connection,
     shared: &Shared,
     project: ProjectId,
     theirs: &[ProjectSummary],
-    begins: impl FnOnce(),
+    told: impl Fn(Stage),
 ) -> anyhow::Result<Compared> {
     let req = TransferRequest {
         peer: conn.peer_id(),
@@ -57,8 +58,7 @@ pub async fn compare(
         let there = mine.and_then(|p| super::link::counterpart(&projects, p, &status.projects));
         there.unwrap_or(project)
     };
-    status.approve_look(conn, there).await?;
-    begins();
+    status.approve_look(conn, there, &told).await?;
     // As a check for changes does: it won't read a folder gone from here as
     // one emptied, and the other computer logs it as a check.
     let mut known = Known::default();

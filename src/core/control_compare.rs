@@ -10,7 +10,7 @@ use crate::control::compare_pick::pick;
 use crate::control::compare_said::{Named, answer};
 use crate::control::http::Reply;
 use crate::control::projects::Computer;
-use crate::control::run::seconds;
+use crate::control::run::{ONCE_THERE, seconds};
 use crate::control::transfer_pick::computer;
 use crate::transfer::FolderMissing;
 use crate::transfer::compare::compare;
@@ -78,8 +78,8 @@ impl Core {
         let id = p.mine.map_or(p.id, |m| m.id);
         let theirs = reached.projects.clone();
         let clock = RunClock::default();
-        let begins = || clock.start();
-        let looked = compare(&mut reached.conn, &self.shared, id, &theirs, begins);
+        let told = |stage| clock.reached(stage);
+        let looked = compare(&mut reached.conn, &self.shared, id, &theirs, told);
         match timeout_at(by, looked).await {
             Ok(Ok(found)) => {
                 let (here, there) = (found.paths.here.count(), found.paths.there.count());
@@ -102,6 +102,14 @@ impl Core {
                 // could be of either: say whose it was.
                 Reply::error(502, super::Stopped::of(&e, false).said(name))
             }
+            Err(_) if clock.unapproved() => Reply::error(
+                504,
+                format!(
+                    "Comparing `{}` with {name} was still waiting for someone there to approve \
+                     it when your {time} ran out, so nothing was compared. {ONCE_THERE}",
+                    p.name
+                ),
+            ),
             Err(_) => Reply::error(
                 504,
                 format!(

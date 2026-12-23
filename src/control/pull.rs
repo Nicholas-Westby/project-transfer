@@ -8,7 +8,7 @@ use super::job::Job;
 pub use super::pull_places::{Here, Theirs, with_places};
 pub use super::pull_plan::{Gone, Planned, Took};
 use super::pull_said::Said;
-use super::run::seconds;
+use super::run::{ONCE_THERE, seconds};
 use crate::transfer::Summary;
 use crate::units::millis;
 use serde_json::{Value, json};
@@ -38,6 +38,22 @@ pub fn not_compared_in_time(job: &Job, timeout: Duration) -> Reply {
              nothing was {}. Allow more time with \"timeout_seconds\".",
             job.named(),
             job.project_name,
+            job.computer_name,
+            seconds(timeout),
+            job.done()
+        ),
+    )
+}
+
+/// The same where someone on the other computer had to approve it first,
+/// and nobody had by then.
+pub fn not_approved_in_time(job: &Job, timeout: Duration) -> Reply {
+    Reply::error(
+        504,
+        format!(
+            "{} was still waiting for someone on {} to approve it when your {} ran out, so \
+             nothing was {}. {ONCE_THERE}",
+            job.named(),
             job.computer_name,
             seconds(timeout),
             job.done()

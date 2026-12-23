@@ -119,6 +119,17 @@ impl Drop for Unsaid {
     }
 }
 
+/// Where a transfer was told to stop that nobody on the other computer
+/// had approved yet.
+#[derive(Debug)]
+pub(super) struct Unapproved;
+
+impl std::fmt::Display for Unapproved {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("nobody there had approved it")
+    }
+}
+
 /// How a pull for a program went.
 pub(super) enum Went {
     /// It stopped before it could write anything: why, and what told it
@@ -132,21 +143,19 @@ pub(super) enum Went {
 pub(super) fn told(job: &Job, went: &Went, timeout: Duration) -> (bool, String) {
     let (name, asked, done) = (&job.computer_name, job.asked(), job.done());
     let time = seconds(timeout);
+    let at = match went {
+        Went::Unstarted(e, _) if e.is::<Unapproved>() => "before anyone there approved it",
+        _ => "while the folders were compared",
+    };
     match went {
         Went::Unstarted(e, by) if e.downcast_ref::<Cancelled>().is_some() => match by {
             By::Time => (
                 true,
-                format!(
-                    "{asked}, and its {time} ran out while the folders were compared. Nothing \
-                     was {done}."
-                ),
+                format!("{asked}, and its {time} ran out {at}. Nothing was {done}."),
             ),
             By::Leaving => (
                 false,
-                format!(
-                    "{asked}, and stopped waiting while the folders were compared. Nothing was \
-                     {done}."
-                ),
+                format!("{asked}, and stopped waiting {at}. Nothing was {done}."),
             ),
             By::Window => (
                 false,

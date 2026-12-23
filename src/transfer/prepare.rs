@@ -6,7 +6,7 @@ use super::preview::{Preview, TransferRequest};
 use super::projects::check_names_for;
 use super::scans::{Ask, Ctx, Scans};
 use super::sides::Sides;
-use super::theirs::status;
+use super::theirs::{Stage, status};
 use super::{home, link};
 use crate::ignore_rules::{IgnoreSpec, Matcher};
 use crate::model::{Direction, FolderId, Os, Project, ProjectId};
@@ -50,22 +50,22 @@ pub async fn prepare(
     shared: &Shared,
     req: TransferRequest,
 ) -> anyhow::Result<Preview> {
-    prepare_with(conn, shared, req, Scans::default(), true, || {}).await
+    prepare_with(conn, shared, req, Scans::default(), true, |_| {}).await
 }
 
 /// `prepare`, using what `scans` holds before reading anything again. The
 /// scans must have been made over `conn`, which the other computer's
 /// answers about folders it has not set up depend on. Without `hinted`,
 /// a folder new to this computer goes under the Projects folder, wherever
-/// the other computer keeps it (`unattended::prepare_unseen`). `begins` is
-/// called once nobody's approval is waited for any more.
+/// the other computer keeps it (`unattended::prepare_unseen`). `told` hears
+/// whether someone there has to approve it.
 pub(super) async fn prepare_with(
     conn: &mut Connection,
     shared: &Shared,
     mut req: TransferRequest,
     mut scans: Scans,
     hinted: bool,
-    begins: impl FnOnce(),
+    told: impl Fn(Stage),
 ) -> anyhow::Result<Preview> {
     check_peer(conn, &req)?;
     let status = status(conn).await?;
@@ -80,8 +80,9 @@ pub(super) async fn prepare_with(
     let there = mine.and_then(|p| link::counterpart(&projects, p, &status.projects));
     let there = there.unwrap_or(req.project);
     status.check(&peer, req.direction, there)?;
-    status.approve_files(conn, there, req.direction).await?;
-    begins();
+    status
+        .approve_files(conn, there, req.direction, &told)
+        .await?;
     let files_only = status.files_only(there, req.direction);
     let theirs = status.projects;
     let local_id = req.project;

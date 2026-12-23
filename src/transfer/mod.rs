@@ -52,6 +52,7 @@ pub use prepare::prepare;
 pub use preview::{Counts, FolderPreview, Ignored, LeftOut, Preview, Replaced, TransferRequest};
 pub use replaced::replaced_folders;
 pub use sync::prepare_sync;
+pub use theirs::Stage;
 pub use unattended::{OnlyHere, prepare_unseen, taken, whole};
 pub use unholdable::drop_unholdable;
 

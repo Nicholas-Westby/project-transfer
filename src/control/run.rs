@@ -88,6 +88,21 @@ pub fn timeout_of(seconds: Option<u64>) -> Result<Duration, String> {
 pub const ONCE_THERE: &str =
     "Ask again once someone is there, or allow more time with \"timeout_seconds\".";
 
+/// The answer to a check whose time ran out while the two copies were
+/// being read.
+pub fn still_comparing(cmd: &Offered, timeout: Duration) -> Reply {
+    Reply::error(
+        504,
+        format!(
+            "`{}` was still comparing the two copies of `{}` when your {} ran out, so it was \
+             called off. Allow more time with \"timeout_seconds\".",
+            cmd.command.label,
+            cmd.command.project_name,
+            seconds(timeout)
+        ),
+    )
+}
+
 /// The answer to a run whose time ran out before the command was known
 /// to have started, which a program must not take for a run cut short.
 /// Word that it started can be on its way just then, so only a run that

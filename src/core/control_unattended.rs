@@ -6,7 +6,7 @@
 //! cancel it.
 
 use super::control_pull_reply::{Waited, reply};
-use super::control_pull_words::{Unsaid, Went, WhyStopped, told};
+use super::control_pull_words::{Unapproved, Unsaid, Went, WhyStopped, told};
 use super::state::TransferState;
 use super::{Core, RunClock, lock, progress};
 use crate::control::http::Reply;
@@ -196,8 +196,11 @@ impl Core {
         let started = Instant::now();
         let (name, direction) = (self.peer_name(req.peer), req.direction);
         let compared = tokio::select! {
-            p = transfer::prepare_unseen(&mut conn, &self.shared, req, || clock.start()) => p,
-            _ = stop.cancelled() => Err(Cancelled.into()),
+            p = transfer::prepare_unseen(&mut conn, &self.shared, req, |s| clock.reached(s)) => p,
+            _ = stop.cancelled() => Err(match clock.unapproved() {
+                true => anyhow::Error::from(Cancelled).context(Unapproved),
+                false => Cancelled.into(),
+            }),
         };
         let mut preview = match compared {
             Ok(p) => p,

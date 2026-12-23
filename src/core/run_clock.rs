@@ -4,6 +4,7 @@
 
 use super::lock;
 use crate::net::RunEvent;
+use crate::transfer::Stage;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -18,6 +19,9 @@ enum Time {
     /// The run waits its turn, for approval or for its files.
     #[default]
     NotStarted,
+    /// It waits for someone on the other computer to approve it, for all
+    /// this one knows.
+    Unapproved,
     Counting {
         /// Counted before it last stood still.
         before: Duration,
@@ -31,7 +35,7 @@ enum Time {
 impl Time {
     fn read(self) -> Option<Duration> {
         match self {
-            Time::NotStarted => None,
+            Time::NotStarted | Time::Unapproved => None,
             Time::Counting { before, since } => Some(before + since.elapsed()),
             Time::Still(time) | Time::Took(time) => Some(time),
         }
@@ -63,10 +67,30 @@ impl RunClock {
 
     pub(super) fn start_at(&self, since: Instant) {
         let mut time = lock(&self.0);
-        if *time == Time::NotStarted {
+        if matches!(*time, Time::NotStarted | Time::Unapproved) {
             let before = Duration::ZERO;
             *time = Time::Counting { before, since };
         }
+    }
+
+    /// Takes in how far a transfer or a compare came, which starts once
+    /// nobody has to approve it any more.
+    pub(super) fn reached(&self, stage: Stage) {
+        match stage {
+            Stage::Asked => {
+                let mut time = lock(&self.0);
+                if *time == Time::NotStarted {
+                    *time = Time::Unapproved;
+                }
+            }
+            Stage::Cleared => self.start(),
+        }
+    }
+
+    /// Whether nobody on the other computer had approved it when it was
+    /// last heard of.
+    pub(super) fn unapproved(&self) -> bool {
+        *lock(&self.0) == Time::Unapproved
     }
 
     /// Takes in what a run on another computer says of itself.

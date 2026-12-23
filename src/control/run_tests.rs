@@ -71,6 +71,20 @@ fn token_on_host() -> crate::control::commands::Offered {
     }
 }
 
+/// A check runs nothing, and had begun once both copies were being read.
+#[test]
+fn a_check_out_of_time_while_comparing_says_so() {
+    let mut check = token_on_host();
+    (check.command.label, check.command.project_name) = ("Compare project".into(), "garden".into());
+    let (status, said) = why(still_comparing(&check, Duration::from_secs(30)));
+    assert_eq!(status, 504);
+    assert_eq!(
+        said,
+        "`Compare project` was still comparing the two copies of `garden` when your 30 seconds \
+         ran out, so it was called off. Allow more time with \"timeout_seconds\"."
+    );
+}
+
 /// Neither is a run cut short, and why differs. Only the first is sure
 /// that nothing ran: word that a command started can be on its way when
 /// the time runs out.

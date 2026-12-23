@@ -7137,6 +7137,7 @@ unadvertised
 unambiguous
 uname
 unanswered
+unapproved
 unasked
 unassigned
 unattended
