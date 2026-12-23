@@ -238,10 +238,15 @@ pub(super) fn required(text: &str, why: &str) -> Edit<String> {
     Ok(t.to_string())
 }
 
-/// A project's name is a label: anything but blank. Where another computer
-/// needs a folder named after it, `naming::project_folder_name` makes one.
+/// A project's name is a label: anything but blank, and no longer than
+/// other computers keep of it. Where one needs a folder named after it,
+/// `naming::project_folder_name` makes one.
 pub(crate) fn project_name(text: &str) -> Edit<String> {
-    required(text, "Enter a name for the project.")
+    let name = required(text, "Enter a name for the project.")?;
+    match crate::proposals::long_label(&name) {
+        Some(why) => Err(why),
+        None => Ok(name),
+    }
 }
 
 fn usable_folder_name(path: &Path) -> Edit<String> {

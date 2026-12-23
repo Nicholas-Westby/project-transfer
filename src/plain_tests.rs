@@ -133,3 +133,10 @@ fn a_computer_named_in_the_apps_own_words_for_one_is_told_by_its_id() {
     // Only a computer stands where those words do.
     assert_eq!(project("This computer", desk), "This computer");
 }
+
+#[test]
+fn a_computers_name_is_no_longer_than_others_keep_of_it() {
+    assert_eq!(refused(&"n".repeat(MAX_NAME_CHARS)), None);
+    let long = refused(&"n".repeat(MAX_NAME_CHARS + 1)).unwrap();
+    assert!(long.contains("over 100 characters"), "{long}");
+}

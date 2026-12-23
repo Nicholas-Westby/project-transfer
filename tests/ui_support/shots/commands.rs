@@ -244,4 +244,24 @@ pub fn all(dir: &Path) {
         h.get_by_label("Edit shared command Release")
             .click_accesskit();
     });
+    // A name longer than other computers show: one typed now, and one that
+    // was there before.
+    let called = "Build the site and put it on the preview server, then post its address to the \
+                  team's channel for them to read";
+    let too_long = with_shared_commands();
+    shot(dir, "16q-name-too-long", too_long, |h| {
+        h.get_by_label("Edit Install git hooks").click_accesskit();
+        h.run_ok();
+        let label = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Label");
+        label.focus();
+        label.type_text(called);
+    });
+    let was = with_shared_commands();
+    was.update(|s| {
+        s.me.theme = ThemeChoice::Light;
+        s.projects[0].commands[0].label = called.into();
+    });
+    shot(dir, "16r-name-longer-before-light", was, |h| {
+        h.get_by_label(&format!("Edit {called}")).click_accesskit();
+    });
 }

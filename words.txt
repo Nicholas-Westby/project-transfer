@@ -495,6 +495,8 @@
 16n-run-changed-while-open
 16o-edit-linked-runs-elsewhere
 16p-edit-shared-runs-elsewhere
+16q-name-too-long
+16r-name-longer-before-light
 16u16
 16u32
 16u8
@@ -4379,6 +4381,7 @@ member
 members
 memory
 men
+mended
 mentioned
 menu
 menu's
@@ -4552,6 +4555,7 @@ name's
 name-00000000000000a2
 name-only
 named
+nameless
 names
 names-1first
 names-2second
@@ -5970,6 +5974,7 @@ sandbox
 sandbox's
 satisfy
 saturating
+savable
 save
 saved
 saves
@@ -6736,6 +6741,7 @@ tcp
 tcsanow
 tcsetattr
 teaches
+team's
 tear
 technical
 teeth
@@ -6891,6 +6897,7 @@ tiocsctty
 tip
 tips
 title
+title's
 titlebar
 titled
 titles

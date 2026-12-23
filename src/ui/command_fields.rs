@@ -4,10 +4,11 @@
 use super::input_picker::typed_inputs;
 use super::preview_view::small_ticks;
 use super::theme::Palette;
-use super::widgets;
+use super::{said, widgets};
 use crate::command_inputs::PREFIX;
-use crate::command_text::{CommandText, MAX_COMMAND_DESCRIPTION_CHARS};
+use crate::command_text::{CommandText, MAX_COMMAND_DESCRIPTION_CHARS, name_problem};
 use crate::input_types::CustomType;
+use crate::proposals::{MAX_LABEL_CHARS, long_label};
 use egui::{Label, Response, ScrollArea, TextEdit, Ui, WidgetInfo};
 
 /// The most the command box grows to before it scrolls, so a long script
@@ -22,25 +23,48 @@ const DESCRIBE: &str = "Description (optional)";
 const STAYS: &str = "A command with a saved value or a hidden script stays on this computer: \
     transfers don't send it, and they delete the copies other computers have.";
 
+/// The box for the name of a command or a chain, called `caption`, with
+/// `example` in it while it is empty. Too long a name is held up under the
+/// box; `was`, the name it has already, stays however long it is, and the
+/// box says what other computers make of it.
+pub(super) fn name_box(
+    ui: &mut Ui,
+    (caption, example): (&str, &str),
+    name: &mut String,
+    was: Option<&str>,
+) {
+    widgets::muted(ui, caption);
+    let edit = TextEdit::singleline(name)
+        .hint_text(widgets::hint(example))
+        .desired_width(f32::INFINITY);
+    let r = widgets::field(ui, edit);
+    named(&r, caption, name);
+    if let Some(why) = name_problem(name, was) {
+        let error = widgets::error_text(ui, &why);
+        said::error_of(ui, &r, &error);
+    } else if long_label(name).is_some() {
+        let cut = format!(
+            "Other computers show only the first {MAX_LABEL_CHARS} characters of this name."
+        );
+        said::described(&r, &cut);
+        widgets::small_muted(ui, cut);
+    }
+}
+
 /// The label, description and command boxes, and where and how the
-/// command runs. `for_others` when another computer can run it here, by a
-/// tick on this sheet or in another project that has the script: a click
-/// there runs it on this computer, not on that one. `custom` are the
-/// types made in Settings, which an input can be held to.
+/// command runs. `was` is the label it has already. `for_others` when
+/// another computer can run it here, by a tick on this sheet or in another
+/// project that has the script: a click there runs it on this computer,
+/// not on that one. `custom` are the types made in Settings, which an
+/// input can be held to.
 pub(super) fn command_fields(
     ui: &mut Ui,
     text: &mut CommandText,
+    was: Option<&str>,
     for_others: bool,
     custom: &[CustomType],
 ) {
-    widgets::muted(ui, "Label");
-    let r = widgets::field(
-        ui,
-        TextEdit::singleline(&mut text.label)
-            .hint_text(widgets::hint("Install and build"))
-            .desired_width(f32::INFINITY),
-    );
-    named(&r, "Label", &text.label);
+    name_box(ui, ("Label", "Install and build"), &mut text.label, was);
     ui.add_space(8.0);
     description_box(
         ui,

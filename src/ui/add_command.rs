@@ -221,27 +221,31 @@ fn adding(d: &Draft) -> Option<Action> {
 
 fn new_command(ui: &mut Ui, s: &UiState, d: &mut Draft) -> Option<Asked> {
     dialogs::sheet_body(ui, |ui| {
-        command_fields(ui, &mut d.text, !d.remote.is_empty(), &s.me.input_types);
+        let for_others = !d.remote.is_empty();
+        command_fields(ui, &mut d.text, None, for_others, &s.me.input_types);
         super::command_fields::local_settings(ui, &mut d.text);
         share_box(ui, &mut d.share);
         remote_box(ui, s, d.project, &mut d.remote, &mut d.gated, None, d.share);
     });
-    dialogs::button_row(ui, "Add command", false, d.text.filled()).map(added)
+    dialogs::button_row(ui, "Add command", false, d.text.savable(None)).map(added)
 }
 
 fn edit_shared(ui: &mut Ui, s: &UiState, e: &mut SharedEdit) -> Option<Asked> {
     dialogs::sheet_title(ui, "Edit shared command");
+    let saved = s.shared_commands.iter().find(|c| c.id == e.id);
+    let was = saved.map(|c| c.label.as_str());
     dialogs::sheet_body(ui, |ui| {
         linked_note(ui, s, e.id);
         // This sheet has no boxes: the ticks are each project's own.
         let run = links_run(s, e.id, None);
-        command_fields(ui, &mut e.text, run.is_some(), &s.me.input_types);
+        command_fields(ui, &mut e.text, was, run.is_some(), &s.me.input_types);
         let linked = |_: &Project, c: &Command| !c.deleted && c.linked_to == Some(e.id);
         for said in run.iter().chain(&edit_reaches(s, linked)) {
             widgets::caution(ui, said);
         }
     });
-    dialogs::button_row(ui, "Save shared command", false, e.text.filled()).map(|save| match save {
+    let savable = e.text.savable(was);
+    dialogs::button_row(ui, "Save shared command", false, savable).map(|save| match save {
         true => Asked::SaveEdit,
         false => Asked::EndEdit,
     })

@@ -4,11 +4,23 @@
 
 use crate::input_types::{self, TypedInput};
 use crate::model::{Command, SharedCommand};
+use crate::proposals::long_label;
 
 /// Room for a sentence or two under a command. Held to wherever a person
 /// types one; a copy from the other computer comes as it is, as its label
 /// and command line do.
 pub const MAX_COMMAND_DESCRIPTION_CHARS: usize = 500;
+
+/// What is wrong with how long `name` is, for a command or a chain that is
+/// called `was` if it is there already. Other computers keep the start of
+/// a longer one only. The name it has is its user's to keep, however long,
+/// until they edit it.
+pub fn name_problem(name: &str, was: Option<&str>) -> Option<String> {
+    match was == Some(name.trim()) {
+        true => None,
+        false => long_label(name),
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CommandText {
@@ -43,9 +55,11 @@ impl CommandText {
         CommandText { types, ..self }
     }
 
-    /// Whether it can be saved: the description is optional.
-    pub fn filled(&self) -> bool {
-        !self.label.trim().is_empty() && !self.line.trim().is_empty()
+    /// Whether it can be saved, for a command that is called `was` if it is
+    /// there already: the description is optional.
+    pub fn savable(&self, was: Option<&str>) -> bool {
+        let filled = !self.label.trim().is_empty() && !self.line.trim().is_empty();
+        filled && name_problem(&self.label, was).is_none()
     }
 
     /// As saved. A script pasted from a Windows file brings carriage

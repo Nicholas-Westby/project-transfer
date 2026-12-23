@@ -2,20 +2,22 @@
 //! commands, and when it last moved. While several are ticked, the panel
 //! is theirs instead (`batch_panel`).
 
-use super::command_fields::named;
 use super::said;
 use super::theme::decor::{self, Part};
 use super::theme::{Palette, title_style};
 use super::tips::Tips as _;
+use super::title_field::{self, Typed};
 use super::widgets::{self, ago, plural};
 use super::{App, Confirm, changes, peer_name, rows};
 use crate::core::{Action, UiState};
 use crate::model::{Direction, Project};
+use crate::proposals::long_label;
 use crate::transfer::projects::now_ms;
-use egui::{CentralPanel, Frame, Key, Margin, RichText, ScrollArea, Sense, TextEdit, Ui};
+use egui::{CentralPanel, Frame, Margin, RichText, ScrollArea, Sense, Ui};
 
 /// The least of a project's name its title row shows beside the buttons.
 const LEAST_TITLE: f32 = 120.0;
+const FIELD: &str = "Name of the project";
 
 pub const NO_PROJECTS: &str = "Add a project to start. Pick its folder on this computer first.";
 
@@ -122,26 +124,21 @@ impl App {
                     .take()
                     .filter(|(id, _)| *id == p.id);
                 if let Some((id, mut draft)) = editing {
-                    let r = widgets::field(
-                        ui,
-                        TextEdit::singleline(&mut draft)
-                            .font(title_style())
-                            .desired_width(360.0),
-                    );
-                    named(&r, "Name of the project", &draft);
-                    r.request_focus();
-                    if ui.input(|i| i.key_pressed(Key::Escape)) {
-                        return;
-                    }
-                    let done = ui.input(|i| i.key_pressed(Key::Enter)) || r.lost_focus();
-                    if done {
-                        let name = draft.trim();
-                        if !name.is_empty() && name != p.name {
-                            self.act(Action::RenameProject(id, name.to_string()));
+                    let mut open = false;
+                    match title_field::show(ui, FIELD, title_style(), 360.0, &mut draft) {
+                        Typed::Open => open = true,
+                        Typed::Done { enter } => {
+                            let name = draft.trim();
+                            if !name.is_empty() && name != p.name {
+                                self.act(Action::RenameProject(id, name.to_string()));
+                                // The activity says why it won't do. What
+                                // was typed stays, to be made shorter.
+                                open = enter && long_label(name).is_some();
+                            }
                         }
-                        return;
+                        Typed::Dropped => {}
                     }
-                    self.view.rename_project = Some((id, draft));
+                    self.view.rename_project = open.then_some((id, draft));
                 } else {
                     let r = ui
                         .add(
@@ -155,6 +152,7 @@ impl App {
                         .on_hover_cursor(egui::CursorIcon::Text)
                         .tip("Click or press Enter to rename this project");
                     let r = said::named(r, &format!("{}, rename project", p.name));
+                    title_field::back(ui, FIELD, &r);
                     if r.clicked() {
                         self.view.rename_project = Some((p.id, p.name.clone()));
                     }

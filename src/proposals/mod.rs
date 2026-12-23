@@ -47,7 +47,8 @@ pub use revision::Revision;
 pub use sent::{Kind, Sent, SentItem};
 pub use shown_chain::{Lets, ShownChain, placed};
 pub use text::{
-    MAX_LABEL_CHARS, MAX_NOTE_CHARS, MAX_REPLY_CHARS, MAX_TEXT_BYTES, tidy, tidy_label, tidy_reply,
+    MAX_LABEL_CHARS, MAX_NOTE_CHARS, MAX_REPLY_CHARS, MAX_TEXT_BYTES, long_label, tidy, tidy_label,
+    tidy_reply,
 };
 pub use types::{current, required_name, resolve, type_names};
 pub use wire::{Answer, Heard, ItemProblem, Proposed, ProposedItem};

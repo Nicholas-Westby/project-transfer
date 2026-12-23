@@ -17,6 +17,7 @@ mod ignore;
 mod inputs;
 mod last_started;
 mod listed;
+mod names;
 mod notifications;
 mod offers;
 mod pair_again;

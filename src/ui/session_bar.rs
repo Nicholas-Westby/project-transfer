@@ -2,15 +2,15 @@
 //! runs for this one, and the way to Settings and Help. It is the one
 //! place the window uses Route as a fill.
 
-use super::command_fields::named;
 use super::said;
 use super::theme::decor::{self, Part};
 use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
+use super::title_field::{self, Typed};
 use super::widgets::{self, ago};
 use super::{App, Sheet, help, pair_again, rows, settings, update};
 use crate::core::{Action, PeerView, UiState};
-use egui::{FontId, Frame, Id, Key, Margin, NumExt as _, Panel, RichText, Sense, TextEdit, Ui};
+use egui::{FontId, Frame, Id, Margin, NumExt as _, Panel, RichText, Sense, Ui};
 
 /// "Online", "Offline, last seen 3 min ago" and so on.
 pub fn peer_status(p: &PeerView, now: i64) -> String {
@@ -30,6 +30,7 @@ const VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"));
 const TAIL: &str = "bar tail";
 /// What the widths of the bar's two parts go by.
 const PARTS: &str = "bar parts";
+const FIELD: &str = "Name of this computer";
 
 impl App {
     pub(super) fn session_bar(&mut self, ui: &mut Ui, s: &UiState) {
@@ -174,26 +175,21 @@ impl App {
         let pal = Palette::of(ui.ctx());
         let name_font = FontId::new(15.0, semibold());
         if let Some(mut draft) = self.view.rename_me.take() {
-            let r = widgets::field(
-                ui,
-                TextEdit::singleline(&mut draft)
-                    .font(name_font)
-                    .desired_width(220.0),
-            );
-            named(&r, "Name of this computer", &draft);
-            r.request_focus();
-            let enter = ui.input(|i| i.key_pressed(Key::Enter));
-            let escape = ui.input(|i| i.key_pressed(Key::Escape));
-            if escape {
-                return;
-            }
-            if enter || r.lost_focus() {
-                if draft.trim() != s.me.name && !draft.trim().is_empty() {
-                    self.act(Action::Rename(draft.trim().to_string()));
+            let mut open = false;
+            match title_field::show(ui, FIELD, name_font, 220.0, &mut draft) {
+                Typed::Open => open = true,
+                Typed::Done { enter } => {
+                    let name = draft.trim();
+                    if name != s.me.name && !name.is_empty() {
+                        self.act(Action::Rename(name.to_string()));
+                        // The activity says why it won't do. What was
+                        // typed stays, to be mended.
+                        open = enter && crate::plain::refused(name).is_some();
+                    }
                 }
-                return;
+                Typed::Dropped => {}
             }
-            self.view.rename_me = Some(draft);
+            self.view.rename_me = open.then_some(draft);
             return;
         }
         let r = ui
@@ -205,6 +201,7 @@ impl App {
             .tip("Click or press Enter to rename this computer");
         // A button to the keyboard and a screen reader, which a label is not.
         let r = said::named(r, &format!("{}, rename this computer", s.me.name));
+        title_field::back(ui, FIELD, &r);
         if r.clicked() {
             self.view.rename_me = Some(s.me.name.clone());
         }

@@ -5,7 +5,7 @@
 //! around could make one name pass for another, or for words of this app's.
 //! This computer's own names stay as its user typed them.
 
-use crate::proposals::{MAX_LABEL_CHARS, tidy};
+use crate::proposals::{MAX_LABEL_CHARS, long_label, tidy};
 use uuid::Uuid;
 
 /// The most characters kept of a name another computer chose: as many as
@@ -37,14 +37,16 @@ pub fn own_words(name: &str) -> bool {
 }
 
 /// Why this computer's user can't call it `name`, or None where they can.
-/// Other computers would show it under its id instead (`computer`).
+/// Other computers would show the start of a long one only, and the
+/// computer under its id instead of the app's own words (`computer`).
 pub fn refused(name: &str) -> Option<String> {
-    own_words(&self::name(name)).then(|| {
+    let own = || {
         format!(
             "\"{name}\" is what the app calls a computer in its own words, so other \
              computers could not tell this one by it. Enter another name."
         )
-    })
+    };
+    long_label(name).or_else(|| own_words(&self::name(name)).then(own))
 }
 
 /// A computer's name as this one keeps it. One that reads as the app's

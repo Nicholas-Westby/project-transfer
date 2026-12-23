@@ -9,7 +9,7 @@ use super::library::{edit_shared, live_shared};
 use super::projects::{Edit, project, required};
 use super::pull_files::{Not, not_for};
 use crate::chain;
-use crate::command_text::CommandText;
+use crate::command_text::{CommandText, name_problem};
 use crate::model::{
     Command, CommandId, InstanceId, Os, Project, ProjectId, SharedCommand, SharedCommandId,
 };
@@ -40,7 +40,7 @@ impl Core {
     ) -> anyhow::Result<()> {
         let paired = self.paired_among(&computers).await;
         self.edit_commands(|all, _| {
-            let text = command_text(&text)?;
+            let text = command_text(&text, None)?;
             let p = project(all, id)?;
             let mut c = new_command(&text, Os::current(), now_ms(), None);
             let (ids, names): (Vec<InstanceId>, Vec<String>) = paired.into_iter().unzip();
@@ -68,7 +68,7 @@ impl Core {
     ) -> anyhow::Result<()> {
         let paired = self.paired_among(&computers).await;
         self.edit_commands(|all, library| {
-            let text = command_text(&text)?;
+            let text = command_text(&text, None)?;
             let p = project(all, id)?;
             let said = format!("Added shared command `{}` to `{}`.", text.label, p.name);
             let s = SharedCommand {
@@ -114,7 +114,7 @@ impl Core {
             if let Some(why) = not_for(c, Not::Edited) {
                 return Err(why);
             }
-            let text = command_text(&text)?;
+            let text = command_text(&text, Some(&c.label))?;
             remote_commands::configure(c, text.local.clone());
             if let Some((ids, gated)) = policy {
                 remote_commands::allow(c, &ids, now_ms());
@@ -291,9 +291,12 @@ pub(super) fn new_command(
 }
 
 /// The text as saved, once it has a label and something to run.
-pub(super) fn command_text(text: &CommandText) -> Edit<CommandText> {
+pub(super) fn command_text(text: &CommandText, was: Option<&str>) -> Edit<CommandText> {
     let text = text.tidied();
     required(&text.label, "Enter a label for the command.")?;
+    if let Some(why) = name_problem(&text.label, was) {
+        return Err(why);
+    }
     required(&text.line, "Enter the command to run.")?;
     text.local.validate()?;
     Ok(text)

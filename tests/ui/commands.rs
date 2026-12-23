@@ -27,7 +27,7 @@ fn release() -> SharedCommand {
 }
 
 /// The seeded state with Release among the shared commands.
-fn with_release() -> Arc<FakeBackend> {
+pub fn with_release() -> Arc<FakeBackend> {
     let fake = FakeBackend::seeded();
     fake.update(|s| s.shared_commands = vec![release()]);
     fake

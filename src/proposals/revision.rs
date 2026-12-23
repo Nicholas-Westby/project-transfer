@@ -44,17 +44,18 @@ impl Revision {
             return Ok(s.after.clone());
         }
         let mut saved = self.text.tidied();
-        if let Some(why) =
-            text::label(&saved.label).or_else(|| text::description(&self.text.description))
-        {
+        // The name it has is its user's to keep, however it is.
+        let was = s.before.as_ref().map(|before| &before.label);
+        let given = was != Some(&saved.label);
+        let name = given.then(|| text::label(&saved.label)).flatten();
+        if let Some(why) = name.or_else(|| text::description(&self.text.description)) {
             return Err(why);
         }
-        saved.label = text::tidy_label(&saved.label);
-        if s.before
-            .as_ref()
-            .is_none_or(|before| before.label != saved.label)
-        {
-            super::parts::available(&saved.label)?;
+        if given {
+            saved.label = text::tidy_label(&saved.label);
+            if was != Some(&saved.label) {
+                super::parts::available(&saved.label)?;
+            }
         }
         match what {
             What::New(_) | What::Change(_) => {
@@ -74,3 +75,7 @@ impl Revision {
         Ok(saved)
     }
 }
+
+#[cfg(test)]
+#[path = "revision_tests.rs"]
+mod tests;

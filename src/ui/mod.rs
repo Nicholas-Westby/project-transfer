@@ -119,6 +119,7 @@ pub mod theme;
 pub mod theme_picker;
 mod tick_mark;
 mod tips;
+mod title_field;
 mod transfer_bar;
 mod transfer_done;
 mod transfer_failed;

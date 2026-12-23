@@ -66,12 +66,13 @@ pub fn label(label: &str) -> Option<String> {
     if label.is_empty() {
         return Some("The name is empty. Give the command a name.".into());
     }
-    if label.chars().count() > MAX_LABEL_CHARS {
-        return Some(format!(
-            "The name is over {MAX_LABEL_CHARS} characters. Give it a shorter one."
-        ));
-    }
-    hidden(label, "The name", false)
+    long_label(label).or_else(|| hidden(label, "The name", false))
+}
+
+/// What is wrong with how long a command's name is, if anything.
+pub fn long_label(label: &str) -> Option<String> {
+    let long = label.trim().chars().count() > MAX_LABEL_CHARS;
+    long.then(|| format!("The name is over {MAX_LABEL_CHARS} characters. Give it a shorter one."))
 }
 
 /// A command's name as it is kept: one space between its words, so that

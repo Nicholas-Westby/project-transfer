@@ -5,15 +5,16 @@
 
 use super::chain_outline::outline;
 use super::chain_remote::{chain_box, newly_run, paused_note};
-use super::command_fields::{description_box, named};
+use super::command_fields::{description_box, name_box};
 use super::remote_box::same;
 use super::theme::Palette;
 use super::tips::Tips as _;
 use super::{App, Sheet, dialogs, widgets};
 use crate::chain::{AllowedText, Chain, eligible};
+use crate::command_text::name_problem;
 use crate::core::{Action, ChainEdit, UiState};
 use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
-use egui::{RichText, TextEdit, Ui};
+use egui::{RichText, Ui};
 
 /// Where a step stands: its place in the chain, then in each group down to
 /// it, from 0.
@@ -160,6 +161,7 @@ pub(super) fn body(
     save: &str,
 ) -> Option<bool> {
     let saved = d.id.and_then(|id| live(p, id));
+    let was = saved.map(|(c, _)| c.label.as_str());
     let has_commands = p.commands.iter().any(eligible);
     dialogs::sheet_body(ui, |ui| {
         if let Some((c, _)) = saved
@@ -167,12 +169,7 @@ pub(super) fn body(
         {
             paused_note(ui, p, c);
         }
-        widgets::muted(ui, "Chain name");
-        let edit = TextEdit::singleline(&mut d.name)
-            .hint_text(widgets::hint("Build and publish"))
-            .desired_width(f32::INFINITY);
-        let r = widgets::field(ui, edit);
-        named(&r, "Chain name", &d.name);
+        name_box(ui, ("Chain name", "Build and publish"), &mut d.name, was);
         ui.add_space(8.0);
         description_box(ui, &mut d.description, "Builds the app, then publishes it");
         ui.add_space(8.0);
@@ -214,11 +211,10 @@ pub(super) fn body(
         Some("Add a command to this project first.".into())
     } else if let Err(why) = d.steps.check(p) {
         Some(why)
+    } else if d.name.trim().is_empty() {
+        Some("Give the chain a name.".into())
     } else {
-        d.name
-            .trim()
-            .is_empty()
-            .then(|| "Give the chain a name.".into())
+        name_problem(&d.name, was)
     };
     dialogs::save_row(ui, save, problem.is_none(), |ui| {
         let pal = Palette::of(ui.ctx());

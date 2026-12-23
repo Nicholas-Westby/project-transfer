@@ -8,7 +8,7 @@ use super::projects::{Edit, project, required};
 use super::remote_allow::runs_for;
 use super::transfer_words::name_list;
 use crate::chain::{self, AllowedText, Chain};
-use crate::command_text::CommandText;
+use crate::command_text::{CommandText, name_problem};
 use crate::model::{Command, CommandId, InstanceId, Os, Project, ProjectId};
 use crate::shared_commands::stamp_after;
 use crate::transfer::projects::now_ms;
@@ -38,6 +38,10 @@ impl Core {
             let (ids, names): (Vec<InstanceId>, Vec<String>) = paired.into_iter().unzip();
             let name = required(&e.name, "Give the chain a name.")?;
             let p = project(all, e.project)?;
+            let was = p.commands.iter().find(|c| Some(c.id) == e.id);
+            if let Some(why) = name_problem(&name, was.map(|c| c.label.as_str())) {
+                return Err(why);
+            }
             e.steps.check(p)?;
             let text = CommandText::new(name, "").described(e.description).tidied();
             let id = match e.id {

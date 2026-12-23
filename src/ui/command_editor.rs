@@ -53,10 +53,13 @@ fn kept_for(c: &Command) -> Option<Vec<InstanceId>> {
 impl App {
     pub(super) fn edit_command_sheet(&mut self, ui: &mut Ui, s: &UiState, mut d: Draft) {
         // Deleted meanwhile, here or by a transfer: nothing is left to edit.
-        let Some((linked, kept, gated)) = s
+        let Some((was, linked, kept, gated)) = s
             .project(d.project)
             .and_then(|p| p.commands.iter().find(|c| c.id == d.id && !c.deleted))
-            .map(|c| (c.linked_to, kept_for(c), crate::remote_commands::gated(c)))
+            .map(|c| {
+                let gated = crate::remote_commands::gated(c);
+                (Some(c.label.as_str()), c.linked_to, kept_for(c), gated)
+            })
         else {
             self.view.sheet = Sheet::None;
             return;
@@ -70,7 +73,7 @@ impl App {
                 // Its other projects' boxes aren't on this sheet.
                 let elsewhere = linked.and_then(|id| links_run(s, id, Some(d.project)));
                 let for_others = !d.remote.is_empty() || elsewhere.is_some();
-                command_fields(ui, &mut d.text, for_others, &s.me.input_types);
+                command_fields(ui, &mut d.text, was, for_others, &s.me.input_types);
                 super::command_fields::local_settings(ui, &mut d.text);
                 if linked.is_none() {
                     share_box(ui, &mut d.share);
@@ -105,7 +108,7 @@ impl App {
                 Some(_) => "Save shared command",
                 None => "Save command",
             };
-            dialogs::button_row(ui, confirm, false, d.text.filled())
+            dialogs::button_row(ui, confirm, false, d.text.savable(was))
         });
         match (r.dismissed, r.inner) {
             (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,

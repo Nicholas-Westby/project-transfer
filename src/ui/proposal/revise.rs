@@ -4,7 +4,7 @@ use super::item::{Asked, about};
 use super::{Seen, text};
 use crate::proposals::{Item, ProposalId, Revision, Shown, What, command, fold::Reader};
 use crate::remote_commands;
-use egui::{TextEdit, Ui};
+use egui::Ui;
 
 pub fn details(ui: &mut Ui, seen: &mut Seen, key: (ProposalId, usize), name: &str) -> bool {
     let open = seen.expanded.contains(&key);
@@ -109,13 +109,10 @@ pub fn editor(
             "Require approval for every remote run",
         );
     }
+    let was = s.before.as_ref().map(|before| before.label.as_str());
     if s.chain.is_some() {
-        widgets::muted(ui, "Chain name");
-        let r = widgets::field(
-            ui,
-            TextEdit::singleline(&mut draft.text.label).desired_width(f32::INFINITY),
-        );
-        command_fields::named(&r, "Chain name", &draft.text.label);
+        let name = ("Chain name", "Build and publish");
+        command_fields::name_box(ui, name, &mut draft.text.label, was);
         command_fields::description_box(ui, &mut draft.text.description, "What this chain does");
         widgets::small_muted(
             ui,
@@ -125,6 +122,7 @@ pub fn editor(
         command_fields::command_fields(
             ui,
             &mut draft.text,
+            was,
             draft.remote || others,
             &a.s.me.input_types,
         );

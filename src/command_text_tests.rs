@@ -21,13 +21,29 @@ fn a_description_is_trimmed_and_kept_to_its_length() {
 
 #[test]
 fn a_command_needs_a_label_and_a_line_but_not_a_description() {
-    assert!(CommandText::new("Build", "make").filled());
-    assert!(
-        !CommandText::new(" ", "make")
-            .described("Builds it.")
-            .filled()
-    );
-    assert!(!CommandText::new("Build", "\n").filled());
+    assert!(CommandText::new("Build", "make").savable(None));
+    let nameless = CommandText::new(" ", "make").described("Builds it.");
+    assert!(!nameless.savable(None));
+    assert!(!CommandText::new("Build", "\n").savable(None));
+}
+
+/// Transfers and offers bring other computers the start of a longer name
+/// only, and a proposal can't name a command by all of it.
+#[test]
+fn a_name_has_at_most_100_characters_unless_it_was_longer_and_stays() {
+    let long = |n| "é".repeat(n);
+    let too_long = Some("The name is over 100 characters. Give it a shorter one.".to_string());
+    assert_eq!(name_problem(&long(100), None), None);
+    assert_eq!(name_problem(&format!(" {} ", long(100)), None), None);
+    assert_eq!(name_problem(&long(101), None), too_long);
+    let was = long(120);
+    assert_eq!(name_problem(&was, Some(&was)), None);
+    assert_eq!(name_problem(&format!("{was} "), Some(&was)), None);
+    assert_eq!(name_problem(&long(119), Some(&was)), too_long);
+    assert_eq!(name_problem(&long(121), Some(&was)), too_long);
+    let text = |n| CommandText::new(long(n), "make");
+    assert!(text(100).savable(None) && !text(101).savable(None));
+    assert!(text(120).savable(Some(&was)) && !text(119).savable(Some(&was)));
 }
 
 #[test]

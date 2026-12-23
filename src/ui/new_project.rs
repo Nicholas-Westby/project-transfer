@@ -2,8 +2,9 @@
 
 use super::command_fields::named;
 use super::widgets::{self, display_path};
-use super::{App, Sheet, dialogs};
+use super::{App, Sheet, dialogs, said};
 use crate::core::Action;
+use crate::proposals::long_label;
 use egui::Ui;
 use std::path::PathBuf;
 
@@ -66,7 +67,11 @@ impl App {
             );
             let problem = name_problem(&name, &folder);
             if let Some(why) = &problem {
-                widgets::error_text(ui, why);
+                let error = widgets::error_text(ui, why);
+                // The folder's name is no fault of this field.
+                if long_label(&name).is_some() {
+                    said::error_of(ui, &edit, &error);
+                }
             }
             let ok = problem.is_none() && !name.trim().is_empty();
             match dialogs::button_row(ui, "Create project", false, ok) {
@@ -95,14 +100,17 @@ impl App {
 }
 
 /// Why the project can't be created as entered, for an inline error. Any
-/// name will do; a blank one only disables the button, so only the folder's
-/// name, which other computers use as a folder name, is checked.
+/// name will do that isn't too long; a blank one only disables the button.
+/// The folder's name is checked too: other computers use it as a folder name.
 fn name_problem(name: &str, folder: &std::path::Path) -> Option<String> {
     if name.trim().is_empty() {
         return None;
     }
-    crate::naming::name_problem("Folder", &folder_name(folder))
-        .map(|why| format!("{why} Rename the folder on disk or choose another one."))
+    let folder = || {
+        crate::naming::name_problem("Folder", &folder_name(folder))
+            .map(|why| format!("{why} Rename the folder on disk or choose another one."))
+    };
+    long_label(name).or_else(folder)
 }
 
 fn folder_name(p: &std::path::Path) -> String {
@@ -115,6 +123,14 @@ fn folder_name(p: &std::path::Path) -> String {
 mod tests {
     use super::name_problem;
     use std::path::Path;
+
+    #[test]
+    fn a_name_longer_than_other_computers_show_is_a_problem() {
+        let folder = Path::new("/work/app");
+        assert_eq!(name_problem(&"n".repeat(100), folder), None);
+        let long = name_problem(&"n".repeat(101), folder).unwrap();
+        assert!(long.contains("over 100 characters"), "{long}");
+    }
 
     #[test]
     fn a_trailing_space_while_typing_a_project_name_is_no_problem() {

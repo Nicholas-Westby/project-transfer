@@ -21,7 +21,8 @@ impl Core {
         text: CommandText,
     ) -> anyhow::Result<()> {
         self.edit_commands(|all, library| {
-            let text = command_text(&text)?;
+            let was = library.iter().find(|s| s.id == shared);
+            let text = command_text(&text, was.map(|s| s.label.as_str()))?;
             edit_shared(all, library, shared, text)
         })
         .await
