@@ -1,14 +1,15 @@
 use super::chains::{click, enter};
 use super::compact::H;
+use super::compact_reveal::click_at;
 use super::proposals_race::timed;
 use crate::ui_support::{
     FakeBackend,
-    a11y::name,
+    a11y::{focused_name, name},
     remote::{DEPS, HOOKS},
     ui_harness,
 };
 use egui::accesskit::Role;
-use egui::{Rect, vec2};
+use egui::{Key, Rect, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::Action;
 use project_transfer::model::groups::{CommandOrder, Group, Row};
@@ -151,4 +152,70 @@ fn an_edited_order_says_that_a_program_changed_it_meanwhile() {
         let kept = order.groups.iter().any(|g| g.name == "Release");
         assert_eq!(kept, discard, "{order:?}");
     }
+}
+
+/// It goes after the others, past what shows of a long list.
+#[test]
+fn a_new_group_comes_into_view_and_its_name_takes_the_keyboard() {
+    for by_key in [false, true] {
+        let (_, mut h) = sheet(8);
+        enter(&mut h, "New group name", "Later");
+        match by_key {
+            true => h.key_press(Key::Enter),
+            false => {
+                let on = button(&h, "Add group").center();
+                click_at(&mut h, on);
+            }
+        }
+        h.run_steps(4);
+        assert_eq!(focused_name(&h), "Name of group 9", "by key: {by_key}");
+        assert_eq!(names(&h)[8], "Later");
+        let card = button(&h, "Remove group 9");
+        let (title, save) = (
+            h.get_by_role_and_label(Role::Heading, "Organize commands")
+                .rect(),
+            button(&h, "Save order"),
+        );
+        assert!(card.top() > title.bottom(), "{card:?} over {title:?}");
+        let empty = h.get_all_by_label("No commands in this group.").last();
+        let empty = empty.unwrap().rect();
+        assert!(empty.bottom() < save.top(), "{empty:?} under {save:?}");
+        // Enter once more changes nothing, and the keyboard stays.
+        h.key_press(Key::Enter);
+        h.run_steps(2);
+        assert_eq!(focused_name(&h), "Name of group 9");
+        assert_eq!(names(&h).len(), 9);
+    }
+}
+
+/// The list moves under the pointer, and the second click of a double
+/// click would remove a group there or move it.
+#[test]
+fn a_second_click_on_add_group_changes_nothing_in_the_list() {
+    let mut under = 0;
+    for height in (440..=560).step_by(12) {
+        let (_, mut h) = sheet(8);
+        h.set_size(vec2(1100.0, height as f32));
+        h.run_steps(4);
+        enter(&mut h, "New group name", "Later");
+        // Its right half, under which each group has its Remove button.
+        let on = button(&h, "Add group").right_center() - vec2(12.0, 0.0);
+        click_at(&mut h, on);
+        h.step();
+        let there = |h: &H| {
+            let mut buttons = h.query_all_by_role(Role::Button);
+            buttons.any(|b| b.rect().contains(on))
+        };
+        // Else a gap between two groups came there.
+        if !there(&h) {
+            continue;
+        }
+        under += 1;
+        let before = names(&h);
+        assert_eq!(before.len(), 9);
+        click_at(&mut h, on);
+        h.run_steps(4);
+        assert_eq!(names(&h), before, "{height}");
+    }
+    assert!(under > 2, "{under}");
 }

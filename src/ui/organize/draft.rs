@@ -1,7 +1,8 @@
 //! The order the Organize sheet arranges, until it is saved.
 
 use crate::model::ProjectId;
-use crate::model::groups::{CommandOrder, Row};
+use crate::model::groups::{CommandOrder, Group, Row};
+use crate::ui::second_click::FirstClick;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
@@ -12,6 +13,8 @@ pub struct Draft {
     /// here: where `order` differs from it, someone has edited it.
     saved: Option<CommandOrder>,
     began: CommandOrder,
+    /// The click that added a group and moved the list to it.
+    pub(super) click: Option<FirstClick>,
 }
 
 impl Draft {
@@ -23,6 +26,7 @@ impl Draft {
             new_name: String::new(),
             saved: None,
             began: CommandOrder::default(),
+            click: None,
         };
         d.begin(saved, rows);
         d
@@ -50,5 +54,20 @@ impl Draft {
             self.begin(saved, rows);
         }
         edited
+    }
+
+    /// Adds the group named in the field, after the others. Returns its
+    /// place, or None where the name won't do.
+    pub(super) fn add_group(&mut self) -> Option<usize> {
+        if !self.order.accepts(&self.new_name) {
+            return None;
+        }
+        let color = self.order.next_color();
+        self.order.groups.push(Group {
+            name: std::mem::take(&mut self.new_name).trim().into(),
+            color,
+            rows: vec![],
+        });
+        Some(self.order.groups.len() - 1)
     }
 }

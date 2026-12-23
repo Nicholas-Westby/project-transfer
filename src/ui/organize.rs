@@ -1,11 +1,12 @@
 //! A local arrangement of the rows in a project's Commands section.
 use super::{
-    App, Sheet, command_fields::named, dialogs, marks, remote_rows, said, theme::Palette, widgets,
+    App, Sheet, command_fields::named, dialogs, marks, remote_rows, said, second_click::FirstClick,
+    theme::Palette, widgets,
 };
 use crate::core::{Action, UiState};
 use crate::model::Project;
-use crate::model::groups::{CommandOrder, Group, Row};
-use egui::{Button, Frame, TextEdit, Ui};
+use crate::model::groups::{CommandOrder, Row};
+use egui::{Button, Frame, Rect, TextEdit, Ui};
 use std::collections::HashMap;
 
 mod draft;
@@ -80,7 +81,8 @@ impl<'a> List<'a> {
     }
 }
 
-pub(super) fn card(ui: &mut Ui, color: usize, add: impl FnOnce(&mut Ui)) {
+/// Returns where it is.
+pub(super) fn card(ui: &mut Ui, color: usize, add: impl FnOnce(&mut Ui)) -> Rect {
     let pal = Palette::of(ui.ctx());
     let colors = [pal.route, pal.added, pal.changed, pal.removed];
     let accent = colors.get(color).copied().unwrap_or_else(|| {
@@ -101,6 +103,7 @@ pub(super) fn card(ui: &mut Ui, color: usize, add: impl FnOnce(&mut Ui)) {
         .rect;
     ui.painter().rect_filled(marks::bar_rect(rect), 1, accent);
     ui.add_space(6.0);
+    rect
 }
 
 impl App {
@@ -140,6 +143,7 @@ impl App {
                     "Sort within each group on this computer. Removing a group keeps its commands.",
                 );
                 ui.add_space(6.0);
+                let mut added = None;
                 ui.horizontal_wrapped(|ui| {
                     let r = widgets::field(
                         ui,
@@ -149,17 +153,12 @@ impl App {
                             .hint_text("New group name"),
                     );
                     named(&r, "New group name", &d.new_name);
-                    if ui
-                        .add_enabled(d.order.accepts(&d.new_name), Button::new("Add group"))
-                        .clicked()
-                    {
-                        let color = d.order.next_color();
-                        d.order.groups.push(Group {
-                            name: d.new_name.trim().into(),
-                            color,
-                            rows: vec![],
-                        });
-                        d.new_name.clear();
+                    let enter = widgets::entered(ui, &r);
+                    let fits = d.order.accepts(&d.new_name);
+                    let r = ui.add_enabled(fits, Button::new("Add group"));
+                    if enter || r.clicked() {
+                        added = d.add_group();
+                        d.click = FirstClick::on(&r);
                     }
                 });
                 if !d.new_name.trim().is_empty() && !d.order.accepts(&d.new_name)
@@ -171,7 +170,12 @@ impl App {
                     );
                 }
                 ui.add_space(8.0);
-                edit::edit(ui, &list, &mut d.order);
+                edit::edit(ui, &list, &mut d.order, added);
+                let id = ui.scope_id().with("second click");
+                let all = ui.min_rect();
+                if d.click.is_some_and(|c| c.cover(ui, id, all)) {
+                    d.click = None;
+                }
             });
             dialogs::button_row(
                 ui,

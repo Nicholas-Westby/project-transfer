@@ -4,6 +4,7 @@ use super::{List, card};
 use crate::model::groups::{CommandOrder, Row};
 use crate::ui::command_fields::named;
 use crate::ui::{between, marks, menu, rows, said, widgets};
+use egui::style::ScrollAnimation;
 use egui::{TextEdit, TextStyle, Ui};
 
 enum Change {
@@ -13,8 +14,9 @@ enum Change {
     Remove(usize),
 }
 
-/// The groups and what is in them, with what moves each.
-pub(super) fn edit(ui: &mut Ui, list: &List<'_>, order: &mut CommandOrder) {
+/// The groups and what is in them, with what moves each. `added` is the
+/// place of a group that is new in this pass.
+pub(super) fn edit(ui: &mut Ui, list: &List<'_>, order: &mut CommandOrder, added: Option<usize>) {
     let mut change = None;
     let count = order.groups.len();
     let mut names: Vec<_> = order.groups.iter().map(|g| g.name.clone()).collect();
@@ -32,6 +34,9 @@ pub(super) fn edit(ui: &mut Ui, list: &List<'_>, order: &mut CommandOrder) {
                             .desired_width(230.0),
                     );
                     named(&r, &format!("Name of {tag}"), &g.name);
+                    if added == Some(index) {
+                        r.request_focus();
+                    }
                     if let Some(i) = moves(ui, &tag, index, count) {
                         change = Some(Change::Move(index, i));
                     }
@@ -85,7 +90,10 @@ pub(super) fn edit(ui: &mut Ui, list: &List<'_>, order: &mut CommandOrder) {
             }
         };
         if let Some(color) = color {
-            card(ui, color, body);
+            let place = card(ui, color, body);
+            if added == Some(index) {
+                ui.scroll_to_rect_animation(place, None, ScrollAnimation::none());
+            }
         } else {
             body(ui);
         }
