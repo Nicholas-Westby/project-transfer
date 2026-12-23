@@ -11,10 +11,11 @@
 //! button, and a menu closes when Tab leaves it. The button says that it
 //! has a menu and whether it is open, and what is in it are menu items.
 
-use super::widgets;
+use super::{scroll, widgets};
 use egui::accesskit::{Action, HasPopup, Role};
 use egui::containers::menu::menu_style;
-use egui::{Context, Frame, Id, InnerResponse, Key, LayerId, Margin, Popup, Response, Style, Ui};
+use egui::{Context, Frame, Id, InnerResponse, Key, LayerId, Margin, Popup, Response, ScrollArea};
+use egui::{Style, Ui};
 
 /// A menu under a button, made by `under`.
 pub struct Menu<'a> {
@@ -45,6 +46,22 @@ pub fn under<'a>(button: &Response, name: &str) -> Menu<'a> {
         button: button.clone(),
         start: 0,
     }
+}
+
+/// A menu's items in a list that scrolls once it is taller than `tall`.
+pub fn list<R>(ui: &mut Ui, tall: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let area = ScrollArea::vertical()
+        .max_height(tall)
+        // egui lays a menu out in 400 points of height at first.
+        .min_scrolled_height(tall);
+    let out = scroll::show(ui, area, add);
+    // The pass that finds how wide a menu is draws no bar yet. One that
+    // comes would take its room from the items and break their words.
+    if ui.is_sizing_pass() && out.content_size.y > tall {
+        let bar = ui.spacing().scroll.allocated_width();
+        ui.set_min_width(ui.min_rect().width() + bar);
+    }
+    out.inner
 }
 
 /// What a menu keeps from frame to frame while it is open.

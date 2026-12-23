@@ -46,7 +46,7 @@ impl Draft {
                     })
                     .inner;
                 menu::under(&r, "Open note").width(330.).show(|ui| {
-                    scroll::show(ui, ScrollArea::vertical().max_height(220.), |ui| {
+                    menu::list(ui, 220., |ui| {
                         for e in s.scratchpad.iter() {
                             // Only a note that came from another computer
                             // starts with "From", whatever that computer or

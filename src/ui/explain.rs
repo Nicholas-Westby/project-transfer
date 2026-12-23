@@ -127,7 +127,7 @@ impl Panel {
         menu::under(&button, "Choose project folder")
             .start(self.folder)
             .show(|ui| {
-                super::scroll::show(ui, egui::ScrollArea::vertical().max_height(250.), |ui| {
+                menu::list(ui, 250., |ui| {
                     for (i, name) in names.iter().enumerate() {
                         if super::marks::choice(ui, self.folder == i, name).clicked() {
                             self.folder = i;

@@ -181,8 +181,7 @@ pub(super) fn pick(
             // Leave room on the side of the button the popup opens on.
             // The scrolling area also follows the keyboard to a late choice.
             let room = (ui.ctx().content_rect().height() * 0.4).min(360.0);
-            let area = egui::ScrollArea::vertical().max_height(room);
-            super::scroll::show(ui, area, |ui| {
+            menu::list(ui, room, |ui| {
                 for c in commands() {
                     let chosen = Some(c.id) == selected;
                     let r = marks::choice(ui, chosen, &c.label).tip(widgets::mono(&c.line));
