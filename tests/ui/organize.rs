@@ -1,12 +1,77 @@
 use super::chains::{click, enter};
+use super::compact::H;
+use super::proposals_race::timed;
 use crate::ui_support::{
     FakeBackend,
+    a11y::name,
     remote::{DEPS, HOOKS},
     ui_harness,
 };
-use egui_kittest::kittest::Queryable;
+use egui::accesskit::Role;
+use egui::{Rect, vec2};
+use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::Action;
-use project_transfer::model::groups::Row;
+use project_transfer::model::groups::{CommandOrder, Group, Row};
+use std::sync::Arc;
+
+const CHANGED: &str = "A program changed this order while you were editing it. Save order \
+                       replaces its changes with yours. Discard edits shows the new order.";
+
+/// The sheet, open over a project with `groups` empty groups, in a window
+/// too low for more than a few.
+fn sheet(groups: usize) -> (Arc<FakeBackend>, H) {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| {
+        let order = s.me.command_order.entry(s.projects[0].id).or_default();
+        order.groups = (0..groups)
+            .map(|n| group(&format!("Kept {n}"), n, &[]))
+            .collect();
+    });
+    let mut h = timed(&fake);
+    h.set_size(vec2(1100.0, 520.0));
+    h.run_steps(6);
+    click(&mut h, "Organize");
+    (fake, h)
+}
+
+fn group(name: &str, color: usize, rows: &[Row]) -> Group {
+    Group {
+        name: name.into(),
+        color,
+        rows: rows.to_vec(),
+    }
+}
+
+/// What a program's `POST /v1/groups` leaves: `Release`, before the other
+/// groups.
+fn program(fake: &FakeBackend) {
+    fake.update(|s| {
+        let order = s.me.command_order.entry(s.projects[0].id).or_default();
+        order
+            .groups
+            .insert(0, group("Release", 9, &[Row::Here(HOOKS)]));
+        order.loose = vec![Row::Here(DEPS)];
+    });
+}
+
+/// What each group is called in the sheet.
+fn names(h: &H) -> Vec<String> {
+    h.query_all_by_role(Role::TextInput)
+        .filter(|n| name(n).starts_with("Name of group"))
+        .map(|n| n.accesskit_node().value().unwrap_or_default())
+        .collect()
+}
+
+fn saved(fake: &FakeBackend) -> CommandOrder {
+    match &fake.actions()[..] {
+        [Action::OrderCommands(_, order)] => order.clone(),
+        other => panic!("{other:?}"),
+    }
+}
+
+fn button(h: &H, name: &str) -> Rect {
+    h.get_by_role_and_label(Role::Button, name).rect()
+}
 
 #[test]
 fn groups_and_the_manual_order_survive_an_alphabetical_view() {
@@ -42,4 +107,48 @@ fn groups_and_the_manual_order_survive_an_alphabetical_view() {
     };
     assert!(order.groups.is_empty());
     assert_eq!(order.loose, [Row::Here(HOOKS), Row::Here(DEPS)]);
+}
+
+/// Save order would put back what the program moved.
+#[test]
+fn a_programs_change_shows_at_once_where_nothing_was_edited() {
+    let (fake, mut h) = sheet(1);
+    enter(&mut h, "New group name", "Later");
+    program(&fake);
+    h.run_ok();
+    assert_eq!(names(&h), ["Release", "Kept 0"]);
+    assert!(h.query_by_label(CHANGED).is_none());
+    // What was typed for a group that isn't there yet stays.
+    click(&mut h, "Add group");
+    click(&mut h, "Save order");
+    let order = saved(&fake);
+    let names: Vec<_> = order.groups.iter().map(|g| &g.name[..]).collect();
+    assert_eq!(names, ["Release", "Kept 0", "Later"]);
+    assert_eq!(order.groups[0].rows, [Row::Here(HOOKS)]);
+}
+
+#[test]
+fn an_edited_order_says_that_a_program_changed_it_meanwhile() {
+    for discard in [false, true] {
+        // More groups than fit: it says so wherever the list is.
+        let (fake, mut h) = sheet(8);
+        click(&mut h, "Move Fetch dependencies up");
+        assert!(h.query_by_label(CHANGED).is_none());
+        program(&fake);
+        h.run_ok();
+        let note = h.get_by_label(CHANGED).rect();
+        assert!(note.top() > 0.0, "{note:?}");
+        assert!(note.bottom() < button(&h, "Save order").top(), "{note:?}");
+        assert_eq!(names(&h).len(), 8);
+        if discard {
+            click(&mut h, "Discard edits");
+            assert!(h.query_by_label(CHANGED).is_none());
+            assert_eq!(names(&h)[0], "Release");
+        }
+        assert!(button(&h, "Save order").bottom() < 520.0);
+        click(&mut h, "Save order");
+        let order = saved(&fake);
+        let kept = order.groups.iter().any(|g| g.name == "Release");
+        assert_eq!(kept, discard, "{order:?}");
+    }
 }

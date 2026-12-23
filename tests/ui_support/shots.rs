@@ -14,6 +14,7 @@ mod ignores;
 mod inputs;
 mod menus;
 mod notifications;
+mod organize;
 mod pairing;
 mod preview;
 mod proposals;
@@ -241,6 +242,7 @@ pub fn all(dir: &Path) {
     scratchpad::all(dir);
     approvals::all(dir);
     commands::all(dir);
+    organize::all(dir);
     compact::all(dir);
     inputs::all(dir);
     types::all(dir);

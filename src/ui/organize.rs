@@ -1,23 +1,18 @@
 //! A local arrangement of the rows in a project's Commands section.
 use super::{
-    App, Sheet, between, command_fields::named, dialogs, marks, menu, remote_rows, rows, said,
-    theme::Palette, widgets,
+    App, Sheet, command_fields::named, dialogs, marks, remote_rows, said, theme::Palette, widgets,
 };
 use crate::core::{Action, UiState};
+use crate::model::Project;
 use crate::model::groups::{CommandOrder, Group, Row};
-use crate::model::{Project, ProjectId};
-use egui::{Button, Frame, TextEdit, TextStyle, Ui};
+use egui::{Button, Frame, TextEdit, Ui};
 use std::collections::HashMap;
 
+mod draft;
+mod edit;
 mod item;
+pub use draft::Draft;
 pub(super) use item::Item;
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Draft {
-    pub project: ProjectId,
-    pub order: CommandOrder,
-    pub new_name: String,
-}
 
 pub(super) struct List<'a> {
     s: &'a UiState,
@@ -115,9 +110,23 @@ impl App {
             return;
         };
         let list = List::new(s, p);
-        d.order.include(&list.keys);
+        let saved = s.me.command_order.get(&p.id);
+        let changed = d.follow(saved, &list.keys);
         let r = dialogs::sheet(ui, "organize commands", 540.0, true, |ui| {
             dialogs::sheet_title(ui, "Organize commands");
+            // Above the list, which scrolls.
+            if changed {
+                let r = widgets::caution(
+                    ui,
+                    "A program changed this order while you were editing it. Save order \
+                     replaces its changes with yours. Discard edits shows the new order.",
+                );
+                said::polite(ui, &r);
+                if ui.button("Discard edits").clicked() {
+                    d.begin(saved, &list.keys);
+                }
+                ui.add_space(6.0);
+            }
             dialogs::sheet_body(ui, |ui| {
                 super::arrows::row(ui, |ui| {
                     for (alpha, label) in [(false, "Manual order"), (true, "Name (A–Z)")] {
@@ -162,7 +171,7 @@ impl App {
                     );
                 }
                 ui.add_space(8.0);
-                edit(ui, &list, &mut d.order);
+                edit::edit(ui, &list, &mut d.order);
             });
             dialogs::button_row(
                 ui,
@@ -183,118 +192,4 @@ impl App {
             _ => self.view.sheet = Sheet::Organize(d),
         }
     }
-}
-
-enum Change {
-    Assign(Row, usize),
-    Swap(usize, Row, Row),
-    Move(usize, usize),
-    Remove(usize),
-}
-
-fn edit(ui: &mut Ui, list: &List<'_>, order: &mut CommandOrder) {
-    let mut change = None;
-    let count = order.groups.len();
-    let mut names: Vec<_> = order.groups.iter().map(|g| g.name.clone()).collect();
-    names.push("Ungrouped".into());
-    for index in 0..=count {
-        let color = order.groups.get(index).map(|g| g.color);
-        let mut body = |ui: &mut Ui| {
-            if let Some(g) = order.groups.get_mut(index) {
-                ui.horizontal_wrapped(|ui| {
-                    let tag = format!("group {}", index + 1);
-                    let r = widgets::field(
-                        ui,
-                        TextEdit::singleline(&mut g.name)
-                            .char_limit(60)
-                            .desired_width(230.0),
-                    );
-                    named(&r, &format!("Name of {tag}"), &g.name);
-                    if let Some(i) = moves(ui, &tag, index, count) {
-                        change = Some(Change::Move(index, i));
-                    }
-                    if said::named(widgets::quiet(ui, "Remove", None), &format!("Remove {tag}"))
-                        .clicked()
-                    {
-                        change = Some(Change::Remove(index));
-                    }
-                });
-            } else {
-                widgets::section(ui, "Ungrouped");
-            }
-            let alpha = order.alphabetical;
-            let items = list.visible(order.list(index), alpha);
-            if items.is_empty() {
-                widgets::small_muted(ui, "No commands in this group.");
-            }
-            for (i, item) in items.iter().enumerate() {
-                let label = item.name();
-                rows::Ends::new(ui, ("organize", item.key()))
-                    .wrap()
-                    .least(115.0)
-                    .show(
-                        ui,
-                        |ui| {
-                            let apart = item.apart(list.s);
-                            let style = TextStyle::Body;
-                            ui.label(between::after(ui, style, item.label(), apart.as_deref()))
-                        },
-                        |ui| {
-                            if !alpha && let Some(n) = moves(ui, &label, i, items.len()) {
-                                change = Some(Change::Swap(index, item.key(), items[n].key()));
-                            }
-                            let r = said::named(
-                                ui.button("Move to…"),
-                                &format!("Move to… for {label}"),
-                            );
-                            menu::under(&r, &format!("Group for {label}"))
-                                .start(index)
-                                .show(|ui| {
-                                    for (n, name) in names.iter().enumerate() {
-                                        if marks::choice(ui, n == index, name).clicked()
-                                            && n != index
-                                        {
-                                            change = Some(Change::Assign(item.key(), n));
-                                        }
-                                    }
-                                });
-                        },
-                    );
-            }
-        };
-        if let Some(color) = color {
-            card(ui, color, body);
-        } else {
-            body(ui);
-        }
-    }
-    match change {
-        Some(Change::Assign(row, to)) => order.move_to(row, to),
-        Some(Change::Swap(group, a, b)) => {
-            let rows = order.list(group);
-            let at = |key| rows.iter().position(|r| *r == key).unwrap();
-            let pair = (at(a), at(b));
-            rows.swap(pair.0, pair.1);
-        }
-        Some(Change::Move(from, to)) => order.groups.swap(from, to),
-        Some(Change::Remove(i)) => order.loose.extend(order.groups.remove(i).rows),
-        None => (),
-    }
-}
-
-fn moves(ui: &mut Ui, label: &str, i: usize, count: usize) -> Option<usize> {
-    let mut to = None;
-    for (up, icon, word) in [(true, "↑", "up"), (false, "↓", "down")] {
-        let on = if up { i > 0 } else { i + 1 < count };
-        if ui
-            .add_enabled_ui(on, |ui| {
-                widgets::icon_button(ui, icon, &format!("Move {label} {word}"))
-            })
-            .inner
-            .clicked()
-        {
-            to = Some(if up { i - 1 } else { i + 1 });
-        }
-    }
-    to
 }

@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 /// The seeded state with two shared commands, Release linked in both
 /// projects, so the rows, the add sheet and the edit sheets show them.
-fn with_shared_commands() -> Arc<FakeBackend> {
+pub(super) fn with_shared_commands() -> Arc<FakeBackend> {
     use project_transfer::model::{Command, Os, SharedCommand};
     let release = SharedCommand {
         local: None,
@@ -153,26 +153,6 @@ pub fn all(dir: &Path) {
             Some(project_transfer::commands::Replies::new(std::io::sink()));
     });
     super::shot_at(dir, "16-command-input", prompt, [1100., 1100.], |_| {});
-    let grouped = with_shared_commands();
-    grouped.update(|s| {
-        use project_transfer::model::groups::{Group, Row};
-        let p = &s.projects[0];
-        let order = s.me.command_order.entry(p.id).or_default();
-        for (n, name) in ["Frequent commands", "Bot commands"]
-            .into_iter()
-            .enumerate()
-        {
-            order.groups.push(Group {
-                name: name.into(),
-                color: n,
-                rows: vec![Row::Here(p.commands[n].id)],
-            });
-        }
-    });
-    super::shot_at(dir, "16-organized", grouped.clone(), [1100., 960.], |_| {});
-    shot(dir, "16-organize", grouped, |h| {
-        h.get_by_label("Organize").click_accesskit()
-    });
     let open_list = |h: &mut Harness<'static, App>| {
         h.get_by_label("Add command").click_accesskit();
         h.run_ok();

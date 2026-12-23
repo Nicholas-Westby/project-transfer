@@ -60,11 +60,9 @@ impl App {
             .inner
         };
         if organize {
-            self.view.sheet = Sheet::Organize(organize::Draft {
-                project: p.id,
-                order: order.clone(),
-                new_name: String::new(),
-            });
+            let rows: Vec<_> = list.keys().collect();
+            let saved = s.me.command_order.get(&p.id);
+            self.view.sheet = Sheet::Organize(organize::Draft::new(p.id, saved, &rows));
         }
         if add {
             self.view.sheet = Sheet::AddCommand(add_command::Draft::new(p.id));
