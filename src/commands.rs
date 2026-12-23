@@ -265,6 +265,9 @@ pub(crate) fn run_with_input(
 #[cfg(test)]
 #[path = "commands_output_tests.rs"]
 mod output_tests;
+#[cfg(all(test, windows))]
+#[path = "commands_powershell_tests.rs"]
+mod powershell_tests;
 #[cfg(test)]
 #[path = "commands_tests.rs"]
 mod tests;

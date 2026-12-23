@@ -1534,6 +1534,7 @@ binary
 binary-arm64
 binaryword
 bind
+binder
 binding
 binds
 bison
@@ -2117,6 +2118,7 @@ console
 console's
 consonant
 const
+constant
 constraints
 construction
 consts
@@ -2699,6 +2701,7 @@ e6dfff
 e8e4ff
 e9
 e9j
+ea
 each
 eager
 earlier
@@ -2761,6 +2764,7 @@ eligible
 ellipsis
 else
 else's
+elseif
 elsewhere
 email
 emath
@@ -2939,6 +2943,7 @@ ext
 extend
 extended
 extension
+extent
 extent3d
 extern
 external
@@ -3332,6 +3337,7 @@ fullest
 fullscreen
 fullsize
 fullwidth
+fully
 function
 function's
 functions
@@ -3387,6 +3393,7 @@ gentoo
 gestures
 get
 get-content
+get-item
 gethostname
 getpwuid
 gets
@@ -4691,6 +4698,7 @@ no-deps
 no-op
 no-run
 no-store
+no-such-program
 noble
 nobody
 nobody's
@@ -4705,6 +4713,7 @@ noextattr
 nohash-hasher
 nohup
 noise
+noisy
 non-executable
 non-joiner
 non-loopback
@@ -4751,6 +4760,8 @@ notification
 notifications
 notified
 notify
+notin
+notlike
 notmatch
 now
 now's
@@ -4909,6 +4920,7 @@ otter
 our
 ours
 out
+out-string
 outbound
 outbox
 outcome
@@ -5433,6 +5445,7 @@ pruned
 pruning
 ps
 ps1
+pscustomobject
 psecurity
 pt
 pt-a
@@ -5493,6 +5506,7 @@ qa-0042
 qemu
 quad
 quads
+qualified
 quantum
 quarter
 query
@@ -5635,6 +5649,7 @@ recycled
 red
 redirect
 redirected
+redirects
 redistribute
 redistributed
 redrawn
@@ -7655,6 +7670,7 @@ wraps
 wren
 writable
 write
+write-error
 write-host
 write-output
 write-test

@@ -209,6 +209,10 @@ must not overlap the recovery folder.
   the script ends, which also ends what the script left running with `&`.
   To keep that running, start it with `nohup`, such as
   `nohup npm run dev &`. **Stop** still ends it.
+- A run passes when the last command of its script does. To end the script
+  at an earlier one that fails, join them with `&&` on macOS and Linux. On
+  Windows put `if ($LASTEXITCODE) { exit $LASTEXITCODE }` after a program,
+  also in a `.ps1` file that the script calls, which passes otherwise.
 - **Chain** runs a project's commands one after another. Put steps in groups,
   and groups in groups. The line above each says when it runs, such as **If
   all earlier steps passed**. A step or a group can repeat until it passes,

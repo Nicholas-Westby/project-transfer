@@ -1,1 +1,16 @@
-+a-folder-of-many
++binder
++constant
++ea
++elseif
++extent
++fully
++get-item
++no-such-program
++noisy
++notin
++notlike
++out-string
++pscustomobject
++qualified
++redirects
++write-error

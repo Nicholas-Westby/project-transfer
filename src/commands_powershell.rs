@@ -12,20 +12,72 @@ pub(super) fn shell(env: &[(String, String)], local: bool) -> std::process::Comm
     if local {
         setup.push_str(PROMPTS);
     }
-    // Parse the saved text on its own so using and param still come first.
-    // Remove it from the environment before the script can spawn children.
-    setup.push_str(
-        r#"
-$projectTransferScript = [ScriptBlock]::Create($env:PROJECT_TRANSFER_SCRIPT)
-$env:PROJECT_TRANSFER_SCRIPT = $null
-. $projectTransferScript
-"#,
-    );
+    setup.push_str(SCRIPT);
     let mut c = std::process::Command::new("powershell");
     c.args(["-NoProfile", "-Command", &setup]);
     c.creation_flags(CREATE_NO_WINDOW);
     c
 }
+
+/// Runs the saved text and ends as its last command did: with a program's
+/// own exit code, or with 1 where a command of PowerShell's failed, unless
+/// that was told to keep quiet about it, as `rm -f` is.
+///
+/// The text is parsed on its own, so using and param still come first, and
+/// is out of the environment before the script can start a program.
+///
+/// Running the text counts as a command that went well, whatever happened
+/// in it. So a line at its own end keeps how its last command went, after
+/// an empty one, as a backtick there joins the next line to its own. The
+/// text is parsed without it first, or it could complete one that is cut
+/// off, such as `$x =`. It runs under a name, by which `Write-Error` then
+/// calls it: without one PowerShell prints the whole text there.
+///
+/// PowerShell 5.1 also calls a program failed that ended with 0, once the
+/// script redirects its errors and it wrote some. And an error doesn't say
+/// that its command was to keep quiet, only where that stands: so it is
+/// looked up there, and its parameters are read as PowerShell reads them.
+///
+/// `exit` would lose a table that waits for its last row.
+#[cfg(windows)]
+const SCRIPT: &str = r#"
+$projectTransferPassed = $false
+$projectTransferScript = [ScriptBlock]::Create($env:PROJECT_TRANSFER_SCRIPT)
+if ($projectTransferScript) {
+    try {
+        $projectTransferScript = [ScriptBlock]::Create(
+            $env:PROJECT_TRANSFER_SCRIPT + "`n`n" + '$projectTransferPassed = $?')
+    } catch { $Error.Clear() }
+    $env:PROJECT_TRANSFER_SCRIPT = $null
+    $projectTransferPassed = $true
+    ${function:This command} = $projectTransferScript
+    . 'This command'
+}
+if (!$projectTransferPassed) {
+    Set-StrictMode -Off
+    $projectTransferError = $Error[0]
+    if ($LASTEXITCODE) { $Host.SetShouldExit($LASTEXITCODE) }
+    elseif ($projectTransferError -and
+        "$($projectTransferError.FullyQualifiedErrorId)" -notlike 'NativeCommandError*') {
+        $projectTransferAt = $projectTransferError.InvocationInfo
+        $projectTransferCommand = if ($projectTransferScript) {
+            $projectTransferScript.Ast.Find({ param($node)
+                $node -is [Management.Automation.Language.CommandAst] -and
+                $node.Extent.StartLineNumber -eq $projectTransferAt.ScriptLineNumber -and
+                $node.Extent.StartColumnNumber -eq $projectTransferAt.OffsetInLine -and
+                $node.Extent.StartScriptPosition.Line.Trim() -eq "$($projectTransferAt.Line)".Trim()
+            }, $true)
+        }
+        $projectTransferQuiet = if ($projectTransferCommand) {
+            [Management.Automation.Language.StaticParameterBinder]::BindCommand(
+                $projectTransferCommand).BoundParameters['ErrorAction'].ConstantValue
+        }
+        if ("$projectTransferQuiet" -notin 'SilentlyContinue', 'Ignore', '0', '4') {
+            $Host.SetShouldExit(1)
+        }
+    }
+}
+"#;
 
 /// With redirected stdin, Windows PowerShell 5.1 swallows Read-Host's
 /// prompt and echoes even a masked reply to stdout. Give the local session
