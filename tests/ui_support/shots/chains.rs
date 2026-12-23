@@ -174,6 +174,7 @@ fn run() -> CommandRun {
         input: None,
         asked_by: Some("Desktop Swift Heron".into()),
         waiting: false,
+        gated: false,
         sending: None,
         at: Some("Running 2.3.1 Is it up · try 2 of at most 30".into()),
         clock: RunClock::at(Duration::from_secs(74)),

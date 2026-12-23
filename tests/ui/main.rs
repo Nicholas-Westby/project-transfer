@@ -43,6 +43,7 @@ mod file_inputs;
 mod focus_marks;
 mod frame_cost;
 mod frame_time;
+mod gated_runs;
 mod held_keys;
 mod help;
 mod history;

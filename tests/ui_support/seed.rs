@@ -242,6 +242,7 @@ pub fn seeded_state() -> UiState {
             input: None,
             asked_by: None,
             waiting: false,
+            gated: false,
             sending: None,
             at: None,
             clock: RunClock::at(Duration::from_secs(12)),

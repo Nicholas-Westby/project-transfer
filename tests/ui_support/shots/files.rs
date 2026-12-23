@@ -172,6 +172,7 @@ pub fn all(dir: &Path) {
             input: None,
             asked_by: None,
             waiting: true,
+            gated: false,
             sending: Some((120_400_000, 310_000_000)),
             at: None,
             clock: Default::default(),

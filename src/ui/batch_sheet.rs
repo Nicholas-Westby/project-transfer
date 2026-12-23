@@ -6,7 +6,7 @@ use super::said;
 use super::theme::Palette;
 use super::transfer_sheet::{cancel_row, done_row, folder_of, viewed_tick};
 use super::widgets::{self, plural};
-use super::{App, dialogs, file_view, transfer_failed, transfer_running};
+use super::{App, dialogs, file_view, pull_offer, transfer_failed, transfer_running};
 use crate::core::{Action, Batch, BatchItem, BatchStep, ItemState, UiState, left_unticked};
 use crate::model::{Direction, TransferKind};
 use crate::transfer::Summary;
@@ -37,7 +37,7 @@ impl App {
         match &b.step {
             BatchStep::Comparing => {
                 let r = dialogs::sheet(ui, "batch_comparing", width, false, |ui| {
-                    comparing(ui, b, &peer)
+                    comparing(ui, s, b, &peer)
                 });
                 r.inner.then_some(Action::CancelTransfer)
             }
@@ -125,7 +125,7 @@ impl App {
 }
 
 /// True when Cancel was clicked.
-fn comparing(ui: &mut Ui, b: &Batch, peer: &str) -> bool {
+fn comparing(ui: &mut Ui, s: &UiState, b: &Batch, peer: &str) -> bool {
     dialogs::sheet_title(ui, "Comparing projects");
     let total = b.items.len();
     let compared = b
@@ -133,11 +133,16 @@ fn comparing(ui: &mut Ui, b: &Batch, peer: &str) -> bool {
         .iter()
         .filter(|i| !matches!(i.state, ItemState::Waiting | ItemState::Comparing))
         .count();
+    let direction = match b.kind {
+        TransferKind::Pull => Direction::Pull,
+        TransferKind::Push | TransferKind::Sync => Direction::Push,
+    };
     let text = match b.items.iter().find(|i| i.state == ItemState::Comparing) {
         Some(i) => format!(
-            "Scanning {} here and on {peer}, {} of {total}. Nothing is written yet.",
+            "Scanning {} here and on {peer}, {} of {total}.{} Nothing is written yet.",
             i.name,
-            compared + 1
+            compared + 1,
+            pull_offer::asks_first(s, b.peer, i.project, direction)
         ),
         None => format!("Reaching {peer}. Nothing is written yet."),
     };

@@ -11,7 +11,7 @@ use super::transfer_bar::peer_stops;
 use super::widgets;
 use super::{App, Sheet, between, rows};
 use crate::core::{PeerView, TransferState, UiState, name_list};
-use crate::model::{Direction, ProjectId, TransferKind};
+use crate::model::{Direction, InstanceId, ProjectId, TransferKind};
 use crate::protocol::RemoteCommand;
 use crate::remote_commands::{PULL_FILES, PUSH_FILES};
 use egui::{Button, RichText, Ui};
@@ -57,6 +57,36 @@ pub(super) fn several_blocked(s: &UiState, ids: &[ProjectId]) -> Option<String> 
             ))
         }
         _ => Some(why),
+    }
+}
+
+/// What the scan of `project` may wait for, for the sheet that says it is
+/// under way: someone on the other computer approves each transfer that
+/// goes by a grant which asks first. Nothing else here would say so. A
+/// sync goes by none: it needs leave to push and to pull.
+pub(super) fn asks_first(
+    s: &UiState,
+    peer: InstanceId,
+    project: ProjectId,
+    direction: Direction,
+) -> &'static str {
+    let Some((there, all)) = s.peer(peer).zip(s.remote_commands.get(&peer)) else {
+        return "";
+    };
+    let offers = match s.project(project) {
+        Some(p) => s.for_project(p, all),
+        None => all.iter().filter(|c| c.project == project).collect(),
+    };
+    let may = there.peer.granted;
+    let (may, builtin) = match direction {
+        Direction::Pull => (may.may_pull_from_me, PULL_FILES),
+        Direction::Push => (may.may_push_to_me, PUSH_FILES),
+    };
+    let by = |c: &&RemoteCommand| c.gated && c.builtin.as_deref() == Some(builtin);
+    // A computer that may do the same anyway doesn't go by the grant.
+    match !may && offers.iter().any(by) {
+        true => " Someone there has to approve it first.",
+        false => "",
     }
 }
 

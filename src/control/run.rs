@@ -83,6 +83,11 @@ pub fn timeout_of(seconds: Option<u64>) -> Result<Duration, String> {
     Ok(Duration::from_secs(seconds))
 }
 
+/// What helps a program whose time ran out before anyone approved what
+/// it asked for.
+pub const ONCE_THERE: &str =
+    "Ask again once someone is there, or allow more time with \"timeout_seconds\".";
+
 /// The answer to a run whose time ran out before the command was known
 /// to have started, which a program must not take for a run cut short.
 /// Word that it started can be on its way just then, so only a run that
@@ -103,11 +108,22 @@ pub fn never_started(cmd: &Offered, reached: Reached, timeout: Duration) -> Repl
             units::size(total),
             capitalized(more)
         ),
-        _ => format!(
-            "`{label}` hadn't started on {name}, as far as {name} had said, when your {time} \
-             ran out, so the run was called off. It may have been waiting its turn: a \
-             command waits while an earlier run of it is under way. Ask again, or {more}."
-        ),
+        _ => {
+            let waits = match cmd.command.gated {
+                true => format!(
+                    "Someone on {name} has to approve each run of it, and may not have by then. \
+                     {ONCE_THERE}"
+                ),
+                false => format!(
+                    "It may have been waiting its turn: a command waits while an earlier run of it \
+                     is under way. Ask again, or {more}."
+                ),
+            };
+            format!(
+                "`{label}` hadn't started on {name}, as far as {name} had said, when your {time} \
+                 ran out, so the run was called off. {waits}"
+            )
+        }
     };
     Reply::error(504, why)
 }

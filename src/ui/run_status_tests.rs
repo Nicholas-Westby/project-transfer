@@ -8,6 +8,7 @@ fn run(status: RunStatus, asked_by: Option<&str>) -> CommandRun {
         input: None,
         asked_by: asked_by.map(str::to_string),
         waiting: false,
+        gated: false,
         sending: None,
         at: None,
         clock: RunClock::default(),
@@ -65,6 +66,32 @@ fn a_runs_status_says_where_it_runs_and_who_asked() {
     );
     let failed = run(Failed("It could not start.".into()), laptop);
     assert_eq!(status(&failed, None), "It could not start.");
+}
+
+/// Its user has to approve it there first, which nothing else here says
+/// while the run doesn't start.
+#[test]
+fn a_run_that_needs_approval_there_says_what_it_waits_for() {
+    let gated = CommandRun {
+        waiting: true,
+        gated: true,
+        ..run(RunStatus::Running, None)
+    };
+    let said = |run: &CommandRun| status(run, Some("Desktop"));
+    assert_eq!(said(&gated), "Waiting for approval on Desktop…");
+    let sending = CommandRun {
+        sending: Some((1_000_000, 4_200_000)),
+        ..gated.clone()
+    };
+    assert_eq!(
+        said(&sending),
+        "Sending files to Desktop: 1.0 MB of 4.2 MB…"
+    );
+    let approved = CommandRun {
+        waiting: false,
+        ..gated
+    };
+    assert_eq!(said(&approved), "Running on Desktop…");
 }
 
 /// `run`, `millis` after it started.

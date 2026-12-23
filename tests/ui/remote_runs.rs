@@ -295,6 +295,7 @@ fn the_output_says_which_computer_asked_for_a_run() {
         input: None,
         asked_by: Some("Laptop Quiet Finch".into()),
         waiting: false,
+        gated: false,
         sending: None,
         at: None,
         clock: RunClock::at(Duration::from_millis(millis)),

@@ -57,6 +57,7 @@ fn under_way(run: &CommandRun, there: bool) -> Option<String> {
     Some(match &run.asked_by {
         _ if copies && there => "Sending files…".into(),
         _ if copies => "Copying files…".into(),
+        _ if run.waiting && run.gated => "Waiting for approval…".into(),
         _ if run.waiting => "Waiting to start…".into(),
         Some(name) => format!("Running for {name}…"),
         None => "Running…".into(),

@@ -22,6 +22,8 @@ pub struct CommandRun {
     /// Asked of another computer that hasn't started it yet: an earlier
     /// run of the command may be under way there.
     pub waiting: bool,
+    /// That computer's user approves each run of it before it starts.
+    pub gated: bool,
     /// The bytes of the files that go with it sent so far, of all of them,
     /// while they are on their way.
     pub sending: Option<(u64, u64)>,
@@ -72,6 +74,7 @@ impl CommandRun {
             asked_by,
             input: None,
             waiting: false,
+            gated: false,
             sending: None,
             at: None,
             clock: RunClock::default(),

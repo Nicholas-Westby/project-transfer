@@ -97,6 +97,21 @@ fn a_run_out_of_time_before_it_started_says_what_it_waited_for() {
          while an earlier run of it is under way. Ask again, or allow more time with \
          \"timeout_seconds\"."
     );
+    let mut gated = token_on_host();
+    gated.command.gated = true;
+    let (status, said) = why(never_started(
+        &gated,
+        Reached::Asked,
+        Duration::from_secs(30),
+    ));
+    assert_eq!(status, 504);
+    assert_eq!(
+        said,
+        "`Token` hadn't started on Host, as far as Host had said, when your 30 seconds ran \
+         out, so the run was called off. Someone on Host has to approve each run of it, and \
+         may not have by then. Ask again once someone is there, or allow more time with \
+         \"timeout_seconds\"."
+    );
 }
 
 #[test]

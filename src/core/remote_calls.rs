@@ -136,12 +136,16 @@ impl Core {
         }
     }
 
-    /// What this computer's user calls the command, for sentences about it.
-    fn remote_label(&self, peer: InstanceId, cmd: CommandId) -> String {
+    /// What this computer's user calls the command, for sentences about it,
+    /// and whether each run of it needs approval there, by what that
+    /// computer last said.
+    fn known_there(&self, (peer, cmd): Key) -> (String, bool) {
         let s = self.ui.lock();
         let known = s.remote_commands.get(&peer);
-        let c = known.and_then(|all| all.iter().find(|c| c.id == cmd));
-        c.map_or_else(|| "a command".into(), |c| format!("`{}`", c.label))
+        match known.and_then(|all| all.iter().find(|c| c.id == cmd)) {
+            Some(c) => (format!("`{}`", c.label), c.gated),
+            None => ("a command".into(), false),
+        }
     }
 
     /// Starts the run the user asked for and shows it as it goes.
@@ -155,25 +159,32 @@ impl Core {
             }
             calls.insert(key, stop.clone());
         }
-        let (name, label) = (
-            self.peer_name(ask.peer),
-            self.remote_label(ask.peer, ask.run.command),
-        );
-        let shown = CommandRun::asked();
+        let name = self.peer_name(ask.peer);
+        let (label, gated) = self.known_there(key);
+        let shown = CommandRun {
+            gated,
+            ..CommandRun::asked()
+        };
         let clock = shown.clock.clone();
         self.ui.update(|s| {
             s.remote_runs.insert(key, shown);
         });
         let by = self.started_here(ask.peer, ask.run.command, &name);
         let record = super::PastRun::remote(&ask, by).track(&self.ui, &clock);
-        self.ui.info(format!("Running {label} on {name}."));
+        self.ui.info(match gated {
+            true => format!("Asked {name} to run {label}. Someone there has to approve it first."),
+            false => format!("Running {label} on {name}."),
+        });
         let core = self.clone();
         tokio::spawn(async move {
             let ui = core.ui.clone();
             let shown = |event| {
                 record.told(&event);
+                // That computer has just said anew what it runs, and how.
+                let gated = matches!(event, RunEvent::Asked).then(|| core.known_there(key).1);
                 ui.update(|s| {
                     if let Some(r) = s.remote_runs.get_mut(&key) {
+                        r.gated = gated.unwrap_or(r.gated);
                         r.told(event);
                     }
                 })

@@ -65,6 +65,7 @@ pub fn token_run(s: &mut UiState, lines: &[&str], status: RunStatus) {
         input: None,
         asked_by: None,
         waiting: false,
+        gated: false,
         sending: None,
         at: None,
         clock: RunClock::at(Duration::from_millis(3_120)),

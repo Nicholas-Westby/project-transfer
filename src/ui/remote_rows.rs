@@ -74,7 +74,10 @@ impl App {
         let (name, key) = (&peer.peer.name, (peer.peer.id, c.id));
         let run = s.remote_runs.get(&key);
         let running = run.is_some_and(|r| r.status == RunStatus::Running);
-        let waiting = run.is_some_and(|r| r.waiting);
+        let waits = run.filter(|r| r.waiting).map(|r| match r.gated {
+            true => "for approval",
+            false => "to start",
+        });
         // Only one the app has built in looks at both computers.
         let ends = between::there(peer, c);
         // The command line gives way to the button on the right.
@@ -89,10 +92,10 @@ impl App {
                     true => format!("{} in {}", c.label, c.project_name),
                     false => c.label.clone(),
                 };
-                let r = said::named(r, &format!("Run {row}")).off(match (peer.online, waiting) {
+                let r = said::named(r, &format!("Run {row}")).off(match (peer.online, waits) {
                     (false, _) => format!("{name} is offline."),
-                    (true, true) => format!("It is waiting to start on {name}."),
-                    (true, false) => format!("It is running on {name}."),
+                    (true, Some(what)) => format!("It is waiting {what} on {name}."),
+                    (true, None) => format!("It is running on {name}."),
                 });
                 if let (true, false, Some(ends)) = (peer.online, running, &ends) {
                     said::described(&r, ends);

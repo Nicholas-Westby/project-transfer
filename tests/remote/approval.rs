@@ -2,7 +2,7 @@ use crate::chain_support::{chain, step};
 use crate::core_support::wait;
 use crate::remote_support::*;
 use project_transfer::command_text::CommandText;
-use project_transfer::core::{Action, RunStatus};
+use project_transfer::core::{Action, ActivityKind, AppCore, RunStatus};
 use project_transfer::model::{CommandId, ProjectId};
 use uuid::Uuid;
 
@@ -17,6 +17,13 @@ fn gated(pair: &Pair, p: ProjectId) -> CommandId {
     ));
     pair.host.settle();
     id
+}
+
+/// The last thing a copy said, and whether it was a warning.
+fn last_said(core: &AppCore) -> (ActivityKind, String) {
+    let s = core.state();
+    let line = s.activity.last().unwrap();
+    (line.kind, line.text.clone())
 }
 
 fn pending(pair: &Pair, previous: Option<Uuid>) -> Uuid {
@@ -145,4 +152,30 @@ fn approving_a_chain_once_covers_its_steps_and_retries_for_that_run_only() {
         pair.finished(release).status,
         RunStatus::Failed(_)
     ));
+}
+
+/// Nothing else on the computer that asks says why the run doesn't start.
+#[test]
+fn the_asking_computer_says_that_someone_there_has_to_approve_the_run() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired(dh.path(), ds.path());
+    let p = project(&pair.host, dh.path(), "garden");
+    let (id, free) = (gated(&pair, p), pair.offered(p, "Test", "echo fine"));
+    let host = pair.sandbox.state().peers[0].peer.name.clone();
+    wait(&pair.sandbox, "word of the gate", |s| {
+        let known = &s.remote_commands[&pair.host_id];
+        known.iter().any(|c| c.id == id && c.gated)
+    });
+    pair.run(p, id, &[]);
+    let ask = pending(&pair, None);
+    let run = pair.sandbox.state().remote_runs[&(pair.host_id, id)].clone();
+    assert!(run.waiting && run.gated, "{run:?}");
+    let asked = format!("Asked {host} to run `Build`. Someone there has to approve it first.");
+    assert_eq!(last_said(&pair.sandbox), (ActivityKind::Info, asked));
+    pair.host.act(Action::AnswerRun(ask, true));
+    assert_eq!(pair.finished(id).status, RunStatus::Exited(Some(0)));
+
+    pair.run(p, free, &[]);
+    assert!(said(&pair.sandbox, &format!("Running `Test` on {host}.")));
+    assert!(!pair.finished(free).gated);
 }

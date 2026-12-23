@@ -96,6 +96,7 @@ pub fn all(dir: &Path) {
             input: None,
             asked_by: Some("Laptop Quiet Finch".into()),
             waiting: false,
+            gated: false,
             sending: None,
             at: None,
             clock: RunClock::at(Duration::from_millis(8_412)),

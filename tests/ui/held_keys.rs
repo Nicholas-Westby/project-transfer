@@ -94,6 +94,7 @@ fn running(s: &mut project_transfer::core::UiState) {
         input: None,
         asked_by: None,
         waiting: false,
+        gated: false,
         sending: None,
         at: None,
         clock: Default::default(),

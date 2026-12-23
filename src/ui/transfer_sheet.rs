@@ -65,11 +65,16 @@ impl App {
             TransferState::Idle => return,
             TransferState::Batch(b) => self.batch_sheet(ui, s, b, wide),
             TransferState::Preparing => {
+                let asks = req
+                    .as_ref()
+                    .map_or("", |r| pull_offer::asks_first(s, r.peer, r.project, dir));
                 let r = dialogs::sheet(ui, "transfer_preparing", width, true, |ui| {
                     title(ui, s, "Comparing folders");
                     said::busy(
                         ui,
-                        format!("Scanning {project} here and on {peer}. Nothing is written yet."),
+                        format!(
+                            "Scanning {project} here and on {peer}.{asks} Nothing is written yet."
+                        ),
                     );
                     pull_offer::by_program(ui, s, 6.0, 0.0);
                     cancel_row(ui, "Cancel")

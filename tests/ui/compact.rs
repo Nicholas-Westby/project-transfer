@@ -181,6 +181,10 @@ fn a_folded_command_says_that_it_runs_until_it_ends() {
         &format!("{TOKENS}. Waiting to start…"),
     );
     says(
+        &token(|r| (r.waiting, r.gated) = (true, true)),
+        &format!("{TOKENS}. Waiting for approval…"),
+    );
+    says(
         &token(|r| (r.waiting, r.sending) = (true, Some((1, 2)))),
         &format!("{TOKENS}. Sending files…"),
     );

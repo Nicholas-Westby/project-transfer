@@ -38,7 +38,12 @@ fn under_way(run: &CommandRun, on: Option<&str>) -> String {
             let (done, total) = (size(done), size(total));
             return format!("Sending files to {name}: {done} of {total}…");
         }
-        (Some(name), _) if run.waiting => return format!("Waiting to start on {name}…"),
+        (Some(name), _) if run.waiting => {
+            return match run.gated {
+                true => format!("Waiting for approval on {name}…"),
+                false => format!("Waiting to start on {name}…"),
+            };
+        }
         // A run here whose files are being copied in. The count moves a
         // file at a time, so none is shown before the first.
         (None, Some((0, total))) => return format!("Copying files ({})…", size(total)),

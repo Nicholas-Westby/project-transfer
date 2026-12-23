@@ -143,6 +143,7 @@ fn a_line_a_command_wrote_as_an_error_is_marked_and_said() {
             input: None,
             asked_by: None,
             waiting: false,
+            gated: false,
             sending: None,
             at: None,
             clock: Default::default(),
