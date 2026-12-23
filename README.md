@@ -203,6 +203,10 @@ must not overlap the recovery folder.
   console or individual key presses can require a separate terminal.
   The command itself can still print what it reads. Remote runs take only
   their declared inputs.
+- On macOS and Linux a local run has a terminal of its own. It closes when
+  the script ends, which also ends what the script left running with `&`.
+  To keep that running, start it with `nohup`, such as
+  `nohup npm run dev &`. **Stop** still ends it.
 - **Chain** runs a project's commands one after another. Put steps in groups,
   and groups in groups. The line above each says when it runs, such as **If
   all earlier steps passed**. A step or a group can repeat until it passes,
