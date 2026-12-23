@@ -5,7 +5,7 @@ use super::file_copies::Copied;
 use super::file_panes::ROW;
 use super::preview::Tick;
 use super::tips::Tips as _;
-use super::{dialogs, said, sheet_room, tick_mark, widgets};
+use super::{dialogs, said, sheet_room, sheets, tick_mark, widgets};
 use crate::core::Action;
 use crate::model::Direction;
 use crate::viewer::{Copies, FileView};
@@ -33,6 +33,8 @@ pub fn sheet(
     };
     let unticked = tick.is_some_and(|t| t != Tick::On);
     let mut ticked = None;
+    let reading = view.shown.as_ref().is_none_or(|s| s.waiting);
+    sheets::fills(ui.ctx(), reading);
     let r = dialogs::sheet(ui, "file_view", dialogs::wide(ui), true, |ui| {
         dialogs::sheet_title(ui, &title);
         let of = |shown| Copied::new(ui, view, shown, (direction, unticked), peer);

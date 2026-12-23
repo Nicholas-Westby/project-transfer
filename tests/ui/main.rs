@@ -122,6 +122,7 @@ mod untick;
 mod update;
 mod viewer;
 mod viewer_differences;
+mod viewer_reading;
 mod viewer_scroll;
 mod viewer_strip;
 mod waiting;

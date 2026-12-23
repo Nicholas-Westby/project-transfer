@@ -27,13 +27,18 @@ pub fn text(lines: usize, wide: usize) -> Vec<String> {
     (1..=lines).map(|n| format!("line {n} {more}")).collect()
 }
 
-/// The viewer in a window of `size`, whose line is unticked, as the
-/// preview leaves a file that is newer there.
-fn open(size: [f32; 2], view: FileView) -> H {
+/// The preview in a window of `size`, whose line is unticked, as it leaves
+/// a file that is newer there.
+fn preview(size: [f32; 2]) -> (Arc<FakeBackend>, H) {
     let fake = FakeBackend::seeded();
     fake.update(|s| s.transfer = TransferState::Ready(sample_preview(s)));
     let mut h = build(fake.clone(), Box::new(NoPicker), size, 1.0, false);
     h.run_ok();
+    (fake, h)
+}
+
+fn open(size: [f32; 2], view: FileView) -> H {
+    let (fake, h) = preview(size);
     fake.update(|s| s.file_view = Some(view));
     h
 }
@@ -67,12 +72,63 @@ pub fn viewing(size: [f32; 2], here: &str, there: &str) -> H {
 
 /// The viewer over a file only this computer has.
 pub fn viewing_one(size: [f32; 2], here: &str) -> H {
+    open(size, one(here))
+}
+
+fn one(here: &str) -> FileView {
     let mut only = view(here, here);
     only.ask.copies = Copies::Here;
-    let mut shown = Shown::clone(only.shown.as_ref().unwrap());
-    (shown.there, shown.rows, shown.alike) = (None, Vec::new(), None);
-    only.shown = Some(Arc::new(shown));
-    open(size, only)
+    only.shown = only.shown.map(|both| Arc::new(half(&both, false)));
+    only
+}
+
+/// The copy here alone, `waiting` for the other one or not.
+fn half(both: &Shown, waiting: bool) -> Shown {
+    Shown {
+        there: None,
+        rows: Vec::new(),
+        alike: None,
+        waiting,
+        ..both.clone()
+    }
+}
+
+/// The preview of the viewer that opens in `steps`: what of the two copies
+/// has been read, as the core hands it on.
+pub struct Reading {
+    fake: Arc<FakeBackend>,
+    view: FileView,
+}
+
+/// The preview, and the viewer over two copies to open in it.
+pub fn reading(size: [f32; 2], here: &str, there: &str) -> (Reading, H) {
+    let (fake, h) = preview(size);
+    let view = view(here, there);
+    (Reading { fake, view }, h)
+}
+
+impl Reading {
+    fn show(&self, shown: Option<Shown>) {
+        let mut view = self.view.clone();
+        view.shown = shown.map(Arc::new);
+        self.fake.update(|s| s.file_view = Some(view));
+    }
+
+    /// Neither copy has been read yet.
+    pub fn opens(&self) {
+        self.show(None);
+    }
+
+    /// The copy here has.
+    pub fn here(&self) {
+        let both = self.view.shown.as_ref().unwrap();
+        self.show(Some(half(both, true)));
+    }
+
+    /// Both have.
+    pub fn both(&self) {
+        self.show(self.view.shown.as_deref().cloned());
+    }
 }
 
 /// Copies whose viewer has as much around its panes as there can be: line

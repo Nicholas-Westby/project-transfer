@@ -22,6 +22,9 @@ struct Open {
     restore: Option<Id>,
     /// It came back so.
     returned: bool,
+    /// What the keyboard was put on while the sheet was still being filled
+    /// (`fills`), and whether it is whole since.
+    waits: Option<(Id, bool)>,
 }
 
 /// A sheet that gave way to another, as Settings does to a type's editor,
@@ -51,6 +54,8 @@ struct Sheets {
     fresh: Vec<Id>,
     /// The node of the sheet being drawn, to name.
     node: Option<Id>,
+    /// The sheet being drawn, or the next one, is still being filled.
+    fills: bool,
     /// What had the keyboard as the frame began. A button that starts
     /// something is often off, and so without the keyboard, by the time
     /// the sheet it opened is drawn.
@@ -119,6 +124,14 @@ pub(super) fn begin(ctx: &Context) {
     }
 }
 
+/// Says before a sheet is drawn whether what it is for is still to come,
+/// such as a file that is being read. The keyboard waits on what there is
+/// until then, and unless someone moved it, goes where it starts in a sheet
+/// that has it all from the first.
+pub(super) fn fills(ctx: &Context, fills: bool) {
+    state(ctx, |s| s.fills = fills);
+}
+
 /// A sheet starts drawing. From the frame after it opens until the
 /// keyboard has been in it, the first control it draws takes it.
 pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
@@ -127,7 +140,7 @@ pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
     // what had it then was dropped by the click. Giving the keyboard back
     // there would scroll a sheet under it away from where the click was.
     let clicked = ctx.input(|i| i.pointer.any_click());
-    let (pull, back) = state(ctx, |s| {
+    let (pull, back, waited) = state(ctx, |s| {
         s.drawn.push(id);
         if !s.open.iter().any(|o| o.id == id) {
             s.fresh.push(id);
@@ -147,6 +160,7 @@ pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
                 entered: away.is_some(),
                 restore,
                 returned: away.is_some(),
+                waits: None,
             });
         }
         // Only the top sheet: one under it stays as it was. And not in the
@@ -157,13 +171,18 @@ pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
         // Not in the frame it comes back in, which egui draws unseen and
         // where nothing takes the keyboard.
         let open = s.open.iter_mut().find(|o| o.id == id);
-        let back = open.filter(|_| !new).and_then(|o| o.restore.take());
-        (pull, back)
+        let Some(o) = open.filter(|_| !new) else {
+            return (pull, None, None);
+        };
+        // Not in the first frame it is whole, which is still laid out.
+        let waited = o.waits.take_if(|(_, whole)| *whole).map(|(id, _)| id);
+        (pull, o.restore.take(), waited)
     });
     if let Some(last) = back {
         ctx.memory_mut(|m| m.request_focus(last));
     }
-    if !pull || focused.is_some_and(|f| layer_of(ctx, f) == Some(layer)) {
+    let stays = |f: Id| layer_of(ctx, f) == Some(layer) && waited != Some(f);
+    if !pull || focused.is_some_and(stays) {
         return;
     }
     ctx.memory_mut(|m| {
@@ -210,8 +229,13 @@ pub(super) fn leave(ctx: &Context, id: Id, layer: LayerId) {
         .filter(|f| layer_of(ctx, *f) == Some(layer));
     state(ctx, |s| {
         s.node = None;
+        let fills = std::mem::take(&mut s.fills);
         if let (Some(f), Some(o)) = (inside, s.open.iter_mut().find(|o| o.id == id)) {
-            o.entered = true;
+            match &mut o.waits {
+                Some((_, whole)) => *whole = !fills,
+                None if fills => o.waits = Some((f, false)),
+                None => o.entered = true,
+            }
             o.last = Some(f);
         }
     });

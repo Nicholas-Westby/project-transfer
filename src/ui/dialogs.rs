@@ -4,7 +4,7 @@ use super::preview_view::ticks;
 use super::theme::decor::{self, Part};
 use super::theme::{self, Palette};
 use super::{rows, sheets, widgets};
-use egui::{Frame, Id, Label, Margin, Modal, Response, RichText, ScrollArea, Ui};
+use egui::{Frame, Id, Label, Margin, Modal, Response, RichText, ScrollArea, Ui, UiBuilder};
 use std::hash::Hash;
 
 /// Start the safety delay for unsolicited requests only while visible.
@@ -184,11 +184,20 @@ fn right_row_height(ui: &Ui) -> f32 {
     ui.spacing().interact_size.y + 4.0
 }
 
+/// Where a sheet's buttons go. egui makes a control's id by counting what
+/// is drawn before it, so a body that comes to hold more would take the
+/// keyboard off Close: these are counted by themselves.
+fn foot<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let id = ui.scope_id().with("a sheet's buttons");
+    ui.scope_builder(UiBuilder::new().scope_id(id), add).inner
+}
+
 /// A one-line row of buttons on the right edge, made left to right. Its
 /// height is fixed, so a sheet that remembers a larger size never pushes
 /// the buttons down.
 pub fn right_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
-    rows::at_right(ui, "buttons", right_row_height(ui), add)
+    let tall = right_row_height(ui);
+    foot(ui, |ui| rows::at_right(ui, "buttons", tall, add))
 }
 
 /// Cancel on the left of the confirm button, both on the right edge.
@@ -214,10 +223,7 @@ pub(super) fn button_pair(
     let pal = Palette::of(ui.ctx());
     let fill = if destructive { pal.danger } else { pal.primary };
     ui.add_space(ROW_GAP);
-    rows::at_right(ui, "buttons", right_row_height(ui), |ui| {
-        buttons(ui, enabled, confirm_label, fill)
-    })
-    .inner
+    right_row(ui, |ui| buttons(ui, enabled, confirm_label, fill)).inner
 }
 
 /// Keep a short status beside Save, in sight even when its form scrolls.
@@ -241,11 +247,8 @@ pub(super) fn status_row<R>(
     status: impl FnOnce(&mut Ui),
     add: impl FnOnce(&mut Ui) -> R,
 ) -> R {
-    rows::Ends::new(ui, "buttons")
-        .height(right_row_height(ui))
-        .truncate()
-        .show(ui, status, add)
-        .1
+    let row = rows::Ends::new(ui, "buttons").height(right_row_height(ui));
+    foot(ui, |ui| row.truncate().show(ui, status, add).1)
 }
 
 fn buttons(ui: &mut Ui, enabled: bool, label: &str, fill: theme::Paint) -> [Response; 2] {
