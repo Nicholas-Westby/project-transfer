@@ -163,7 +163,8 @@ must not overlap the recovery folder.
   the command's own, such as `5m25s400ms`, by the computer that ran it: not
   the wait for approval, an earlier run or files. A chain's includes the
   pauses between its repeats. The line under a command's output shows it
-  too, with a clock while the command runs. **Show inputs**
+  too, with a clock while the command runs, and so does the entry in
+  **Activity** once the run ended. **Show inputs**
   reveals the values supplied for one run and the names of files. **Show
   output** opens what it printed, so far if it still runs, and **Copy
   output** there puts it on the clipboard. Treat both as sensitive: the

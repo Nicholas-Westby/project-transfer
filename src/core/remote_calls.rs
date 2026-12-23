@@ -2,6 +2,7 @@
 //! reading what the command prints. The other computer decides whether it
 //! runs; this side only names the command and gives values for its inputs.
 
+use super::run_clock::timed;
 use super::state::{CommandRun, RunStatus};
 use super::{Core, lock};
 use crate::model::{CommandId, InstanceId};
@@ -194,20 +195,24 @@ impl Core {
                 // Leaving the call hangs up, which stops the command there.
                 _ = stop.cancelled() => Ok(RunEnd::default()),
             };
-            clock.end(outcome.as_ref().ok().and_then(|end| end.took));
+            let took = clock.end(outcome.as_ref().ok().and_then(|end| end.took));
+            let [within, after] = timed(took);
             let status = match outcome {
                 Ok(end) => RunStatus::Exited(end.code),
                 Err(e) => RunStatus::Failed(format!("{e:#}")),
             };
             record.ended(&status);
             match &status {
-                RunStatus::Exited(Some(code)) => core
+                RunStatus::Exited(Some(code)) => core.ui.info(format!(
+                    "{label} on {name} finished with exit code {code}{within}."
+                )),
+                RunStatus::Exited(None) => core
                     .ui
-                    .info(format!("{label} on {name} finished with exit code {code}.")),
-                RunStatus::Exited(None) => core.ui.info(format!("{label} on {name} was stopped.")),
-                RunStatus::Failed(e) => core
-                    .ui
-                    .error(format!("{label} did not finish on {name}: {e}")),
+                    .info(format!("{label} on {name} was stopped{after}.")),
+                RunStatus::Failed(e) => core.ui.error(match took {
+                    Some(_) => format!("{label} on {name} failed{after}: {e}"),
+                    None => format!("{label} did not finish on {name}: {e}"),
+                }),
                 RunStatus::Running => {}
             }
             core.ui.update(|s| {

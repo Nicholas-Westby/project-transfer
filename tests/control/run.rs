@@ -61,10 +61,11 @@ fn a_program_lists_runs_and_reads_a_command_another_computer_keeps() {
         (&ran["command"], &ran["computer"]),
         (&json!("Token"), &json!(host))
     );
-    assert!(ran["duration_ms"].is_u64());
 
     // Both computers' users can see that it happened, never with what.
-    let line = format!("A program on this computer ran `Token` on {host}: exit code 3.");
+    let took = Duration::from_millis(ran["duration_ms"].as_u64().unwrap());
+    let took = project_transfer::units::run_time(took);
+    let line = format!("A program on this computer ran `Token` on {host}: exit code 3 in {took}.");
     assert!(
         said(&pair.sandbox, &line),
         "{:#?}",

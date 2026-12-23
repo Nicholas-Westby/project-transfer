@@ -5,6 +5,7 @@
 use super::lock;
 use crate::net::RunEvent;
 use crate::transfer::Stage;
+use crate::units::run_time;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -40,6 +41,16 @@ impl Time {
             Time::Still(time) | Time::Took(time) => Some(time),
         }
     }
+}
+
+/// How long a run took, to stand behind how it ended: " in 5s920ms" and
+/// " after 5s920ms". Nothing for one that never started.
+pub(super) fn timed(took: Option<Duration>) -> [String; 2] {
+    let time = took.map(run_time);
+    ["in", "after"].map(|how| match &time {
+        Some(time) => format!(" {how} {time}"),
+        None => String::new(),
+    })
 }
 
 /// By what they say: two runs with the same time are told apart by the

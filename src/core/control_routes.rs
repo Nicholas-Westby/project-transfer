@@ -6,6 +6,7 @@
 
 use super::history_tracking::Tracking;
 use super::remote_offers::{Asking, Silent};
+use super::run_clock::timed;
 use super::state::ControlState;
 use super::{Core, RemoteAsk, RunClock};
 use crate::control;
@@ -170,7 +171,8 @@ impl Core {
             }
             Err(_) => Ended::TimedOut,
         };
-        let took = clock.end(None).unwrap_or_default();
+        let took = clock.end(None);
+        let [within, after] = timed(took);
         if let Some(record) = record {
             if let Ended::Lost(why) = &ended {
                 record.print(true, why.as_str());
@@ -183,16 +185,17 @@ impl Core {
             });
         }
         let ran = format!("A program on this computer ran `{label}` on {name}");
+        let ui = &self.ui;
         match &ended {
-            Ended::Exited(Some(code)) => self.ui.info(format!("{ran}: exit code {code}.")),
-            Ended::Exited(None) => self.ui.info(format!("{ran}: it was stopped there.")),
-            Ended::TimedOut => self.ui.info(format!(
+            Ended::Exited(Some(code)) => ui.info(format!("{ran}: exit code {code}{within}.")),
+            Ended::Exited(None) => ui.info(format!("{ran}: it was stopped there{after}.")),
+            Ended::TimedOut => ui.info(format!(
                 "{ran}: stopped after its {} ran out.",
                 seconds(ask.timeout)
             )),
-            Ended::Lost(why) => self.ui.warn(format!("{ran}, and lost the run: {why}")),
+            Ended::Lost(why) => ui.warn(format!("{ran}, and lost the run{after}: {why}")),
         }
-        Reply::json(200, &result(&cmd, &out, &ended, took))
+        Reply::json(200, &result(&cmd, &out, &ended, took.unwrap_or_default()))
     }
 
     /// The command a program means, among what paired computers say they

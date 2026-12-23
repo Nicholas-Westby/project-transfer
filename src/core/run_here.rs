@@ -4,6 +4,7 @@
 use super::Core;
 use super::commands::live_command;
 use super::pull_files::{Not, not_for};
+use super::run_clock::timed;
 use super::run_files_here::with_files;
 use super::runs::{Reservation, Shown};
 use super::state::{CommandRun, RunStatus};
@@ -262,13 +263,15 @@ impl Core {
             rx,
             |_| {},
             move |ui, status| {
-                finished(status, clock.read());
+                let took = clock.read();
+                finished(status, took);
+                let [within, after] = timed(took);
                 match status {
                     RunStatus::Exited(Some(code)) => {
-                        ui.info(format!("`{label}` finished with exit code {code}."))
+                        ui.info(format!("`{label}` finished with exit code {code}{within}."))
                     }
-                    RunStatus::Exited(None) => ui.info(format!("`{label}` was stopped.")),
-                    RunStatus::Failed(e) => ui.error(format!("`{label}` failed: {e}")),
+                    RunStatus::Exited(None) => ui.info(format!("`{label}` was stopped{after}.")),
+                    RunStatus::Failed(e) => ui.error(format!("`{label}` failed{after}: {e}")),
                     RunStatus::Running => {}
                 }
             },

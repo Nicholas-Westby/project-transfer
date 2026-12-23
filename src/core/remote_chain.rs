@@ -6,6 +6,7 @@
 use super::chain_run::{Asking, ChainRun};
 use super::remote_checks::{Allowed, Asker};
 use super::remote_host::{LINES_AHEAD, files_said};
+use super::run_clock::timed;
 use super::state::{CommandRun, RunStatus};
 use super::{Core, runs};
 use crate::net::RemoteRun;
@@ -67,19 +68,23 @@ impl Core {
             entry: Uuid::new_v4(),
         };
         let ui = self.ui.clone();
-        self.run_steps(run, held, move |status| match status {
-            RunStatus::Exited(Some(0)) => ui.info(format!(
-                "{asker} ran the chain `{label}` in `{name}`{with}: it passed."
-            )),
-            RunStatus::Exited(None) => ui.info(format!(
-                "The chain `{label}`, which {asker} ran in `{name}`, was stopped."
-            )),
-            RunStatus::Failed(why) => ui.error(format!(
-                "The chain `{label}`, which {asker} ran in `{name}`, failed: {why}"
-            )),
-            _ => ui.info(format!(
-                "{asker} ran the chain `{label}` in `{name}`{with}: a step didn't pass."
-            )),
+        self.run_steps(run, held, move |status, took| {
+            let [within, after] = timed(took);
+            match status {
+                RunStatus::Exited(Some(0)) => ui.info(format!(
+                    "{asker} ran the chain `{label}` in `{name}`{with}: it passed{within}."
+                )),
+                RunStatus::Exited(None) => ui.info(format!(
+                    "The chain `{label}`, which {asker} ran in `{name}`, was stopped{after}."
+                )),
+                RunStatus::Failed(why) => ui.error(format!(
+                    "The chain `{label}`, which {asker} ran in `{name}`, failed{after}: {why}"
+                )),
+                _ => ui.info(format!(
+                    "{asker} ran the chain `{label}` in `{name}`{with}: it failed{after}, as a \
+                     step didn't pass."
+                )),
+            }
         });
         RemoteRun {
             output,

@@ -5,6 +5,7 @@
 //! takes its turn the same way, and then runs as `remote_chain` has it.
 
 use super::remote_checks::{Allowed, Asker};
+use super::run_clock::timed;
 use super::state::{CommandRun, RunStatus};
 use super::{Approval, Core, runs};
 use crate::command_inputs;
@@ -185,16 +186,18 @@ impl Core {
                 let _ = to_asker.blocking_send(out.clone());
             },
             move |ui, status| {
-                finished(status, clock.read());
+                let took = clock.read();
+                finished(status, took);
+                let [within, after] = timed(took);
                 match status {
                     RunStatus::Exited(Some(code)) => ui.info(format!(
-                        "{asker} ran `{label}` in `{project}`{with}: exit code {code}."
+                        "{asker} ran `{label}` in `{project}`{with}: exit code {code}{within}."
                     )),
                     RunStatus::Exited(None) => ui.info(format!(
-                        "`{label}`, which {asker} ran in `{project}`, was stopped."
+                        "`{label}`, which {asker} ran in `{project}`, was stopped{after}."
                     )),
                     RunStatus::Failed(e) => ui.error(format!(
-                        "`{label}`, which {asker} ran in `{project}`, failed: {e}"
+                        "`{label}`, which {asker} ran in `{project}`, failed{after}: {e}"
                     )),
                     RunStatus::Running => {}
                 }

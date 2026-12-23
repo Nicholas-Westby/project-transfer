@@ -4,6 +4,7 @@
 //! its commands has one only while it runs (`chain_steps`).
 
 use super::chain_steps::{Halt, Steps};
+use super::run_clock::timed;
 use super::runs::Reservation;
 use super::state::{CommandRun, RunStatus};
 use super::{Core, RunClock};
@@ -12,6 +13,7 @@ use crate::commands::CommandOutput;
 use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
 use crate::run_files::RunFolder;
 use anyhow::{Context, bail};
+use std::time::Duration;
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
@@ -112,24 +114,26 @@ impl Core {
         });
         self.ui.info(format!("Started chain `{label}`."));
         let ui = self.ui.clone();
-        self.run_steps(run, held, move |status| {
+        self.run_steps(run, held, move |status, took| {
+            let [within, after] = timed(took);
             ui.info(match status {
-                RunStatus::Exited(Some(0)) => format!("Chain `{label}` passed."),
-                RunStatus::Exited(None) => format!("Chain `{label}` was stopped."),
-                RunStatus::Failed(why) => format!("Chain `{label}` failed: {why}"),
-                _ => format!("Chain `{label}` failed: a step didn't pass."),
+                RunStatus::Exited(Some(0)) => format!("Chain `{label}` passed{within}."),
+                RunStatus::Exited(None) => format!("Chain `{label}` was stopped{after}."),
+                RunStatus::Failed(why) => format!("Chain `{label}` failed{after}: {why}"),
+                _ => format!("Chain `{label}` failed{after}: a step didn't pass."),
             });
         });
         Ok(())
     }
 
     /// Runs the chain in a task of its own, which keeps its place among
-    /// the runs, and shows how it goes. `ended` hears how it went.
+    /// the runs, and shows how it goes. `ended` hears how it went and how
+    /// long it took.
     pub(super) fn run_steps(
         &self,
         run: ChainRun,
         held: Reservation,
-        ended: impl FnOnce(&RunStatus) + Send + 'static,
+        ended: impl FnOnce(&RunStatus, Option<Duration>) + Send + 'static,
     ) {
         run.clock.start();
         let record = super::PastRun::chain(&run).track(&self.ui, &run.clock);
@@ -168,7 +172,7 @@ impl Core {
                 }
             });
             finished(&status, took);
-            ended(&status);
+            ended(&status, took);
             if let Some(asker) = &run.asker {
                 // Why it failed is in what it printed.
                 let code = match status {

@@ -94,6 +94,62 @@ fn a_chain_and_its_steps_are_timed_apart() {
     assert!(at_least(all, 1000) >= looked + Duration::from_secs(1));
 }
 
+/// Waits for the activity to say `line`, with the time that the run of `id`
+/// took for `<time>`.
+fn says(f: &Fixture, id: CommandId, line: &str) {
+    let took = f.core.state().command_runs[&id].clock.read();
+    let line = line.replace("<time>", &crate::units::run_time(took.expect("a time")));
+    wait_until(&f.core, &line, |s| {
+        s.activity.iter().any(|l| l.text == line)
+    });
+}
+
+/// The bar at the bottom shows the last of these lines.
+#[test]
+fn the_activity_says_how_long_a_run_took() {
+    let sleep = if cfg!(windows) {
+        "echo up; Start-Sleep 60"
+    } else {
+        "echo up; exec sleep 60"
+    };
+    let (f, p) = setup(&["exit 3", "exit 0", sleep]);
+    let [fails, passes, sleeps] = [0, 1, 2].map(|n| p.commands[n].id);
+    start(&f, p.id, &p.commands[0]);
+    done(&f, fails);
+    says(&f, fails, "`Task 0` finished with exit code 3 in <time>.");
+
+    let stop = |id: CommandId, line: &str| {
+        wait_until(&f.core, "it to print", |s| {
+            let run = s.command_runs.get(&id);
+            run.is_some_and(|r| r.lines.iter().any(|l| l.text == "up"))
+        });
+        f.act(Action::StopCommand(id));
+        done(&f, id);
+        says(&f, id, line);
+    };
+    start(&f, p.id, &p.commands[2]);
+    stop(sleeps, "`Task 2` was stopped after <time>.");
+
+    let ran = |steps: &[CommandId]| {
+        let c = save(&f, &p, chain(steps.iter().map(|id| step(*id))));
+        f.act(run(&p, &c, vec![Args::default(); steps.len()]));
+        c.id
+    };
+    let chain = ran(&[passes, passes]);
+    done(&f, chain);
+    says(&f, chain, "Chain `Test chain` passed in <time>.");
+    f.act(Action::DeleteCommand(p.id, chain));
+    let chain = ran(&[passes, fails]);
+    done(&f, chain);
+    let line = "Chain `Test chain` failed after <time>: a step didn't pass.";
+    says(&f, chain, line);
+    f.act(Action::DeleteCommand(p.id, chain));
+    stop(
+        ran(&[sleeps]),
+        "Chain `Test chain` was stopped after <time>.",
+    );
+}
+
 /// One that never started took no time, which isn't the same as 0 ms.
 #[test]
 fn a_run_that_could_not_start_has_no_time() {

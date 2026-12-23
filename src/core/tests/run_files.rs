@@ -274,7 +274,7 @@ fn stop_ends_a_run_here_while_its_files_copy_or_once_it_started() {
             .state()
             .activity
             .iter()
-            .any(|l| l.text == "`Slow` was stopped."),
+            .any(|l| l.text.starts_with("`Slow` was stopped")),
         "{:?}",
         f.core.state().activity
     );

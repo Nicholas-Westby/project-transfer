@@ -883,6 +883,7 @@
 5m0s400ms
 5m25s
 5m25s400ms
+5s920ms
 5x
 5xx
 6-digit
