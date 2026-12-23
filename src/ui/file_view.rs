@@ -2,7 +2,7 @@
 //! it.
 
 use super::file_copies::Copied;
-use super::file_panes::ROW;
+use super::file_line::ROW;
 use super::preview::Tick;
 use super::tips::Tips as _;
 use super::{dialogs, said, sheet_room, sheets, tick_mark, widgets};

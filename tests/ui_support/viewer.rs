@@ -2,7 +2,7 @@
 //! of what it says of where two copies differ.
 
 use super::{FakeBackend, NoPicker, build, sample_preview};
-use egui::{Event, Modifiers, MouseWheelUnit, Pos2, Rect, vec2};
+use egui::{Event, Modifiers, MouseWheelUnit, Pos2, Rect, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::{Action, TransferState};
@@ -158,6 +158,23 @@ pub fn plain(lines: usize, wide: usize) -> (String, String) {
 /// Where the control or text called `label` is.
 pub fn rect(h: &H, label: &str) -> Rect {
     h.get_by_label(label).rect()
+}
+
+/// Where the copy called `name`, `HERE` or `THERE`, is. One whose lines
+/// all show is no stop for the keyboard and so has no name: it is then half
+/// of what is between the buttons and the sheet's foot.
+pub fn pane(h: &H, name: &str) -> Rect {
+    if let Some(pane) = h.query_by_label(name) {
+        return pane.rect();
+    }
+    let (left, close) = (rect(h, "Include this file in the push"), rect(h, "Close"));
+    let top = rect(h, "Next difference").bottom();
+    let all = Rect::from_min_max(pos2(left.left(), top), pos2(close.right(), close.top()));
+    let half = (all.width() - 8.0) / 2.0;
+    match name {
+        HERE => all.with_max_x(all.left() + half),
+        _ => all.with_min_x(all.right() - half),
+    }
 }
 
 /// Turns the wheel over `pos` by so many points.

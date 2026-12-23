@@ -799,6 +799,9 @@
 47d-viewer-long-light
 47e-viewer-long-short
 47f-viewer-long-shortest
+47g-viewer-wide
+47h-viewer-wide-short
+47i-viewer-many
 48-between-kept-gated
 48b-between-both-light
 48c-between-narrow
@@ -990,6 +993,7 @@ a61858
 a730
 a731
 a7af
+a8
 a9
 aa
 aa2637
@@ -1470,6 +1474,7 @@ bbbb
 bbbbbb
 bc
 be
+beans
 bear
 bearer
 bears
@@ -1692,6 +1697,7 @@ c2
 c2a41d0e-8f35-4b6a-a1d7-3e9b5f2c7a10
 c2d5c8
 c3
+c4
 c41d7e08
 c5
 c6e5ff
@@ -1702,6 +1708,7 @@ cached
 caches
 caf
 cafe
+cafè
 café
 calc
 calendar
@@ -3276,6 +3283,7 @@ found
 foundation
 four
 four-pointed
+fourth
 fox
 fp
 fr
@@ -3976,6 +3984,7 @@ kept
 kernel
 key
 key's
+key38
 keyboard
 keyboard's
 keyboard-focused
@@ -7166,6 +7175,7 @@ unconditional
 uncovered
 under
 underline
+underlined
 underneath
 underrun
 underscore
@@ -7698,6 +7708,7 @@ xtask-abc
 xy-0000
 xyzzy
 xé
+xĩ
 y
 y-z
 y0
@@ -7749,12 +7760,14 @@ zz-last
 zzz
 ß
 äpfel
+è
 é
 é-x
 ú
 ü
 über
 ünïcode
+ĩ
 ł
 а
 а-я

@@ -165,7 +165,7 @@ fn split(text: &str) -> Text {
 }
 
 /// How wide `line` is once its tabs are spaces.
-fn columns(line: &str) -> usize {
+pub fn columns(line: &str) -> usize {
     line.chars().fold(0, |col, c| match c {
         '\t' => col + TAB - col % TAB,
         _ => col + 1,

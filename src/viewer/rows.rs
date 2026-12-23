@@ -2,6 +2,7 @@
 //! by side and a line only one copy has faces a gap.
 
 use similar::{Algorithm, DiffTag, capture_diff_slices_deadline};
+use std::ops::Range;
 use std::time::{Duration, Instant};
 
 /// One row of the side-by-side view.
@@ -55,6 +56,25 @@ pub fn align(left: &[&str], right: &[&str], budget: Duration) -> Vec<Row> {
     rows
 }
 
+/// What two lines that differ don't have in common, as a range of bytes of
+/// each: all between the start and the end they share. None where they
+/// share neither, as all of both is otherwise.
+pub fn apart(a: &str, b: &str) -> Option<[Range<usize>; 2]> {
+    let same = |(x, y): &(u8, u8)| x == y;
+    let mut start = a.bytes().zip(b.bytes()).take_while(same).count();
+    // Two letters of several bytes may share some of them.
+    while !a.is_char_boundary(start) {
+        start -= 1;
+    }
+    let rest = [&a[start..], &b[start..]].map(|t| t.bytes().rev());
+    let [x, y] = rest;
+    let mut end = x.zip(y).take_while(same).count();
+    while !a.is_char_boundary(a.len() - end) {
+        end -= 1;
+    }
+    (start + end > 0).then(|| [a, b].map(|t| start..t.len() - end))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,6 +111,35 @@ mod tests {
                 row(None, Some(5), true),
             ]
         );
+    }
+
+    /// What each of two lines has that the other doesn't.
+    fn parts<'a>(a: &'a str, b: &'a str) -> Option<[&'a str; 2]> {
+        apart(a, b).map(|[x, y]| [&a[x], &b[y]])
+    }
+
+    #[test]
+    fn what_two_lines_dont_share_is_between_their_common_start_and_end() {
+        assert_eq!(parts("port = 8080;", "port = 9090;"), Some(["808", "909"]));
+        assert_eq!(parts("seeds and twine", "seeds twine"), Some(["and ", ""]));
+        assert_eq!(apart("seeds twine", "seeds"), Some([5..11, 5..5]));
+        // A letter that comes again is counted once, at the start.
+        assert_eq!(apart("aa", "aaa"), Some([2..2, 2..3]));
+        assert_eq!(parts("blank ", "blank"), Some([" ", ""]));
+        // Nothing in common, or nothing there.
+        assert_eq!(parts("old", "new"), None);
+        assert_eq!(parts("", "new"), None);
+    }
+
+    /// Letters of more than one byte can share some of them.
+    #[test]
+    fn a_letter_is_never_cut_in_two() {
+        // é is C3 A9, è C3 A8 and ĩ C4 A9.
+        assert_eq!(parts("café au", "cafè au"), Some(["é", "è"]));
+        assert_eq!(parts("xé", "xĩ"), Some(["é", "ĩ"]));
+        assert_eq!(parts("é", "è"), None);
+        assert_eq!(parts("é", "ĩ"), None);
+        assert_eq!(parts("🌱 beans", "🌲 beans"), Some(["🌱", "🌲"]));
     }
 
     #[test]

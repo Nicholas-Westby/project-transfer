@@ -16,19 +16,19 @@ fn turning_the_wheel_over_either_copy_scrolls_both() {
         whose: ["here", "there"],
     };
     let ctx = egui::Context::default();
-    let mut offset = Vec2::ZERO;
-    let draw = |events, offset: &mut Vec2| {
+    let mut place = Place::default();
+    let draw = |events, place: &mut Place| {
         frame(&ctx, events, |ui| {
             let room = Room::new(ui, &two, 500.0);
-            *offset = side_by_side(ui, &two, *offset, &room);
+            *place = side_by_side(ui, &two, *place, &room);
         });
     };
-    draw(vec![], &mut offset);
-    draw(wheel(200.0), &mut offset);
-    let after_left = offset.y;
-    assert!(after_left > 0.0, "{offset:?}");
-    draw(wheel(600.0), &mut offset);
-    assert!(offset.y > after_left, "{offset:?}");
+    draw(vec![], &mut place);
+    draw(wheel(200.0), &mut place);
+    let after_left = place.offset.y;
+    assert!(after_left > 0.0, "{place:?}");
+    draw(wheel(600.0), &mut place);
+    assert!(place.offset.y > after_left, "{place:?}");
 }
 
 /// Whether two copies of `lines` lines that start with `word` scroll

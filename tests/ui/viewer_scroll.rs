@@ -205,9 +205,12 @@ fn a_line_that_differs_is_tinted_to_the_edge_of_its_copy() {
     let shapes = h.output().shapes.iter();
     let bands: Vec<Rect> = shapes
         .filter_map(|c| match &c.shape {
-            egui::Shape::Rect(r) if r.rect.height() == 18.0 => Some(r.rect),
+            egui::Shape::Rect(r) if r.rect.height() == 18.0 => Some(r),
             _ => None,
         })
+        // The line round the difference has none.
+        .filter(|r| r.fill != egui::Color32::TRANSPARENT)
+        .map(|r| r.rect)
         .filter(|r| r.y_range().contains(line))
         .collect();
     let [a, b] = bands[..] else {

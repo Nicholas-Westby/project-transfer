@@ -43,10 +43,11 @@ virtual machine, make sure it exposes those instructions to the guest.
 3. **Push** sends this copy, **Pull** brings the other copy here, and **Sync**
    suggests a direction based on recent changes. Each transfer goes one way.
 4. Review the preview. Click a file to compare both copies or untick it to
-   leave it alone. The copies open at their first difference, and marks
-   beside them show where the others are: click one to go there. **A mirror
-   can replace or delete destination files.** Changes that would overwrite
-   newer work start unticked.
+   leave it alone. The copies open at their first difference, with what
+   changed in each line underlined. **Next difference** goes on to the
+   others, and marks beside the copies show where they are: click one to go
+   there. **A mirror can replace or delete destination files.** Changes that
+   would overwrite newer work start unticked.
 
 Star projects to check for changes automatically. Use **Select** to transfer
 several at once. Use the **…** menu on any local folder to reveal it

@@ -107,9 +107,11 @@ pub struct Palette {
     pub menu_edge: Color32,
     /// What dims the window behind a sheet.
     pub dim: Color32,
-    /// The file viewer's band behind a changed line, and the gap facing a
-    /// line only the other copy has.
+    /// The file viewer's band behind a changed line, what stands out from
+    /// it where the line differs, and the gap facing a line only the other
+    /// copy has.
     pub band_changed: Color32,
+    pub part_changed: Color32,
     pub gap: Color32,
 }
 

@@ -204,6 +204,7 @@ pub fn work_out(b: &Base, [sheet, menu]: &[Shadow; 2], drawn: &[Color32]) -> Pal
         // The viewer's band behind a changed line, and the gap facing a
         // line only the other copy has: the sign beside each says which.
         band_changed: fill(b.surface, b.changed, 0.22, &[b.ink, muted]),
+        part_changed: fill(b.surface, b.changed, 0.45, &[b.ink]),
         gap: fill(b.surface, b.ink, 0.06, &[b.ink, muted]),
     };
     // A sheet's edge lies over the window dimmed, the drawing too; a

@@ -1,4 +1,5 @@
 use super::super::file_diffs::runs;
+use super::super::file_place::showing;
 use super::*;
 
 fn row(left: Option<usize>, right: Option<usize>, differs: bool) -> Row {
@@ -30,7 +31,7 @@ fn marks_of(rows: &[Row], tall: f32) -> Vec<Mark> {
 fn a_mark_is_where_its_difference_is_in_the_file() {
     let all = marks_of(&rows(400, &[100..120, only(300)]), 400.0);
     let at: Vec<Rangef> = all.iter().map(|m| m.at).collect();
-    assert_eq!(at, [Rangef::new(100.0, 120.0), Rangef::new(300.0, 303.0)]);
+    assert_eq!(at, [Rangef::new(100.0, 120.0), Rangef::new(300.0, 304.0)]);
 }
 
 #[test]
@@ -50,10 +51,28 @@ fn differences_too_close_to_tell_apart_share_a_mark() {
     let close = rows(3_000, &[only(10), only(20), only(30), only(2_000)]);
     let all = marks_of(&close, 300.0);
     assert_eq!(all.len(), 2);
-    assert_eq!(all[0].at, Rangef::new(1.0, 6.0));
+    assert_eq!(all[0].at, Rangef::new(1.0, 7.0));
     // Far enough apart, each has its own.
     let far = rows(300, &[only(10), only(20), only(30)]);
     assert_eq!(marks_of(&far, 300.0).len(), 3);
+}
+
+/// Or many of them would be one long bar, which says nothing of where.
+#[test]
+fn differences_a_few_lines_apart_keep_a_gap_between_their_marks() {
+    let every: Vec<Range<usize>> = (7..1_420).step_by(14).map(only).collect();
+    for tall in [300.0, 400.0, 700.0] {
+        let all = marks_of(&rows(1_500, &every), tall);
+        assert_eq!(all.len(), 101, "{tall}");
+        for pair in all.windows(2) {
+            let gap = pair[1].at.min - pair[0].at.max;
+            assert!(gap >= 1.49 && pair[0].at.span() >= 1.0, "{tall}: {pair:?}");
+        }
+    }
+    // Also after one that is longer than its line.
+    let beside = marks_of(&rows(400, &[100..120, 121..140]), 400.0);
+    assert_eq!(beside[0].at, Rangef::new(100.0, 119.5));
+    assert_eq!(beside[1].at, Rangef::new(121.0, 140.0));
 }
 
 #[test]
@@ -77,8 +96,11 @@ fn a_mark_says_which_copy_has_the_lines() {
 
 /// Where a press at `y` on a strip as tall as 20 lines goes, in rows.
 fn goes(rows: &[Row], y: f32, dragged: bool) -> f32 {
-    let view = 20.0 * ROW;
-    to(&runs(rows), rows.len(), view, view, y, dragged) / ROW
+    let (view, runs) = (20.0 * ROW, runs(rows));
+    match to(&runs, rows.len(), view, view, y, dragged) {
+        To::Difference(n) => showing(runs[n].start, view) / ROW,
+        To::Down(y) => y / ROW,
+    }
 }
 
 #[test]
@@ -115,7 +137,7 @@ fn the_frame_is_round_a_difference_in_view() {
         for n in [0, total / 3, total * 3 / 4, total - 30, total - 1] {
             let rows = rows(total, &[only(n)]);
             let mark = marks_of(&rows, 300.0)[0].at;
-            let offset = showing(n).min(total as f32 * ROW - view);
+            let offset = showing(n, view).min(total as f32 * ROW - view);
             let frame = frame(total, view, 300.0, offset);
             let inside = frame.min <= mark.min + 0.01 && mark.max <= frame.max + 0.01;
             assert!(inside, "{n} of {total}: {frame:?} {mark:?}");

@@ -1,15 +1,15 @@
 //! What differs between two copies, in words: how many differences there
-//! are and where, and buttons that bring the one before or after into
-//! view. The tint shows the same thing to the eye alone.
+//! are and where, buttons that bring the one before or after into view, and
+//! which one that is. The tint shows the same thing to the eye alone.
 
-use super::file_panes::ROW;
-use super::widgets;
+use super::file_pair::{Room, Two};
+use super::file_place::Place;
+use super::theme::Palette;
+use super::{held, said, widgets};
 use crate::viewer::rows::Row;
-use egui::{Ui, Vec2};
+use egui::{Align2, Sense, TextStyle, Ui, vec2};
 use std::ops::Range;
 
-/// Lines of the copies kept in view above a difference brought into view.
-const ABOVE: f32 = 2.0;
 /// The most differences the sentence names one by one.
 const NAMED: usize = 5;
 
@@ -75,69 +75,69 @@ pub fn sentence(rows: &[Row], runs: &[Range<usize>], peer: &str, part: bool) -> 
     format!("{count}{of}: {list}.")
 }
 
-/// The offset that shows the run starting at `row`, a little above it.
-pub fn showing(row: usize) -> f32 {
-    ((row as f32 - ABOVE) * ROW).max(0.0)
-}
-
-/// Where copies that differ in `runs` start, of which `view` points show
-/// and which scroll down to `end`: at their first difference, which is why
-/// they were opened, or at the top if all of it shows there.
-pub fn opening(runs: &[Range<usize>], view: f32, end: f32) -> f32 {
-    match runs.first() {
-        Some(run) if run.end as f32 * ROW > view => showing(run.start).min(end),
-        _ => 0.0,
-    }
-}
-
 /// The buttons that go from one difference to the next.
 const BUTTONS: [&str; 2] = ["Previous difference", "Next difference"];
 
-/// Whether `sentence` fits on one line with the buttons.
-pub fn fits(ui: &Ui, sentence: &str) -> bool {
+/// Which of `all` differences a person is at, counted from 1.
+fn count(at: usize, all: usize) -> Option<String> {
+    // The sentence says where the only one is.
+    (all > 1).then(|| format!("{at} of {all}"))
+}
+
+/// Whether `sentence` fits on one line with the buttons and the count of
+/// `all` differences.
+pub fn fits(ui: &Ui, sentence: &str, all: usize) -> bool {
     let (gap, pad) = (ui.spacing().item_spacing.x, ui.spacing().button_padding.x);
     let button = |text| gap + widgets::text_width(ui, text) + 2.0 * pad;
     let buttons: f32 = BUTTONS.into_iter().map(button).sum();
-    widgets::text_width(ui, sentence) + buttons <= ui.available_width()
+    let count = count(all, all).map_or(0.0, |c| gap + widgets::text_width(ui, c));
+    widgets::text_width(ui, sentence) + buttons + count <= ui.available_width()
 }
 
-/// The buttons, after `sentence` if it goes there, for copies that differ
-/// in `runs`, scrolled to `offset`, which goes no further than `end`.
-/// Returns the offset a button moved them to.
+/// The buttons, after `sentence` if it goes there, for `two` copies in `room`
+/// that are at `place`, and which of the differences that is. Returns where
+/// a button took them.
 pub fn bar(
     ui: &mut Ui,
-    runs: &[Range<usize>],
+    two: &Two<'_>,
+    room: &Room,
     sentence: Option<&str>,
-    offset: Vec2,
-    end: f32,
-) -> Option<Vec2> {
-    if runs.is_empty() {
+    place: Place,
+) -> Option<Place> {
+    if two.runs.is_empty() {
         return None;
     }
-    // Those on the last page are all in view at its end.
-    let tops: Vec<f32> = runs.iter().map(|r| showing(r.start).min(end)).collect();
-    // Half a line either way: where a button left the panes counts as at it.
-    let before = tops
-        .iter()
-        .rev()
-        .find(|t| **t < offset.y - ROW / 2.0)
-        .copied();
-    let after = tops.iter().find(|t| **t > offset.y + ROW / 2.0).copied();
+    let beside = place.beside(two.runs, room.view());
     let mut to = None;
     ui.horizontal_wrapped(|ui| {
         if let Some(sentence) = sentence {
             widgets::muted(ui, sentence);
         }
-        let previous = egui::Button::new(BUTTONS[0]);
-        if super::held::button(ui, before.is_some(), previous).clicked() {
-            to = before;
+        for (words, n) in BUTTONS.into_iter().zip(beside) {
+            if held::button(ui, n.is_some(), egui::Button::new(words)).clicked() {
+                to = n;
+            }
         }
-        let next = egui::Button::new(BUTTONS[1]);
-        if super::held::button(ui, after.is_some(), next).clicked() {
-            to = after;
+        let all = two.runs.len();
+        if let Some(widest) = count(all, all) {
+            let now = place.at(two.runs, room.view());
+            // The room of the longest, also between two differences, where
+            // it says none: nothing beside or under it moves.
+            let size = vec2(
+                widgets::text_width(ui, widest),
+                ui.text_style_height(&TextStyle::Body),
+            );
+            let (rect, r) = ui.allocate_exact_size(size, Sense::hover());
+            if let Some(now) = now.and_then(|n| count(n + 1, all)) {
+                let (at, ink) = (rect.left_center(), Palette::of(ui.ctx()).ink);
+                let font = TextStyle::Body.resolve(ui.style());
+                ui.painter().text(at, Align2::LEFT_CENTER, &now, font, ink);
+                said::label(&r, &now);
+                said::polite(ui, &r);
+            }
         }
     });
-    to.map(|y| Vec2::new(offset.x, y))
+    to.map(|n| place.gone_to(ui, two, room, n))
 }
 
 #[cfg(test)]

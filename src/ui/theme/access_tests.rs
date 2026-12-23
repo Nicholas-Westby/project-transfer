@@ -212,6 +212,18 @@ fn every_look_passes_every_pair() {
     );
 }
 
+/// By as much as the band stands out from the lines around it, or nobody
+/// would find it there.
+#[test]
+fn what_differs_in_a_line_stands_out_from_its_band() {
+    for look in Look::ALL {
+        let p = Palette::look(look);
+        let band = ratio(p.band_changed, p.surface);
+        let part = ratio(p.part_changed, p.band_changed);
+        assert!(band >= 1.3 && part >= 1.3, "{look:?}: {band:.2} {part:.2}");
+    }
+}
+
 /// The lowest contrast each look reaches for text, the ink and marks, as
 /// the report gives them. Run with `--nocapture` to see them.
 #[test]

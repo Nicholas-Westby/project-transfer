@@ -3,16 +3,18 @@
 
 use super::file_diffs;
 use super::file_header::{Side, header};
+use super::file_line::ROW;
 use super::file_notes::{alike_note, endings_note, note, text_of};
 use super::file_pair::{Room, Two, side_by_side};
-use super::file_panes::{ROW, single};
+use super::file_panes::single;
+use super::file_place::Place;
 use super::theme::Palette;
 use super::{said, widgets};
 use crate::model::Direction;
 use crate::units::size;
 use crate::viewer::text::{Body, Text};
 use crate::viewer::{FileView, Pane, Shown};
-use egui::{Id, RichText, Ui, Vec2, vec2};
+use egui::{Id, RichText, Ui, Vec2};
 use std::ops::Range;
 
 /// The copies the sheet shows, and what the transfer does to them.
@@ -48,7 +50,7 @@ impl<'a> Copied<'a> {
             direction: way.0,
             peer,
             unticked: way.1,
-            beside: file_diffs::fits(ui, &differs),
+            beside: file_diffs::fits(ui, &differs, runs.len()),
             differs: (!runs.is_empty()).then_some(differs),
             runs,
         }
@@ -105,15 +107,18 @@ impl<'a> Copied<'a> {
     pub fn copies(&self, ui: &mut Ui, tall: f32) {
         // Each opening starts anew, even of a file opened before.
         let id = Id::unique(("file_view_scroll", self.view.opened));
-        let kept: Option<Vec2> = ui.data(|d| d.get_temp(id));
-        let offset = kept.unwrap_or_else(|| self.start(ui));
+        let kept: Option<Place> = ui.data(|d| d.get_temp(id));
+        let from = kept.unwrap_or_default();
         let rel = &self.view.ask.rel;
         let names = [format!("{rel} here"), format!("{rel} on {}", self.peer)];
         let names = [names[0].as_str(), names[1].as_str()];
-        let one = |ui: &mut Ui, pane, name| content(ui, pane, name, offset, tall);
+        let one = |ui: &mut Ui, pane, name| {
+            let offset = content(ui, pane, name, from.offset, tall)?;
+            (offset != from.offset).then_some(Place { offset, ..from })
+        };
         let next = match (&self.shown.here, &self.shown.there) {
             (Some(here), Some(there)) => match text_of(here).zip(text_of(there)) {
-                Some((a, b)) => Some(self.both(ui, [a, b], names, offset, tall)),
+                Some((a, b)) => self.both(ui, [a, b], names, kept, tall),
                 None => ui.columns(2, |cols| {
                     let left = one(&mut cols[0], here, names[0]);
                     one(&mut cols[1], there, names[1]).or(left)
@@ -128,29 +133,24 @@ impl<'a> Copied<'a> {
         };
         // In the frame the sheet opens in, which goes unseen, nobody moved
         // them: only their room was another.
-        if let Some(next) = next.filter(|next| *next != offset && ui.is_visible()) {
+        if let Some(next) = next.filter(|_| ui.is_visible()) {
             ui.data_mut(|d| d.insert_temp(id, next));
             // What was drawn before the lines moved catches up.
             ui.ctx().request_repaint();
         }
     }
 
-    /// Where the copies are until someone moves them.
-    fn start(&self, ui: &Ui) -> Vec2 {
-        let y = last_room(ui).map_or(0.0, |r| file_diffs::opening(&self.runs, r.view(), r.end()));
-        vec2(0.0, y)
-    }
-
     /// Both copies side by side, called `names`, in `tall` points with the
-    /// buttons over them. Returns where they are scrolled to now.
+    /// buttons over them. They are where they were `kept`, or at the first
+    /// difference until someone moves them. Returns where that was.
     fn both(
         &self,
         ui: &mut Ui,
         texts: [&Text; 2],
         names: [&str; 2],
-        offset: Vec2,
+        kept: Option<Place>,
         tall: f32,
-    ) -> Vec2 {
+    ) -> Option<Place> {
         let there = format!("on {}", self.peer);
         let two = Two {
             texts,
@@ -161,9 +161,10 @@ impl<'a> Copied<'a> {
         };
         let bottom = ui.cursor().top() + tall;
         let last = last_room(ui);
-        let end = last.map_or(f32::INFINITY, |r| r.end());
+        let seen = last.unwrap_or_else(|| Room::new(ui, &two, tall));
+        let place = kept.unwrap_or_else(|| Place::opening(ui, &two, &seen));
         let differs = self.differs.as_deref().filter(|_| self.beside);
-        let asked = file_diffs::bar(ui, two.runs, differs, offset, end);
+        let asked = file_diffs::bar(ui, &two, &seen, differs, place);
         let left = (bottom - ui.cursor().top()).max(2.0 * ROW);
         let room = Room::new(ui, &two, left);
         if last != Some(room) {
@@ -174,9 +175,8 @@ impl<'a> Copied<'a> {
             }
         }
         // A button's place wins over where the panes were.
-        let at = asked.unwrap_or(offset);
-        let moved = side_by_side(ui, &two, at, &room);
-        asked.unwrap_or(moved)
+        let moved = side_by_side(ui, &two, asked.unwrap_or(place), &room);
+        Some(asked.unwrap_or(moved)).filter(|next| *next != place)
     }
 }
 

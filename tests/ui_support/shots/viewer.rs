@@ -3,6 +3,7 @@
 
 use super::super::{SIZE, sample_preview};
 use super::{FakeBackend, shot, shot_at};
+use egui_kittest::kittest::Queryable;
 use project_transfer::core::TransferState;
 use project_transfer::model::ThemeChoice;
 use project_transfer::net::FilePart;
@@ -61,6 +62,30 @@ fn long() -> [String; 2] {
     [here, there].map(|t| t.join("\n"))
 }
 
+/// Lines far wider than a copy, two of which change far to the right.
+fn wide() -> [String; 2] {
+    let line = |n: usize| {
+        let more = (0..40).map(|k| format!("\"key{k}\": \"value {n}-{k}\""));
+        format!("{{{}}}", more.collect::<Vec<_>>().join(", "))
+    };
+    let here: Vec<String> = (1..=300).map(line).collect();
+    let mut there = here.clone();
+    there[150] = there[150].replace("value 151-38", "value seeds");
+    there[153] = there[153].replace("\"key38\": \"value 154-38\", ", "");
+    there[240] = line(1_000);
+    [here, there].map(|t| t.join("\n"))
+}
+
+/// Many differences, each a few lines from the next.
+fn many() -> [String; 2] {
+    let here: Vec<String> = (1..=1_500).map(|n| format!("Bed {n}: beans")).collect();
+    let mut there = here.clone();
+    for n in (7..1_420).step_by(14) {
+        there[n] = there[n].replace("beans", "peas");
+    }
+    [here, there].map(|t| t.join("\n"))
+}
+
 fn viewing(theme: ThemeChoice, texts: [String; 2]) -> Arc<FakeBackend> {
     let fake = FakeBackend::seeded();
     let part = |t: &str, ago_ms: i64| {
@@ -108,4 +133,18 @@ pub fn all(dir: &Path) {
     ] {
         shot_at(dir, name, viewing(theme, long()), size, |_| {});
     }
+    // Both copies read the same up to what changes far to the right.
+    for (name, size) in [
+        ("47g-viewer-wide", SIZE),
+        ("47h-viewer-wide-short", [600.0, 400.0]),
+    ] {
+        let f = viewing(ThemeChoice::Dark, wide());
+        shot_at(dir, name, f, size, |_| {});
+    }
+    // Marks a few points apart, and the difference one is at.
+    let f = viewing(ThemeChoice::Light, many());
+    shot(dir, "47i-viewer-many", f, |h| {
+        h.get_by_label("Next difference").click();
+        h.run_ok();
+    });
 }

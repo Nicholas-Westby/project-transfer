@@ -171,6 +171,17 @@ pub(super) fn finding_16(p: &Palette, v: &mut Vec<Pair>) {
         p.band_changed,
         TEXT,
     );
+    let part = "16: text on what differs in a line";
+    pair(v, part, p.ink, p.part_changed, TEXT);
+    // The line under what differs, and the one round the difference that
+    // is counted, which can lie on any of them.
+    for (what, bg) in [
+        ("what differs", p.part_changed),
+        ("a changed line", p.band_changed),
+        ("a gap", p.gap),
+    ] {
+        pair(v, format!("16: a line on {what}"), p.changed, bg, MARK);
+    }
     pair(v, "16: Ignore… on a pointed line", p.route, p.control, TEXT);
     pair(v, "16: a skipped file's mark", p.removed, p.surface, MARK);
     pair(v, "16: the update dot on the bar", p.route, p.bar(), MARK);

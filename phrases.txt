@@ -147,6 +147,7 @@ cargoBin
 cargoHome
 CaseCollision
 CaseInsensitive
+CCursor
 CentralPanel
 CertificateDer
 CertificateError

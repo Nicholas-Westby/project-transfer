@@ -98,7 +98,25 @@ fn a_strip_beside_the_bar_marks_every_difference() {
     for (mark, n) in marks.iter().zip([100, 700, 1_900]) {
         let line = at(&h, n, 2_000);
         assert!(mark.expand(1.0).contains(line), "{n}: {mark:?} {line:?}");
-        assert!(mark.height() >= 3.0, "{n}: {mark:?}");
+        assert!(
+            mark.height() >= 4.0 && mark.width() >= 14.0,
+            "{n}: {mark:?}"
+        );
+    }
+}
+
+/// On a screen with one pixel to a point, a gap less than a pixel would be
+/// a shade.
+#[test]
+fn many_differences_show_apart_from_each_other() {
+    let every: Vec<usize> = (8..1_420).step_by(14).collect();
+    let marks = drawn(&open(1_500, &every)).0;
+    assert_eq!(marks.len(), 101);
+    for pair in marks.windows(2) {
+        let gap = pair[1].top() - pair[0].bottom();
+        assert!(gap >= 1.0 && pair[0].height() >= 1.0, "{pair:?}");
+        assert_eq!(pair[0].bottom().fract(), 0.0, "{pair:?}");
+        assert_eq!(pair[1].top().fract(), 0.0, "{pair:?}");
     }
 }
 
@@ -181,6 +199,25 @@ fn a_drag_along_the_strip_scrolls_both_copies_with_it() {
     h.hover_at(at(&h, 9_000, 10_000));
     h.run_ok();
     assert_eq!(first_line(&h), stays, "let go of");
+}
+
+/// One of a few points, let go of at once, is no click for that.
+#[test]
+fn a_short_drag_stays_where_it_was_let_go_of() {
+    let mut h = open(30_000, &[5, 12_345]);
+    let from = at(&h, 12_345, 30_000);
+    h.drag_at(from);
+    h.step();
+    assert!(differs_in_view(&h, 12_345));
+    let to = from + egui::vec2(0.0, 4.5);
+    h.hover_at(to);
+    h.step();
+    h.step();
+    let there = first_line(&h);
+    assert!(there != 12_343, "it follows the pointer");
+    h.drop_at(to);
+    h.run_ok();
+    assert_eq!(first_line(&h), there);
 }
 
 #[test]

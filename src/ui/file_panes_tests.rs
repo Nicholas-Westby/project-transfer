@@ -1,6 +1,8 @@
 use super::*;
 use crate::viewer::text::{Body, decode};
-use egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, RawInput, Rect, TouchPhase, pos2};
+use egui::{
+    Event, Modifiers, MouseWheelSource, MouseWheelUnit, RawInput, Rect, TouchPhase, pos2, vec2,
+};
 
 pub fn text(lines: usize, word: &str) -> Text {
     let body: String = (0..lines).map(|i| format!("{word} {i}\n")).collect();
@@ -47,22 +49,4 @@ fn one_copy_scrolls_on_its_own() {
         });
     }
     assert!(offset.y > 0.0, "{offset:?}");
-}
-
-#[test]
-fn a_very_long_line_is_cut_where_it_is_drawn() {
-    let long = "x".repeat(LONGEST + 50);
-    let shown = cut(Cow::Borrowed(&long));
-    assert_eq!(shown.chars().count(), LONGEST + 1);
-    assert!(shown.ends_with('…'));
-    assert!(matches!(cut(Cow::Borrowed("short")), Cow::Borrowed(_)));
-}
-
-#[test]
-fn a_long_line_with_tabs_is_cut_the_same_way() {
-    let tabs = "\t".repeat(3_000);
-    let shown = shown_line(&tabs);
-    assert_eq!(shown.chars().count(), LONGEST + 1);
-    assert!(shown.ends_with('…'));
-    assert_eq!(shown_line("a\tb"), "a   b");
 }
