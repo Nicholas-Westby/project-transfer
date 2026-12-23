@@ -179,7 +179,7 @@ impl Values {
         for (n, input) in command_inputs::inputs(line).iter().enumerate() {
             let kind = input_types::type_of(types, &input.var);
             let name = match &self.step {
-                Some(step) => format!("{} of step {step}", input.label),
+                Some(step) => crate::chain::name(&input.label, step),
                 None => input.label.clone(),
             };
             let first = earlier.iter().find(|v| {

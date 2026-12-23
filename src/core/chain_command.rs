@@ -96,14 +96,7 @@ impl Steps<'_> {
                 .iter()
                 .find(|t| t.id == self.run.id)
                 .map(|t| t.label.clone());
-            request.inputs = args.values.clone();
-            request.files = args
-                .files
-                .iter()
-                .flat_map(|(_, files)| files.iter())
-                .filter_map(|f| f.file_name())
-                .map(|n| n.to_string_lossy().into_owned())
-                .collect();
+            request.supply(&args.values, folder.as_ref());
             waited = true;
             let asking = format!("Waiting for approval to run {} {label}", turn.number);
             self.now(asking).await;

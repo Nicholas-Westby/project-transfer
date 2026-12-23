@@ -1,10 +1,12 @@
 //! The approval belongs to one incoming request. A key held down or a
 //! click meant for another sheet must never approve the next one.
-use super::{App, chain_view, dialogs, proposal::text, tick_mark, widgets};
-use crate::core::{Action, Approval, UiState};
+use super::proposal::{parts, text};
+use super::{App, chain_view, dialogs, tick_mark, widgets};
+use crate::core::{Action, Approval, Given, Supplied, UiState};
 use crate::model::Os;
-use crate::proposals::fold::{Reader, fold};
+use crate::proposals::fold::Reader;
 use crate::remote_commands::{self, PULL_FILES, PUSH_FILES};
+use crate::units;
 use egui::{Label, Ui};
 use std::time::Duration;
 
@@ -139,24 +141,51 @@ fn review(ui: &mut Ui, ask: &Approval, reveal: &mut bool) {
     } else if builtin.is_none() {
         text::script(ui, &text::folded(ui, &c.line, Reader::Shell));
     }
-    if !ask.inputs.is_empty() || !ask.files.is_empty() {
+    if !ask.supplied.is_empty() {
         ui.add_space(8.);
-        widgets::muted(
-            ui,
-            format!(
-                "{} inputs and {} files from the other computer",
-                ask.inputs.len(),
-                ask.files.len()
-            ),
-        );
+        widgets::muted(ui, supplies(ask));
         tick_mark::checkbox(ui, reveal, "Show input values and file names");
         if *reveal {
-            for (name, value) in &ask.inputs {
-                text::words(ui, &fold(&format!("{name} = {value}"), Reader::Person));
-            }
-            for file in &ask.files {
-                text::words(ui, &fold(file, Reader::Person));
+            for input in &ask.supplied {
+                given(ui, input);
             }
         }
     }
+}
+
+/// "Laptop supplies 3 inputs, with 2 files."
+fn supplies(ask: &Approval) -> String {
+    let files = ask.supplied.iter().map(|input| match &input.given {
+        Given::Files(all) => all.len(),
+        Given::Value(_) => 0,
+    });
+    let with = match files.sum::<usize>() {
+        0 => String::new(),
+        n => format!(", with {}", widgets::plural(n as u64, "file", "files")),
+    };
+    let inputs = widgets::plural(ask.supplied.len() as u64, "input", "inputs");
+    format!("{} supplies {inputs}{with}.", ask.computer)
+}
+
+/// What the other computer supplies for one input, in a frame that is
+/// headed by it: a value with several lines could otherwise pass for
+/// another input and what that is given.
+fn given(ui: &mut Ui, input: &Supplied) {
+    let nothing = match &input.given {
+        Given::Value(value) => value.is_empty().then_some("left empty"),
+        Given::Files(all) => all.is_empty().then_some("no files"),
+    };
+    if let Some(nothing) = nothing {
+        widgets::small_muted(ui, format!("{}: {nothing}", input.name));
+        return;
+    }
+    parts::theirs(ui, &input.name, |ui| match &input.given {
+        Given::Value(value) => text::words(ui, &text::folded(ui, value, Reader::Person)),
+        Given::Files(all) => {
+            for (name, bytes) in all {
+                let file = format!("{name} · {}", units::size(*bytes));
+                text::words(ui, &text::folded(ui, &file, Reader::Person));
+            }
+        }
+    });
 }

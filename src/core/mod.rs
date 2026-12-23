@@ -6,7 +6,7 @@
 mod actions;
 mod alerts;
 mod approval;
-pub use approval::Approval;
+pub use approval::{Approval, Given, Supplied};
 mod backup;
 mod batch;
 mod batch_run;

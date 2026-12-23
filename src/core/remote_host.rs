@@ -81,14 +81,7 @@ impl Core {
                     if crate::remote_commands::gated(&allowed.command) && approved.is_none() {
                         let mut request =
                             Approval::new(who.id, who.name, &allowed.project, &allowed.command);
-                        request.inputs = run.inputs.clone();
-                        if let Some(f) = &files {
-                            request.files = f
-                                .files()
-                                .iter()
-                                .map(|file| format!("{} ({} bytes)", file.name, file.size))
-                                .collect();
-                        }
+                        request.supply(&run.inputs, files.as_ref());
                         // Do not hold the global start lock while someone reads.
                         drop(_starting);
                         let request = Arc::new(request);

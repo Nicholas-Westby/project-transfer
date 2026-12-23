@@ -465,6 +465,9 @@
 16's
 16-add-backup
 16-approval
+16-approval-inputs
+16-approval-inputs-light
+16-approval-inputs-small
 16-backup
 16-bit
 16-command-editor
@@ -5661,6 +5664,7 @@ relayed
 relays
 release
 release-2
+release-notes
 released
 releases
 reliably

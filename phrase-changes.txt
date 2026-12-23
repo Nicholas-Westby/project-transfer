@@ -1,7 +1,1 @@
-+AsFd
-+AsHandle
-+AsRawFd
-+ChildStderr
-+ChildStdout
-+OwnedFd
-+PeekNamedPipe
++10.0.0.8

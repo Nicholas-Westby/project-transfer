@@ -5,7 +5,8 @@ use super::{Core, StateHandle};
 use crate::chain::{Chain, Shown};
 use crate::model::{Command, InstanceId, Project, ProjectId};
 use crate::net::Refusal;
-use crate::remote_commands;
+use crate::run_files::RunFolder;
+use crate::{command_inputs, input_types, remote_commands};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -26,8 +27,22 @@ pub struct Approval {
     pub chain: Option<Chain<Shown>>,
     pub step_of: Option<String>,
     pub folders: Vec<PathBuf>,
-    pub inputs: Vec<(String, String)>,
-    pub files: Vec<String>,
+    pub supplied: Vec<Supplied>,
+}
+
+/// An input of the run, called as a run sheet calls it, and what the other
+/// computer supplies for it. No `Debug`, which could end up in the log.
+#[derive(Clone, PartialEq)]
+pub struct Supplied {
+    pub name: String,
+    pub given: Given,
+}
+
+#[derive(Clone, PartialEq)]
+pub enum Given {
+    Value(String),
+    /// Each file's name and how many bytes it has.
+    Files(Vec<(String, u64)>),
 }
 
 impl std::fmt::Debug for Approval {
@@ -53,9 +68,43 @@ impl Approval {
             chain,
             step_of: None,
             folders: folders(p, c).cloned().collect(),
-            inputs: vec![],
-            files: vec![],
+            supplied: vec![],
         }
+    }
+
+    /// Notes what the other computer sent for each input of the run:
+    /// `values` and `files` by the keys of its inputs.
+    pub(crate) fn supply(&mut self, values: &[(String, String)], files: Option<&RunFolder>) {
+        let asked: Vec<_> = match &self.chain {
+            Some(chain) => {
+                let all = chain.inputs().into_iter();
+                all.map(|i| (i.key(), i.name(), i.kind)).collect()
+            }
+            None => {
+                let types = &self.command.input_types;
+                let all = command_inputs::inputs(&self.command.line).into_iter();
+                all.map(|i| {
+                    let kind = input_types::type_of(types, &i.var);
+                    (i.var, i.label, kind)
+                })
+                .collect()
+            }
+        };
+        let supplied = asked.into_iter().map(|(key, name, kind)| {
+            let given = match kind.files() {
+                Some(_) => {
+                    let sent = files.into_iter().flat_map(RunFolder::files);
+                    let mine = sent.filter(|f| f.var == key);
+                    Given::Files(mine.map(|f| (f.name.clone(), f.size)).collect())
+                }
+                None => {
+                    let value = values.iter().find(|(var, _)| *var == key);
+                    Given::Value(value.map(|(_, v)| v.clone()).unwrap_or_default())
+                }
+            };
+            Supplied { name, given }
+        });
+        self.supplied = supplied.collect();
     }
 
     pub(crate) fn unchanged(&self, p: &Project, c: &Command) -> bool {

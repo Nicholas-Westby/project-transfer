@@ -147,15 +147,6 @@ pub fn all(dir: &Path) {
         h.run_ok();
         h.get_by_label("Search commands").type_text("git");
     });
-    let approval = FakeBackend::seeded();
-    approval.update(|s| {
-        let p = &s.projects[0];
-        let mut a =
-            project_transfer::core::Approval::new(s.peers[0].peer.id, "Laptop", p, &p.commands[0]);
-        a.inputs.push(("INPUT_VERSION".into(), "1.0".into()));
-        s.approvals.push(a.into());
-    });
-    shot(dir, "16-approval", approval, |_| {});
     let prompt = FakeBackend::seeded();
     prompt.update(|s| {
         s.command_runs.values_mut().next().unwrap().input =

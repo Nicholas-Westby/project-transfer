@@ -1,11 +1,4 @@
-+cart
-+checkout-page-redesign
-+checkout-page-with-every-state-of-the-form-exported-from-the-design-tool-at
-+company
-+customer
-+customers
-+documents
-+issue
-+tracker
-+twice-its-size
-+websites
++16-approval-inputs
++16-approval-inputs-light
++16-approval-inputs-small
++release-notes

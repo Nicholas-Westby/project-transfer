@@ -1,5 +1,6 @@
 //! Renders each screen and dialog to PNG files for a person to look at.
 
+mod approvals;
 mod batch;
 mod between;
 mod chains;
@@ -238,6 +239,7 @@ pub fn all(dir: &Path) {
     file_grants::all(dir);
     compare::all(dir);
     scratchpad::all(dir);
+    approvals::all(dir);
     commands::all(dir);
     compact::all(dir);
     inputs::all(dir);

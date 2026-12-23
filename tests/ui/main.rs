@@ -9,6 +9,7 @@ mod chain_support;
 mod ui_support;
 
 mod announce;
+mod approval;
 mod backup;
 mod batch;
 mod batch_ignore;

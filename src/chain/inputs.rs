@@ -23,6 +23,17 @@ impl StepInput<'_> {
     pub fn key(&self) -> String {
         key(&self.step, &self.input.var)
     }
+
+    /// What this computer's user reads it as.
+    pub fn name(&self) -> String {
+        name(&self.input.label, &self.step)
+    }
+}
+
+/// The input `label` of the step numbered `step`, in words: two steps can
+/// ask for the same.
+pub fn name(label: &str, step: &str) -> String {
+    format!("{label} of step {step}")
 }
 
 /// How the input `var` of the step numbered `step` is called.

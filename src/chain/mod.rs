@@ -19,7 +19,7 @@ mod words;
 pub use check::{
     MAX_DEPTH, MAX_NAME_CHARS, MAX_RUNS, MAX_STEPS, MAX_TIMES, MAX_WAIT_S, eligible, member,
 };
-pub use inputs::{Sent, StepInput, key};
+pub use inputs::{Sent, StepInput, key, name};
 pub use review::{Outline, Shown};
 pub use shared::{
     AllowedText, allow, changed, paused, run_by_others, text_edited, text_hash, with_command,

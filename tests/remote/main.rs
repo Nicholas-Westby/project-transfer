@@ -15,6 +15,7 @@ mod remote_support;
 mod support;
 
 mod approval;
+mod approval_inputs;
 mod chains;
 mod chains_held;
 mod commands;
