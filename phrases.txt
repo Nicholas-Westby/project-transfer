@@ -38,9 +38,11 @@
 198.51.100.7
 2001:4860::8888
 2001:db8:0:0:0:0:0:1
+20Swift
 255.255.255.255
 2Eexample
 2Jxxx
+3Db
 8.8.8.8
 ::1
 ::ffff:10
@@ -117,6 +119,7 @@ BaseDirs
 BatchItem
 BatchRequest
 BatchStep
+BCro
 beginActivityWithOptions
 BeginPush
 BeginResize
@@ -183,6 +186,7 @@ ColorImage
 ColorMode
 ComboBox
 CommandExt
+CommandGroups
 CommandId
 CommandLineTools
 CommandOrder
@@ -911,6 +915,8 @@ TlsConnector
 TlsStream
 ToCharArray
 TokenUser
+ToldGroup
+ToldRow
 TooLong
 TooManyPaths
 TooMuch

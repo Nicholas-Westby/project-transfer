@@ -88,6 +88,9 @@ fn fill(text: &str, info: &Info) -> String {
 #[path = "help_chain_tests.rs"]
 mod chain_tests;
 #[cfg(test)]
+#[path = "help_groups_tests.rs"]
+mod groups_tests;
+#[cfg(test)]
 #[path = "help_propose_tests.rs"]
 mod propose_tests;
 #[cfg(test)]

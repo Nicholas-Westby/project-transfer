@@ -44,8 +44,8 @@ async fn a_request_is_read_with_its_headers_and_body() {
     client.write_all(b"\"b\"} ").await.unwrap();
     let req = read.await.unwrap().unwrap();
     assert_eq!(
-        (req.method.as_str(), req.path.as_str()),
-        ("POST", "/v1/run")
+        (req.method.as_str(), req.path.as_str(), req.query.as_str()),
+        ("POST", "/v1/run", "x=1")
     );
     assert_eq!(req.header("host"), Some("127.0.0.1:47821"));
     assert_eq!(req.header("Authorization"), Some("Bearer abc"));

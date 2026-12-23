@@ -2,7 +2,7 @@
 
 use super::{FolderScan, ProjectSummary, Reachable, RemoteCommand, RemoteProject};
 use crate::model::{Command, InstanceId, Permissions, SharedCommand};
-use crate::proposals::{Answer, Heard};
+use crate::proposals::{Answer, Heard, Layouts};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -45,6 +45,10 @@ pub enum Response {
         scratchpad: bool,
         #[serde(default)]
         run_events: bool,
+        /// Whether the answering computer knows `CommandGroups`, and finds
+        /// any command a proposal moves in a project both have.
+        #[serde(default)]
+        command_groups: bool,
     },
     Compared(crate::transfer::inventory::Inventory),
     TransferStatus(Option<crate::model::Direction>),
@@ -100,6 +104,7 @@ pub enum Response {
     RemoteExit {
         code: Option<i32>,
     },
+    CommandGroups(Layouts),
     /// What became of `Propose`.
     Proposal(Answer),
     Notification(crate::notifications::Delivery),

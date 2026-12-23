@@ -18,6 +18,8 @@ pub struct Request {
     pub method: String,
     /// Without what follows a `?`.
     pub path: String,
+    /// What follows it, as it was sent (`query`).
+    pub query: String,
     /// Names in lower case.
     headers: Vec<(String, String)>,
     pub body: Vec<u8>,
@@ -142,10 +144,12 @@ async fn read_whole<S: AsyncRead + AsyncWrite + Unpin>(stream: &mut S) -> Result
 impl Request {
     /// The request line and headers alone, without the blank line after.
     pub fn parse(head: &str) -> Result<Request, Reply> {
-        let (method, path, headers) = parse_head(head.trim_end_matches(['\r', '\n']))?;
+        let (method, target, headers) = parse_head(head.trim_end_matches(['\r', '\n']))?;
+        let (path, query) = target.split_once('?').unwrap_or((&target, ""));
         Ok(Request {
             method,
-            path,
+            path: path.to_string(),
+            query: query.to_string(),
             headers,
             body: Vec::new(),
         })
@@ -166,13 +170,12 @@ fn parse_head(head: &str) -> Result<Head, Reply> {
     if !version.starts_with("HTTP/1.") || !target.starts_with('/') {
         return Err(not_http());
     }
-    let path = target.split('?').next().unwrap_or_default();
     let mut headers = Vec::new();
     for line in lines {
         let (name, value) = line.split_once(':').ok_or_else(not_http)?;
         headers.push((name.trim().to_ascii_lowercase(), value.trim().to_string()));
     }
-    Ok((method.to_string(), path.to_string(), headers))
+    Ok((method.to_string(), target.to_string(), headers))
 }
 
 /// Where the head ends and the body starts: at the first empty line.

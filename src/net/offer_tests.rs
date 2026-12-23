@@ -312,6 +312,9 @@ async fn a_computer_that_may_pull_anyway_is_answered_as_before() {
 #[path = "offer_push_tests.rs"]
 mod push;
 
+#[path = "offer_groups_tests.rs"]
+mod groups;
+
 #[tokio::test]
 async fn the_file_protocol_cannot_skip_a_gated_pull() {
     let mut d = desk(Permissions::default()).await;

@@ -20,7 +20,18 @@ pub(in crate::proposals) fn words(edits: &[Change]) -> Result<(), String> {
         }
         Ok(())
     };
-    for edit in edits {
+    for (index, edit) in edits.iter().enumerate() {
+        let at = match edit {
+            Change::Move { position, .. } => *position,
+            Change::Reorder { position, .. } => Some(*position),
+            _ => None,
+        };
+        if at == Some(0) {
+            return Err(format!(
+                "Group edit {} failed. Choose a valid position starting at 1.",
+                index + 1
+            ));
+        }
         match edit {
             Change::Sort { .. } => {}
             Change::Move {
@@ -66,6 +77,8 @@ pub(in crate::proposals) fn plan(
     {
         return Err("Put this project's group edits in one groups item.".into());
     }
+    // Else it could try one name after another until a command has it.
+    let any = here.both.contains(&p.id);
     let mut targets = vec![];
     for edit in edits {
         let Change::Move { command, .. } = edit else {
@@ -92,7 +105,7 @@ pub(in crate::proposals) fn plan(
         for c in p
             .commands
             .iter()
-            .filter(|c| remote_commands::allowed(p, c, here.from))
+            .filter(|c| !c.deleted && (any || remote_commands::allowed(p, c, here.from)))
         {
             if plain::names(command, &c.label, c.id) {
                 let change = earlier.iter().position(|i| {
@@ -104,16 +117,37 @@ pub(in crate::proposals) fn plan(
                 }
             }
         }
-        let [target] = matches.as_slice() else {
-            return Err("Move a command or chain offered to this computer by name or id, or put the item adding it before groups.".into());
-        };
-        targets.push(*target);
+        let (me, project) = (here.me, &p.name);
+        return Err(match matches[..] {
+            [target] => {
+                targets.push(target);
+                continue;
+            }
+            [] if any => format!(
+                "{me} has no “{command}” in “{project}”. Take a name or id from GET \
+                 /v1/groups?computer=<its name or id>, or put the item adding it before groups."
+            ),
+            [] => "Move a command or chain offered to this computer by name or id, or put the \
+                   item adding it before groups."
+                .into(),
+            _ => format!(
+                "{me} has more than one “{command}” in “{project}”. Give the id of the one to move."
+            ),
+        });
     }
     let plan = Plan {
         edits: edits.to_vec(),
         targets,
     };
-    plan.preview(p, here.from, earlier, here.orders.get(&p.id))
-        .map_err(super::Unfit::for_program)?;
-    Ok(plan)
+    let fits = plan.preview(p, here.from, earlier, here.orders.get(&p.id));
+    match fits {
+        Ok(_) => Ok(plan),
+        // Nor which groups are here, by which edit fails and why.
+        Err(super::Unfit::Edit(_)) if !any => Err(format!(
+            "These edits don't fit the groups {} has in “{}”, which it tells only a computer that \
+             has the project too. Create a group with another name and move commands to that one.",
+            here.me, p.name
+        )),
+        Err(why) => Err(why.for_program()),
+    }
 }

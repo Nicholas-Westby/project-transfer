@@ -22,6 +22,7 @@ use tracing::{debug, info};
 mod approve_files;
 mod details;
 mod folders;
+mod groups;
 mod peek;
 pub mod proposals;
 mod pull;
@@ -222,6 +223,7 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
                 refused("This computer couldn't take the notification. Try again.")
             })
         }
+        Request::CommandGroups { projects } => groups::told(ctx, &projects).await,
         req @ (Request::Propose { .. }
         | Request::ProposalState { .. }
         | Request::WithdrawProposal { .. }) => proposals::answer(ctx, req).await,

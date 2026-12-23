@@ -121,6 +121,7 @@ fn a_status_names_projects_computers_and_commands_plainly() {
         notifications: true,
         scratchpad: true,
         run_events: true,
+        command_groups: true,
     };
     let Response::Status {
         projects,

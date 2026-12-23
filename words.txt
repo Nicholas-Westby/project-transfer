@@ -529,6 +529,8 @@
 192c49
 19332f
 19b-sort-menu
+1a
+1a2
 1a2332
 1ab0
 1aff
@@ -642,6 +644,7 @@
 25cb
 25x
 26a
+26c
 27e8
 27e9
 28f
@@ -650,6 +653,8 @@
 29ea6fb6a
 29f
 29f9
+2b
+2b1
 2ba
 2de2ff
 2e4666
@@ -692,6 +697,7 @@
 39f-compact-remote-list
 39g-compact-remote-list-narrow
 3bf
+3c
 3c2
 3c3
 3c6f9a42-8d1e-4b7a-a5f0-2e9d7c1b8a64
@@ -831,6 +837,7 @@
 66-main-text-150
 66f8
 672c
+6f1c2a9e
 6f1c2a9e-5b7d-4c3a-9e21-0d4f8a7b6c55
 6f63
 6fther
@@ -1205,6 +1212,7 @@ armed
 arms
 around
 arrange
+arranged
 arrangement
 arranges
 array
@@ -1581,6 +1589,7 @@ byte
 byte-order
 bytes
 bücher
+büro
 c
 c-d
 c-unwind
@@ -1592,6 +1601,7 @@ c1def6
 c2a41d0e-8f35-4b6a-a1d7-3e9b5f2c7a10
 c2d5c8
 c3
+c41d7e08
 c5
 c6e5ff
 ca
@@ -2102,6 +2112,7 @@ credentials
 crimson
 crisp
 crlf
+cro
 crop
 crops
 cross
@@ -2176,6 +2187,7 @@ dash
 dashed
 dashes
 data
+data-urlencode
 database
 databases
 date
@@ -2282,6 +2294,7 @@ deployed
 deploying
 deployment
 deploys
+depoly
 deprecated
 deps
 depth
@@ -2311,6 +2324,7 @@ design
 designer
 desired
 desk
+desk's
 desk-2
 desktop
 desktop's
@@ -3483,6 +3497,7 @@ hiding
 hierarchy
 hieroglyphs
 high
+higher
 highest
 highlight
 highlighted
@@ -3918,6 +3933,7 @@ lay
 layer
 layers
 layout
+layouts
 lays
 lazy
 lb
@@ -4924,6 +4940,7 @@ per-project
 per-step
 per-user
 percent
+percent-encoded
 perforated
 perforations
 perhaps
@@ -5529,6 +5546,7 @@ reopened
 reopening
 reopens
 reorder
+reorganize
 repaint
 repainting
 repaints

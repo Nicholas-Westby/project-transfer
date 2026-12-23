@@ -4,6 +4,15 @@ use super::{ChainChange, Change, Item, Kind, NewChain, NewCommand, What, command
 use crate::model::Project;
 use crate::remote_commands::{PULL_FILES_LABEL, PUSH_FILES_LABEL};
 
+/// What `me`, a computer whose user takes no proposals, answers a program
+/// that is to try what it did `again` once they do.
+pub fn off(me: &str, again: &str) -> String {
+    format!(
+        "{me}'s user doesn't take proposed commands: \"Let paired computers propose commands\" \
+         is off in Project Transfer's Settings there. Ask them to turn it on, then {again}."
+    )
+}
+
 /// "`Tag release`", "the change to `API token`", "`Pull files` for
 /// `Site`".
 pub fn item_name(item: &Item, projects: &[Project]) -> String {

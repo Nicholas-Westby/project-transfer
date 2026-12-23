@@ -76,6 +76,7 @@ pub(in crate::proposals) fn check(
         custom: &custom,
         from: LAPTOP,
         me: "Desktop",
+        both: &[],
     };
     take_in(items, &here)
 }

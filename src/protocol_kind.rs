@@ -34,6 +34,7 @@ impl Request {
             Request::SyncProject { .. } => "SyncProject",
             Request::SetFolderPath { .. } => "SetFolderPath",
             Request::RunRemote { .. } => "RunRemote",
+            Request::CommandGroups { .. } => "CommandGroups",
             Request::Propose { .. } => "Propose",
             Request::RunEvents { .. } => "RunEvents",
             Request::Scratchpad(_) => "Scratchpad",

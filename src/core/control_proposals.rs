@@ -11,7 +11,7 @@ use crate::control::http::{Reply, Request};
 use crate::control::proposal_body::ProposalBody;
 use crate::control::proposal_find::{There, computer, find, problems_reply};
 use crate::control::proposal_said::{answer, later, taken};
-use crate::proposals::{Answer, ProposalId};
+use crate::proposals::{Answer, ProposalId, Proposed, ProposedItem};
 use crate::protocol::{Request as Ask, Response};
 use serde_json::json;
 
@@ -65,10 +65,12 @@ impl Core {
             Ok(reached) => reached,
             Err(e) => return unreached(e),
         };
+        let mut held = self.held_there(&peer, &reached.projects).await;
         let there = There {
             name,
             projects: &reached.projects,
             offered: &reached.offered,
+            both: reached.groups.then_some(held.as_slice()),
         };
         let (wire, kept): (Vec<_>, Vec<_>) = match find(&body.items, &there) {
             Ok(found) => found.into_iter().unzip(),
@@ -77,7 +79,13 @@ impl Core {
                 return problems_reply(lead, &problems, &body.items);
             }
         };
-        let said = reached.conn.request(&Ask::Propose { items: wire }).await;
+        // It hears of no project here but the ones it is to move rows in.
+        held.retain(|h| {
+            let moves = |i: &ProposedItem| matches!(i.what, Proposed::Groups(_));
+            reached.groups && wire.iter().any(|i| i.project == h.project && moves(i))
+        });
+        let ask = Ask::Propose { items: wire, held };
+        let said = reached.conn.request(&ask).await;
         reached.conn.close().await;
         let answered = match said {
             Ok(Response::Proposal(answered)) => answered,

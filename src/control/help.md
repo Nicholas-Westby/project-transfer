@@ -547,6 +547,35 @@ The check compares file contents, folders, links and the project description. Ea
 
 For a remote command supply its `computer`. Names or ids work for both. Moving appends unless you give a one-based position. Move to `Ungrouped` to remove an assignment. Deleting a group moves its commands there too. Alphabetical display preserves manual order. This changes no scripts or permissions.
 
+## List groups on another computer
+
+`GET /v1/groups?computer=<name or id>` lists how a paired computer arranges its commands in the projects both computers have, so that a program here can propose edits, as the next section says. Let curl encode a name with spaces:
+
+    printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/groups" -G --data-urlencode "computer=Desktop Swift Heron"
+
+With example values, the answer is:
+
+    {
+      "computer": "Desktop Swift Heron",
+      "computer_id": "0b2d7c1e-...",
+      "projects": [
+        {
+          "project": "garden-planner",
+          "project_id": "9a4e3f60-...",
+          "groups": [
+            {"name": "Release", "commands": [{"id": "c41d7e08-...", "name": "Deploy"}]}
+          ],
+          "ungrouped": [{"id": "6f1c2a9e-...", "name": "API token"}]
+        }
+      ]
+    }
+
+- It names every command, chain and built-in command that computer keeps in the project, in manual order. Being listed here gives no leave to run one: `GET /v1/commands` lists those this computer may run.
+- It says nothing else of a command: not its script, inputs or description, nor who may run it.
+- Both computers have a project once a push, a pull or a sync has taken it from one to the other. Two projects of the same name that each made for itself are different ones, and neither is listed.
+- Commands that other computers run are left out. They still count in a `position`, so a command can land higher than the list suggests.
+- 400: anything else after the `?`. 403: that computer's user turned proposals off. 404 and 409: no paired computer, or more than one, has that name. 502: it can't be reached, or runs a version of Project Transfer that can't list its groups; the error says what to do.
+
 ## Propose groups on another computer
 
 Use `POST /v1/proposals` to change the host's layout. The host reviews all edits in a groups item together, alongside any commands in the same request. It can accept or reject each item separately. For example, to add a command and place it in a new group, send
@@ -554,8 +583,8 @@ Use `POST /v1/proposals` to change the host's layout. The host reviews all edits
     {"computer":"Desktop","items":[{"project":"garden","name":"Lint","command":"cargo clippy"},{"project":"garden","note":"Keep build checks together.","groups":[{"action":"create","group":"Checks"},{"action":"move","command":"Lint","group":"Checks","position":1}]}]}
 
 - Use 1 to 32 edits in order. Each uses the same fields as the local group actions above (`create`, `rename`, `move`, `reorder`, `sort`, `delete`). Put `project` on the item and `computer` only on the proposal. Give groups distinct names of 1 to 60 visible characters with single spaces.
-- Move a command or chain the host offers this computer by name or id, or use the name an earlier item proposes in that project. Accepting a move that depends on another item requires accepting that item first. The host can use Accept all.
-- The host never lists its layout: `GET /v1/groups` always describes this computer's. A refusal says when a group you name is missing or its name is taken, and nothing of how many groups or commands the host has. A `position` past the end of a list means its end, and the host's user sees where the command or group would go.
+- In a project both computers have, move any command, chain or built-in command there by its name or id, as `GET /v1/groups?computer=<name or id>` lists them, also one this computer can't run. In other projects, move only what the host offers this computer. The name an earlier item proposes in that project works too. A move changes only where the row shows, and never who may run the command. Accepting a move that depends on another item requires accepting that item first. The host can use Accept all.
+- `GET /v1/groups` without a `computer` describes this computer's own layout. In a project both computers have, a refusal says when a command or group you name is missing, when two commands have the name you give, or when a group's name is taken. In other projects it doesn't say which groups are there, only that the edits don't fit them. A `position` past the end of a list means its end, and the host's user sees where the command or group would go.
 - Poll the proposal as usual. A groups item has `kind` set to `groups` and `command_id` set to null.
 
 ## Listen for command completions

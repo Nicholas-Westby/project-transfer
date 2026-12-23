@@ -252,7 +252,10 @@ pub fn runs_in(ui: &mut Ui, p: &Project) {
 pub fn groups(ui: &mut Ui, from: &str, lines: &[String]) {
     super::super::widgets::muted(
         ui,
-        "Only the layout on this computer changes. Scripts, permissions and chain steps stay the same.",
+        format!(
+            "Only the layout on this computer changes. Moving a command doesn't let {from} run \
+             it: scripts, permissions and chain steps stay the same."
+        ),
     );
     theirs(ui, &format!("Group edits from {from}"), |ui| {
         for (i, line) in lines.iter().enumerate() {

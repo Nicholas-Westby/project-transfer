@@ -10,8 +10,8 @@ use super::name_list;
 use crate::model::{InstanceId, TakeProposals};
 use crate::net::{Ask, Asked, UNPAIRED};
 use crate::proposals::{
-    Answer, Heard, Here, ItemProblem, Kind, Later, ProposalId, ProposedItem, Received, State,
-    count, item_name, kinds_said, room, take_in,
+    Answer, Between, Heard, Held, Here, ItemProblem, Kind, Later, ProposalId, ProposedItem,
+    Received, State, both_have, count, item_name, kinds_said, off, room, take_in,
 };
 use crate::protocol::Response;
 use crate::transfer::projects::now_ms;
@@ -29,8 +29,8 @@ impl Core {
                 reply,
             } = asked;
             let answer = match ask {
-                Ask::Propose(items) => {
-                    Response::Proposal(core.take_proposal(peer, peer_name, items).await)
+                Ask::Propose(items, held) => {
+                    Response::Proposal(core.take_proposal(peer, peer_name, items, &held).await)
                 }
                 Ask::State(id) => Response::ProposalState(core.heard_of(peer, id).await),
                 Ask::Withdraw(id) => Response::ProposalState(core.withdrawn(peer, id).await),
@@ -44,6 +44,7 @@ impl Core {
         from: InstanceId,
         from_name: String,
         items: Vec<ProposedItem>,
+        held: &[Held],
     ) -> Answer {
         if let Some(why) = count(items.len()) {
             self.log_turned_away(from, &from_name, "too many items");
@@ -60,20 +61,16 @@ impl Core {
         let peers = self.shared.peers.read().await;
         let settings = self.shared.settings.read().await.clone();
         let me = settings.name.clone();
-        if !peers.iter().any(|p| p.id == from) {
+        let Some(peer) = peers.iter().find(|p| p.id == from) else {
             self.log_turned_away(from, &from_name, "it is no longer paired");
             return Answer::Off {
                 reason: UNPAIRED.into(),
             };
-        }
+        };
         if settings.proposals == TakeProposals::Off {
             self.log_turned_away(from, &from_name, "proposals are off");
             return Answer::Off {
-                reason: format!(
-                    "{me}'s user doesn't take proposed commands: \"Let paired computers \
-                     propose commands\" is off in Project Transfer's Settings there. Ask them \
-                     to turn it on, then propose again."
-                ),
+                reason: off(&me, "propose again"),
             };
         }
         let now = now_ms();
@@ -91,12 +88,17 @@ impl Core {
         }
         let taken = {
             let projects = self.shared.projects.read().await;
+            let between = Between {
+                asker: &peer.fingerprint,
+                asked: &self.shared.identity.fingerprint(),
+            };
             let here = Here {
                 orders: &settings.command_order,
                 projects: &projects,
                 custom: &settings.input_types,
                 from,
                 me: &me,
+                both: &both_have(&projects, held, between),
             };
             take_in(&items, &here)
         };

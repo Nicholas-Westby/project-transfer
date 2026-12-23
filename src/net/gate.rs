@@ -70,6 +70,8 @@ pub fn need(req: &Request) -> Need {
         | R::Notify(_)
         | R::Scratchpad(_)
         | R::RunEvents { .. } => Need::Paired,
+        // The handler tells it only of projects that computer has too.
+        R::CommandGroups { .. } => Need::Paired,
         // Whoever proposes a command, nothing changes until this
         // computer's user accepts it (`proposals`).
         R::Propose { .. } | R::ProposalState { .. } | R::WithdrawProposal { .. } => Need::Paired,

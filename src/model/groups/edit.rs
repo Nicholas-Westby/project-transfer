@@ -60,10 +60,13 @@ pub fn apply(
     find: impl FnOnce(&str, Option<&str>) -> Result<Row, Invalid>,
 ) -> Result<(), Invalid> {
     let index = |name: &str| {
-        order
-            .groups
-            .iter()
-            .position(|g| g.name.trim().to_lowercase() == name.trim().to_lowercase())
+        let mut all = order.groups.iter();
+        let as_it_is = |g: &Group| g.name.trim().to_lowercase() == name.trim().to_lowercase();
+        // The window keeps a name as it was typed. Another computer reads
+        // it made plain, and names the group by that.
+        all.clone()
+            .position(as_it_is)
+            .or_else(|| all.position(|g| plain::same(&plain::group(&g.name), &plain::group(name))))
             .ok_or_else(|| {
                 Invalid::new(
                     404,

@@ -1,12 +1,15 @@
-//! One reviewable arrangement per project. A proposal never receives the
-//! host's list of groups or its private rows, nor how many there are: a
-//! refusal says only that a group it names is missing or a name is taken.
+//! One reviewable arrangement per project. In a project the proposing
+//! computer has too, a move finds any command of this computer's, whether
+//! that computer may run it or not: `layout` says what it may list of them,
+//! which is their names, ids and groups. Elsewhere a move finds only the
+//! ones it may run, and a refusal says nothing of the others. It never
+//! hears of rows that other computers run, nor how many there are.
 //! Resolve names on receipt and bind every move to that command or to an
 //! earlier item, never a later command that happens to have the same name.
 use super::{Item, Received, Runs, State, What, alike, command_name};
 use crate::model::groups::{self, Change, CommandOrder, Past, Row};
 use crate::model::{InstanceId, InstanceSettings, Project};
-use crate::{plain, remote_commands};
+use crate::plain;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -112,12 +115,7 @@ impl Plan {
     ) -> Result<Review, Unfit> {
         words(&self.edits)?;
         let mut order = before.cloned().unwrap_or_default();
-        let mut rows: Vec<_> = p
-            .commands
-            .iter()
-            .filter(|c| !c.deleted)
-            .map(|c| Row::Here(c.id))
-            .collect();
+        let mut rows = super::layout::own_rows(p);
         let mut pending = HashMap::new();
         let mut first = None;
         let mut moves = vec![];
@@ -163,15 +161,10 @@ impl Plan {
                     }
                 }
             };
-            let c = p
-                .commands
-                .iter()
-                .find(|c| {
-                    c.id == id
-                        && !c.deleted
-                        && (matches!(target, Runs::Item(_)) || remote_commands::allowed(p, c, from))
-                })
-                .ok_or("The command is gone or no longer offered. Reject the group changes.")?;
+            let mut kept = p.commands.iter().filter(|c| !c.deleted);
+            let c = kept
+                .find(|c| c.id == id)
+                .ok_or("The command is gone. Reject the group changes.")?;
             moves.push((Row::Here(id), c.label.clone()));
         }
         order.include(&rows);
@@ -283,3 +276,7 @@ fn description(edit: &Change) -> String {
         Change::Move { .. } => unreachable!("move names depend on the host"),
     }
 }
+
+#[cfg(test)]
+#[path = "groups_tests.rs"]
+mod tests;

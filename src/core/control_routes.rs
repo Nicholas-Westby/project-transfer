@@ -12,6 +12,7 @@ use crate::control::access::Access;
 use crate::control::commands::{Offered, Want, inputs_for, pick};
 use crate::control::help::{Info, instructions};
 use crate::control::http::{Reply, Request};
+use crate::control::query::only;
 use crate::control::run::{
     Collected, Ended, OUTPUT_ROOM, Reached, RunBody, never_started, result, seconds,
     unfound_in_time,
@@ -60,7 +61,16 @@ impl Core {
             ("GET", "/v1/scratchpad") => self.notes_reply(),
             ("POST", "/v1/scratchpad") => self.note_reply(&req.body).await,
             (_, "/v1/scratchpad") => Reply::error(405, "Use GET or POST for /v1/scratchpad."),
-            ("GET", "/v1/groups") => self.groups_reply(None).await,
+            ("GET", "/v1/groups") => match only(&req.query, "computer") {
+                Ok(None) => self.groups_reply(None).await,
+                Ok(Some(computer)) => self.groups_there_reply(&computer).await,
+                Err(reply) => reply,
+            },
+            ("POST", "/v1/groups") if !req.query.is_empty() => Reply::error(
+                400,
+                "POST /v1/groups edits this computer's own groups and reads nothing after a ?. \
+                 Propose edits of another computer's groups with POST /v1/proposals.",
+            ),
             ("POST", "/v1/groups") => self.groups_reply(Some(&req.body)).await,
             (_, "/v1/groups") => Reply::error(405, "Use GET or POST for /v1/groups."),
             ("GET", "/v1/commands") => self.list_reply().await,

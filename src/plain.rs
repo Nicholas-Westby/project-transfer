@@ -71,6 +71,12 @@ pub fn command(label: &str, id: Uuid) -> String {
     or_unnamed(label, "command", id)
 }
 
+/// A command group's name as this computer reads it. It has one space
+/// between its words too, as an edit has to give it (`groups::resolve`).
+pub fn group(name: &str) -> String {
+    crate::proposals::tidy_label(&self::name(name))
+}
+
 /// `name` on one line, without control characters or any that show
 /// nothing or steer the text around them, odd spaces as plain ones, and
 /// at most `MAX_NAME_CHARS` long.

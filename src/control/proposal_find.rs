@@ -6,8 +6,9 @@
 use super::commands::names;
 use super::http::Reply;
 use super::proposal_body::{ItemBody, WhatBody};
+use super::proposal_moves::moves;
 use crate::model::Peer;
-use crate::proposals::{ItemProblem, Kind, ProposedItem, SentItem, State};
+use crate::proposals::{Held, ItemProblem, Kind, ProposedItem, SentItem, State};
 use crate::protocol::{ProjectSummary, RemoteCommand};
 use crate::remote_commands::{PULL_FILES_LABEL, PUSH_FILES_LABEL};
 use serde_json::json;
@@ -72,6 +73,9 @@ pub struct There<'a> {
     pub projects: &'a [ProjectSummary],
     /// The commands it runs for this computer.
     pub offered: &'a [RemoteCommand],
+    /// The projects this computer has too, where it moves any command.
+    /// None for an older version, which moves only what it offers.
+    pub both: Option<&'a [Held]>,
 }
 
 /// Each item as it travels and as this computer keeps it, or what is
@@ -83,7 +87,7 @@ pub fn find(
     let mut found = Vec::new();
     let mut problems = Vec::new();
     for (at, item) in items.iter().enumerate() {
-        match one(item, there) {
+        match one(item, there, &items[..at]) {
             Ok(pair) => found.push(pair),
             Err(problem) => problems.push(ItemProblem { item: at, problem }),
         }
@@ -94,7 +98,11 @@ pub fn find(
     }
 }
 
-fn one(item: &ItemBody, there: &There) -> Result<(ProposedItem, SentItem), String> {
+fn one(
+    item: &ItemBody,
+    there: &There,
+    earlier: &[ItemBody],
+) -> Result<(ProposedItem, SentItem), String> {
     let name = there.name;
     let given = item.project.trim();
     let fits = |p: &&ProjectSummary| names(given, &p.name, p.id);
@@ -127,7 +135,10 @@ fn one(item: &ItemBody, there: &There) -> Result<(ProposedItem, SentItem), Strin
         }
     };
     let (kind, label, command) = match &item.what {
-        WhatBody::Groups(_) => (Kind::Groups, "Command groups".into(), None),
+        WhatBody::Groups(edits) => {
+            moves(edits, p, there, earlier)?;
+            (Kind::Groups, "Command groups".into(), None)
+        }
         WhatBody::New { name, .. } => (Kind::New, name.trim().to_string(), None),
         WhatBody::NewChain { name, .. } => (Kind::NewChain, name.trim().to_string(), None),
         WhatBody::Change {

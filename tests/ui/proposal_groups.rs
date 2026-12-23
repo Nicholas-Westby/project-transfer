@@ -1,5 +1,6 @@
+use super::chains::click;
 use super::proposals::{settle, with};
-use crate::ui_support::{proposals, ui_harness};
+use crate::ui_support::{FakeBackend, proposals, ui_harness};
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::Action;
 use project_transfer::proposals::Decision;
@@ -61,4 +62,27 @@ fn edits_that_no_longer_fit_still_show_with_why_they_cannot_be_accepted() {
     // Nothing the proposing program would be told to do instead.
     h.get_by_label_contains("The groups on this computer changed since this was proposed");
     assert!(h.get_by_label("Accept").accesskit_node().is_disabled());
+}
+
+/// The edits can move a command that computer may not run, and a reader
+/// may take the move for leave to run it.
+#[test]
+fn the_sheet_says_that_a_move_lets_nobody_run_the_command() {
+    let mut h = ui_harness(with(proposals::groups));
+    settle(&mut h);
+    h.get_by_label_contains("Moving a command doesn't let Desktop Swift Heron run it");
+}
+
+/// It tells a paired computer the names of commands it may not run.
+#[test]
+fn the_setting_says_what_a_paired_computer_can_list_while_it_is_on() {
+    let mut h = ui_harness(FakeBackend::seeded());
+    h.run_ok();
+    click(&mut h, "Settings");
+    let on = "it can list the names and groups of all commands in projects that both computers \
+              have or that it may push or pull, including commands it can't run";
+    h.get_by_label_contains(on);
+    click(&mut h, "Let paired computers propose commands");
+    assert!(h.query_by_label_contains(on).is_none());
+    h.get_by_label_contains("Paired computers can't list your command groups either.");
 }

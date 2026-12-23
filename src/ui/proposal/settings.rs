@@ -40,11 +40,15 @@ pub(in crate::ui) fn section(ui: &mut Ui, c: &mut Choices) {
             true => {
                 "A program on a paired computer can propose new commands, changes to command \
                  groups, or edits and deletions of commands you offer it. Nothing changes until \
-                 you accept."
+                 you accept. To arrange groups, it can list the names and groups of all commands \
+                 in projects that both computers have or that it may push or pull, including \
+                 commands it can't run. It doesn't see their scripts, descriptions or who may run \
+                 them."
             }
             false => {
                 "Proposals are turned away, those waiting too, and the program that sends one \
-                 is told that this is off."
+                 is told that this is off. Paired computers can't list your command groups \
+                 either."
             }
         },
     );

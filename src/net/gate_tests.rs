@@ -89,7 +89,14 @@ fn all_requests() -> Vec<(Request, Need)> {
             }),
             Need::Paired,
         ),
-        (R::Propose { items: vec![] }, Need::Paired),
+        (R::CommandGroups { projects: vec![] }, Need::Paired),
+        (
+            R::Propose {
+                items: vec![],
+                held: vec![],
+            },
+            Need::Paired,
+        ),
         (R::ProposalState { id: u() }, Need::Paired),
         (R::WithdrawProposal { id: u() }, Need::Paired),
         (R::ProjectInfo { project: u() }, Need::PullOrPush),

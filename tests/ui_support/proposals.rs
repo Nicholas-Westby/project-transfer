@@ -262,6 +262,7 @@ fn group_request(s: &mut UiState, mixed: bool) {
         custom: &[],
         from: DESKTOP,
         me: &s.me.name,
+        both: &[],
     };
     let mut proposed = vec![];
     if mixed {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::proposals::{Layout, Layouts, ToldGroup, ToldRow};
 use crate::protocol::{Request, Response};
 use uuid::Uuid;
 
@@ -32,10 +33,20 @@ fn a_proposal_reads_back_as_it_was_sent() {
             what: Proposed::PullFiles,
         },
     ];
-    let sent = Request::Propose { items };
+    let sent = Request::Propose {
+        items,
+        held: vec![],
+    };
     let json = serde_json::to_string(&sent).unwrap();
     assert_eq!(serde_json::from_str::<Request>(&json).unwrap(), sent);
     assert_eq!(sent.kind(), "Propose");
+    // As every version so far sent and reads it, but for a groups item.
+    assert!(!json.contains("held"), "{json}");
+    let old = r#"{"Propose":{"items":[]}}"#;
+    let Request::Propose { held, .. } = serde_json::from_str(old).unwrap() else {
+        panic!("not a proposal");
+    };
+    assert!(held.is_empty());
 }
 
 #[test]
@@ -64,10 +75,15 @@ fn what_is_left_out_of_a_change_reads_as_unchanged() {
 fn a_status_from_an_older_version_takes_no_proposals() {
     let old = r#"{"Status":{"allows":{"may_push_to_me":false,"may_pull_from_me":true},
         "projects":[],"remote_commands":[]}}"#;
-    let Response::Status { proposals, .. } = serde_json::from_str(old).unwrap() else {
+    let Response::Status {
+        proposals,
+        command_groups,
+        ..
+    } = serde_json::from_str(old).unwrap()
+    else {
         panic!("not a status");
     };
-    assert!(!proposals);
+    assert!(!proposals && !command_groups);
 }
 
 #[test]
@@ -124,4 +140,29 @@ fn answers_read_back_as_they_were_sent() {
         panic!("{bare}")
     };
     assert!(h.about.is_empty());
+}
+
+/// They go back to a program, which names a group or a command by them.
+#[test]
+fn the_groups_another_computer_tells_have_plain_names() {
+    let id = Uuid::from_u128(1);
+    let row = |name: &str| ToldRow {
+        id,
+        name: name.into(),
+    };
+    let told = Layout {
+        project: Uuid::from_u128(2),
+        groups: vec![ToldGroup {
+            name: "\u{202E}Release\u{200B}\n".into(),
+            commands: vec![row("\u{202E}Deploy\u{A0}now\n")],
+        }],
+        ungrouped: vec![row("\u{200B}")],
+    };
+    let answer = Response::CommandGroups(Layouts::Of(vec![told])).made_plain(None);
+    let Response::CommandGroups(Layouts::Of(told)) = answer else {
+        panic!("not groups");
+    };
+    assert_eq!(told[0].groups[0].name, "Release");
+    assert_eq!(told[0].groups[0].commands[0].name, "Deploy now");
+    assert_eq!(told[0].ungrouped[0].name, crate::plain::command("", id));
 }

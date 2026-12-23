@@ -50,7 +50,7 @@ fn the_instructions_are_about_this_copy_of_the_app() {
 fn the_examples_take_the_address_and_the_token_from_the_file() {
     let text = text();
     let calls: Vec<&str> = text.lines().filter(|l| l.contains("curl -s")).collect();
-    assert_eq!(calls.len(), 12, "{calls:#?}");
+    assert_eq!(calls.len(), 13, "{calls:#?}");
     for call in calls {
         let call = call.trim_start();
         let piped = "printf 'Authorization: Bearer %s' \"$TOKEN\" | curl -s -H @- \"$URL/v1/";
@@ -191,8 +191,8 @@ pub(super) fn offer(label: &str, line: &str, builtin: Option<&str>) -> Offered {
 #[test]
 fn the_examples_are_json_a_program_could_send_and_get() {
     let blocks = examples();
-    assert_eq!(blocks.len(), 21, "{blocks:#?}");
-    let proposal = serde_json::to_vec(&blocks[20]).unwrap();
+    assert_eq!(blocks.len(), 22, "{blocks:#?}");
+    let proposal = serde_json::to_vec(&blocks[21]).unwrap();
     let parsed = crate::control::proposal_body::ProposalBody::read(&proposal).unwrap();
     assert_eq!(parsed.items.len(), 2);
     let actions: Vec<_> = blocks[13..20]

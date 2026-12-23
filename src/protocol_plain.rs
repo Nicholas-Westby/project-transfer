@@ -9,6 +9,7 @@ use super::{Request, Response};
 use crate::chain::{Item, Shown, number};
 use crate::model::{Command, Project, ProjectId, SharedCommand};
 use crate::plain;
+use crate::proposals::Layouts;
 
 impl Request {
     /// As this computer takes it in: the names in it made plain.
@@ -74,6 +75,18 @@ impl Response {
                 p.name = plain::project(&p.name, id);
                 for f in &mut p.folders {
                     f.name = plain::folder(&f.name, f.id);
+                }
+            }
+            Response::CommandGroups(Layouts::Of(all)) => {
+                for l in all {
+                    let mut rows: Vec<_> = l.ungrouped.iter_mut().collect();
+                    for g in &mut l.groups {
+                        g.name = plain::group(&g.name);
+                        rows.extend(&mut g.commands);
+                    }
+                    for r in rows {
+                        r.name = plain::command(&r.name, r.id);
+                    }
                 }
             }
             Response::Commands(commands) => commands.iter_mut().for_each(command_made_plain),

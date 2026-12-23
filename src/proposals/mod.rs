@@ -19,6 +19,8 @@ mod decide;
 pub mod ended;
 pub mod fold;
 pub mod groups;
+mod held;
+mod layout;
 mod limits;
 mod parts;
 mod quiet;
@@ -37,17 +39,19 @@ pub use chars::{MAX_MARKS, alike, hides};
 pub(crate) use chars::{blank, is_mark, shows, shows_nothing, stacked, unseen};
 pub use check::{Here, count, take_in, words as item_words};
 pub use decide::{Decide, Decision, Shown, command, offered, shown};
+pub use held::{Between, Held, both_have};
+pub use layout::{Layout, Layouts, ToldGroup, ToldRow, layouts};
 pub use limits::{Later, room};
 pub use quiet::Quiet;
 pub use revision::Revision;
 pub use sent::{Kind, Sent, SentItem};
 pub use shown_chain::{Lets, ShownChain, placed};
 pub use text::{
-    MAX_LABEL_CHARS, MAX_NOTE_CHARS, MAX_REPLY_CHARS, MAX_TEXT_BYTES, tidy, tidy_reply,
+    MAX_LABEL_CHARS, MAX_NOTE_CHARS, MAX_REPLY_CHARS, MAX_TEXT_BYTES, tidy, tidy_label, tidy_reply,
 };
 pub use types::{current, required_name, resolve, type_names};
 pub use wire::{Answer, Heard, ItemProblem, Proposed, ProposedItem};
-pub use words::{command_name, item_name, kinds_said};
+pub use words::{command_name, item_name, kinds_said, off};
 
 use crate::command_text::CommandText;
 use crate::input_types::TypedInput;

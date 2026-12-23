@@ -8,7 +8,7 @@ use super::text::{self, tidy_line};
 use super::wire::{ItemProblem, Proposed, ProposedItem};
 use super::{Item, MAX_ITEMS, State, What, chains};
 use crate::input_types::CustomType;
-use crate::model::{Command, CommandId, InstanceId, Project};
+use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
 
 /// What a proposal is checked against on the computer it goes to.
 pub struct Here<'a> {
@@ -21,6 +21,9 @@ pub struct Here<'a> {
     pub from: InstanceId,
     /// This computer's name, for what the program reads.
     pub me: &'a str,
+    /// The projects here that the computer has too, as it showed
+    /// (`proposals::both_have`).
+    pub both: &'a [ProjectId],
 }
 
 /// Why a proposal of `count` items isn't one, if it isn't.

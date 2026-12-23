@@ -60,7 +60,13 @@ fn offered(n: u128, label: &str, project: u128, builtin: Option<&str>) -> Remote
     }
 }
 
-fn there_find(items: Value) -> Result<Vec<(ProposedItem, SentItem)>, Vec<ItemProblem>> {
+type Found = Result<Vec<(ProposedItem, SentItem)>, Vec<ItemProblem>>;
+
+fn there_find(items: Value) -> Found {
+    find_with(items, Some(vec![]))
+}
+
+fn find_with(items: Value, both: Option<Vec<Held>>) -> Found {
     let body = ProposalBody::read(&serde_json::to_vec(&json!({ "items": items })).unwrap());
     let body = body.unwrap_or_else(|r| panic!("{}", String::from_utf8_lossy(&r.body)));
     let projects = [
@@ -88,8 +94,64 @@ fn there_find(items: Value) -> Result<Vec<(ProposedItem, SentItem)>, Vec<ItemPro
         name: "Desktop",
         projects: &projects,
         offered: &offered,
+        both: both.as_deref(),
     };
     find(&body.items, &there)
+}
+
+/// The other computer would turn it away in words that don't say what to
+/// do about it here.
+#[test]
+fn a_move_it_would_turn_away_says_what_to_do_first() {
+    let moved = |command: &str, both: Option<Vec<Held>>| {
+        let items = json!([
+            {"project": "garden-planner", "name": "Tag release", "command": "git tag v1"},
+            {"project": "garden-planner", "change": "API token", "name": "Short token",
+             "note": "It is short."},
+            {"project": "Site", "name": "Publish", "command": "./publish.sh"},
+            {"project": "garden-planner", "note": "Tidy up.", "groups": [
+                {"action": "move", "command": "Tag release", "group": "Release"},
+                {"action": "move", "command": command, "group": "Release"},
+                {"action": "move", "command": "API token", "group": "Release"}
+            ]}
+        ]);
+        let found = find_with(items, both);
+        found.map(|_| ()).map_err(|problems| {
+            assert_eq!((problems.len(), problems[0].item), (1, 3));
+            problems[0].problem.clone()
+        })
+    };
+    let has = |project: u128| {
+        Some(vec![Held {
+            project: Uuid::from_u128(project),
+            folders: vec![],
+        }])
+    };
+    let offered = Uuid::from_u128(20).to_string();
+    let known = [
+        "api token",
+        "Tag release",
+        "Short token",
+        "Pull files",
+        &offered,
+    ];
+    for both in [None, has(11), has(10)] {
+        for command in known {
+            assert_eq!(moved(command, both.clone()), Ok(()), "{command}");
+        }
+    }
+    // Any other one is for that computer to find, where it looks for it.
+    assert_eq!(moved("Lint", has(10)), Ok(()));
+    let old = moved("Lint", None).unwrap_err();
+    assert!(old.contains("Update Project Transfer on Desktop"), "{old}");
+    // One added to another project, too.
+    for command in ["Lint", "Publish"] {
+        let not_here = moved(command, has(11)).unwrap_err();
+        assert!(
+            not_here.contains("doesn't have `garden-planner`") && not_here.contains(command),
+            "{not_here}"
+        );
+    }
 }
 
 #[test]

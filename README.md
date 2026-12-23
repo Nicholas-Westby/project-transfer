@@ -228,9 +228,12 @@ must not overlap the recovery folder.
   has and when it last changed.
 - The **Control API** lets local programs run offered commands, compare and
   transfer projects, or propose adding, editing or deleting commands and
-  chains. Use `/v1/groups` to organize local rows. To organize the host's
-  commands, include a `groups` item in `/v1/proposals` alongside the commands.
-  The host reviews the moves before saving. Use `/v1/events` to wait
+  chains. Use `/v1/groups` to organize local rows. With `?computer=` and a
+  name it lists how a paired computer groups the commands of projects both
+  have, by name only and while that computer takes proposals. To reorganize
+  them, include a `groups` item in `/v1/proposals`. It can move any of them,
+  also one this computer can't run, which moving it doesn't change. The host
+  reviews the moves before saving. Use `/v1/events` to wait
   for a command or chain to finish on a paired computer.
   Proposals require approval on the host. Choose **Revise** before accepting
   to change the script, settings, or who can run it directly. For **Push

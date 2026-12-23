@@ -23,6 +23,9 @@ pub(super) struct Reached {
     pub conn: Connection,
     pub projects: Vec<ProjectSummary>,
     pub offered: Vec<RemoteCommand>,
+    /// Whether it tells its command groups and lets any command in them be
+    /// moved, which an older version doesn't.
+    pub groups: bool,
 }
 
 /// What the other computer said of a proposal this one made.
@@ -52,11 +55,13 @@ impl Core {
                 projects,
                 remote_commands,
                 proposals: true,
+                command_groups,
                 ..
             } => Ok(Reached {
                 conn,
                 projects,
                 offered: remote_commands.unwrap_or_default(),
+                groups: command_groups,
             }),
             Response::Status { .. } => bail!(
                 "{name} runs a version of Project Transfer that doesn't take proposed commands. \

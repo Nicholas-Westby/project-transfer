@@ -248,7 +248,7 @@ fn accepting_a_chain_deletion_stops_a_local_run_between_steps() {
     let take = f
         .core
         .core
-        .take_proposal(from, name(&h.sandbox), vec![item]);
+        .take_proposal(from, name(&h.sandbox), vec![item], &[]);
     let Answer::Taken { id } = runtime.block_on(take) else {
         panic!("the chain was offered")
     };

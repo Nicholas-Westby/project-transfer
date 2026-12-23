@@ -4,7 +4,7 @@ use crate::ignore_rules::IgnoreSpec;
 use crate::model::{
     Command, FolderId, InstanceId, Os, Permissions, Project, ProjectId, SharedCommand,
 };
-use crate::proposals::{ProposalId, ProposedItem};
+use crate::proposals::{Held, ProposalId, ProposedItem};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -260,6 +260,12 @@ pub enum Request {
         after: Option<uuid::Uuid>,
         wait: u32,
     },
+    /// How the receiver arranges the commands of `projects`, those the
+    /// asker has too. Answered with `CommandGroups`. Only for a receiver
+    /// whose `Status` says it tells them: an older version can't read this.
+    CommandGroups {
+        projects: Vec<Held>,
+    },
     /// Proposes new remote commands, or changes to ones the receiver runs
     /// for the asker, to the receiver's user, who accepts or rejects each
     /// (`proposals`). Answered with `Proposal`. Only for a receiver whose
@@ -267,6 +273,11 @@ pub enum Request {
     /// version can't read them.
     Propose {
         items: Vec<ProposedItem>,
+        /// Those of the projects it moves rows in that the asker has too:
+        /// a move finds any command there. An older version doesn't read
+        /// this and finds only the ones it runs for the asker.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        held: Vec<Held>,
     },
     /// Where a proposal the asker made stands. Answered with
     /// `ProposalState`.

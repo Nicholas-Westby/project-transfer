@@ -4,6 +4,7 @@
 //! And the chime, which Mute silences here, whatever the window asks.
 
 use super::*;
+use crate::model::{Peer, Permissions};
 use crate::net::UNPAIRED;
 use crate::proposals::{Answer, Proposed, ProposedItem};
 
@@ -20,11 +21,23 @@ fn lint() -> ProposedItem {
     }
 }
 
+fn laptop() -> Peer {
+    Peer {
+        id: InstanceId::new_v4(),
+        name: "Laptop".into(),
+        fingerprint: "ab".repeat(48),
+        allows: Permissions::default(),
+        granted: Permissions::default(),
+        last_address: None,
+        via: None,
+    }
+}
+
 fn take(f: &Fixture, from: InstanceId, name: &str) -> Answer {
     let core = f.core.core.clone();
     let name = name.to_string();
     let runtime = f.core.runtime.as_ref().unwrap();
-    runtime.block_on(async move { core.take_proposal(from, name, vec![lint()]).await })
+    runtime.block_on(async move { core.take_proposal(from, name, vec![lint()], &[]).await })
 }
 
 /// The gate let it in while the computer was paired; unpaired since, it
@@ -86,7 +99,10 @@ fn a_revision_can_keep_a_new_command_here_without_a_remote_grant() {
     let from = id(&peer);
     let mut item = lint();
     item.project = f.create("Garden", "garden").id;
-    let take = f.core.core.take_proposal(from, name(&peer), vec![item]);
+    let take = f
+        .core
+        .core
+        .take_proposal(from, name(&peer), vec![item], &[]);
     let Answer::Taken { id } = f.core.runtime.as_ref().unwrap().block_on(take) else {
         panic!("proposal declined")
     };
@@ -150,7 +166,10 @@ fn revising_a_linked_change_can_revoke_the_proposer_while_preserving_other_grant
             inputs: vec![],
         },
     };
-    let take = f.core.core.take_proposal(from, name(&peer), vec![item]);
+    let take = f
+        .core
+        .core
+        .take_proposal(from, name(&peer), vec![item], &[]);
     let Answer::Taken { id } = f.core.runtime.as_ref().unwrap().block_on(take) else {
         panic!("proposal declined")
     };
@@ -176,4 +195,29 @@ fn revising_a_linked_change_can_revoke_the_proposer_while_preserving_other_grant
     let shared = &f.core.state().shared_commands[0];
     assert_eq!(shared.line, c.line);
     assert!(shared.local.is_some());
+}
+
+/// Every paired computer hears the ids of the projects here, so one can
+/// list a project as its own without having it. What it is sent then must
+/// not pass here for a sign that it has it.
+#[test]
+fn a_computer_that_only_lists_a_project_is_sent_nothing_that_shows_it_has_it() {
+    use crate::proposals::{Between, both_have};
+    use crate::protocol::ProjectSummary;
+    let f = Fixture::new();
+    let laptop = laptop();
+    let p = f.create("Garden", "garden");
+    let listed = [ProjectSummary {
+        id: p.id,
+        name: p.name.clone(),
+    }];
+    let core = f.core.core.clone();
+    let runtime = f.core.runtime.as_ref().unwrap();
+    let me = core.shared.identity.fingerprint();
+    let (asked, there) = (laptop.clone(), listed);
+    let sent = runtime.block_on(async move { core.held_there(&asked, &there).await });
+    let shows = |asker, asked| both_have(std::slice::from_ref(&p), &sent, Between { asker, asked });
+    assert!(shows(&laptop.fingerprint, &me).is_empty(), "{sent:?}");
+    // Laptop, if it has the project, knows by it that this computer does.
+    assert_eq!(shows(&me, &laptop.fingerprint), [p.id]);
 }

@@ -25,6 +25,7 @@ mod compare_command;
 mod events;
 mod file_revision;
 mod groups;
+mod groups_there;
 mod names;
 mod notifications;
 mod output;
