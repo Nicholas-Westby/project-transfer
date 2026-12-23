@@ -1,9 +1,11 @@
 //! How a command's run stands and how long it has taken, in words. The
-//! output panel ends with them, and the history tells the same time.
+//! output panel ends with them, and the history tells the same time. A
+//! name in the compact view has a few of them after it.
 
+use super::theme::Palette;
 use crate::core::{CommandRun, RunClock, RunStatus};
 use crate::units::{run_clock, run_time, size};
-use egui::{Response, Ui};
+use egui::{Color32, Response, Ui};
 use std::time::Duration;
 
 /// "Running · 25s…", "Copying files (4.2 MB)…", "Waiting to start on
@@ -24,9 +26,45 @@ pub(super) fn status(run: &CommandRun, on: Option<&str>) -> String {
         (RunStatus::Exited(None), None) => "Stopped".into(),
         (RunStatus::Exited(None), Some(took)) => format!("Stopped after {took}"),
     };
+    with_asker(run, ended)
+}
+
+/// `ended`, how `run` did, with who asked for it if someone did.
+fn with_asker(run: &CommandRun, ended: String) -> String {
     match &run.asked_by {
         Some(name) => format!("{ended} · asked by {name}"),
         None => ended,
+    }
+}
+
+/// The same in few words, `there` for a run on another computer. What a
+/// run is at changes all the time, and the names in a list would move with
+/// it. Why one failed can be long.
+pub(super) fn brief(run: &CommandRun, there: bool) -> String {
+    let copies = run.sending.is_some_and(|(done, total)| done < total);
+    let ended = match (&run.status, &run.asked_by) {
+        (RunStatus::Running, _) if copies && there => return "Sending files…".into(),
+        (RunStatus::Running, _) if copies => return "Copying files…".into(),
+        (RunStatus::Running, _) if run.waiting && run.gated => {
+            return "Waiting for approval…".into();
+        }
+        (RunStatus::Running, _) if run.waiting => return "Waiting to start…".into(),
+        (RunStatus::Running, Some(name)) => return format!("Running for {name}…"),
+        (RunStatus::Running, None) => return "Running…".into(),
+        (RunStatus::Exited(Some(0)), _) => "Finished".into(),
+        (RunStatus::Exited(Some(n)), _) => format!("Failed with exit code {n}"),
+        (RunStatus::Exited(None), _) => "Stopped".into(),
+        (RunStatus::Failed(_), _) => "Failed".into(),
+    };
+    with_asker(run, ended)
+}
+
+/// The colour of those words, which say it all without it.
+pub(super) fn color(run: &CommandRun, pal: Palette) -> Color32 {
+    match &run.status {
+        RunStatus::Exited(Some(0)) => pal.added,
+        RunStatus::Exited(Some(_)) | RunStatus::Failed(_) => pal.removed,
+        RunStatus::Running | RunStatus::Exited(None) => pal.muted(),
     }
 }
 

@@ -30,6 +30,8 @@ mod command_search;
 mod commands;
 mod compact;
 mod compact_keys;
+mod compact_reveal;
+mod compact_runs;
 mod compare;
 mod corners;
 mod description;

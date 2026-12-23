@@ -109,6 +109,7 @@ mod scroll;
 mod scroll_pages;
 mod scroll_pair;
 mod scroll_reveal;
+mod second_click;
 pub mod selection;
 mod session_bar;
 mod settings;

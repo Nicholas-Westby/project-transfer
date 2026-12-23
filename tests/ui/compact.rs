@@ -1,17 +1,18 @@
 //! The compact view of a list of commands: headings and names alone, and
 //! names that open their command's row. What the pointer and the keyboard
-//! do to them is in `compact_keys`.
+//! do to them is in `compact_keys`, what a name says of a run in
+//! `compact_runs`.
 
 use super::chains::{click, enter};
 use crate::ui_support::a11y::{name, nodes};
 use crate::ui_support::compact::{LISTED, PULL, compact, every_kind};
-use crate::ui_support::remote::{self, DESKTOP, HOOKS, TOKEN};
+use crate::ui_support::remote::{self, DESKTOP, TOKEN};
 use crate::ui_support::{FakeBackend, ui_harness};
 use egui::Rect;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use project_transfer::core::{Action, CommandRun, RunStatus, UiState};
+use project_transfer::core::{Action, RunStatus, UiState};
 use project_transfer::model::CommandView;
 use project_transfer::ui::App;
 use std::sync::Arc;
@@ -141,56 +142,6 @@ fn an_opened_row_works_as_it_does_in_the_full_view() {
 }
 
 #[test]
-fn a_folded_command_says_that_it_runs_until_it_ends() {
-    let (fake, mut h) = window(compact);
-    let mut says = |set: &dyn Fn(&mut UiState), words: &str| {
-        fake.update(set);
-        h.run_ok();
-        h.get_by_label(words);
-    };
-    let hooks =
-        |f: fn(&mut CommandRun)| move |s: &mut UiState| f(s.command_runs.get_mut(&HOOKS).unwrap());
-    says(
-        &hooks(|r| r.asked_by = Some("Laptop Quiet Finch".into())),
-        "Install git hooks. Running for Laptop Quiet Finch…",
-    );
-    // What it copies and which step it is at change all the time: the
-    // names under it would move with them.
-    says(
-        &hooks(|r| (r.asked_by, r.at) = (None, Some("Running 2.1 Build · try 3".into()))),
-        "Install git hooks. Running…",
-    );
-    says(
-        &hooks(|r| r.sending = Some((1, 4_200_000))),
-        "Install git hooks. Copying files…",
-    );
-    says(
-        &hooks(|r| r.status = RunStatus::Exited(Some(1))),
-        "Install git hooks",
-    );
-    let token = |f: fn(&mut CommandRun)| {
-        move |s: &mut UiState| {
-            remote::token_run(s, &["tok_live"], RunStatus::Running);
-            f(s.remote_runs.get_mut(&(DESKTOP, TOKEN)).unwrap());
-        }
-    };
-    const TOKENS: &str = "API token · Desktop Swift Heron";
-    says(&token(|_| ()), &format!("{TOKENS}. Running…"));
-    says(
-        &token(|r| r.waiting = true),
-        &format!("{TOKENS}. Waiting to start…"),
-    );
-    says(
-        &token(|r| (r.waiting, r.gated) = (true, true)),
-        &format!("{TOKENS}. Waiting for approval…"),
-    );
-    says(
-        &token(|r| (r.waiting, r.sending) = (true, Some((1, 2)))),
-        &format!("{TOKENS}. Sending files…"),
-    );
-}
-
-#[test]
 fn search_and_sorting_work_the_same_in_the_compact_view() {
     let (fake, mut h) = window(compact);
     // Its description has the word, which doesn't show here.
@@ -264,6 +215,10 @@ fn a_computers_list_of_commands_has_the_same_box_and_view() {
         assert!(h.query_by_label(gone).is_none(), "{gone}");
     }
     h.get_by_label("API token in garden-planner. Running…");
+    // Choosing a name runs nothing, so it doesn't say so.
+    let about = "Desktop Swift Heron keeps these commands and runs them there. They can only \
+                 be changed on Desktop Swift Heron.";
+    h.get_by_label(about);
     // The same command's name in the project's own list stays folded.
     click(&mut h, "Tail logs in ops");
     h.get_by_label("Run Tail logs in ops");

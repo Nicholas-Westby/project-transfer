@@ -2,10 +2,10 @@
 //! compact view of the commands: this computer's own, one of them running,
 //! a chain, built-in ones, and one that Desktop Swift Heron runs.
 
-use super::remote::{DESKTOP, HOOKS, PULLS, TOKEN};
+use super::remote::{DEPS, DESKTOP, HOOKS, PULLS, TOKEN};
 use super::{chains, remote};
 use project_transfer::backup::Operation;
-use project_transfer::core::UiState;
+use project_transfer::core::{CommandRun, RunStatus, UiState};
 use project_transfer::model::CommandView;
 use project_transfer::model::groups::{Group, Row};
 use project_transfer::remote_commands::configuration;
@@ -55,6 +55,31 @@ pub fn every_kind(s: &mut UiState) {
 pub fn compact(s: &mut UiState) {
     every_kind(s);
     s.me.command_view = CommandView::Compact;
+}
+
+/// Runs for `compact` that ended in each way: a failure here, one that went
+/// well for another computer, a stop, and a failure on that computer.
+pub fn ended(s: &mut UiState) {
+    let run = |status, asked_by: Option<&str>| {
+        let mut run = CommandRun::started(None);
+        run.status = status;
+        run.asked_by = asked_by.map(Into::into);
+        run
+    };
+    let plain = s.projects[0]
+        .commands
+        .iter()
+        .find(|c| c.label == "Prepare workspace");
+    let stopped = plain.expect("the chain").id;
+    s.command_runs.extend([
+        (HOOKS, run(RunStatus::Exited(Some(3)), None)),
+        (
+            DEPS,
+            run(RunStatus::Exited(Some(0)), Some("Laptop Quiet Finch")),
+        ),
+        (stopped, run(RunStatus::Exited(None), None)),
+    ]);
+    remote::token_run(s, &["tok_live"], RunStatus::Exited(Some(1)));
 }
 
 /// `every_kind`, with rows that hold much for a narrow list: a long name,

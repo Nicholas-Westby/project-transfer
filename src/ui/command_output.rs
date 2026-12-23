@@ -3,7 +3,7 @@
 //! on another computer.
 
 use super::output_reveal::Panel;
-use super::run_status::{status, tick};
+use super::run_status::{color, status, tick};
 use super::theme::{self, Palette};
 use super::widgets::{self, mono};
 use super::{links, rows, said};
@@ -60,11 +60,7 @@ pub(super) fn output_panel(
                     .or_default()
                     .field(ui, input, label);
             }
-            let color = match &run.status {
-                RunStatus::Exited(Some(0)) => pal.added,
-                RunStatus::Exited(Some(_)) | RunStatus::Failed(_) => pal.removed,
-                RunStatus::Running | RunStatus::Exited(None) => pal.muted(),
-            };
+            let color = color(run, pal);
             let text = status(run, on);
             // A long failure wraps beside the button rather than past it.
             let (_, hide) = ends.wrap().spacing(links::gap(ui)).show(

@@ -27,7 +27,7 @@ fn window(set: impl FnOnce(&mut UiState)) -> Window {
 }
 
 /// When it wants to be drawn again if nobody touches it.
-fn next(h: &mut Window) -> Duration {
+pub(super) fn next(h: &mut Window) -> Duration {
     h.step();
     let out = h.output().viewport_output.get(&ViewportId::ROOT);
     out.expect("the window's own output").repaint_delay

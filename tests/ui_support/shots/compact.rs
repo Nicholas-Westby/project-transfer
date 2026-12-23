@@ -3,7 +3,7 @@
 //! both lists in the whole view, where they have little room.
 
 use super::{FakeBackend, shot, shot_at};
-use crate::ui_support::compact::{PULL, compact, crowded};
+use crate::ui_support::compact::{PULL, compact, crowded, ended};
 use crate::ui_support::remote;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -63,6 +63,15 @@ pub fn all(dir: &Path) {
     let large = with(|s| s.me.text_size = TextSize(150));
     shot_at(dir, "39e-compact-text-150", large, TALL, |h| {
         choose(h, &open[1..]);
+        h.get_by_label("Backup").scroll_to_me();
+    });
+    shot_at(dir, "39k-compact-ended", with(ended), TALL, |_| {});
+    let light = with(|s| {
+        ended(s);
+        s.me.theme = ThemeChoice::Light;
+        s.me.text_size = TextSize(150);
+    });
+    shot_at(dir, "39l-compact-ended-light-150", light, TALL, |h| {
         h.get_by_label("Backup").scroll_to_me();
     });
     let sheet = |s: &mut UiState| {

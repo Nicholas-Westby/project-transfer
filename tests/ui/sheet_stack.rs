@@ -11,7 +11,7 @@ use project_transfer::ui::App;
 
 type H = Harness<'static, App>;
 
-fn wheel(h: &mut H, at: Pos2, dy: f32) {
+pub(super) fn wheel(h: &mut H, at: Pos2, dy: f32) {
     h.hover_at(at);
     h.event(Event::MouseWheel {
         unit: MouseWheelUnit::Point,

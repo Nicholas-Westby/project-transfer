@@ -8,10 +8,13 @@ use super::organize::Item;
 use super::output_reveal::Panel;
 use super::theme::Palette;
 use super::tips::Tips as _;
-use super::{App, between, said, tick_mark, widgets};
-use crate::core::{Action, CommandRun, RunStatus, UiState};
+use super::{App, between, run_status, said, tick_mark, widgets};
+use crate::core::{Action, RunStatus, UiState};
 use crate::model::CommandView;
-use egui::{Atom, Button, Id, IdSalt, TextFormat, TextStyle, Ui, UiBuilder, Vec2, vec2};
+use egui::{Atom, Button, Id, IdSalt, Rect, TextFormat, TextStyle, Ui, UiBuilder, Vec2, vec2};
+
+mod chosen;
+pub(super) use chosen::Chosen;
 
 /// The least height of a name, which a shaky hand still meets.
 const TALL: f32 = 24.0;
@@ -46,24 +49,6 @@ pub(super) fn toggle(ui: &mut Ui, view: CommandView) -> Option<CommandView> {
     })
 }
 
-/// What a folded command says of its run while there is one, `there` for
-/// one on another computer. Always the same few words: what it is at
-/// changes all the time, and the names under it would move with it.
-fn under_way(run: &CommandRun, there: bool) -> Option<String> {
-    if run.status != RunStatus::Running {
-        return None;
-    }
-    let copies = run.sending.is_some_and(|(done, total)| done < total);
-    Some(match &run.asked_by {
-        _ if copies && there => "Sending files…".into(),
-        _ if copies => "Copying files…".into(),
-        _ if run.waiting && run.gated => "Waiting for approval…".into(),
-        _ if run.waiting => "Waiting to start…".into(),
-        Some(name) => format!("Running for {name}…"),
-        None => "Running…".into(),
-    })
-}
-
 impl App {
     /// Shows the lists as `view`, if one was asked for, with every command
     /// folded.
@@ -92,21 +77,27 @@ impl App {
         // Rows open and grow above it: its id stays the same through that,
         // or the keyboard would drop off it.
         let id = ui.scope_id().with(("compact", panel));
-        if !self.command_name(ui, s, item, panel, id) {
+        let Some(name) = self.command_name(ui, s, item, panel, id) else {
             return;
-        }
+        };
         let mut at = ui.available_rect_before_wrap();
         if at.width() >= SPARE {
             // As far in as the words of the name, which it belongs to.
             at.min.x += PAD.x + MARK + ui.spacing().icon_spacing;
         }
         let within = UiBuilder::new().scope_id(id.with("row")).max_rect(at);
-        ui.scope_builder(within, |ui| row(self, ui));
+        let row = ui.scope_builder(within, |ui| row(self, ui)).response.rect;
+        if let Some(chosen) = &mut self.view.chosen
+            && chosen.is(panel)
+            && chosen.settle(ui, id.with("second click"), name, row)
+        {
+            self.view.chosen = None;
+        }
         ui.add_space(6.0);
     }
 
-    /// The name, which opens and folds its command. Returns whether it is
-    /// open now.
+    /// The name, which opens and folds its command. Returns where it is
+    /// while that is open.
     fn command_name(
         &mut self,
         ui: &mut Ui,
@@ -114,7 +105,7 @@ impl App {
         item: Item<'_>,
         panel: Panel,
         id: Id,
-    ) -> bool {
+    ) -> Option<Rect> {
         let pal = Palette::of(ui.ctx());
         let (label, run, project) = match item {
             Item::Here(c) => (&c.label, s.command_runs.get(&c.id), None),
@@ -135,10 +126,15 @@ impl App {
             let comma = if apart.is_some() { "," } else { "" };
             said = format!("{said}{comma} in {project}");
         }
-        let words = run.and_then(|r| under_way(r, matches!(item, Item::There(..))));
-        if let Some(words) = words {
+        // How a run ended shows for as long as the open row says it too.
+        let hidden = &self.view.hidden_output;
+        if let Some(run) = run
+            && (run.status == RunStatus::Running || !hidden.contains(&run.id))
+        {
+            let words = run_status::brief(run, matches!(item, Item::There(..)));
             let small = TextStyle::Small.resolve(ui.style());
-            text.append(&words, 10.0, TextFormat::simple(small, pal.muted()));
+            let color = run_status::color(run, pal);
+            text.append(&words, 10.0, TextFormat::simple(small, color));
             said = format!("{said}. {words}");
         }
         let usual = std::mem::replace(&mut ui.spacing_mut().item_spacing.y, GAP);
@@ -164,10 +160,13 @@ impl App {
         if let Some(at) = at {
             widgets::chevron(ui, at.center(), open, pal.muted());
         }
-        match open {
-            true => self.view.opened.insert(panel),
-            false => self.view.opened.remove(&panel),
-        };
-        open
+        if !open {
+            self.view.opened.remove(&panel);
+            return None;
+        }
+        if self.view.opened.insert(panel) {
+            self.view.chosen = Some(Chosen::new(panel, &r));
+        }
+        Some(r.rect)
     }
 }

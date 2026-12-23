@@ -110,8 +110,8 @@ impl App {
                 widgets::small_muted(
                     ui,
                     format!(
-                        "{name} keeps these commands and runs them there when you choose one. \
-                         They can only be changed on {name}.{built_in}"
+                        "{name} keeps these commands and runs them there. They can only be \
+                         changed on {name}.{built_in}"
                     ),
                 );
                 ui.add_space(6.);
