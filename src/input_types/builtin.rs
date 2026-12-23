@@ -14,6 +14,7 @@ pub enum Kind {
     Date,
     Email,
     Url,
+    Ip,
     Name,
     Path,
     Json,
@@ -135,6 +136,25 @@ pub const BUILTINS: &[Builtin] = &[
         ],
     },
     Builtin {
+        id: "ip",
+        kind: Kind::Ip,
+        name: "IP address",
+        must_be: "an IP address, such as 192.168.1.20",
+        accepts: "One IPv4 or IPv6 address and nothing else: no port, no /24 after it, no square \
+                  brackets around it and no network interface such as %en0. No number of an IPv4 \
+                  address has a zero in front that it doesn't need: some programs read 010 as \
+                  eight.",
+        valid: &["192.168.1.20", "10.0.0.5", "fe80::1"],
+        invalid: &[
+            "192.168.1.20:8080",
+            "10.0.0.0/8",
+            "010.0.0.5",
+            "192.168.1",
+            "[fe80::1]",
+            "localhost",
+        ],
+    },
+    Builtin {
         id: "name",
         kind: Kind::Name,
         name: "Simple name",
@@ -242,6 +262,7 @@ impl Builtin {
             Kind::Integer => checks::integer(value),
             Kind::Number => checks::number(value),
             Kind::Date => checks::date(value),
+            Kind::Ip => checks::ip(value),
             Kind::Boolean => plain(value == "true" || value == "false"),
             Kind::Email => plain(checks::email(value)),
             Kind::Url => plain(checks::url(value)),

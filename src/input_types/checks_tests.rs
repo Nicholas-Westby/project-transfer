@@ -162,6 +162,82 @@ fn web_addresses_start_with_http_and_name_a_host() {
 }
 
 #[test]
+fn ip_addresses_are_one_address_of_either_version() {
+    for v in [
+        "192.168.1.20",
+        "10.0.0.5",
+        "0.0.0.0",
+        "255.255.255.255",
+        // Not only private ones: the app connects to nothing with it.
+        "8.8.8.8",
+        "2001:4860::8888",
+        "::",
+        "::1",
+        "FE80::1",
+        "fd00:0:0:0:0:0:0:5",
+        // A group of an IPv6 address is never read in base 8.
+        "fd00:0db8::0005",
+        "::ffff:192.168.1.20",
+    ] {
+        assert!(fits("ip", v), "{v}");
+    }
+    for v in [
+        "localhost",
+        "desk.local",
+        "10.0.0.5.",
+        ".10.0.0.5",
+        "10.0.0.5-10.0.0.9",
+        "10.0.0.5,10.0.0.6",
+        "0x0a.0.0.5",
+        "10.0.0.-5",
+        "fd00::5::1",
+        "fd00:5",
+        "fd00::g",
+        "fd00::12345",
+        "--help",
+    ] {
+        assert_eq!(reason("ip", v), "", "{v}");
+    }
+}
+
+#[test]
+fn an_ip_address_is_told_what_is_wrong_with_it() {
+    let port = "It has a port after the address: leave the port out.";
+    let brackets = "It has square brackets around it: leave them out, and a port with them.";
+    let network = "It has a slash after the address, which makes it a whole network: leave out \
+                   the slash and what follows it.";
+    let interface = "It names a network interface after the address: leave out the percent sign \
+                     and what follows it.";
+    let zero = "One of its numbers starts with a zero it doesn't need, which some programs read \
+                as a number in base 8.";
+    let over = "One of its numbers is over 255.";
+    let four = "An IPv4 address has four numbers with dots between them.";
+    for (v, why) in [
+        ("192.168.1.20:8080", port),
+        ("192.168.1.20:", port),
+        ("[fd00::5]", brackets),
+        ("[fd00::5]:8080", brackets),
+        ("[192.168.1.20]", brackets),
+        ("10.0.0.0/8", network),
+        ("fd00::/8", network),
+        ("fe80::1%en0", interface),
+        ("fe80::1%25", interface),
+        ("010.0.0.5", zero),
+        ("10.0.0.05", zero),
+        ("10.00.0.5", zero),
+        ("::ffff:10.0.0.05", zero),
+        ("10.0.0.256", over),
+        ("::ffff:10.0.0.256", over),
+        ("10.0.0.99999999999999999999", over),
+        ("192.168.1", four),
+        ("10.0.0.0.5", four),
+        ("3232235796", four),
+    ] {
+        assert_eq!(reason("ip", v), why, "{v}");
+    }
+}
+
+#[test]
 fn simple_names_cannot_pass_for_an_option_or_a_path() {
     for v in [
         "a",

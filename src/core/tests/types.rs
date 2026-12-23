@@ -77,6 +77,43 @@ fn a_type_with_something_to_fix_is_not_saved_and_says_what() {
 }
 
 #[test]
+fn a_type_saved_before_the_app_had_one_of_that_name_holds_no_other_up() {
+    let own = CustomType {
+        id: InputTypeId::from_u128(902),
+        name: "IP address".into(),
+        pattern: r"10\.0\.0\.\d+".into(),
+        valid: vec!["10.0.0.5".into()],
+        invalid: vec![],
+        ..ticket()
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let store = store_in(dir.path());
+    let mut me = store.load_or_create_instance().unwrap();
+    me.input_types = vec![own.clone()];
+    store.save_instance(&me).unwrap();
+    drop(store);
+    let core = AppCore::start_with(store_in(dir.path()), None, opts(dir.path())).unwrap();
+    let f = Fixture { dir, core };
+
+    f.act(Action::SetInputTypes(vec![own.clone(), ticket()]));
+    assert_eq!(f.last_activity().text, "Saved the input types.");
+    assert_eq!(f.core.state().me.input_types, [own.clone(), ticket()]);
+
+    // Once it changes, it is held to the rules as any other type is.
+    let changed = CustomType {
+        ignore_case: true,
+        ..own.clone()
+    };
+    f.act(Action::SetInputTypes(vec![changed, ticket()]));
+    assert_eq!(
+        f.last_activity().text,
+        "The input types were not saved. “IP address”: “IP address” is one of the app's own \
+         types. Choose a different name."
+    );
+    assert_eq!(f.core.state().me.input_types, [own, ticket()]);
+}
+
+#[test]
 fn changing_a_type_changes_it_in_every_command_that_uses_it() {
     let f = Fixture::new();
     let p = f.create("Garden", "app");

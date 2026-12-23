@@ -105,6 +105,29 @@ fn a_value_must_fit_its_type_as_some_programs_get_it_too() {
     assert_eq!(afar("Release", "../．．／keys.tar"), None);
 }
 
+/// An address is ASCII and nothing else, so one with a look-alike in it is
+/// refused as it is written, on every system, and one that fits has no
+/// second reading.
+#[test]
+fn an_ip_address_that_fits_is_read_one_way() {
+    let ip = InputType::builtin("ip");
+    for odd in [
+        "192．168.1.20",
+        "fd00：:5",
+        "\u{FF11}0.0.0.5",
+        "10.0.0.\u{665}",
+    ] {
+        let why = ip.check(odd, None).unwrap_err();
+        assert!(why.starts_with("must be an IP address"), "{odd}: {why}");
+    }
+    let types = [typed("INPUT_HOST", "ip")];
+    for value in ip.valid() {
+        let given = vec![("INPUT_HOST".to_string(), value.clone())];
+        let said = unsent(Some(measured), &types, "ping $INPUT_HOST", &given, None);
+        assert_eq!(said, None, "{value}");
+    }
+}
+
 #[test]
 fn a_link_on_the_way_counts_in_the_second_reading_as_in_the_first() {
     let dir = tempfile::tempdir().unwrap();

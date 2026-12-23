@@ -2,6 +2,8 @@
 //! narrower than what the wider world allows on purpose: a value that fits
 //! is one a script can use without a second look.
 
+use std::net::{IpAddr, Ipv4Addr};
+
 fn generic() -> Result<(), String> {
     Err(String::new())
 }
@@ -191,6 +193,57 @@ pub(super) fn url(v: &str) -> bool {
     };
     host.is_none_or(|h| h.split('.').all(label))
         && port.is_none_or(|p| digits(p) && p.len() <= 5 && p.parse::<u16>().is_ok())
+}
+
+/// One address of either version as std reads it, which takes less than
+/// many programs do: to some `10.1` is an address, and 010.0.0.5 another
+/// one than it looks. Any address will do, as the app connects to nothing
+/// with it.
+pub(super) fn ip(v: &str) -> Result<(), String> {
+    let address = |s: &str| s.parse::<IpAddr>().is_ok();
+    if address(v) {
+        return Ok(());
+    }
+    let before = |end: char| v.split_once(end).map(|(address, _)| address);
+    let why = if v.starts_with('[') {
+        "It has square brackets around it: leave them out, and a port with them."
+    } else if before('/').is_some_and(address) {
+        "It has a slash after the address, which makes it a whole network: leave out the slash \
+         and what follows it."
+    } else if before('%').is_some_and(address) {
+        "It names a network interface after the address: leave out the percent sign and what \
+         follows it."
+    } else if before(':').is_some_and(|v4| v4.parse::<Ipv4Addr>().is_ok()) {
+        "It has a port after the address: leave the port out."
+    } else {
+        match v.rsplit_once(':') {
+            // An IPv6 address can end in one of the older kind.
+            Some((_, end)) if end.contains('.') => four_numbers(end),
+            Some(_) => "",
+            None => four_numbers(v),
+        }
+    };
+    Err(why.into())
+}
+
+/// What is wrong with `v`, which is no IPv4 address, if it is written as
+/// one: numbers with dots between them.
+fn four_numbers(v: &str) -> &'static str {
+    let numbers: Vec<&str> = v.split('.').collect();
+    if !numbers.iter().all(|n| digits(n)) {
+        return "";
+    }
+    if numbers.len() != 4 {
+        return "An IPv4 address has four numbers with dots between them.";
+    }
+    if numbers.iter().any(|n| padded(n)) {
+        return "One of its numbers starts with a zero it doesn't need, which some programs read \
+                as a number in base 8.";
+    }
+    match numbers.iter().any(|n| n.parse::<u8>().is_err()) {
+        true => "One of its numbers is over 255.",
+        false => "",
+    }
 }
 
 /// Safe to hand to a program as it is: it can't be taken for an option,

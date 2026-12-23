@@ -2597,6 +2597,7 @@ emoji's
 emptied
 empty
 en
+en0
 enable
 enabled
 enclosing
@@ -2878,6 +2879,7 @@ ff06
 ff0d
 ff0e
 ff0f
+ff11
 ff1a
 ff1b
 ff21

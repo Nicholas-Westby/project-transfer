@@ -21,9 +21,15 @@ impl Core {
         if types.len() > MAX_CUSTOM_TYPES {
             bail!("{NOT_SAVED} There are more than {MAX_CUSTOM_TYPES} of them. Remove some.");
         }
+        let before = self.shared.settings.read().await.input_types.clone();
         for (i, t) in types.iter().enumerate() {
             if types[..i].iter().any(|o| o.id == t.id) {
                 bail!("{NOT_SAVED} “{}” is listed twice. Remove one.", t.name);
+            }
+            // The app may have got a type of that name since it was saved,
+            // which is no reason to keep the others from being saved.
+            if before.contains(t) {
+                continue;
             }
             // The editor shows every flaw where it is fixed; this is for a
             // list that came some other way.
@@ -31,7 +37,7 @@ impl Core {
                 bail!("{NOT_SAVED} “{}”: {p}", t.name);
             }
         }
-        let saved = self.shared.settings.read().await.input_types != types;
+        let saved = before != types;
         if saved {
             let next = types.clone();
             self.update_settings(|s| s.input_types = next).await?;

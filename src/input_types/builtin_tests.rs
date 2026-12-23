@@ -108,7 +108,7 @@ fn one_line_is_something_to_read() {
 #[test]
 fn a_space_around_a_value_is_named() {
     for id in [
-        "integer", "number", "boolean", "date", "email", "url", "name",
+        "integer", "number", "boolean", "date", "email", "url", "ip", "name",
     ] {
         let t = find(id).unwrap();
         let padded = format!(" {}", t.valid[0]);

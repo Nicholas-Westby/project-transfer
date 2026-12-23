@@ -15,6 +15,7 @@ value before the script starts, including values sent by a peer.
 | Date | A day of the calendar as YYYY-MM-DD | `2026-03-09` | `09/03/2026`, `2026-02-30` |
 | Email address | One plain address | `ada@example.com` | `Ada <ada@example.com>`, `-rf@example.com` |
 | Web address | A link that starts with `http://` or `https://` | `https://example.com/docs?page=2` | `example.com`, `ftp://example.com` |
+| IP address | One IPv4 or IPv6 address, without a port, a `/24` or square brackets | `192.168.1.20`, `fe80::1` | `192.168.1.20:8080`, `10.0.0.0/8`, `010.0.0.5`, `localhost` |
 | Simple name | Letters, digits, dots, dashes and underscores | `release-2.4` | `my branch`, `$(whoami)` |
 | Path in the project folder | A file or folder under the folder the command runs in | `data/report.csv` | `../secrets.txt`, `/etc/hosts`, `~/notes.txt`, `--force` |
 | JSON | One JSON value | `{"name": "Ada"}` | `{name: "Ada"}` |
