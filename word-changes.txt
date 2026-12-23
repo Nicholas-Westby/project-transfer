@@ -1,10 +1,6 @@
-+20done
-+altogether
-+caret
-+delayed
-+ff01
-+ff05
-+ff1c
-+ff1e
-+hat
-+ver
++agent's
++claudecode
++codex
++coding
++home's
++impossible

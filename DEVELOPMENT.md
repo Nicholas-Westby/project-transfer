@@ -96,6 +96,12 @@ port by itself, and the two find each other within a few seconds. Two copies
 with the same home never run side by side: the second brings the first one's
 window forward and closes.
 
+A build under development does not start for a coding agent, such as Claude
+Code or Codex, unless it names a home this way (`src/agent_start.rs`): the
+library's tests have the app's file name in `target/debug/deps`, and a copy
+started by mistake for them would open with this computer's own data. A copy
+the installer built has no such check.
+
 `tests/behind_nat.rs` runs a copy behind NAT and the copy on its host as two
 cores on one computer. The guest listens on IPv6 loopback only, so the host
 can reach it only through the connections the guest keeps parked there.

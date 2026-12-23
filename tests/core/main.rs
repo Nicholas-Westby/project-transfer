@@ -7,6 +7,7 @@
 mod core_support;
 
 mod actions;
+mod agent_start;
 mod failures;
 mod pair_again;
 mod relay;

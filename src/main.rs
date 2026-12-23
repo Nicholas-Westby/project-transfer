@@ -24,6 +24,9 @@ fn main() -> anyhow::Result<()> {
         print!("{text}");
         return Ok(());
     }
+    // Before anything is read, written or sent: the data home, its lock
+    // and the word to its other copy to show its window.
+    project_transfer::agent_start::check()?;
     let store = Store::open_default()?;
     // Keeping the guard alive keeps the log file writer flushing.
     let _log = project_transfer::logging::init(&store.logs_dir())?;

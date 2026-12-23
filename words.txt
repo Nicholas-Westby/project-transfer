@@ -1084,6 +1084,7 @@ again
 against
 age
 agent
+agent's
 agents
 ages
 aggregate
@@ -1857,6 +1858,7 @@ class
 classes
 classical
 claude
+claudecode
 clean
 cleans
 cleanup
@@ -1922,6 +1924,8 @@ codeload
 codename
 codes
 codesign
+codex
+coding
 cog
 coincide
 col
@@ -3586,6 +3590,7 @@ holds
 hole
 holes
 home
+home's
 home-root
 homebrew
 homebrew's
@@ -3694,6 +3699,7 @@ implicitly
 implied
 important
 imports
+impossible
 impostor
 improved
 in
