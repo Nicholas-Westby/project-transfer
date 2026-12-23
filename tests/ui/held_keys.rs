@@ -3,13 +3,16 @@
 //! takes the keyboard off a control drawn off, and it would land nowhere.
 
 use crate::ui_support::a11y::focused_name;
-use crate::ui_support::remote::{self, HOOKS};
+use crate::ui_support::remote::{self, DESKTOP, HOOKS, TOKEN};
 use crate::ui_support::{FakeBackend, NoPicker, SIZE, build, sample_preview};
 use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use project_transfer::core::{CommandRun, RunStatus, TransferState, UpdateState};
+use project_transfer::core::{
+    Action, CommandRun, PastRun, RunStatus, TransferState, UiState, UpdateState,
+};
+use project_transfer::model::groups::Row;
 use project_transfer::net::FilePart;
 use project_transfer::ui::App;
 use project_transfer::viewer::{Copies, FileAsk, FileView, Shown};
@@ -143,6 +146,38 @@ fn a_remote_run_keeps_the_keyboard_while_it_runs() {
     h.run_ok();
     assert!(off(&h, "Run API token"));
     assert_eq!(focused_name(&h), "Run API token");
+}
+
+/// Stop goes with the run it ends. What stands after it has the keyboard
+/// then, in a project's rows and in the list of a computer's commands.
+#[test]
+fn stop_hands_the_keyboard_to_the_history_beside_it() {
+    let ended = |s: &mut UiState| remote::token_run(s, &[], RunStatus::Exited(None));
+    for in_list in [false, true] {
+        let fake = FakeBackend::seeded();
+        fake.update(|s| {
+            remote::offered(s, "./token.sh");
+            remote::token_run(s, &[], RunStatus::Running);
+            let row = Row::There(DESKTOP, TOKEN);
+            let run = PastRun::new(s.projects[0].id, row, "You".into());
+            s.history.start(run);
+        });
+        let mut h = app(fake.clone());
+        let mut history = "History of API token on Desktop Swift Heron".to_string();
+        if in_list {
+            press(&mut h, "2 remote commands");
+            history += " in garden-planner";
+        }
+        let stop = h.get_all_by_role_and_label(Role::Button, "Stop API token");
+        stop.last().unwrap().focus();
+        h.run_ok();
+        h.key_press(Key::Enter);
+        h.run_ok();
+        assert_eq!(fake.actions(), [Action::StopRemote(DESKTOP, TOKEN)]);
+        fake.update(ended);
+        h.run_ok();
+        assert_eq!(focused_name(&h), history);
+    }
 }
 
 #[test]

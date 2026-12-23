@@ -153,6 +153,11 @@ impl App {
                 r.clicked()
             },
             |ui| {
+                // Before History, as in a row of this computer's own: that
+                // has the keyboard once Stop is gone.
+                let stop = format!("Stop {}", c.label);
+                let stop = running
+                    && said::named(widgets::quiet(ui, "Stop", Some(pal.removed)), &stop).clicked();
                 self.history_button(
                     ui,
                     s,
@@ -161,9 +166,7 @@ impl App {
                     &format!("{} on {name}", c.label),
                     in_list,
                 );
-                let stop = format!("Stop {}", c.label);
-                running
-                    && said::named(widgets::quiet(ui, "Stop", Some(pal.removed)), &stop).clicked()
+                stop
             },
         );
         if let Some(ends) = &ends {

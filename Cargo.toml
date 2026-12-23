@@ -81,7 +81,7 @@ opt-level = 3
 
 [package]
 name = "project-transfer"
-version = "1.0.96"
+version = "1.0.97"
 edition = "2024"
 description = "Mirror project folders between computers on a LAN"
 # Where installed copies look for updates (src/update).
