@@ -125,7 +125,12 @@ fn matching_lines_are_marked_alike() {
         }))
     };
     let alike = |a: &[u8], b: &[u8]| Shown::build(part(a), part(b)).alike;
-    assert_eq!(alike(b"a\nb\n", b"a\nb"), Some(Alike::Lines));
+    let last = Unseen {
+        endings: false,
+        mark: false,
+        last: true,
+    };
+    assert_eq!(alike(b"a\nb\n", b"a\nb"), Some(Alike::Lines(last)));
     assert_eq!(alike(b"a\n", b"a\n"), Some(Alike::Bytes));
     assert_eq!(alike(b"a\n", b"b\n"), None);
     assert_eq!(alike(b"a\n", b"\x00\x01"), None);
@@ -144,7 +149,7 @@ fn lines_past_where_a_cut_copy_stops_are_not_marked() {
     };
     let s = Shown::build(cut(&lf), cut(&crlf));
     assert!(s.rows.iter().all(|r| !r.differs));
-    assert_eq!(s.alike, Some(Alike::Lines));
+    assert!(matches!(s.alike, Some(Alike::Lines(_))));
     // A copy read whole still shows the line only it has.
     let whole = b"line number 0\nline number 1\nextra\n";
     let read = Some(Ok(FilePart {
@@ -154,6 +159,35 @@ fn lines_past_where_a_cut_copy_stops_are_not_marked() {
     }));
     let s = Shown::build(cut(&lf), read);
     assert!(s.rows.iter().any(|r| r.right == Some(2) && r.differs));
+}
+
+#[test]
+fn a_complete_line_at_the_read_limit_is_never_a_partial_match() {
+    let part = |bytes: &[u8]| {
+        Some(Ok(FilePart {
+            size: 200,
+            mtime_ms: 5,
+            bytes: bytes.to_vec(),
+        }))
+    };
+    for (line, differs) in [
+        ("seed\n", true),
+        ("seed\r\n", true),
+        ("seed\r", true),
+        ("seed", false),
+    ] {
+        let here = part(line.as_bytes());
+        let there = part(b"seeds\n");
+        for (a, b) in [(here.clone(), there.clone()), (there, here)] {
+            let shown = Shown::build(a, b);
+            assert_eq!(shown.rows[0].differs, differs, "{line:?}");
+            assert_eq!(shown.alike.is_none(), differs, "{line:?}");
+        }
+    }
+    for full in ["seed\n", "seed\rbed\n"] {
+        let shown = Shown::build(part(b"seed\r"), part(full.as_bytes()));
+        assert!(!shown.rows[0].differs, "{full:?}");
+    }
 }
 
 #[test]

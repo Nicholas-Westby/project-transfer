@@ -51,12 +51,14 @@ fn place(rows: &[Row], run: &Range<usize>, peer: &str) -> String {
     }
 }
 
-/// "2 differences: line 7 and lines 120 to 121."
-pub fn sentence(rows: &[Row], runs: &[Range<usize>], peer: &str) -> String {
+/// "2 differences: line 7 and lines 120 to 121." With `part`, the copies
+/// were read only so far, and the rest may differ as well.
+pub fn sentence(rows: &[Row], runs: &[Range<usize>], peer: &str, part: bool) -> String {
     let count = match runs.len() {
         1 => "1 difference".to_string(),
         n => format!("{n} differences"),
     };
+    let of = if part { " in the part shown" } else { "" };
     let mut named: Vec<String> = runs
         .iter()
         .take(NAMED)
@@ -70,7 +72,7 @@ pub fn sentence(rows: &[Row], runs: &[Range<usize>], peer: &str) -> String {
         Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
         None => String::new(),
     };
-    format!("{count}: {list}.")
+    format!("{count}{of}: {list}.")
 }
 
 /// The offset that shows the run starting at `row`, a little above it.

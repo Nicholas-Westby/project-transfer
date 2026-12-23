@@ -41,7 +41,7 @@ impl<'a> Copied<'a> {
         peer: &'a str,
     ) -> Copied<'a> {
         let runs = file_diffs::runs(&shown.rows);
-        let differs = file_diffs::sentence(&shown.rows, &runs, peer);
+        let differs = file_diffs::sentence(&shown.rows, &runs, peer, shown.cut());
         Copied {
             view,
             shown,
@@ -66,7 +66,7 @@ impl<'a> Copied<'a> {
         let (shown, peer) = (self.shown, self.peer);
         let note = note(self.view.ask.copies, self.direction, peer, self.unticked);
         let endings = endings_note(shown, peer);
-        let alike = alike_note(shown, endings.is_some()).map(String::from);
+        let alike = alike_note(shown, endings.is_some());
         let muted = Palette::of(ui.ctx()).muted();
         let differs = self.differs.clone().filter(|_| !self.beside);
         for line in [note, endings, alike, differs].into_iter().flatten() {

@@ -30,6 +30,39 @@ impl Endings {
     }
 }
 
+/// What starts some texts and shows nothing.
+const MARK: char = '\u{feff}';
+
+/// In what two copies with the same lines differ all the same.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unseen {
+    /// Some of their lines end another way.
+    pub endings: bool,
+    /// Only one starts with a byte-order mark.
+    pub mark: bool,
+    /// Only one has a line break at its end.
+    pub last: bool,
+}
+
+impl Unseen {
+    pub fn between(a: &[u8], b: &[u8]) -> Unseen {
+        let mark = MARK.to_string();
+        let mark = |t: &[u8]| t.starts_with(mark.as_bytes());
+        let last = |t: &[u8]| t.ends_with(b"\n");
+        Unseen {
+            endings: windows(a).zip(windows(b)).any(|(a, b)| a != b),
+            mark: mark(a) != mark(b),
+            last: last(a) != last(b),
+        }
+    }
+}
+
+/// For each line break of `text`, whether it is a CRLF.
+fn windows(text: &[u8]) -> impl Iterator<Item = bool> {
+    let breaks = (0..text.len()).filter(|i| text[*i] == b'\n');
+    breaks.map(|i| i > 0 && text[i - 1] == b'\r')
+}
+
 /// A copy's text, split into lines.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Text {
@@ -54,6 +87,11 @@ impl Text {
     /// Line `i`, as in the file but without its ending.
     pub fn line(&self, i: usize) -> &str {
         &self.body[self.lines[i].clone()]
+    }
+
+    /// Even in a partial read, a line ending means the last line is complete.
+    pub(super) fn ends_with_break(&self) -> bool {
+        self.body.ends_with('\n')
     }
 
     /// Every line, for lining two copies up.
@@ -85,7 +123,7 @@ pub fn decode(bytes: &[u8], size: u64) -> Body {
         }
         Err(_) => return Body::Binary,
     };
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let text = text.strip_prefix(MARK).unwrap_or(text);
     Body::Text(split(text))
 }
 

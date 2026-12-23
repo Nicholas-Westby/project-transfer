@@ -39,7 +39,7 @@ fn neighbouring_rows_that_differ_are_one_difference() {
 fn one_difference_is_said_in_the_singular() {
     let rows = [same(0, 0), changed(1, 1)];
     assert_eq!(
-        sentence(&rows, &runs(&rows), "Laptop"),
+        sentence(&rows, &runs(&rows), "Laptop", false),
         "1 difference: line 2."
     );
 }
@@ -48,7 +48,7 @@ fn one_difference_is_said_in_the_singular() {
 fn lines_only_the_other_copy_has_are_placed_by_its_lines() {
     let rows = [same(0, 0), only_there(1), only_there(2)];
     assert_eq!(
-        sentence(&rows, &runs(&rows), "Laptop"),
+        sentence(&rows, &runs(&rows), "Laptop", false),
         "1 difference: lines 2 to 3 on Laptop."
     );
 }
@@ -65,7 +65,7 @@ fn past_five_differences_the_rest_are_counted() {
         })
         .collect();
     assert_eq!(
-        sentence(&rows, &runs(&rows), "Laptop"),
+        sentence(&rows, &runs(&rows), "Laptop", false),
         "7 differences: line 2, line 4, line 6, line 8, line 10 and 2 more."
     );
 }

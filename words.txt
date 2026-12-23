@@ -3810,6 +3810,7 @@ inherit
 inherited
 inherits
 init
+initial
 initializers
 initially
 initiated

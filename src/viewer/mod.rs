@@ -14,7 +14,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
-use text::{Body, Text, decode};
+use text::{Body, Text, Unseen, decode};
 
 /// How long lining two copies up may take before it settles for a rougher
 /// match.
@@ -112,9 +112,8 @@ pub struct FileView {
 pub enum Alike {
     /// Nothing that was read: the same bytes.
     Bytes,
-    /// Only what the viewer doesn't show: line endings, a byte-order mark
-    /// or the line break at the end.
-    Lines,
+    /// Only what the viewer doesn't show.
+    Lines(Unseen),
 }
 
 /// One copy, ready to draw.
@@ -154,8 +153,11 @@ impl Shown {
         // What matching lines would still differ in, while the bytes are
         // at hand.
         let kind = match (&here, &there) {
-            (Some(Ok(a)), Some(Ok(b))) if a.bytes == b.bytes => Alike::Bytes,
-            _ => Alike::Lines,
+            (Some(Ok(a)), Some(Ok(b))) => match a.bytes == b.bytes {
+                true => Alike::Bytes,
+                false => Alike::Lines(Unseen::between(&a.bytes, &b.bytes)),
+            },
+            _ => Alike::Bytes,
         };
         let here = here.map(|r| r.map(pane));
         let there = there.map(|r| r.map(pane));
@@ -181,6 +183,13 @@ impl Shown {
             alike,
             waiting: false,
         }
+    }
+
+    /// Whether only the start of a copy was read, so that more may differ
+    /// than shows.
+    pub fn cut(&self) -> bool {
+        let copies = [&self.here, &self.there].into_iter().flatten().flatten();
+        copies.into_iter().any(|p| p.cut)
     }
 }
 
@@ -208,8 +217,12 @@ fn settle_cut_end(rows: &mut [Row], left: (&Text, bool), right: (&Text, bool)) {
 /// Whether line `n` is a cut copy's last and, as far as it was read, the
 /// start of `other`. A `\r` the read ended on may be half a line break.
 fn goes_on_into((text, cut): (&Text, bool), n: usize, other: &str) -> bool {
+    if !cut || n + 1 != text.len() || text.ends_with_break() {
+        return false;
+    }
     let line = text.line(n);
-    cut && n + 1 == text.len() && other.starts_with(line.strip_suffix('\r').unwrap_or(line))
+    // A trailing CR either belongs to the line or ends it with the next LF.
+    other.starts_with(line) || line.strip_suffix('\r') == Some(other)
 }
 
 fn pane(f: FilePart) -> Pane {

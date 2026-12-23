@@ -88,27 +88,101 @@ fn a_copy_that_is_not_text_or_could_not_be_read_says_so() {
 
 #[test]
 fn different_line_endings_and_a_cut_copy_are_pointed_out() {
-    let mut long = b"line\r\n".repeat(MAX_PART as usize / 6 + 1);
-    long.truncate(MAX_PART as usize);
-    let here = Some(Ok(FilePart {
-        size: 3_000_000,
-        mtime_ms: 0,
-        bytes: long,
-    }));
-    let shown = Shown::build(here, fetched(b"line\n"));
+    let long = |line: &[u8]| {
+        let mut bytes = line.repeat(MAX_PART as usize / line.len() + 1);
+        bytes.truncate(MAX_PART as usize);
+        Some(Ok(FilePart {
+            size: 3_000_000,
+            mtime_ms: 0,
+            bytes,
+        }))
+    };
+    let ends = "Line endings differ: CRLF here, LF on Desk. Lines are lined up without them.";
+    let first = "Showing the first 1.0 MB of 3.0 MB.";
+    let shown = Shown::build(long(b"line\r\n"), fetched(b"line\n"));
     let h = harness(view(Copies::Both, Some(shown)));
-    h.get_by_label("Line endings differ: CRLF here, LF on Desk. Lines are lined up without them.");
-    h.get_by_label("Showing the first 1.0 MB of 3.0 MB.");
+    h.get_by_label(ends);
+    h.get_by_label(first);
+    assert!(h.query_by_label_contains("Nothing else").is_none());
+    let shown = Shown::build(long(b"line\r\n"), long(b"line\n"));
+    let h = harness(view(Copies::Both, Some(shown)));
+    h.get_by_label(ends);
+    assert_eq!(h.get_all_by_label(first).count(), 2);
+    h.get_by_label("Nothing else differs in the part shown.");
 }
 
+/// The rest of the file may differ too.
+#[test]
+fn differences_in_a_part_of_a_file_are_said_to_be_of_that_part() {
+    let part = |bytes: &[u8]| {
+        Some(Ok(FilePart {
+            size: 3_000_000,
+            mtime_ms: 0,
+            bytes: bytes.to_vec(),
+        }))
+    };
+    for (there, said) in [
+        ("a\nx\nc\n", "1 difference in the part shown: line 2."),
+        (
+            "x\nb\nx\n",
+            "2 differences in the part shown: line 1 and line 3.",
+        ),
+    ] {
+        let shown = Shown::build(part(b"a\nb\nc\n"), part(there.as_bytes()));
+        let h = harness(view(Copies::Both, Some(shown)));
+        h.get_by_label(said);
+        // One copy read whole says no more of the other.
+        let shown = Shown::build(fetched(b"a\nb\nc\n"), part(there.as_bytes()));
+        let h = harness(view(Copies::Both, Some(shown)));
+        h.get_by_label(said);
+    }
+}
+
+/// What is said over two copies whose lines are the same.
 #[test]
 fn copies_that_read_the_same_say_what_else_differs() {
-    let lines = Shown::build(fetched(b"a\nb\n"), fetched(b"a\nb"));
-    let h = harness(view(Copies::Both, Some(lines)));
-    h.get_by_label(
-        "The lines are the same in both copies. They differ only in line endings, a byte-order \
-         mark or the line break at the end.",
-    );
+    let same = "The lines are the same in both copies. They differ only in";
+    let ends = "Line endings differ: CRLF here, LF on Desk. Lines are lined up without them.";
+    for (here, there, said, more) in [
+        ("a\nb\n", "a\nb", same, " the line break at the end."),
+        ("a\r\n", "a", same, " the line break at the end."),
+        (
+            "\u{feff}a\n",
+            "a\n",
+            same,
+            " a byte-order mark at the start.",
+        ),
+        (
+            "\u{feff}a\nb",
+            "a\nb\n",
+            same,
+            " a byte-order mark at the start and the line break at the end.",
+        ),
+        // Both are mixed, each in its own way.
+        ("a\r\nb\nc\n", "a\nb\r\nc\n", same, " line endings."),
+        ("a\r\nb\r\n", "a\nb\n", ends, "Nothing else differs."),
+        (
+            "a\r\nb",
+            "a\nb\n",
+            ends,
+            "Otherwise they differ only in the line break at the end.",
+        ),
+    ] {
+        let shown = Shown::build(fetched(here.as_bytes()), fetched(there.as_bytes()));
+        let h = harness(view(Copies::Both, Some(shown)));
+        match said == same {
+            true => _ = h.get_by_label(&format!("{same}{more}")),
+            false => {
+                h.get_by_label(ends);
+                h.get_by_label(more);
+            }
+        }
+    }
+    // With a line that differs, the endings are not all.
+    let shown = Shown::build(fetched(b"a\r\nb\r\n"), fetched(b"a\nc\n"));
+    let h = harness(view(Copies::Both, Some(shown)));
+    h.get_by_label(ends);
+    assert!(h.query_by_label("Nothing else differs.").is_none());
     let bytes = Shown::build(fetched(b"a\n"), fetched(b"a\n"));
     let h = harness(view(Copies::Both, Some(bytes)));
     h.get_by_label(
@@ -137,6 +211,24 @@ fn copies_that_match_only_in_the_part_read_say_so() {
     );
     let whole = "Both copies have the same content";
     assert!(h.query_by_label_contains(whole).is_none());
+}
+
+#[test]
+fn a_partial_read_keeps_the_differences_already_known() {
+    let part = |text: &str| {
+        Some(Ok(FilePart {
+            size: 200,
+            mtime_ms: 0,
+            bytes: text.as_bytes().to_vec(),
+        }))
+    };
+    let shown = Shown::build(part("\u{feff}a\r\n"), part("a\n"));
+    let h = harness(view(Copies::Both, Some(shown)));
+    h.get_by_label("The part shown differs in a byte-order mark at the start.");
+    assert!(h.query_by_label_contains("Nothing else").is_none());
+    let shown = Shown::build(part("a\r\nb\n"), part("a\nb\r\n"));
+    let h = harness(view(Copies::Both, Some(shown)));
+    h.get_by_label("The part shown differs in line endings.");
 }
 
 #[test]

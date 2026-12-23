@@ -86,24 +86,52 @@ pub(super) fn endings_note(shown: &Shown, peer: &str) -> Option<String> {
 }
 
 /// Said when every line matches, so two panes that look the same still
-/// say why the file is listed.
-pub(super) fn alike_note(shown: &Shown, endings_said: bool) -> Option<&'static str> {
-    let cut = [&shown.here, &shown.there]
-        .iter()
-        .any(|p| matches!(p, Some(Ok(p)) if p.cut));
-    Some(match shown.alike? {
-        _ if cut => {
-            "The part shown reads the same in both copies. The difference is further on in \
-             the file, or in something the viewer doesn't show."
+/// say why the file is listed. `endings_said` is whether `endings_note` is
+/// over it.
+pub(super) fn alike_note(shown: &Shown, endings_said: bool) -> Option<String> {
+    let unseen = match shown.alike? {
+        // A cut hides the final line break but never the initial mark or
+        // the line endings already read, even in two mixed files.
+        Alike::Lines(u) if shown.cut() && (u.mark || (u.endings && !endings_said)) => {
+            let what = match (u.mark, u.endings && !endings_said) {
+                (true, true) => "line endings and a byte-order mark at the start",
+                (true, false) => "a byte-order mark at the start",
+                _ => "line endings",
+            };
+            return Some(format!("The part shown differs in {what}."));
         }
-        Alike::Lines if endings_said => return None,
-        Alike::Lines => {
-            "The lines are the same in both copies. They differ only in line endings, a \
-             byte-order mark or the line break at the end."
+        _ if shown.cut() && endings_said => {
+            return Some("Nothing else differs in the part shown.".into());
+        }
+        _ if shown.cut() => {
+            return Some(
+                "The part shown reads the same in both copies. The difference is further on in \
+                 the file, or in something the viewer doesn't show."
+                    .into(),
+            );
         }
         Alike::Bytes => {
-            "Both copies have the same content. The transfer rewrites this file for another \
-             reason, most likely whether it can be run as a program."
+            return Some(
+                "Both copies have the same content. The transfer rewrites this file for another \
+                 reason, most likely whether it can be run as a program."
+                    .into(),
+            );
+        }
+        Alike::Lines(unseen) => unseen,
+    };
+    let each = [
+        (unseen.endings && !endings_said, "line endings"),
+        (unseen.mark, "a byte-order mark at the start"),
+        (unseen.last, "the line break at the end"),
+    ];
+    let more = each.into_iter().filter(|(differs, _)| *differs);
+    let more: Vec<&str> = more.map(|(_, what)| what).collect();
+    let more = more.join(" and ");
+    Some(match (endings_said, more.is_empty()) {
+        (true, true) => "Nothing else differs.".into(),
+        (true, false) => format!("Otherwise they differ only in {more}."),
+        (false, _) => {
+            format!("The lines are the same in both copies. They differ only in {more}.")
         }
     })
 }
