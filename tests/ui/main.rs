@@ -55,6 +55,7 @@ mod list_edge;
 mod list_edge_keys;
 mod list_names;
 mod list_width;
+mod long_names;
 mod menus;
 mod notifications;
 mod order;

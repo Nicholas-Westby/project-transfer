@@ -26,9 +26,7 @@ impl App {
         let r = dialogs::sheet(ui, "new_project", 460.0, true, |ui| {
             dialogs::sheet_title(ui, "New project");
             widgets::muted(ui, "Folder on this computer");
-            ui.horizontal(|ui| {
-                ui.label(widgets::mono(display_path(&folder)));
-            });
+            ui.label(widgets::mono(display_path(&folder)));
             if widgets::quiet(ui, "Choose another folder", None).clicked()
                 && let Some(f) = self.pick_folder("Choose the project's folder")
             {

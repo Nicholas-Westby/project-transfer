@@ -21,13 +21,13 @@ const LINE: &str = "./publish.sh \"$INPUT_NOTES\" \"$INPUT_SHOTS\"";
 /// Hands out the files queued for it, one choice at a time, and keeps
 /// what it was asked.
 #[derive(Clone, Default)]
-struct Picker {
+pub(super) struct Picker {
     queued: Arc<Mutex<VecDeque<Vec<PathBuf>>>>,
     asked: Arc<Mutex<Vec<(String, bool)>>>,
 }
 
 impl Picker {
-    fn queue(&self, files: &[&Path]) {
+    pub(super) fn queue(&self, files: &[&Path]) {
         let files = files.iter().map(|p| p.to_path_buf()).collect();
         self.queued.lock().unwrap().push_back(files);
     }

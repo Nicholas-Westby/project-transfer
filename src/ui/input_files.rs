@@ -6,7 +6,7 @@
 use super::picker::FolderPicker;
 use super::theme::Palette;
 use super::value_box::caption;
-use super::{links, said, tips, widgets};
+use super::{links, rows, said, tips, widgets};
 use crate::command_inputs::Input;
 use crate::input_types::Files;
 use crate::run_files::{MAX_BYTES, MAX_FILES, Problem};
@@ -83,19 +83,25 @@ pub(super) fn files_box(
         let at = places[i].as_ref().map(|p| format!("in {p}"));
         let text = [Some(file.clone()), size, at.clone()];
         let text = text.into_iter().flatten().collect::<Vec<_>>().join(" · ");
-        ui.horizontal(|ui| {
-            let r = ui.label(RichText::new(text).color(pal.ink));
-            tips::tip(r, path.display().to_string());
-            links::room(ui);
-            let r = links::quiet(ui, "Remove", Some(pal.removed));
-            let which = at.map_or_else(|| file.clone(), |at| format!("{file} {at}"));
-            let named = format!("Remove {which} from {name}");
-            // Where the file is, for a keyboard and a screen reader too.
-            let r = tips::tip(said::named(r, &named), path.display().to_string());
-            if r.clicked() {
-                remove = Some(i);
-            }
-        });
+        let row = rows::Ends::new(ui, (name, "file", i)).wrap();
+        let (_, clicked) = row.show(
+            ui,
+            |ui| {
+                let r = ui.label(RichText::new(text).color(pal.ink));
+                tips::tip(r, path.display().to_string());
+            },
+            |ui| {
+                let r = links::quiet(ui, "Remove", Some(pal.removed));
+                let which = at.map_or_else(|| file.clone(), |at| format!("{file} {at}"));
+                let named = format!("Remove {which} from {name}");
+                // Where the file is, for a keyboard and a screen reader too.
+                let r = tips::tip(said::named(r, &named), path.display().to_string());
+                r.clicked()
+            },
+        );
+        if clicked {
+            remove = Some(i);
+        }
     }
     if let Some(i) = remove {
         chosen.remove(i);

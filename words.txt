@@ -1752,6 +1752,7 @@ carrot
 carrots
 carry
 carrying
+cart
 cartoon
 cartoon's
 case
@@ -1834,6 +1835,8 @@ checking
 checklist
 checkout
 checkout's
+checkout-page-redesign
+checkout-page-with-every-state-of-the-form-exported-from-the-design-tool-at
 checkpoint-action
 checks
 cheetah
@@ -2014,6 +2017,7 @@ communities
 community-allotment
 compact
 compactly
+company
 company's
 compare
 compare's
@@ -2234,6 +2238,8 @@ curve
 curves
 curving
 custom
+customer
+customers
 cut
 cut-off
 cuts
@@ -2565,6 +2571,7 @@ doctype
 document
 documentation
 documented
+documents
 does
 doesn
 doesn't
@@ -3890,6 +3897,7 @@ isize
 isn't
 isnot
 isnt
+issue
 it
 it's
 italics
@@ -6986,6 +6994,7 @@ tracing-appender
 tracing-subscriber
 track
 tracked
+tracker
 tracking
 tracks
 trademark
@@ -7075,6 +7084,7 @@ twelve
 twentieth
 twenty
 twice
+twice-its-size
 twill
 twill's
 twin
@@ -7481,6 +7491,7 @@ web
 webbrowser
 webp
 website
+websites
 wedge
 weed
 week

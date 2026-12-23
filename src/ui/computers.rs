@@ -60,7 +60,7 @@ impl App {
             return;
         }
         for d in new {
-            ui.horizontal(|ui| {
+            let about = |ui: &mut Ui| {
                 ui.label(RichText::new(&d.name).color(Palette::of(ui.ctx()).ink));
                 if let Some(relay) = d.via {
                     widgets::small_muted(ui, format!("through {}", relay_name(s, relay)));
@@ -74,18 +74,23 @@ impl App {
                     // It parks connections here, from behind NAT.
                     widgets::small_muted(ui, "connected from behind NAT");
                 }
-                rows::at_end(ui, ("pair", d.id), 0.0, |ui| {
+            };
+            let (_, pair) = rows::Ends::new(ui, ("pair", d.id)).show(
+                ui,
+                |ui| ui.horizontal_wrapped(about),
+                |ui| {
                     let pair = widgets::primary(ui, "Pair");
-                    if said::named(pair, &format!("Pair {}", d.name)).clicked() {
-                        self.view.sheet = Sheet::PairSetup {
-                            target: d.clone(),
-                            requested: PULL_ONLY,
-                            offered: PULL_ONLY,
-                            listed: true,
-                        };
-                    }
-                });
-            });
+                    said::named(pair, &format!("Pair {}", d.name)).clicked()
+                },
+            );
+            if pair {
+                self.view.sheet = Sheet::PairSetup {
+                    target: d.clone(),
+                    requested: PULL_ONLY,
+                    offered: PULL_ONLY,
+                    listed: true,
+                };
+            }
         }
     }
 
@@ -109,11 +114,15 @@ impl App {
         let pal = Palette::of(ui.ctx());
         let name = &p.peer.name;
         let again = p.peer.must_pair_again();
-        ui.horizontal(|ui| {
+        let about = |ui: &mut Ui| {
             dot(ui, if p.online { pal.added } else { pal.muted() });
             ui.label(RichText::new(name).strong().color(pal.ink));
             widgets::small_muted(ui, peer_status(p, now_ms()));
-            rows::at_end(ui, ("unpair", p.peer.id), 0.0, |ui| {
+        };
+        rows::Ends::new(ui, ("unpair", p.peer.id)).show(
+            ui,
+            |ui| ui.horizontal_wrapped(about),
+            |ui| {
                 if again {
                     let pair = widgets::primary(ui, pair_again::BUTTON);
                     let called = format!("{} with {name}", pair_again::BUTTON);
@@ -125,8 +134,8 @@ impl App {
                 if said::named(unpair, &format!("Unpair {name}")).clicked() {
                     self.view.confirm = Some(Confirm::Unpair(p.peer.id));
                 }
-            });
-        });
+            },
+        );
         let old = p.peer.allows;
         let mut new = old;
         ui.indent(("allows", p.peer.id), |ui| {

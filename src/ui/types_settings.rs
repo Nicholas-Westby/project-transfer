@@ -5,7 +5,7 @@
 use super::preview_view::small_ticks;
 use super::theme::Palette;
 use super::type_editor::{self, Done, TypeDraft};
-use super::{focus, links, widgets};
+use super::{focus, links, rows, widgets};
 use crate::input_types::{BUILTINS, CustomType, InputType, MAX_CUSTOM_TYPES, TEXT};
 use egui::{CollapsingHeader, Label, RichText, Role, Ui, WidgetInfo};
 
@@ -63,9 +63,9 @@ pub(super) fn section(ui: &mut Ui, types: &mut Types, saved: &[CustomType]) {
     ui.add_space(4.0);
     let mut asked = None;
     for t in types.list.clone() {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(&t.name).color(pal.ink));
-            links::room(ui);
+        let row = rows::Ends::new(ui, ("type", t.id)).wrap();
+        let name = |ui: &mut Ui| ui.label(RichText::new(&t.name).color(pal.ink));
+        row.show(ui, name, |ui| {
             let edit = widgets::quiet(ui, "Edit", Some(pal.route));
             let name = format!("Edit the type {}", t.name);
             edit.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));

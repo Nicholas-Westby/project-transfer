@@ -239,7 +239,7 @@ impl App {
         ui.label(super::preview_view::ticks(&here, pal.ink));
         ui.add_space(10.0);
         widgets::muted(ui, "Projects folder");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(widgets::mono(display_path(&d.projects_folder)).color(pal.ink));
             links::room(ui);
             if widgets::quiet(ui, "Choose folder", Some(pal.route)).clicked()
