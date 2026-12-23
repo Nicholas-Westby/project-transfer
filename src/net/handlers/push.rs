@@ -1,10 +1,11 @@
 //! The receiving side of a push.
 
-use super::{Ctx, SessionState, refused};
+use super::{Ctx, GrantUse, SessionState, refused};
 use crate::logging::one_line;
 use crate::model::{Direction, FolderId, Project, ProjectId};
 use crate::net::{NetEvent, Writing};
 use crate::protocol::{Request, Response};
+use crate::remote_commands::PUSH_FILES;
 use crate::transfer::home::resolve_all;
 use crate::transfer::projects::{StartedBy, adopt, record_transfer, update_projects};
 use crate::transfer::{Applier, Op, clear_leftovers, validate_name, validate_rel};
@@ -34,6 +35,8 @@ pub struct PushState {
     failed: u64,
     /// Since the first folder of this push began.
     started: Instant,
+    /// None for a computer that may push whatever it likes.
+    used: Option<GrantUse>,
 }
 
 /// Which folder a push begins with and where the preview said it lands.
@@ -137,7 +140,10 @@ async fn begin(
     // with it; the computer that pushes stops at a refused folder.
     let kept = state.push.take().filter(|p| p.project == project.id);
     let (writing, counts) = match kept {
-        Some(p) => (p.writing, Some((p.files, p.bytes, p.failed, p.started))),
+        Some(p) => (
+            p.writing,
+            Some((p.files, p.bytes, p.failed, p.started, p.used)),
+        ),
         None => {
             let (by, name) = (&ctx.peer.name, &project.name);
             let claimed = ctx
@@ -229,7 +235,14 @@ async fn begin(
             root.display()
         ),
     }
-    let (files, bytes, failed, started) = counts.unwrap_or((0, 0, 0, Instant::now()));
+    let (files, bytes, failed, started, used) = match counts {
+        Some(counts) => counts,
+        None => {
+            let started = Instant::now();
+            let used = GrantUse::of(ctx, state, project.id, PUSH_FILES, Some(started)).await;
+            (0, 0, 0, started, used)
+        }
+    };
     info!(
         "{} began pushing to {}; setup took {:.1} s",
         ctx.peer.name,
@@ -245,6 +258,7 @@ async fn begin(
         bytes,
         failed,
         started,
+        used,
     });
     Response::Ok
 }
@@ -263,8 +277,7 @@ async fn end(ctx: &Ctx<'_>, state: &mut SessionState) -> Response {
     let peer = ctx.peer.id;
     let (project, files, failed) = (push.project, push.files, push.failed);
     let mb = push.bytes as f64 / 1e6;
-    let took = push.started.elapsed();
-    let secs = took.as_secs_f64();
+    let secs = push.started.elapsed().as_secs_f64();
     if let Err(e) = record_transfer(
         ctx.shared,
         project,
@@ -288,15 +301,9 @@ async fn end(ctx: &Ctx<'_>, state: &mut SessionState) -> Response {
             ctx.peer.name
         );
     }
-    super::approve_files::used(
-        ctx,
-        state,
-        project,
-        crate::remote_commands::PUSH_FILES,
-        failed != 0,
-        Some(took),
-    )
-    .await;
+    if let Some(used) = push.used {
+        used.end(failed != 0);
+    }
     let _ = ctx.shared.events.send(NetEvent::Received {
         project,
         peer,

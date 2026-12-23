@@ -101,7 +101,7 @@ fn used(ctx: &Ctx<'_>, project: ProjectId, command: CommandId, failed: bool, too
         project,
         command,
         peer: ctx.peer.id,
-        failed,
+        outcome: super::ended(failed),
         took: Some(took),
     });
 }

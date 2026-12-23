@@ -170,7 +170,9 @@ impl History {
     pub fn start(&mut self, run: PastRun) {
         let all = Arc::make_mut(&mut self.runs);
         let of = (run.project, run.row);
-        all.push_front(Arc::new(run));
+        // One by another computer is told of only once it is over.
+        let later = all.iter().take_while(|r| r.at_ms > run.at_ms).count();
+        all.insert(later, Arc::new(run));
         drop_oldest(all, PER_COMMAND, |r| (r.project, r.row) == of);
         drop_oldest(all, RUNS, |_| true);
         self.count();

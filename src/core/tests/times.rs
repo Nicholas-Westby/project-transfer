@@ -149,3 +149,23 @@ fn a_run_with_files_counts_from_when_the_command_starts() {
     assert!(shown.expect("a time") <= began.elapsed());
     assert_eq!(past(&f, p.id, c.id)[0].clock.read(), shown);
 }
+
+/// The network tells of another computer's pull, push or check only once
+/// that is over, and how long it took.
+#[test]
+fn what_another_computer_did_by_a_grant_is_listed_by_when_it_began() {
+    let (f, p, c) = command("echo hi");
+    let used = crate::net::NetEvent::UsedGrant {
+        project: p,
+        command: c.id,
+        peer: uuid::Uuid::from_u128(1),
+        outcome: Outcome::Completed,
+        took: Some(Duration::from_secs(600)),
+    };
+    let runtime = f.core.runtime.as_ref().unwrap();
+    runtime.block_on(f.core.core.other_net_event(used));
+    let run = &past(&f, p, c.id)[0];
+    let ago = crate::transfer::projects::now_ms() - run.at_ms;
+    assert!((600_000..605_000).contains(&ago), "{ago} ms ago");
+    assert_eq!(run.clock.read(), Some(Duration::from_secs(600)));
+}

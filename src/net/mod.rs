@@ -134,7 +134,7 @@ pub enum NetEvent {
         project: ProjectId,
         command: crate::model::CommandId,
         peer: InstanceId,
-        failed: bool,
+        outcome: crate::core::Outcome,
         /// How long this computer had a part in it. None for a pull that
         /// read no file.
         took: Option<std::time::Duration>,

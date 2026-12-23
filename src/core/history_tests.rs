@@ -51,6 +51,20 @@ fn the_session_is_bounded_even_with_many_commands() {
     assert_eq!(h.runs.len(), RUNS);
 }
 
+/// What another computer did by a grant is told of once it is over.
+#[test]
+fn runs_are_listed_by_when_they_began_whenever_they_are_told_of() {
+    let mut h = History::default();
+    let row = Row::Here(Uuid::new_v4());
+    for (source, at_ms) in [("first", 100), ("third", 300), ("second", 200)] {
+        let mut run = PastRun::new(Uuid::nil(), row, source.into());
+        run.at_ms = at_ms;
+        h.start(run);
+    }
+    let listed = h.recent(Uuid::nil(), row).map(|r| r.source.as_str());
+    assert_eq!(listed.collect::<Vec<_>>(), ["third", "second", "first"]);
+}
+
 /// It started before all the others and goes on, as a server or a long
 /// chain does, so that its end and its output still have a place to go.
 #[test]

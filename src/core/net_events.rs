@@ -15,18 +15,17 @@ impl Core {
                 project,
                 command,
                 peer,
-                failed,
+                outcome,
                 took,
             } => {
                 let source = format!("Requested by {}", self.peer_name(peer));
                 let mut run =
                     super::PastRun::new(project, crate::model::groups::Row::Here(command), source);
-                run.outcome = if failed {
-                    super::Outcome::Failed
-                } else {
-                    super::Outcome::Completed
-                };
+                run.outcome = outcome;
                 run.clock.end(took);
+                // Said once it is over, and listed by when it began.
+                let took = took.unwrap_or_default().as_millis();
+                run.at_ms = run.at_ms.saturating_sub(took.try_into().unwrap_or(0));
                 self.ui.update(|s| s.history.start(run));
             }
             NetEvent::Received {

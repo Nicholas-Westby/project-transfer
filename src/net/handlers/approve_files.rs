@@ -7,7 +7,6 @@ use crate::net::NetEvent;
 use crate::protocol::Response;
 use crate::remote_commands::{self, PULL_FILES, PUSH_FILES};
 use std::sync::Arc;
-use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::oneshot;
 
@@ -59,36 +58,4 @@ pub(super) async fn ask(
         Ok(Err(why)) => refused(why),
         Err(_) => refused("The host could not take the request. Try again."),
     })
-}
-
-/// A peer with general permission need not run a command to transfer.
-/// Attribute only uses of a scoped grant or an approved request.
-pub(super) async fn used(
-    ctx: &Ctx<'_>,
-    state: &SessionState,
-    project: ProjectId,
-    kind: &str,
-    failed: bool,
-    took: Option<Duration>,
-) {
-    if !ctx.by_offer && state.approved.is_none() {
-        return;
-    }
-    let peer = ctx.peer.id;
-    let projects = ctx.shared.projects.read().await;
-    if let Some(command) = crate::net::offer::grant(&projects, state, project, peer, kind)
-        && (ctx.by_offer
-            || state
-                .approved
-                .as_ref()
-                .is_some_and(|a| a.command.id == command))
-    {
-        let _ = ctx.shared.events.send(NetEvent::UsedGrant {
-            project,
-            command,
-            peer,
-            failed,
-            took,
-        });
-    }
 }

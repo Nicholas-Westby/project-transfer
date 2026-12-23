@@ -3,10 +3,12 @@
 //! network is validated before it touches the disk or the ignore rules.
 
 use super::Shared;
+use crate::core::Outcome;
 use crate::ignore_rules::Matcher;
 use crate::manifest::compose_for;
 use crate::model::{FolderId, Os, Peer, ProjectId};
 use crate::protocol::{FolderScan, Request, Response, write_msg};
+use crate::remote_commands::PULL_FILES;
 use crate::transfer::baseline;
 use crate::transfer::commands::{exchange_commands, taken_in};
 use crate::transfer::home::resolve;
@@ -22,6 +24,7 @@ use tracing::{debug, info};
 mod approve_files;
 mod details;
 mod folders;
+mod grant_use;
 mod groups;
 mod peek;
 pub mod proposals;
@@ -31,6 +34,7 @@ mod push_file;
 pub mod remote_run;
 mod scanned;
 mod status;
+use grant_use::GrantUse;
 use status::Check;
 
 pub struct Ctx<'a> {
@@ -60,9 +64,15 @@ pub struct SessionState {
     /// scan; older versions don't say.
     peer_os: Option<Os>,
     push: Option<push::PushState>,
-    /// The project of the pull that goes on, and when it read its first
-    /// file. One whose end was refused leaves this behind.
-    pull_began: Option<(ProjectId, Instant)>,
+    /// The pull that goes on, from its first file on. One whose end was
+    /// refused stays until another begins or the connection ends.
+    pull: Option<Pull>,
+}
+
+struct Pull {
+    project: ProjectId,
+    /// None for a computer that may pull whatever it likes.
+    used: Option<GrantUse>,
 }
 
 impl SessionState {
@@ -70,6 +80,14 @@ impl SessionState {
     pub(super) fn destination(&self) -> Option<(ProjectId, FolderId, &std::path::Path)> {
         let push = self.push.as_ref()?;
         Some((push.project, push.folder, push.applier.root()))
+    }
+}
+
+/// How what another computer did here came to its end.
+fn ended(failed: bool) -> Outcome {
+    match failed {
+        true => Outcome::Failed,
+        false => Outcome::Completed,
     }
 }
 
@@ -144,8 +162,10 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             folder,
             rel,
         } => {
-            if state.pull_began.is_none_or(|(of, _)| of != project) {
-                state.pull_began = Some((project, Instant::now()));
+            if state.pull.as_ref().is_none_or(|p| p.project != project) {
+                let began = Some(Instant::now());
+                let used = GrantUse::of(ctx, state, project, PULL_FILES, began).await;
+                state.pull = Some(Pull { project, used });
             }
             return pull::get_file(ctx, stream, project, folder, &rel).await;
         }
@@ -156,17 +176,14 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             max,
         } => return peek::read_file(ctx, stream, project, folder, &rel, max).await,
         Request::EndPull { project, files } => {
+            let used = match state.pull.take().filter(|p| p.project == project) {
+                Some(pull) => pull.used,
+                None => GrantUse::of(ctx, state, project, PULL_FILES, None).await,
+            };
             let response = pull::end_pull(ctx, project, files).await;
-            let began = state.pull_began.take().filter(|(of, _)| *of == project);
-            approve_files::used(
-                ctx,
-                state,
-                project,
-                crate::remote_commands::PULL_FILES,
-                !matches!(response, Response::Ok),
-                began.map(|(_, at)| at.elapsed()),
-            )
-            .await;
+            if let Some(used) = used {
+                used.end(!matches!(response, Response::Ok));
+            }
             response
         }
         Request::SyncProject {
