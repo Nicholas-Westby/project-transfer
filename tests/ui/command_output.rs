@@ -136,6 +136,35 @@ fn a_line_shows_as_soon_as_it_is_printed() {
     assert!(part.contains_rect(last), "{last:?} in {part:?}");
 }
 
+/// A third of the window, wherever the row is: far down the page it had
+/// room for three lines, and in a tall window no more than in a low one.
+#[test]
+fn every_commands_output_gets_the_same_share_of_the_window() {
+    for (size, tall) in [(SIZE, 240.0), ([1100.0, 1440.0], 480.0)] {
+        let fake = FakeBackend::seeded();
+        fake.update(|s| {
+            for c in &s.projects[0].commands {
+                let mut run = CommandRun::started(None);
+                (run.lines, run.status) = (lines(300), RunStatus::Exited(Some(0)));
+                s.command_runs.insert(c.id, run);
+            }
+        });
+        let mut h = build(fake, Box::new(NoPicker), size, 1.0, false);
+        for label in ["Install git hooks", "Fetch dependencies"] {
+            // Its size is that of what shows of it.
+            h.get_by_label(&format!("Copy output of {label}"))
+                .scroll_to_me();
+            h.run_ok();
+            let part = h.get_by_label(&format!("Output of {label}")).rect();
+            assert!(
+                (part.height() - tall).abs() < 1.0,
+                "{label} at {size:?}: {} for {tall}",
+                part.height()
+            );
+        }
+    }
+}
+
 #[test]
 fn a_run_for_someone_else_does_not_move_the_page() {
     let fake = FakeBackend::seeded();

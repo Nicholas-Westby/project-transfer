@@ -15,6 +15,8 @@ use std::sync::Arc;
 
 /// Room left of each output line for the mark of error output.
 const GUTTER: i8 = 10;
+/// The most of the window's height that an output takes under its row.
+const SHARE: f32 = 1.0 / 3.0;
 
 /// Draws `run` of the command `label`, which happens on the computer
 /// named `on` when it isn't this one.
@@ -49,7 +51,8 @@ pub(super) fn output_panel(
             let ends = rows::Ends::new(ui, ("output", panel));
             let printed = run.lines.iter().map(Arc::as_ref);
             let name = format!("Output of {label}");
-            lines(ui, ("output", panel), &name, 120.0, printed);
+            let tall = (ui.ctx().content_rect().height() * SHARE).round();
+            lines(ui, ("output", panel), &name, tall, printed);
             ui.add_space(4.0);
             if let Some(input) = &run.input {
                 view.replies
