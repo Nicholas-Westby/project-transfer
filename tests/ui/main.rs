@@ -35,6 +35,7 @@ mod details;
 mod dock;
 mod doodles;
 mod drive;
+mod enter_in_fields;
 mod expand;
 mod explain;
 mod file_inputs;

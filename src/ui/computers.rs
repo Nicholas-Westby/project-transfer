@@ -10,7 +10,7 @@ use super::{App, Confirm, Sheet, dialogs, pair_again, rows};
 use crate::core::{Action, PeerView, UiState};
 use crate::model::{InstanceId, Permissions};
 use crate::transfer::projects::now_ms;
-use egui::{Key, RichText, TextEdit, Ui};
+use egui::{RichText, TextEdit, Ui};
 
 pub const NO_PEERS: &str =
     "Open Project Transfer on another computer on this network. It will show up here.";
@@ -191,7 +191,7 @@ impl App {
             );
             said::field(ui, &r, "Address of the other computer");
             field = Some(r.clone());
-            send |= r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+            send |= widgets::entered(ui, &r);
             let ok = !self.view.address.trim().is_empty();
             send |= ui
                 .add_enabled(ok, egui::Button::new("Add computer"))

@@ -241,8 +241,7 @@ fn body(ui: &mut Ui, s: &UiState, over: &Over, peer: &str, d: &mut Draft) -> (bo
     if std::mem::take(&mut d.focus) {
         r.request_focus();
     }
-    let enter = patterns::alongside_field(ui, &mut d.alongside, focus)
-        || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+    let enter = patterns::alongside_field(ui, &mut d.alongside, focus) || widgets::entered(ui, &r);
     ui.add_space(8.0);
     if let Some(name) = &d.alongside {
         if name.trim().is_empty() || d.pattern.trim().is_empty() {

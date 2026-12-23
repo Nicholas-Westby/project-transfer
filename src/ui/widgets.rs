@@ -6,13 +6,16 @@ use super::theme::decor;
 use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
 use egui::{
-    Atom, Button, Color32, CornerRadius, FontId, IdSalt, Margin, Response, RichText, Role, Sense,
-    Stroke, TextEdit, TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText, vec2,
+    Atom, Button, Color32, CornerRadius, FontId, IdSalt, Response, RichText, Role, Sense, Stroke,
+    TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText, vec2,
 };
 use std::path::Path;
 
+#[path = "fields.rs"]
+mod fields;
 #[path = "fills.rs"]
 mod fills;
+pub use fields::{entered, field, hint};
 pub use fills::{danger, filled, glowing, primary, with_fill};
 
 /// A quiet "more" button for a row's menu, drawn as three dots.
@@ -80,22 +83,6 @@ pub fn caution(ui: &mut Ui, text: &str) -> Response {
 /// of code, the rest of it would read as the app's own words.
 pub fn code(name: &str) -> String {
     format!("`{}`", name.replace('`', "'"))
-}
-
-/// A text field as close-fitting as egui drew one up to 0.36. Since 0.37 it
-/// pads a field like a button and makes it as tall, which the sheets were not
-/// laid out for.
-pub fn field(ui: &mut Ui, edit: TextEdit<'_>) -> Response {
-    let button_height = std::mem::replace(&mut ui.spacing_mut().interact_size.y, 0.0);
-    let r = ui.add(edit.margin(Margin::symmetric(4, 2)));
-    ui.spacing_mut().interact_size.y = button_height;
-    r
-}
-
-/// Placeholder text for an empty field: "e.g. …". egui draws it in the
-/// faint `weak_text_color` the theme sets.
-pub fn hint(text: &str) -> RichText {
-    RichText::new(format!("e.g. {text}"))
 }
 
 pub fn mono(text: impl Into<String>) -> RichText {

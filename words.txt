@@ -4207,6 +4207,7 @@ log2
 logged
 logging
 logic
+logically
 login
 login-error
 logo

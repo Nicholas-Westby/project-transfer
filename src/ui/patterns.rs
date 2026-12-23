@@ -7,7 +7,7 @@ use super::said;
 use super::theme::Palette;
 use super::{focus, links, rows, widgets};
 use crate::ignore_rules::{Conditional, ProjectIgnores, check, trim};
-use egui::{Grid, Response, Ui};
+use egui::{Grid, Ui};
 mod entry;
 use entry::field;
 
@@ -241,7 +241,7 @@ pub(super) fn alongside_field(ui: &mut Ui, alongside: &mut Option<String>, focus
         ui,
         "A matching file in the same folder on either computer activates this rule.",
     );
-    entered(ui, &r)
+    widgets::entered(ui, &r)
 }
 
 pub(super) fn includes(ui: &mut Ui, list: &mut Vec<String>, draft: &mut String, folders: &[&str]) {
@@ -265,7 +265,7 @@ pub(super) fn includes(ui: &mut Ui, list: &mut Vec<String>, draft: &mut String, 
     // Read after the field takes this frame's typing, so a pattern typed
     // and entered in one frame still counts.
     let (pattern, problem, ok) = ready(draft, list);
-    if ok && (clicked || entered(ui, &r)) {
+    if ok && (clicked || widgets::entered(ui, &r)) {
         list.push(pattern);
         draft.clear();
         r.request_focus();
@@ -273,8 +273,4 @@ pub(super) fn includes(ui: &mut Ui, list: &mut Vec<String>, draft: &mut String, 
     if let Some(why) = problem {
         widgets::error_text(ui, &format!("This pattern can't be used: {why}."));
     }
-}
-
-fn entered(ui: &Ui, r: &Response) -> bool {
-    r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
 }

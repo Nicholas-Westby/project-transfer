@@ -1,4 +1,4 @@
-use super::{Editor, entered, rows, toggle, widgets};
+use super::{Editor, rows, toggle, widgets};
 use egui::{Response, TextEdit, Ui};
 
 impl Editor {
@@ -14,7 +14,7 @@ impl Editor {
                 |ui| (add(ui), toggle(ui, &mut self.alongside)),
             );
             self.focus_condition = focus;
-            let submit = clicked || entered(ui, &r);
+            let submit = clicked || widgets::entered(ui, &r);
             return (r, submit);
         };
         let mut pattern = |ui: &mut Ui| {
@@ -49,7 +49,7 @@ impl Editor {
             // on: the keyboard goes to the field that stays.
             r.request_focus();
         }
-        let submit = clicked || entered(ui, &c) || entered(ui, &r);
+        let submit = clicked || widgets::entered(ui, &c) || widgets::entered(ui, &r);
         (r, submit)
     }
 }

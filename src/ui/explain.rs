@@ -169,13 +169,7 @@ impl Panel {
         if r.changed() {
             self.result = None;
         }
-        let entered = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        if entered {
-            // Enter takes the keyboard out of a field: back in, for the
-            // next path.
-            r.request_focus();
-        }
-        pressed || (entered && !self.path.trim().is_empty())
+        pressed || (widgets::entered(ui, &r) && !self.path.trim().is_empty())
     }
 
     pub(super) fn preview(

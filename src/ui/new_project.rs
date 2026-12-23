@@ -59,7 +59,7 @@ impl App {
             if edit.gained_focus() || !edit.has_focus() && ui.memory(|m| m.focused().is_none()) {
                 edit.request_focus();
             }
-            let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let enter = widgets::entered(ui, &edit);
             widgets::small_muted(
                 ui,
                 "Other computers get this name too. You can add more folders later.",
