@@ -169,13 +169,19 @@ fn input_list(ui: &mut Ui, (sign, word): (&str, &str), each: &[(String, String)]
         let r = widgets::muted(ui, "(none)");
         said::label(&r, &format!("{word}: none"));
     }
-    for (var, says) in each {
-        let mut job = LayoutJob::default();
-        job.append(var, 16.0, format(ui, color, true));
-        job.append(&format!(": {says}"), 0.0, format(ui, color, false));
-        let r = ui.add(Label::new(job).wrap());
-        said::label(&r, &format!("{word}, {var}: {says}"));
-    }
+    let set_in = Margin {
+        left: 16,
+        ..Margin::ZERO
+    };
+    Frame::new().inner_margin(set_in).show(ui, |ui| {
+        for (var, says) in each {
+            let mut job = LayoutJob::default();
+            job.append(var, 0.0, format(ui, color, true));
+            job.append(&format!(": {says}"), 0.0, format(ui, color, false));
+            let r = ui.add(Label::new(job).wrap());
+            said::label(&r, &format!("{word}, {var}: {says}"));
+        }
+    });
 }
 
 /// What Pull files would give `from`, and the folders it could copy.

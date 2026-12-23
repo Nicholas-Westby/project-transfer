@@ -146,3 +146,13 @@ fn the_other_computers_words_are_groups_named_by_whose_they_are() {
         h.get(By::new().role(Role::Group).label(whose));
     }
 }
+
+/// A rule longer than a line keeps clear of the words over it on every
+/// line, not only on its first.
+#[test]
+fn an_inputs_rule_is_set_in_as_a_whole() {
+    let h = ui_harness(with(proposals::new_one));
+    let over = h.get_by_label("Inputs:").rect();
+    let rule = h.get_by_label_contains("Inputs, INPUT_VERSION: ").rect();
+    assert!(rule.left() >= over.left() + 16.0, "{rule:?} under {over:?}");
+}
