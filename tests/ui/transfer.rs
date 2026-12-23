@@ -4,7 +4,7 @@ use crate::ui_support::{FakeBackend, sample_preview, ui_harness};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::{Stopped, TransferState};
-use project_transfer::net::Place;
+use project_transfer::net::{NotApproved, Place};
 use project_transfer::transfer::{Failure, Summary};
 use project_transfer::ui::App;
 use std::time::{Duration, Instant};
@@ -94,17 +94,19 @@ fn the_sheet_names_folders_it_leaves_out() {
 /// The sheet after a transfer, or the comparison before it, stopped with
 /// `why`, which happened at `place`.
 fn failed(why: &str, place: Option<Place>, writing: bool) -> Harness<'static, App> {
+    stopped(Stopped {
+        why: why.into(),
+        place,
+        writing,
+        unapproved: None,
+    })
+}
+
+fn stopped(how: Stopped) -> Harness<'static, App> {
     let fake = FakeBackend::seeded();
     fake.update(|s| s.transfer = TransferState::Ready(sample_preview(s)));
     let mut h = ui_harness(fake.clone());
-    let why = why.to_string();
-    fake.update(|s| {
-        s.transfer = TransferState::Failed(Stopped {
-            why,
-            place,
-            writing,
-        })
-    });
+    fake.update(|s| s.transfer = TransferState::Failed(how));
     h.run();
     h
 }
@@ -121,6 +123,30 @@ fn a_comparison_that_stopped_says_which_computer_to_fix() {
     let h = failed(why, Some(Place::Here), false);
     h.get_by_label("This happened on this computer.");
     h.get_by_label("Nothing was copied. Fix it on this computer, then try again.");
+}
+
+/// Nothing went wrong on either computer, so there is nothing to fix.
+#[test]
+fn a_request_that_was_not_approved_says_who_said_so() {
+    for (how, said) in [
+        (
+            NotApproved::Denied,
+            "Someone on Desktop Swift Heron denied the request.",
+        ),
+        (
+            NotApproved::Unanswered,
+            "Nobody on Desktop Swift Heron answered the request in time. Ask again when someone \
+             is there.",
+        ),
+    ] {
+        let h = stopped(Stopped::of(&how.into(), false));
+        h.get_by_label("The request wasn't approved");
+        h.get_by_label(said);
+        h.get_by_label("Nothing was copied.");
+        for other in ["This happened", "Fix it", "The host"] {
+            assert!(h.query_by_label_contains(other).is_none(), "{other}");
+        }
+    }
 }
 
 #[test]

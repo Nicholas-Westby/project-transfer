@@ -92,6 +92,7 @@ impl Core {
                     core.ui.update(|s| s.transfer = TransferState::Ready(shown));
                 }
                 Err(e) => {
+                    core.list_unapproved(&req, &e);
                     let stopped = Stopped::of(&e, false);
                     let verb = if sync {
                         "sync"
@@ -99,8 +100,11 @@ impl Core {
                         verb(req.direction, false)
                     };
                     let said = stopped.said(&core.peer_name(req.peer));
-                    core.ui
-                        .error(format!("Could not prepare the {verb}: {said}"));
+                    let text = format!("Could not prepare the {verb}: {said}");
+                    match stopped.unapproved {
+                        Some(_) => core.ui.warn(text),
+                        None => core.ui.error(text),
+                    }
                     core.ui
                         .update(|s| s.transfer = TransferState::Failed(stopped));
                 }

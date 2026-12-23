@@ -4,7 +4,7 @@ use super::alerts::Alert;
 use super::{Core, StateHandle};
 use crate::chain::{Chain, Shown};
 use crate::model::{Command, InstanceId, Project, ProjectId};
-use crate::net::Refusal;
+use crate::net::{NotApproved, Refusal};
 use crate::run_files::RunFolder;
 use crate::{command_inputs, input_types, remote_commands};
 use std::path::PathBuf;
@@ -194,9 +194,7 @@ impl Core {
                         "Turned away {}: it asked to run `{}`, and nobody here answered in time.",
                         request.computer, request.command.label
                     ));
-                    return Err(Refusal::told(
-                        "The approval request expired. Ask again when someone is there.",
-                    ));
+                    return Err(Refusal::told(NotApproved::Unanswered.to_string()));
                 }
                 choice = reply.changed() => {
                     if choice.is_ok() && *reply.borrow() {
@@ -206,7 +204,7 @@ impl Core {
                         "Denied {}'s request to run `{}`.",
                         request.computer, request.command.label
                     ));
-                    return Err(Refusal::told("The host declined this request."));
+                    return Err(Refusal::told(NotApproved::Denied.to_string()));
                 }
                 _ = check.tick() => {
                     let all = self.shared.projects.read().await;

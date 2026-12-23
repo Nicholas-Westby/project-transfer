@@ -227,6 +227,7 @@ fn a_pick_while_the_last_result_is_open_closes_it_and_starts() {
                 why: "Desktop Swift Heron went away.".into(),
                 place: Some(Place::Connection),
                 writing: true,
+                unapproved: None,
             })
         },
         nothing_to_do,

@@ -37,6 +37,7 @@
 04f-ignore-dialog-light
 04g-ignore-dialog-blank
 04h-preview-keyboard-on-a-line
+04i-not-approved
 04x
 05-running
 06-finished
@@ -1712,7 +1713,6 @@ came
 can
 can't
 cancel
-cancel's
 cancellable
 cancellation
 cancelled
@@ -2023,7 +2023,6 @@ compactly
 company
 company's
 compare
-compare's
 compared
 compares
 comparing

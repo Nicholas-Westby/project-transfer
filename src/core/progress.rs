@@ -228,6 +228,7 @@ mod tests {
             why: "stopped".into(),
             place: Some(crate::net::Place::Connection),
             writing: true,
+            unapproved: None,
         });
         ui.update(|s| s.transfer = end.clone());
         tx.send(file("c.txt", 3_000)).unwrap();

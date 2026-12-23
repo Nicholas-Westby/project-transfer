@@ -55,7 +55,7 @@ mod through_tests;
 
 pub use client::{Connection, NotThePairedComputer};
 pub use fault::{Disconnected, OnPeer, Place, lost, on_peer};
-pub use gate::{Refusal, UNPAIRED, may_ask};
+pub use gate::{NotApproved, Refusal, UNPAIRED, may_ask};
 pub use handlers::proposals::{Ask, Asked};
 pub use handlers::remote_run::{RemoteRun, RemoteRunRequest, RunFilesRequest};
 pub use older::OlderVersion;

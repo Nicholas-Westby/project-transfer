@@ -20,13 +20,13 @@ fn gated(pair: &Pair, p: ProjectId) -> CommandId {
 }
 
 /// The last thing a copy said, and whether it was a warning.
-fn last_said(core: &AppCore) -> (ActivityKind, String) {
+pub(super) fn last_said(core: &AppCore) -> (ActivityKind, String) {
     let s = core.state();
     let line = s.activity.last().unwrap();
     (line.kind, line.text.clone())
 }
 
-fn pending(pair: &Pair, previous: Option<Uuid>) -> Uuid {
+pub(super) fn pending(pair: &Pair, previous: Option<Uuid>) -> Uuid {
     wait(&pair.host, "a fresh decision", |s| {
         s.approvals.first().is_some_and(|a| Some(a.id) != previous)
     });

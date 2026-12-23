@@ -4,7 +4,7 @@
 //! above them all.
 use super::control_pull_words::{By, Went};
 use super::history_tracking::Tracking;
-use super::{Core, Outcome, PastRun, RunClock, StateHandle};
+use super::{Core, Outcome, PastRun, RunClock, StateHandle, Stopped};
 use crate::control::commands::Offered;
 use crate::control::job::Job;
 use crate::control::pull::PullEnd;
@@ -38,6 +38,25 @@ impl Core {
     }
 
     pub(super) fn track_files(&self, req: &TransferRequest) -> Option<Tracking> {
+        Some(self.files_run(req)?.track_now(&self.ui))
+    }
+
+    /// Lists a transfer that the other computer's user didn't approve, as
+    /// one that a program asks for is listed. It never started, so it
+    /// took no time.
+    pub(super) fn list_unapproved(&self, req: &TransferRequest, e: &anyhow::Error) {
+        let stopped = Stopped::of(e, false);
+        if stopped.unapproved.is_some()
+            && let Some(run) = self.files_run(req)
+        {
+            let run = run.track(&self.ui, &RunClock::default());
+            run.print(true, stopped.said(&self.peer_name(req.peer)));
+            run.finish(Outcome::Failed);
+        }
+    }
+
+    /// `req` as a run of the file command it goes by, if there is one.
+    fn files_run(&self, req: &TransferRequest) -> Option<PastRun> {
         let kind = match req.direction {
             Direction::Push => PUSH_FILES,
             Direction::Pull => PULL_FILES,
@@ -56,7 +75,7 @@ impl Core {
             "Send everything",
             if req.send_everything { "Yes" } else { "No" },
         );
-        Some(run.track_now(&self.ui))
+        Some(run)
     }
 }
 

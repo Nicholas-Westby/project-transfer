@@ -244,7 +244,7 @@ fn a_compare_by_a_file_command_that_needs_approval_asks_for_it() {
         let (_, (status, a)) = asked(false);
         assert_eq!(status, 502, "{a}");
         let said = a["error"].as_str().unwrap();
-        assert!(said.contains("declined"), "{said}");
+        assert!(said.ends_with(" denied the request."), "{said}");
         assert!(!said.contains("permissions"), "{said}");
     }
     // A grant that needs no approval reads the same, so nobody is asked.

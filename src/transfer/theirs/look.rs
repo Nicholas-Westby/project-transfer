@@ -4,9 +4,8 @@
 use super::{Stage, Theirs};
 use crate::model::{CommandId, ProjectId};
 use crate::net::Connection;
-use crate::protocol::{RemoteCommand, Request, Response};
+use crate::protocol::RemoteCommand;
 use crate::remote_commands::{PULL_FILES, PUSH_FILES};
-use crate::transfer::prepare::unexpected;
 
 impl Theirs {
     /// The grant a look at both copies has to have approved first. Either
@@ -43,11 +42,7 @@ impl Theirs {
     ) -> anyhow::Result<()> {
         if let Some(command) = self.to_approve_a_look(project) {
             told(Stage::Asked);
-            let ask = Request::ApproveFiles { project, command };
-            match conn.request(&ask).await? {
-                Response::Ok => (),
-                other => return Err(unexpected(conn, "the compare's approval", other)),
-            }
+            super::approved(conn, project, command).await?;
         }
         told(Stage::Cleared);
         Ok(())

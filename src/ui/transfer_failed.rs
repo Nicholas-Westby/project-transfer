@@ -13,15 +13,19 @@ use egui::{Label, RichText, Ui};
 /// stopped: what went wrong, where, and what to do. True once closed.
 pub(super) fn body(ui: &mut Ui, s: &Stopped, peer: &str) -> bool {
     let pal = Palette::of(ui.ctx());
-    let title = match s.writing {
-        true => "The transfer stopped",
-        false => "Could not compare the folders",
+    let title = match (s.writing, s.unapproved) {
+        (true, _) => "The transfer stopped",
+        (false, Some(_)) => "The request wasn't approved",
+        (false, None) => "Could not compare the folders",
     };
     dialogs::sheet_title(ui, title);
     dialogs::sheet_body(ui, |ui| match s.place {
-        // A cancel's own words say all there is.
+        // Nothing went wrong, so there is nothing to fix.
         None => {
-            ui.add(Label::new(RichText::new(&s.why).color(pal.ink)).wrap());
+            ui.add(Label::new(RichText::new(s.said(peer)).color(pal.ink)).wrap());
+            if s.unapproved.is_some() {
+                widgets::small_muted(ui, copied(s));
+            }
         }
         Some(place) => {
             ui.add(Label::new(RichText::new(&s.why).color(pal.removed)).wrap());
@@ -33,11 +37,15 @@ pub(super) fn body(ui: &mut Ui, s: &Stopped, peer: &str) -> bool {
     done_row(ui)
 }
 
-fn advice(s: &Stopped, place: Place, peer: &str) -> String {
-    let copied = match s.writing {
+fn copied(s: &Stopped) -> &'static str {
+    match s.writing {
         true => "Files already copied stay in place.",
         false => "Nothing was copied.",
-    };
+    }
+}
+
+fn advice(s: &Stopped, place: Place, peer: &str) -> String {
+    let copied = copied(s);
     // Most errors say what to do already.
     if s.why.to_lowercase().contains("try again") {
         return copied.into();

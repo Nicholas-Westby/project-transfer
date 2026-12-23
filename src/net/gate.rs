@@ -2,6 +2,7 @@
 
 use crate::model::{Peer, Permissions};
 use crate::protocol::Request;
+use std::fmt;
 
 pub const UNPAIRED: &str = "These computers aren't paired. Pair them, then try again.";
 pub const IDENTITY_CHANGED: &str = "This computer's identity changed. Unpair it and pair again.";
@@ -45,6 +46,52 @@ impl Refusal {
         }
     }
 }
+
+/// How a request that a computer's user has to approve ended without it.
+/// Nothing is wrong on either computer then, so it is no error of theirs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotApproved {
+    Denied,
+    /// Nobody answered in time.
+    Unanswered,
+}
+
+impl NotApproved {
+    /// What the computer that asked is sent. Every version sends these
+    /// words, and the other one goes by them: leave them as they are.
+    fn sent(self) -> &'static str {
+        match self {
+            NotApproved::Denied => "The host declined this request.",
+            NotApproved::Unanswered => {
+                "The approval request expired. Ask again when someone is there."
+            }
+        }
+    }
+
+    /// Which of them a refusal is, if any.
+    pub fn read(refusal: &str) -> Option<NotApproved> {
+        let all = [NotApproved::Denied, NotApproved::Unanswered];
+        all.into_iter().find(|n| n.sent() == refusal)
+    }
+
+    /// The same for the user who asked, by the other computer's name.
+    pub fn said(self, peer: &str) -> String {
+        match self {
+            NotApproved::Denied => format!("Someone on {peer} denied the request."),
+            NotApproved::Unanswered => format!(
+                "Nobody on {peer} answered the request in time. Ask again when someone is there."
+            ),
+        }
+    }
+}
+
+impl fmt::Display for NotApproved {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.sent())
+    }
+}
+
+impl std::error::Error for NotApproved {}
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Need {

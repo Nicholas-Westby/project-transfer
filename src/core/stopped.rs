@@ -1,7 +1,7 @@
 //! Why a transfer, or the comparison before it, stopped, and where it went
 //! wrong: on this computer, on the other one or in the connection.
 
-use crate::net::Place;
+use crate::net::{NotApproved, Place};
 use crate::transfer::Cancelled;
 
 /// Why a transfer, or the comparison before it, stopped.
@@ -9,30 +9,35 @@ use crate::transfer::Cancelled;
 pub struct Stopped {
     /// What went wrong, in the error's words.
     pub why: String,
-    /// Where it went wrong; None once cancelled, which happened nowhere in
-    /// particular.
+    /// Where it went wrong; None once cancelled or not approved, which
+    /// went wrong nowhere.
     pub place: Option<Place>,
     /// Whether it stopped while writing, so some files may be copied
     /// already; false while comparing, before anything is written.
     pub writing: bool,
+    /// Set where the other computer's user didn't approve it.
+    pub unapproved: Option<NotApproved>,
 }
 
 impl Stopped {
     pub fn of(e: &anyhow::Error, writing: bool) -> Stopped {
-        let cancelled = e.downcast_ref::<Cancelled>().is_some();
+        let unapproved = e.downcast_ref::<NotApproved>().copied();
+        let nowhere = unapproved.is_some() || e.is::<Cancelled>();
         Stopped {
             why: format!("{e:#}"),
-            place: (!cancelled).then(|| Place::of(e)),
+            place: (!nowhere).then(|| Place::of(e)),
             writing,
+            unapproved,
         }
     }
 
     /// What went wrong and where, as one text for the activity strip and
     /// a batch's projects.
     pub fn said(&self, peer: &str) -> String {
-        match self.place {
-            Some(place) => placed(&self.why, place, peer),
-            None => self.why.clone(),
+        match (self.unapproved, self.place) {
+            (Some(not), _) => not.said(peer),
+            (None, Some(place)) => placed(&self.why, place, peer),
+            (None, None) => self.why.clone(),
         }
     }
 }
@@ -74,6 +79,19 @@ mod tests {
         assert_eq!(
             here.said("Desk"),
             "The disk is full. This happened on this computer."
+        );
+    }
+
+    #[test]
+    fn a_request_that_was_not_approved_went_wrong_nowhere() {
+        let denied = Stopped::of(&NotApproved::Denied.into(), false);
+        assert_eq!(denied.place, None);
+        assert_eq!(denied.said("Desk"), "Someone on Desk denied the request.");
+        let unanswered = Stopped::of(&NotApproved::Unanswered.into(), false);
+        assert_eq!(unanswered.place, None);
+        assert_eq!(
+            unanswered.said("Desk"),
+            "Nobody on Desk answered the request in time. Ask again when someone is there."
         );
     }
 

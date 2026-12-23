@@ -536,6 +536,7 @@ NorthEast
 NorthWest
 NotADirectory
 NotAllowed
+NotApproved
 NotFound
 NotMade
 NotStarted

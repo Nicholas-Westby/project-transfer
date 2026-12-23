@@ -7,8 +7,9 @@ use super::{FakeBackend, shot};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use project_transfer::core::TransferState;
+use project_transfer::core::{Stopped, TransferState};
 use project_transfer::model::ThemeChoice;
+use project_transfer::net::NotApproved;
 use project_transfer::ui::App;
 use std::path::Path;
 use std::sync::Arc;
@@ -67,6 +68,13 @@ pub fn all(dir: &Path) {
         h.get_by_role_and_label(Role::List, "Changed").focus();
         h.run_ok();
         h.key_press(egui::Key::ArrowDown);
+    });
+    let f = FakeBackend::seeded();
+    f.update(|s| s.transfer = TransferState::Ready(sample_preview(s)));
+    let denied = f.clone();
+    shot(dir, "04i-not-approved", f, |_| {
+        let how = Stopped::of(&NotApproved::Denied.into(), false);
+        denied.update(|s| s.transfer = TransferState::Failed(how));
     });
 }
 

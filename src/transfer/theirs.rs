@@ -3,7 +3,7 @@
 
 use super::prepare::unexpected;
 use crate::model::{CommandId, Direction, Permissions, ProjectId};
-use crate::net::{Connection, on_peer};
+use crate::net::{Connection, NotApproved, on_peer};
 use crate::protocol::{ProjectSummary, Request, Response};
 use crate::remote_commands::{pull_offers, push_offers};
 
@@ -50,6 +50,24 @@ pub(super) async fn status(conn: &mut Connection) -> anyhow::Result<Theirs> {
     }
 }
 
+/// Has the other computer's user approve `command`. That they didn't is
+/// an error of its own kind, as nothing went wrong there.
+async fn approved(
+    conn: &mut Connection,
+    project: ProjectId,
+    command: CommandId,
+) -> anyhow::Result<()> {
+    let ask = Request::ApproveFiles { project, command };
+    match conn.request(&ask).await? {
+        Response::Ok => Ok(()),
+        Response::Refused { reason } => Err(match NotApproved::read(&reason) {
+            Some(not) => not.into(),
+            None => on_peer(reason),
+        }),
+        other => Err(unexpected(conn, "the request for approval", other)),
+    }
+}
+
 impl Theirs {
     /// The grant this transfer has to have approved first: one that needs
     /// its user's approval and that the transfer goes by. A computer that
@@ -79,11 +97,7 @@ impl Theirs {
     ) -> anyhow::Result<()> {
         if let Some(command) = self.to_approve(project, direction) {
             told(Stage::Asked);
-            let ask = Request::ApproveFiles { project, command };
-            match conn.request(&ask).await? {
-                Response::Ok => (),
-                other => return Err(unexpected(conn, "the file transfer approval", other)),
-            }
+            approved(conn, project, command).await?;
         }
         told(Stage::Cleared);
         Ok(())

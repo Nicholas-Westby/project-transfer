@@ -5,7 +5,7 @@
 use super::*;
 use crate::command_text::CommandText;
 use crate::core::Approval;
-use crate::net::Refusal;
+use crate::net::{NotApproved, Refusal};
 
 const LAPTOP: InstanceId = InstanceId::from_u128(1);
 
@@ -31,6 +31,8 @@ fn a_no_is_told_as_what_the_user_did() {
     f.act(Action::AnswerRun(id, false));
     let refused = runtime.block_on(waits).unwrap().unwrap_err();
     assert_eq!(refused, Refusal::told("The host declined this request."));
+    let read = NotApproved::read(&refused.theirs);
+    assert_eq!(read, Some(NotApproved::Denied));
     let said = f.last_activity();
     assert_eq!(said.kind, ActivityKind::Info);
     assert_eq!(said.text, "Denied Laptop's request to run `Water`.");
@@ -49,6 +51,7 @@ fn a_request_nobody_answers_is_told_here_too() {
     let refused = hurried.block_on(f.core.core.approve(ask.into()));
     let why = "The approval request expired. Ask again when someone is there.";
     assert_eq!(refused.unwrap_err(), Refusal::told(why));
+    assert_eq!(NotApproved::read(why), Some(NotApproved::Unanswered));
     let said = f.last_activity();
     assert_eq!(said.kind, ActivityKind::Warn);
     assert_eq!(

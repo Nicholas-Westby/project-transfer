@@ -34,6 +34,7 @@ fn sync_details_says_why_it_cannot_run() {
                     why: "stopped".into(),
                     place: None,
                     writing: true,
+                    unapproved: None,
                 })
             },
             "Another transfer is open",
