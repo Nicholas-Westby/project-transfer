@@ -51,6 +51,21 @@ fn note_width<R>(ui: &Ui, key: Id, out: &ScrollAreaOutput<R>) {
     }
 }
 
+/// Asks for another frame where egui moved an area after what is in it was
+/// `placed`, with its top at that height: on to the end of an output as a
+/// line comes in, or back when there is less of it. egui asks for none, so
+/// the last line stayed out of sight until something else had the window
+/// drawn again.
+fn note_move<R>(ui: &Ui, placed: f32, out: &ScrollAreaOutput<R>) {
+    let now = out.inner_rect.top() - out.state.unclamped_offset().y;
+    // egui places it at a whole pixel, which zoomed far out is more than
+    // a point: without room for that, every frame would ask for the next.
+    let pixel = 1.0 / ui.ctx().pixels_per_point();
+    if (now - placed).abs() > pixel.max(1.0) {
+        ui.ctx().request_repaint();
+    }
+}
+
 /// Runs `show` with scroll bars whose handle stands out 3:1 from its
 /// track: egui draws a handle in a control's fill, which barely differs
 /// from the ground the track is. What is inside the area keeps the style
@@ -111,15 +126,18 @@ pub fn text<R>(
     let mut within = None;
     let key = stop.with("wider than its area");
     let area = sideways(ui, key, prompt(area)).id_salt(salt);
+    let mut placed = 0.0;
     let out = handles(ui, |ui, kept| {
         area.show(ui, |ui| {
             inside(ui, kept);
+            placed = ui.max_rect().top();
             let r = stop_at(ui, stop, name, LINE, add);
             within = reveal(ui, Some(stop));
             r
         })
     });
     note_width(ui, key, &out);
+    note_move(ui, placed, &out);
     after(ui, stop, more(&out), out.inner_rect);
     through(ui, within, out.inner_rect);
     out

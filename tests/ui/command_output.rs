@@ -36,8 +36,8 @@ fn visible(h: &Window, button: &str, status: &str) {
     );
 }
 
-fn lines() -> Vec<OutputLine> {
-    (0..24)
+fn lines(n: usize) -> Vec<OutputLine> {
+    (0..n)
         .map(|i| OutputLine {
             stderr: false,
             text: format!("line {i}"),
@@ -55,7 +55,7 @@ fn the_status_stays_in_sight_as_output_grows_and_the_run_finishes() {
     });
     h.run_ok();
     visible(&h, BUTTON, "Running…");
-    fake.update(|s| s.command_runs.get_mut(&HOOKS).unwrap().lines = lines());
+    fake.update(|s| s.command_runs.get_mut(&HOOKS).unwrap().lines = lines(24));
     h.run_ok();
     visible(&h, BUTTON, "Running…");
     fake.update(|s| s.command_runs.get_mut(&HOOKS).unwrap().status = RunStatus::Exited(Some(0)));
@@ -77,7 +77,7 @@ fn chains_and_commands_asked_of_a_peer_bring_their_own_output_into_view() {
     fake.update(|s| {
         let mut run = CommandRun::started(None);
         run.at = Some("Waiting to try again".into());
-        run.lines = lines();
+        run.lines = lines(24);
         s.command_runs.insert(RELEASE, run);
     });
     h.run_ok();
@@ -85,7 +85,7 @@ fn chains_and_commands_asked_of_a_peer_bring_their_own_output_into_view() {
     click(&mut h, "Run API token");
     fake.update(|s| {
         let mut run = CommandRun::asked();
-        run.lines = lines();
+        run.lines = lines(24);
         run.status = RunStatus::Exited(Some(0));
         s.remote_runs.insert((DESKTOP, remote::TOKEN), run);
     });
@@ -114,9 +114,29 @@ fn scrolling_away_while_a_command_runs_stops_following_it() {
     h.run_ok();
     let away = h.get_by_label(BUTTON).rect().top();
     assert!(away > showing.top());
-    fake.update(|s| s.command_runs.get_mut(&HOOKS).unwrap().lines = lines());
+    fake.update(|s| s.command_runs.get_mut(&HOOKS).unwrap().lines = lines(24));
     h.run_ok();
     assert_eq!(h.get_by_label(BUTTON).rect().top(), away);
+}
+
+/// Nothing else has the window drawn again while a command is quiet.
+#[test]
+fn a_line_shows_as_soon_as_it_is_printed() {
+    let fake = FakeBackend::seeded();
+    let mut h = window(&fake);
+    click(&mut h, BUTTON);
+    let mut run = CommandRun::started(None);
+    run.status = RunStatus::Exited(Some(0));
+    fake.update(|s| {
+        s.command_runs.insert(HOOKS, run);
+    });
+    for n in 1..=30 {
+        fake.update(|s| s.command_runs.get_mut(&HOOKS).unwrap().lines = lines(n));
+        h.run_ok();
+    }
+    let part = h.get_by_label("Output of Install git hooks").rect();
+    let last = h.get_by_label("line 29").rect();
+    assert!(part.contains_rect(last), "{last:?} in {part:?}");
 }
 
 #[test]
@@ -126,7 +146,7 @@ fn a_run_for_someone_else_does_not_move_the_page() {
     let before = h.get_by_label(BUTTON).rect();
     fake.update(|s| {
         let mut run = CommandRun::started(Some("Laptop".into()));
-        run.lines = lines();
+        run.lines = lines(24);
         s.command_runs.insert(HOOKS, run);
     });
     h.run_ok();
@@ -189,7 +209,7 @@ fn hide_only_folds_one_run_even_when_the_next_finishes_between_frames() {
     let finish = || {
         fake.update(|s| {
             let mut run = CommandRun::started(Some("Laptop".into()));
-            run.lines = lines();
+            run.lines = lines(24);
             run.status = RunStatus::Exited(Some(0));
             s.command_runs.insert(HOOKS, run);
         })
