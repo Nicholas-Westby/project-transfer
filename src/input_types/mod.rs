@@ -15,6 +15,7 @@ mod custom;
 mod flaws;
 mod kind;
 mod limits;
+mod odd;
 mod path;
 mod pattern;
 mod reading;

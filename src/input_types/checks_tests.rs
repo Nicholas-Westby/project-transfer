@@ -66,7 +66,6 @@ fn dates_are_real_days() {
         "2026/03/09",
         "20260309",
         "2026-03-09T10:00",
-        "2026-03-0٩",
     ] {
         assert_eq!(reason("date", v), "", "{v}");
     }
@@ -184,7 +183,6 @@ fn ip_addresses_are_one_address_of_either_version() {
     for v in [
         "localhost",
         "desk.local",
-        "10.0.0.5.",
         ".10.0.0.5",
         "10.0.0.5-10.0.0.9",
         "10.0.0.5,10.0.0.6",
@@ -212,6 +210,7 @@ fn an_ip_address_is_told_what_is_wrong_with_it() {
                 as a number in base 8.";
     let over = "One of its numbers is over 255.";
     let four = "An IPv4 address has four numbers with dots between them.";
+    let dot = "It has a dot at the end: leave the dot out.";
     for (v, why) in [
         ("192.168.1.20:8080", port),
         ("192.168.1.20:", port),
@@ -232,6 +231,7 @@ fn an_ip_address_is_told_what_is_wrong_with_it() {
         ("192.168.1", four),
         ("10.0.0.0.5", four),
         ("3232235796", four),
+        ("10.0.0.5.", dot),
     ] {
         assert_eq!(reason("ip", v), why, "{v}");
     }

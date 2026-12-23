@@ -201,3 +201,31 @@ fn a_text_with_nothing_to_read_in_it_is_blank() {
         assert!(!blank(text), "{text:?}");
     }
 }
+
+#[test]
+fn a_character_is_taken_for_the_plain_one_it_reads_as() {
+    for (c, plain) in [
+        ('１', '1'),
+        ('．', '.'),
+        ('。', '.'),
+        ('｡', '.'),
+        ('＠', '@'),
+        ('ｅ', 'e'),
+        // Digits of other scripts, and of a row that has others beside it.
+        ('٠', '0'),
+        ('٥', '5'),
+        ('९', '9'),
+        ('\u{1D7D7}', '9'),
+        ('\u{1D7FF}', '9'),
+        ('–', '-'),
+        ('—', '-'),
+        ('\u{2212}', '-'),
+        ('\u{435}', 'e'),
+        ('\u{410}', 'A'),
+    ] {
+        assert_eq!(taken_for(c), Some(plain), "U+{:04X}", u32::from(c));
+    }
+    for c in ['1', '.', 'é', '年', '½', '✓', '\u{200B}', '\u{A0}'] {
+        assert_eq!(taken_for(c), None, "U+{:04X}", u32::from(c));
+    }
+}

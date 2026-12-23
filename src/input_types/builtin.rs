@@ -1,7 +1,7 @@
 //! The app's own types. Each says what it takes in words and lists values
 //! that fit and values that don't, which a test holds it to.
 
-use super::{checks, path};
+use super::{checks, odd, path};
 use std::path::Path;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -243,6 +243,15 @@ impl Builtin {
     /// nothing when the rule itself says it all. It never repeats the
     /// value, which may be a secret.
     pub fn check(&self, value: &str, folder: Option<&Path>) -> Result<(), String> {
+        let rule = |value: &str| self.rule(value, folder);
+        rule(value).map_err(|why| match why.is_empty() {
+            true => odd::reason(value, rule),
+            false => why,
+        })
+    }
+
+    /// The same without a look at what the value may seem to be.
+    fn rule(&self, value: &str, folder: Option<&Path>) -> Result<(), String> {
         if self.kind == Kind::Text {
             return Ok(());
         }

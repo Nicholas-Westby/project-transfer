@@ -243,6 +243,43 @@ pub fn mimics(c: char) -> bool {
     sign || unicode_security::skeleton(c.encode_utf8(&mut one)).all(|k| k.is_ascii())
 }
 
+/// The ASCII character a reader takes `c` for, which isn't one itself:
+/// what it is in its usual form (NFKC), such as a full-width one, the same
+/// digit in another script, or what it is drawn like, such as a Cyrillic
+/// letter or a dash. None for one that passes for no single one, such as
+/// é.
+pub fn taken_for(c: char) -> Option<char> {
+    if c.is_ascii() || hides(c) {
+        return None;
+    }
+    let mut one = [0; 4];
+    only(std::iter::once(c).nfkc()).or_else(|| match c.general_category() {
+        GeneralCategory::DecimalNumber => digit(c),
+        GeneralCategory::DashPunctuation => Some('-'),
+        // The full stop of Chinese and Japanese, which their input methods
+        // type for a dot.
+        _ if matches!(c, '\u{3002}' | '\u{FF61}') => Some('.'),
+        _ => only(unicode_security::skeleton(c.encode_utf8(&mut one))),
+    })
+}
+
+/// The first of `chars`, if it is ASCII and all there is.
+fn only(mut chars: impl Iterator<Item = char>) -> Option<char> {
+    let first = chars.next().filter(char::is_ascii)?;
+    chars.next().is_none().then_some(first)
+}
+
+/// What a decimal digit of any script stands for. Unicode has each
+/// script's ten in a row from zero on, and some of those rows side by side.
+fn digit(c: char) -> Option<char> {
+    let decimal = |code: u32| {
+        let c = char::from_u32(code);
+        c.is_some_and(|c| c.general_category() == GeneralCategory::DecimalNumber)
+    };
+    let before = (1..u32::from(c)).take_while(|back| decimal(u32::from(c) - back));
+    char::from_digit(before.count() as u32 % 10, 10)
+}
+
 #[cfg(test)]
 #[path = "chars_tests.rs"]
 mod tests;

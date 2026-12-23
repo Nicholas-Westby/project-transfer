@@ -44,6 +44,7 @@
 2Jxxx
 3Db
 8.8.8.8
+80::1
 ::1
 ::ffff:10
 ::ffff:192
@@ -230,7 +231,9 @@ CurDir
 CurrencySymbol
 CursorIcon
 CustomType
+DashPunctuation
 DBus
+DecimalNumber
 DefaultGuard
 DefaultHasher
 DeleteCommand

@@ -9,6 +9,7 @@
 001b
 005f59
 00634f
+007f
 00a0
 00a5
 00ad
@@ -561,6 +562,8 @@
 1d22
 1d2443
 1d41a
+1d7d7
+1d7ff
 1dc0
 1def
 1dff
@@ -607,6 +610,7 @@
 201c
 201d
 2026-03-09t10
+2026年
 202a
 202e
 202e45
@@ -1147,6 +1151,7 @@ amd
 amend
 among
 amp
+ample
 an
 ancestor
 ancestors
@@ -1271,6 +1276,7 @@ arrows
 art
 as
 ascii
+ase
 aside
 aside2
 ask
@@ -2257,6 +2263,7 @@ decide
 decided
 decides
 deciding
+decimal
 decimals
 decision
 decisions
@@ -2798,6 +2805,7 @@ ex
 exa
 exact
 exactly
+exam
 example
 example's
 examples
@@ -2957,6 +2965,7 @@ fe0e
 fe0f
 fe20
 fe2f
+fe80
 fearless
 feathered
 feature
@@ -2989,6 +2998,7 @@ ff0f
 ff11
 ff1a
 ff1b
+ff20
 ff21
 ff24
 ff3c
@@ -3606,6 +3616,7 @@ humble
 hundred
 hundreds
 hung
+hunt
 hunter2
 hurries
 hurry
@@ -3645,6 +3656,7 @@ identifies
 identities
 identity
 ideograph
+ideographic
 idle
 idx
 if
@@ -5097,6 +5109,7 @@ player1
 players
 playing
 plays
+ple
 plenty
 plist
 plot
@@ -5390,6 +5403,7 @@ quoted
 quotes
 quoting
 r
+r2
 ra
 race
 radio
@@ -7590,9 +7604,12 @@ zzz
 ünïcode
 ł
 а
+а-я
 е
 о
 плюс
+привет
+привет1
 р
 т
 і
@@ -7605,6 +7622,7 @@ zzz
 テスト
 例え
 山田太郎
+年
 日
 日本
 日本語
@@ -7612,3 +7630,5 @@ zzz
 欢迎
 詳しくはhttps
 详见http
+ｅ
+ｔrue

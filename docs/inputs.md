@@ -31,6 +31,11 @@ doesn't start until every step has. Only **Any text**, **Files** and a type
 of your own that allows an empty value can be left empty at all. The other
 types take no empty value, so their tick is fixed.
 
+A value can look right and be refused all the same: with full-width digits
+or dots, which some input methods type, with a letter of another alphabet
+that looks like a plain one, or with a character that doesn't show, which
+pasted text can bring along. The refusal then says which of these it is.
+
 A command or chain that other computers may run pauses for them when an
 input's type or its **Required** tick changes other than by your own edit. A
 copy of the app from before inputs could be required refuses to run a command

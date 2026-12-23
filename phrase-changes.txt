@@ -1,2 +1,3 @@
-+FromHere
-+ToHere
++80::1
++DashPunctuation
++DecimalNumber

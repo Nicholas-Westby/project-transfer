@@ -4,7 +4,7 @@
 //! it can't be empty.
 
 use super::checks::{LINE_ENDS, lines, no_answer};
-use super::pattern;
+use super::{odd, pattern};
 use serde::{Deserialize, Serialize};
 
 pub type InputTypeId = uuid::Uuid;
@@ -63,11 +63,21 @@ impl CustomType {
         let Ok(re) = pattern::read(&self.pattern, self.ignore_case) else {
             return Err("The type's pattern can't be read, so nothing fits it.".into());
         };
-        match lines(value).iter().position(|line| !re.is_match(line)) {
-            None => Ok(()),
-            Some(at) if several => Err(format!("Line {} does not fit.", at + 1)),
-            Some(_) => Err(String::new()),
-        }
+        let fits = |line: &str| match re.is_match(line) {
+            true => Ok(()),
+            false => Err(String::new()),
+        };
+        let lines = lines(value);
+        let Some(at) = lines.iter().position(|line| fits(line).is_err()) else {
+            return Ok(());
+        };
+        let why = odd::reason(lines[at], fits);
+        Err(match several {
+            true => format!("Line {} does not fit. {why}", at + 1)
+                .trim_end()
+                .into(),
+            false => why,
+        })
     }
 
     /// Whether this version can read the pattern, and so tell what fits.
