@@ -138,9 +138,9 @@ pub fn sheet_body<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     super::scroll::show(ui, area, add).inner
 }
 
-/// `sheet_body` for one of a sheet's tabs. `from_top` starts it at its top:
-/// the area remembers where it was scrolled to, also from the last time
-/// the sheet was open.
+/// `sheet_body` for one of a sheet's tabs. `from_top` starts it at its top,
+/// as a tab that is new since the sheet opened: the area remembers where it
+/// was scrolled to before that.
 pub fn sheet_tab<R>(ui: &mut Ui, from_top: bool, add: impl FnOnce(&mut Ui) -> R) -> R {
     let area = body_area(ui).0;
     let area = match from_top {
@@ -172,6 +172,11 @@ pub(super) fn body_area(ui: &Ui) -> (ScrollArea, f32) {
         // this lets a sheet whose content grew reach its room at once.
         .min_scrolled_height(room)
         .auto_shrink([false, true]);
+    // It remembers where it was scrolled to when the sheet last closed.
+    let area = match sheets::opens(ui.ctx()) {
+        true => area.vertical_scroll_offset(0.0),
+        false => area,
+    };
     (area, room)
 }
 

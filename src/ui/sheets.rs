@@ -20,6 +20,8 @@ struct Open {
     /// Where to give the keyboard back to once it shows: it came back
     /// after giving way to another sheet.
     restore: Option<Id>,
+    /// It came back so.
+    returned: bool,
 }
 
 /// A sheet that gave way to another, as Settings does to a type's editor,
@@ -144,6 +146,7 @@ pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
                 last: away.as_ref().and_then(|a| a.last),
                 entered: away.is_some(),
                 restore,
+                returned: away.is_some(),
             });
         }
         // Only the top sheet: one under it stays as it was. And not in the
@@ -169,6 +172,16 @@ pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
         }
         m.move_focus(FocusDirection::Next);
     });
+}
+
+/// Whether the sheet being drawn opens this frame. One that comes back
+/// after it gave way to another doesn't: it is as it was left.
+pub(super) fn opens(ctx: &Context) -> bool {
+    state(ctx, |s| {
+        let new = s.drawn.last().filter(|id| s.fresh.contains(id));
+        let open = new.and_then(|id| s.open.iter().find(|o| o.id == *id));
+        open.is_some_and(|o| !o.entered)
+    })
 }
 
 /// Notes which node the sheet being drawn is: the one egui's modal makes
@@ -215,12 +228,15 @@ pub(super) fn end(ctx: &Context) {
         s.open = kept;
         s.open.sort_by_key(place);
         let first = closed.first()?;
-        let mut handed = false;
+        let (mut handed, mut returned) = (false, false);
         for o in s.open.iter_mut().filter(|o| s.fresh.contains(&o.id)) {
             o.opener = first.opener;
             handed = true;
+            returned |= o.returned;
         }
-        if handed {
+        // The sheet that another comes back from is done: opened again, it
+        // starts anew.
+        if handed && !returned {
             let by_click = s.clicks.contains(&true);
             let gone = closed.iter().map(|o| Away {
                 id: o.id,

@@ -1,7 +1,7 @@
 //! A sheet opened with the pointer on top of another: once it closes, the
 //! sheet under it stays where the person left it, scrolled as it was.
 
-use crate::ui_support::a11y::{in_dialog, nodes};
+use crate::ui_support::a11y::{focused_name, in_dialog, nodes};
 use crate::ui_support::{FakeBackend, NoPicker, build};
 use egui::accesskit::Role;
 use egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, TouchPhase, vec2};
@@ -140,13 +140,20 @@ fn settings_give_the_keyboard_back_to_add_a_type_once_its_editor_closes() {
     for _ in 0..3 {
         h.run_ok();
     }
-    assert_eq!(
-        crate::ui_support::a11y::focused_name(&h),
-        "Name of the type"
-    );
+    let first = "Name of the type";
+    assert_eq!(focused_name(&h), first);
+    h.key_press(egui::Key::Tab);
+    h.run_ok();
+    assert_ne!(focused_name(&h), first);
     h.key_press(egui::Key::Escape);
     for _ in 0..3 {
         h.run_ok();
     }
-    assert_eq!(crate::ui_support::a11y::focused_name(&h), "Add a type");
+    assert_eq!(focused_name(&h), "Add a type");
+    // Opened again, the editor starts at its first field again.
+    h.key_press(egui::Key::Enter);
+    for _ in 0..3 {
+        h.run_ok();
+    }
+    assert_eq!(focused_name(&h), first);
 }

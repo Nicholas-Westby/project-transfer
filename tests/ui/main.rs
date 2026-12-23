@@ -92,6 +92,7 @@ mod scroll_keys;
 mod settings_tabs;
 mod sheet_focus;
 mod sheet_stack;
+mod sheet_top;
 mod small_windows;
 mod sync;
 mod tab_order;
