@@ -3,29 +3,15 @@
 //! current line's "Ignore…".
 
 use crate::ui_support::a11y::{focused_name, takes_focus};
-use crate::ui_support::preview::{H, KEYS, button, enter, open, press, preview, tick};
+use crate::ui_support::preview::{H, KEYS, button, enter, open, press, preview, stops, tick};
 use crate::ui_support::{FakeBackend, changed, ui_harness, with_drawings};
 use egui::Key;
 use egui::accesskit::Role;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::viewer::Copies;
 
 const CLICKS: &str = "Untick a line to leave it as it is on Desktop Swift Heron this time. Click \
                       a file to see both copies.";
-
-/// Every stop Tab makes, once round, by name.
-fn stops(h: &mut H) -> Vec<String> {
-    let mut seen: Vec<String> = Vec::new();
-    for _ in 0..60 {
-        press(h, Key::Tab);
-        let at = focused_name(h);
-        if seen.first() == Some(&at) {
-            break;
-        }
-        seen.push(at);
-    }
-    seen
-}
 
 #[test]
 fn a_list_is_one_stop_and_the_ignore_of_its_current_line_another() {
@@ -100,6 +86,101 @@ fn the_arrows_home_and_end_stay_in_the_list() {
         press(&mut h, key);
         assert_eq!(focused_name(&h), at, "after {key:?}");
     }
+}
+
+/// Under the lists is the button that starts the transfer. From a line's
+/// "Ignore…" the arrows went there, and Enter, which opens the file of a
+/// line, then started it.
+#[test]
+fn from_a_lines_ignore_the_arrows_go_on_through_the_lines() {
+    let (fake, mut h) = preview(|_| {});
+    let (first, last) = (
+        "README.md (newer on Desktop Swift Heron), in app",
+        "plants.json, in app",
+    );
+    enter(&mut h, "Changed");
+    press(&mut h, Key::Tab);
+    assert_eq!(focused_name(&h), "Ignore README.md in app…");
+    press(&mut h, Key::ArrowDown);
+    assert_eq!(focused_name(&h), last);
+    press(&mut h, Key::Tab);
+    press(&mut h, Key::ArrowUp);
+    assert_eq!(focused_name(&h), first);
+    // Past the end there is no line, and nothing else either.
+    press(&mut h, Key::End);
+    press(&mut h, Key::Tab);
+    for key in [Key::ArrowDown, Key::PageDown, Key::End] {
+        press(&mut h, key);
+        assert_eq!(focused_name(&h), "Ignore plants.json in app…", "{key:?}");
+    }
+    press(&mut h, Key::Home);
+    press(&mut h, Key::ArrowDown);
+    press(&mut h, Key::Enter);
+    assert_eq!(fake.actions(), vec![open("plants.json", Copies::Both)]);
+}
+
+/// Right went from a line to Cancel and on to that button, and Enter
+/// then started the transfer.
+#[test]
+fn left_and_right_go_between_a_line_and_its_ignore_and_no_further() {
+    let (fake, mut h) = preview(|_| {});
+    let line = "README.md (newer on Desktop Swift Heron), in app";
+    enter(&mut h, "Changed");
+    press(&mut h, Key::ArrowLeft);
+    assert_eq!(focused_name(&h), line);
+    for time in 1..=3 {
+        press(&mut h, Key::ArrowRight);
+        assert_eq!(focused_name(&h), "Ignore README.md in app…", "Right {time}");
+    }
+    for time in 1..=2 {
+        press(&mut h, Key::ArrowLeft);
+        assert_eq!(focused_name(&h), line, "Left {time}");
+    }
+    press(&mut h, Key::ArrowRight);
+    press(&mut h, Key::ArrowDown);
+    press(&mut h, Key::Enter);
+    assert_eq!(fake.actions(), vec![open("plants.json", Copies::Both)]);
+}
+
+/// Where everything is sent, no line has an "Ignore…" to go to.
+#[test]
+fn right_stays_on_a_line_that_has_no_ignore() {
+    let (fake, mut h) = preview(|p| p.request.send_everything = true);
+    enter(&mut h, "Changed");
+    for _ in 0..3 {
+        press(&mut h, Key::ArrowRight);
+        assert_eq!(
+            focused_name(&h),
+            "README.md (newer on Desktop Swift Heron), in app"
+        );
+    }
+    press(&mut h, Key::Enter);
+    assert_eq!(fake.actions(), vec![open("README.md", Copies::Both)]);
+}
+
+/// As in a file manager. From a header too, Right went on to Cancel and
+/// to the button that starts the transfer.
+#[test]
+fn right_opens_a_list_from_its_header_and_left_shuts_it() {
+    let (fake, mut h) = preview(|_| {});
+    let header = "Added (4 files)";
+    let open = |h: &H| {
+        let node = h.get_by_role_and_label(Role::DisclosureTriangle, header);
+        node.accesskit_node().data().is_expanded()
+    };
+    h.get_by_role_and_label(Role::DisclosureTriangle, header)
+        .focus();
+    h.run_ok();
+    for (key, opens) in [(Key::ArrowRight, true), (Key::ArrowLeft, false)] {
+        for time in 1..=3 {
+            press(&mut h, key);
+            assert_eq!(focused_name(&h), header, "{key:?} {time}");
+            assert_eq!(open(&h), Some(opens), "{key:?} {time}");
+        }
+    }
+    press(&mut h, Key::Enter);
+    assert_eq!(open(&h), Some(true));
+    assert!(fake.actions().is_empty(), "{:?}", fake.actions());
 }
 
 #[test]

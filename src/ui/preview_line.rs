@@ -5,7 +5,7 @@
 
 use super::ignore_sheet::Draft;
 use super::preview::{Line, Tick};
-use super::preview_keys::{At, KEYS, Keys};
+use super::preview_keys::{At, KEYS, Keys, line_with_it};
 use super::preview_row::{Click, Row, TEXT, row};
 use super::preview_view::{Lists, Picked};
 use super::theme::Palette;
@@ -123,7 +123,7 @@ pub(super) fn lines(ui: &mut Ui, p: &Preview, list: List<'_>) -> Option<Picked> 
 /// that is gone, as one ignored is from the next preview, leaves the
 /// keyboard on the list, at the line now in its place, not on nothing.
 fn stay_on_the_list(ui: &Ui) {
-    let key = ui.unique_id().with("line with the keyboard");
+    let key = line_with_it(ui);
     let had: Option<Id> = ui.data(|d| d.get_temp(key));
     let now = ui.memory(|m| m.focused());
     let drawn = |id| ui.ctx().viewport(|v| v.this_pass.widgets.get(id).is_some());

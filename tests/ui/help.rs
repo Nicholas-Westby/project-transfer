@@ -161,7 +161,8 @@ fn help_says_how_to_work_the_window_by_keyboard_and_screen_reader() {
         h.get_by_role_and_label(Role::Heading, heading);
     }
     h.get_by_label_contains("Shift and Tab to the one before");
-    h.get_by_label_contains("Space ticks or unticks one and Enter opens its file");
+    h.get_by_label_contains("Right opens it and Left shuts it");
+    h.get_by_label_contains("Space ticks or unticks one, Enter opens its file");
     h.get_by_label_contains("and Up or Down on its row");
     h.get_by_label_contains("such as \"Edit Fetch dependencies\"");
     h.get_by_label_contains("less than 30 seconds left");

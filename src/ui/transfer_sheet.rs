@@ -2,6 +2,7 @@
 //! preview, progress, and the result.
 
 use super::preview_folders::folder_lines;
+use super::preview_keys;
 use super::preview_view::Picked;
 use super::said;
 use super::theme::Palette;
@@ -210,7 +211,7 @@ fn ready(ui: &mut Ui, p: &Preview, peer: &str) -> (Option<bool>, Option<Picked>)
             ui.label(preview_view::ticks(&w, pal.changed));
         }
         return (
-            dialogs::button_row(ui, &description_only, false, true),
+            preview_keys::start_row(ui, &description_only, false, true),
             preview_view::explain(ui),
         );
     }
@@ -239,7 +240,7 @@ fn ready(ui: &mut Ui, p: &Preview, peer: &str) -> (Option<bool>, Option<Picked>)
         preview::confirm_label(p, peer)
     };
     let removes = p.counts().removed_files > 0;
-    let go = dialogs::button_row(ui, &label, removes, p.does_something());
+    let go = preview_keys::start_row(ui, &label, removes, p.does_something());
     (go, picked)
 }
 

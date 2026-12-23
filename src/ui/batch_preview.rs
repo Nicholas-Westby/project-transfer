@@ -6,6 +6,7 @@ use super::focus;
 use super::ignore_sheet::Draft;
 use super::preview::{self, file_count, group};
 use super::preview_folders::folder_lines;
+use super::preview_keys;
 use super::preview_view::{self, Lists, Picked, count, small_ticks};
 use super::theme::Palette;
 use super::transfer_sheet::done_row;
@@ -105,7 +106,7 @@ pub(super) fn show(ui: &mut Ui, b: &Batch, peer: &str) -> (Option<bool>, Option<
     let any = runs.iter().any(|p| p.does_something());
     let descriptions = runs.iter().any(|p| p.description);
     let label = confirm_label(b.kind, changes, descriptions, peer);
-    (dialogs::button_row(ui, &label, removes, any), picked)
+    (preview_keys::start_row(ui, &label, removes, any), picked)
 }
 
 /// "Push 3 projects to Desktop Swift Heron", or "Push 2 of 3 projects…"

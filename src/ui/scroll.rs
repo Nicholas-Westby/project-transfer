@@ -282,12 +282,7 @@ fn hold_arrows(ui: &Ui, r: &Response, across: bool) {
         horizontal_arrows: across,
         ..Default::default()
     };
-    ui.memory_mut(|m| m.set_focus_lock_filter(r.id, arrows));
-    if r.gained_focus() {
-        // egui holds them from the frame after the keyboard came: have
-        // that frame now, before the next key.
-        ui.ctx().request_repaint();
-    }
+    focus::hold(ui, r, arrows);
 }
 
 /// The keys pressed this frame, in order, each with whether Shift was

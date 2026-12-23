@@ -1,6 +1,7 @@
 //! A transfer's preview, open, for the tests of its lists: the keyboard
 //! in a list, and what a screen reader is told of its lines.
 
+use super::a11y::focused_name;
 use super::{FakeBackend, sample_preview, ui_harness};
 use egui::Key;
 use egui::accesskit::Role;
@@ -38,6 +39,20 @@ pub fn preview(change: impl FnOnce(&mut Preview)) -> (Arc<FakeBackend>, H) {
 pub fn press(h: &mut H, key: Key) {
     h.key_press(key);
     h.run();
+}
+
+/// Every stop Tab makes, once round, by name.
+pub fn stops(h: &mut H) -> Vec<String> {
+    let mut seen: Vec<String> = Vec::new();
+    for _ in 0..60 {
+        press(h, Key::Tab);
+        let at = focused_name(h);
+        if seen.first() == Some(&at) {
+            break;
+        }
+        seen.push(at);
+    }
+    seen
 }
 
 /// Puts the keyboard on the list called `list`, as Tab does.

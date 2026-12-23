@@ -3,7 +3,7 @@
 //! while the pointer or the keyboard is on it.
 
 use super::preview::Tick;
-use super::preview_keys::{At, Press};
+use super::preview_keys::{At, Press, hold_arrows};
 use super::said;
 use super::theme::{self, Palette};
 use super::tips::Tips as _;
@@ -189,6 +189,10 @@ fn ignore(ui: &mut Ui, r: &Row<'_>, id: Id, rect: Rect, at: At, pointed: bool) -
         .interact(room, id, sense)
         .on_hover_cursor(CursorIcon::PointingHand);
     button.widget_info(|| WidgetInfo::labeled(Role::Button, true, r.named("Ignore", "…")));
+    if at.to_ignore {
+        button.request_focus();
+    }
+    hold_arrows(ui, &button);
     if pointed || at.focused || button.has_focus() {
         let color = if button.hovered() { pal.ink } else { pal.route };
         let font = FontId::proportional(13.0);

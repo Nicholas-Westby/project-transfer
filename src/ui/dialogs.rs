@@ -4,7 +4,7 @@ use super::preview_view::ticks;
 use super::theme::decor::{self, Part};
 use super::theme::{self, Palette};
 use super::{rows, sheets, widgets};
-use egui::{Frame, Id, Label, Margin, Modal, RichText, ScrollArea, Ui};
+use egui::{Frame, Id, Label, Margin, Modal, Response, RichText, ScrollArea, Ui};
 use std::hash::Hash;
 
 /// Start the safety delay for unsolicited requests only while visible.
@@ -201,6 +201,16 @@ pub fn button_row(
     destructive: bool,
     enabled: bool,
 ) -> Option<bool> {
+    answer(button_pair(ui, confirm_label, destructive, enabled))
+}
+
+/// `button_row` for what more is to be said of the two buttons.
+pub(super) fn button_pair(
+    ui: &mut Ui,
+    confirm_label: &str,
+    destructive: bool,
+    enabled: bool,
+) -> [Response; 2] {
     let pal = Palette::of(ui.ctx());
     let fill = if destructive { pal.danger } else { pal.primary };
     ui.add_space(ROW_GAP);
@@ -219,7 +229,9 @@ pub(super) fn save_row(
 ) -> Option<bool> {
     let fill = Palette::of(ui.ctx()).primary;
     ui.add_space(ROW_GAP);
-    status_row(ui, status, |ui| buttons(ui, enabled, save, fill))
+    answer(status_row(ui, status, |ui| {
+        buttons(ui, enabled, save, fill)
+    }))
 }
 
 /// `right_row` with a short status on its left. There it is in sight
@@ -236,14 +248,14 @@ pub(super) fn status_row<R>(
         .1
 }
 
-fn buttons(ui: &mut Ui, enabled: bool, label: &str, fill: theme::Paint) -> Option<bool> {
-    if ui.button("Cancel").clicked() {
-        return Some(false);
-    }
-    if widgets::filled(ui, enabled, label, fill, false).clicked() {
-        return Some(true);
-    }
-    None
+fn buttons(ui: &mut Ui, enabled: bool, label: &str, fill: theme::Paint) -> [Response; 2] {
+    let cancel = ui.button("Cancel");
+    [cancel, widgets::filled(ui, enabled, label, fill, false)]
+}
+
+pub(super) fn answer([cancel, confirm]: [Response; 2]) -> Option<bool> {
+    let clicked = cancel.clicked().then_some(false);
+    clicked.or(confirm.clicked().then_some(true))
 }
 
 /// Asks before a risky action. Some(true) once confirmed, Some(false) on

@@ -1,10 +1,12 @@
 //! A preview's list by keyboard. Tab stops once on a list, however many
 //! lines it has. There Up, Down, Page Up, Page Down, Home and End move a
 //! current line, Space ticks or unticks it and Enter opens its file; Tab
-//! goes on to its "Ignore…". Screen readers hear a list, and which line
-//! the keyboard is on.
+//! or Right goes on to its "Ignore…", from where the same keys go on
+//! through the lines and Left goes back. Screen readers hear a list, and
+//! which line the keyboard is on.
 
-use egui::{Context, Event, EventFilter, Id, Key, Ui};
+use super::{dialogs, focus};
+use egui::{Context, Event, EventFilter, Id, Key, Response, Ui};
 
 /// What the keys do: on the sheet while a list has the keyboard, and with
 /// the list for screen readers.
@@ -29,6 +31,8 @@ pub(super) struct Keys {
     focused: bool,
     press: Option<Press>,
     moved: bool,
+    /// Right was pressed on the list.
+    to_ignore: bool,
 }
 
 /// What the keyboard makes of one line.
@@ -42,6 +46,8 @@ pub(super) struct At {
     pub press: Option<Press>,
     /// The keyboard just came to it: bring it into view.
     pub reveal: bool,
+    /// Its "Ignore…" is to have the keyboard.
+    pub to_ignore: bool,
 }
 
 fn in_use_id() -> Id {
@@ -55,6 +61,37 @@ pub(super) fn in_use(ctx: &Context) -> bool {
         .is_some()
 }
 
+/// Keeps the arrows for the lines while `r`, the list or a line's
+/// "Ignore…", has the keyboard.
+pub(super) fn hold_arrows(ui: &Ui, r: &Response) {
+    let arrows = EventFilter {
+        vertical_arrows: true,
+        horizontal_arrows: true,
+        ..Default::default()
+    };
+    focus::hold(ui, r, arrows);
+}
+
+/// Cancel and the button that starts the transfer. No arrow leads to them:
+/// one meant for the lines would, and Enter after it would start it.
+pub(super) fn start_row(
+    ui: &mut Ui,
+    label: &str,
+    destructive: bool,
+    enabled: bool,
+) -> Option<bool> {
+    let pair = dialogs::button_pair(ui, label, destructive, enabled);
+    for r in &pair {
+        focus::not_by_arrow(ui, r);
+    }
+    dialogs::answer(pair)
+}
+
+/// Where the list `ui` keeps which of its lines' controls has the keyboard.
+pub(super) fn line_with_it(ui: &Ui) -> Id {
+    ui.unique_id().with("line with the keyboard")
+}
+
 impl Keys {
     /// Reads this frame's keys for the list that `ui` is, which has `count`
     /// lines that do something.
@@ -65,19 +102,12 @@ impl Keys {
         let was = kept.unwrap_or(0).min(last);
         let (mut current, mut press) = (was, None);
         let r = ui.response();
-        let focused = r.has_focus();
-        if focused {
-            // The arrows move the line, not the keyboard to another control.
-            let arrows = EventFilter {
-                vertical_arrows: true,
-                ..Default::default()
-            };
-            ui.memory_mut(|m| m.set_focus_lock_filter(list, arrows));
-            if r.gained_focus() {
-                // egui holds the arrows from the frame after the keyboard
-                // came: have that frame now, before the next key.
-                ui.ctx().request_repaint();
-            }
+        let mut focused = r.has_focus();
+        let on_line: Option<Id> = ui.data(|d| d.get_temp(line_with_it(ui)));
+        let beside = on_line.is_some() && on_line == ui.memory(|m| m.focused());
+        let (mut to_ignore, mut back) = (false, false);
+        if focused || beside {
+            hold_arrows(ui, &r);
             for (key, repeat) in pressed(ui) {
                 match key {
                     Key::ArrowDown => current = (current + 1).min(last),
@@ -86,14 +116,23 @@ impl Keys {
                     Key::PageUp => current = current.saturating_sub(PAGE),
                     Key::Home => current = 0,
                     Key::End => current = last,
-                    Key::Space if !repeat => press = Some(Press::Tick),
-                    Key::Enter if !repeat => press = Some(Press::Open),
+                    Key::ArrowRight => to_ignore = focused,
+                    Key::ArrowLeft => back = beside,
+                    // Its "Ignore…" takes these itself.
+                    Key::Space if !repeat && focused => press = Some(Press::Tick),
+                    Key::Enter if !repeat && focused => press = Some(Press::Open),
                     _ => {}
                 }
             }
+            if beside && (back || current != was) {
+                ui.memory_mut(|m| m.request_focus(list));
+                focused = true;
+            }
             ui.data_mut(|d| {
                 d.insert_temp(list, current);
-                d.insert_temp(in_use_id(), true);
+                if focused {
+                    d.insert_temp(in_use_id(), true);
+                }
             });
         }
         Keys {
@@ -101,6 +140,7 @@ impl Keys {
             focused,
             press,
             moved: r.gained_focus() || current != was,
+            to_ignore,
         }
     }
 
@@ -112,6 +152,7 @@ impl Keys {
             focused: current && self.focused,
             press: self.press.filter(|_| current),
             reveal: current && self.focused && self.moved,
+            to_ignore: current && self.to_ignore,
         }
     }
 }
