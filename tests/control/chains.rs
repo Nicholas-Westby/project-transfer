@@ -89,7 +89,8 @@ fn a_program_lists_a_chain_step_by_step_and_runs_it() {
     assert_eq!(status, 400);
     assert_eq!(
         ran["error"],
-        "`Release` needs a value for 2.1.INPUT_TAG. Give it under \"inputs\"."
+        "`Release` needs a value for 2.1.INPUT_TAG. Give it under \"inputs\", or \"\" to leave it \
+         empty."
     );
     // Its commands still don't run by themselves.
     assert_eq!(

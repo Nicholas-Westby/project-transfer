@@ -120,12 +120,14 @@ pub(super) fn input_listed(name: &str, label: &str, kind: &InputType) -> Value {
         "label": label,
         "type": kind.id(),
         "type_name": kind.name(),
+        // Null for a type this version can't tell of.
+        "required": kind.needs_answer(),
         "accepts": kind.accepts(),
         "valid": kind.valid(),
         "invalid": kind.invalid(),
     });
     // The rule itself, for a program that checks before it asks.
-    if let InputType::Custom(custom) = kind {
+    if let Some(custom) = kind.custom() {
         input["pattern"] = json!(custom.pattern);
         input["ignore_case"] = json!(custom.ignore_case);
         input["several_lines"] = json!(custom.several_lines);
@@ -135,7 +137,7 @@ pub(super) fn input_listed(name: &str, label: &str, kind: &InputType) -> Value {
     if let Some(takes) = kind.files() {
         let most = match takes {
             Files::One => 1,
-            Files::Any => crate::run_files::MAX_FILES,
+            Files::Any | Files::AtLeastOne => crate::run_files::MAX_FILES,
         };
         input["max_files"] = json!(most);
         input["max_bytes"] = json!(crate::run_files::MAX_BYTES);
@@ -189,6 +191,9 @@ pub fn pick<'a>(all: &'a [Offered], want: &Want) -> Result<&'a Offered, Reply> {
     }
 }
 
+#[cfg(test)]
+#[path = "required_tests.rs"]
+mod required_tests;
 #[cfg(test)]
 #[path = "commands_tests.rs"]
 mod tests;

@@ -55,7 +55,7 @@ fn a_new_command_shows_in_full_and_the_other_computers_words_in_frames() {
     h.get_by_label("Command text, 2 lines");
     h.get_by_label("Line 1: git tag \"v$INPUT_VERSION\"");
     h.get_by_label("Line 2: git push origin \"v$INPUT_VERSION\"");
-    h.get_by_label_contains("Inputs, INPUT_VERSION: One line of text. Text on one line");
+    h.get_by_label_contains("Inputs, INPUT_VERSION: One line of text, required. Text on one");
     h.get_by_label("Runs in: /Users/jdoe/Dev/garden-planner/app");
     h.get_by_label("Runs for: Desktop Swift Heron");
     h.get_by_label_contains(
@@ -85,7 +85,7 @@ fn a_change_shows_before_and_after_in_words_and_signs() {
     let title = "Desktop Swift Heron proposes a change to Deploy preview";
     let described = "Builds the app and puts it on the preview server.";
     assert_eq!(in_sheet(&h, title, described), 1);
-    h.get_by_label_contains("Inputs, INPUT_ENV: Simple name. Letters from a to z");
+    h.get_by_label_contains("Inputs, INPUT_ENV: Simple name, required. Letters from a to z");
     h.get_by_label("Runs for: Desktop Swift Heron and Laptop Quiet Finch");
     h.get_by_label_contains("It also runs for Laptop Quiet Finch.");
     // What accepting saves is the text the sheet shows.
@@ -152,7 +152,7 @@ fn what_hides_in_the_text_shows_as_what_it_is() {
 fn an_input_type_shows_as_settings_have_it_and_one_gone_says_so() {
     let h = ui_harness(with(|s| proposals::typed_tag(s, Some(r"v\d+\.\d+"))));
     h.get_by_label_contains(
-        r"Inputs, INPUT_VERSION: Release tag. Text that fits the pattern v\d+\.\d+",
+        r"Inputs, INPUT_VERSION: Release tag, required. Text that fits the pattern v\d+\.\d+",
     );
     let mut h = ui_harness(with(|s| proposals::typed_tag(s, None)));
     settle(&mut h);

@@ -112,6 +112,11 @@ pub fn field(ui: &Ui, r: &Response, name: &str) {
     ui.ctx().accesskit_node_builder(r.id, |n| n.set_label(name));
 }
 
+/// `r`, a field that must have an answer before its sheet goes on.
+pub fn required(r: &Response) {
+    r.ctx.accesskit_node_builder(r.id, |n| n.set_required());
+}
+
 /// `r`, a label that shows `text` with something drawn in it (a dot, an
 /// arrow), named by `text` alone.
 pub fn label(r: &Response, text: &str) {

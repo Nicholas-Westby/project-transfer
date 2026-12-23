@@ -42,8 +42,8 @@ fn more_typed_inputs_than_are_checked_stop_the_run_whatever_the_values() {
     let why = refusal(&types, &line, &all(&line, "7"), None).unwrap();
     assert_eq!(
         why,
-        "More than 64 of this command's inputs have a type, which is more than Project \
-         Transfer checks. Give fewer of them a type."
+        "More than 64 of this command's inputs have a type or are required, which is more than \
+         Project Transfer checks. Make some of them optional text."
     );
     assert!(too_many(&types) && !too_many(&types[1..]));
     // A computer that only asks reads none of them and leaves it to the
@@ -58,8 +58,12 @@ fn a_typed_input_written_two_ways_is_one_too_many_for_powershell() {
     assert_eq!(
         said(&[typed("INPUT_COUNT", "integer")]).unwrap(),
         "`INPUT_COUNT` and `INPUT_Count` are one input to PowerShell, which reads names in any \
-         case, and one of them has a type. Write the name one way in the command's text."
+         case, and one of them has a type or is required. Write the name one way in the \
+         command's text."
     );
+    let mut required = typed("INPUT_COUNT", "text");
+    required.kind = required.kind.required();
+    assert!(said(&[required]).is_some());
     assert!(said(&[typed("INPUT_Count", "integer")]).is_some());
     // Without a type on either there is nothing to get around.
     assert_eq!(said(&[typed("INPUT_DAY", "date")]), None);

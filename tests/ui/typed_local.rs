@@ -93,8 +93,8 @@ fn more_typed_inputs_than_are_checked_say_so_and_do_not_run() {
     let (fake, _) = with_release(&format!("sum {}", line.join(" ")), types);
     let mut h = ui_harness(fake.clone());
     open_run(&mut h);
-    let why = "More than 64 of this command's inputs have a type, which is more than Project \
-               Transfer checks. Give fewer of them a type.";
+    let why = "More than 64 of this command's inputs have a type or are required, which is more \
+               than Project Transfer checks. Make some of them optional text.";
     h.get_by_label(why);
     // No box holds what is typed to a type none of them is read for.
     type_into(&mut h, "N0", "seven");

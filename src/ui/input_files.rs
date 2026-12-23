@@ -5,6 +5,7 @@
 
 use super::picker::FolderPicker;
 use super::theme::Palette;
+use super::value_box::caption;
 use super::{links, said, tips, widgets};
 use crate::command_inputs::Input;
 use crate::input_types::Files;
@@ -39,27 +40,32 @@ pub(super) fn files_box(
 ) -> bool {
     let pal = Palette::of(ui.ctx());
     ui.add_space(8.0);
-    widgets::muted(ui, &input.label);
+    caption(ui, &input.label, takes != Files::Any);
     let name = shown.name;
     let (words, title) = match (takes, chosen.is_empty()) {
         (Files::One, true) => ("Choose a file…", format!("Choose a file for {name}")),
         (Files::One, false) => ("Choose another file…", format!("Choose a file for {name}")),
-        (Files::Any, _) => ("Add files…", format!("Choose files for {name}")),
+        (Files::AtLeastOne | Files::Any, _) => ("Add files…", format!("Choose files for {name}")),
     };
     let button = ui.button(words);
     // Two inputs that take files would have two of each otherwise.
     let button = said::named(button, &format!("{words} for {name}"));
+    if takes != Files::Any {
+        // A button can't be a required field, so it says so in words.
+        ui.ctx()
+            .accesskit_node_builder(button.id, |n| n.set_description("Required"));
+    }
     if shown.focus {
         button.request_focus();
     }
     let mut changed = false;
     if button.clicked() {
-        let picked = picker.pick_files(&title, takes == Files::Any);
+        let picked = picker.pick_files(&title, takes != Files::One);
         changed = !picked.is_empty();
         match takes {
             Files::One if !picked.is_empty() => *chosen = picked.into_iter().take(1).collect(),
             Files::One => {}
-            Files::Any => {
+            Files::AtLeastOne | Files::Any => {
                 for p in picked {
                     if !chosen.contains(&p) {
                         chosen.push(p);
@@ -95,15 +101,15 @@ pub(super) fn files_box(
         chosen.remove(i);
         changed = true;
     }
-    let lacking = takes == Files::One && chosen.is_empty();
-    let wrong: Vec<String> = match lacking {
+    let lacking = match takes {
+        Files::One => Some("Choose a file."),
+        Files::AtLeastOne => Some("Add at least one file."),
+        Files::Any => None,
+    };
+    let wrong: Vec<String> = match lacking.filter(|_| chosen.is_empty()) {
         // Nothing else can be wrong yet, and that isn't before Run.
-        true => shown
-            .tried
-            .then(|| "Choose a file.".to_string())
-            .into_iter()
-            .collect(),
-        false => shown.problems.iter().map(|p| p.text.clone()).collect(),
+        Some(why) => shown.tried.then(|| why.to_string()).into_iter().collect(),
+        None => shown.problems.iter().map(|p| p.text.clone()).collect(),
     };
     if wrong.is_empty() {
         let about = about(takes, chosen.len(), &chosen_bytes(chosen, shown.sizes));
@@ -168,16 +174,20 @@ fn about(takes: Files, count: usize, bytes: &Option<u64>) -> String {
         (_, Some(b)) => format!("{files}, {}. ", units::size(*b)),
         (_, None) => format!("{files}. "),
     };
-    match takes {
-        Files::One => format!(
-            "One file, up to {most}. The command gets a copy of it, removed when the command \
-             ends."
-        ),
-        Files::Any => format!(
-            "{so_far}Any number of files, up to {MAX_FILES} and {most} in all. The command \
-             gets a folder with copies of them, removed when the command ends."
-        ),
-    }
+    let number = match takes {
+        Files::One => {
+            return format!(
+                "One file, up to {most}. The command gets a copy of it, removed when the \
+                 command ends."
+            );
+        }
+        Files::AtLeastOne => "At least one file",
+        Files::Any => "Any number of files",
+    };
+    format!(
+        "{so_far}{number}, up to {MAX_FILES} and {most} in all. The command gets a folder with \
+         copies of them, removed when the command ends."
+    )
 }
 
 /// Run-wide problems, such as too many files in all, under the boxes.

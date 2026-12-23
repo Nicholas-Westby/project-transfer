@@ -171,10 +171,11 @@ impl Core {
             ))),
             None if wanted.is_empty() => Ok(()),
             None => {
-                // A new asker always sends the file an input needs.
-                let needed = wanted.iter().find(|i| i.takes == Files::One);
+                // An asker sends the files its form asks for, so that form
+                // is older than the input, or its version than the type.
+                let needed = wanted.iter().find(|i| i.takes != Files::Any);
                 if let Some(input) = typed_instead(&wanted, inputs).or(needed) {
-                    return Err(older_asker(label, input, me));
+                    return Err(none_came(label, input, me));
                 }
                 let folder = self.run_files.room(&wanted, &[], me);
                 *files = Some(folder.map_err(|p| unfit(label, &p))?);
@@ -207,8 +208,8 @@ pub(super) fn with_files(inputs: &[(String, String)], folder: &RunFolder) -> Vec
     all
 }
 
-/// A file input the asker sent text for instead of files: what a version
-/// that doesn't send files sends, from the box it shows for the input.
+/// A file input the asker sent text for instead of files, from the box its
+/// form shows for an input it takes for text.
 fn typed_instead<'a>(
     wanted: &'a [FileInput],
     inputs: &[(String, String)],
@@ -217,17 +218,17 @@ fn typed_instead<'a>(
     wanted.iter().find(|i| typed(&i.var))
 }
 
-fn older_asker(label: &str, input: &FileInput, me: &str) -> Refusal {
+fn none_came(label: &str, input: &FileInput, me: &str) -> Refusal {
     let name = &input.label;
     Refusal {
         theirs: format!(
-            "`{label}` on {me} takes files for {name}, and none came with the run. Update \
-             Project Transfer on this computer if it is older than the one on {me}, then run \
-             the command again with the files."
+            "`{label}` on {me} takes files for {name}, and none came with the run. What it asks \
+             for may have just changed, so run it again and choose the files. If it doesn't ask \
+             for files then, update Project Transfer on this computer."
         ),
         ours: format!(
-            "it asked to run `{label}` without the files {name} takes: its copy of Project \
-             Transfer may be too old to send them."
+            "it asked to run `{label}` without the files {name} takes. The command may have \
+             changed since that computer read it, or its copy of Project Transfer may be older."
         ),
     }
 }

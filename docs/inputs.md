@@ -22,6 +22,20 @@ value before the script starts, including values sent by a peer.
 | File | One file, chosen with a button, or given by its full path | `/home/me/notes/pr.md`, `C:\Users\me\pr.md` | `pr.md`, `~/notes/pr.md`, an empty value |
 | Files | Any number of files, chosen with a button, or given by their full paths | `/home/me/shots/login.png` | `shots/login.png`, `~/shots/login.png` |
 
+Tick **Required** beside an input's type for one that must not be left
+empty. It then needs something to read: an empty value is refused, and so is
+one of only spaces, line breaks or characters that don't show. An input of
+the type **Files** needs at least one file. The command doesn't start until
+every required input has its answer, wherever it is run from, and a chain
+doesn't start until every step has. Only **Any text**, **Files** and a type
+of your own that allows an empty value can be left empty at all. The other
+types take no empty value, so their tick is fixed.
+
+A command or chain that other computers may run pauses for them when an
+input's type or its **Required** tick changes other than by your own edit. A
+copy of the app from before inputs could be required refuses to run a command
+that has one, so update Project Transfer on the computers that keep it.
+
 On a computer that runs Windows, a value that another computer sends can't
 hold a double quote or end with a backslash, whatever its type. Windows
 PowerShell hands a program such a value in pieces, without its quotes or

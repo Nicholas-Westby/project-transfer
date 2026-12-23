@@ -33,6 +33,7 @@ mod proposals;
 mod proposals_ends;
 mod proposals_guard;
 mod proposals_limits;
+mod proposals_required;
 mod pull;
 mod pull_part;
 mod pull_places;

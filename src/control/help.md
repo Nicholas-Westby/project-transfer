@@ -45,6 +45,7 @@ The answer looks like this. Its values are examples: the commands, computers and
               "label": "Environment",
               "type": "name",
               "type_name": "Simple name",
+              "required": true,
               "accepts": "Letters from a to z in either case, digits, dots, dashes and underscores, starting with a letter or a digit. No spaces.",
               "valid": ["release-2.4", "my_branch", "v1.0.3"],
               "invalid": ["my branch", "-rf", "feature/login", "$(whoami)"]
@@ -65,6 +66,7 @@ The answer looks like this. Its values are examples: the commands, computers and
 - `command` is the text that runs on the other computer, in that project's primary folder there, with its user's login shell (PowerShell on Windows). For a hidden script it is null and `obfuscated` is true. Its description, inputs and output are still visible.
 - `inputs` are the values the command asks for. Each reaches it as an environment variable of that name.
 - Each input has a type, and the command runs only when every value fits its input's type. `type` is the type's id, `type_name` what the app calls it, `accepts` the rule in words, and `valid` and `invalid` are values that fit and values that don't. "Input types" below lists them all.
+- `required` is true for an input that must have an answer: an empty value is refused, and so is one of only spaces or line breaks. Where it is false, the value may be `""`. Give every input either way, as a run that leaves one out is refused. It is null for a type this copy can't read.
 - An input of type `file` or `files` takes files from this computer rather than text, and also has `max_files` and `max_bytes`, the most files and bytes a run takes. See "Send files with a run" below.
 - A `builtin` entry has empty command text. `Pull files` copies from the other computer and `Push files` copies to it. `Transfer status` reports a likely direction. `Compare project` lists differing paths without copying files. These commands run no script.
 - An entry with a `chain` has empty command text too: it runs several of the project's commands there, one after another. See "Run a chain" below.
@@ -77,7 +79,7 @@ The answer looks like this. Its values are examples: the commands, computers and
     {"command": "API token", "inputs": {"INPUT_ENVIRONMENT": "staging"}}
 
 - `command`: the command's `id` or its `name`.
-- `inputs`: a string for each input the command lists, of at most 16 KiB. Leave it out when the command lists none. Each value has to fit its input's type, and is a JSON string whatever the type: send 42 as `"42"` and true as `"true"`. For an input of type `file` or `files`, give the paths of files instead: see "Send files with a run" below.
+- `inputs`: a string for each input the command lists, of at most 16 KiB, or `""` to leave one empty that isn't `required`. Leave `inputs` out when the command lists none. Each value has to fit its input's type, and is a JSON string whatever the type: send 42 as `"42"` and true as `"true"`. For an input of type `file` or `files`, give the paths of files instead: see "Send files with a run" below.
 - `computer` and `project` (optional): a name or an id, for when two commands share a name.
 - `timeout_seconds` (optional): 1 to 3600. If omitted, the timeout in Settings → Advanced → Remote commands on this computer applies, initially 600 seconds. It counts from when the request arrives.
 - By its `id`, or with `computer` given, a command from the list is asked of the computer that keeps it alone. By a name alone every paired computer is asked first, in case two of them use the name, and so is every one for a command this computer hasn't heard of. One that is switched off can take 5 seconds to give up on, after which it is left alone for a minute.
@@ -133,8 +135,8 @@ A chain runs several commands of a project on the other computer as if they were
         {"step": "3", "if": "any_failed", "run": "Roll back", "command": "./deploy.sh --previous \"$INPUT_ENV\"", "description": ""}
       ],
       "inputs": [
-        {"name": "2.2.INPUT_ENV", "step": "2.2", "label": "Env", "type": "name", "type_name": "Simple name", "accepts": "...", "valid": ["..."], "invalid": ["..."]},
-        {"name": "3.INPUT_ENV", "step": "3", "label": "Env", "type": "name", "type_name": "Simple name", "accepts": "...", "valid": ["..."], "invalid": ["..."]}
+        {"name": "2.2.INPUT_ENV", "step": "2.2", "label": "Env", "type": "name", "type_name": "Simple name", "required": true, "accepts": "...", "valid": ["..."], "invalid": ["..."]},
+        {"name": "3.INPUT_ENV", "step": "3", "label": "Env", "type": "name", "type_name": "Simple name", "required": true, "accepts": "...", "valid": ["..."], "invalid": ["..."]}
       ],
       "computer": "Desktop Swift Heron",
       "computer_id": "0b2d7c1e-...",
@@ -170,7 +172,7 @@ Long bodies are easier to write to a file first, and send with `-d @` and its pa
 
     printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/run" -d @/home/me/work/pr/run.json
 
-- For `file`, give one path, as a string. For `files`, give a list of paths, or `[]` for none. Either has to be there: an input that takes files is never left out.
+- For `file`, give one path, as a string. For `files`, give a list of paths, or `[]` for none, which an input that is `required` doesn't take. Either has to be there: an input that takes files is never left out.
 - A path is the full path of a file on this computer, from the top of the disk: not one relative to a folder, and not one that starts with `~`. A folder can't be sent: list the files in it one by one. A link is followed to the file it leads to.
 - On the other computer, the command gets a path in a folder of the run's own in the input's variable: the copy's path for `file`, and for `files` the path of a folder with the copies in it, under their own names and with nothing else. The folder is removed when the command ends, however it ends, and its path has spaces in it, so a command that uses it puts the variable in double quotes, and one that keeps the files copies them elsewhere, such as `cp -R "$INPUT_SCREENSHOTS"/. docs/screenshots/`.
 - Each copy keeps its file's name, which has to be one the other computer's system can hold, as `runs_on` names it. No name starts with a dash or a dot, as a hidden file's does, or has a slash or a control character in it, or is longer than 255 bytes, and on Windows none is one Windows keeps for a device, such as `con.txt`, ends with a dot or a space, or has `<>:"|?*` or a backslash in it. A computer that runs Windows also holds a name to these rules as a program that reads text in its code page gets it: a full-width dot or backslash arrives there as the plain one, and it answers 502 with the reason. Two files of one input can't have the same name, and on macOS and Windows, which ignore case, `Login.png` and `login.png` are the same name. Give each path once.
@@ -397,15 +399,15 @@ The answer:
 
 ## Input types
 
-Whoever set a command up can hold each of its inputs to a type, so that a value that doesn't fit never reaches the command. An input that was given no type is `text`. The types, by `type`:
+Whoever set a command up can hold each of its inputs to a type, so that a value that doesn't fit never reaches the command. An input that was given no type is `text`. Whoever set the command up can also make an input required: one of the type `text` or `files`, or of a `custom` type that takes an empty value, then needs an answer as the other types always do. The types, by `type`:
 
 {types}
 - `custom`: a type the other computer's user made, which is a pattern (a regular expression) that the whole value has to fit. `type_name` is the name they gave it, `accepts` says the rule in words, and `valid` and `invalid` are their examples. Only an input of this type also has the rule in parts:
   - `pattern`: the regular expression, in the syntax of Rust's `regex` crate, which has no look-around and no back-references. The whole value has to fit it, with or without `^` and `$`. `\d`, `\w` and `\s` take only the digits 0 to 9, the letters a to z in either case with digits and the underscore, and the space, tab and line-break characters.
   - `ignore_case`: when true, upper and lower case are alike, for letters of every language. By Unicode's pairing, `k` then also takes the Kelvin sign and `s` the long s.
   - `several_lines`: when false, a value with a line break doesn't fit. When true, each line has to fit the pattern on its own.
-  - `allow_empty`: when true, an empty value fits whatever the pattern. When false, neither an empty value nor one of only spaces or line breaks does.
-- `unknown`, or any other `type`, is one a newer version of Project Transfer has than this copy. This copy lets every value for it through, and the other computer decides. So it does for a `custom` type whose pattern this copy can't read, and for every input of a command that has more than 64 with a type, which no copy runs.
+  - `allow_empty`: when true, an empty value fits whatever the pattern. When false, neither an empty value nor one of only spaces or line breaks does. It is false for an input that is `required`, whatever its type says.
+- `unknown`, or any other `type`, is one a newer version of Project Transfer has than this copy. This copy lets every value for it through, and the other computer decides. So it does for a `custom` type whose pattern this copy can't read, and for every input of a command that has more than 64 with a type or required, which no copy runs.
 
 Values are checked as they are sent: a space or a line break at either end is part of the value, and most types don't take one. For `path`, this computer checks how the value is written, and the other computer then follows it in the command's folder as the run starts, where a link that leads out of the folder is refused.
 
@@ -433,7 +435,7 @@ The file holds the proposal, such as this one, of a new command and a change to 
 - `note`: what the item is for, or for a change, what you changed and why. The user sees it beside the item as this computer's words. One line of at most 120 characters. Changes and deletions need one.
 - `command`: the text that would run on that computer, in the project's primary folder there, with its user's login shell (PowerShell on Windows), whenever this computer asks. Write it for the system that `runs_on` names for the computer's other commands. At most 16 KiB.
 - `name`: one line of at most 100 characters. `description`: at most 500.
-- `inputs`: a type for each input the command names, by its variable, such as `{"INPUT_VERSION": "line"}`: a `type` from "Input types" above, or the name of a type made on that computer, as `type_name` shows it. An input given no type takes any text. For a change, an input you name takes the type you give, and the others keep theirs.
+- `inputs`: a type for each input the command names, by its variable, such as `{"INPUT_VERSION": "line"}`: a `type` from "Input types" above, or the name of a type made on that computer, as `type_name` shows it. An input given no type takes any text. For an input that must have an answer, give `{"type": "text", "required": true}` in place of the type's name. A copy of Project Transfer from before inputs could be required refuses that, and says it has no type of input called `text (required)`. For a change, an input you name takes what you give, so say again that it is required if it still is, and the others stay as they are.
 - `chain`: the steps, written as `GET /v1/commands` lists them, which "Run a chain" above explains, but without `step`, `command` and `description`. Each has either `run`, the name or id of a command of that project there, or `steps` with a `group` name if you like. Leave `if` out for `all_passed`, and for the first step of a list, which always runs. `repeat` needs `until` and `times`, from 2 to 1000, and takes `wait_seconds`, up to 3600. A chain has at most 100 steps, its groups go at most 5 deep, and with the repeats around it no step may come to more than 10000 runs.
 - A step may run a command that doesn't run for this computer by itself, if you know its name. It may also run a new command from an item before the chain in the same proposal, which the user has to accept first. It can't run another chain or any built-in command. The user sees each step with the command's text, and which of the commands the chain would let this computer run that it can't run by itself. Accepting lets it run them as part of the chain alone.
 - `name`, `note`, the names of groups and the names in `inputs` are one line, with no control character and nothing that shows nothing or looks like a space and isn't one, such as a zero-width space, a right-to-left mark, a private-use character or one Unicode hasn't assigned, and no more than 2 marks, such as accents, on one character. `command` and `description` may hold line breaks and tabs, and no other control character. They may hold a character that shows nothing: the user sees each as its code, such as ‹U+200B›, and three or more empty lines, twenty or more spaces and tabs in a row, forty or more of any other character in a row, and the marks past 2 on one character, as how many there are. In `command`, the user also sees a character outside ASCII that could pass for an ASCII one as its code, such as ‹U+201D› for a curly quote, which a shell doesn't take for a quote, or ‹U+0430› for a Cyrillic а: write commands in ASCII.

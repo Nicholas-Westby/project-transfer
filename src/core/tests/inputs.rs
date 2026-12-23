@@ -198,3 +198,34 @@ fn an_edit_keeps_the_types_of_the_inputs_it_keeps() {
         [typed("INPUT_COUNT", "integer")]
     );
 }
+
+#[test]
+fn a_required_input_left_blank_stops_the_run() {
+    let f = Fixture::new();
+    let p = f.create("Garden", "app");
+    let mut notes = typed("INPUT_NOTES", "text");
+    notes.kind = notes.kind.required();
+    let text = CommandText::new("Publish", "echo \"$INPUT_NOTES\"").typed(vec![notes.clone()]);
+    f.act(Action::AddCommand(p.id, text));
+    let c = f.project().commands[0].clone();
+    assert_eq!(c.input_types, [notes.clone()]);
+    let hash = Some(crate::commands::command_hash(&c));
+    for (value, why) in [
+        ("", "must not be left empty."),
+        (
+            " \n ",
+            "must not be left empty. It has nothing to read in it.",
+        ),
+    ] {
+        let values = vec![("INPUT_NOTES".to_string(), value.to_string())];
+        f.act(Action::RunCommand(p.id, c.id, hash.clone(), values, vec![]));
+        assert_eq!(
+            f.last_activity().text,
+            format!("`Publish` did not run: Notes {why}")
+        );
+        assert!(f.core.state().command_runs.is_empty());
+    }
+    // As it was saved.
+    let stored = f.store().load_projects().unwrap();
+    assert_eq!(stored[0].commands[0].input_types, [notes]);
+}

@@ -17,6 +17,7 @@ mod preview;
 mod proposals;
 mod pull;
 mod remote;
+mod required;
 mod scratchpad;
 mod small;
 mod suggestions;
@@ -240,6 +241,7 @@ pub fn all(dir: &Path) {
     compact::all(dir);
     inputs::all(dir);
     types::all(dir);
+    required::all(dir);
     files::all(dir);
     update::all(dir);
     batch::all(dir);

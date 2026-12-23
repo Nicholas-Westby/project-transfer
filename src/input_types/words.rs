@@ -7,9 +7,9 @@ impl InputType {
     /// What to type, as the line under a box says it: "A whole number,
     /// such as 42."
     pub fn hint(&self) -> String {
-        match (self, self.known()) {
+        match (self.custom(), self.known()) {
             // Where this is shown, a backtick starts or ends mono.
-            (InputType::Custom(c), _) => match c.valid.first() {
+            (Some(c), _) => match c.valid.first() {
                 Some(example) => {
                     let example = unticked(&one_line(example));
                     format!("{}, such as {example}.", unticked(&c.name))
@@ -24,8 +24,8 @@ impl InputType {
     /// What to do about a box left empty: "Enter a whole number, such as
     /// 42."
     pub fn ask(&self) -> String {
-        match (self, self.known()) {
-            (InputType::Custom(c), _) => match c.valid.first() {
+        match (self.custom(), self.known()) {
+            (Some(c), _) => match c.valid.first() {
                 Some(example) => format!(
                     "Enter a value that fits the type “{}”, such as {}.",
                     c.name,
@@ -34,9 +34,20 @@ impl InputType {
                 None => format!("Enter a value that fits the type “{}”.", c.name),
             },
             (_, Some(b)) if b.kind == Kind::Boolean => "Choose true or false.".to_string(),
+            _ if self.some_text() => "Enter some text. This input is required.".to_string(),
             (_, Some(b)) => format!("Enter {}.", b.must_be),
             (_, None) => "Update Project Transfer to fill this in.".to_string(),
         }
+    }
+
+    /// The type and the rule, for whoever decides about a command by
+    /// reading it: "Any text, required. Any text with something …"
+    pub fn rule(&self) -> String {
+        let required = match self.needs_answer() {
+            Some(true) => ", required",
+            Some(false) | None => "",
+        };
+        format!("{}{required}. {}", self.name(), self.accepts())
     }
 
     /// The rule and the examples in one paragraph, the examples in
@@ -44,9 +55,9 @@ impl InputType {
     /// in mono.
     pub fn described(&self) -> String {
         let (valid, invalid) = (listed(&self.valid()), listed(&self.invalid()));
-        let mut said = match self {
-            InputType::Custom(c) => c.marked(),
-            InputType::Builtin(_) | InputType::Newer(_) => self.accepts(),
+        let mut said = match self.custom() {
+            Some(c) => c.marked(),
+            None => self.accepts(),
         };
         if !valid.is_empty() {
             said.push_str(&format!(" Fits: {valid}."));

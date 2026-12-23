@@ -15,6 +15,7 @@ pub fn paths_in(value: &Value, var: &str, takes: Files) -> Result<Vec<PathBuf>, 
     let wrong = || {
         let what = match takes {
             Files::One => "the full path of a file on this computer, as a string",
+            Files::AtLeastOne => "a list of full paths of files on this computer, at least one",
             Files::Any => "a list of full paths of files on this computer, or [] for none",
         };
         Reply::error(400, format!("The value for {var} must be {what}."))
@@ -38,6 +39,9 @@ pub fn paths_in(value: &Value, var: &str, takes: Files) -> Result<Vec<PathBuf>, 
 pub fn missing(label: &str, var: &str, takes: Files) -> Reply {
     let what = match takes {
         Files::One => "a file: give its full path on this computer".to_string(),
+        Files::AtLeastOne => {
+            "files: give a list of the full paths of one or more on this computer".to_string()
+        }
         Files::Any => {
             "files: give a list of their full paths on this computer, or [] for none".to_string()
         }

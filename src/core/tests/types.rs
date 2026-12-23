@@ -177,3 +177,32 @@ fn a_command_keeps_checking_against_a_type_that_was_removed_from_settings() {
         "`Close` did not run: Ticket must fit the type “Ticket number”, such as AB-1234."
     );
 }
+
+#[test]
+fn an_input_that_must_have_an_answer_still_must_once_its_type_changed() {
+    let f = Fixture::new();
+    let p = f.create("Garden", "app");
+    let loose = CustomType {
+        allow_empty: true,
+        ..ticket()
+    };
+    let required = |t: &CustomType| {
+        vec![TypedInput {
+            var: "INPUT_TICKET".into(),
+            kind: InputType::Custom(t.clone()).required(),
+        }]
+    };
+    f.act(Action::SetInputTypes(vec![loose.clone()]));
+    let text = CommandText::new("Close", LINE).typed(required(&loose));
+    f.act(Action::AddCommand(p.id, text));
+    assert_eq!(f.project().commands[0].input_types, required(&loose));
+    // For a while the type takes no empty value by itself, which nobody
+    // meant as a word on this input.
+    for t in [ticket(), loose.clone()] {
+        f.act(Action::SetInputTypes(vec![t.clone()]));
+        let kind = f.project().commands[0].input_types[0].kind.clone();
+        assert_eq!(kind.base(), &InputType::Custom(t));
+        assert_eq!(kind.needs_answer(), Some(true));
+    }
+    assert_eq!(f.project().commands[0].input_types, required(&loose));
+}

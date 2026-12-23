@@ -162,7 +162,9 @@ must not overlap the recovery folder.
   entries for that command. Quitting clears all history. It lives in memory
   only, up to 50 runs per command, 512 overall and 64 KiB of inputs per run.
 - **Inputs** such as `$INPUT_VERSION` prompt at run time. Choose an
-  [input type](docs/inputs.md) for validation or to pass files.
+  [input type](docs/inputs.md) for validation or to pass files. Tick
+  **Required** for one that must not be left empty: the command doesn't
+  start without it, wherever it is run from.
 - **Saved values** such as `$CONFIG_SERVER` or `$env:CONFIG_SERVER` on
   PowerShell are set in the command editor for each project. Callers
   cannot supply or read them through the API. The app stores them in

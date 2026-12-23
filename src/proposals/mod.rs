@@ -45,7 +45,7 @@ pub use shown_chain::{Lets, ShownChain, placed};
 pub use text::{
     MAX_LABEL_CHARS, MAX_NOTE_CHARS, MAX_REPLY_CHARS, MAX_TEXT_BYTES, tidy, tidy_reply,
 };
-pub use types::{current, resolve, type_names};
+pub use types::{current, required_name, resolve, type_names};
 pub use wire::{Answer, Heard, ItemProblem, Proposed, ProposedItem};
 pub use words::{command_name, item_name, kinds_said};
 

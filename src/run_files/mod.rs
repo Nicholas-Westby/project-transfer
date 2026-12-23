@@ -163,6 +163,9 @@ fn rules(
         let mine: Vec<&Named> = files.iter().filter(|f| f.var == input.var).collect();
         match (input.takes, given(&input.var)) {
             (Files::One, 0) => found.push(Problem::of(&input.var, "It needs a file.")),
+            (Files::AtLeastOne, 0) => {
+                found.push(Problem::of(&input.var, "It needs at least one file."));
+            }
             (Files::One, n @ 2..) => found.push(Problem::of(
                 &input.var,
                 format!("It takes one file, and {n} were given."),
@@ -244,3 +247,6 @@ mod tests;
 #[cfg(test)]
 #[path = "peer_tests.rs"]
 mod peer_tests;
+#[cfg(test)]
+#[path = "required_tests.rs"]
+mod required_tests;

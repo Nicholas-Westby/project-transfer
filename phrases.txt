@@ -103,6 +103,7 @@ AsyncRead
 AsyncReadExt
 AsyncWrite
 AsyncWriteExt
+AtLeastOne
 AtomicBool
 AtomicU64
 AtomicU8

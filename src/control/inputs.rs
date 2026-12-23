@@ -196,10 +196,15 @@ fn missing(label: &str, i: &Asked) -> Reply {
     if let Some(takes) = i.kind.files() {
         return run_files::missing(label, &i.key, takes);
     }
+    // An input is never left out, so that a program notices a new one.
+    let or_none = match i.kind.needs_answer() {
+        Some(false) => ", or \"\" to leave it empty",
+        Some(true) | None => "",
+    };
     Reply::error(
         400,
         format!(
-            "`{label}` needs a value for {}. Give it under \"inputs\".",
+            "`{label}` needs a value for {}. Give it under \"inputs\"{or_none}.",
             i.key
         ),
     )

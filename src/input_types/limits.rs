@@ -12,8 +12,8 @@ use std::path::Path;
 /// none is read, and the command doesn't run here.
 pub const MAX_TYPED_INPUTS: usize = 64;
 
-const TOO_MANY: &str = "More than 64 of this command's inputs have a type, which is more than \
-    Project Transfer checks. Give fewer of them a type.";
+const TOO_MANY: &str = "More than 64 of this command's inputs have a type or are required, which \
+    is more than Project Transfer checks. Make some of them optional text.";
 
 /// Whether these are more types than this computer reads.
 pub fn too_many(types: &[TypedInput]) -> bool {
@@ -56,7 +56,8 @@ fn written_two_ways(types: &[TypedInput], asked: &[Input]) -> Option<String> {
         (typed(a) || typed(b)).then(|| {
             format!(
                 "`{}` and `{}` are one input to PowerShell, which reads names in any case, \
-                 and one of them has a type. Write the name one way in the command's text.",
+                 and one of them has a type or is required. Write the name one way in the \
+                 command's text.",
                 a.var, b.var
             )
         })

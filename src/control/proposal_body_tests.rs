@@ -141,6 +141,48 @@ fn an_input_is_named_as_the_command_names_it() {
     assert!(said.contains("a type twice"), "{said}");
 }
 
+#[test]
+fn an_input_can_be_proposed_as_required() {
+    let item = |inputs: Value| json!({"items": [{"project": "p", "name": "n", "command": "c", "inputs": inputs}]});
+    let kinds = |inputs: Value| {
+        let body = read(item(inputs)).unwrap();
+        let WhatBody::New { inputs, .. } = &body.items[0].what else {
+            panic!("{:?}", body.items[0])
+        };
+        inputs.iter().map(|(_, t)| t.clone()).collect::<Vec<_>>()
+    };
+    let given = json!({
+        "A": {"type": "text", "required": true},
+        "B": {"type": " Release tag ", "required": true},
+        "C": {"type": "text", "required": false},
+        "D": {"type": "integer"},
+        "E": "date",
+    });
+    assert_eq!(
+        kinds(given),
+        [
+            "text (required)",
+            "Release tag (required)",
+            "text",
+            "integer",
+            "date"
+        ]
+    );
+    let why = |kind: Value| read(item(json!({ "NOTES": kind }))).unwrap_err();
+    for untyped in [json!({"required": true}), json!({"type": ""}), json!(null)] {
+        let said = why(untyped);
+        assert!(said.contains("gives INPUT_NOTES no type"), "{said}");
+    }
+    // A slip is said, not left out.
+    let said = why(json!({"type": "text", "require": true}));
+    assert!(
+        said.contains("\"inputs\" gives INPUT_NOTES `require`"),
+        "{said}"
+    );
+    let said = why(json!({"type": "text", "required": "yes"}));
+    assert!(said.contains("\"required\" is true or false"), "{said}");
+}
+
 /// A chain's steps name the commands they run, which the other computer
 /// looks up.
 #[test]

@@ -113,11 +113,11 @@ fn follow_project(p: &mut Project, types: &[CustomType], now_ms: i64) -> usize {
 fn retype(used: &mut [TypedInput], types: &[CustomType]) -> bool {
     let mut changed = false;
     for input in used {
-        let InputType::Custom(copy) = &mut input.kind else {
+        let InputType::Custom(copy) = input.kind.base() else {
             continue;
         };
         if let Some(now) = types.iter().find(|t| t.id == copy.id && *t != copy) {
-            *copy = now.clone();
+            input.kind = input.kind.with_base(InputType::Custom(now.clone()));
             changed = true;
         }
     }

@@ -215,8 +215,7 @@ pub(super) fn paused_note(ui: &mut Ui, p: &Project, saved: &Command) {
             ui.add(Label::new(widgets::mono(&c.line).color(ink)).wrap());
             for input in crate::command_inputs::inputs(&c.line) {
                 let kind = crate::input_types::type_of(&c.input_types, &input.var);
-                let rule = format!("{}: {}. {}", input.var, kind.name(), kind.accepts());
-                widgets::small_muted(ui, rule);
+                widgets::small_muted(ui, format!("{}: {}", input.var, kind.rule()));
             }
         }
     });

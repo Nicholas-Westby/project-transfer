@@ -37,7 +37,8 @@ pub(super) fn value_box(
     shown: Shown,
 ) -> Response {
     ui.add_space(8.0);
-    widgets::muted(ui, &input.label);
+    let required = kind.needs_answer() == Some(true);
+    caption(ui, &input.label, required);
     // Named by its variable, not its place, so a notice appearing above
     // it doesn't take away the keyboard mid-sentence.
     let id = ("run input", &input.var);
@@ -55,6 +56,9 @@ pub(super) fn value_box(
         named(&r, shown.name, value);
         (r, true)
     };
+    if required {
+        super::said::required(&r);
+    }
     if shown.focus {
         r.request_focus();
     }
@@ -73,6 +77,9 @@ pub(super) fn value_box(
         Err(_) if sent.is_empty() => shown.tried.then(|| kind.ask()),
         Err(why) => (shown.tried || left).then(|| capitalized(&why)),
     };
+    // Any text has no rule to read, only that there must be some, which
+    // the words over the box say.
+    let any_text = kind.builtin_kind() == Some(Kind::Text);
     let about = kind.described();
     match wrong {
         Some(why) => {
@@ -83,12 +90,12 @@ pub(super) fn value_box(
                 r.request_focus();
             }
             // In full now: the line that stood here said only part of it.
-            if leaving_says && kind.judged_here() {
+            if leaving_says && kind.judged_here() && !any_text {
                 ui.add(Label::new(small_ticks(&about, pal.muted())).wrap());
             }
         }
         // The two buttons already say all there is to choose from.
-        None if !leaving_says => {}
+        None if !leaving_says || any_text => {}
         None => {
             ui.add(Label::new(small_ticks(&kind.hint(), pal.muted())).wrap())
                 .on_hover_ui(|ui| {
@@ -98,6 +105,16 @@ pub(super) fn value_box(
         }
     }
     r
+}
+
+/// The words over an input's box: what it is called, and whether it must
+/// have an answer.
+pub(super) fn caption(ui: &mut Ui, label: &str, required: bool) {
+    let shown = match required {
+        true => format!("{label} (required)"),
+        false => label.to_string(),
+    };
+    widgets::muted(ui, shown);
 }
 
 pub(super) fn small(ui: &mut Ui, text: &str, color: egui::Color32) -> Response {
@@ -128,6 +145,8 @@ fn true_or_false(ui: &mut Ui, name: &str, value: &mut String) -> Response {
             // Two inputs of this type would have two of each otherwise.
             let name = format!("{name}: {word}");
             r.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, chosen, &name));
+            // On each: nothing round the two of them is said.
+            super::said::required(&r);
             first.get_or_insert(r);
         }
         let mut r = first.expect("two were drawn");

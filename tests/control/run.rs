@@ -34,6 +34,7 @@ fn a_program_lists_runs_and_reads_a_command_another_computer_keeps() {
                     "label": "Who",
                     "type": "text",
                     "type_name": "Any text",
+                    "required": false,
                     "accepts": "Anything at all. It may be empty or have several lines.",
                     "valid": ["Fix the login page", "v2.4 (beta)"],
                     "invalid": [],

@@ -8,10 +8,22 @@
 
 use crate::input_types::{BUILTINS, CustomType, InputType, TypedInput, find};
 
+/// What ends the name of a type for an input that must have an answer.
+const REQUIRED: &str = " (required)";
+
 /// The type `name` is on this computer: one of the app's own by its id,
-/// or else one its user made, by its name whatever its case.
+/// or else one its user made, by its name whatever its case. `name` can
+/// also ask that the input must have an answer (`required_name`), unless
+/// a type here goes by just that name.
 pub fn resolve(name: &str, custom: &[CustomType]) -> Option<InputType> {
     let name = name.trim();
+    called(name, custom).or_else(|| {
+        let kind = called(name.strip_suffix(REQUIRED)?, custom)?;
+        Some(kind.required())
+    })
+}
+
+fn called(name: &str, custom: &[CustomType]) -> Option<InputType> {
     if find(name).is_some() {
         return Some(InputType::builtin(name));
     }
@@ -27,20 +39,30 @@ pub fn resolve(name: &str, custom: &[CustomType]) -> Option<InputType> {
 /// the names of those gone from there, which keep the copy they had.
 pub fn current(types: &[TypedInput], custom: &[CustomType]) -> (Vec<TypedInput>, Vec<String>) {
     let mut gone = Vec::new();
-    let now = types.iter().map(|t| match &t.kind {
-        InputType::Custom(then) => match custom.iter().find(|c| c.id == then.id) {
+    let now = types.iter().map(|t| {
+        let InputType::Custom(then) = t.kind.base() else {
+            return t.clone();
+        };
+        match custom.iter().find(|c| c.id == then.id) {
             Some(c) => TypedInput {
                 var: t.var.clone(),
-                kind: InputType::Custom(c.clone()),
+                kind: t.kind.with_base(InputType::Custom(c.clone())),
             },
             None => {
                 gone.push(then.name.clone());
                 t.clone()
             }
-        },
-        _ => t.clone(),
+        }
     });
     (now.collect(), gone)
+}
+
+/// The type `name` for an input that must have an answer, as a proposal
+/// names it. A version from before inputs could be required has no type of
+/// that name and refuses the proposal, rather than take the input in as
+/// one that may be left empty.
+pub fn required_name(name: &str) -> String {
+    format!("{name}{REQUIRED}")
 }
 
 /// The names `resolve` knows, for a program that gave another: the app's
@@ -95,6 +117,69 @@ mod tests {
             resolve("Release tag", &[]),
             None,
             "made on another computer"
+        );
+    }
+
+    #[test]
+    fn a_name_can_ask_that_the_input_must_have_an_answer() {
+        assert_eq!(required_name("text"), "text (required)");
+        let loose = CustomType {
+            allow_empty: true,
+            ..tag()
+        };
+        assert_eq!(
+            resolve(&required_name("text"), &[]),
+            Some(InputType::builtin("text").required())
+        );
+        assert_eq!(
+            resolve(&required_name("release tag"), std::slice::from_ref(&loose)),
+            Some(InputType::Custom(loose).required())
+        );
+        // One that always has to stays as it is.
+        assert_eq!(
+            resolve(&required_name("integer"), &[]),
+            Some(InputType::builtin("integer"))
+        );
+        assert_eq!(
+            resolve(&required_name("Release tag"), &[tag()]),
+            Some(InputType::Custom(tag()))
+        );
+        assert_eq!(resolve(&required_name("Release tags"), &[tag()]), None);
+        assert_eq!(resolve(" (required)", &[tag()]), None);
+        // A type made here under that very name is that type.
+        let named = CustomType {
+            name: "Text (required)".into(),
+            ..tag()
+        };
+        assert_eq!(
+            resolve(&required_name("text"), std::slice::from_ref(&named)),
+            Some(InputType::Custom(named))
+        );
+    }
+
+    #[test]
+    fn a_type_as_settings_have_it_now_leaves_an_input_as_required_as_it_was() {
+        let loose = CustomType {
+            allow_empty: true,
+            ..tag()
+        };
+        let input = |kind: InputType| TypedInput {
+            var: "INPUT_TAG".into(),
+            kind,
+        };
+        let proposed = [input(InputType::Custom(loose.clone()).required())];
+        let wider = CustomType {
+            pattern: ".*".into(),
+            ..loose
+        };
+        let (now, gone) = current(&proposed, std::slice::from_ref(&wider));
+        assert_eq!(now, [input(InputType::Custom(wider).required())]);
+        assert!(gone.is_empty());
+        // Gone from Settings, it keeps the copy it had, and is said to be.
+        let (now, gone) = current(&proposed, &[]);
+        assert_eq!(
+            (now.as_slice(), gone),
+            (&proposed[..], vec!["Release tag".into()])
         );
     }
 

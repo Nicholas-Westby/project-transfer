@@ -156,7 +156,7 @@ fn listed(text: &CommandText, gone: &[String]) -> Vec<(String, String)> {
         let name = kind.name();
         let says = match gone.contains(&name) {
             true => format!("{name}, which is gone from Settings on this computer."),
-            false => format!("{name}. {}", kind.accepts()),
+            false => kind.rule(),
         };
         (i.var, says)
     });

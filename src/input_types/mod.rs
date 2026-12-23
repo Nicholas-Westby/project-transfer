@@ -13,10 +13,12 @@ mod builtin;
 mod checks;
 mod custom;
 mod flaws;
+mod kind;
 mod limits;
 mod path;
 mod pattern;
 mod reading;
+mod required;
 mod stored;
 mod words;
 
@@ -25,12 +27,12 @@ pub use custom::{
     CustomType, InputTypeId, MAX_CUSTOM_TYPES, MAX_EXAMPLE_CHARS, MAX_EXAMPLES, MAX_NAME_CHARS,
 };
 pub use flaws::{Flaw, Part};
+pub use kind::{Files, InputType};
 pub use limits::{MAX_TYPED_INPUTS, from_afar, refusal, too_many, unfit};
 pub use pattern::MAX_PATTERN_CHARS;
 
 use crate::command_inputs::{self, Input};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use std::fmt;
 use std::path::Path;
 
@@ -44,178 +46,6 @@ pub struct TypedInput {
     pub var: String,
     #[serde(rename = "type")]
     pub kind: InputType,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum InputType {
-    /// One of the app's own, by its id. Kept as written, so that a type a
-    /// newer version added comes through this one whole. This version
-    /// won't run a command with a type it doesn't know.
-    Builtin(String),
-    /// One its user made in Settings, whole.
-    Custom(CustomType),
-    /// A type as a newer version wrote it, in a shape this one can't
-    /// read: a kind of type added later, or a custom type with more to it
-    /// than a pattern and the three ticks. Kept as it came, for the
-    /// computers that can read it. This version can't tell what it asks
-    /// of a value, so it won't run a command with it.
-    Newer(Value),
-}
-
-/// How many files an input of one of the two types that take files takes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Files {
-    One,
-    Any,
-}
-
-/// What a value is told when this version can't judge its type.
-const NOT_KNOWN: &str = "has a type this version of Project Transfer does not know. Update \
-     Project Transfer on the computer that runs the command.";
-
-impl InputType {
-    pub fn builtin(id: &str) -> InputType {
-        InputType::Builtin(id.to_string())
-    }
-
-    /// The app's own type this is, if this version has it.
-    fn known(&self) -> Option<&'static Builtin> {
-        match self {
-            InputType::Builtin(id) => find(id),
-            InputType::Custom(_) | InputType::Newer(_) => None,
-        }
-    }
-
-    /// Whether this version can tell what fits. It can't for a type a
-    /// newer version added, or a pattern it can't read.
-    pub fn judged_here(&self) -> bool {
-        match self {
-            InputType::Builtin(id) => find(id).is_some(),
-            InputType::Custom(c) => c.readable(),
-            InputType::Newer(_) => false,
-        }
-    }
-
-    /// Which of the app's own types it is, for a window that asks for
-    /// some of them in its own way.
-    pub fn builtin_kind(&self) -> Option<Kind> {
-        self.known().map(|b| b.kind)
-    }
-
-    /// Whether it takes files the asking computer sends, and how many.
-    pub fn files(&self) -> Option<Files> {
-        match self.builtin_kind()? {
-            Kind::File => Some(Files::One),
-            Kind::Files => Some(Files::Any),
-            _ => None,
-        }
-    }
-
-    /// What the control API calls it.
-    pub fn id(&self) -> &str {
-        match self {
-            InputType::Builtin(id) => id,
-            InputType::Custom(_) => "custom",
-            // Never what that version calls it: it may be a custom type
-            // with more to it, and `custom` promises the rule in parts.
-            InputType::Newer(_) => "unknown",
-        }
-    }
-
-    pub fn name(&self) -> String {
-        match (self, self.known()) {
-            (InputType::Custom(c), _) => c.name.clone(),
-            (_, Some(b)) => b.name.to_string(),
-            (InputType::Newer(v), _) => match v["custom"]["name"].as_str() {
-                Some(name) => format!("{name}, from a newer version"),
-                None => "A type from a newer version".to_string(),
-            },
-            (_, None) => "A type from a newer version".to_string(),
-        }
-    }
-
-    /// The rule in full.
-    pub fn accepts(&self) -> String {
-        match (self, self.known()) {
-            (InputType::Custom(c), _) => c.accepts(),
-            (_, Some(b)) => b.accepts.to_string(),
-            (_, None) => {
-                "Only a newer version of Project Transfer knows what fits this.".to_string()
-            }
-        }
-    }
-
-    /// Values that fit.
-    pub fn valid(&self) -> Vec<String> {
-        match (self, self.known()) {
-            (InputType::Custom(c), _) => c.valid.clone(),
-            (_, Some(b)) => b.valid.iter().map(|v| v.to_string()).collect(),
-            (_, None) => Vec::new(),
-        }
-    }
-
-    /// Values that don't.
-    pub fn invalid(&self) -> Vec<String> {
-        match (self, self.known()) {
-            (InputType::Custom(c), _) => c.invalid.clone(),
-            (_, Some(b)) => b.invalid.iter().map(|v| v.to_string()).collect(),
-            (_, None) => Vec::new(),
-        }
-    }
-
-    /// Whether a value may have line breaks.
-    pub fn several_lines(&self) -> bool {
-        match (self, self.known()) {
-            (InputType::Custom(c), _) => c.several_lines,
-            (_, Some(b)) => b.several_lines(),
-            (_, None) => true,
-        }
-    }
-
-    /// Whether `value` fits; see `Builtin::check` for `folder`. The error
-    /// follows the input's name, as in "Count must be a whole number, such
-    /// as 42. It is empty.", and never repeats the value, which may be a
-    /// secret.
-    pub fn check(&self, value: &str, folder: Option<&Path>) -> Result<(), String> {
-        let (must, reason) = match (self, self.known()) {
-            (InputType::Custom(c), _) => {
-                let Err(reason) = c.check(value) else {
-                    return Ok(());
-                };
-                let must = match c.valid.first() {
-                    Some(example) => {
-                        let example = words::one_line(example);
-                        format!("fit the type “{}”, such as {example}", c.name)
-                    }
-                    None => format!("fit the type “{}”", c.name),
-                };
-                (must, reason)
-            }
-            (_, Some(b)) => {
-                let Err(reason) = b.check(value, folder) else {
-                    return Ok(());
-                };
-                (format!("be {}", b.must_be), reason)
-            }
-            (_, None) => return Err(NOT_KNOWN.to_string()),
-        };
-        match reason.is_empty() {
-            true => Err(format!("must {must}.")),
-            false => Err(format!("must {must}. {reason}")),
-        }
-    }
-
-    /// `check` for a computer that only asks for the run, or a window
-    /// before it does. The computer that runs the command has the last
-    /// word, so what this one can't judge is left to it: a type from a
-    /// newer version, a pattern this version can't read, and where a path
-    /// leads on that computer's disk.
-    pub fn check_asking(&self, value: &str) -> Result<(), String> {
-        match self.judged_here() {
-            true => self.check(value, None),
-            false => Ok(()),
-        }
-    }
 }
 
 /// A value that doesn't fit its input's type.
@@ -286,12 +116,23 @@ pub fn asking_problem(
 /// `types` as a command with this text keeps them: one for each input the
 /// text still has, in its order. Any text is what an input is without a
 /// type, so it is not kept as one.
+/// Nor is it kept that an input is required where its type, one of the
+/// app's own, never takes an empty value: it says nothing more there, and
+/// a version from before inputs could be required would run nothing with
+/// it.
 pub fn for_line(types: &[TypedInput], line: &str) -> Vec<TypedInput> {
     command_inputs::inputs(line)
         .into_iter()
         .filter_map(|input| types.iter().find(|t| t.var == input.var))
         .filter(|t| t.kind != InputType::builtin(TEXT))
-        .cloned()
+        .map(|t| {
+            let base = t.kind.base();
+            let says_it = base.builtin_kind().is_some() && base.needs_answer() == Some(true);
+            TypedInput {
+                var: t.var.clone(),
+                kind: if says_it { base } else { &t.kind }.clone(),
+            }
+        })
         .collect()
 }
 

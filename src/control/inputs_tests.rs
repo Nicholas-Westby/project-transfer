@@ -97,7 +97,8 @@ fn a_bare_name_goes_to_every_step_that_asks_for_it() {
 fn what_is_wrong_names_the_step_it_is_for() {
     assert_eq!(
         why(&release(), json!({"1.INPUT_TAG": "v1"})),
-        "`Release` needs a value for 2.1.INPUT_TAG. Give it under \"inputs\"."
+        "`Release` needs a value for 2.1.INPUT_TAG. Give it under \"inputs\", or \"\" to leave it \
+         empty."
     );
     assert_eq!(
         why(&release(), json!({"INPUT_TAG": "v1"})),
@@ -160,4 +161,29 @@ fn a_chain_that_asks_for_nothing_is_given_nothing() {
         why(&c, json!({"INPUT_TAG": "v1"})),
         "`Release` has no input named `INPUT_TAG`. It takes no inputs."
     );
+}
+
+#[test]
+fn a_required_input_is_required_in_each_step_that_says_so() {
+    let line = "say \"$INPUT_NOTES\"";
+    let mut second = command(2, "Two", line);
+    second.input_types = vec![TypedInput {
+        var: "INPUT_NOTES".into(),
+        kind: InputType::builtin("text").required(),
+    }];
+    let steps: crate::chain::Chain<Command> = chain([step(command(1, "One", line)), step(second)]);
+    let c = offered(steps.shown());
+    assert_eq!(
+        why(&c, json!({ "NOTES": "" })),
+        "The value for 2.INPUT_NOTES must not be left empty. GET /v1/commands lists what each \
+         input takes."
+    );
+    let got = inputs_for(&c, &given(json!({ "1.NOTES": "", "2.NOTES": "Fixes" }))).unwrap();
+    assert_eq!(
+        pairs(&got.values),
+        [("1.INPUT_NOTES", ""), ("2.INPUT_NOTES", "Fixes")]
+    );
+    let listed = super::super::chains::inputs_listed(&c.chain.unwrap().chain);
+    let required: Vec<&Value> = listed.iter().map(|i| &i["required"]).collect();
+    assert_eq!(required, [&json!(false), &json!(true)]);
 }

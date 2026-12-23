@@ -209,7 +209,7 @@ impl RunFolder {
                 let file = self.sent.iter().find(|f| f.var == i.var);
                 file.map_or_else(|| self.dir(i), |f| self.dir(i).join(&f.name))
             }
-            Files::Any => self.dir(i),
+            Files::Any | Files::AtLeastOne => self.dir(i),
         };
         let values = self.inputs.iter().map(|i| {
             let path = at(i);

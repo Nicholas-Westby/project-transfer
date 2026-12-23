@@ -107,27 +107,47 @@ fn a_run_that_brought_no_files_gets_an_empty_folder_or_is_turned_away() {
     let core = &f.core.core;
     let blank = |var: &str| (var.to_string(), String::new());
 
-    // A file input with no file, or text where the file should be, is
-    // what a version without files sends.
-    const OLDER: &str = "`Publish` on Desk takes files for Notes, and none came with the run. \
-                         Update Project Transfer on this computer if it is older than the one \
-                         on Desk, then run the command again with the files.";
+    // A file input with no file, or text where the file should be, comes
+    // from a form that is older than the command, on a computer that may
+    // have this very version.
+    const NONE: &str = "`Publish` on Desk takes files for Notes, and none came with the run. \
+                        What it asks for may have just changed, so run it again and choose the \
+                        files. If it doesn't ask for files then, update Project Transfer on \
+                        this computer.";
     let inputs = [blank("INPUT_NOTES"), blank("INPUT_SHOTS")];
     let refused = core
         .folder_for(&allowed(&f, &c), &inputs, &mut None)
         .unwrap_err();
-    assert_eq!(refused.theirs, OLDER);
+    assert_eq!(refused.theirs, NONE);
     let typed = [("INPUT_NOTES".to_string(), "/etc/hosts".to_string())];
     let refused = core
         .folder_for(&allowed(&f, &c), &typed, &mut None)
         .unwrap_err();
-    assert_eq!(refused.theirs, OLDER);
+    assert_eq!(refused.theirs, NONE);
 
     // An input that takes any number may get none.
     let only_shots = Command {
         line: "ls \"$INPUT_SHOTS\"".into(),
         ..c.clone()
     };
+    // Unless it must have at least one.
+    let mut needs_shots = only_shots.clone();
+    let shots = &mut needs_shots.input_types[1].kind;
+    *shots = shots.clone().required();
+    let refused = core
+        .folder_for(
+            &allowed(&f, &needs_shots),
+            &[blank("INPUT_SHOTS")],
+            &mut None,
+        )
+        .unwrap_err();
+    assert_eq!(refused.theirs, NONE.replace("Notes", "Shots"));
+    assert_eq!(
+        refused.ours,
+        "it asked to run `Publish` without the files Shots takes. The command may have changed \
+         since that computer read it, or its copy of Project Transfer may be older."
+    );
+
     let mut files = None;
     core.folder_for(
         &allowed(&f, &only_shots),

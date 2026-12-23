@@ -4,14 +4,14 @@ use crate::model::Os;
 use serde_json::json;
 use uuid::Uuid;
 
-fn typed(var: &str, kind: InputType) -> TypedInput {
+pub(super) fn typed(var: &str, kind: InputType) -> TypedInput {
     TypedInput {
         var: var.into(),
         kind,
     }
 }
 
-fn ticket() -> InputType {
+pub(super) fn ticket() -> InputType {
     InputType::Custom(CustomType {
         id: InputTypeId::from_u128(9),
         name: "Ticket number".into(),
@@ -25,7 +25,7 @@ fn ticket() -> InputType {
 }
 
 /// A report that takes a day, a ticket and free notes.
-fn report() -> Offered {
+pub(super) fn report() -> Offered {
     Offered {
         computer: Uuid::from_u128(1),
         computer_name: "Host".into(),
@@ -48,11 +48,11 @@ fn report() -> Offered {
     }
 }
 
-fn given(v: serde_json::Value) -> serde_json::Map<String, serde_json::Value> {
+pub(super) fn given(v: serde_json::Value) -> serde_json::Map<String, serde_json::Value> {
     v.as_object().unwrap().clone()
 }
 
-fn why(v: serde_json::Value) -> String {
+pub(super) fn why(v: serde_json::Value) -> String {
     let reply = inputs_for(&report().command, &given(v)).unwrap_err();
     let body: serde_json::Value = serde_json::from_slice(&reply.body).unwrap();
     assert_eq!(reply.status, 400);
@@ -70,6 +70,7 @@ fn each_input_is_listed_with_its_type_and_values_that_fit_and_do_not() {
                 "label": "Day",
                 "type": "date",
                 "type_name": "Date",
+                "required": true,
                 "accepts": "A day of the calendar written as YYYY-MM-DD: four digits for the \
                             year, two for the month and two for the day.",
                 "valid": ["2026-03-09", "2024-02-29"],
@@ -80,6 +81,7 @@ fn each_input_is_listed_with_its_type_and_values_that_fit_and_do_not() {
                 "label": "Ticket",
                 "type": "custom",
                 "type_name": "Ticket number",
+                "required": true,
                 "accepts": "Text that fits the pattern [A-Z]{2}-[0-9]{4}, upper and lower case \
                             told apart. One line, not empty.",
                 "valid": ["AB-1234"],
@@ -95,6 +97,7 @@ fn each_input_is_listed_with_its_type_and_values_that_fit_and_do_not() {
                 "label": "Notes",
                 "type": "text",
                 "type_name": "Any text",
+                "required": false,
                 "accepts": "Anything at all. It may be empty or have several lines.",
                 "valid": ["Fix the login page", "v2.4 (beta)"],
                 "invalid": [],
@@ -161,6 +164,8 @@ fn a_type_this_version_does_not_know_is_left_to_the_computer_that_runs_it() {
         shown["inputs"][0]["type_name"],
         "A type from a newer version"
     );
+    // Neither true nor false: this version can't tell.
+    assert_eq!(shown["inputs"][0]["required"], json!(null));
 }
 
 #[test]

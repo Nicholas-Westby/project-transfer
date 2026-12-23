@@ -1,5 +1,6 @@
 use super::*;
 use crate::commands::command_hash;
+use crate::input_types::{InputType, TypedInput};
 use crate::model::{Folder, Os, Project};
 use uuid::Uuid;
 
@@ -110,6 +111,30 @@ fn text_that_changed_without_its_users_say_is_run_for_no_one() {
     allow(&mut token, &[id(SANDBOX)], 30);
     assert!(allowed(&token, id(SANDBOX)));
     assert!(!paused(&token));
+}
+
+/// A transfer can change what a shared command asks for.
+#[test]
+fn whether_an_input_is_required_is_part_of_what_its_user_allowed() {
+    let kinds = [
+        InputType::builtin("text"),
+        InputType::builtin("text").required(),
+    ];
+    for (now, later) in [(0, 1), (1, 0)] {
+        let mut note = command(1, "Note", "echo \"$INPUT_NOTE\"");
+        note.linked_to = Some(id(50));
+        let typed = |n: usize| {
+            vec![TypedInput {
+                var: "INPUT_NOTE".into(),
+                kind: kinds[n].clone(),
+            }]
+        };
+        note.input_types = typed(now);
+        let mut note = run_for(note, &[SANDBOX]);
+        assert!(allowed(&note, id(SANDBOX)));
+        note.input_types = typed(later);
+        assert!(paused(&note) && !allowed(&note, id(SANDBOX)));
+    }
 }
 
 #[test]

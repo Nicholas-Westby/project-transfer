@@ -50,6 +50,11 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Edit a command to choose who can run it. Tick Require approval for every remote run to review each request. For proposed Push files or Pull files, choose Revise before accepting. General push and pull permissions still apply independently.",
     ),
     (
+        "Command inputs",
+        "required optional empty type validate variable value number date ip address file",
+        "Write a variable that starts with INPUT_, such as \"$INPUT_NOTES\", in a command's script and the command asks for it each time it runs. In the command's editor, choose a type for each input under Asks when it runs. Tick Required for one that must not be left empty. Most types take no empty value, so their inputs are always required. The computer that runs the command checks every value before the script starts.",
+    ),
+    (
         "Scratchpad",
         "notes text clipboard rename send clear",
         "Open Scratchpad beside Activity. Name a note, enter text and save it or send a copy to a paired computer. Open note lists a note from another computer as From and that computer's name. A note holds only what shows, and Remove hidden characters takes out what would not. Clear removes the local copy. Notes last until you quit. Programs can use the Control API to work with notes.",

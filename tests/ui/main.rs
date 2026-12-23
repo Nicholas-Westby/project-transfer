@@ -78,6 +78,7 @@ mod remote;
 mod remote_caution;
 mod remote_only;
 mod remote_runs;
+mod required_inputs;
 mod reveal;
 mod scratchpad;
 mod scratchpad_size;

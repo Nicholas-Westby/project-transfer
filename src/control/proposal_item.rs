@@ -2,9 +2,8 @@
 //! add, change or delete, or a project whose files it asks to copy.
 
 use super::chains;
+use super::proposal_inputs::inputs;
 use crate::chain::Chain;
-use crate::command_inputs::PREFIX;
-use crate::input_types::MAX_TYPED_INPUTS;
 use crate::model::{CommandId, ProjectId};
 use crate::proposals::{Proposed, ProposedItem, item_words};
 use serde::Deserialize;
@@ -261,41 +260,4 @@ fn what(sent: SentItem) -> Result<WhatBody, String> {
                 .into(),
         ),
     }
-}
-
-/// Each input given a type, by its variable, with the type's name.
-fn inputs(given: &Map<String, Value>) -> Result<Vec<(String, String)>, String> {
-    if given.len() > MAX_TYPED_INPUTS {
-        return Err(format!(
-            "It gives types to {} inputs, and a command has at most {MAX_TYPED_INPUTS}.",
-            given.len()
-        ));
-    }
-    let mut out = Vec::new();
-    for (name, kind) in given {
-        let var = match name.starts_with(PREFIX) {
-            true => name.clone(),
-            false => format!("{PREFIX}{name}"),
-        };
-        let rest = &var[PREFIX.len()..];
-        let fine = |c: char| c.is_ascii_alphanumeric() || c == '_';
-        if rest.is_empty() || !rest.chars().all(fine) || var.len() > 100 {
-            return Err(format!(
-                "\"inputs\" has `{}`, which isn't an input's name: the command names an input \
-                 as $INPUT_NAME, with letters, digits and underscores.",
-                name.chars().take(100).collect::<String>()
-            ));
-        }
-        let Some(kind) = kind.as_str().filter(|k| !k.trim().is_empty()) else {
-            return Err(format!(
-                "\"inputs\" gives {var} no type. Give the type's id, such as \"line\", or the \
-                 name of a type made on that computer, as a string."
-            ));
-        };
-        if out.iter().any(|(v, _)| *v == var) {
-            return Err(format!("\"inputs\" gives {var} a type twice."));
-        }
-        out.push((var, kind.trim().to_string()));
-    }
-    Ok(out)
 }

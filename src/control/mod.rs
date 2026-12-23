@@ -15,6 +15,7 @@ pub mod job;
 pub mod projects;
 pub mod proposal_body;
 pub mod proposal_find;
+mod proposal_inputs;
 mod proposal_item;
 pub mod proposal_said;
 pub mod pull;

@@ -72,6 +72,7 @@ fn a_command_is_listed_with_what_a_program_needs_to_choose_it() {
                 "label": "Env",
                 "type": "text",
                 "type_name": "Any text",
+                "required": false,
                 "accepts": "Anything at all. It may be empty or have several lines.",
                 "valid": ["Fix the login page", "v2.4 (beta)"],
                 "invalid": [],
@@ -228,7 +229,7 @@ fn a_value_missing_misnamed_or_not_text_is_said_before_anything_runs() {
     };
     assert_eq!(
         why(json!({})),
-        "`Deploy` needs a value for INPUT_ENV. Give it under \"inputs\"."
+        "`Deploy` needs a value for INPUT_ENV. Give it under \"inputs\", or \"\" to leave it empty."
     );
     assert_eq!(
         why(json!({ "INPUT_ENV": "staging", "INPUT_TAG": "v1" })),
