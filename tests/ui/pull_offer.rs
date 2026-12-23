@@ -139,6 +139,32 @@ fn it_waits_while_another_transfer_is_open_or_its_computer_is_away() {
     assert!(!enabled(&h, "Run Pull files"));
 }
 
+/// A button that is off takes no keyboard, so a tooltip on it is out of
+/// reach without a pointer.
+#[test]
+fn an_offer_that_cannot_start_says_why_in_words() {
+    let fake = offered();
+    fake.update(|s| {
+        let push = offer(OPS, "ops", "push_files");
+        s.remote_commands.insert(DESKTOP, vec![push]);
+    });
+    let mut h = ui_harness(fake.clone());
+    h.get_by_label("1 remote command").click();
+    h.run();
+    assert!(!enabled(&h, "Run Pull files in ops"));
+    assert!(says(
+        &h,
+        "Set up the matching project on this computer first."
+    ));
+    let fake = offered();
+    fake.update(|s| s.peers[0].online = false);
+    let mut h = ui_harness(fake.clone());
+    assert!(says(&h, "Desktop Swift Heron is offline."));
+    fake.update(|s| s.peers[0].online = true);
+    h.run();
+    assert!(!says(&h, "Desktop Swift Heron is offline."));
+}
+
 #[test]
 fn files_of_a_project_that_is_not_here_yet_are_pulled_from_the_list() {
     let fake = offered();

@@ -5,7 +5,6 @@ use super::pull_files::NEWER;
 use super::remote_rows::{for_project, offered, row_of};
 use super::said;
 use super::selection::name_of;
-use super::theme::Palette;
 use super::tips::Tips as _;
 use super::transfer_bar::peer_stops;
 use super::widgets;
@@ -14,7 +13,7 @@ use crate::core::{PeerView, TransferState, UiState, name_list};
 use crate::model::{Direction, InstanceId, ProjectId, TransferKind};
 use crate::protocol::RemoteCommand;
 use crate::remote_commands::{PULL_FILES, PUSH_FILES};
-use egui::{Button, RichText, Ui};
+use egui::{Button, Ui};
 
 fn pulls(c: &RemoteCommand) -> bool {
     c.builtin.as_deref() == Some(PULL_FILES)
@@ -144,11 +143,10 @@ impl App {
         c: &RemoteCommand,
         in_list: bool,
     ) {
-        let pal = Palette::of(ui.ctx());
         let name = &peer.peer.name;
         let push = c.builtin.as_deref() == Some(PUSH_FILES);
         let ends = between::there(peer, c);
-        let why_not = match () {
+        let lacks = match () {
             _ if push && s.project(here_for(s, c)).is_none() => {
                 Some("Set up the matching project on this computer first.".into())
             }
@@ -156,11 +154,11 @@ impl App {
                 Some("Update Project Transfer on this computer to use it.".into())
             }
             _ if !peer.online => Some(format!("{name} is offline.")),
-            _ if !matches!(s.transfer, TransferState::Idle) => {
-                Some("Another transfer is open. Finish it first.".to_string())
-            }
             _ => None,
         };
+        let idle = matches!(s.transfer, TransferState::Idle);
+        let busy = || (!idle).then(|| "Another transfer is open. Finish it first.".to_string());
+        let why_not = lacks.clone().or_else(busy);
         let (start, _) = rows::command(
             ui,
             ("remote command", peer.peer.id, c.project, c.id),
@@ -195,9 +193,10 @@ impl App {
                         false => NEWER.to_string(),
                     },
                 );
-                if ends.is_none() {
-                    let update = "Update Project Transfer on this computer to use it.";
-                    rows::words(ui, RichText::new(update).color(pal.muted()));
+                // An off button takes no focus: its reason in words. An
+                // open transfer is in front of the row and says so itself.
+                if let Some(why) = &lacks {
+                    super::tips::reason(ui, why);
                 }
                 r.clicked()
             },
