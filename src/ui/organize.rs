@@ -1,14 +1,16 @@
 //! A local arrangement of the rows in a project's Commands section.
 use super::{
-    App, Sheet, command_fields::named, dialogs, marks, menu, remote_rows, rows, said,
+    App, Sheet, between, command_fields::named, dialogs, marks, menu, remote_rows, rows, said,
     theme::Palette, widgets,
 };
-use crate::core::{Action, PeerView, UiState};
+use crate::core::{Action, UiState};
 use crate::model::groups::{CommandOrder, Group, Row};
-use crate::model::{Command, Project, ProjectId};
-use crate::protocol::RemoteCommand;
-use egui::{Button, Frame, TextEdit, Ui};
+use crate::model::{Project, ProjectId};
+use egui::{Button, Frame, TextEdit, TextStyle, Ui};
 use std::collections::HashMap;
+
+mod item;
+pub(super) use item::Item;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
@@ -17,29 +19,8 @@ pub struct Draft {
     pub new_name: String,
 }
 
-#[derive(Clone, Copy)]
-pub(super) enum Item<'a> {
-    Here(&'a Command),
-    There(&'a PeerView, &'a RemoteCommand),
-}
-
-impl Item<'_> {
-    fn name(self) -> String {
-        match self {
-            Self::Here(c) => c.label.clone(),
-            Self::There(peer, c) => format!("{} · {}", c.label, peer.peer.name),
-        }
-    }
-
-    fn key(self) -> Row {
-        match self {
-            Self::Here(c) => Row::Here(c.id),
-            Self::There(peer, c) => Row::There(peer.peer.id, c.id),
-        }
-    }
-}
-
 pub(super) struct List<'a> {
+    s: &'a UiState,
     items: HashMap<Row, Item<'a>>,
     keys: Vec<Row>,
 }
@@ -56,6 +37,7 @@ impl<'a> List<'a> {
             items.extend(remote.into_iter().map(|c| Item::There(peer, c)));
         }
         Self {
+            s,
             keys: items.iter().map(|c| c.key()).collect(),
             items: items.into_iter().map(|c| (c.key(), c)).collect(),
         }
@@ -86,7 +68,7 @@ impl<'a> List<'a> {
                 Item::Here(c) => &c.description,
                 Item::There(_, c) => &c.description,
             };
-            super::command_search::matches(query, &[&item.name(), description, group])
+            super::command_search::matches(query, &[&item.shown(self.s), description, group])
         });
         super::command_search::count(ui, self.items.len(), self.keys.len());
     }
@@ -252,7 +234,11 @@ fn edit(ui: &mut Ui, list: &List<'_>, order: &mut CommandOrder) {
                     .least(115.0)
                     .show(
                         ui,
-                        |ui| ui.label(&label),
+                        |ui| {
+                            let apart = item.apart(list.s);
+                            let style = TextStyle::Body;
+                            ui.label(between::after(ui, style, item.label(), apart.as_deref()))
+                        },
                         |ui| {
                             if !alpha && let Some(n) = moves(ui, &label, i, items.len()) {
                                 change = Some(Change::Swap(index, item.key(), items[n].key()));

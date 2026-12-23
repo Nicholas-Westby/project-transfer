@@ -282,11 +282,10 @@ fn nothing_to_push_names_the_folders_it_compared() {
     });
     let h = ui_harness(fake);
     h.get_by_label_contains("Nothing to push");
-    // Once in the folders table behind the sheet, once in the sheet.
-    let here = h.get_all_by_label("/Users/jdoe/Dev/garden-planner/app");
-    assert_eq!(here.count(), 2);
-    let there = h.get_all_by_label("D:\\dev\\garden-planner\\app");
-    assert_eq!(there.count(), 2);
+    // As in the folders table behind the sheet, with whose they are.
+    let here = "app from this computer /Users/jdoe/Dev/garden-planner/app";
+    h.get_by_label_contains(here);
+    h.get_by_label_contains("to Desktop Swift Heron D:\\dev\\garden-planner\\app");
 }
 
 #[test]

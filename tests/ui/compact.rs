@@ -4,7 +4,7 @@
 
 use super::chains::{click, enter};
 use crate::ui_support::a11y::{name, nodes};
-use crate::ui_support::compact::{LISTED, compact, every_kind};
+use crate::ui_support::compact::{LISTED, PULL, compact, every_kind};
 use crate::ui_support::remote::{self, DESKTOP, HOOKS, TOKEN};
 use crate::ui_support::{FakeBackend, ui_harness};
 use egui::Rect;
@@ -83,7 +83,7 @@ fn the_box_over_the_list_turns_the_compact_view_on_and_off() {
 fn the_compact_view_is_headings_and_names_and_nothing_else() {
     let (fake, h) = window(compact);
     assert_eq!(listed(&h), LISTED);
-    for closed in ["Pull files", "Fetch dependencies", "Backup"] {
+    for closed in [PULL, "Fetch dependencies", "Backup"] {
         assert!(!is_open(&h, closed), "{closed}");
     }
     assert!(fake.actions().is_empty());
@@ -112,11 +112,11 @@ fn choosing_a_name_opens_its_row_under_it_and_choosing_it_again_folds_it() {
     assert!(row.left() > at(&h, "Fetch dependencies").left() + 8.0);
     // Another one opens beside it, so nothing chosen before moves. Its row
     // has the same name as text.
-    choose(&mut h, "Pull files");
+    choose(&mut h, PULL);
     h.get_by_label("Edit Pull files");
     h.get_by_label("Edit Fetch dependencies");
     choose(&mut h, "Fetch dependencies");
-    choose(&mut h, "Pull files");
+    choose(&mut h, PULL);
     assert_eq!(listed(&h), LISTED);
     assert!(fake.actions().is_empty());
 }
@@ -203,7 +203,7 @@ fn search_and_sorting_work_the_same_in_the_compact_view() {
     enter(&mut h, "Search commands", "bot");
     assert_eq!(
         listed(&h),
-        ["Showing 1 of 6 commands", "2 · Bot commands", "Pull files"]
+        ["Showing 1 of 6 commands", "2 · Bot commands", PULL]
     );
     click(&mut h, "Clear search commands");
     fake.update(|s| {
@@ -219,7 +219,7 @@ fn search_and_sorting_work_the_same_in_the_compact_view() {
             "API token · Desktop Swift Heron",
             "Install git hooks. Running…",
             "2 · Bot commands",
-            "Pull files",
+            PULL,
             "Ungrouped",
             "Backup",
             "Fetch dependencies",

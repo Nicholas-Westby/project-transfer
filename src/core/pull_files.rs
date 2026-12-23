@@ -26,6 +26,18 @@ pub(crate) enum GrantKind {
     Compare,
 }
 
+impl GrantKind {
+    /// What the command that gives it is stored as, and its name.
+    pub(crate) fn command(self) -> (&'static str, &'static str) {
+        match self {
+            GrantKind::Pull => (PULL_FILES, PULL_FILES_LABEL),
+            GrantKind::Push => (PUSH_FILES, PUSH_FILES_LABEL),
+            GrantKind::Compare => (COMPARE_PROJECT, COMPARE_PROJECT_LABEL),
+            GrantKind::Status => (TRANSFER_STATUS, TRANSFER_STATUS_LABEL),
+        }
+    }
+}
+
 impl Core {
     /// Which paired computers may copy the project's files from this one.
     /// A project has the command once: ticking others changes that one.
@@ -53,12 +65,7 @@ fn configure(
     kind: GrantKind,
 ) -> Result<String, String> {
     let name = &p.name;
-    let (builtin, label) = match kind {
-        GrantKind::Pull => (PULL_FILES, PULL_FILES_LABEL),
-        GrantKind::Push => (PUSH_FILES, PUSH_FILES_LABEL),
-        GrantKind::Compare => (COMPARE_PROJECT, COMPARE_PROJECT_LABEL),
-        GrantKind::Status => (TRANSFER_STATUS, TRANSFER_STATUS_LABEL),
-    };
+    let (builtin, label) = kind.command();
     let push = kind == GrantKind::Push;
     let index = p
         .commands
@@ -80,7 +87,7 @@ fn configure(
             return Err(if push {
                 "Tick a paired computer to let it push files here.".into()
             } else {
-                "Tick a paired computer to let it pull this project's files.".into()
+                "Tick a paired computer to let it pull this project's files from this one.".into()
             });
         }
         let make = match kind {
@@ -120,19 +127,25 @@ fn configure(
     let detail = match (push, names.is_empty(), grant.gated, added) {
         (true, true, _, _) => format!("No computer may use `{label}` for `{name}` now."),
         (false, true, _, _) => {
-            format!("No computer copies the files of `{name}` through `{label}` any more.")
+            format!(
+                "No computer copies the files of `{name}` from this one through `{label}` any more."
+            )
         }
         (_, false, true, _) => {
             format!("Each use of `{label}` in `{name}` by {who} needs your approval.")
         }
         (true, false, false, _) => {
-            format!("Allowed {who} to replace and remove files in `{name}` through `{label}`.")
+            format!(
+                "Allowed {who} to replace and remove files in `{name}` on this computer through \
+                 `{label}`."
+            )
         }
         (false, false, false, true) => format!(
             "Added `{label}` to `{name}`. {who} can copy its files from this computer whenever {ask}."
         ),
         (false, false, false, false) => format!(
-            "`{label}` of `{name}` is now for {who}, which can copy its files whenever {ask}."
+            "`{label}` of `{name}` is now for {who}, which can copy its files from this computer \
+             whenever {ask}."
         ),
     };
     Ok(detail)
@@ -182,8 +195,8 @@ pub(super) fn not_for(c: &Command, what: Not) -> Option<String> {
             format!("`{label}` is built in and stays on this computer. Delete it to end the pulls.")
         }
         Not::Run => format!(
-            "`{label}` runs nothing on this computer. The computers ticked for it use it to \
-             copy this project's files."
+            "`{label}` runs nothing on this computer. It copies this project's files from this \
+             computer to the ones ticked for it, when they ask."
         ),
     })
 }

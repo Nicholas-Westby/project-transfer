@@ -775,6 +775,17 @@
 47d-viewer-long-light
 47e-viewer-long-short
 47f-viewer-long-shortest
+48-between-kept-gated
+48b-between-both-light
+48c-between-narrow
+48d-between-compact
+48e-between-compact-narrow
+48f-between-list
+48g-between-list-compact
+48h-between-organize
+48i-between-approval
+48j-between-proposal
+48k-between-history
 4937b6
 49bb
 4a
@@ -841,6 +852,7 @@
 5a
 5b7d
 5c
+5d1f8c3a
 5e3
 5m
 5m0s
@@ -5368,6 +5380,7 @@ quick
 quicker
 quickly
 quiet
+quieter
 quit
 quits
 quitting

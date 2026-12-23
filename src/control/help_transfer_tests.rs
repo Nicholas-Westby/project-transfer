@@ -1,9 +1,10 @@
 //! The help's part on pushing and pulling, held to what the API lists and
 //! answers.
 
-use super::tests::{examples, keys, text};
+use super::tests::{ends, examples, keys, text};
 use crate::control::compare_body::CompareBody;
 use crate::control::compare_said::{Named, answer};
+use crate::control::ends::with_ends;
 use crate::control::job::Job;
 use crate::control::projects::{Computer, listed};
 use crate::control::pull::{Planned, PullEnd, pull_result};
@@ -95,7 +96,10 @@ fn the_example_of_a_transfer_is_one_and_its_answer_is_what_a_push_gets() {
     };
     let took = std::time::Duration::from_millis(2140);
     let real = pull_result(&job, &plan, &PullEnd::Done(done), ask.timeout, took);
+    let (me, there) = ends();
+    let real = with_ends(real, job.direction, &me, &there);
     assert_eq!(keys(shown), keys(&real));
+    assert_eq!((&shown["from"], &shown["to"]), (&real["from"], &real["to"]));
     assert_eq!(keys(&shown["pushed"]), keys(&real["pushed"]));
     assert_eq!(shown["stdout"], real["stdout"]);
 }

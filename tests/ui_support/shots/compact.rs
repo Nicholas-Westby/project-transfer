@@ -2,7 +2,7 @@
 //! that lists a computer's, folded and with a command open.
 
 use super::{FakeBackend, shot, shot_at};
-use crate::ui_support::compact::compact;
+use crate::ui_support::compact::{PULL, compact};
 use crate::ui_support::remote;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -38,7 +38,7 @@ pub fn all(dir: &Path) {
     shot_at(dir, "39-compact", with(|_| ()), TALL, |_| {});
     shot_at(dir, "39b-compact-open", with(|_| ()), TALL, |h| {
         choose(h, &open);
-        h.get_by_label("Pull files").hover();
+        h.get_by_label(PULL).hover();
     });
     let light = with(|s| s.me.theme = ThemeChoice::Light);
     shot_at(dir, "39c-compact-open-light", light, TALL, |h| {

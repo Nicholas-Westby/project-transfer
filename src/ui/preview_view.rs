@@ -2,6 +2,7 @@
 
 use super::ignore_sheet::Draft;
 use super::preview::{Groups, group, skipped, warnings};
+use super::preview_folders::folder_lines;
 use super::preview_keys::{self, KEYS};
 use super::preview_line::{List, lines, path_line};
 use super::said;
@@ -71,7 +72,7 @@ pub enum Lists<'a> {
 /// Returns what was picked in it, if anything.
 pub fn show(ui: &mut Ui, p: &Preview, peer: &str) -> Option<Picked> {
     let pal = Palette::of(ui.ctx());
-    folder_lines(ui, p);
+    folder_lines(ui, p, peer);
     let warnings = warnings(p, peer);
     if !warnings.is_empty() {
         ui.add_space(8.0);
@@ -268,29 +269,4 @@ fn sized_ticks(text: &str, color: Color32, size: f32) -> LayoutJob {
         job.append(part, 0.0, f);
     }
     job
-}
-
-/// Which folders a preview compares, each as name, source and destination,
-/// so even "nothing to do" says which copies matched.
-pub fn folder_lines(ui: &mut Ui, p: &Preview) {
-    let pal = Palette::of(ui.ctx());
-    for f in &p.folders {
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(&f.name).strong().color(pal.ink));
-            ui.label(widgets::mono(&f.source_path).color(pal.muted()));
-            let to = ui.label(RichText::new("→").color(pal.muted()));
-            said::label(&to, "to");
-            ui.label(widgets::mono(&f.dest_path).color(pal.muted()));
-        });
-        if f.dest_will_be_created {
-            widgets::small_muted(ui, format!("{} will be created.", f.dest_path));
-        }
-    }
-    for l in &p.left_out {
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(&l.name).strong().color(pal.ink));
-            ui.label(RichText::new("Left out.").color(pal.changed));
-            ui.add(egui::Label::new(ticks(&l.reason, pal.muted())).wrap());
-        });
-    }
 }

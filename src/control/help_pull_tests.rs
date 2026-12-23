@@ -1,20 +1,23 @@
 //! The help's part on Pull files, held to what the API lists and answers
 //! for one.
 
-use super::tests::{examples, keys, offer, text};
+use super::tests::{ends, examples, keys, offer, text};
 use crate::control::commands::listed;
+use crate::control::ends::with_ends;
 use crate::control::job::Job;
 use crate::control::pull::{Here, Planned, PullEnd, Theirs, pull_result, with_places};
 use crate::control::run::RunBody;
+use crate::model::Direction;
 use crate::protocol::{RemoteFolder, RemoteProject};
 use crate::remote_commands::PULL_FILES;
 use crate::transfer::Summary;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 #[test]
 fn the_examples_of_pull_files_are_what_the_api_lists_and_answers() {
     let blocks = examples();
     let cmd = offer("Pull files", "", Some(PULL_FILES));
+    let (me, there) = ends();
     // The entry, word for word: its description is the app's own. The
     // project is on this computer already, with its one folder.
     let app = uuid::Uuid::from_u128(1);
@@ -53,7 +56,8 @@ fn the_examples_of_pull_files_are_what_the_api_lists_and_answers() {
             projects: &[],
             info: &info,
         });
-        with_places(listed(&cmd), &cmd, &here, theirs)
+        let entry = with_places(listed(&cmd), &cmd, &here, theirs);
+        with_ends(entry, Direction::Pull, &me, &there)
     };
     let entry = entry_with(std::slice::from_ref(&mine), Ok(()));
     let shown = &blocks[5];
@@ -102,12 +106,17 @@ fn the_examples_of_pull_files_are_what_the_api_lists_and_answers() {
         ..Default::default()
     };
     let took = std::time::Duration::from_millis(2140);
-    let answer = pull_result(
-        &Job::of_builtin(&cmd),
-        &plan,
-        &PullEnd::Done(done),
-        Default::default(),
-        took,
+    let answer = with_ends(
+        pull_result(
+            &Job::of_builtin(&cmd),
+            &plan,
+            &PullEnd::Done(done),
+            Default::default(),
+            took,
+        ),
+        Direction::Pull,
+        &me,
+        &there,
     );
     let shown = &blocks[6];
     assert_eq!(keys(shown), keys(&answer));
@@ -121,13 +130,21 @@ fn the_examples_of_pull_files_are_what_the_api_lists_and_answers() {
     ] {
         assert_eq!(shown[key], answer[key], "{key}");
     }
-    // A run's keys, and two more.
+    for shown in [&blocks[5], &blocks[6]] {
+        assert_eq!(
+            (&shown["from"], &shown["to"]),
+            (&json!(there.name), &json!(me.name))
+        );
+        assert_eq!(shown["from_id"], shown["computer_id"]);
+    }
+    // A run's keys, and more.
     let run = keys(&blocks[2]);
     let more: Vec<String> = keys(shown)
         .into_iter()
         .filter(|k| !run.contains(k))
         .collect();
-    assert_eq!(more, ["builtin", "pulled"]);
+    let own = ["builtin", "from", "from_id", "pulled", "to", "to_id"];
+    assert_eq!(more, own);
 }
 
 /// The call the text shows is one the API takes.

@@ -4,7 +4,7 @@ use super::proposal::text;
 use super::run_status::tick;
 use super::theme::Palette;
 use super::tips::Tips as _;
-use super::{App, Sheet, dialogs, said, widgets};
+use super::{App, Sheet, between, dialogs, said, widgets};
 use crate::core::{Action, Outcome, PastRun, UiState};
 use crate::model::{ProjectId, groups::Row};
 use crate::proposals::fold::Reader;
@@ -79,6 +79,9 @@ impl App {
             dialogs::sheet_text(ui, "Recent runs", |ui| {
                 if compact {
                     ui.strong(&d.label);
+                }
+                if let Some(ends) = between::of_row(s, d.project, d.row) {
+                    between::line(ui, &ends);
                 }
                 widgets::muted(
                     ui,

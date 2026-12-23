@@ -3,8 +3,10 @@
 use super::Core;
 use super::remote_offers::Asking;
 use crate::control::commands::{Offered, listed};
+use crate::control::ends::{End, with_ends};
 use crate::control::http::Reply;
 use crate::control::pull::{Here, with_places};
+use crate::model::Direction;
 use crate::remote_commands::{PULL_FILES, PUSH_FILES, TRANSFER_STATUS};
 use serde_json::{Value, json};
 
@@ -16,15 +18,24 @@ impl Core {
         let known = self.known_offers();
         let projects = self.shared.projects.read().await.clone();
         let new_under = self.shared.settings.read().await.projects_folder.clone();
-        let entry = |o: &Offered| match o.command.builtin.as_deref() {
-            Some(PULL_FILES) => {
-                let here = Here {
-                    projects: &projects,
-                    projects_folder: &new_under,
-                };
-                with_places(listed(o), o, &here, asked.pull_goes_by(o))
+        let me = self.end_here().await;
+        let entry = |o: &Offered| {
+            let there = End {
+                id: o.computer,
+                name: o.computer_name.clone(),
+            };
+            match o.command.builtin.as_deref() {
+                Some(PULL_FILES) => {
+                    let here = Here {
+                        projects: &projects,
+                        projects_folder: &new_under,
+                    };
+                    let entry = with_places(listed(o), o, &here, asked.pull_goes_by(o));
+                    with_ends(entry, Direction::Pull, &me, &there)
+                }
+                Some(PUSH_FILES) => with_ends(listed(o), Direction::Push, &me, &there),
+                _ => listed(o),
             }
-            _ => listed(o),
         };
         // Hide the transfer built-ins while transfers are disabled. A direct
         // request for one still explains why it cannot run.
@@ -52,5 +63,14 @@ impl Core {
             200,
             &json!({ "commands": commands, "unreachable": unreachable }),
         )
+    }
+
+    /// This computer, as the end of a transfer.
+    pub(super) async fn end_here(&self) -> End {
+        let settings = self.shared.settings.read().await;
+        End {
+            id: settings.id,
+            name: settings.name.clone(),
+        }
     }
 }

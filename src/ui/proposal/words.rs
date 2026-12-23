@@ -30,10 +30,10 @@ pub fn decided(state: State, kind: Kind, name: &str, project: &str, from: &str) 
         }
         (State::Accepted { .. }, Kind::Delete) => format!("Deleted {name} from {project}."),
         (State::Accepted { .. }, Kind::PushFiles) => {
-            format!("{from} may now push files to {project}.")
+            format!("Accepted: {from} may push files to {project} on this computer.")
         }
         (State::Accepted { .. }, Kind::PullFiles) => {
-            format!("Accepted: {from} may pull the files of {project}.")
+            format!("Accepted: {from} may pull the files of {project} from this computer.")
         }
         (State::GroupsAccepted, _) | (State::Accepted { .. }, Kind::Groups) => {
             format!("Updated command groups in {project}.")
@@ -115,7 +115,10 @@ pub fn intro(ui: &mut Ui, s: &UiState, p: &Received) {
     {
         widgets::caution(
             ui,
-            "This computer can also use Push files for a project here. It can replace scripts that commands run. Review Push files to remove that permission.",
+            &format!(
+                "{from} can also use Push files for a project here. It can replace scripts that \
+                 commands run. Review Push files to remove that permission."
+            ),
         );
     }
     let more = s.proposals.len() - 1;

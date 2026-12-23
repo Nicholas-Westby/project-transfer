@@ -17,11 +17,14 @@ use crate::model::{Command, CommandId, InstanceId, Os, Project, ProjectId, Remot
 use crate::protocol::RemoteCommand;
 use crate::shared_commands::stamp_after;
 
+#[path = "remote_commands_between.rs"]
+mod between;
 #[path = "remote_commands_builtin.rs"]
 mod built_in;
 #[path = "remote_commands_hidden.rs"]
 mod hidden;
 use crate::model::FolderId;
+pub use between::Between;
 pub use built_in::{
     COMPARE_DESCRIPTION, COMPARE_PROJECT, COMPARE_PROJECT_LABEL, PULL_FILES, PULL_FILES_LABEL,
     PUSH_FILES, PUSH_FILES_LABEL, STATUS_DESCRIPTION, TRANSFER_STATUS, TRANSFER_STATUS_LABEL,

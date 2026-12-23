@@ -102,7 +102,7 @@ fn ticking_others_changes_the_one_command_the_project_has() {
     assert!(h.said().starts_with("`Pull files` of `garden` is now for "));
     assert!(
         h.said()
-            .ends_with(", which can copy its files whenever they ask.")
+            .ends_with(", which can copy its files from this computer whenever they ask.")
     );
 
     // With nobody ticked it stays, for nobody.
@@ -113,7 +113,7 @@ fn ticking_others_changes_the_one_command_the_project_has() {
     assert!(!allowed(&h.me.project(), &live[0], id(&h.sandbox)));
     assert_eq!(
         h.said(),
-        "No computer copies the files of `garden` through `Pull files` any more."
+        "No computer copies the files of `garden` from this one through `Pull files` any more."
     );
 }
 
@@ -124,7 +124,7 @@ fn nothing_is_added_for_nobody_or_for_a_computer_that_is_not_paired() {
     assert!(h.live().is_empty());
     assert_eq!(
         h.said(),
-        "Tick a paired computer to let it pull this project's files."
+        "Tick a paired computer to let it pull this project's files from this one."
     );
     h.me.act(Action::LetPullFiles(h.project, vec![uuid::Uuid::new_v4()]));
     assert!(h.live().is_empty());
@@ -178,8 +178,8 @@ fn it_has_no_text_to_edit_share_run_or_send_out() {
     ));
     assert_eq!(
         h.said(),
-        "`Pull files` runs nothing on this computer. The computers ticked for it use it to \
-         copy this project's files."
+        "`Pull files` runs nothing on this computer. It copies this project's files from \
+         this computer to the ones ticked for it, when they ask."
     );
     assert_eq!(h.live(), [before]);
     assert!(h.me.core.state().command_runs.is_empty());

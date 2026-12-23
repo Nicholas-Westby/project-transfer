@@ -12,6 +12,8 @@ mod announce;
 mod backup;
 mod batch;
 mod batch_ignore;
+mod between;
+mod between_sheets;
 mod chain_editor;
 mod chains;
 mod chains_keys;

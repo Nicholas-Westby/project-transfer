@@ -9,11 +9,12 @@ use super::remote_rows::offered;
 use super::run_sheet::{description, script};
 use super::theme::Palette;
 use super::widgets;
-use super::{App, Sheet, dialogs, pull_offer, rows};
+use super::{App, Sheet, between, dialogs, rows};
 use crate::chain::Sent;
 use crate::core::UiState;
 use crate::model::{CommandId, CommandView, InstanceId};
 use crate::protocol::RemoteCommand;
+use crate::remote_commands::{PULL_FILES, PUSH_FILES};
 use egui::Ui;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -92,26 +93,25 @@ impl App {
         let r = dialogs::sheet(ui, "remote_commands", 600.0, true, |ui| {
             dialogs::sheet_title(ui, &format!("Commands on {name}"));
             dialogs::sheet_body(ui, |ui| {
-                let pushes = if list
-                    .iter()
-                    .any(|c| c.builtin.as_deref() == Some(crate::remote_commands::PUSH_FILES))
-                {
-                    " Push files previews a transfer from here to that computer and runs nothing there."
-                } else {
-                    ""
-                };
-                let built_in = match pull_offer::among(list) {
-                    true => {
-                        " Pull files is built in: it copies a project's files to this \
-                             computer and runs nothing there."
-                    }
-                    false => "",
-                };
+                let has = |kind: &str| list.iter().any(|c| c.builtin.as_deref() == Some(kind));
+                let mut built_in = String::new();
+                if has(PULL_FILES) {
+                    built_in = format!(
+                        " Pull files copies a project's files from {name} to this computer and \
+                         runs nothing there."
+                    );
+                }
+                if has(PUSH_FILES) {
+                    built_in += &format!(
+                        " Push files copies a project's files from this computer to {name} and \
+                         runs nothing there."
+                    );
+                }
                 widgets::small_muted(
                     ui,
                     format!(
                         "{name} keeps these commands and runs them there when you choose one. \
-                         They can only be changed on {name}.{built_in}{pushes}"
+                         They can only be changed on {name}.{built_in}"
                     ),
                 );
                 ui.add_space(6.);
@@ -143,9 +143,10 @@ impl App {
                 let filtered: Vec<_> = list
                     .iter()
                     .filter(|c| {
+                        let ends = between::there(peer, c).unwrap_or_default();
                         super::command_search::matches(
                             &query,
-                            &[&c.label, &c.description, &c.project_name],
+                            &[&c.label, &c.description, &c.project_name, &ends],
                         )
                     })
                     .collect();

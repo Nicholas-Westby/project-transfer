@@ -14,6 +14,7 @@ use crate::command_text::CommandText;
 use crate::input_types;
 use crate::model::Project;
 use crate::proposals::fold::Reader;
+use crate::remote_commands::Between;
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Color32, Frame, Label, Margin, Stroke, TextStyle, Ui};
 
@@ -187,7 +188,7 @@ fn input_list(ui: &mut Ui, (sign, word): (&str, &str), each: &[(String, String)]
 /// What Pull files would give `from`, and the folders it could copy.
 pub fn pull_files(ui: &mut Ui, from: &str, p: &Project) {
     fact(ui, "Project", &p.name, false);
-    fact(ui, "May pull", from, false);
+    fact(ui, "Files go", &Between::FromHere.said(from), false);
     widgets::caution(
         ui,
         &format!(
@@ -203,7 +204,7 @@ pub fn pull_files(ui: &mut Ui, from: &str, p: &Project) {
 
 pub fn push_files(ui: &mut Ui, from: &str, p: &Project) {
     fact(ui, "Project", &p.name, false);
-    fact(ui, "May push", from, false);
+    fact(ui, "Files go", &Between::ToHere.said(from), false);
     widgets::caution(
         ui,
         &format!(

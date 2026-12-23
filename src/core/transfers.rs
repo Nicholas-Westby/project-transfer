@@ -170,7 +170,7 @@ impl Core {
             let req = preview.request.clone();
             let link = preview.link.clone();
             let peer = core.peer_name(req.peer);
-            let record = core.track_files(&req, &peer);
+            let record = core.track_files(&req);
             let result = transfer::execute(&mut conn, &core.shared, preview, tx, cancel).await;
             if let Some(record) = record {
                 record.finish((&result).into());

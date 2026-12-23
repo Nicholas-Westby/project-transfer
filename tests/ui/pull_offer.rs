@@ -54,11 +54,8 @@ fn pull_of(project: Uuid) -> Action {
 fn the_computer_ticked_for_it_pulls_with_a_click() {
     let fake = offered();
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("Built in");
-    assert!(says(
-        &h,
-        "Copies this project's files from Desktop Swift Heron"
-    ));
+    h.get_by_label("Built in, Pull files on Desktop Swift Heron");
+    h.get_by_label("From Desktop Swift Heron to this computer");
     // What the other computer sent for a version that doesn't know it.
     assert!(!says(
         &h,
@@ -79,10 +76,7 @@ fn the_hosts_own_description_appears_beside_the_transfer_warning() {
     });
     let h = ui_harness(fake);
     assert!(says(&h, "Fetch the nightly build."));
-    assert!(says(
-        &h,
-        "Copies this project's files from Desktop Swift Heron"
-    ));
+    h.get_by_label("From Desktop Swift Heron to this computer");
 }
 
 #[test]
@@ -160,8 +154,11 @@ fn files_of_a_project_that_is_not_here_yet_are_pulled_from_the_list() {
     h.get_by_label("1 remote command").click();
     h.run();
     // The list says of its other commands that they run there.
-    assert!(says(&h, "Pull files is built in"));
-    assert!(says(&h, "runs nothing there"));
+    assert!(says(
+        &h,
+        "Pull files copies a project's files from Desktop Swift Heron to this computer and runs \
+         nothing there"
+    ));
     // In the list, a row's name says its project.
     h.get_by_role_and_label(Role::Button, "Run Pull files in ops")
         .click();

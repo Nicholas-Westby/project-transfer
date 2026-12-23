@@ -101,16 +101,15 @@ fn its_row_says_who_may_pull_and_runs_nothing() {
     let fake = kept_for(&[DESKTOP]);
     let mut h = ui_harness(fake.clone());
     h.get_by_label("Pull files");
-    h.get_by_label("Built in");
-    h.get_by_label("Desktop Swift Heron may pull");
-    assert!(says(&h, "Lets it copy this project's files"));
+    h.get_by_label("Built in, Pull files");
+    h.get_by_label("From this computer to Desktop Swift Heron, when that computer asks");
     assert!(
         h.query_by_role_and_label(Role::Button, "Run Pull files")
             .is_none()
     );
     let two = ui_harness(kept_for(&[DESKTOP, LAPTOP]));
-    two.get_by_label("2 computers may pull");
-    assert!(says(&two, "Lets them copy this project's files"));
+    let both = "From this computer to Desktop Swift Heron or Laptop Quiet Finch";
+    assert!(says(&two, both));
 
     // Its Edit says who may pull, and nothing else.
     let edits: Vec<_> = h
@@ -146,16 +145,17 @@ fn its_row_says_who_may_pull_and_runs_nothing() {
 fn with_nobody_ticked_its_row_says_so_and_deleting_it_says_what_ends() {
     let fake = kept_for(&[]);
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("No computer may pull");
-    assert!(says(&h, "Tick a computer in Edit"));
-    assert!(!says(&h, "Lets them copy"));
+    h.get_by_label("From this computer to another computer, once you tick one in Edit");
     let deletes: Vec<_> = h
         .get_all_by_role_and_label(Role::Button, "Delete Pull files")
         .collect();
     deletes.last().unwrap().click();
     h.run();
     h.get_by_label("Delete Pull files?");
-    assert!(says(&h, "can no longer pull this project's files"));
+    assert!(says(
+        &h,
+        "can no longer pull this project's files from this one"
+    ));
     h.get_by_role_and_label(Role::Button, "Delete command")
         .click();
     h.run();

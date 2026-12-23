@@ -5,18 +5,18 @@ use super::said;
 use super::theme::Palette;
 use super::transfer_grant::file_box;
 use super::widgets;
-use super::{App, Confirm, Sheet, dialogs, links, rows};
+use super::{App, Confirm, Sheet, between, dialogs, links, rows};
 use crate::core::FileGrant;
 use crate::core::GrantKind;
 use crate::core::{Action, UiState, name_list};
 use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
 use crate::remote_commands::{
-    COMPARE_DESCRIPTION, COMPARE_PROJECT, COMPARE_PROJECT_LABEL, PULL_FILES, PUSH_FILES,
-    STATUS_DESCRIPTION, TRANSFER_STATUS, TRANSFER_STATUS_LABEL, builtin,
+    COMPARE_DESCRIPTION, COMPARE_PROJECT, PULL_FILES, PUSH_FILES, STATUS_DESCRIPTION,
+    TRANSFER_STATUS, builtin, gated,
 };
 use egui::{RichText, Ui};
 
-pub(super) const PUSH_DOES: &str = "A ticked computer or a program on it can push files into the folders below, even without general push permission. Only you can add or move these folders.";
+pub(super) const PUSH_DOES: &str = "A ticked computer or a program on it can push files into this project's folders, even without general push permission. Only you can add or move these folders.";
 pub(super) const PUSH_GIVES: &str = "A push can replace or delete any file in these folders without asking you, including files used by commands or other projects. Only tick computers you trust.";
 
 pub(super) const WHAT_IT_DOES: &str = "A built-in command that runs nothing on this computer. A computer \
@@ -50,7 +50,7 @@ impl Draft {
             grant: FileGrant {
                 computers: granted(c),
                 description: c.description.clone(),
-                gated: crate::remote_commands::gated(c),
+                gated: gated(c),
             },
         }
     }
@@ -78,26 +78,18 @@ impl App {
         let Some(c) = p.commands.iter().find(|c| c.id == d.id) else {
             return;
         };
-        let (kind, label, save) = match builtin(c) {
-            Some(PUSH_FILES) => (GrantKind::Push, "Push files", "Save who may push"),
-            Some(PULL_FILES) => (GrantKind::Pull, "Pull files", "Save who may pull"),
-            Some(COMPARE_PROJECT) => (
-                GrantKind::Compare,
-                COMPARE_PROJECT_LABEL,
-                "Save who may compare",
-            ),
-            Some(TRANSFER_STATUS) => (
-                GrantKind::Status,
-                TRANSFER_STATUS_LABEL,
-                "Save who may check",
-            ),
+        let (kind, save) = match builtin(c) {
+            Some(PUSH_FILES) => (GrantKind::Push, "Save who may push"),
+            Some(PULL_FILES) => (GrantKind::Pull, "Save who may pull"),
+            Some(COMPARE_PROJECT) => (GrantKind::Compare, "Save who may compare"),
+            Some(TRANSFER_STATUS) => (GrantKind::Status, "Save who may check"),
             _ => {
                 self.view.sheet = Sheet::None;
                 return;
             }
         };
         let r = dialogs::sheet(ui, "pull_files", 520.0, true, |ui| {
-            dialogs::sheet_title(ui, label);
+            dialogs::sheet_title(ui, kind.command().1);
             dialogs::sheet_body(ui, |ui| file_box(ui, s, p, &mut d.grant, kind));
             dialogs::button_row(ui, save, false, true)
         });
@@ -123,12 +115,7 @@ impl App {
     /// here and no text to edit.
     pub(super) fn builtin_row(&mut self, ui: &mut Ui, s: &UiState, p: &Project, c: &Command) {
         let pal = Palette::of(ui.ctx());
-        let push = builtin(c) == Some(PUSH_FILES);
-        let known = push
-            || matches!(
-                builtin(c),
-                Some(PULL_FILES | TRANSFER_STATUS | COMPARE_PROJECT)
-            );
+        let ends = between::here(s, c);
         let (_, (edit, delete)) = rows::Ends::new(ui, ("command", c.id))
             .truncate()
             .spacing(links::gap(ui))
@@ -136,23 +123,16 @@ impl App {
                 ui,
                 |ui| {
                     ui.label(RichText::new(&c.label).strong());
-                    super::tips::badge(
-                        ui,
-                        "Built in",
-                        match known {
-                            true if builtin(c) == Some(COMPARE_PROJECT) => COMPARE_DESCRIPTION,
-                            true if builtin(c) == Some(TRANSFER_STATUS) => STATUS_DESCRIPTION,
-                            true if crate::remote_commands::gated(c) => GATED_DOES,
-                            true if push => PUSH_DOES,
-                            true => WHAT_IT_DOES,
-                            false => NEWER,
-                        },
-                    );
-                    let what = match known {
-                        true => who_badge(ui, s, c),
-                        false => "Update Project Transfer on this computer to use it.",
-                    };
-                    ui.label(RichText::new(what).color(pal.muted()));
+                    super::tips::row_badge(ui, "Built in", &c.label, what_it_does(c));
+                    let ticked = between::ticked(s, c);
+                    if gated(c) && !ticked.is_empty() {
+                        let about = format!("Approve each request by {}.", name_list(&ticked));
+                        super::tips::row_badge(ui, "Gated", &c.label, about);
+                    }
+                    if ends.is_none() {
+                        let update = "Update Project Transfer on this computer to use it.";
+                        ui.label(RichText::new(update).color(pal.muted()));
+                    }
                 },
                 |ui| {
                     ui.spacing_mut().item_spacing.x = links::gap(ui);
@@ -165,13 +145,16 @@ impl App {
                         &c.label,
                         false,
                     );
-                    let edit = known
+                    let edit = ends.is_some()
                         && said::named(widgets::quiet(ui, "Edit", None), &of("Edit")).clicked();
                     let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
                     let delete = said::named(delete, &of("Delete")).clicked();
                     (edit, delete)
                 },
             );
+        if let Some(ends) = &ends {
+            between::line(ui, ends);
+        }
         if !c.description.is_empty() {
             widgets::small_muted(ui, &c.description);
         }
@@ -184,102 +167,14 @@ impl App {
     }
 }
 
-/// Show who has the grant and what it lets them do.
-fn who_badge(ui: &mut Ui, s: &UiState, c: &Command) -> &'static str {
-    let names: Vec<String> = granted(c)
-        .iter()
-        .filter_map(|id| s.peer(*id))
-        .map(|v| v.peer.name.clone())
-        .collect();
-    if crate::remote_commands::gated(c) && !names.is_empty() {
-        super::tips::badge(
-            ui,
-            "Gated",
-            format!("Approve each request by {}.", name_list(&names)),
-        );
-        if matches!(builtin(c), Some(TRANSFER_STATUS | COMPARE_PROJECT)) {
-            return "Requires approval for each check.";
-        }
-        return "Requires approval for each transfer.";
+/// What the badge of a built-in command says it does and gives.
+fn what_it_does(c: &Command) -> String {
+    match builtin(c) {
+        Some(COMPARE_PROJECT) => COMPARE_DESCRIPTION.into(),
+        Some(TRANSFER_STATUS) => STATUS_DESCRIPTION.into(),
+        Some(PULL_FILES | PUSH_FILES) if gated(c) => GATED_DOES.into(),
+        Some(PUSH_FILES) => format!("{PUSH_DOES} {PUSH_GIVES}"),
+        Some(PULL_FILES) => WHAT_IT_DOES.into(),
+        _ => NEWER.into(),
     }
-    if builtin(c) == Some(COMPARE_PROJECT) {
-        let who = match names.as_slice() {
-            [] => "No computer".to_owned(),
-            [one] => one.clone(),
-            _ => format!("{} computers", names.len()),
-        };
-        super::tips::badge(
-            ui,
-            &format!("{who} may compare"),
-            match names.is_empty() {
-                true => COMPARE_DESCRIPTION.into(),
-                false => format!(
-                    "{} can list the paths that differ between the two copies. Nothing is \
-                     copied or deleted.",
-                    name_list(&names)
-                ),
-            },
-        );
-        return "Lists differences without copying files.";
-    }
-    if builtin(c) == Some(TRANSFER_STATUS) {
-        let text = match names.len() {
-            0 => "No computer may check".to_string(),
-            1 => format!("{} may check", names[0]),
-            n => format!("{n} computers may check"),
-        };
-        super::tips::badge(
-            ui,
-            &text,
-            if names.is_empty() {
-                STATUS_DESCRIPTION.into()
-            } else {
-                format!("{} can check for changes.", name_list(&names))
-            },
-        );
-        return "Reports differences without listing files.";
-    }
-    if builtin(c) == Some(PUSH_FILES) {
-        let who = match names.as_slice() {
-            [] => "No computer".into(),
-            [one] => one.clone(),
-            _ => format!("{} computers", names.len()),
-        };
-        super::tips::badge(
-            ui,
-            &format!("{who} may push"),
-            format!("{} {PUSH_GIVES}", name_list(&names)),
-        );
-        return "Receives files here.";
-    }
-    let (text, ask, what) = match names.as_slice() {
-        [] => {
-            super::tips::badge(
-                ui,
-                "No computer may pull",
-                "No computer copies this project's files through it now. Open Edit to tick one.",
-            );
-            return "Tick a computer in Edit to let it copy this project's files.";
-        }
-        [one] => (
-            format!("{one} may pull"),
-            "it asks",
-            "Lets it copy this project's files from this computer.",
-        ),
-        _ => (
-            format!("{} computers may pull", names.len()),
-            "they ask",
-            "Lets them copy this project's files from this computer.",
-        ),
-    };
-    super::tips::badge(
-        ui,
-        &text,
-        format!(
-            "{} can copy this project's files from this computer whenever {ask}, whatever else \
-         may be allowed here.",
-            name_list(&names)
-        ),
-    );
-    what
 }

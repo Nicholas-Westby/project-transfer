@@ -189,7 +189,9 @@ fn an_accepted_item_says_what_it_did_here() {
     });
     let h = ui_harness(fake);
     h.get_by_label("Accepted and saved as Install git hooks in garden-planner. Desktop Swift Heron cannot run it directly.");
-    h.get_by_label("Accepted: Desktop Swift Heron may pull the files of tide-tables.");
+    h.get_by_label(
+        "Accepted: Desktop Swift Heron may pull the files of tide-tables from this computer.",
+    );
 }
 
 /// One that goes while it shows is said to have gone, and the next shows

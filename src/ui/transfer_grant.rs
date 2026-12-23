@@ -6,27 +6,22 @@ use super::{dialogs, tick_mark, widgets};
 use crate::backup::Operation;
 use crate::core::{FileGrant, GrantKind, UiState};
 use crate::model::Project;
-use crate::remote_commands::{
-    COMPARE_DESCRIPTION, COMPARE_PROJECT, COMPARE_PROJECT_LABEL, PULL_FILES, PULL_FILES_LABEL,
-    PUSH_FILES, PUSH_FILES_LABEL, STATUS_DESCRIPTION, TRANSFER_STATUS, TRANSFER_STATUS_LABEL,
-    builtin,
-};
-use egui::Ui;
+use crate::remote_commands::{Between, COMPARE_DESCRIPTION, STATUS_DESCRIPTION, builtin};
+use egui::{Label, Ui};
 
 /// Keep separate ticks so switching the direction never grants write
 /// permission to a computer selected for a pull.
 pub(super) fn built_in(ui: &mut Ui, s: &UiState, p: &Project, d: &mut Draft) -> Option<Asked> {
     super::arrows::group(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            for (kind, label) in [
-                (GrantKind::Pull, PULL_FILES_LABEL),
-                (GrantKind::Push, PUSH_FILES_LABEL),
-                (GrantKind::Status, TRANSFER_STATUS_LABEL),
-                (GrantKind::Compare, COMPARE_PROJECT_LABEL),
+            for kind in [
+                GrantKind::Pull,
+                GrantKind::Push,
+                GrantKind::Status,
+                GrantKind::Compare,
             ] {
-                if super::marks::choice(ui, d.configuration.is_none() && d.grant == kind, label)
-                    .clicked()
-                {
+                let on = d.configuration.is_none() && d.grant == kind;
+                if super::marks::choice(ui, on, kind.command().1).clicked() {
                     d.grant = kind;
                     d.configuration = None;
                 }
@@ -62,11 +57,12 @@ pub(super) fn built_in(ui: &mut Ui, s: &UiState, p: &Project, d: &mut Draft) -> 
         });
         return dialogs::button_row(ui, &format!("Add {}", op.label()), false, !has).map(added);
     }
-    let (kind, label, ticked) = match d.grant {
-        GrantKind::Pull => (PULL_FILES, PULL_FILES_LABEL, &mut d.pulls),
-        GrantKind::Push => (PUSH_FILES, PUSH_FILES_LABEL, &mut d.pushes),
-        GrantKind::Compare => (COMPARE_PROJECT, COMPARE_PROJECT_LABEL, &mut d.compare),
-        GrantKind::Status => (TRANSFER_STATUS, TRANSFER_STATUS_LABEL, &mut d.status),
+    let (kind, label) = d.grant.command();
+    let ticked = match d.grant {
+        GrantKind::Pull => &mut d.pulls,
+        GrantKind::Push => &mut d.pushes,
+        GrantKind::Compare => &mut d.compare,
+        GrantKind::Status => &mut d.status,
     };
     let has = p
         .commands
@@ -106,6 +102,9 @@ pub(super) fn file_box(
     let status = kind == GrantKind::Status;
     let compare = kind == GrantKind::Compare;
     let ticked = &mut grant.computers;
+    if let Some(between) = Between::of(kind.command().0, true) {
+        ui.add(Label::new(between.said("each computer you tick")).wrap());
+    }
     if compare {
         widgets::small_muted(ui, COMPARE_DESCRIPTION);
     } else if status {
@@ -141,9 +140,9 @@ pub(super) fn file_box(
         } else if status {
             "May check transfer status"
         } else if push {
-            "May push"
+            "May push to this computer"
         } else {
-            "May pull"
+            "May pull from this computer"
         },
     );
     // One unpaired while the sheet was open is no longer there to tick.
@@ -158,7 +157,7 @@ pub(super) fn file_box(
             } else if push {
                 "Pair a computer to let it push files here."
             } else {
-                "Pair a computer to let it pull this project's files."
+                "Pair a computer to let it pull this project's files from this one."
             },
         );
         return;
@@ -192,8 +191,8 @@ pub(super) fn file_box(
     }
 }
 
-/// The folders a ticked computer copies from, by where they are here: the
-/// names alone wouldn't show one that isn't where its user thinks it is.
+/// The folders a ticked computer copies from or to, by where they are here:
+/// the names alone wouldn't show one that isn't where its user thinks it is.
 fn covered(ui: &mut Ui, p: &Project, kind: GrantKind) {
     widgets::muted(ui, "Folders it covers");
     // A computer that may push can have set one up, at a place it named.
@@ -203,6 +202,8 @@ fn covered(ui: &mut Ui, p: &Project, kind: GrantKind) {
             "The other computer can see names and fingerprints in these folders."
         } else if kind == GrantKind::Status {
             "Only the overall result goes to the requesting computer."
+        } else if kind == GrantKind::Push {
+            "Files arrive in these. Check that a push may change each one, all of it."
         } else {
             "Check that each is a folder you mean to share, all of it."
         },

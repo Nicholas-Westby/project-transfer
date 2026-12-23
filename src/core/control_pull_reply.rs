@@ -3,6 +3,7 @@
 
 use super::control_pull_words::{By, Went};
 use super::control_transfer::OFF;
+use crate::control::ends::{End, with_ends};
 use crate::control::http::Reply;
 use crate::control::job::Job;
 use crate::control::pull::{Planned, PullEnd, not_compared_in_time, pull_result};
@@ -20,12 +21,25 @@ pub(super) struct Waited {
     pub(super) out_of_time: bool,
 }
 
-pub(super) fn reply(job: &Job, waited: Waited, timeout: Duration, took: Duration) -> Reply {
+/// `me` is this computer, which the answer names as one end.
+pub(super) fn reply(
+    job: &Job,
+    me: &End,
+    waited: Waited,
+    timeout: Duration,
+    took: Duration,
+) -> Reply {
     let verb = job.verb();
+    let there = End {
+        id: job.computer,
+        name: job.computer_name.clone(),
+    };
+    let ended = |plan: &Planned, end: &PullEnd| {
+        let answer = pull_result(job, plan, end, timeout, took);
+        Reply::json(200, &with_ends(answer, job.direction, me, &there))
+    };
     match (waited.went, waited.plan) {
-        (Some(Went::Ended(plan, end)), _) => {
-            Reply::json(200, &pull_result(job, &plan, &end, timeout, took))
-        }
+        (Some(Went::Ended(plan, end)), _) => ended(&plan, &end),
         (Some(Went::Unstarted(e, _)), _) if e.is::<Busy>() => Reply::error(409, format!("{e}")),
         (Some(Went::Unstarted(e, _)), _) if e.downcast_ref::<Cancelled>().is_none() => {
             Reply::error(502, super::Stopped::of(&e, false).said(&job.computer_name))
@@ -54,7 +68,7 @@ pub(super) fn reply(job: &Job, waited: Waited, timeout: Duration, took: Duration
                      (Settings, Open log folder)"
                 )),
             };
-            Reply::json(200, &pull_result(job, &plan, &end, timeout, took))
+            ended(&plan, &end)
         }
         (None, None) if waited.out_of_time => not_compared_in_time(job, timeout),
         // It tells its plan before it writes, so it had written nothing.

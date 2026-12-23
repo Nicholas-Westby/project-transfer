@@ -2,14 +2,14 @@
 //! command and the matching project button open a transfer preview.
 
 use super::pull_files::NEWER;
-use super::remote_rows::{for_project, offered};
+use super::remote_rows::{for_project, offered, row_of};
 use super::said;
 use super::selection::name_of;
 use super::theme::Palette;
 use super::tips::Tips as _;
 use super::transfer_bar::peer_stops;
 use super::widgets;
-use super::{App, Sheet, links, rows};
+use super::{App, Sheet, between, links, rows};
 use crate::core::{PeerView, TransferState, UiState, name_list};
 use crate::model::{Direction, ProjectId, TransferKind};
 use crate::protocol::RemoteCommand;
@@ -76,12 +76,6 @@ fn here_for(s: &UiState, c: &RemoteCommand) -> ProjectId {
     here.unwrap_or(c.project)
 }
 
-/// Whether `list` has Pull files in it, which the sheet that lists a
-/// computer's commands then says a word about.
-pub(super) fn among(list: &[RemoteCommand]) -> bool {
-    list.iter().any(pulls)
-}
-
 /// In the sheets of a pull or push nobody here started: who did, and
 /// that no line of it waits for a tick. `above` and `below` set it apart
 /// from its neighbours.
@@ -123,6 +117,7 @@ impl App {
         let pal = Palette::of(ui.ctx());
         let name = &peer.peer.name;
         let push = c.builtin.as_deref() == Some(PUSH_FILES);
+        let ends = between::there(peer, c);
         let why_not = match () {
             _ if push && s.project(here_for(s, c)).is_none() => {
                 Some("Set up the matching project on this computer first.".into())
@@ -154,9 +149,13 @@ impl App {
                         Some(why) => r.off(why),
                         None => r,
                     };
-                    let badge = super::tips::badge(
+                    if let (None, Some(ends)) = (&why_not, &ends) {
+                        said::described(&r, ends);
+                    }
+                    super::tips::row_badge(
                         ui,
                         "Built in",
+                        &row_of(peer, c, in_list),
                         match pulls(c) {
                             true => format!(
                                 "{name} lets this computer copy this project's files from it, \
@@ -166,23 +165,19 @@ impl App {
                             false => NEWER.to_string(),
                         },
                     );
-                    if in_list {
-                        said::named(badge, &format!("Built in, {}", c.project_name));
+                    if ends.is_none() {
+                        let update = "Update Project Transfer on this computer to use it.";
+                        ui.label(RichText::new(update).color(pal.muted()));
                     }
-                    let what = match pulls(c) {
-                        // The sheet's title names the computer already.
-                        true if in_list => "Copies this project's files to this computer".into(),
-                        true => format!("Copies this project's files from {name} to this computer"),
-                        false if push => format!("Copies files from this computer to {name}"),
-                        false => "Update Project Transfer on this computer to use it.".to_string(),
-                    };
-                    ui.label(RichText::new(what).color(pal.muted()));
                     r.clicked()
                 },
                 |ui| self.history_button(ui, s, c.project, crate::model::groups::Row::There(peer.peer.id,c.id), &format!("{} on {name}", c.label), in_list),
             );
+        if let Some(ends) = &ends {
+            between::line(ui, ends);
+        }
         if c.gated {
-            widgets::small_muted(ui, "Gated · Requires approval on the other computer.");
+            widgets::small_muted(ui, format!("Gated · Requires approval on {name}."));
         }
         if let Some(description) = crate::remote_commands::file_description(c) {
             widgets::small_muted(ui, description);

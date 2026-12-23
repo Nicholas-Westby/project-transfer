@@ -112,6 +112,13 @@ pub fn field(ui: &Ui, r: &Response, name: &str) {
     ui.ctx().accesskit_node_builder(r.id, |n| n.set_label(name));
 }
 
+/// `r`, a control that something beside it says more of: that is read with
+/// its name, as Tab goes past a text.
+pub fn described(r: &Response, more: &str) {
+    r.ctx
+        .accesskit_node_builder(r.id, |n| n.set_description(more));
+}
+
 /// `r`, a field that must have an answer before its sheet goes on.
 pub fn required(r: &Response) {
     r.ctx.accesskit_node_builder(r.id, |n| n.set_required());

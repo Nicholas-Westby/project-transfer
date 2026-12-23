@@ -22,6 +22,7 @@ mod access;
 mod chains;
 mod compare;
 mod compare_command;
+mod ends;
 mod events;
 mod file_revision;
 mod groups;

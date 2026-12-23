@@ -67,7 +67,7 @@ impl Core {
             );
             let begins = || tell(RunEvent::Started);
             let report = self.check_status(conn, &cmd, false, begins).await?;
-            for line in report.lines() {
+            for line in report.lines(&cmd.computer_name) {
                 tell(RunEvent::Printed(line));
             }
             return Ok(RunEnd {
@@ -164,8 +164,8 @@ impl Core {
         self.ui.update(|s| {
             s.remote_runs.insert(key, shown);
         });
-        let record =
-            super::PastRun::remote(&ask, format!("You · On {name}")).track(&self.ui, &clock);
+        let by = self.started_here(ask.peer, ask.run.command, &name);
+        let record = super::PastRun::remote(&ask, by).track(&self.ui, &clock);
         self.ui.info(format!("Running {label} on {name}."));
         let core = self.clone();
         tokio::spawn(async move {

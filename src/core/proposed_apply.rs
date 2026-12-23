@@ -128,7 +128,8 @@ pub(super) fn apply(
             Ok((
                 id,
                 format!(
-                    "Added Push files to `{name}`. {from_name} can now replace and delete project files."
+                    "Added Push files to `{name}`. {from_name} can now replace and delete \
+                     its files on this computer."
                 ),
             ))
         }

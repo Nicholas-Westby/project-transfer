@@ -26,10 +26,10 @@ fn folders_head_their_lines_instead_of_prefixing_them() {
     line(&h, "Remove folder old-sketches (");
     assert!(h.query_by_label_contains("app/old-sketches").is_none());
     // The second folder's only change is under Added, which starts closed.
-    let before = h.get_all_by_label("plant-data").count();
+    assert!(h.query_by_label("plant-data").is_none());
     h.get_by_label("Added (4 files)").click();
     h.run();
-    assert_eq!(h.get_all_by_label("plant-data").count(), before + 1);
+    h.get_by_label("plant-data");
     line(&h, "tomato.csv");
     assert!(h.query_by_label_contains("plant-data/tomato.csv").is_none());
 }

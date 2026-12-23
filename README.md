@@ -210,11 +210,15 @@ must not overlap the recovery folder.
   timeout or disconnection cancels the request. **Settings → Advanced → Remote commands**
   sets the time to approve incoming requests and the default time limit
   for programs here using `/v1/run` (10 minutes, adjustable from 1 to 60).
-- Under **Built-in commands**, **Pull files** and **Push files** grant access
-  to one project's files. Give each a description and choose whether to
-  approve each transfer, including its preview. A push can replace or delete
-  files. General push and pull permissions still grant independent access.
-  Turn those off for a peer if it should use only gated transfers.
+- Under **Built-in commands**, **Pull files** and **Push files** grant
+  access to one project's files. The computers you tick start them: **Pull
+  files** takes files from this computer to theirs, and **Push files** from
+  theirs to this one. The row says so with both names, such as "From this
+  computer to Laptop, when that computer asks". Give each a description and
+  choose whether to approve each transfer, including its preview. A push can
+  replace or delete files. General push and pull permissions still grant
+  independent access. Turn those off for a peer if it should use only gated
+  transfers.
 - **Compare project** lists paths found only here, only on the other
   computer, or with different contents, and reports description changes.
   Under **Add command → Built-in commands**, tick the computers allowed to

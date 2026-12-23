@@ -135,7 +135,9 @@ impl Core {
             plan,
             out_of_time,
         };
-        reply(&job, waited, timeout, clock.read().unwrap_or_default())
+        let ran = clock.read().unwrap_or_default();
+        let me = self.end_here().await;
+        reply(&job, &me, waited, timeout, ran)
     }
 }
 

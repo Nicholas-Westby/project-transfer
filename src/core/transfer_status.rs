@@ -41,7 +41,8 @@ pub(super) enum Report {
 }
 
 impl Report {
-    pub(super) fn lines(&self) -> Vec<Printed> {
+    /// `other` is the name of the computer asked.
+    pub(super) fn lines(&self, other: &str) -> Vec<Printed> {
         let line = |text: String| Printed {
             stderr: false,
             text,
@@ -50,15 +51,15 @@ impl Report {
         match self {
             Self::Status(direction) => {
                 let text = match direction {
-                    None => "No transfer needed.",
-                    Some(Direction::Push) => {
-                        "Transfer needed. Likely direction is push to the other computer."
-                    }
-                    Some(Direction::Pull) => {
-                        "Transfer needed. Likely direction is pull from the other computer."
-                    }
+                    None => "No transfer needed.".into(),
+                    Some(Direction::Push) => format!(
+                        "Transfer needed. Likely direction is push, from this computer to {other}."
+                    ),
+                    Some(Direction::Pull) => format!(
+                        "Transfer needed. Likely direction is pull, from {other} to this computer."
+                    ),
                 };
-                vec![line(text.into())]
+                vec![line(text)]
             }
             Self::Compared(d) => {
                 let mut lines = vec![];
@@ -171,7 +172,7 @@ impl Core {
             return off;
         }
         let mut out = Collected::with_room(crate::control::run::OUTPUT_ROOM);
-        for line in report.lines() {
+        for line in report.lines(&cmd.computer_name) {
             out.push(line);
         }
         let took = clock.read().unwrap_or_default();

@@ -2,7 +2,7 @@
 //! it is now beside it, or one to delete, then where it runs and for whom.
 
 use super::super::chain_remote::{deletion_reaches, edit_reaches};
-use super::super::widgets;
+use super::super::{between, widgets};
 use super::item::Asked;
 use super::parts::{changed, description, fact, inputs, part, runs_in, theirs};
 use super::text::{self, lines_said};
@@ -128,8 +128,9 @@ pub fn deletion(ui: &mut Ui, s: &UiState, p: &Project, c: &Command, shown: &Show
         widgets::muted(ui, "Current command text");
         text::script(ui, &text::folded(ui, &current.line, Reader::Shell));
         inputs(ui, None, current, &[]);
-    } else {
-        widgets::muted(ui, "Built-in file transfer");
+    } else if let Some(ends) = between::here(s, c) {
+        widgets::muted(ui, "Built in");
+        between::line(ui, &ends);
     }
     if let Some(remote) = &c.remote {
         let names: Vec<_> = remote

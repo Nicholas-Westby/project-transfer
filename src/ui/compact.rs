@@ -8,10 +8,9 @@ use super::organize::Item;
 use super::output_reveal::Panel;
 use super::theme::Palette;
 use super::tips::Tips as _;
-use super::{App, said, tick_mark, widgets};
+use super::{App, between, said, tick_mark, widgets};
 use crate::core::{Action, CommandRun, RunStatus, UiState};
 use crate::model::CommandView;
-use egui::text::LayoutJob;
 use egui::{Atom, Button, Id, IdSalt, TextFormat, TextStyle, Ui, UiBuilder, Vec2, vec2};
 
 /// The least height of a name, which a shaky hand still meets.
@@ -116,34 +115,29 @@ impl App {
         id: Id,
     ) -> bool {
         let pal = Palette::of(ui.ctx());
-        let format = |style: TextStyle, color| TextFormat::simple(style.resolve(ui.style()), color);
-        let mut text = LayoutJob::default();
-        let label = format(TextStyle::Button, pal.ink);
-        let (mut said, words) = match item {
-            Item::Here(c) => {
-                text.append(&c.label, 0.0, label);
-                let run = s.command_runs.get(&c.id);
-                let words = run.and_then(|r| under_way(r, false));
-                (c.label.clone(), words)
-            }
+        let (label, run, project) = match item {
+            Item::Here(c) => (&c.label, s.command_runs.get(&c.id), None),
             Item::There(peer, c) => {
-                let (id, computer) = (peer.peer.id, &peer.peer.name);
-                text.append(&c.label, 0.0, label);
-                let said = match panel {
-                    Panel::There(.., true) => format!("{} in {}", c.label, c.project_name),
-                    _ => {
-                        let from = format(TextStyle::Button, pal.muted());
-                        text.append(&format!(" · {computer}"), 0.0, from);
-                        format!("{} · {computer}", c.label)
-                    }
-                };
-                let run = s.remote_runs.get(&(id, c.id));
-                let words = run.and_then(|r| under_way(r, true));
-                (said, words)
+                let run = s.remote_runs.get(&(peer.peer.id, c.id));
+                let in_list = matches!(panel, Panel::There(.., true));
+                (&c.label, run, in_list.then_some(&c.project_name))
             }
         };
+        // The list of one computer's commands names that computer above.
+        let apart = match project {
+            Some(_) => item.ends(s),
+            None => item.apart(s),
+        };
+        let mut text = between::after(ui, TextStyle::Button, label, apart.as_deref());
+        let mut said = text.text.clone();
+        if let Some(project) = project {
+            let comma = if apart.is_some() { "," } else { "" };
+            said = format!("{said}{comma} in {project}");
+        }
+        let words = run.and_then(|r| under_way(r, matches!(item, Item::There(..))));
         if let Some(words) = words {
-            text.append(&words, 10.0, format(TextStyle::Small, pal.muted()));
+            let small = TextStyle::Small.resolve(ui.style());
+            text.append(&words, 10.0, TextFormat::simple(small, pal.muted()));
             said = format!("{said}. {words}");
         }
         let usual = std::mem::replace(&mut ui.spacing_mut().item_spacing.y, GAP);

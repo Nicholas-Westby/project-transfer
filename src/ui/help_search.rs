@@ -35,6 +35,11 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Open Project ignores, Settings → Ignore list or a transfer preview and choose Explain a path. Start inside the selected folder, for example src/main.rs or build/. Type a file name to find matching paths. Choose a suggestion or press Check path to see which rule applies.",
     ),
     (
+        "Pull files and Push files",
+        "built-in grant permission direction from to whose",
+        "Under Add command → Built-in commands, Pull files lets the computers you tick take this project's files from this computer, and Push files lets them send theirs to it. They start it, from its row in their own window. Under each row are both computers and which way the files go. A push can replace or delete files. Tick Require approval for every remote run to decide on each one.",
+    ),
+    (
         "Compare project",
         "built-in differences status",
         "Under Add command → Built-in commands, choose Compare project and tick a paired computer. Run it on that computer to list file and description differences without copying anything. It reads every file, so it also lists one that changed while keeping its size and time, which a transfer leaves as it is. Transfer status gives just the likely direction.",

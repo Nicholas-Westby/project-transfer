@@ -1,36 +1,46 @@
 //! Built-ins do not launch a process. A transfer preview only counts
-//! once confirmed. Standalone API transfers have no command row.
+//! once confirmed. Standalone API transfers have no command row. A run says
+//! who started it: which computers it goes between, the history says once,
+//! above them all.
 use super::control_pull_words::{By, Went};
 use super::history::Tracking;
 use super::{Core, Outcome, PastRun, RunClock, StateHandle};
 use crate::control::commands::Offered;
 use crate::control::job::Job;
 use crate::control::pull::PullEnd;
-use crate::model::{Direction, groups::Row};
+use crate::model::{CommandId, Direction, InstanceId, groups::Row};
 use crate::remote_commands::{PULL_FILES, PUSH_FILES};
 use crate::transfer::{Cancelled, Summary, TransferRequest};
 
 impl PastRun {
     pub(super) fn status(cmd: &Offered) -> Self {
-        Self::new(
-            cmd.command.project,
-            Row::There(cmd.computer, cmd.command.id),
-            format!("Control API · On {}", cmd.computer_name),
-        )
+        let row = Row::There(cmd.computer, cmd.command.id);
+        Self::new(cmd.command.project, row, "Control API".into())
     }
 
     pub(super) fn transfer(job: &Job, ui: &StateHandle, clock: &RunClock) -> Option<Tracking> {
         let row = Row::There(job.computer, job.command.as_ref()?.id);
-        let source = format!("Control API · On {}", job.computer_name);
-        Some(Self::new(job.project, row, source).track(ui, clock))
+        Some(Self::new(job.project, row, "Control API".into()).track(ui, clock))
     }
 }
 
 impl Core {
-    pub(super) fn track_files(&self, req: &TransferRequest, peer: &str) -> Option<Tracking> {
-        let (kind, source) = match req.direction {
-            Direction::Push => (PUSH_FILES, format!("You · Push to {peer}")),
-            Direction::Pull => (PULL_FILES, format!("You · Pull from {peer}")),
+    /// Who starts `cmd` of `peer`'s in this window, and `on` which computer
+    /// it runs. One the app has built in reads both computers.
+    pub(super) fn started_here(&self, peer: InstanceId, cmd: CommandId, on: &str) -> String {
+        let s = self.ui.lock();
+        let known = s.remote_commands.get(&peer);
+        let c = known.and_then(|all| all.iter().find(|c| c.id == cmd));
+        match c.is_some_and(|c| c.builtin.is_some()) {
+            true => "You".into(),
+            false => format!("You · On {on}"),
+        }
+    }
+
+    pub(super) fn track_files(&self, req: &TransferRequest) -> Option<Tracking> {
+        let kind = match req.direction {
+            Direction::Push => PUSH_FILES,
+            Direction::Pull => PULL_FILES,
         };
         let id = self
             .ui
@@ -41,7 +51,7 @@ impl Core {
             .find(|c| c.project == req.project && c.builtin.as_deref() == Some(kind))?
             .id;
         let row = Row::There(req.peer, id);
-        let mut run = PastRun::new(req.project, row, source);
+        let mut run = PastRun::new(req.project, row, "You".into());
         run.parameter(
             "Send everything",
             if req.send_everything { "Yes" } else { "No" },

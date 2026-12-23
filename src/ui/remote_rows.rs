@@ -12,7 +12,7 @@ use super::said;
 use super::theme::Palette;
 use super::tips::Tips as _;
 use super::widgets::{self, mono, plural};
-use super::{App, Sheet, links, remote_sheet, rows, update};
+use super::{App, Sheet, between, links, remote_sheet, rows, update};
 use crate::command_inputs;
 use crate::core::{Action, PeerView, RunStatus, UiState};
 use crate::model::ProjectId;
@@ -36,6 +36,15 @@ pub(super) fn for_project(s: &UiState, id: ProjectId) -> Option<(&PeerView, Vec<
     let (peer, all) = offered(s)?;
     let list = s.for_project(s.project(id)?, all);
     (!list.is_empty()).then_some((peer, list))
+}
+
+/// What the badges on the row of `c` go by. A project's list can hold one
+/// of the same name that this computer keeps, so there it says whose it is.
+pub(super) fn row_of(peer: &PeerView, c: &RemoteCommand, in_list: bool) -> String {
+    match in_list {
+        true => format!("{} in {}", c.label, c.project_name),
+        false => format!("{} on {}", c.label, peer.peer.name),
+    }
 }
 
 impl App {
@@ -66,6 +75,8 @@ impl App {
         let run = s.remote_runs.get(&key);
         let running = run.is_some_and(|r| r.status == RunStatus::Running);
         let waiting = run.is_some_and(|r| r.waiting);
+        // Only one the app has built in looks at both computers.
+        let ends = between::there(peer, c);
         // The command line gives way to the button on the right.
         let (start, stop) = rows::Ends::new(ui, ("remote command", peer.peer.id, c.project, c.id))
             .truncate()
@@ -86,12 +97,15 @@ impl App {
                             (true, true) => format!("It is waiting to start on {name}."),
                             (true, false) => format!("It is running on {name}."),
                         });
+                    if let (true, false, Some(ends)) = (peer.online, running, &ends) {
+                        said::described(&r, ends);
+                    }
                     // An off button takes no focus: its reason in words.
                     if !peer.online {
                         super::tips::reason(ui, &format!("{name} is offline."));
                     }
                     // The list is of one computer's commands, and says so.
-                    if !in_list {
+                    if !in_list && ends.is_none() {
                         super::tips::row_badge(
                             ui,
                             &format!("Runs on {name}"),
@@ -106,14 +120,14 @@ impl App {
                         super::tips::row_badge(
                             ui,
                             "Gated",
-                            &row,
+                            &row_of(peer, c, in_list),
                             "Someone on that computer must approve each run.",
                         );
                     }
                     // In full on hover: there is no editor to read it in.
                     match &c.chain {
                         Some(outline) => {
-                            super::tips::row_badge(ui, "Chain", &row, CHAIN);
+                            super::tips::row_badge(ui, "Chain", &row_of(peer, c, in_list), CHAIN);
                             let text = RichText::new(summary(&outline.chain)).color(pal.muted());
                             ui.label(text).tip(outlined(&outline.chain));
                         }
@@ -121,7 +135,7 @@ impl App {
                             super::tips::row_badge(
                                 ui,
                                 "Built in",
-                                &row,
+                                &row_of(peer, c, in_list),
                                 if c.builtin.as_deref()
                                     == Some(crate::remote_commands::COMPARE_PROJECT)
                                 {
@@ -154,6 +168,9 @@ impl App {
                             .clicked()
                 },
             );
+        if let Some(ends) = &ends {
+            between::line(ui, ends);
+        }
         if !c.description.is_empty() {
             let text = RichText::new(&c.description).small().color(pal.muted());
             ui.add(Label::new(text).wrap());

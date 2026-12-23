@@ -5,6 +5,7 @@ use super::dialogs;
 use super::focus;
 use super::ignore_sheet::Draft;
 use super::preview::{self, file_count, group};
+use super::preview_folders::folder_lines;
 use super::preview_view::{self, Lists, Picked, count, small_ticks};
 use super::theme::Palette;
 use super::transfer_sheet::done_row;
@@ -236,7 +237,7 @@ fn project(ui: &mut Ui, item: &BatchItem, kind: TransferKind, peer: &str) -> Opt
                         .default_open(c.removed_files > 0 || c.dest_newer > 0 || c.unticked > 0);
                     let called = format!("Changes in {}", item.name);
                     let r = focus::collapsing(ui, header, |ui| {
-                        preview_view::folder_lines(ui, p);
+                        folder_lines(ui, p, peer);
                         ui.add_space(4.0);
                         let what = Lists::Batch(&item.name);
                         let lists = preview_view::lists(ui, p, &group(p, peer), what);

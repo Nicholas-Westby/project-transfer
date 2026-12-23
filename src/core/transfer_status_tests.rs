@@ -2,7 +2,22 @@ use super::*;
 use crate::transfer::inventory::{Differences, Paths};
 
 fn printed(report: &Report) -> Vec<String> {
-    report.lines().into_iter().map(|l| l.text).collect()
+    report.lines("Desk").into_iter().map(|l| l.text).collect()
+}
+
+/// "Push" alone says it only to one who knows whose push it would be.
+#[test]
+fn a_likely_direction_names_both_computers() {
+    let said = |d| printed(&Report::Status(d));
+    assert_eq!(said(None), ["No transfer needed."]);
+    assert_eq!(
+        said(Some(Direction::Push)),
+        ["Transfer needed. Likely direction is push, from this computer to Desk."]
+    );
+    assert_eq!(
+        said(Some(Direction::Pull)),
+        ["Transfer needed. Likely direction is pull, from Desk to this computer."]
+    );
 }
 
 #[test]

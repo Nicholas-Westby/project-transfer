@@ -68,7 +68,7 @@ The answer looks like this. Its values are examples: the commands, computers and
 - Each input has a type, and the command runs only when every value fits its input's type. `type` is the type's id, `type_name` what the app calls it, `accepts` the rule in words, and `valid` and `invalid` are values that fit and values that don't. "Input types" below lists them all.
 - `required` is true for an input that must have an answer: an empty value is refused, and so is one of only spaces or line breaks. Where it is false, the value may be `""`. Give every input either way, as a run that leaves one out is refused. It is null for a type this copy can't read.
 - An input of type `file` or `files` takes files from this computer rather than text, and also has `max_files` and `max_bytes`, the most files and bytes a run takes. See "Send files with a run" below.
-- A `builtin` entry has empty command text. `Pull files` copies from the other computer and `Push files` copies to it. `Transfer status` reports a likely direction. `Compare project` lists differing paths without copying files. These commands run no script.
+- A `builtin` entry has empty command text. `Pull files` copies files from the other computer to this one, and `Push files` from this one to it: `from` and `to` name the two, with their ids in `from_id` and `to_id`. `Transfer status` reports a likely direction. `Compare project` lists differing paths without copying files. Both only look at the copies on the two computers, so they have no `from` or `to`. These commands run no script.
 - An entry with a `chain` has empty command text too: it runs several of the project's commands there, one after another. See "Run a chain" below.
 - `unreachable` names paired computers that didn't answer just now. They may run commands for this computer too.
 
@@ -191,7 +191,7 @@ Long bodies are easier to write to a file first, and send with `-d @` and its pa
 
 ## Push files to a project
 
-`Push files` (listed as `"builtin": "push_files"`) lets a paired computer mirror its local copy into the matching project on the computer offering it. Run it with `POST /v1/run` and `{"command":"Push files","project":"garden-planner"}`. It takes no inputs. The answer reports what was pushed. A project with only this permission has `"push_files_only": true` in `GET /v1/projects`.
+`Push files` (listed as `"builtin": "push_files"`) lets a paired computer mirror its local copy into the matching project on the computer offering it. Run it with `POST /v1/run` and `{"command":"Push files","project":"garden-planner"}`. It takes no inputs. Its `from` is this computer and its `to` the one offering it. The answer has both too, and reports what was pushed. A project with only this permission has `"push_files_only": true` in `GET /v1/projects`.
 
 A push can replace and delete files without a preview. Check `POST /v1/compare` first. With only Push files permission, the destination must already have matching folders set up, and the push exchanges no commands. The sender can see file names, sizes and times. It receives no file contents or hashes, so a timestamp difference can require a full copy. Turning off “Let programs push and pull projects” disables this command too.
 
@@ -211,6 +211,10 @@ The other computer's user can let this computer copy a project's files from thei
       "project_id": "9a4e3f60-...",
       "runs_on": "macOS",
       "builtin": "pull_files",
+      "from": "Desktop Swift Heron",
+      "from_id": "0b2d7c1e-...",
+      "to": "Studio Amber Otter",
+      "to_id": "5d1f8c3a-...",
       "folders": [{"name": "app", "path": "/home/me/Dev/garden-planner/app"}],
       "projects_folder": "/home/me/Dev"
     }
@@ -220,6 +224,7 @@ Run it as you run any command:
     printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/run" \
       -d '{"command": "Pull files", "project": "garden-planner", "timeout_seconds": 600}'
 
+- `from` is the computer the files come from and `to` the one they go to, here this one. The answer has both too.
 - Every project's is named `Pull files`. When more than one project has it, say which with `project`, or give the command's `id`.
 - While "Let programs push and pull projects" is off in this computer's Settings, under Advanced → Control API, the list leaves `Pull files` out, and asking for it answers a 403 that says so.
 - It takes no inputs: leave `inputs` out. It runs nothing on either computer; Project Transfer copies the files itself.
@@ -238,12 +243,16 @@ Run it as you run any command:
 - This computer does one transfer at a time. The pull shows in the app's window while it runs, where the user can cancel it. While a transfer is open in the window, or another program's transfer is under way, the answer is a 409 and nothing is pulled: ask again once that has ended.
 - Where the other computer lets this one pull only through `Pull files`, the files and the project's description come, and none of its commands.
 
-The answer comes once the pull has ended. It has the keys of any run, so a program that reads `exit_code`, `stdout` and `stderr` needs no change, and `builtin` and `pulled` besides. With example values:
+The answer comes once the pull has ended. It has the keys of any run, so a program that reads `exit_code`, `stdout` and `stderr` needs no change, and `builtin`, `pulled` and both ends besides. With example values:
 
     {
       "command": "Pull files",
       "command_id": "c2a41d0e-8f35-4b6a-a1d7-3e9b5f2c7a10",
       "builtin": "pull_files",
+      "from": "Desktop Swift Heron",
+      "from_id": "0b2d7c1e-...",
+      "to": "Studio Amber Otter",
+      "to_id": "5d1f8c3a-...",
       "computer": "Desktop Swift Heron",
       "computer_id": "0b2d7c1e-...",
       "project": "garden-planner",
@@ -325,10 +334,14 @@ With example values:
 - `timeout_seconds` (optional): 1 to 3600. Left out, 120. It covers comparing the two computers' folders as well as copying, so give a large project more.
 - It works as `Pull files` does, either way round: it is the whole transfer, nobody looks it over first, and it can replace or remove files created or changed on the receiving computer since the last transfer. That computer's local recovery settings apply. A recovery copy is never guaranteed. Before a push, make sure the other computer's copy holds nothing that has to be kept; before a pull, this computer's. Except for pushes through `Push files` alone, a project or folder new to the receiving computer gets a place there. For a pull, under this computer's Projects folder, as for `Pull files`; for a push, under the other computer's Projects folder, or at the same place in its home folder as here when the folder is in this computer's home folder but not its Projects folder, and no other project's folder is at that place there. A folder already at its place that is in no project becomes the project's folder: what differs from the copy it comes from is replaced, and what that copy doesn't have is removed. The answer says where each folder is, and names such a folder. This computer's global and project ignore lists apply both ways, including conditions met on either computer. It takes the app's one place for a transfer, shows in its window, and can be cancelled there.
 
-The answer comes once the transfer has ended. It is the answer `Pull files` gets, with `direction` in place of the command's keys and, for a push, its counts in `pushed`, where `only_there` counts what was replaced or removed on the other computer with no record that this computer ever had that copy. For a push, `pushed.folders` says where each folder is on the other computer, `skipped` counts what that computer's disk can't hold, and `left_in_place` what stays there although this computer doesn't have it. With example values:
+The answer comes once the transfer has ended. It is the answer `Pull files` gets, with `direction` in place of the command's keys, `from` and `to` as there and, for a push, its counts in `pushed`, where `only_there` counts what was replaced or removed on the other computer with no record that this computer ever had that copy. For a push, `pushed.folders` says where each folder is on the other computer, `skipped` counts what that computer's disk can't hold, and `left_in_place` what stays there although this computer doesn't have it. With example values:
 
     {
       "direction": "push",
+      "from": "Studio Amber Otter",
+      "from_id": "5d1f8c3a-...",
+      "to": "Desktop Swift Heron",
+      "to_id": "0b2d7c1e-...",
       "computer": "Desktop Swift Heron",
       "computer_id": "0b2d7c1e-...",
       "project": "garden-planner",

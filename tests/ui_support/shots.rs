@@ -1,6 +1,7 @@
 //! Renders each screen and dialog to PNG files for a person to look at.
 
 mod batch;
+mod between;
 mod chains;
 mod commands;
 mod compact;
@@ -248,6 +249,7 @@ pub fn all(dir: &Path) {
     menus::all(dir);
     remote::all(dir);
     pull::all(dir);
+    between::all(dir);
     small::all(dir);
     themes::all(dir);
     proposals::all(dir);

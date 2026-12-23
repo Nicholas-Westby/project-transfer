@@ -1,5 +1,6 @@
 use super::super::control_pull_words::tests::job;
 use super::*;
+use crate::control::ends::End;
 use crate::control::pull::Gone;
 use crate::transfer::Summary;
 use serde_json::{Value, json};
@@ -25,7 +26,11 @@ fn answered(went: Option<Went>, plan: Option<Planned>, out_of_time: bool) -> (u1
         plan,
         out_of_time,
     };
-    let reply = reply(&job(), waited, TIME, Duration::from_millis(1500));
+    let me = End {
+        id: uuid::Uuid::from_u128(1),
+        name: "Here".into(),
+    };
+    let reply = reply(&job(), &me, waited, TIME, Duration::from_millis(1500));
     (reply.status, serde_json::from_slice(&reply.body).unwrap())
 }
 

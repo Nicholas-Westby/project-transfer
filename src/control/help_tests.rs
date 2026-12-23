@@ -1,5 +1,6 @@
 use super::*;
 use crate::control::commands::{Offered, listed};
+use crate::control::ends::End;
 use crate::control::pull::LISTED;
 use crate::control::run::{Collected, Ended, RunBody, result};
 use crate::input_types::TypedInput;
@@ -157,6 +158,15 @@ pub(super) fn examples() -> Vec<Value> {
 
 pub(super) fn keys(v: &Value) -> Vec<String> {
     v.as_object().unwrap().keys().cloned().collect()
+}
+
+/// This computer, and the one the help's examples ask.
+pub(super) fn ends() -> (End, End) {
+    let end = |id, name: &str| End {
+        id: uuid::Uuid::from_u128(id),
+        name: name.into(),
+    };
+    (end(1, "Studio Amber Otter"), end(0, "Desktop Swift Heron"))
 }
 
 pub(super) fn offer(label: &str, line: &str, builtin: Option<&str>) -> Offered {

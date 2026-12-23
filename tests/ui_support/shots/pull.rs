@@ -67,12 +67,12 @@ pub fn all(dir: &Path) {
     });
     tall(dir, "43c-pull-add-has-it", host(&[DESKTOP]), add_built_in);
     tall(dir, "43d-pull-row", host(&[DESKTOP]), |h| {
-        h.get_by_label("Desktop Swift Heron may pull").hover();
+        h.get_by_label("Built in, Pull files").hover();
     });
     let light = host(&[DESKTOP, LAPTOP]);
     light.update(|s| s.me.theme = ThemeChoice::Light);
     tall(dir, "43e-pull-row-two-light", light, |h| {
-        h.get_by_label("2 computers may pull").hover();
+        h.get_by_label("Built in, Pull files").hover();
     });
     tall(dir, "43f-pull-row-nobody", host(&[]), none);
     tall(dir, "43g-pull-edit", host(&[DESKTOP]), |h| {
@@ -83,7 +83,8 @@ pub fn all(dir: &Path) {
     });
 
     tall(dir, "44-offer-row", asking(), |h| {
-        h.get_by_label("Built in").hover();
+        h.get_by_label("Built in, Pull files on Desktop Swift Heron")
+            .hover();
     });
     let light = asking();
     light.update(|s| s.me.theme = ThemeChoice::Light);

@@ -10,13 +10,17 @@ use project_transfer::model::CommandView;
 use project_transfer::model::groups::{Group, Row};
 use project_transfer::remote_commands::configuration;
 
+/// The one Pull files, which says whose files go where although it is folded.
+pub const PULL: &str =
+    "Pull files · From this computer to Desktop Swift Heron, when that computer asks";
+
 /// Everything the compact view of `every_kind` reads, top to bottom.
 pub const LISTED: [&str; 9] = [
     "1 · Frequent commands",
     "Install git hooks. Running…",
     "API token · Desktop Swift Heron",
     "2 · Bot commands",
-    "Pull files",
+    PULL,
     "Ungrouped",
     "Prepare workspace",
     "Fetch dependencies",

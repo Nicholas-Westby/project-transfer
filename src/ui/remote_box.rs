@@ -193,13 +193,13 @@ pub(super) fn permission_caution(s: &UiState, p: &PeerView, allows: Permissions)
     }
     if !push.is_empty() {
         parts.push(format!(
-            "Push files lets it replace or delete files in {}, including scripts.",
+            "Push files lets it replace or delete files in {} on this computer, including scripts.",
             name_list(&push)
         ));
     }
     if !pull.is_empty() {
         parts.push(format!(
-            "Pull files lets it read files in {}.",
+            "Pull files lets it read files in {} on this computer.",
             name_list(&pull)
         ));
     }

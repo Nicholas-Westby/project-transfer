@@ -5,7 +5,7 @@ use crate::core::{Action, Approval, UiState};
 use crate::model::Os;
 use crate::proposals::fold::{Reader, fold};
 use crate::remote_commands::{self, PULL_FILES, PUSH_FILES};
-use egui::Ui;
+use egui::{Label, Ui};
 use std::time::Duration;
 
 pub(super) struct Shown {
@@ -50,6 +50,11 @@ impl App {
                     "{} requests “{}” in “{}”.",
                     ask.computer, ask.command.label, ask.name
                 ));
+                let between = remote_commands::builtin(&ask.command)
+                    .and_then(|kind| remote_commands::Between::of(kind, true));
+                if let Some(between) = between {
+                    ui.add(Label::new(between.said(&ask.computer)).wrap());
+                }
                 if let Some(chain) = &ask.step_of {
                     widgets::small_muted(
                         ui,

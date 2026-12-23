@@ -337,6 +337,7 @@ FontProvider
 ForegroundColor
 FrameCache
 FromFriendsOnly
+FromHere
 FromIterator
 FromRawFd
 FromRawHandle
@@ -918,6 +919,7 @@ TlsConfig
 TlsConnector
 TlsStream
 ToCharArray
+ToHere
 TokenUser
 ToldGroup
 ToldRow

@@ -150,7 +150,7 @@ fn pairing_again_restores_project_file_access_even_with_both_boxes_unticked() {
     h.get_by_label_contains("it can run 1 command on this computer again");
     h.get_by_label_contains("even with both boxes unticked");
     h.get_by_label_contains("Push files lets it replace or delete files in garden-planner");
-    h.get_by_label_contains("Pull files lets it read files in garden-planner");
+    h.get_by_label_contains("Pull files lets it read files in garden-planner on this computer");
 
     fake.update(|s| remote::kept_for(s, &[]));
     h.run();

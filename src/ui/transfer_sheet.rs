@@ -1,6 +1,7 @@
 //! The large sheet over the project view for a transfer: comparing, the
 //! preview, progress, and the result.
 
+use super::preview_folders::folder_lines;
 use super::preview_view::Picked;
 use super::said;
 use super::theme::Palette;
@@ -185,7 +186,7 @@ fn ready(ui: &mut Ui, p: &Preview, peer: &str) -> (Option<bool>, Option<Picked>)
             Direction::Pull => format!("Nothing to pull. This computer already matches {peer}."),
         };
         widgets::muted(ui, what);
-        preview_view::folder_lines(ui, p);
+        folder_lines(ui, p, peer);
         for w in preview::warnings(p, peer) {
             ui.label(preview_view::ticks(&w, pal.changed));
         }
@@ -204,7 +205,7 @@ fn ready(ui: &mut Ui, p: &Preview, peer: &str) -> (Option<bool>, Option<Picked>)
         // Only the description differs; the transfer still carries it.
         widgets::muted(ui, "The files already match.");
         widgets::muted(ui, description);
-        preview_view::folder_lines(ui, p);
+        folder_lines(ui, p, peer);
         for w in preview::warnings(p, peer) {
             ui.label(preview_view::ticks(&w, pal.changed));
         }

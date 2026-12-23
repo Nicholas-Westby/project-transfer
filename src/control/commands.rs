@@ -9,7 +9,10 @@ use crate::input_types::{self, Files, InputType};
 use crate::model::InstanceId;
 pub use crate::plain::names;
 use crate::protocol::RemoteCommand;
-use crate::remote_commands::PULL_FILES;
+use crate::remote_commands::{
+    COMPARE_DESCRIPTION, COMPARE_PROJECT, PULL_FILES, PUSH_FILES, STATUS_DESCRIPTION,
+    TRANSFER_STATUS, file_description,
+};
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -85,25 +88,49 @@ pub fn listed(o: &Offered) -> Value {
     // There only for a command the app has built in, which has no text.
     if let Some(builtin) = &c.builtin {
         entry["builtin"] = json!(builtin);
-        if crate::remote_commands::file_description(c).is_some() {
-            return entry;
-        }
-        if builtin == crate::remote_commands::PUSH_FILES {
-            entry["description"] = json!(format!(
-                "Pushes files from the matching local project to `{}` on {}. Replaces changed files and removes files missing here, without a preview. Takes no inputs.",
-                c.project_name, o.computer_name
-            ));
-        } else if builtin == PULL_FILES {
-            entry["description"] = json!(format!(
-                "Pulls the files of `{}` from {} into the project's folders on this \
-                 computer, which end up like the ones there: what differs here is replaced, \
-                 and what only this computer has is removed. It runs nothing and takes no \
-                 inputs.",
-                c.project_name, o.computer_name
-            ));
+        if let Some(does) = built_in_does(o) {
+            entry["description"] = json!(does);
         }
     }
     entry
+}
+
+/// What a command the app has built in does, with both computers named,
+/// unless the other computer's user wrote a description of it.
+fn built_in_does(o: &Offered) -> Option<String> {
+    let c = &o.command;
+    let (project, name) = (&c.project_name, &o.computer_name);
+    let builtin = c.builtin.as_deref()?;
+    let written = match builtin {
+        COMPARE_PROJECT => c.description != COMPARE_DESCRIPTION,
+        TRANSFER_STATUS => c.description != STATUS_DESCRIPTION,
+        _ => file_description(c).is_some(),
+    };
+    if written && !c.description.is_empty() {
+        return None;
+    }
+    Some(match builtin {
+        PUSH_FILES => format!(
+            "Pushes files from the matching project on this computer to `{project}` on {name}. \
+             Replaces changed files there and removes files missing here, without a preview. \
+             Takes no inputs."
+        ),
+        PULL_FILES => format!(
+            "Pulls the files of `{project}` from {name} into the project's folders on this \
+             computer, which end up like the ones there: what differs here is replaced, and what \
+             only this computer has is removed. It runs nothing and takes no inputs."
+        ),
+        COMPARE_PROJECT => format!(
+            "Lists paths that differ between the copies of `{project}` on this computer and \
+             {name}, and checks the description. Each computer uses its own ignore rules. \
+             Nothing is copied or deleted. Takes no inputs."
+        ),
+        TRANSFER_STATUS => format!(
+            "Checks whether the copies of `{project}` on this computer and {name} differ, and \
+             suggests a direction. It lists no files and copies nothing. Takes no inputs."
+        ),
+        _ => return None,
+    })
 }
 
 pub(super) fn hide_script(entry: &mut Value, line: &str) {

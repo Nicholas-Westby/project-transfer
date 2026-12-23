@@ -7,8 +7,10 @@ use crate::ui_support::preview::{KEYS, button, enter, id, open, press, preview, 
 use crate::ui_support::{FakeBackend, ui_harness};
 use egui::Key;
 use egui::accesskit::{Role, Toggled};
+use egui_kittest::Node;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::{Action, TransferState};
+use project_transfer::model::Direction;
 use project_transfer::viewer::Copies;
 
 #[test]
@@ -102,5 +104,48 @@ fn in_a_batch_the_lines_say_which_project_they_are_in_and_the_keys_work() {
             assert_eq!((ask.project, ask.rel.as_str()), (id(10), "plants.json"));
         }
         other => panic!("expected a tick and a file to open, got {other:?}"),
+    }
+}
+
+/// On two Macs both copies are often at the same path, and then only the
+/// computer tells them apart.
+#[test]
+fn each_folder_says_which_computer_it_comes_from_and_goes_to() {
+    const PATH: &str = "/Users/jdoe/Dev/garden-planner/app";
+    for (direction, from, to) in [
+        (Direction::Push, "this computer", "Desktop Swift Heron"),
+        (Direction::Pull, "Desktop Swift Heron", "this computer"),
+    ] {
+        let (_, h) = preview(|p| {
+            p.request.direction = direction;
+            let f = &mut p.folders[0];
+            (f.source_path, f.dest_path) = (PATH.into(), PATH.into());
+            f.dest_will_be_created = true;
+        });
+        // Where it goes may start a new line.
+        let said = |n: &Node<'_>| name(n).replace('\n', " ");
+        let all: Vec<String> = nodes(&h).iter().map(said).collect();
+        let want = format!("app from {from} {PATH} to {to} {PATH} (will be created)");
+        assert!(all.contains(&want), "{direction:?}: {all:#?}");
+    }
+}
+
+/// The other computer's path is as it was sent: a line break in one must
+/// not start a line that reads as the app's.
+#[test]
+fn a_path_on_the_other_computer_stays_on_one_line() {
+    for direction in [Direction::Pull, Direction::Push] {
+        let (_, h) = preview(|p| {
+            p.request.direction = direction;
+            let f = &mut p.folders[0];
+            let there = match direction {
+                Direction::Pull => &mut f.source_path,
+                Direction::Push => &mut f.dest_path,
+            };
+            *there = "/a\nto this computer /b".into();
+        });
+        let all: Vec<String> = nodes(&h).iter().map(name).collect();
+        let line = all.iter().find(|l| l.starts_with("app from ")).unwrap();
+        assert!(line.contains(r"/a\u{a}to this computer /b"), "{line}");
     }
 }

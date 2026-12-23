@@ -115,10 +115,10 @@ impl App {
                     Some(_) if crate::backup::Operation::of(c).is_some() => "This removes the shortcut from this project. Your backup files and configuration stay in place.".to_string(),
                     Some(crate::remote_commands::COMPARE_PROJECT) => "The computers ticked for it lose access to this comparison.".into(),
                     Some(crate::remote_commands::TRANSFER_STATUS) => "The computers ticked for it can no longer check transfer status through it.".into(),
-                    Some(crate::remote_commands::PUSH_FILES) => "The computers ticked for it lose this permission to push. Existing files stay on disk.".to_string(),
+                    Some(crate::remote_commands::PUSH_FILES) => "The computers ticked for it can no longer push files to this one through it. Existing files stay on disk.".to_string(),
                     // It was never anywhere else.
                     Some(_) => "The computers ticked for it can no longer pull this project's \
-                                files through it. You can add it again from Add command."
+                                files from this one through it. You can add it again from Add command."
                         .to_string(),
                     None if c.chain.is_some() => {
                         let others = match crate::remote_commands::runs_for_others(c) {

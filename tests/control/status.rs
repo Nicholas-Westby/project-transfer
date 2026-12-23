@@ -94,6 +94,13 @@ fn transfer_status_reports_a_direction_without_transferring_or_listing_files() {
     pair.run(garden, id, &[]);
     let done = pair.finished(id);
     assert!(printed(&done)[0].1.contains("push"), "{done:?}");
+    // Which copies they looked at, the sheet says once, above them all.
+    let history = pair.sandbox.state().history.clone();
+    let runs = history.recent(garden, Row::There(pair.host_id, id));
+    let mut by: Vec<&str> = runs.map(|r| r.source.as_str()).collect();
+    by.sort_unstable();
+    let program = "Control API";
+    assert_eq!(by, [program, program, program, program, "You"]);
     pair.sandbox.act(Action::SetControlTransfers(false));
     pair.sandbox.settle();
     assert_eq!(ask().0, 403);
