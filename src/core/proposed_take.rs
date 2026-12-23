@@ -5,8 +5,8 @@
 //! proposal holds reaches the window: only the log says it came, once a
 //! minute at most for each computer.
 
-use super::Core;
-use super::name_list;
+use super::alerts::Alert;
+use super::{Core, name_list};
 use crate::model::{InstanceId, TakeProposals};
 use crate::net::{Ask, Asked, UNPAIRED};
 use crate::proposals::{
@@ -121,7 +121,6 @@ impl Core {
             items: kept,
             reply: String::new(),
             done_at_ms: None,
-            arrived_now: true,
         };
         let id = r.id;
         let kinds: Vec<Kind> = r.items.iter().map(|i| i.kind()).collect();
@@ -139,6 +138,7 @@ impl Core {
         }
         drop(peers);
         self.show_proposals(&book);
+        self.alert(&settings, Alert::Proposal);
         let wait = match kinds.len() {
             1 => "waits",
             _ => "wait",

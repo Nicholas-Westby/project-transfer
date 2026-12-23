@@ -20,7 +20,6 @@ fn one(from: InstanceId, at_ms: i64, state: State) -> Received {
         }],
         reply: String::new(),
         done_at_ms: None,
-        arrived_now: false,
     }
 }
 

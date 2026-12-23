@@ -115,6 +115,7 @@ AtomicBool
 AtomicU64
 AtomicU8
 AtomicUsize
+AwaySounds
 BadCharOnWindows
 BadSignature
 BaseDirs
@@ -399,6 +400,7 @@ IgnoreSpec
 ImageFormat
 IncorrectCertificateTypeExtension
 IndexedRandom
+InFront
 InitCheck
 initWithData
 initWithTitle
@@ -793,6 +795,7 @@ ServiceRemoved
 ServiceResolved
 SessionState
 SetAllows
+SetAwaySounds
 SetCommandView
 SetControlApi
 SetControlTransfers

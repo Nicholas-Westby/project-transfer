@@ -130,6 +130,7 @@ impl AppCore {
             proposals: Arc::new(super::proposed::Desk::open(shared.store.root())),
             scratchpad_limits: Default::default(),
             notification_limits: Default::default(),
+            heard: Default::default(),
             speaker: Arc::new(if window {
                 crate::sound::Speaker::real()
             } else {

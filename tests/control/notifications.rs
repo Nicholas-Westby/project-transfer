@@ -2,12 +2,17 @@
 //! anything. The receiving computer doesn't even have its API turned on.
 
 use crate::api_support::api;
-use crate::remote_support::{another, paired_with_api};
+use crate::remote_support::{Pair, another, paired_with_api};
 use project_transfer::core::Action;
 use project_transfer::notifications::{Kind, Preferences, Sound};
 use serde_json::json;
 
 const PATH: &str = "/v1/notify";
+
+/// The sounds the host made since the request to pair, which made one.
+fn heard(pair: &Pair) -> usize {
+    pair.host.sounds_played() - 1
+}
 
 #[test]
 fn delivery_identifies_both_ends_and_keeps_the_text_out_of_logs() {
@@ -28,7 +33,7 @@ fn delivery_identifies_both_ends_and_keeps_the_text_out_of_logs() {
     assert_eq!(first.note.kind, Kind::Info);
     assert_eq!(first.note.subject, "Build passed");
     assert_eq!(first.note.message, "Private details\nSecond line");
-    assert_eq!(pair.host.sounds_played(), 1);
+    assert_eq!(heard(&pair), 1);
 
     let mut next = body;
     next["type"] = json!("urgent");
@@ -77,19 +82,19 @@ fn the_receiver_controls_delivery_and_sound_and_keeps_its_choice() {
         sound: Sound::Silent,
     }));
     assert_eq!(send(), 200);
-    assert_eq!(pair.host.sounds_played(), 0);
+    assert_eq!(heard(&pair), 0);
     let spoken = Preferences {
         enabled: true,
         sound: Sound::Spoken,
     };
     pair.host.act(Action::SetNotifications(spoken));
     assert_eq!(send(), 200);
-    assert_eq!(pair.host.sounds_played(), 1);
+    assert_eq!(heard(&pair), 1);
     pair.host.act(Action::SetSounds(false));
     pair.host
         .act(Action::PreviewNotification(Sound::Chimes, Kind::Urgent));
     assert_eq!(send(), 200);
-    assert_eq!(pair.host.sounds_played(), 1);
+    assert_eq!(heard(&pair), 1);
     assert_eq!(pair.host.state().notifications.len(), 3);
     drop(pair);
     let again = crate::core_support::start(dh.path());
@@ -133,7 +138,7 @@ fn only_authenticated_unambiguous_valid_messages_are_sent() {
     note["computer"] = json!("Not a computer");
     assert_eq!(api.post(PATH, note.clone()).0, 404);
     assert!(pair.host.state().notifications.is_empty());
-    assert_eq!(pair.host.sounds_played(), 0);
+    assert_eq!(heard(&pair), 0);
     note["computer"] = json!(third.state().me.id);
     assert_eq!(api.post(PATH, note).0, 200);
     assert_eq!(third.state().notifications.len(), 1);
@@ -156,5 +161,5 @@ fn a_burst_returns_retry_after_without_showing_or_playing_the_excess() {
     assert!(answer.to_lowercase().contains("retry-after:"), "{answer}");
     assert!(answer.contains("retry_after_seconds"), "{answer}");
     assert_eq!(pair.host.state().notifications.len(), 10);
-    assert_eq!(pair.host.sounds_played(), 10);
+    assert_eq!(heard(&pair), 10);
 }

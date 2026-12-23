@@ -68,6 +68,7 @@ async fn start(answer: Option<Option<Permissions>>) -> Instance {
         remote_timeout: Default::default(),
         proposals: Default::default(),
         sounds: Default::default(),
+        away_sounds: Default::default(),
         notifications: Default::default(),
         block_scratchpad: false,
         input_types: Vec::new(),

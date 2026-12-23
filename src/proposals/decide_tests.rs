@@ -13,7 +13,6 @@ fn shown(item: &Item, custom: &[CustomType]) -> Option<Shown> {
         items: vec![item.clone()],
         reply: String::new(),
         done_at_ms: None,
-        arrived_now: false,
     };
     super::shown(&proposal, 0, &[], custom)
 }

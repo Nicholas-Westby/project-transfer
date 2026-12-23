@@ -204,10 +204,6 @@ pub struct Received {
     /// When its last waiting item was decided or withdrawn.
     #[serde(default)]
     pub done_at_ms: Option<i64>,
-    /// Whether it came while this copy of the app has been running, and so
-    /// is news. One kept from before is shown without a chime. Not kept.
-    #[serde(skip)]
-    pub arrived_now: bool,
 }
 
 impl Received {

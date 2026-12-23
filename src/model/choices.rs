@@ -35,6 +35,29 @@ pub enum Sounds {
     Muted,
 }
 
+/// Which sounds the app makes while its user works in another window. While
+/// its own is in front it makes them all.
+#[derive(Clone, Copy, Debug, Default, Serialize, PartialEq, Eq)]
+pub enum AwaySounds {
+    #[default]
+    All,
+    /// The ones for what can't wait until they come back.
+    Urgent,
+    Never,
+}
+
+/// A level this version doesn't know reads as no sound: whoever chose it
+/// wanted fewer than all of them. One never saved is all of them.
+impl<'de> Deserialize<'de> for AwaySounds {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Ok(match serde_json::Value::deserialize(d)?.as_str() {
+            Some("All") => AwaySounds::All,
+            Some("Urgent") => AwaySounds::Urgent,
+            _ => AwaySounds::Never,
+        })
+    }
+}
+
 /// How the lists of commands show them: a project's, and what a paired
 /// computer runs for this one.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]

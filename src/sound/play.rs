@@ -42,7 +42,7 @@ mod tests {
     /// For a person to hear, where one listens: no other test makes a
     /// sound. Run it alone with `cargo test --lib out_loud -- --ignored`.
     #[test]
-    #[ignore = "plays the proposal chime out loud through this computer's speakers"]
+    #[ignore = "plays the chime out loud through this computer's speakers"]
     fn the_chime_plays_out_loud_through_this_computers_own_player() {
         let started = std::time::Instant::now();
         system::play(chime::wav()).expect("the system's player refused the chime");

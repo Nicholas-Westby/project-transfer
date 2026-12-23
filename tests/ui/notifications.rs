@@ -4,6 +4,7 @@
 use crate::ui_support::{FakeBackend, ui_harness};
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::Action;
+use project_transfer::model::AwaySounds;
 use project_transfer::notifications::{Kind, Notification, Preferences, Received, Sound};
 use project_transfer::ui::{Backend, Sheet};
 use uuid::Uuid;
@@ -62,6 +63,38 @@ fn no_interruption_then_review_in_order_and_dismiss_only_what_was_visible() {
     h.run_ok();
     assert_eq!(h.state().view.sheet, Sheet::None);
     assert!(h.query_by_label_contains("Notifications (").is_none());
+}
+
+/// The level is about every sound: it shows also where notifications are
+/// off, and goes only with the sounds themselves.
+#[test]
+fn what_is_heard_from_another_window_is_a_choice_of_three() {
+    let fake = FakeBackend::seeded();
+    let mut h = ui_harness(fake.clone());
+    let click = |h: &mut egui_kittest::Harness<'static, project_transfer::ui::App>, name: &str| {
+        h.get_by_label(name).click_accesskit();
+        h.run_ok();
+    };
+    click(&mut h, "Settings");
+    click(&mut h, "Let paired computers send notifications");
+    for (level, says) in [
+        ("No sound", "Sounds play only while this window is in front"),
+        ("Every sound", "Also while this window is minimized"),
+        (
+            "Urgent only",
+            "Urgent notifications, runs that need your approval",
+        ),
+    ] {
+        click(&mut h, level);
+        h.get_by_label_contains(says);
+    }
+    click(&mut h, "Mute all sounds");
+    assert!(h.query_by_label("Urgent only").is_none());
+    click(&mut h, "Mute all sounds");
+    click(&mut h, "Let paired computers send notifications");
+    click(&mut h, "Save settings");
+    let chosen = Action::SetAwaySounds(AwaySounds::Urgent);
+    assert_eq!(fake.actions(), vec![chosen]);
 }
 
 #[test]

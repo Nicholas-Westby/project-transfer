@@ -165,6 +165,9 @@ pub struct InstanceSettings {
     /// Whether the app makes sounds at all.
     #[serde(default, deserialize_with = "forgiving")]
     pub sounds: super::Sounds,
+    /// Which of them it makes while its user works in another window.
+    #[serde(default)]
+    pub away_sounds: super::AwaySounds,
     /// What notifications this computer accepts and how they sound.
     #[serde(default)]
     pub notifications: crate::notifications::Preferences,

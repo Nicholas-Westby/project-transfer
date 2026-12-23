@@ -186,6 +186,7 @@ fn spec_from_settings_applies_removals_and_extras() {
         remote_timeout: Default::default(),
         proposals: Default::default(),
         sounds: Default::default(),
+        away_sounds: Default::default(),
         notifications: Default::default(),
         block_scratchpad: false,
         input_types: Vec::new(),

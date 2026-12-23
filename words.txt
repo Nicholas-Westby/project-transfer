@@ -1099,6 +1099,8 @@ aimed
 aims
 air
 alert
+alerted
+alerts
 algorithm
 algorithms
 alias
@@ -1816,7 +1818,6 @@ children
 chillies
 chime
 chime's
-chimed
 chimes
 chinese
 chip
@@ -6314,6 +6315,7 @@ something
 somewhere
 soon
 sooner
+soonest
 sort
 sort-object
 sorted
@@ -7494,6 +7496,7 @@ wording
 words
 work
 work-notes
+workdays
 worked
 worker
 workers

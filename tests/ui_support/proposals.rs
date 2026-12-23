@@ -106,7 +106,6 @@ pub fn proposal(id: Uuid, items: Vec<Item>) -> Received {
         items,
         reply: String::new(),
         done_at_ms: None,
-        arrived_now: false,
     }
 }
 

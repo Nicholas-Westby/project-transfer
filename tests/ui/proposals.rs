@@ -2,8 +2,8 @@
 //! full, the other computer's words in frames of their own, what hides
 //! shown as what it is, a change as before and after in words and signs,
 //! ten items in one sheet with Accept all after them, and a proposal that
-//! waits behind another sheet, chimes once and can be put off. The keys
-//! are in proposals_keys.rs.
+//! waits behind another sheet and can be put off. The keys are in
+//! proposals_keys.rs.
 
 use crate::ui_support::a11y::{dialogs, in_dialog};
 use crate::ui_support::proposals::{self, DEPLOY_AFTER, HIDDEN, PADDED, TEN};
@@ -261,39 +261,4 @@ fn deciding_later_puts_it_off_until_asked_for_again() {
     assert!(dialogs(&h).is_empty());
     h.get_by_label("Review proposed commands");
     assert!(fake.actions().is_empty(), "{:?}", fake.actions());
-}
-
-#[test]
-fn a_proposal_that_comes_chimes_once_and_asks_for_attention() {
-    let fake = FakeBackend::seeded();
-    let mut h = ui_harness(fake.clone());
-    h.input_mut().focused = false;
-    let chimes = |f: &FakeBackend| {
-        let all = f.actions();
-        all.iter().filter(|a| matches!(a, Action::Chime)).count()
-    };
-    // One kept from before the app started is no news.
-    fake.update(proposals::new_one);
-    h.run_ok();
-    assert_eq!(chimes(&fake), 0);
-    fake.update(|s| {
-        proposals::another(s);
-        s.proposals[1].arrived_now = true;
-    });
-    let mut asked = false;
-    for _ in 0..4 {
-        h.step();
-        let out = h.output();
-        let commands = out.viewport_output.values().flat_map(|v| &v.commands);
-        let attention =
-            |c: &egui::ViewportCommand| matches!(c, egui::ViewportCommand::RequestUserAttention(_));
-        asked |= commands.into_iter().any(attention);
-    }
-    h.run_ok();
-    assert_eq!(chimes(&fake), 1);
-    assert!(asked, "the window in the background asks for attention");
-    // Decided, put off or shown again, it doesn't chime again.
-    h.get_by_label("Decide later").click();
-    h.run_ok();
-    assert_eq!(chimes(&fake), 1);
 }

@@ -70,6 +70,11 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Open Scratchpad beside Activity. Name a note, enter text and save it or send a copy to a paired computer. The web addresses in a note are listed under its text, and a click opens one in your browser. Open note lists a note from another computer as From and that computer's name. A note holds only what shows, and Remove hidden characters takes out what would not. Clear removes the local copy. Notes last until you quit. Programs can use the Control API to work with notes.",
     ),
     (
+        "Sounds and notifications",
+        "mute silent chime alert background minimized taskbar dock urgent",
+        "The app makes a sound for a notification, for proposed commands, for a run that needs your approval and for a computer that asks to pair, also while its window is minimized or behind others. A computer that keeps asking to pair is heard less and less often. Open Settings → General → Sounds to hear only the urgent ones or none while you use another window, or to mute them all. Notifications below it sets how a notification sounds and whether paired computers can send them.",
+    ),
+    (
         "Configuration backups",
         "restore settings",
         "Open Settings → General → Backup and restore to save or restore configuration for all projects. Backups contain commands and saved values. Keep them private. Use Recovery history for project files.",

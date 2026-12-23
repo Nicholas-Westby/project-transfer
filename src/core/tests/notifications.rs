@@ -118,7 +118,7 @@ fn a_choice_of_quiet_drops_the_sounds_still_waiting() {
         runtime.block_on(core.handle(choice)).unwrap();
         if chimes {
             p.end();
-            assert_eq!(p.next(), chime::wav(), "the proposal's is no notification");
+            assert_eq!(p.next(), chime::wav(), "the chime is no notification");
         }
         p.end_last();
     }

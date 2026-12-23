@@ -49,7 +49,6 @@ fn proposal() -> Received {
         items: vec![waiting(lint), waiting(release)],
         reply: String::new(),
         done_at_ms: None,
-        arrived_now: false,
     }
 }
 

@@ -1,5 +1,6 @@
 //! A one-use local decision. The waiting task owns the request and the
 //! values. Disconnect, Stop, a timeout or a dropped task removes the sheet.
+use super::alerts::Alert;
 use super::{Core, StateHandle};
 use crate::chain::{Chain, Shown};
 use crate::model::{Command, InstanceId, Project, ProjectId};
@@ -111,7 +112,8 @@ impl Core {
     }
 
     pub(super) async fn approve(&self, mut request: Arc<Approval>) -> Result<(), Refusal> {
-        let limit = self.shared.settings.read().await.remote_timeout.duration();
+        let me = self.shared.settings.read().await.clone();
+        let limit = me.remote_timeout.duration();
         Arc::make_mut(&mut request).expires = std::time::Instant::now() + limit;
         let id = request.id;
         let (send, mut reply) = watch::channel(false);
@@ -129,7 +131,7 @@ impl Core {
             ui: self.ui.clone(),
             id,
         };
-        self.ui.attention_if_away();
+        self.alert(&me, Alert::Approval(request.peer));
         let mut check = tokio::time::interval(Duration::from_millis(500));
         let expired = tokio::time::sleep_until(request.expires.into());
         tokio::pin!(expired);

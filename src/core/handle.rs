@@ -272,6 +272,10 @@ impl Core {
             Action::Proposal(d) => self.decide_proposal(d).await,
             Action::SetTakeProposals(on) => self.set_take_proposals(on).await,
             Action::SetSounds(on) => self.set_sounds(on).await,
+            Action::SetAwaySounds(level) => self
+                .update_settings(|s| s.away_sounds = level)
+                .await
+                .map(drop),
             Action::Scratchpad(id, change) => {
                 self.edit_scratchpad(id, change);
                 Ok(())
@@ -291,10 +295,6 @@ impl Core {
                 self.ui.update(|s| {
                     std::sync::Arc::make_mut(&mut s.notifications).retain(|n| !ids.contains(&n.id));
                 });
-                Ok(())
-            }
-            Action::Chime => {
-                self.chime().await;
                 Ok(())
             }
         }

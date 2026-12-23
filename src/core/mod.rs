@@ -4,6 +4,7 @@
 //! never waits for it.
 
 mod actions;
+mod alerts;
 mod approval;
 pub use approval::Approval;
 mod backup;
@@ -181,6 +182,8 @@ struct Core {
     proposals: Arc<proposed::Desk>,
     scratchpad_limits: Arc<Mutex<notifications::Limits>>,
     notification_limits: Arc<Mutex<notifications::Limits>>,
+    /// What was heard lately of the requests that nothing else limits.
+    heard: Arc<Mutex<alerts::Heard>>,
     speaker: Arc<crate::sound::Speaker>,
     /// What shows a folder, which is nothing for a copy without a window.
     folders: Arc<file_manager::Shower>,

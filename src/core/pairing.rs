@@ -1,6 +1,7 @@
 //! Pairing in both directions, and what the server says of it. What else
 //! it reports is in `net_events`.
 
+use super::alerts::Alert;
 use super::pair_time::{answer_by, why_stopped};
 use super::reach::open_any;
 use super::state::{OutgoingPairView, PairPromptView, PairState, PromptState};
@@ -229,6 +230,8 @@ impl Core {
                         answer_by_ms: by,
                     })
                 });
+                let me = self.shared.settings.read().await.clone();
+                self.alert(&me, Alert::Pairing);
             }
             NetEvent::PairEnded { from_id, reason } => {
                 lock(&self.incoming).take();
@@ -242,6 +245,7 @@ impl Core {
                 });
             }
             NetEvent::Paired(peer) => {
+                lock(&self.heard).paired();
                 self.ui.update(|s| {
                     if let Some(p) = &mut s.pair_prompt
                         && p.from_id == peer.id

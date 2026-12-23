@@ -4,6 +4,7 @@ use crate::update::Updates;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::Path;
 
+mod alerts;
 mod backup;
 mod chains;
 mod chains_shared;

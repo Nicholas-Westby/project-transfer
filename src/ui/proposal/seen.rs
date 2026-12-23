@@ -1,6 +1,6 @@
-//! What the window keeps of proposals between frames: which were put off,
-//! chimed for and replied to, which one the sheet shows, since when each
-//! item has shown as it is, and where the keyboard goes after a decision.
+//! What the window keeps of proposals between frames: which were put off
+//! and replied to, which one the sheet shows, since when each item has
+//! shown as it is, and where the keyboard goes after a decision.
 
 use crate::model::{InstanceId, Project};
 use crate::proposals::{Decision, ProposalId, Received, Revision, What};
@@ -30,8 +30,6 @@ pub struct Seen {
     /// Put off with "Decide later" or Escape, until "Review proposed
     /// commands" brings them back.
     pub later: HashSet<ProposalId>,
-    /// The ones the chime played for.
-    pub chimed: HashSet<ProposalId>,
     /// The reply being typed to each.
     pub reply: HashMap<ProposalId, String>,
     /// The proposal the sheet shows, while it does.
@@ -58,7 +56,6 @@ impl Seen {
     pub fn keep(&mut self, waiting: &[Received]) {
         let waits = |id: &ProposalId| waiting.iter().any(|p| p.id == *id);
         self.later.retain(waits);
-        self.chimed.retain(waits);
         self.reply.retain(|id, _| waits(id));
         self.revisions.retain(|(id, at), _| {
             waiting

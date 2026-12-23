@@ -41,6 +41,24 @@ fn the_commands_show_in_full_unless_the_compact_view_is_chosen() {
     }
 }
 
+/// Settings from before there was a level make every sound, and a level a
+/// newer version added makes none: it was chosen to hear less.
+#[test]
+fn sounds_play_in_the_background_unless_a_level_says_otherwise() {
+    assert_eq!(read("").away_sounds, AwaySounds::All);
+    for level in [AwaySounds::All, AwaySounds::Urgent, AwaySounds::Never] {
+        let mut me = read("");
+        me.away_sounds = level;
+        let saved = serde_json::to_string(&me).unwrap();
+        let back: InstanceSettings = serde_json::from_str(&saved).unwrap();
+        assert_eq!(back.away_sounds, level);
+    }
+    for unknown in [r#""Workdays""#, "null", r#"{"quiet":2}"#] {
+        let newer = read(&format!(r#","away_sounds":{unknown}"#));
+        assert_eq!(newer.away_sounds, AwaySounds::Never, "{unknown}");
+    }
+}
+
 /// A value a newer version wrote reads as off for proposals, which lets
 /// nothing in unasked, and as the default for sounds.
 #[test]

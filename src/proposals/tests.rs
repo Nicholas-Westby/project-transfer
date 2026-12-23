@@ -171,7 +171,6 @@ fn what_the_proposing_computer_hears_is_each_items_state_and_the_reply() {
         }],
         reply: "Ask me first.".into(),
         done_at_ms: Some(9),
-        arrived_now: false,
     };
     assert!(!r.waiting());
     let heard = r.heard(&[]);
@@ -211,7 +210,6 @@ fn a_proposal_done_with_keeps_only_what_is_said_of_it() {
         items: vec![lint],
         reply: String::new(),
         done_at_ms: None,
-        arrived_now: true,
     };
     r.finish(70);
     assert_eq!(r.done_at_ms, Some(70));

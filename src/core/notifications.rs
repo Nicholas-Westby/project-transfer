@@ -1,8 +1,9 @@
 //! POST /v1/notify waits for confirmation from the paired app. No retry
 //! after sending: if the connection drops, the message may have arrived.
+use super::alerts::Alert;
 use super::{Core, lock};
 use crate::control::{http::Reply, transfer_pick::computer};
-use crate::model::{InstanceId, Peer, Sounds};
+use crate::model::{InstanceId, Peer};
 use crate::notifications::{Delivery, Kind, Notification, Preferences, Received, Sound};
 use crate::protocol::{Request, Response};
 use crate::transfer::projects::now_ms;
@@ -166,13 +167,7 @@ impl Core {
             inbox.truncate(50);
         });
         drop(peers);
-        if kind == Kind::Urgent {
-            self.ui.attention_if_away();
-        }
-        if settings.sounds != Sounds::Muted {
-            self.speaker
-                .notification(settings.notifications.sound, kind);
-        }
+        self.alert(&settings, Alert::Message(kind));
         Response::Notification(Delivery::Received(id))
     }
 }

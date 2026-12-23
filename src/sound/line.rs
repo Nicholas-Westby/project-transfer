@@ -20,7 +20,8 @@ type Clip = &'static [u8];
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Cue {
     Urgent,
-    Proposal,
+    /// The chime: a proposal, a run to approve or a request to pair.
+    Request,
     Success,
     Info,
 }

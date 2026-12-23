@@ -77,6 +77,7 @@ fn pair(from: &AppCore, to: &AppCore) {
             .as_ref()
             .is_some_and(|p| p.state == PromptState::Done)
     });
+    assert_eq!(to.sounds_played(), 1, "the request is heard as it comes");
 }
 
 fn online(on: &AppCore, other: InstanceId) {

@@ -21,7 +21,6 @@ fn received(from: InstanceId, state: State, done_at_ms: Option<i64>) -> Received
         }],
         reply: "Thanks".into(),
         done_at_ms,
-        arrived_now: true,
     }
 }
 
@@ -63,7 +62,6 @@ fn a_book_is_kept_and_read_back_without_what_is_only_for_now() {
         (book.received[0].id, "For releases.")
     );
     assert_eq!(r.items[0].problem, None);
-    assert!(!r.arrived_now, "one read back is no news");
 }
 
 #[test]

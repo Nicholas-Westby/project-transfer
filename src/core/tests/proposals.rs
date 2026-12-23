@@ -1,7 +1,7 @@
 //! What the core does with a proposal before anyone sees it: one from a
 //! computer that isn't paired is turned away, as the gate would have, and
 //! what is turned away is logged once a minute at most for each computer.
-//! And the chime, which Mute silences here, whatever the window asks.
+//! And the sound of one that is taken in.
 
 use super::*;
 use crate::model::{Peer, Permissions};
@@ -75,17 +75,26 @@ fn what_is_turned_away_is_logged_once_a_minute_for_each_computer() {
     assert_eq!((lines("Laptop"), lines("Desk")), (1, 1), "{text}");
 }
 
+/// The core says so itself: the window may not draw for hours.
 #[test]
-fn mute_silences_the_chime_whatever_the_window_asks() {
+fn a_proposal_is_heard_as_it_comes_and_one_turned_away_is_not() {
+    use super::paired::{id, name, pair};
     let f = Fixture::new();
-    f.act(Action::Chime);
+    let peer = Fixture::new();
+    pair(&f, &peer, None, None);
+    let from = id(&peer);
+    let mut item = lint();
+    item.project = f.create("Garden", "garden").id;
+    let send = |item: &ProposedItem| {
+        let core = &f.core.core;
+        let sent = core.take_proposal(from, name(&peer), vec![item.clone()], &[]);
+        f.core.runtime.as_ref().unwrap().block_on(sent)
+    };
+    assert!(matches!(send(&item), Answer::Taken { .. }));
     assert_eq!(f.core.sounds_played(), 1);
-    f.act(Action::SetSounds(false));
-    f.act(Action::Chime);
-    assert_eq!(f.core.sounds_played(), 1, "muted");
-    f.act(Action::SetSounds(true));
-    f.act(Action::Chime);
-    assert_eq!(f.core.sounds_played(), 2);
+    // Another one while the first waits is one too many.
+    assert!(matches!(send(&item), Answer::Later { .. }));
+    assert_eq!(f.core.sounds_played(), 1);
 }
 
 #[test]

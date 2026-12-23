@@ -57,7 +57,7 @@ fn a_program_proposes_a_command_the_user_accepts_and_then_it_runs() {
     // On the host it waits for its user, and nothing changed yet.
     let r = waiting(&pair.host);
     assert_eq!((r.from, r.items.len()), (pair.sandbox_id, 1));
-    assert!(r.arrived_now, "news, which the window chimes for");
+    assert_eq!(pair.host.sounds_played(), 2, "one for the request to pair");
     assert_eq!(named(&pair.host, garden, "Tag release"), None);
     let (status, _) = api.run(json!({ "command": "Tag release" }));
     assert_eq!(status, 404);

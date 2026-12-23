@@ -1,9 +1,11 @@
-//! The chime that says a proposal came: a motif of its own, so no one
-//! takes it for a message or a mail arriving. G, down a fifth to C, then
-//! up a sixth to A: quick, quick, and the last let ring, like soft mallets
-//! on a vibraphone's bars, in about 0.85 s. Not the rising chord many
-//! notifications play, nor a doorbell's falling third. It is made here,
-//! sample by sample, so it sounds the same on every computer.
+//! The chime that says another computer asks something of this one's user:
+//! a proposal, a run to approve or a request to pair. It is a motif of its
+//! own, so no one takes it for a message or a mail arriving. G, down a
+//! fifth to C, then up a sixth to A: quick, quick, and the last let ring,
+//! like soft mallets on a vibraphone's bars, in about 0.85 s. Not the
+//! rising chord many notifications play, nor a doorbell's falling third.
+//! It is made here, sample by sample, so it sounds the same on every
+//! computer.
 //!
 //! Each note is the bar's tone with its octave and the octave above that,
 //! which fade sooner: round, and every part of it in tune with the rest.

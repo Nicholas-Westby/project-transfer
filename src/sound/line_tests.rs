@@ -25,12 +25,12 @@ fn the_most_important_of_what_waits_plays_first() {
     for (cue, clip) in [
         (Cue::Info, &b"info"[..]),
         (Cue::Success, b"success"),
-        (Cue::Proposal, b"proposal"),
+        (Cue::Request, b"request"),
         (Cue::Urgent, b"urgent"),
     ] {
         line.ask(cue, clip);
     }
-    for clip in [&b"urgent"[..], b"proposal", b"success", b"info"] {
+    for clip in [&b"urgent"[..], b"request", b"success", b"info"] {
         p.end();
         assert_eq!(p.next(), clip);
     }
@@ -90,7 +90,7 @@ fn no_two_play_at_once_however_many_ask_together() {
     std::thread::scope(|s| {
         for _ in 0..8 {
             s.spawn(|| {
-                for cue in [Cue::Info, Cue::Success, Cue::Proposal, Cue::Urgent] {
+                for cue in [Cue::Info, Cue::Success, Cue::Request, Cue::Urgent] {
                     line.ask(cue, b"");
                 }
             });

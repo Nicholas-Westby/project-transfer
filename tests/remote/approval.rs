@@ -32,6 +32,7 @@ fn approval_is_once_per_run_and_edits_invalidate_the_prompt() {
     let pair = paired(dh.path(), ds.path());
     let p = project(&pair.host, dh.path(), "garden");
     let id = gated(&pair, p);
+    let before = pair.host.sounds_played();
     pair.run(p, id, &[]);
     let first = pending(&pair, None);
     assert!(!pair.host.state().command_runs.contains_key(&id));
@@ -52,6 +53,7 @@ fn approval_is_once_per_run_and_edits_invalidate_the_prompt() {
     pair.host.act(Action::AnswerRun(third, true));
     assert!(matches!(pair.finished(id).status, RunStatus::Failed(_)));
     assert!(pair.host.state().approvals.is_empty());
+    assert_eq!(pair.host.sounds_played() - before, 3, "one for each");
 }
 
 #[test]

@@ -18,7 +18,6 @@ fn proposal(n: u128, states: &[State]) -> Received {
         items: states.iter().map(item).collect(),
         reply: String::new(),
         done_at_ms: None,
-        arrived_now: false,
     }
 }
 

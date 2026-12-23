@@ -170,16 +170,6 @@ impl Core {
         turned
     }
 
-    /// Plays the chime that says commands were proposed, unless this
-    /// computer's user muted the app's sounds. The window asks for it as a
-    /// proposal comes while it runs.
-    pub(super) async fn chime(&self) {
-        if self.shared.settings.read().await.sounds == Sounds::Muted {
-            return;
-        }
-        self.speaker.chime();
-    }
-
     pub(super) async fn set_sounds(&self, on: bool) -> anyhow::Result<()> {
         let choice = match on {
             true => Sounds::On,

@@ -254,6 +254,13 @@ must not overlap the recovery folder.
   labels or silence under **Settings → General → Notifications** on the receiving
   computer. Open **Help** or see the [API reference](src/control/help.md).
 
+The app makes a sound for a notification, for proposed commands, for a run
+that needs your approval and for a computer that asks to pair, also while its
+window is minimized or behind others. A computer that keeps asking to pair is
+heard less and less often. Under **Settings → General → Sounds** choose to
+hear only the urgent ones, or none, while you use another window, or mute
+them all.
+
 ## Send text between computers
 
 Open **Scratchpad** beside Activity. Give a note a name and enter up to

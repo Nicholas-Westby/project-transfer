@@ -1,4 +1,4 @@
-//! The proposal chime and fixed notification sounds share a speaker,
+//! The chime and the fixed notification sounds share a speaker,
 //! which plays one at a time (`line`).
 //! The app never synthesizes speech or reads a sender's text aloud.
 //!
@@ -51,7 +51,7 @@ impl Speaker {
     pub fn chime(&self) {
         self.played.fetch_add(1, Ordering::Relaxed);
         if let Some(line) = &self.line {
-            line.ask(Cue::Proposal, chime::wav());
+            line.ask(Cue::Request, chime::wav());
         }
     }
 
@@ -76,11 +76,11 @@ impl Speaker {
         }
     }
 
-    /// Drops the notification sounds still waiting. The chime for a
-    /// proposal is not one.
+    /// Drops the notification sounds still waiting. The chime is not one:
+    /// it says that something waits for an answer.
     pub fn hush_notifications(&self) {
         if let Some(line) = &self.line {
-            line.drop_waiting(|cue| cue == Cue::Proposal);
+            line.drop_waiting(|cue| cue == Cue::Request);
         }
     }
 

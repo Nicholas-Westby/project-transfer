@@ -1,8 +1,8 @@
 //! What paired computers proposed, for this computer's user to accept or
 //! reject (`proposals`): one proposal at a time, oldest first, in a sheet
 //! nobody here asked for. It never covers a sheet that is open: it waits
-//! behind it, and a notice says so. A proposal chimes once, as it comes,
-//! and asks for attention when the window is in the background.
+//! behind it, and a notice says so. The core chimes as one comes
+//! (`core::alerts`), since a window that is minimized draws nothing.
 //!
 //! Nothing slides under the keyboard or the pointer: every control of the
 //! sheet goes by the proposal's id, so one that takes another's place
@@ -20,7 +20,7 @@ use super::words::{Went, intro, reply_field, title, waiting_notice, went};
 use crate::core::{Action, UiState};
 use crate::proposals::ended::How;
 use crate::proposals::{Decide, Decision, ProposalId, Received};
-use egui::{Id, Ui, UserAttentionType, ViewportCommand};
+use egui::{Id, Ui};
 
 const SHEET: &str = "proposal";
 const WIDTH: f32 = 640.0;
@@ -30,22 +30,6 @@ impl App {
     pub(in crate::ui) fn proposals(&mut self, ui: &mut Ui, s: &UiState) {
         let seen = &mut self.view.proposals;
         seen.keep(&s.proposals);
-        // One that came while the app ran, not one kept from before it
-        // started: once, however many came at once.
-        let new: Vec<ProposalId> = s
-            .proposals
-            .iter()
-            .filter(|p| p.arrived_now && !seen.chimed.contains(&p.id))
-            .map(|p| p.id)
-            .collect();
-        if !new.is_empty() {
-            seen.chimed.extend(new);
-            self.backend.act(Action::Chime);
-            if !ui.input(|i| i.focused) {
-                let ask = ViewportCommand::RequestUserAttention(UserAttentionType::Informational);
-                ui.ctx().send_viewport_cmd(ask);
-            }
-        }
         // Accept's second runs only while the sheet can be seen: a click
         // that brings the window to the front lands on nothing.
         let in_front = dialogs::in_front(ui) && s.approvals.is_empty();

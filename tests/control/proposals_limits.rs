@@ -130,7 +130,7 @@ fn a_proposal_waits_through_a_restart_and_is_decided_after() {
     assert_eq!((host.state().me.id, host.port()), (host_id, port));
     let r = waiting(&host);
     assert_eq!((r.id, &r.items), (before.id, &before.items));
-    assert!(!r.arrived_now, "kept from before: no chime");
+    assert_eq!(host.sounds_played(), 0, "one kept from before is no news");
     let now = asked(&api, &id);
     assert_eq!(
         (&now["state"], &now["asked_now"]),
