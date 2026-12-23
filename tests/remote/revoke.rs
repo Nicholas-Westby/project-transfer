@@ -12,7 +12,7 @@ use project_transfer::model::{CommandId, ProjectId};
 /// its first line.
 fn serving(pair: &Pair, dir: &std::path::Path) -> (ProjectId, CommandId) {
     let garden = project(&pair.host, dir, "garden");
-    let serve = pair.offered(garden, "Serve", "echo up; sleep 60; touch survived");
+    let serve = pair.offered(garden, "Serve", "echo up; sleep 300; touch survived");
     pair.run(garden, serve, &[]);
     let key = (pair.host_id, serve);
     wait(&pair.sandbox, "the first line", |s| {

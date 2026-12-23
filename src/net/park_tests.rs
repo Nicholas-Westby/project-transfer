@@ -31,21 +31,24 @@ fn park(pool: &Parking, s: &Shared, g: &Guest) -> DuplexStream {
     far
 }
 
-/// Up to 10 seconds, longer than a guest has to answer.
+/// Up to 20 seconds: longer than a guest has to answer, and over before the
+/// next ping, which would find by itself a guest that should be gone by now.
 async fn wait_for(what: &str, ok: impl Fn() -> bool) {
-    for _ in 0..400 {
-        if ok() {
-            return;
-        }
+    let end = tokio::time::Instant::now() + Duration::from_secs(20);
+    while !ok() {
+        assert!(
+            tokio::time::Instant::now() < end,
+            "timed out waiting for {what}"
+        );
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
-    panic!("timed out waiting for {what}");
 }
 
-/// Whether this computer let go of the connection whose guest end this is.
+/// Whether this computer let go of the connection whose guest end this is,
+/// before a ping it doesn't answer would end it.
 async fn closed(far: &mut DuplexStream) -> bool {
     let mut byte = [0u8; 1];
-    let read = tokio::time::timeout(Duration::from_secs(5), far.read(&mut byte)).await;
+    let read = tokio::time::timeout(Duration::from_secs(25), far.read(&mut byte)).await;
     matches!(read, Ok(Ok(0)))
 }
 

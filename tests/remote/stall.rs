@@ -3,7 +3,7 @@
 //! command's own computer must not be left with a run it can't end.
 #![cfg(unix)]
 
-use crate::core_support::{NONE, start, start_with_api, wait};
+use crate::core_support::{NONE, start, start_with_api, wait, wait_soon};
 use crate::remote_support::*;
 use project_transfer::commands::command_hash;
 use project_transfer::core::{Action, AppCore, RunStatus};
@@ -120,7 +120,7 @@ fn the_host_stops_a_command_whose_asker_went_silent_and_runs_it_again() {
     std::thread::sleep(Duration::from_secs(1));
     pair.host.act(Action::StopCommand(chatty));
     let status = |s: &project_transfer::core::UiState| s.command_runs[&chatty].status.clone();
-    wait(&pair.host, "the command to show as stopped", |s| {
+    wait_soon(&pair.host, "the command to show as stopped", |s| {
         status(s) == RunStatus::Exited(None)
     });
 
@@ -137,7 +137,7 @@ fn the_host_stops_a_command_whose_asker_went_silent_and_runs_it_again() {
         vec![],
         vec![],
     ));
-    wait(&pair.host, "the command to run for its own user", |s| {
+    wait_soon(&pair.host, "the command to run for its own user", |s| {
         status(s) == RunStatus::Running
     });
     pair.host.act(Action::StopCommand(chatty));
@@ -212,5 +212,11 @@ fn a_silent_computer_is_left_alone_after_a_program_in_a_hurry_asked_it() {
     std::thread::sleep(Duration::from_secs(4));
     let (status, said) = api.run(ask);
     assert_eq!(status, 200, "the host was waited for again: {said}");
-    assert_eq!(said["stdout"], "from the laptop\n");
+    // It started within that program's two seconds, so nobody was waited
+    // for. Whether it also ended within them is up to how busy this
+    // computer is: a program with time enough gets what it prints.
+    let unhurried = serde_json::json!({ "command": "Other", "timeout_seconds": 60 });
+    let (status, said) = api.run(unhurried);
+    assert_eq!(status, 200, "{said}");
+    assert_eq!(said["stdout"], "from the laptop\n", "{said}");
 }

@@ -2,7 +2,7 @@
 //! no faster than it is read.
 #![cfg(unix)]
 
-use super::tests::{code, collect};
+use super::tests::{HANGS, code, collect};
 use super::*;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -16,7 +16,7 @@ fn a_run_takes_until_nothing_of_it_can_print_any_more() {
     let (tx, rx) = mpsc::channel();
     let began = std::time::Instant::now();
     run("sleep 0.4 & exit 0", dir.path(), &[], tx).unwrap();
-    let got = collect(&rx, 10);
+    let got = collect(&rx, HANGS);
     let all = began.elapsed();
     let Some(CommandOutput::Exited { took, .. }) = got.last() else {
         panic!("{got:?}");
@@ -54,7 +54,7 @@ fn a_line_that_never_ends_arrives_in_pieces() {
         MAX_LINE * 2 + 5
     );
     run(&line, dir.path(), &[], tx).unwrap();
-    let got = collect(&rx, 20);
+    let got = collect(&rx, HANGS);
     let lens: Vec<usize> = texts(&got).iter().map(|t| t.len()).collect();
     assert_eq!(lens, [MAX_LINE, MAX_LINE, 5, 5], "then `after`");
     assert_eq!(texts(&got).last(), Some(&"after"));
@@ -66,7 +66,7 @@ fn a_line_as_long_as_a_piece_leaves_no_empty_line_behind() {
     let (tx, rx) = mpsc::channel();
     let line = format!("head -c {MAX_LINE} /dev/zero | tr '\\0' x; echo; echo; echo after");
     run(&line, dir.path(), &[], tx).unwrap();
-    let got = collect(&rx, 20);
+    let got = collect(&rx, HANGS);
     let lens: Vec<usize> = texts(&got).iter().map(|t| t.len()).collect();
     assert_eq!(
         lens,
@@ -87,7 +87,7 @@ fn a_command_waits_for_a_reader_that_falls_behind() {
         !dir.path().join("printed").exists(),
         "it printed over a megabyte with nobody reading"
     );
-    let got = collect(&rx, 30);
+    let got = collect(&rx, HANGS);
     assert_eq!(code(&got), Some(0));
     let printed = texts(&got);
     // Every line and in order, so that one lost, doubled or cut says where.

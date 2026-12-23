@@ -109,11 +109,28 @@ mod tests {
         assert!(!first.show_asked(), "each request is answered once");
     }
 
+    /// A test beside this one that starts a program hands the new process
+    /// every file this one has open, until it becomes that program. The lock
+    /// is among them if it is open at that moment, and is then held a little
+    /// longer than its guard lives. A copy that has ended holds nothing.
+    fn once_let_go(home: &Path) -> Guard {
+        let end = std::time::Instant::now() + Duration::from_secs(30);
+        loop {
+            match claim(home).unwrap() {
+                Claim::Only(g) => return g,
+                Claim::Taken if std::time::Instant::now() < end => {
+                    std::thread::sleep(Duration::from_millis(5))
+                }
+                Claim::Taken => panic!("{} is taken", home.display()),
+            }
+        }
+    }
+
     #[test]
     fn the_data_home_is_free_again_once_the_first_copy_ends() {
         let home = tempfile::tempdir().unwrap();
         drop(only(home.path()));
-        let again = only(home.path());
+        let again = once_let_go(home.path());
         assert!(!again.show_asked());
     }
 

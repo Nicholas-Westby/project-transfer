@@ -32,8 +32,18 @@ pub fn api(core: &AppCore) -> Api {
 }
 
 pub fn agent() -> ureq::Agent {
+    agent_for(None)
+}
+
+/// A request gets the time it gives the app itself (`timeout_seconds`) and
+/// a minute more for the answer to come, or two minutes when it names no
+/// time. Only a request that hangs runs into that: a slow machine fails no
+/// test by it, as a limit below the request's own would.
+fn agent_for(body: Option<&Value>) -> ureq::Agent {
+    let named = body.and_then(|b| b.get("timeout_seconds")?.as_u64());
+    let limit = Duration::from_secs(named.map_or(120, |s| s + 60));
     ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(30)))
+        .timeout_global(Some(limit))
         .http_status_as_error(false)
         .build()
         .into()
@@ -80,7 +90,7 @@ impl Api {
     }
 
     pub fn post(&self, path: &str, body: Value) -> (u16, Value) {
-        let mut answer = agent()
+        let mut answer = agent_for(Some(&body))
             .post(format!("{}{path}", self.url))
             .header("Authorization", format!("Bearer {}", self.token))
             .header("Content-Type", "application/json")

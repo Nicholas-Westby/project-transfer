@@ -126,7 +126,7 @@ pub fn named(core: &AppCore, project: ProjectId, label: &str) -> Option<CommandI
 /// Waits until nothing listens on `port` any more, as after its core
 /// stopped.
 pub fn freed(port: u16) {
-    for _ in 0..400 {
+    for _ in 0..2_400 {
         if std::net::TcpListener::bind(("127.0.0.1", port)).is_ok() {
             return;
         }

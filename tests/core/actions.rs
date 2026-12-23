@@ -153,7 +153,7 @@ fn stopping_before_the_other_side_accepts_stores_nothing_on_either_side() {
     a.act(Action::DismissPairing);
     a.settle();
     assert!(a.state().pairing.is_none());
-    wait(&b, "B's prompt to expire", |s| {
+    wait_soon(&b, "B's prompt to expire", |s| {
         s.pair_prompt
             .as_ref()
             .is_some_and(|p| matches!(p.state, PromptState::Failed(_)))
@@ -190,7 +190,7 @@ fn cancelling_on_the_accepting_side_stores_nothing_and_tells_the_other() {
         s.pairing.as_ref().is_some_and(|p| p.other_accepted)
     });
     b.act(Action::DismissPairPrompt);
-    wait(&a, "A to hear that B cancelled", |s| {
+    wait_soon(&a, "A to hear that B cancelled", |s| {
         s.pairing.as_ref().is_some_and(
             |p| matches!(&p.state, PairState::Failed(why) if why.contains("cancelled")),
         )

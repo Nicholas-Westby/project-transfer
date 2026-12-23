@@ -6078,6 +6078,7 @@ sheet's
 sheets
 shell
 shell's
+shells
 shift
 shift-click
 shift-click's
@@ -7016,6 +7017,7 @@ ungrouped
 unhex
 unhide
 unholdable
+unhurried
 unicast
 unicode
 unicode's

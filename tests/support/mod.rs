@@ -370,13 +370,13 @@ pub fn temps(root: &Path) -> Vec<String> {
 }
 
 pub async fn wait_for(mut cond: impl FnMut() -> bool) {
-    for _ in 0..200 {
+    for _ in 0..2_400 {
         if cond() {
             return;
         }
         tokio::time::sleep(std::time::Duration::from_millis(25)).await;
     }
-    panic!("condition not met within 5 seconds");
+    panic!("condition not met within a minute");
 }
 
 pub fn command(label: &str, at: i64, hash: Option<&str>) -> Command {

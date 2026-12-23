@@ -109,7 +109,7 @@ fn stopping_a_run_from_the_asking_computer_ends_the_command() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let pair = paired(dh.path(), ds.path());
     let garden = project(&pair.host, dh.path(), "garden");
-    let serve = pair.offered(garden, "Serve", "echo up; sleep 60; touch survived");
+    let serve = pair.offered(garden, "Serve", "echo up; sleep 300; touch survived");
     pair.run(garden, serve, &[]);
     let key = (pair.host_id, serve);
     wait(&pair.sandbox, "the first line", |s| {
@@ -132,7 +132,7 @@ fn the_host_can_stop_a_run_it_does_for_another_computer() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let pair = paired(dh.path(), ds.path());
     let garden = project(&pair.host, dh.path(), "garden");
-    let serve = pair.offered(garden, "Serve", "echo up; sleep 60");
+    let serve = pair.offered(garden, "Serve", "echo up; sleep 300");
     pair.run(garden, serve, &[]);
     wait(&pair.host, "the run to show on the host", |s| {
         s.command_runs
@@ -150,18 +150,22 @@ fn runs_of_one_command_take_turns() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let pair = paired(dh.path(), ds.path());
     let garden = project(&pair.host, dh.path(), "garden");
-    // Two at once would meet in the folder, and the later one say so.
-    let line = "if [ -e busy ]; then echo overlap; else touch busy; sleep 1; rm busy; \
-                echo alone; fi";
+    let folder = dh.path().join("src/garden");
+    // Two at once would meet in the folder, and the later one say so. Each
+    // holds the folder until the test lets it go, so no run ends, and none
+    // is given up on, by how fast this machine is.
+    let line = "if [ -e busy ]; then echo overlap; else touch busy; \
+                while [ ! -f go ]; do sleep 0.1; done; rm go busy; echo alone; fi";
     let once = pair.offered(garden, "Once", line);
+    let other = pair.offered(garden, "Other", "echo here");
     // The host's own user started it; the sandbox asks while it runs.
     let hash = project_transfer::commands::command_hash(
         &pair.host.state().project(garden).unwrap().commands[0],
     );
     pair.host
         .act(Action::RunCommand(garden, once, Some(hash), vec![], vec![]));
-    wait(&pair.host, "the host's own run to start", |s| {
-        s.command_runs.contains_key(&once)
+    wait(&pair.host, "the host's own run to hold the folder", |s| {
+        s.command_runs.contains_key(&once) && folder.join("busy").exists()
     });
     pair.run(garden, once, &[]);
     // Until its turn comes the sandbox shows it waiting, not running.
@@ -170,12 +174,19 @@ fn runs_of_one_command_take_turns() {
     wait(&pair.sandbox, "the sandbox's run to be asked for", |s| {
         mine(s).is_some()
     });
-    std::thread::sleep(std::time::Duration::from_millis(300));
-    assert!(dh.path().join("src/garden/busy").exists(), "the host's run");
+    // The host says nothing of a run that waits. It has had the time to
+    // start this one by now, were it going to: it ran a whole command the
+    // sandbox asked for later, whose end has the waiting run look again.
+    pair.run(garden, other, &[]);
+    assert_eq!(printed(&pair.finished(other)), [(false, "here")]);
+    assert!(folder.join("busy").exists(), "the host's run");
     assert!(mine(&pair.sandbox.state()).unwrap().waiting);
+    let go = || std::fs::write(folder.join("go"), "").unwrap();
+    go();
     wait(&pair.sandbox, "its turn to come", |s| {
         mine(s).is_some_and(|r| !r.waiting && r.status == RunStatus::Running)
     });
+    go();
     let run = pair.finished(once);
     assert_eq!(run.status, RunStatus::Exited(Some(0)));
     assert_eq!(printed(&run), [(false, "alone")]);

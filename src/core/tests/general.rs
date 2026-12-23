@@ -40,7 +40,7 @@ fn a_running_command_can_be_stopped() {
     let p = f.create("Garden", "app");
     f.act(Action::AddCommand(
         p.id,
-        CommandText::new("Wait", "sleep 30"),
+        CommandText::new("Wait", "sleep 300"),
     ));
     let c = f.project().commands[0].clone();
     let hash = Some(crate::commands::command_hash(&c));

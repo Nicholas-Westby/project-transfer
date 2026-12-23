@@ -103,8 +103,10 @@ fn push(from: &AppCore, from_dir: &Path, to: &AppCore, to_dir: &Path, file: &str
         .find(|p| p.name == file)
         .unwrap()
         .id;
-    // Just after a restart, the guest may not have parked again yet.
-    for attempt in 1.. {
+    // Just after a restart, the guest may not have parked again yet. It is
+    // soon back, and doesn't wait as long as it may between later tries.
+    let end = Instant::now() + Duration::from_secs(20);
+    loop {
         from.act(Action::Prepare(TransferRequest {
             peer: id(to),
             project,
@@ -120,7 +122,7 @@ fn push(from: &AppCore, from_dir: &Path, to: &AppCore, to_dir: &Path, file: &str
         if matches!(from.state().transfer, TransferState::Ready(_)) {
             break;
         }
-        assert!(attempt < 10, "{:?}", from.state().transfer);
+        assert!(Instant::now() < end, "{:?}", from.state().transfer);
         from.act(Action::DismissTransfer);
         std::thread::sleep(Duration::from_millis(500));
     }
@@ -135,7 +137,7 @@ fn push(from: &AppCore, from_dir: &Path, to: &AppCore, to_dir: &Path, file: &str
 
 /// Waits for a stopped core to let go of `port`.
 fn free(port: u16) {
-    for _ in 0..200 {
+    for _ in 0..2_400 {
         if std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok() {
             return;
         }
@@ -169,7 +171,7 @@ fn a_guest_and_its_host_find_each_other_with_nothing_typed() {
     // A host that stops answering is no longer listed.
     drop(host);
     let gone = |s: &project_transfer::core::UiState| s.discovered.is_empty();
-    wait(&guest, "the host to be lost", gone);
+    wait_soon(&guest, "the host to be lost", gone);
 }
 
 #[test]

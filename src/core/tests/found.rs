@@ -9,7 +9,7 @@ fn found(core: &AppCore) -> HashMap<InstanceId, Vec<SocketAddr>> {
 
 /// Adding by address finishes in the background.
 fn wait_for_found(core: &AppCore, id: InstanceId) -> Vec<SocketAddr> {
-    let end = Instant::now() + Duration::from_secs(10);
+    let end = Instant::now() + Duration::from_secs(60);
     loop {
         if let Some(addrs) = found(core).get(&id) {
             return addrs.clone();

@@ -1,7 +1,7 @@
 use super::*;
 use crate::commands::{
     run_with_input,
-    tests::{code, collect},
+    tests::{HANGS, code, collect},
 };
 use std::sync::mpsc;
 use std::time::Duration;
@@ -18,7 +18,7 @@ fn a_prompt_is_visible_before_the_command_has_a_reply() {
     let mut lines = vec![];
     let mut prompt = String::new();
     loop {
-        let event = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        let event = rx.recv_timeout(Duration::from_secs(HANGS)).unwrap();
         if let CommandOutput::Line {
             text, open: true, ..
         } = &event
@@ -36,7 +36,7 @@ fn a_prompt_is_visible_before_the_command_has_a_reply() {
     let input = running.input.as_ref().unwrap();
     assert!(input.send(Some("one\ntwo".into())).is_err());
     input.send(Some("second option".into())).unwrap();
-    let got = collect(&rx, 5);
+    let got = collect(&rx, HANGS);
     running.stop();
     assert_eq!(code(&got), Some(0), "{got:?}");
     assert!(!format!("{got:?}").contains("second option"));
@@ -54,7 +54,7 @@ fn an_empty_reply_and_end_of_input_are_different() {
     let input = running.input.as_ref().unwrap();
     input.send(Some(String::new())).unwrap();
     input.send(None).unwrap();
-    let got = collect(&rx, 5);
+    let got = collect(&rx, HANGS);
     running.stop();
     assert_eq!(code(&got), Some(0), "{got:?}");
 }
@@ -76,14 +76,14 @@ Write-Output 'done'
     let mut printed = String::new();
     for (prompt, reply) in [("Größe wählen: ", "größer"), ("Password: ", "tésté1")] {
         while !printed.ends_with(prompt) {
-            match rx.recv_timeout(Duration::from_secs(10)).unwrap() {
+            match rx.recv_timeout(Duration::from_secs(HANGS)).unwrap() {
                 CommandOutput::Line { text, .. } => printed.push_str(&text),
                 event => panic!("missing prompt after {printed:?}: {event:?}"),
             }
         }
         input.send(Some(reply.into())).unwrap();
     }
-    let got = collect(&rx, 10);
+    let got = collect(&rx, HANGS);
     running.stop();
     assert_eq!(code(&got), Some(0), "{got:?}");
     printed.push_str(&format!("{got:?}"));
@@ -106,7 +106,7 @@ exit 17
     let (out, rx) = mpsc::channel();
     let env = [("INPUT_NAME".into(), "example".into())];
     let running = run_with_input(script, dir.path(), &env, out, true).unwrap();
-    let got = collect(&rx, 10);
+    let got = collect(&rx, HANGS);
     running.stop();
     assert_eq!((got.len(), code(&got)), (1, Some(17)), "{got:?}");
 }
@@ -120,7 +120,7 @@ fn native_output_and_error_text_use_utf8_for_local_and_remote_runs() {
         let (out, rx) = mpsc::channel();
         let running = run_with_input(script, dir.path(), &[], out, local).unwrap();
         assert_eq!(running.input.is_some(), local);
-        let got = collect(&rx, 10);
+        let got = collect(&rx, HANGS);
         running.stop();
         assert_eq!(code(&got), Some(0), "{got:?}");
         let mut stdout = String::new();

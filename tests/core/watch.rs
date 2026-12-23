@@ -5,7 +5,8 @@
 //! is due.
 
 use crate::core_support::batch::{paired, project};
-use crate::core_support::wait;
+// The app also looks by itself, every half a minute at the most.
+use crate::core_support::wait_soon as wait;
 use project_transfer::core::{Action, AppCore, TransferState, UiState};
 use project_transfer::model::{Direction, ProjectId};
 use project_transfer::transfer::TransferRequest;

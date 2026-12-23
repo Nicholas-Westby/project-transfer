@@ -60,7 +60,7 @@ fn a_run_lost_after_it_started_still_says_what_it_printed() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let pair = paired_with_api(dh.path(), ds.path());
     let garden = project(&pair.host, dh.path(), "garden");
-    let slow = pair.offered(garden, "Slow", "echo started; sleep 30");
+    let slow = pair.offered(garden, "Slow", "echo started; sleep 300");
     let api = api(&pair.sandbox);
     let calling = std::thread::spawn(move || api.run(json!({ "command": "Slow" })));
     wait(&pair.host, "the command to print", |s| {
@@ -88,7 +88,7 @@ fn each_program_run_gets_fresh_output_in_both_windows_and_can_be_stopped() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let pair = paired_with_api(dh.path(), ds.path());
     let p = project(&pair.host, dh.path(), "garden");
-    let c = pair.offered(p, "Listen", "echo started; sleep 30");
+    let c = pair.offered(p, "Listen", "echo started; sleep 300");
     let api = api(&pair.sandbox);
     let key = (pair.host_id, c);
     let mut previous = None;

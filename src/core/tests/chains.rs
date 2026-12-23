@@ -222,7 +222,7 @@ fn a_step_that_runs_until_it_fails_has_then_failed() {
 
 #[test]
 fn stopping_a_chain_stops_the_active_step_and_skips_even_always() {
-    let (f, p) = setup(&["echo ready; sleep 30", "echo '> wrong'"]);
+    let (f, p) = setup(&["echo ready; sleep 300", "echo '> wrong'"]);
     let id = |n: usize| p.commands[n].id;
     let c = save(&f, &p, chain([step(id(0)), step(id(1)).on(When::Always)]));
     f.act(run(&p, &c, vec![Args::default(); 2]));

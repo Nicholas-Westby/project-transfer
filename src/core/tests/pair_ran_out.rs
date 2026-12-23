@@ -30,7 +30,7 @@ fn a_code_nobody_checked_in_time_says_so() {
         .as_ref()
         .map(|o| o.deadline.clone());
     deadline.expect("a pairing under way").end_now();
-    wait_until(&w.core, "pairing to stop", |s| {
+    wait_soon(&w.core, "pairing to stop", |s| {
         s.pairing
             .as_ref()
             .is_some_and(|p| matches!(p.state, PairState::Failed(_)))

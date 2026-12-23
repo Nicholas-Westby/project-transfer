@@ -78,7 +78,7 @@ fn stopping_a_chain_from_the_asking_computer_ends_it_there() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let pair = paired(dh.path(), ds.path());
     let garden = project(&pair.host, dh.path(), "garden");
-    let serve = command(&pair.host, garden, "Serve", "echo up; sleep 60");
+    let serve = command(&pair.host, garden, "Serve", "echo up; sleep 300");
     let after = command(&pair.host, garden, "After", "echo after");
     let steps = chain([step(serve), on(When::Always, step(after))]);
     let both = pair.offered_chain(garden, "Both", steps);
@@ -104,7 +104,7 @@ fn a_chain_taken_back_while_it_runs_is_stopped() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let pair = paired(dh.path(), ds.path());
     let garden = project(&pair.host, dh.path(), "garden");
-    let serve = command(&pair.host, garden, "Serve", "echo up; sleep 60");
+    let serve = command(&pair.host, garden, "Serve", "echo up; sleep 300");
     let steps = chain([step(serve)]);
     let both = pair.offered_chain(garden, "Both", steps.clone());
     pair.run(garden, both, &[]);

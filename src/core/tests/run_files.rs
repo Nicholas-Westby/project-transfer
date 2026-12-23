@@ -192,9 +192,9 @@ fn stop_ends_a_run_here_while_its_files_copy_or_once_it_started() {
     let f = Fixture::new();
     let p = f.create("Garden", "app");
     #[cfg(unix)]
-    let line = "cat \"$INPUT_NOTES\"; sleep 30";
+    let line = "cat \"$INPUT_NOTES\"; sleep 300";
     #[cfg(windows)]
-    let line = "Get-Content -LiteralPath $INPUT_NOTES; Start-Sleep 30";
+    let line = "Get-Content -LiteralPath $INPUT_NOTES; Start-Sleep 300";
     let text = CommandText::new("Slow", line).typed(vec![typed("INPUT_NOTES", "file")]);
     f.act(Action::AddCommand(p.id, text));
     let c = f.project().commands[0].clone();

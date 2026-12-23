@@ -7,6 +7,7 @@ use crate::chain_support::{again, chain, group, here, on, step, untimed};
 use crate::core_support::wait;
 use crate::proposal_support::*;
 use crate::remote_support::*;
+use crate::run_time::time_to_print;
 use project_transfer::chain::{Until, When};
 use project_transfer::core::{Action, AppCore};
 use project_transfer::model::{Command, CommandId, ProjectId};
@@ -287,11 +288,10 @@ fn a_chain_that_outlasts_its_time_is_stopped_with_the_steps_left() {
     let pair = paired_with_api(dh.path(), ds.path());
     let garden = project(&pair.host, dh.path(), "garden");
     let check = command(&pair.host, garden, "Check", "echo checked; exit 1");
-    let forever = again(Until::Passes, 1_000, 30, step(check));
+    let forever = again(Until::Passes, 1_000, 3_600, step(check));
     let poll = pair.offered_chain(garden, "Poll", chain([forever]));
     let api = api(&pair.sandbox);
-    // PowerShell takes a while to start.
-    let limit = if cfg!(windows) { 15 } else { 2 };
+    let limit = time_to_print(&pair, &api, garden);
     let (status, ran) = api.run(json!({"command": "Poll", "timeout_seconds": limit}));
     assert_eq!(status, 200, "{ran}");
     assert_eq!(

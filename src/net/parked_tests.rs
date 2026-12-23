@@ -60,14 +60,16 @@ async fn listen(c: &Computer) -> SocketAddr {
     at
 }
 
+/// Up to 20 seconds, over before the next ping would find a guest gone.
 async fn wait_for(what: &str, ok: impl Fn() -> bool) {
-    for _ in 0..400 {
-        if ok() {
-            return;
-        }
+    let end = tokio::time::Instant::now() + Duration::from_secs(20);
+    while !ok() {
+        assert!(
+            tokio::time::Instant::now() < end,
+            "timed out waiting for {what}"
+        );
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
-    panic!("timed out waiting for {what}");
 }
 
 /// Parks `guest` on `host` and waits until all it keeps are parked.

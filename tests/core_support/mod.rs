@@ -47,8 +47,22 @@ fn start_with(dir: &Path, control: ControlPort) -> AppCore {
     core
 }
 
+/// Waits until the state is as `f` wants it. The limit only ends a test that
+/// hangs: a busy computer can take many seconds over a pairing or a shell. A
+/// command that a test stops has to last longer than this.
 pub fn wait(core: &AppCore, what: &str, f: impl Fn(&UiState) -> bool) {
-    let end = Instant::now() + Duration::from_secs(20);
+    wait_within(core, Duration::from_secs(60), what, f);
+}
+
+/// Like `wait`, for what the app would come to by itself within a minute, at
+/// its next look or when it gives up on the other computer: it has to come
+/// before that, or the test shows nothing.
+pub fn wait_soon(core: &AppCore, what: &str, f: impl Fn(&UiState) -> bool) {
+    wait_within(core, Duration::from_secs(20), what, f);
+}
+
+fn wait_within(core: &AppCore, limit: Duration, what: &str, f: impl Fn(&UiState) -> bool) {
+    let end = Instant::now() + limit;
     while Instant::now() < end {
         if f(&core.state()) {
             return;

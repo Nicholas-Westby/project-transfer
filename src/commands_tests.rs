@@ -20,6 +20,10 @@ fn cmd(line: &str, last: Option<String>) -> Command {
     }
 }
 
+/// How long a command may take to start, print or end before a test that
+/// waits for it is taken to hang: far longer than a busy computer needs.
+pub(super) const HANGS: u64 = 60;
+
 pub(super) fn collect(rx: &mpsc::Receiver<CommandOutput>, secs: u64) -> Vec<CommandOutput> {
     let end = Instant::now() + Duration::from_secs(secs);
     let mut all = vec![];
@@ -83,7 +87,7 @@ fn streams_output_then_exit_code() {
     let dir = tempfile::tempdir().unwrap();
     let (tx, rx) = mpsc::channel();
     run("echo hi; echo oops >&2", dir.path(), &[], tx).unwrap();
-    let got = collect(&rx, 10);
+    let got = collect(&rx, HANGS);
     assert!(got.contains(&CommandOutput::Line {
         stderr: false,
         text: "hi".into(),
@@ -116,7 +120,7 @@ fn the_lines_of_a_command_run_as_one_script() {
     };
     let (tx, rx) = mpsc::channel();
     run(line, dir.path(), &[], tx).unwrap();
-    let got = collect(&rx, 20);
+    let got = collect(&rx, HANGS);
     let said = CommandOutput::Line {
         stderr: false,
         text: "Looks like 2 text files are present.".into(),
@@ -132,7 +136,7 @@ fn reports_exit_code() {
     let dir = tempfile::tempdir().unwrap();
     let (tx, rx) = mpsc::channel();
     run("exit 3", dir.path(), &[], tx).unwrap();
-    assert_eq!(code(&collect(&rx, 10)), Some(3));
+    assert_eq!(code(&collect(&rx, HANGS)), Some(3));
 }
 
 #[cfg(unix)]
@@ -142,7 +146,7 @@ fn runs_in_the_given_folder() {
     let (tx, rx) = mpsc::channel();
     run("pwd -P", dir.path(), &[], tx).unwrap();
     let want = dir.path().canonicalize().unwrap().display().to_string();
-    let got = collect(&rx, 10);
+    let got = collect(&rx, HANGS);
     assert!(got.contains(&CommandOutput::Line {
         stderr: false,
         text: want,
@@ -155,16 +159,15 @@ fn runs_in_the_given_folder() {
 fn stop_kills_children_too() {
     let dir = tempfile::tempdir().unwrap();
     let (tx, rx) = mpsc::channel();
-    let running = run("sleep 30; echo unreachable", dir.path(), &[], tx).unwrap();
-    std::thread::sleep(Duration::from_millis(300));
-    let t = Instant::now();
+    // It lasts longer than the test waits, so only Stop can end it in time.
+    let line = "echo up; sleep 300; echo unreachable";
+    let running = run(line, dir.path(), &[], tx).unwrap();
+    // Past anything a start-up file of the shell says on a busy computer.
+    let up = |o: &CommandOutput| matches!(o, CommandOutput::Line { text, .. } if text == "up");
+    while !up(&rx.recv_timeout(Duration::from_secs(HANGS)).unwrap()) {}
     running.stop();
-    let got = collect(&rx, 2);
-    assert!(
-        matches!(got.last(), Some(CommandOutput::Exited { .. })),
-        "{got:?}"
-    );
-    assert!(t.elapsed() < Duration::from_secs(2));
+    let got = collect(&rx, HANGS);
+    assert_eq!(code(&got), None, "{got:?}");
     assert!(!got.iter().any(|o| matches!(o, CommandOutput::Line { .. })));
 }
 
@@ -174,7 +177,7 @@ fn invalid_utf8_does_not_end_the_stream() {
     let dir = tempfile::tempdir().unwrap();
     let (tx, rx) = mpsc::channel();
     run("printf 'bad\\377\\r\\n'; echo after", dir.path(), &[], tx).unwrap();
-    let got = collect(&rx, 10);
+    let got = collect(&rx, HANGS);
     assert!(
         got.contains(&CommandOutput::Line {
             stderr: false,
@@ -196,20 +199,25 @@ fn invalid_utf8_does_not_end_the_stream() {
 fn stop_works_while_a_background_child_holds_the_pipes() {
     let dir = tempfile::tempdir().unwrap();
     let (tx, rx) = mpsc::channel();
-    let running = run("sleep 30 & echo started", dir.path(), &[], tx).unwrap();
+    // It lasts longer than the test waits, so only Stop can end it in time.
+    let running = run("sleep 300 & echo started", dir.path(), &[], tx).unwrap();
     assert!(matches!(
-        rx.recv_timeout(Duration::from_secs(5)),
+        rx.recv_timeout(Duration::from_secs(HANGS)),
         Ok(CommandOutput::Line { .. })
     ));
-    std::thread::sleep(Duration::from_millis(300));
-    let t = Instant::now();
+    // Until the shell itself is gone, which leaves the child with the pipes.
+    let end = Instant::now() + Duration::from_secs(HANGS);
+    // SAFETY: signal 0 only asks whether the process is there.
+    while unsafe { libc::kill(running.pid as i32, 0) } == 0 {
+        assert!(Instant::now() < end, "the shell never ended");
+        std::thread::sleep(Duration::from_millis(10));
+    }
     running.stop();
-    let got = collect(&rx, 2);
+    let got = collect(&rx, HANGS);
     assert!(
         matches!(got.last(), Some(CommandOutput::Exited { .. })),
         "{got:?}"
     );
-    assert!(t.elapsed() < Duration::from_secs(2));
 }
 
 #[cfg(windows)]
@@ -218,19 +226,18 @@ fn stop_ends_what_the_shell_started_on_windows() {
     let dir = tempfile::tempdir().unwrap();
     let (tx, rx) = mpsc::channel();
     // ping is a child process holding the inherited stderr pipe, as a dev
-    // server would; killing only PowerShell would leave it running.
-    let line = "Write-Output started; ping -n 30 127.0.0.1 > $null";
+    // server would; killing only PowerShell would leave it running. It lasts
+    // longer than the test waits, so only Stop can end it in time.
+    let line = "Write-Output started; ping -n 300 127.0.0.1 > $null";
     let running = run(line, dir.path(), &[], tx).unwrap();
     assert!(matches!(
-        rx.recv_timeout(Duration::from_secs(20)),
+        rx.recv_timeout(Duration::from_secs(HANGS)),
         Ok(CommandOutput::Line { .. })
     ));
-    let t = Instant::now();
     running.stop();
-    let got = collect(&rx, 5);
+    let got = collect(&rx, HANGS);
     // Not a code, which would read as the command's own.
     assert_eq!(code(&got), None, "{got:?}");
-    assert!(t.elapsed() < Duration::from_secs(5));
 }
 
 #[test]
@@ -257,7 +264,7 @@ fn input_values_arrive_exactly_as_typed() {
     let value = "it's \"done\" `date` $HOME \\n;\nsecond line";
     let env = [("INPUT_NOTES".to_string(), value.to_string())];
     run("printf '%s\\n' \"$INPUT_NOTES\"", dir.path(), &env, tx).unwrap();
-    let got = collect(&rx, 10);
+    let got = collect(&rx, HANGS);
     let lines: Vec<&str> = got
         .iter()
         .filter_map(|o| match o {

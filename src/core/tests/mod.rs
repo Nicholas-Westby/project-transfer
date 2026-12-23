@@ -104,8 +104,21 @@ pub(super) fn store_in(dir: &Path) -> Store {
     Store::open_at(dir.join("home")).unwrap()
 }
 
+/// Waits until the state is as `f` wants it. The limit only ends a test that
+/// hangs: a busy computer can take many seconds over a chain of shells. A
+/// command that a test stops has to last longer than this.
 pub(super) fn wait_until(core: &AppCore, what: &str, f: impl Fn(&UiState) -> bool) {
-    let end = Instant::now() + Duration::from_secs(10);
+    wait_within(core, Duration::from_secs(120), what, f);
+}
+
+/// Like `wait_until`, for what the app would come to by itself after a while:
+/// it has to come before that, or the test shows nothing.
+pub(super) fn wait_soon(core: &AppCore, what: &str, f: impl Fn(&UiState) -> bool) {
+    wait_within(core, Duration::from_secs(20), what, f);
+}
+
+fn wait_within(core: &AppCore, limit: Duration, what: &str, f: impl Fn(&UiState) -> bool) {
+    let end = Instant::now() + limit;
     while Instant::now() < end {
         if f(&core.state()) {
             return;

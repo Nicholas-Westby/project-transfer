@@ -200,7 +200,7 @@ pub async fn pair(
 
 /// Waits until `f` holds, for things another task does.
 pub async fn until(what: &str, f: impl Fn() -> bool) {
-    let end = tokio::time::Instant::now() + Duration::from_secs(10);
+    let end = tokio::time::Instant::now() + Duration::from_secs(60);
     while !f() {
         assert!(
             tokio::time::Instant::now() < end,

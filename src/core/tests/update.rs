@@ -49,7 +49,7 @@ impl Updating {
 
     /// Waits for the update state to satisfy `f`, and returns it.
     fn wait(&self, what: &str, f: impl Fn(&UpdateState) -> bool) -> UpdateState {
-        let end = Instant::now() + Duration::from_secs(20);
+        let end = Instant::now() + Duration::from_secs(60);
         loop {
             let now = self.core.state().update.clone();
             if f(&now) {
@@ -213,7 +213,7 @@ fn a_finished_update_is_reported_and_cleared() {
     let server = TestServer::start();
     let u = Updating::start_in(dir, &server, Ok(fake_installer(0)), Version(0, 1, 95), None);
     u.wait("ready", |s| *s == UpdateState::Ready);
-    let end = Instant::now() + Duration::from_secs(20);
+    let end = Instant::now() + Duration::from_secs(60);
     while folder.exists() && Instant::now() < end {
         std::thread::sleep(Duration::from_millis(20));
     }

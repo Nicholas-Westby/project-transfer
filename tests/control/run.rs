@@ -5,6 +5,7 @@
 use crate::api_support::{Api, api};
 use crate::core_support::wait;
 use crate::remote_support::*;
+use crate::run_time::time_to_print;
 use project_transfer::core::{Action, RunStatus};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -116,11 +117,10 @@ fn a_run_past_its_time_is_stopped_on_the_other_computer() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let pair = paired_with_api(dh.path(), ds.path());
     let garden = project(&pair.host, dh.path(), "garden");
-    let serve = pair.offered(garden, "Serve", "echo up; sleep 60; touch survived");
+    let serve = pair.offered(garden, "Serve", "echo up; sleep 300; touch survived");
     let api = api(&pair.sandbox);
-    // Time enough for the command to start and print on a busy computer,
-    // which a second isn't.
-    let (status, ran) = api.run(json!({ "command": "Serve", "timeout_seconds": 4 }));
+    let limit = time_to_print(&pair, &api, garden);
+    let (status, ran) = api.run(json!({ "command": "Serve", "timeout_seconds": limit }));
     assert_eq!(status, 200, "{ran}");
     assert_eq!(ran["timed_out"], true);
     let row = project_transfer::model::groups::Row::There(pair.host_id, serve);
@@ -146,7 +146,7 @@ fn a_run_whose_turn_never_came_is_not_answered_as_one_that_ran() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let pair = paired_with_api(dh.path(), ds.path());
     let garden = project(&pair.host, dh.path(), "garden");
-    let serve = pair.offered(garden, "Serve", "echo up >> ran; sleep 60");
+    let serve = pair.offered(garden, "Serve", "echo up >> ran; sleep 300");
     let api = api(&pair.sandbox);
     // The sandbox's own user has it running.
     pair.run(garden, serve, &[]);
@@ -225,7 +225,7 @@ fn a_program_that_hangs_up_stops_the_command_it_started() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let pair = paired_with_api(dh.path(), ds.path());
     let garden = project(&pair.host, dh.path(), "garden");
-    let serve = pair.offered(garden, "Serve", "echo up; sleep 60; touch survived");
+    let serve = pair.offered(garden, "Serve", "echo up; sleep 300; touch survived");
     let api = api(&pair.sandbox);
     let tcp = waiting_program(&pair, &api, serve);
     drop(tcp);
@@ -239,14 +239,14 @@ fn turning_the_api_off_ends_what_programs_are_waiting_for() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let pair = paired_with_api(dh.path(), ds.path());
     let garden = project(&pair.host, dh.path(), "garden");
-    let serve = pair.offered(garden, "Serve", "echo up; sleep 60");
+    let serve = pair.offered(garden, "Serve", "echo up; sleep 300");
     let api = api(&pair.sandbox);
     let mut tcp = waiting_program(&pair, &api, serve);
     pair.sandbox
         .act(project_transfer::core::Action::SetControlApi(false));
     stopped_on_the_host(&pair, serve);
     // The program gets no answer, only the end of its connection.
-    tcp.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    tcp.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
     let mut answer = Vec::new();
     let _ = tcp.read_to_end(&mut answer);
     assert_eq!(String::from_utf8_lossy(&answer), "");

@@ -4,7 +4,7 @@
 //! them once it ends.
 
 use crate::api_support::api;
-use crate::core_support::wait;
+use crate::core_support::{wait, wait_soon};
 use crate::remote_support::*;
 use project_transfer::command_text::CommandText;
 use project_transfer::core::{Action, RunStatus};
@@ -52,7 +52,7 @@ fn prepared(ds: &Path) -> (PathBuf, Vec<PathBuf>) {
 
 /// Waits for `path` to be gone, as it is once the run's end is handled.
 fn gone(path: &Path) {
-    let end = Instant::now() + Duration::from_secs(20);
+    let end = Instant::now() + Duration::from_secs(60);
     while path.exists() {
         assert!(Instant::now() < end, "{} is still there", path.display());
         std::thread::sleep(Duration::from_millis(25));
@@ -160,6 +160,7 @@ fn a_run_stopped_while_its_files_travel_never_starts_and_leaves_nothing() {
     assert_eq!(pair.finished(pr).status, RunStatus::Exited(None));
     let kept = dh.path().join("home").join("run-files");
     let empty = || kept.read_dir().map_or(true, |mut d| d.next().is_none());
+    // Before the host gives up by itself on files that stop coming.
     let end = Instant::now() + Duration::from_secs(20);
     while !empty() {
         assert!(Instant::now() < end, "the host kept what came");
@@ -167,7 +168,7 @@ fn a_run_stopped_while_its_files_travel_never_starts_and_leaves_nothing() {
     }
     assert!(!said(&pair.host, "ran `Open a pull request`"));
     // Its user, told the files were coming, hears that they didn't.
-    wait(&pair.host, "the host to say the files didn't come", |s| {
+    wait_soon(&pair.host, "the host to say the files didn't come", |s| {
         s.activity
             .iter()
             .any(|l| l.text.contains("its files for a run didn't all arrive"))
