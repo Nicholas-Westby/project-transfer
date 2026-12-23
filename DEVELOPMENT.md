@@ -53,6 +53,11 @@ For sessions in Claude Code, a hook in `.claude/settings.json` measures
 `target/` after a terminal command, at most every 10 minutes, and above 18 GB
 tells Claude about `tidy`. The hook itself clears nothing.
 
+What a coding agent reads stays with it for the rest of its session, and
+source it printed was most of what four sessions took in here in a morning.
+So look a name up with `grep -n` and read those lines with `sed -n`, rather
+than print whole files.
+
 On Linux, building needs a C compiler (`build-essential` on Debian and
 Ubuntu), though only to link with, as Apple's tools do on a Mac and the
 Visual Studio C++ Build Tools on Windows, whose `rc.exe` also gives the app
