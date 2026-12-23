@@ -65,6 +65,7 @@ mod menus;
 mod notifications;
 mod order;
 mod organize;
+mod output_line;
 mod output_room;
 mod page_keys;
 mod pair_again;

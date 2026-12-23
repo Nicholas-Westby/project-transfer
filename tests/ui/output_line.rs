@@ -1,0 +1,107 @@
+//! The line under what a command printed: how its run stands, and what can
+//! be done with the output, beside that or under it.
+
+use crate::ui_support::remote::HOOKS;
+use crate::ui_support::{FakeBackend, NoPicker, SIZE, build};
+use egui::Rect;
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use project_transfer::core::{CommandRun, OutputLine, RunClock, RunStatus};
+use project_transfer::ui::App;
+use std::sync::Arc;
+use std::time::Duration;
+
+type Window = Harness<'static, App>;
+
+const COPY: &str = "Copy output of Install git hooks";
+const HIDE: &str = "Hide output of Install git hooks";
+const ENDED: &str = "Finished with exit code 0 in 5s920ms · asked by Desktop";
+
+fn run(status: RunStatus, asked_by: Option<&str>) -> CommandRun {
+    let line = |n| OutputLine::new(false, format!("line {n}"));
+    CommandRun {
+        status,
+        clock: RunClock::at(Duration::from_millis(5920)),
+        lines: (0..40).map(line).collect(),
+        ..CommandRun::started(asked_by.map(str::to_string))
+    }
+}
+
+/// A window `wide` points wide. The smallest one is 900 of them, or 750 at
+/// 120% text, 692 at 130%, 600 at 150% and 450 at 200%.
+fn sized(wide: f32) -> [f32; 2] {
+    [wide, wide / 1.5]
+}
+
+fn window(size: [f32; 2], run: CommandRun) -> (Arc<FakeBackend>, Window) {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| {
+        s.command_runs.clear();
+        s.command_runs.insert(HOOKS, run);
+    });
+    let mut h = build(fake.clone(), Box::new(NoPicker), size, 1.0, false);
+    h.run_ok();
+    (fake, h)
+}
+
+fn at(h: &Window, name: &str) -> Rect {
+    h.get_by_label(name).rect()
+}
+
+/// The words had what the buttons left of the line, in the end a letter to
+/// each, and the buttons stuck out of the panel.
+#[test]
+fn the_buttons_go_under_words_that_have_no_room_beside_them() {
+    for (wide, beside, lines) in [
+        (1100.0, true, 1.0),
+        (750.0, false, 1.0),
+        (692.0, false, 1.0),
+        (600.0, false, 2.0),
+        (450.0, false, 4.0),
+    ] {
+        let ended = run(RunStatus::Exited(Some(0)), Some("Desktop"));
+        let (_, h) = window(sized(wide), ended);
+        let (said, copy) = (at(&h, ENDED), at(&h, COPY));
+        let place = format!("{copy:?} by {said:?} at {wide}");
+        assert_eq!(copy.top() < said.bottom(), beside, "{place}");
+        assert!(said.height() < lines * 16.0, "{place}");
+        // The part ends short of the panel's edge, for its bar.
+        let part = at(&h, "Output of Install git hooks");
+        for button in [copy, at(&h, HIDE)] {
+            let within = button.left() >= part.left() && button.right() < part.right() + 11.0;
+            assert!(within, "{button:?} by {part:?} at {wide}");
+        }
+    }
+}
+
+#[test]
+fn a_long_failure_goes_on_beside_the_buttons_of_a_wide_window() {
+    let why = "could not start the shell, as the folder is on a drive that isn't there. ";
+    let failed = run(RunStatus::Failed(why.repeat(3)), None);
+    let (_, h) = window(SIZE, failed);
+    let said = h.get_by_label_contains("Failed after 5s920ms: ").rect();
+    let copy = at(&h, COPY);
+    let place = format!("{copy:?} by {said:?}");
+    assert!(
+        said.height() > 20.0 && said.right() < copy.left(),
+        "{place}"
+    );
+    assert!(copy.top() < said.top() + 10.0, "{place}");
+}
+
+/// What it is at can be a few letters now and a long name a moment later.
+#[test]
+fn the_steps_of_a_chain_dont_move_the_buttons() {
+    let (fake, mut h) = window(sized(780.0), run(RunStatus::Running, None));
+    let places = [
+        "Running 1 Fetch",
+        "Running 2.1 Test everything again, try 2 of 3",
+    ]
+    .map(|step| {
+        fake.update(|s| s.command_runs.get_mut(&HOOKS).unwrap().at = Some(step.into()));
+        h.run_ok();
+        h.get_by_label_contains(step);
+        at(&h, COPY)
+    });
+    assert_eq!(places[0], places[1]);
+}

@@ -17,6 +17,10 @@ use std::sync::Arc;
 const GUTTER: i8 = 10;
 /// The most of the window's height that an output takes under its row.
 const SHARE: f32 = 1.0 / 3.0;
+/// The most room the words on a run need beside the buttons: that of
+/// "Finished with exit code 0 in 5m25s400ms · asked by Desktop". Longer
+/// ones, such as why it failed, go on under themselves there.
+const BESIDE: f32 = 360.0;
 
 /// Draws `run` of the command `label`, which happens on the computer
 /// named `on` when it isn't this one.
@@ -41,14 +45,12 @@ pub(super) fn output_panel(
         });
         return;
     }
-    let pal = Palette::of(ui.ctx());
     let output = Frame::new()
-        .fill(pal.field)
+        .fill(Palette::of(ui.ctx()).field)
         .corner_radius(theme::form(ui.ctx()).radius)
         .inner_margin(Margin::symmetric(12, 10))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            let ends = rows::Ends::new(ui, ("output", panel));
             let printed = run.lines.iter().map(Arc::as_ref);
             let name = format!("Output of {label}");
             let tall = (ui.ctx().content_rect().height() * SHARE).round();
@@ -60,35 +62,54 @@ pub(super) fn output_panel(
                     .or_default()
                     .field(ui, input, label);
             }
-            let color = color(run, pal);
-            let text = status(run, on);
-            // A long failure wraps beside the button rather than past it.
-            let (_, hide) = ends.wrap().spacing(links::gap(ui)).show(
-                ui,
-                |ui| {
-                    let said = ui.label(RichText::new(text).small().color(color));
-                    if run.status == RunStatus::Running {
-                        tick(ui, &said, &run.clock);
-                    }
-                },
-                |ui| {
-                    ui.spacing_mut().item_spacing.x = links::gap(ui);
-                    if !run.lines.is_empty() {
-                        let copy = widgets::quiet(ui, "Copy output", None);
-                        if said::named(copy, &format!("Copy output of {label}")).clicked() {
-                            let printed = run.lines.iter().map(Arc::as_ref);
-                            ui.ctx().copy_text(copied(printed));
-                        }
-                    }
-                    run.status != RunStatus::Running && toggle(ui, label, true)
-                },
-            );
-            hide
+            foot(ui, panel, label, run, on)
         });
     view.reveal_panel(ui, panel, run, output.response.rect);
     if output.inner {
         view.hidden_output.insert(run.id);
     }
+}
+
+/// The line under an output: how the run stands, and what can be done with
+/// the output beside that or, where there is no room, under it. Returns
+/// whether to hide the output.
+fn foot(ui: &mut Ui, panel: Panel, label: &str, run: &CommandRun, on: Option<&str>) -> bool {
+    let gap = links::gap(ui);
+    let color = color(run, Palette::of(ui.ctx()));
+    let words = RichText::new(status(run, on)).small().color(color);
+    let buttons: f32 = ["Copy output", "Hide output"]
+        .map(|text| gap + widgets::text_width(ui, text))
+        .iter()
+        .sum();
+    let line = match run.at {
+        // A chain's words change with each step, and would move them too.
+        Some(_) => BESIDE,
+        None => widgets::text_width(ui, words.clone()).min(BESIDE),
+    };
+    let beside = line + buttons <= ui.available_width();
+    let said = |ui: &mut Ui| {
+        let said = ui.label(words);
+        if run.status == RunStatus::Running {
+            tick(ui, &said, &run.clock);
+        }
+    };
+    let does = |ui: &mut Ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        if !run.lines.is_empty() {
+            let copy = widgets::quiet(ui, "Copy output", None);
+            if said::named(copy, &format!("Copy output of {label}")).clicked() {
+                ui.ctx()
+                    .copy_text(copied(run.lines.iter().map(Arc::as_ref)));
+            }
+        }
+        run.status != RunStatus::Running && toggle(ui, label, true)
+    };
+    if beside {
+        let row = rows::Ends::new(ui, ("output", panel)).wrap().spacing(gap);
+        return row.show(ui, said, does).1;
+    }
+    said(ui);
+    ui.horizontal_wrapped(does).inner
 }
 
 /// What a command printed, called `name`: in a part of the window `tall`

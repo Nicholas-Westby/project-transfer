@@ -2590,6 +2590,7 @@ dolphin
 domain
 don't
 done
+dont
 doodles
 door
 doorbell's
