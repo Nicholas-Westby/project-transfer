@@ -1106,6 +1106,7 @@ agree
 agreed
 agreeing
 agrees
+ahash
 ahead
 ai
 aimed
@@ -2097,6 +2098,7 @@ constraints
 construction
 consts
 consume
+consumer
 consumes
 contacted
 contain
@@ -2996,6 +2998,7 @@ fd00
 fdc16b
 fdd0
 fdef
+fdeflate
 fe00
 fe0e
 fe0f
@@ -4664,6 +4667,7 @@ nodefault
 nodelay
 nodes
 noextattr
+nohash-hasher
 noise
 non-executable
 non-joiner
@@ -6268,6 +6272,7 @@ silently
 silicon
 silver
 simd
+simd-adler32
 similar
 simple
 simpler

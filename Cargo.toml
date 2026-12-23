@@ -32,6 +32,39 @@ opt-level = 3
 [profile.dev.package.harfrust]
 opt-level = 3
 
+# Every picture that a UI test or the UI driver saves is written through
+# these. Built without optimising, a run that draws every screen takes
+# three times as long.
+[profile.dev.package.png]
+opt-level = 3
+
+[profile.dev.package.fdeflate]
+opt-level = 3
+
+[profile.dev.package.simd-adler32]
+opt-level = 3
+
+# A window test spends half of its working time in these, built without
+# optimising: they lay out and paint each frame and build the tree that a
+# screen reader gets, which the tests find their controls in.
+[profile.dev.package.egui]
+opt-level = 3
+
+[profile.dev.package.epaint]
+opt-level = 3
+
+[profile.dev.package.accesskit]
+opt-level = 3
+
+[profile.dev.package.accesskit_consumer]
+opt-level = 3
+
+[profile.dev.package.nohash-hasher]
+opt-level = 3
+
+[profile.dev.package.ahash]
+opt-level = 3
+
 # Likewise the two signatures each connection starts with, which take
 # most of a tenth of a second between them when nothing is optimised.
 [profile.dev.package.ml-dsa]
@@ -48,7 +81,7 @@ opt-level = 3
 
 [package]
 name = "project-transfer"
-version = "1.0.78"
+version = "1.0.79"
 edition = "2024"
 description = "Mirror project folders between computers on a LAN"
 # Where installed copies look for updates (src/update).

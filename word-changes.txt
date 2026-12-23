@@ -1,1 +1,5 @@
-+remedy
++ahash
++consumer
++fdeflate
++nohash-hasher
++simd-adler32
