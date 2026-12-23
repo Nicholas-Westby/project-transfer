@@ -6,7 +6,7 @@ use crate::control::run::{
     Collected, Ended, Reached, RunBody, never_started, result, still_comparing,
 };
 use crate::model::{Direction, Os};
-use crate::net::{Connection, Printed};
+use crate::net::{Connection, Printed, refused, why_not};
 use crate::protocol::{Request, Response};
 use crate::transfer::inventory::Unfit;
 use crate::transfer::status;
@@ -147,7 +147,7 @@ impl Core {
         }
         let clock = RunClock::default();
         let wrong = |reply| (Outcome::Failed, reply);
-        let failed = |e: anyhow::Error| wrong(Reply::error(502, format!("{e:#}")));
+        let failed = |e| wrong(Reply::error(502, why_not(&e, &cmd.computer_name)));
         let late = |reply| Err((Outcome::TimedOut, reply));
         let check = async {
             let conn = match timeout_at(by, self.reach_for_run(cmd.computer)).await {
@@ -231,7 +231,7 @@ impl Core {
                 .await?
             {
                 Response::Ok => (),
-                Response::Refused { reason } => bail!("{reason}"),
+                Response::Refused { reason } => return Err(refused(reason)),
                 _ => bail!("The other computer did not approve the status check."),
             }
         }
@@ -268,7 +268,7 @@ impl Core {
             };
             let other = match conn.request(&req).await? {
                 Response::Compared(inventory) => inventory,
-                Response::Refused { reason } => bail!("{reason}"),
+                Response::Refused { reason } => return Err(refused(reason)),
                 _ => bail!("The other computer did not return a comparison."),
             };
             let here = scan.and_then(|(_, inventory)| inventory);
@@ -284,7 +284,7 @@ impl Core {
         };
         match conn.request(&request).await? {
             Response::TransferStatus(d) => Ok(Report::Status(d)),
-            Response::Refused { reason } => bail!("{reason}"),
+            Response::Refused { reason } => Err(refused(reason)),
             _ => bail!("The other computer did not return a transfer status."),
         }
     }

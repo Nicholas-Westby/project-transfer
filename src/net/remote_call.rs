@@ -6,6 +6,7 @@
 
 use super::client::Connection;
 use super::fault::{lost, on_peer};
+use super::gate::refused;
 use crate::commands::MAX_LINE;
 use crate::proposals::tidy;
 use crate::protocol::{
@@ -106,7 +107,7 @@ impl Connection {
         if !files.is_empty() {
             match self.run_answer().await? {
                 Response::TakeFiles => self.send_files(files, &mut tell).await?,
-                Response::Refused { reason } => bail!("{reason}"),
+                Response::Refused { reason } => return Err(refused(reason)),
                 _ => bail!(
                     "{name} answered the files for the run with something else. Update \
                      Project Transfer on both computers."
@@ -143,7 +144,7 @@ impl Connection {
                     let took = duration_ms.map(Duration::from_millis);
                     return Ok(RunEnd { code, took });
                 }
-                Response::Refused { reason } => bail!("{reason}"),
+                Response::Refused { reason } => return Err(refused(reason)),
                 _ => bail!(
                     "{name} answered the run with something else. Update Project Transfer \
                      on both computers."

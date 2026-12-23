@@ -3,7 +3,7 @@
 
 use super::prepare::unexpected;
 use crate::model::{CommandId, Direction, Permissions, ProjectId};
-use crate::net::{Connection, NotApproved, on_peer};
+use crate::net::{Connection, on_peer, refused};
 use crate::protocol::{ProjectSummary, Request, Response};
 use crate::remote_commands::{pull_offers, push_offers};
 
@@ -60,10 +60,7 @@ async fn approved(
     let ask = Request::ApproveFiles { project, command };
     match conn.request(&ask).await? {
         Response::Ok => Ok(()),
-        Response::Refused { reason } => Err(match NotApproved::read(&reason) {
-            Some(not) => not.into(),
-            None => on_peer(reason),
-        }),
+        Response::Refused { reason } => Err(refused(reason)),
         other => Err(unexpected(conn, "the request for approval", other)),
     }
 }

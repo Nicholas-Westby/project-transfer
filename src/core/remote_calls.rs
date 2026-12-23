@@ -6,7 +6,7 @@ use super::run_clock::timed;
 use super::state::{CommandRun, RunStatus};
 use super::{Core, lock};
 use crate::model::{CommandId, InstanceId};
-use crate::net::{Connection, RunEnd, RunEvent};
+use crate::net::{Connection, NotApproved, RunEnd, RunEvent, why_not};
 use crate::protocol::{Request, Response, RunOf};
 use crate::run_files::Local;
 use anyhow::bail;
@@ -197,9 +197,11 @@ impl Core {
             };
             let took = clock.end(outcome.as_ref().ok().and_then(|end| end.took));
             let [within, after] = timed(took);
+            // Nothing went wrong then, on either computer.
+            let unapproved = matches!(&outcome, Err(e) if e.is::<NotApproved>());
             let status = match outcome {
                 Ok(end) => RunStatus::Exited(end.code),
-                Err(e) => RunStatus::Failed(format!("{e:#}")),
+                Err(e) => RunStatus::Failed(why_not(&e, &name)),
             };
             record.ended(&status);
             match &status {
@@ -209,6 +211,9 @@ impl Core {
                 RunStatus::Exited(None) => core
                     .ui
                     .info(format!("{label} on {name} was stopped{after}.")),
+                RunStatus::Failed(e) if unapproved => {
+                    core.ui.warn(format!("{label} did not run. {e}"));
+                }
                 RunStatus::Failed(e) => core.ui.error(match took {
                     Some(_) => format!("{label} on {name} failed{after}: {e}"),
                     None => format!("{label} did not finish on {name}: {e}"),

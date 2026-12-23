@@ -84,6 +84,27 @@ fn each_remote_chain_step_needs_its_own_approval_and_stop_withdraws_it() {
     assert_ne!(pair.finished(release).status, RunStatus::Exited(Some(0)));
 }
 
+/// Part of the chain ran by then, and its output says why it ended.
+#[test]
+fn a_chain_says_who_denied_a_later_step_of_it() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired(dh.path(), ds.path());
+    let p = project(&pair.host, dh.path(), "garden");
+    let id = gated(&pair, p);
+    let release = pair.offered_chain(p, "Release", chain([step(id), step(id)]));
+    let host = pair.sandbox.state().peers[0].peer.name.clone();
+    pair.run(p, release, &[]);
+    let first = pending(&pair, None);
+    pair.host.act(Action::AnswerRun(first, true));
+    let second = pending(&pair, Some(first));
+    pair.host.act(Action::AnswerRun(second, false));
+    let run = pair.finished(release);
+    assert_eq!(run.status, RunStatus::Exited(Some(1)));
+    let last = run.lines.last().unwrap();
+    let denied = format!("Someone on {host} denied the request.");
+    assert_eq!((last.stderr, last.text.as_str()), (true, denied.as_str()));
+}
+
 #[test]
 fn approving_a_chain_once_covers_its_steps_and_retries_for_that_run_only() {
     use crate::chain_support::{again, new_chain};
@@ -180,6 +201,25 @@ fn the_asking_computer_says_that_someone_there_has_to_approve_the_run() {
     assert!(!pair.finished(free).gated);
 }
 
+/// Nothing went wrong on either computer, so it reads as no error, and it
+/// names who said no.
+#[test]
+fn a_run_that_was_denied_says_by_whom_and_is_no_error() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired(dh.path(), ds.path());
+    let p = project(&pair.host, dh.path(), "garden");
+    let id = gated(&pair, p);
+    let host = pair.sandbox.state().peers[0].peer.name.clone();
+    pair.run(p, id, &[]);
+    let ask = pending(&pair, None);
+    pair.host.act(Action::AnswerRun(ask, false));
+    let denied = format!("Someone on {host} denied the request.");
+    let status = RunStatus::Failed(denied.clone());
+    assert_eq!(pair.finished(id).status, status);
+    let said = format!("`Build` did not run. {denied}");
+    assert_eq!(last_said(&pair.sandbox), (ActivityKind::Warn, said));
+}
+
 #[test]
 fn whoever_denies_a_run_is_not_warned_of_it() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -190,8 +230,7 @@ fn whoever_denies_a_run_is_not_warned_of_it() {
     pair.run(p, id, &[]);
     let ask = pending(&pair, None);
     pair.host.act(Action::AnswerRun(ask, false));
-    let why = RunStatus::Failed("The host declined this request.".into());
-    assert_eq!(pair.finished(id).status, why);
+    pair.finished(id);
     let denied = format!("Denied {asker}'s request to run `Build`.");
     assert_eq!(last_said(&pair.host), (ActivityKind::Info, denied));
     assert!(!said(&pair.host, "Turned away"));

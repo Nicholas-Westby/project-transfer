@@ -11,6 +11,7 @@ use super::state::RunStatus;
 use crate::chain::{Args, Chain, member};
 use crate::commands;
 use crate::model::{Command, CommandId, Project};
+use crate::net::{refused, why_not};
 use crate::protocol::StepRun;
 use crate::{command_inputs, input_types, remote_commands, run_files, units};
 use anyhow::{Context, anyhow};
@@ -100,9 +101,14 @@ impl Steps<'_> {
             waited = true;
             let asking = format!("Waiting for approval to run {} {label}", turn.number);
             self.now(asking).await;
-            tokio::select! {
+            let choice = tokio::select! {
                 () = self.stop.cancelled() => return Err(Halt::Stopped),
-                choice = self.core.approve(request.into()) => choice.map_err(|r| anyhow!(r.theirs))?,
+                choice = self.core.approve(request.into()) => choice,
+            };
+            if let Err(refusal) = choice {
+                // Whoever asked reads it in what the chain printed.
+                let me = self.core.shared.settings.read().await.name.clone();
+                return Err(anyhow!(why_not(&refused(refusal.theirs), &me)).into());
             }
         }
         let Some(starting) = self.turn(c, &mut waited).await? else {

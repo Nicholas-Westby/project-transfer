@@ -1,5 +1,6 @@
 //! Decides what a peer may ask for, before any handler runs.
 
+use super::fault::on_peer;
 use crate::model::{Peer, Permissions};
 use crate::protocol::Request;
 use std::fmt;
@@ -92,6 +93,23 @@ impl fmt::Display for NotApproved {
 }
 
 impl std::error::Error for NotApproved {}
+
+/// `reason`, why the other computer refused a request, as an error there.
+/// That its user didn't approve it is one of its own kind.
+pub fn refused(reason: String) -> anyhow::Error {
+    match NotApproved::read(&reason) {
+        Some(not) => not.into(),
+        None => on_peer(reason),
+    }
+}
+
+/// Why `peer` didn't do what was asked of it, for whoever asked.
+pub fn why_not(e: &anyhow::Error, peer: &str) -> String {
+    match e.downcast_ref::<NotApproved>() {
+        Some(not) => not.said(peer),
+        None => format!("{e:#}"),
+    }
+}
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Need {
