@@ -2062,6 +2062,7 @@ condition
 conditional
 conditions
 condor
+condvar
 confidential
 config
 configs
@@ -3146,6 +3147,7 @@ finish
 finished
 finishes
 finite
+fionread
 first
 first's
 first-tag
@@ -4890,6 +4892,7 @@ outlive
 outlived
 outlives
 output
+output's
 outputs
 outright
 outrun
@@ -5117,7 +5120,6 @@ pidpathinfo
 piece
 pieces
 piled
-piles
 pill
 pill's
 pin
@@ -5206,6 +5208,8 @@ pole
 policy
 polite
 poll
+pollfd
+pollin
 polls
 polygon
 polyline
@@ -5816,6 +5820,7 @@ reveal
 revealed
 revealing
 reveals
+revents
 reverse
 revert
 review

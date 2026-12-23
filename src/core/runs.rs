@@ -8,7 +8,6 @@ use crate::commands::{CommandOutput, Running};
 use crate::model::{CommandId, InstanceId};
 use crate::run_files::RunFolder;
 use std::collections::HashMap;
-use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
@@ -208,7 +207,7 @@ impl Core {
     pub(super) fn follow(
         &self,
         shown: Shown,
-        rx: Receiver<CommandOutput>,
+        rx: impl IntoIterator<Item = CommandOutput> + Send + 'static,
         mut each: impl FnMut(&CommandOutput) + Send + 'static,
         ended: impl FnOnce(&StateHandle, &RunStatus) + Send + 'static,
     ) {

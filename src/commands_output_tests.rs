@@ -2,6 +2,7 @@
 //! no faster than it is read.
 #![cfg(unix)]
 
+use super::ahead::Waiting;
 use super::tests::{HANGS, code, collect};
 use super::*;
 use std::sync::mpsc;
@@ -75,19 +76,26 @@ fn a_line_as_long_as_a_piece_leaves_no_empty_line_behind() {
     );
 }
 
-/// What a remote run rests on: output nobody reads yet stays in the
-/// command, not in this app's memory.
+/// Reads the rest of what a command printed, from now on.
+fn read(rx: Waiting) -> Vec<CommandOutput> {
+    let (tx, all) = mpsc::channel();
+    std::thread::spawn(move || rx.into_iter().all(|out| tx.send(out).is_ok()));
+    collect(&all, HANGS)
+}
+
+/// What a remote run rests on: past some, output nobody reads yet stays in
+/// the command, not in this app's memory.
 #[test]
 fn a_command_waits_for_a_reader_that_falls_behind() {
     let dir = tempfile::tempdir().unwrap();
-    let (tx, rx) = mpsc::sync_channel(4);
+    let (tx, rx) = ahead();
     run("seq 1 200000; touch printed", dir.path(), &[], tx).unwrap();
     std::thread::sleep(Duration::from_millis(700));
     assert!(
         !dir.path().join("printed").exists(),
         "it printed over a megabyte with nobody reading"
     );
-    let got = collect(&rx, HANGS);
+    let got = read(rx);
     assert_eq!(code(&got), Some(0));
     let printed = texts(&got);
     // Every line and in order, so that one lost, doubled or cut says where.

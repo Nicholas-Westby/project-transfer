@@ -1,7 +1,7 @@
 //! What a command says while it runs, and who hears it.
 
 use crate::protocol::StepRun;
-use std::sync::mpsc::{Sender, SyncSender};
+use std::sync::mpsc::Sender;
 use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -44,14 +44,6 @@ pub trait Sink: Clone + Send + 'static {
 }
 
 impl Sink for Sender<CommandOutput> {
-    fn put(&self, out: CommandOutput) -> bool {
-        self.send(out).is_ok()
-    }
-}
-
-/// Holds the command back while its reader falls behind: it waits to
-/// print, as it would at a full pipe, and nothing piles up here.
-impl Sink for SyncSender<CommandOutput> {
     fn put(&self, out: CommandOutput) -> bool {
         self.send(out).is_ok()
     }

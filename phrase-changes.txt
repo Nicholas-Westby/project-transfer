@@ -1,1 +1,7 @@
-+RunOutput
++AsFd
++AsHandle
++AsRawFd
++ChildStderr
++ChildStdout
++OwnedFd
++PeekNamedPipe

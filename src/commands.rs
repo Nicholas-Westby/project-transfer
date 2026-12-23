@@ -13,11 +13,15 @@ use std::time::Instant;
 /// ends would otherwise be held whole, however much the command prints.
 pub const MAX_LINE: usize = 64 * 1024;
 
+#[path = "commands_ahead.rs"]
+mod ahead;
 #[path = "commands_interactive.rs"]
 mod interactive;
 #[cfg(windows)]
 #[path = "commands_job.rs"]
 mod job;
+#[path = "commands_order.rs"]
+mod order;
 #[path = "commands_output.rs"]
 mod output;
 #[path = "commands_pieces.rs"]
@@ -25,6 +29,7 @@ mod pieces;
 #[cfg(any(windows, test))]
 #[path = "commands_powershell.rs"]
 mod powershell;
+pub use ahead::ahead;
 pub use interactive::Replies;
 pub use output::{CommandOutput, Sink};
 
@@ -213,18 +218,14 @@ pub(crate) fn run_with_input(
     }
     #[cfg(unix)]
     let pid = child.id();
-    let readers = [
-        #[cfg(unix)]
-        terminal.map(|s| interactive::pump(s, false, out.clone())),
-        child
-            .stdout
-            .take()
-            .map(|s| pump(s, false, out.clone(), local)),
-        child
-            .stderr
-            .take()
-            .map(|s| pump(s, true, out.clone(), local)),
-    ];
+    let mut readers = vec![];
+    #[cfg(unix)]
+    readers.extend(terminal.map(|s| interactive::pump(s, false, out.clone())));
+    if let Some((output, errors)) = child.stdout.take().zip(child.stderr.take()) {
+        let (output, errors) = order::in_order(output, errors);
+        readers.push(pump(output, false, out.clone(), local));
+        readers.push(pump(errors, true, out.clone(), local));
+    }
     let done = Arc::new(AtomicBool::new(false));
     let d = done.clone();
     std::thread::spawn(move || {
@@ -232,7 +233,7 @@ pub(crate) fn run_with_input(
         // Drain output first so the exit code is always the last event. Group
         // members (`sleep 30 &`) can hold the pipes after the shell exits, and
         // Stop must keep working until they are gone.
-        for r in readers.into_iter().flatten() {
+        for r in readers {
             let _ = r.join();
         }
         d.store(true, Ordering::SeqCst);

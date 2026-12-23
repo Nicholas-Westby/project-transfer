@@ -17,8 +17,8 @@ use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 use tracing::info;
 
-/// How many lines a command may be ahead of the computer reading them.
-/// Past that it waits to print, so a slow reader costs no memory here.
+/// How many lines may be on their way to the computer that asked for them.
+/// What a command prints beyond that waits in `commands::ahead`.
 pub(super) const LINES_AHEAD: usize = 64;
 
 impl Core {
@@ -136,7 +136,7 @@ impl Core {
             files.as_ref(),
         );
         let (cmd, label, project) = (command.id, command.label.clone(), project.name);
-        let (tx, rx) = std::sync::mpsc::sync_channel(LINES_AHEAD);
+        let (tx, rx) = commands::ahead();
         let running = commands::run(&command.line, &cwd, &command.environment(env.clone()), tx)
             .map_err(|e| Refusal {
                 theirs: format!("`{label}` could not start on {me}: {e:#}"),

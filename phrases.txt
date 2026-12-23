@@ -101,6 +101,9 @@ ArrowDown
 ArrowLeft
 ArrowRight
 ArrowUp
+AsFd
+AsHandle
+AsRawFd
 AsRawHandle
 AsRef
 AsSecureString
@@ -168,6 +171,8 @@ CheckBox
 CheckChanges
 CheckFailed
 CheckForUpdate
+ChildStderr
+ChildStdout
 CipherSuite
 ClassBuilder
 ClassType
@@ -586,6 +591,7 @@ OutgoingPairView
 OutputCommand
 OutputEncoding
 OutputLine
+OwnedFd
 OwnedHandle
 OwnedReadHalf
 OwnedWriteHalf
@@ -622,6 +628,7 @@ PathShape
 PaWrite
 paypaI
 PCs
+PeekNamedPipe
 PeerFolder
 PeerFolderDraft
 PeerIncompatible

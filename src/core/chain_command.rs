@@ -5,7 +5,6 @@ use super::RunClock;
 use super::chain_pieces::Pieces;
 use super::chain_run::{Asking, ChainRun};
 use super::chain_steps::{Halt, Steps, Turn, Went};
-use super::remote_host::LINES_AHEAD;
 use super::run_files_here::with_files;
 use super::runs::Shown;
 use super::state::RunStatus;
@@ -139,7 +138,7 @@ impl Steps<'_> {
         if self.stop.is_cancelled() {
             return Err(Halt::Stopped);
         }
-        let (tx, rx) = std::sync::mpsc::sync_channel(LINES_AHEAD);
+        let (tx, rx) = commands::ahead();
         let record = super::PastRun::here(
             self.run.project.id,
             c.id,
