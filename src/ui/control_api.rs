@@ -109,16 +109,17 @@ pub(super) fn settings(
     if reveal {
         title.scroll_to_me(Some(egui::Align::Min));
     }
-    let r = tick_mark::checkbox(ui, on, SETTING);
+    let r = tick_mark::explained(
+        ui,
+        on,
+        SETTING,
+        "Scripts and AI assistants on this computer can then run the commands paired \
+         computers keep for it, read and edit scratchpad notes, propose commands and send \
+         notifications. Help has instructions to give them.",
+    );
     if reveal {
         r.request_focus();
     }
-    widgets::small_muted(
-        ui,
-        "Scripts and AI assistants on this computer can then run the commands paired \
-         computers keep for it, read and edit scratchpad notes, propose commands and send notifications. Help has instructions to \
-         give them.",
-    );
     match &s.control {
         ControlState::On { url, file } => {
             let where_ = format!(
@@ -126,17 +127,19 @@ pub(super) fn settings(
                  is a new one each time Project Transfer starts.",
                 display_path(file)
             );
-            ui.add(Label::new(small_ticks(&where_, pal.muted())).wrap());
+            let where_ = Label::new(small_ticks(&where_, pal.muted())).wrap();
+            tick_mark::under(ui, |ui| ui.add(where_));
         }
         ControlState::Failed(why) => {
-            widgets::error_text(ui, why);
+            tick_mark::under(ui, |ui| widgets::error_text(ui, why));
         }
         ControlState::Off => {}
     }
     ui.add_space(8.0);
-    tick_mark::checkbox(ui, transfers, TRANSFERS);
-    widgets::small_muted(
+    tick_mark::explained(
         ui,
+        transfers,
+        TRANSFERS,
         "A program can then push a project to a paired computer, pull one from it or compare \
          the two copies, wherever that computer lets this one, and run Pull files. Nobody \
          looks such a transfer over first: the folders on the computer it goes to end up like \

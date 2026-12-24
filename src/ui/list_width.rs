@@ -19,8 +19,9 @@ const PROJECT_ROOM: f32 = 600.0;
 pub const MARGIN: i8 = 12;
 /// The box before a name while several projects are ticked.
 pub const TICK: f32 = 14.0;
-/// The room before the name of a project only on the other computer.
-pub const REMOTE_INDENT: f32 = 8.0;
+/// The room before the headings and before the name of a project only on
+/// the other computer: they start where the name in a row's button does.
+pub const INDENT: f32 = 12.0;
 
 /// A width just asked for, which the list shows until the settings have
 /// it, so it doesn't jump back while it is saved.
@@ -135,7 +136,7 @@ pub fn fit(ui: &Ui, s: &UiState) -> f32 {
     let pull = padding + wide("Pull".into(), TextStyle::Button);
     for (_, name) in remote_projects::showing(s) {
         let named = wide(name.as_str().into(), TextStyle::Body);
-        let beside_pull = REMOTE_INDENT + named + spacing.item_spacing.x + pull;
+        let beside_pull = INDENT + named + spacing.item_spacing.x + pull;
         need = need.max(beside_pull).max(ticked(&name));
     }
     let margins = 2.0 * f32::from(MARGIN);

@@ -34,39 +34,36 @@ impl Choices {
 }
 
 pub(in crate::ui) fn section(ui: &mut Ui, c: &mut Choices) {
-    ui.add_space(16.0);
-    widgets::section(ui, "Proposed commands");
-    tick_mark::checkbox(ui, &mut c.take, "Let paired computers propose commands");
-    widgets::small_muted(
-        ui,
-        match c.take {
-            true => {
-                "A program on a paired computer can propose new commands, changes to command \
-                 groups, or edits and deletions of commands you offer it. Nothing changes until \
-                 you accept. To arrange groups, it can list the names and groups of all commands \
-                 in projects that both computers have or that it may push or pull, including \
-                 commands it can't run. It doesn't see their scripts, descriptions or who may run \
-                 them."
-            }
-            false => {
-                "Proposals are turned away, those waiting too, and the program that sends one \
-                 is told that this is off. Paired computers can't list your command groups \
-                 either."
-            }
-        },
-    );
-    ui.add_space(16.0);
-    widgets::section(ui, "Sounds");
-    tick_mark::checkbox(ui, &mut c.muted, "Mute all sounds");
+    widgets::next_section(ui, "Proposed commands");
+    let means = match c.take {
+        true => {
+            "A program on a paired computer can propose new commands, changes to command groups, \
+             or edits and deletions of commands you offer it. Nothing changes until you accept. \
+             To arrange groups, it can list the names and groups of all commands in projects \
+             that both computers have or that it may push or pull, including commands it can't \
+             run. It doesn't see their scripts, descriptions or who may run them."
+        }
+        false => {
+            "Proposals are turned away, those waiting too, and the program that sends one is \
+             told that this is off. Paired computers can't list your command groups either."
+        }
+    };
+    let propose = "Let paired computers propose commands";
+    tick_mark::explained(ui, &mut c.take, propose, means);
+    widgets::next_section(ui, "Sounds");
+    tick_mark::grouped(ui, |ui| {
+        tick_mark::checkbox(ui, &mut c.muted, "Mute all sounds");
+        if !c.muted {
+            tick_mark::choice_note(
+                ui,
+                "Notifications, proposed commands, runs to approve and computers that ask to \
+                 pair make a sound.",
+            );
+        }
+    });
     if c.muted {
-        widgets::small_muted(ui, "The app makes no sound at all.");
         return;
     }
-    widgets::small_muted(
-        ui,
-        "Notifications, proposed commands, runs that need your approval and computers that ask \
-         to pair make a sound.",
-    );
     ui.add_space(6.0);
     arrows::group(ui, |ui| {
         ui.horizontal_wrapped(|ui| {

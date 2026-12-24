@@ -4,7 +4,7 @@
 
 use super::changes_words::{self, Mark};
 use super::links;
-use super::list_width::MARGIN;
+use super::list_width::{INDENT, MARGIN};
 use super::project_rows::{project_row, tick_button};
 use super::selection::{self, Selection};
 use super::theme::decor::{self, Part};
@@ -95,7 +95,6 @@ impl App {
                     );
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
-                        ui.add_space(4.0);
                         let add = ui.button("New project");
                         super::tour::mark(ui, super::tour::Target::New, &add);
                         if add.clicked() {
@@ -115,14 +114,14 @@ impl App {
     fn list_header(&mut self, ui: &mut Ui, s: &UiState, listed: usize) {
         let pal = Palette::of(ui.ctx());
         ui.horizontal(|ui| {
-            ui.add_space(8.0);
+            ui.add_space(INDENT);
             ui.label(
                 RichText::new("Projects")
                     .font(FontId::new(15.0, semibold()))
                     .color(pal.ink),
             );
             self.check_all_button(ui, s);
-            rows::at_end(ui, "list header", 4.0, |ui| {
+            rows::at_end(ui, "list header", links::REACH, |ui| {
                 ui.spacing_mut().item_spacing.x = links::gap(ui);
                 if self.view.selection.is_some() {
                     let stop = widgets::quiet(ui, "Stop selecting", Some(pal.route))

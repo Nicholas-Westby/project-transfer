@@ -1,10 +1,11 @@
 //! Projects the selected computer has and this one doesn't, under the local
 //! ones in the project list, each pullable into a new local project.
 
+use super::list_width::INDENT;
 use super::said;
 use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
-use super::{App, focus, list_width, rows};
+use super::{App, focus, rows};
 use crate::core::{Action, TransferState, UiState};
 use crate::model::{Direction, ProjectId};
 use crate::transfer::TransferRequest;
@@ -70,20 +71,20 @@ impl App {
         let blocked = reasons[0].clone().filter(|_| all);
         ui.add_space(14.0);
         ui.horizontal(|ui| {
-            ui.add_space(8.0);
+            ui.add_space(INDENT);
             ui.add(
                 egui::Label::new(
                     RichText::new(format!("Only on {}", peer.peer.name))
                         .font(FontId::new(15.0, semibold()))
                         .color(pal.muted()),
                 )
-                .truncate(),
+                .wrap(),
             );
         });
         let selecting = self.view.selection.is_some();
         if let Some(why) = blocked.as_ref().filter(|_| !selecting) {
             ui.horizontal(|ui| {
-                ui.add_space(8.0);
+                ui.add_space(INDENT);
                 ui.add(egui::Label::new(RichText::new(why).small().color(pal.muted())).wrap());
             });
         }
@@ -97,7 +98,7 @@ impl App {
             // Known by its project, not by how many rows are over it.
             focus::keep(ui, ("only there", *id), |ui| {
                 ui.horizontal(|ui| {
-                    ui.add_space(list_width::REMOTE_INDENT);
+                    ui.add_space(INDENT);
                     let name_first = |ui: &mut Ui| {
                         let text = RichText::new(name).color(pal.muted());
                         // Not a stop for the keyboard: only a modified click
@@ -130,7 +131,7 @@ impl App {
                 // is cancelled. Keep those rules reachable before adoption.
                 if s.me.project_ignores.contains_key(id) {
                     ui.horizontal(|ui| {
-                        ui.add_space(list_width::REMOTE_INDENT);
+                        ui.add_space(INDENT);
                         self.project_ignores_button(ui, s, *id);
                     });
                 }

@@ -7,7 +7,7 @@ use super::chain_remote::edit_reaches;
 pub(super) use super::command_fields::{DESCRIPTION_HEIGHT, SCRIPT_HEIGHT, command_fields, named};
 use super::remote_box::{remote_box, same};
 use super::theme::Palette;
-use super::tick_mark;
+use super::tick_mark::{self, choice_note, grouped};
 use super::widgets;
 use super::{App, Sheet, dialogs};
 use crate::command_text::CommandText;
@@ -149,26 +149,6 @@ pub(super) fn share_box(ui: &mut Ui, share: &mut bool) {
             "Other projects can add it linked or as a separate copy. Unless hidden, transfers send the shared script to paired computers. Each project keeps its own remote permissions.",
         );
     });
-}
-
-/// Draws `add` with hardly a gap between its lines, so they read as one item.
-pub(super) fn grouped<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    ui.scope(|ui| {
-        ui.spacing_mut().item_spacing.y = 2.0;
-        add(ui)
-    })
-    .inner
-}
-
-/// Small print under a checkbox or radio button, lined up with its text.
-pub(super) fn choice_note(ui: &mut Ui, text: impl Into<String>) {
-    let left = ui.spacing().icon_width + ui.spacing().icon_spacing;
-    egui::Frame::new()
-        .inner_margin(egui::Margin {
-            left: left as i8,
-            ..Default::default()
-        })
-        .show(ui, |ui| widgets::small_muted(ui, text));
 }
 
 /// What an edit of shared command `id` reaches: the projects linked to it

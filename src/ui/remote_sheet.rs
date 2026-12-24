@@ -101,19 +101,15 @@ impl App {
             dialogs::sheet_title(ui, &format!("Commands on {name}"));
             dialogs::sheet_body(ui, |ui| {
                 let has = |kind: &str| list.iter().any(|c| c.builtin.as_deref() == Some(kind));
-                let mut built_in = String::new();
-                if has(PULL_FILES) {
-                    built_in = format!(
-                        " Pull files copies a project's files from {name} to this computer and \
-                         runs nothing there."
-                    );
-                }
-                if has(PUSH_FILES) {
-                    built_in += &format!(
-                        " Push files copies a project's files from this computer to {name} and \
-                         runs nothing there."
-                    );
-                }
+                // Which way they go is under each one's row.
+                let built_in = match (has(PULL_FILES), has(PUSH_FILES)) {
+                    (false, false) => "",
+                    (true, false) => " Pull files copies a project's files and runs nothing there.",
+                    (false, true) => " Push files copies a project's files and runs nothing there.",
+                    (true, true) => {
+                        " Pull files and Push files copy a project's files and run nothing there."
+                    }
+                };
                 widgets::small_muted(
                     ui,
                     format!(

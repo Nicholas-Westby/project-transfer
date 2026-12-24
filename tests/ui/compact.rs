@@ -6,10 +6,11 @@
 use super::chains::{click, enter};
 use crate::ui_support::a11y::{name, nodes};
 use crate::ui_support::compact::{LISTED, PULL, compact, every_kind};
+use crate::ui_support::parts::grab_near;
 use crate::ui_support::remote::{self, DESKTOP, TOKEN};
-use crate::ui_support::{FakeBackend, ui_harness};
-use egui::Rect;
+use crate::ui_support::{FakeBackend, NoPicker, build, ui_harness};
 use egui::accesskit::Role;
+use egui::{Rect, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::{Action, RunStatus, UiState};
@@ -235,6 +236,34 @@ fn a_computers_list_of_commands_has_the_same_box_and_view() {
             .is_none()
     );
     assert_eq!(fake.actions().len(), 1);
+}
+
+/// Halfway down it would stand beside a line in the middle of the name.
+#[test]
+fn the_mark_of_a_name_on_several_lines_stands_beside_the_first() {
+    let long = "Install the git hooks and check that each of them runs on this computer";
+    let fake = FakeBackend::seeded();
+    fake.update(|s| {
+        compact(s);
+        s.projects[0].commands[0].label = long.into();
+    });
+    let mut h = build(fake, Box::new(NoPicker), [560.0, 1040.0], 1.0, true);
+    h.run_ok();
+    h.get_by_label(long).scroll_to_me();
+    h.run_ok();
+    let name = at(&h, long);
+    let third = vec2(9.0, name.height() / 3.0);
+    let marks = (0..3).map(|n| {
+        let from = name.min + vec2(8.0, n as f32 * third.y);
+        let beside = Rect::from_min_size(from, third);
+        let drawn = grab_near(&mut h, beside);
+        drawn.standing_out(beside, 1.0, drawn.commonest(beside, 1.0))
+    });
+    let marks: Vec<_> = marks.collect();
+    assert!(
+        name.height() > 50.0 && marks[0] > 0 && marks[1..] == [0, 0],
+        "{marks:?} beside the thirds of {name:?}"
+    );
 }
 
 /// With nothing to show compactly there is no box.

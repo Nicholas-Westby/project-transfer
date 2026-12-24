@@ -182,8 +182,7 @@ fn files_of_a_project_that_is_not_here_yet_are_pulled_from_the_list() {
     // The list says of its other commands that they run there.
     assert!(says(
         &h,
-        "Pull files copies a project's files from Desktop Swift Heron to this computer and runs \
-         nothing there"
+        "Pull files copies a project's files and runs nothing there"
     ));
     // In the list, a row's name says its project.
     h.get_by_role_and_label(Role::Button, "Run Pull files in ops")

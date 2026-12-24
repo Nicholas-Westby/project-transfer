@@ -69,14 +69,14 @@ impl App {
                     .expires
                     .saturating_duration_since(std::time::Instant::now())
                     .as_secs();
-                let scope = if ask.chain.is_some() {
-                    "Approval covers every step and retry in this run."
-                } else {
-                    "Approval covers this request only."
+                // Of a request that is no chain, "Approve once" says it all.
+                let scope = match ask.chain {
+                    Some(_) => "Approval covers every step and retry in this run. ",
+                    None => "",
                 };
                 widgets::small_muted(
                     ui,
-                    format!("{scope} Expires in {}:{:02}.", left / 60, left % 60),
+                    format!("{scope}Expires in {}:{:02}.", left / 60, left % 60),
                 );
                 ui.ctx().request_repaint_after(Duration::from_secs(1));
             });

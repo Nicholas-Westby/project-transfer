@@ -190,7 +190,11 @@ impl App {
         let open = said::expansion(ui.ctx(), r.id).unwrap_or(was != r.clicked());
         said::expanded(&r, open);
         if let Some(at) = at {
-            widgets::chevron(ui, at.center(), open, pal.muted());
+            // Beside the first line of a name that goes on under itself.
+            let line = ui.text_style_height(&TextStyle::Button);
+            let more = ((r.rect.height() - 2.0 * PAD.y) / line).floor() - 1.0;
+            let up = vec2(0.0, more.max(0.0) * line / 2.0);
+            widgets::chevron(ui, at.center() - up, open, pal.muted());
         }
         if !open {
             self.view.opened.remove(&panel);

@@ -13,8 +13,12 @@ use std::fmt::Debug;
 use std::hash::Hash;
 use std::sync::Arc;
 
-/// Room left of each output line for the mark of error output.
-const GUTTER: i8 = 10;
+/// Room left of each output line for the mark of error output, and of what
+/// is under the output, which lines up with it.
+const GUTTER: Margin = Margin {
+    left: 10,
+    ..Margin::ZERO
+};
 /// The most of the window's height that an output takes under its row.
 const SHARE: f32 = 1.0 / 3.0;
 /// The most room the words on a run need beside the buttons: that of
@@ -57,13 +61,14 @@ pub(super) fn output_panel(
             let tall = (ui.ctx().content_rect().height() * SHARE).round();
             lines(ui, ("output", panel), &name, tall, printed);
             ui.add_space(4.0);
-            if let Some(input) = &run.input {
-                view.replies
-                    .entry(input.id)
-                    .or_default()
-                    .field(ui, input, label);
-            }
-            foot(ui, &mut view.copied_output, panel, label, run, on)
+            let under = |ui: &mut Ui| {
+                if let Some(input) = &run.input {
+                    let reply = view.replies.entry(input.id).or_default();
+                    reply.field(ui, input, label);
+                }
+                foot(ui, &mut view.copied_output, panel, label, run, on)
+            };
+            Frame::new().inner_margin(GUTTER).show(ui, under).inner
         });
     view.reveal_panel(ui, panel, run, output.response.rect);
     if output.inner {
@@ -164,11 +169,7 @@ pub(super) fn lines<'a>(
             let color = if line.stderr { pal.changed } else { pal.ink };
             // A gutter on every line, where a bar marks what the command
             // wrote as an error: its colour alone was all that told it.
-            let gutter = Margin {
-                left: GUTTER,
-                ..Margin::ZERO
-            };
-            Frame::new().inner_margin(gutter).show(ui, |ui| {
+            Frame::new().inner_margin(GUTTER).show(ui, |ui| {
                 let r = ui.label(mono(&line.text).color(color));
                 if line.stderr {
                     super::marks::error_line(ui, r.rect);

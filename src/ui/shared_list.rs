@@ -2,10 +2,11 @@
 //! linked or as a separate copy, and each can be edited or deleted there.
 
 use super::add_command::{Asked, Draft, added};
-use super::command_editor::{and_list, choice_note, grouped, projects_using};
+use super::command_editor::{and_list, projects_using};
 use super::commands_view::os_name;
 use super::said;
 use super::theme::Palette;
+use super::tick_mark::{choice_note, grouped};
 use super::widgets::{self, mono};
 use super::{dialogs, links, rows, tick_mark};
 use crate::core::UiState;

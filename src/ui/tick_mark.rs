@@ -3,9 +3,10 @@
 //! which a look that fills a ticked box fills the same way.
 
 use super::theme::{self, Palette, decor, states};
-use super::{focus, links};
+use super::{focus, links, widgets};
 use egui::{
-    Color32, CornerRadius, Rect, Response, Shape, Stroke, StrokeKind, Ui, Vec2, WidgetText,
+    Color32, CornerRadius, Frame, Margin, Rect, Response, Shape, Stroke, StrokeKind, Ui, Vec2,
+    WidgetText,
 };
 
 /// A checkbox named `text`. A look with heavy outlines fills the box while
@@ -25,6 +26,44 @@ pub fn radio(ui: &mut Ui, on: bool, text: impl Into<WidgetText>) -> Response {
     let r = ui.radio(on, text.into());
     note(ui, &r);
     r
+}
+
+/// A checkbox named `text` with what it means under it, as one item.
+pub fn explained(
+    ui: &mut Ui,
+    checked: &mut bool,
+    text: impl Into<WidgetText>,
+    note: impl Into<String>,
+) -> Response {
+    grouped(ui, |ui| {
+        let r = checkbox(ui, checked, text);
+        choice_note(ui, note);
+        r
+    })
+}
+
+/// Draws `add` with hardly a gap between its lines, so they read as one item.
+pub fn grouped<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        add(ui)
+    })
+    .inner
+}
+
+/// Small print under a checkbox or radio button, lined up with its text.
+pub fn choice_note(ui: &mut Ui, text: impl Into<String>) {
+    under(ui, |ui| widgets::small_muted(ui, text));
+}
+
+/// Draws `add` under a checkbox or radio button, lined up with its text.
+pub fn under<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let left = ui.spacing().icon_width + ui.spacing().icon_spacing;
+    let margin = Margin {
+        left: left as i8,
+        ..Margin::ZERO
+    };
+    Frame::new().inner_margin(margin).show(ui, add).inner
 }
 
 /// Notes the box round the checkbox or radio button `r` and its words, where

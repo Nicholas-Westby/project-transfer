@@ -113,18 +113,21 @@ pub(super) fn push_cautions(
 /// is asked for by name, never done for unticking or unpairing a computer.
 fn keep_box(ui: &mut Ui, keep: &mut bool) {
     ui.add_space(6.0);
-    tick_mark::checkbox(ui, keep, "Keep it on this computer");
-    match *keep {
-        true => widgets::small_muted(
-            ui,
-            "No computer runs it now. It still stays on this computer: transfers don't send it.",
-        ),
-        false => widgets::caution(
-            ui,
-            "Saved like this, it travels with its project again: the next transfer sends it to \
-             the other computers.",
-        ),
-    };
+    tick_mark::grouped(ui, |ui| {
+        tick_mark::checkbox(ui, keep, "Keep it on this computer");
+        tick_mark::under(ui, |ui| match *keep {
+            true => widgets::small_muted(
+                ui,
+                "No computer runs it now. It still stays on this computer: transfers don't send \
+                 it.",
+            ),
+            false => widgets::caution(
+                ui,
+                "Saved like this, it travels with its project again: the next transfer sends it \
+                 to the other computers.",
+            ),
+        });
+    });
 }
 
 /// What the ticked computers that may push can do besides run the

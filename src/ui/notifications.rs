@@ -95,24 +95,18 @@ impl App {
         muted: bool,
         saved: Sounds,
     ) {
-        ui.add_space(16.);
-        widgets::section(ui, "Notifications");
-        tick_mark::checkbox(
-            ui,
-            &mut prefs.enabled,
-            "Let paired computers send notifications",
-        );
+        widgets::next_section(ui, "Notifications");
+        let means = match prefs.enabled {
+            true => {
+                "Programs on paired computers can send messages here through the Control API. Open them beside Activity."
+            }
+            false => "New messages are turned away. Earlier messages stay in Notifications.",
+        };
+        let send = "Let paired computers send notifications";
+        tick_mark::explained(ui, &mut prefs.enabled, send, means);
         if !prefs.enabled {
-            widgets::small_muted(
-                ui,
-                "New messages are turned away. Earlier messages stay in Notifications.",
-            );
             return;
         }
-        widgets::small_muted(
-            ui,
-            "Programs on paired computers can send messages here through the Control API. Open them beside Activity.",
-        );
         ui.add_space(6.);
         arrows::group(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
@@ -129,7 +123,6 @@ impl App {
             })
         });
         if prefs.sound == Sound::Silent {
-            widgets::small_muted(ui, "Messages appear without a sound.");
             return;
         }
         if prefs.sound == Sound::Spoken {

@@ -5,9 +5,11 @@
 
 use super::chain_outline::outline;
 use super::chain_remote::{chain_box, newly_run, paused_note};
+use super::command_editor::linked_note;
 use super::command_fields::{description_box, name_box};
 use super::remote_box::same;
 use super::theme::Palette;
+use super::tick_mark::{self, choice_note, grouped};
 use super::tips::Tips as _;
 use super::{App, Sheet, dialogs, widgets};
 use crate::chain::{AllowedText, Chain, eligible};
@@ -198,16 +200,20 @@ pub(super) fn body(
         });
         d.note_shown(p);
         if let Some(key) = saved.and_then(|(c, _)| c.linked_to) {
-            super::command_editor::linked_note(ui, s, key);
+            linked_note(ui, s, key);
         } else {
-            super::tick_mark::checkbox(ui, &mut d.share, "Share with other projects");
+            ui.add_space(8.0);
+            grouped(ui, |ui| {
+                tick_mark::checkbox(ui, &mut d.share, "Share with other projects");
+                if d.share {
+                    choice_note(
+                        ui,
+                        "Sharing links the steps in this computer's library. Other projects can add the chain and its scripts together. Newly shared steps stay here. Each project keeps its own permissions and saved values.",
+                    );
+                }
+            });
         }
-        if d.share {
-            widgets::small_muted(
-                ui,
-                "Sharing links the steps in this computer's library. Other projects can add the chain and its scripts together. Newly shared steps stay here. Each project keeps its own permissions and saved values.",
-            );
-        }
+        ui.add_space(8.0);
         super::command_fields::rate_limit(ui, &mut d.minimum_s, super::command_fields::CHAIN_RATE);
         chain_box(ui, s, p, &d.steps, &mut d.remote, &mut d.gated);
     });

@@ -40,13 +40,10 @@ impl Draft {
 impl App {
     pub(super) fn recovery_settings(&self, ui: &mut Ui, s: &UiState, d: &mut Draft) {
         widgets::section(ui, "File recovery");
-        tick_mark::checkbox(
+        tick_mark::explained(
             ui,
             &mut d.enabled,
             "Keep files that transfers replace or delete here",
-        );
-        widgets::small_muted(
-            ui,
             "Includes incoming pushes and automatic transfers. Copies stay on this computer. Turning this off keeps existing history.",
         );
         ui.add_space(6.0);

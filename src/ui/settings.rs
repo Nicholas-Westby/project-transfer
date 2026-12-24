@@ -266,15 +266,11 @@ impl App {
         self.backup_section(ui, d, d.actions(&s.me).is_empty());
         super::proposal::settings::section(ui, &mut d.proposals);
         self.notification_settings(ui, &mut d.notifications, d.proposals.muted, s.me.sounds);
-        ui.add_space(16.);
-        widgets::section(ui, "Scratchpad");
-        tick_mark::checkbox(
+        widgets::next_section(ui, "Scratchpad");
+        tick_mark::explained(
             ui,
             &mut d.receive_notes,
             "Let paired computers send scratchpad notes",
-        );
-        widgets::small_muted(
-            ui,
             "Notes stay in memory until cleared or you quit. Local programs with Control API access can read and edit them.",
         );
     }

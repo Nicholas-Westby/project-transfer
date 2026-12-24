@@ -219,9 +219,7 @@ fn accepted_text(name: &str, accepted: bool) -> String {
     if accepted {
         format!("Someone on {name} accepted. Confirm the code to finish pairing.")
     } else {
-        format!(
-            "Compare it with the code on {name}. Nothing is saved until both computers confirm."
-        )
+        "Nothing is saved until both computers confirm.".to_string()
     }
 }
 
