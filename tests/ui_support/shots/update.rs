@@ -18,6 +18,8 @@ fn with(update: UpdateState) -> Arc<FakeBackend> {
 
 fn settings(h: &mut Harness<'static, App>) {
     h.get_by_label("Settings").click_accesskit();
+    h.run_ok();
+    h.get_by_label("Updates").scroll_to_me();
 }
 
 fn ask(h: &mut Harness<'static, App>) {
