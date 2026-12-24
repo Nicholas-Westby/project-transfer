@@ -48,8 +48,8 @@ fn a_saved_value_is_said_to_keep_the_command_here() {
     assert!(said(&h));
 }
 
-/// "Set it here for this project" is about a saved value. Under the rate
-/// limit it would read as being about that.
+/// What is said of a value saved with this project is about a variable. Under
+/// the rate limit it would read as being about that.
 #[test]
 fn the_rate_limit_comes_after_all_there_is_to_say_of_variables() {
     let fake = FakeBackend::seeded();
@@ -63,7 +63,7 @@ fn the_rate_limit_comes_after_all_there_is_to_say_of_variables() {
     let limit = top("Rate limit · Off");
     for about in [
         "To ask for a value each time it runs",
-        "For a saved value use $CONFIG_NAME",
+        "For a value saved with this project",
         "CONFIG_SERVER saved value",
     ] {
         assert!(top(about) < limit, "{about} comes after the rate limit");

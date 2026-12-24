@@ -4,6 +4,7 @@
 use super::input_picker::typed_inputs;
 use super::preview_view::small_ticks;
 use super::theme::Palette;
+use super::tick_mark::{self, choice_note, grouped};
 use super::{marks, menu, said, tour, widgets};
 use crate::command_inputs::PREFIX;
 use crate::command_text::{CommandText, MAX_COMMAND_DESCRIPTION_CHARS, name_problem};
@@ -20,6 +21,14 @@ pub(super) const SCRIPT_HEIGHT: f32 = 150.0;
 pub(super) const DESCRIPTION_HEIGHT: f32 = 64.0;
 
 const DESCRIBE: &str = "Description (optional)";
+
+/// What a script calls a value saved here. PowerShell also reads it without
+/// `env:`, but only once it has a value.
+const SAVED: &str = if cfg!(windows) {
+    "$env:CONFIG_SERVER"
+} else {
+    "$CONFIG_SERVER"
+};
 
 const STAYS: &str = "A command with a saved value or a hidden script stays on this computer: \
     transfers don't send it, and they delete the copies other computers have.";
@@ -121,15 +130,21 @@ pub(super) fn command_fields(
     typed_inputs(ui, text, custom);
 }
 
+/// The values this computer keeps for the script, how often it may start and
+/// whether other computers can read it.
 pub(super) fn local_settings(ui: &mut Ui, text: &mut CommandText) {
-    widgets::small_muted(
-        ui,
-        "For a saved value use $CONFIG_NAME or $env:CONFIG_NAME. Set it here for this project.",
+    let muted = Palette::of(ui.ctx()).muted();
+    let help = format!(
+        "For a value saved with this project, use a variable that starts with `CONFIG_`, such \
+         as `\"{SAVED}\"`."
     );
+    ui.add(Label::new(small_ticks(&help, muted)).wrap());
+    let mut saves = false;
     for input in crate::command_inputs::configuration(&text.line) {
+        saves = true;
         let name = &input.var;
         let value = text.local.values.entry(name.clone()).or_default();
-        widgets::muted(ui, name);
+        widgets::next_label(ui, name);
         let r = widgets::field(
             ui,
             TextEdit::singleline(value)
@@ -143,6 +158,13 @@ pub(super) fn local_settings(ui: &mut Ui, text: &mut CommandText) {
             TextEdit::store_state(ui.ctx(), r.id, state);
         }
     }
+    if saves {
+        widgets::small_muted(
+            ui,
+            "Saved values stay here. Settings and backups store them as plain text.",
+        );
+    }
+    ui.add_space(8.0);
     // After all that is about the script's variables: between the two
     // hints, the second would read as being about the limit.
     rate_limit(
@@ -150,17 +172,20 @@ pub(super) fn local_settings(ui: &mut Ui, text: &mut CommandText) {
         &mut text.minimum_s,
         "Applies to every start, including retries. A step that hits its limit ends the chain.",
     );
-    super::tick_mark::checkbox(
-        ui,
-        &mut text.local.hidden,
-        "Hide script from other computers",
-    );
-    if text.local.hidden || !text.local.values.is_empty() {
-        widgets::small_muted(
+    ui.add_space(8.0);
+    grouped(ui, |ui| {
+        tick_mark::checkbox(
             ui,
-            "Saved values stay here. Hiding a shared script keeps the library entry and its links here too. Earlier copies remain readable. Names, descriptions, input rules and output are still visible. Settings and backups store values as plain text.",
+            &mut text.local.hidden,
+            "Hide script from other computers",
         );
-    }
+        if text.local.hidden {
+            choice_note(
+                ui,
+                "Its name, description, inputs and output still show, and so do copies sent earlier. A shared script's library entry and links stay here too.",
+            );
+        }
+    });
     // Said as it is for a ticked computer, before the copies elsewhere go.
     // A variable the script only names has no value to keep here.
     if !text.local.for_line(&text.line).empty() {
