@@ -135,8 +135,18 @@ fn along_a_row_tab_goes_left_to_right() {
     let mut h = app_in([SIZE[0], 1400.0], |_| {});
     let stops = stops(&mut h);
     assert!(stops.len() > 30, "{}", stops.len());
+    // Once more round: the view scrolls to a stop, so where two of them are
+    // to each other shows while the second has the keyboard.
+    let place = |h: &H, label: &str| {
+        let all = nodes(h);
+        let one = all.iter().find(|n| name(n).trim() == label);
+        one.expect(label).rect()
+    };
     for pair in stops.windows(2) {
-        let [(a, at), (b, bt)] = pair else { continue };
+        let [(a, _), (b, _)] = pair else { continue };
+        press(&mut h, Key::Tab);
+        assert_eq!(focused_name(&h).trim(), b);
+        let (at, bt) = (place(&h, a), place(&h, b));
         let same_row = (at.center().y - bt.center().y).abs() <= 6.0;
         assert!(
             !same_row || at.left() < bt.left(),
