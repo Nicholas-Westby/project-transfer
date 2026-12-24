@@ -142,7 +142,7 @@ mod update;
 mod value_box;
 mod view;
 pub mod widgets;
-mod window;
+pub mod window;
 
 pub use confirmations::Confirm;
 pub use focus::{Ring, lit};

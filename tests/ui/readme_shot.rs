@@ -5,6 +5,7 @@ use crate::ui_support::seed::now_ms;
 use crate::ui_support::{FakeBackend, NoPicker, SIZE, build};
 use project_transfer::core::{Checked, OutputLine, RunStatus};
 use project_transfer::transfer::check::{Found, Newer};
+use project_transfer::ui::window::draw_buttons;
 
 #[test]
 #[ignore = "run by `cargo xtask screenshot`"]
@@ -42,6 +43,7 @@ fn readme_screenshot() {
     });
     // Leave room for the search field, history and a complete output panel.
     let mut h = build(fake, Box::new(NoPicker), [SIZE[0], 1100.], 1.0, true);
+    draw_buttons(&h.ctx);
     h.run_ok();
     let img = h.render().expect("render the window");
     img.save(&path).expect("save the png");

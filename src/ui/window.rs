@@ -12,10 +12,24 @@ use egui::{
 struct Chrome {
     bar: Option<Rect>,
     buttons: Vec<(Rect, Window)>,
+    /// `draw_buttons` was called.
+    own: bool,
 }
 
 fn chrome<R>(ctx: &Context, f: impl FnOnce(&mut Chrome) -> R) -> R {
     ctx.data_mut(|d| f(d.get_temp_mut_or_default::<Chrome>(Id::NULL)))
+}
+
+/// Has the app draw the window's buttons on macOS too, as it does on
+/// Windows and Linux: for tests, and for the README's picture, which is
+/// then the same on every computer.
+pub fn draw_buttons(ctx: &Context) {
+    chrome(ctx, |c| c.own = true);
+}
+
+/// Whether the system draws the window's buttons, at the bar's left end.
+pub(super) fn has_buttons(ctx: &Context) -> bool {
+    cfg!(target_os = "macos") && !chrome(ctx, |c| c.own)
 }
 
 fn maximized(ctx: &Context) -> bool {
@@ -23,7 +37,7 @@ fn maximized(ctx: &Context) -> bool {
 }
 
 pub(super) fn controls(ui: &mut Ui) {
-    if cfg!(target_os = "macos") {
+    if has_buttons(ui.ctx()) {
         return;
     }
     ui.add_space(6.0);

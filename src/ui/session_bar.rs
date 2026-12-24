@@ -37,7 +37,7 @@ impl App {
         let pal = Palette::of(ui.ctx());
         // The look may keep room along the bar's foot to draw in.
         let mut margin = Margin::symmetric(16, 7);
-        if cfg!(target_os = "macos") {
+        if super::window::has_buttons(ui.ctx()) {
             // The native traffic lights do not scale with the app's text.
             margin.left = (82.0 / ui.ctx().zoom_factor()).ceil().min(127.0) as i8;
         }

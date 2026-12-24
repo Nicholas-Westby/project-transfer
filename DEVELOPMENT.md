@@ -175,7 +175,8 @@ says which at the top of that log.
 `assets/images/project-transfer.webp`, from the UI tests' made-up computers
 and projects. Run it whenever the main window looks different, and commit the
 image. On macOS the session bar leaves space for the system's window
-buttons. On Linux and Windows the app draws them at the right.
+buttons. On Linux and Windows the app draws them at the right, as it does in
+the screenshot wherever that is made.
 
 The tours in `src/ui/tour` take positions from the window. `tour::mark`,
 where a control is made, says that a step is about it, and a tour leaves out

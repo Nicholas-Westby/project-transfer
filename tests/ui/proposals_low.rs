@@ -15,6 +15,7 @@ use project_transfer::core::UiState;
 use project_transfer::proposals::State;
 use project_transfer::remote_commands;
 use project_transfer::ui::App;
+use project_transfer::ui::window::draw_buttons;
 
 type H = Harness<'static, App>;
 
@@ -178,6 +179,7 @@ fn what_says_that_a_proposal_waits_covers_nothing_of_the_sheet() {
     for size in sizes {
         let fake = FakeBackend::seeded();
         let mut h = build(fake.clone(), Box::new(NoPicker), size, 1.0, false);
+        draw_buttons(&h.ctx);
         h.get_by_label("Settings").click_accesskit();
         h.run_ok();
         fake.update(proposals::new_one);
@@ -190,11 +192,8 @@ fn what_says_that_a_proposal_waits_covers_nothing_of_the_sheet() {
         let title = h.get_by_role_and_label(Role::Heading, "Settings").rect();
         let over = notice.intersect(title).height();
         assert!(over < 5.0, "{size:?}: {title} under {notice}");
-        let mut buttons = vec!["General", "Tour · Settings", "Cancel", "Save settings"];
-        if !cfg!(target_os = "macos") {
-            buttons.push("Minimize window");
-        }
-        for name in buttons {
+        let of_sheet = ["General", "Tour · Settings", "Cancel", "Save settings"];
+        for name in [&of_sheet[..], &["Minimize window"]].concat() {
             let button = h.get_by_label(name).rect();
             assert!(
                 !notice.intersects(button),
