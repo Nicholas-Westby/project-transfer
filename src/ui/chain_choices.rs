@@ -141,7 +141,7 @@ fn number(ui: &mut Ui, n: &mut u32, most: u32, text: &mut String, name: &str) ->
     let edit = TextEdit::singleline(text)
         .id_salt(name)
         .hint_text(if most == MAX_WAIT_S { "0" } else { "" })
-        .desired_width(most.to_string().len() as f32 * 9.0);
+        .desired_width(most.to_string().len() as f32 * 9.0 + 8.0);
     let r = widgets::field(ui, edit);
     super::command_fields::named(&r, name, text);
     if r.changed() {

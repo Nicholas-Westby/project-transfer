@@ -16,7 +16,7 @@ use std::path::Path;
 mod fields;
 #[path = "fills.rs"]
 mod fills;
-pub use fields::{entered, field, hint};
+pub use fields::{entered, field, hint, in_place};
 pub use fills::{danger, filled, filled_in, glowing, primary, with_fill};
 
 /// A quiet "more" button for a row's menu, drawn as three dots.
@@ -44,6 +44,13 @@ pub fn more_button(ui: &mut Ui, label: &str) -> Response {
 pub fn muted(ui: &mut Ui, text: impl Into<String>) -> Response {
     let c = Palette::of(ui.ctx()).muted();
     ui.label(RichText::new(text.into()).color(c))
+}
+
+/// The label of a field or a choice under another one: as far from that as
+/// in every sheet, and nearer its own.
+pub fn next_label(ui: &mut Ui, text: impl Into<String>) -> Response {
+    ui.add_space(NEXT);
+    muted(ui, text)
 }
 
 pub fn small_muted(ui: &mut Ui, text: impl Into<String>) -> Response {
@@ -113,6 +120,17 @@ pub fn section(ui: &mut Ui, text: &str) -> Response {
     super::said::heading(ui, &r, text, 2);
     decor::heading(ui, under, r.rect);
     r
+}
+
+/// The room over a section that follows another, and over the next field.
+const APART: f32 = 16.0;
+const NEXT: f32 = 8.0;
+
+/// A `section` that follows another one, as far from what it ends with in
+/// every sheet.
+pub fn next_section(ui: &mut Ui, text: &str) -> Response {
+    ui.add_space(APART);
+    section(ui, text)
 }
 
 /// A sheet's or a project's title: a heading of the first level.

@@ -33,6 +33,8 @@ pub(super) fn built_in(ui: &mut Ui, s: &UiState, p: &Project, d: &mut Draft) -> 
             }
         })
     });
+    // As under the row of tabs over it.
+    ui.add_space(10.0);
     if let Some(op) = d.configuration {
         let has = p
             .commands
@@ -130,8 +132,8 @@ pub(super) fn file_box(
             "Copies this project's files to the requesting computer"
         },
     );
-    ui.add_space(10.0);
     if status || compare {
+        ui.add_space(8.0);
         super::command_fields::rate_limit(
             ui,
             &mut grant.minimum_s,
@@ -139,8 +141,7 @@ pub(super) fn file_box(
         );
     }
     covered(ui, p, kind);
-    ui.add_space(10.0);
-    widgets::muted(
+    widgets::next_label(
         ui,
         if compare {
             "May compare this project"
@@ -204,7 +205,7 @@ pub(super) fn file_box(
 /// The folders a ticked computer copies from or to, by where they are here:
 /// the names alone wouldn't show one that isn't where its user thinks it is.
 fn covered(ui: &mut Ui, p: &Project, kind: GrantKind) {
-    widgets::muted(ui, "Folders it covers");
+    widgets::next_label(ui, "Folders it covers");
     // A computer that may push can have set one up, at a place it named.
     widgets::small_muted(
         ui,

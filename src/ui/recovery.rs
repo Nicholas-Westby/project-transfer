@@ -53,7 +53,7 @@ impl App {
         let r = ui
             .horizontal_wrapped(|ui| {
                 widgets::muted(ui, "Size limit");
-                let r = widgets::field(ui, TextEdit::singleline(&mut d.limit).desired_width(82.0));
+                let r = widgets::field(ui, TextEdit::singleline(&mut d.limit).desired_width(90.0));
                 command_fields::named(&r, "Size limit in MB", &d.limit);
                 ui.label("MB");
                 if let Some(p) = d.value()

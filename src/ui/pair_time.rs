@@ -23,6 +23,7 @@ pub fn line(ui: &mut Ui, what: &str, by_ms: Option<i64>) -> Option<Action> {
     let by_ms = by_ms?;
     let left = Duration::from_millis(u64::try_from(by_ms - now_ms()).unwrap_or(0));
     let mut more = false;
+    ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
         let text = format!("{what} ends in {} unless you answer.", clock(left));
         widgets::muted(ui, text);

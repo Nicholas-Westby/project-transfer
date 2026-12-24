@@ -2,7 +2,7 @@
 //! log, the network protocol, a command's saved inputs or another step.
 use super::{links, said, tick_mark, widgets};
 use crate::commands::Replies;
-use egui::{Key, TextEdit, Ui};
+use egui::{TextEdit, Ui};
 
 #[derive(Default)]
 pub(super) struct Draft {
@@ -26,7 +26,7 @@ impl Draft {
                     .password(!self.show)
                     .hint_text("Command input")
                     .desired_width(width);
-                let field = ui.add(edit);
+                let field = widgets::field(ui, edit);
                 ui.ctx().accesskit_node_builder(field.id, |n| {
                     n.set_label(format!("Command input for {label}"))
                 });
@@ -35,7 +35,7 @@ impl Draft {
                     state.clear_undoer();
                     TextEdit::store_state(ui.ctx(), field.id, state);
                 }
-                let enter = field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+                let enter = widgets::entered(ui, &field);
                 let send =
                     said::named(ui.button("Send"), &format!("Send input to {label}")).clicked();
                 let show = tick_mark::checkbox(ui, &mut self.show, "Show input");

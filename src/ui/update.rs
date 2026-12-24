@@ -67,8 +67,7 @@ impl App {
             return;
         };
         let pal = Palette::of(ui.ctx());
-        ui.add_space(16.0);
-        widgets::section(ui, "Updates");
+        widgets::next_section(ui, "Updates");
         let color = match s.update {
             UpdateState::Failed { .. } | UpdateState::CheckFailed(_) => pal.removed,
             _ => pal.ink,

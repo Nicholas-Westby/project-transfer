@@ -102,18 +102,25 @@ impl App {
         });
         let next = next.flatten();
         let mut draw = |ui: &mut Ui, items: Vec<organize::Item<'_>>| {
+            // Room between two rows and none under the last, where a group's
+            // box has its own.
+            let mut apart = false;
             for item in items {
+                if apart {
+                    ui.add_space(6.0);
+                }
                 let row = |app: &mut App, ui: &mut Ui| match item {
                     organize::Item::Here(c) => app.command_row(ui, s, p, c),
                     organize::Item::There(peer, c) => app.remote_row(ui, s, peer, c, false),
                 };
                 let led = (next == Some(item.key())).then(|| first_result::before(ui));
-                if compact {
-                    self.compact_row(ui, s, item, false, row);
-                } else {
-                    focus::keep(ui, item.key(), |ui| row(self, ui));
-                    ui.add_space(6.0);
-                }
+                apart = match compact {
+                    true => self.compact_row(ui, s, item, false, row),
+                    false => {
+                        focus::keep(ui, item.key(), |ui| row(self, ui));
+                        true
+                    }
+                };
                 self.view.command_search.enter.lead(ui, led, !compact);
             }
         };

@@ -210,10 +210,9 @@ fn ready(ui: &mut Ui, p: &Preview, peer: &str) -> (Option<bool>, Option<Picked>)
         for w in preview::warnings(p, peer) {
             ui.label(preview_view::ticks(&w, pal.changed));
         }
-        return (
-            preview_keys::start_row(ui, &description_only, false, true),
-            preview_view::explain(ui),
-        );
+        let explain = preview_view::explain(ui);
+        let go = preview_keys::start_row(ui, &description_only, false, true);
+        return (go, explain);
     }
     // However long, the buttons stay in the window and the rest scrolls.
     let picked = dialogs::sheet_text(ui, "Preview", |ui| {

@@ -24,8 +24,7 @@ pub(super) fn chain_box(
     ticked: &mut Vec<InstanceId>,
     gated: &mut bool,
 ) {
-    ui.add_space(10.0);
-    widgets::muted(ui, "Remote runs");
+    widgets::next_label(ui, "Remote runs");
     // One unpaired while the sheet was open is no longer there to tick.
     ticked.retain(|id| s.peer(*id).is_some());
     if s.peers.is_empty() {

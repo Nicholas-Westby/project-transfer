@@ -38,8 +38,7 @@ pub(super) fn pick_shared(
         },
     );
     let here = d.picked.is_some_and(|id| linked_in(p, id));
-    ui.add_space(8.0);
-    widgets::muted(ui, "Add it as");
+    widgets::next_label(ui, "Add it as");
     super::arrows::group(ui, |ui| {
         grouped(ui, |ui| {
             ui.add_enabled_ui(!here, |ui| {

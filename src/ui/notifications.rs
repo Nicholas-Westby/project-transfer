@@ -57,9 +57,11 @@ impl App {
             dialogs::sheet_body(ui, |ui| {
                 let mut buttons = Vec::new();
                 for (index, n) in s.notifications.iter().enumerate() {
+                    if index > 0 {
+                        ui.add_space(8.);
+                    }
                     // A new message comes above the one that is being read.
                     buttons.push(focus::keep(ui, n.id, |ui| card(ui, n, index, now)));
-                    ui.add_space(7.);
                 }
                 // The next message comes under a second click, unread.
                 if let Some(at) = buttons.iter().position(pressed) {
@@ -70,7 +72,7 @@ impl App {
                     }
                 }
             });
-            ui.add_space(10.);
+            ui.add_space(12.);
             dialogs::right_row(ui, |ui| {
                 if s.notifications.len() > 1 && ui.button("Dismiss all").clicked() {
                     self.act(Action::DismissNotifications(

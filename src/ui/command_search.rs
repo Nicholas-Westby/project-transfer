@@ -35,6 +35,8 @@ impl Search {
             self.text.clear();
             ui.memory_mut(|m| m.request_focus(id));
         }
+        // As wide as what it says while it is empty, in a window with room.
+        let most = (widgets::text_width(ui, label) + 24.).max(178.);
         let r = widgets::field(
             ui,
             TextEdit::singleline(&mut self.text)
@@ -42,7 +44,7 @@ impl Search {
                 .hint_text(
                     egui::RichText::new(label).color(super::theme::Palette::of(ui.ctx()).muted()),
                 )
-                .desired_width((ui.available_width() - 10.).clamp(80., 178.)),
+                .desired_width((ui.available_width() - 10.).clamp(80., most)),
         );
         super::tour::mark(ui, super::tour::Target::Search, &r);
         named(&r, label, &self.text);

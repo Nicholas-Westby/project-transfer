@@ -72,16 +72,14 @@ impl App {
                          {name}. Nothing is saved until both of you confirm."
                     ),
                 );
-                ui.add_space(12.0);
-                widgets::section(ui, "What this computer allows");
+                widgets::next_section(ui, "What this computer allows");
                 allow_boxes(ui, &name, &mut offered);
                 if let Some(caution) =
                     again.and_then(|p| remote_box::permission_caution(s, p, offered))
                 {
                     widgets::caution(ui, &caution);
                 }
-                ui.add_space(10.0);
-                widgets::section(ui, &format!("What you ask {name} to allow"));
+                widgets::next_section(ui, &format!("What you ask {name} to allow"));
                 tick_mark::checkbox(
                     ui,
                     &mut requested.may_push_to_me,

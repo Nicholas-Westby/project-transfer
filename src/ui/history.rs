@@ -100,11 +100,13 @@ impl App {
                 );
                 ui.add_space(8.);
                 for (n, run) in all.iter().enumerate() {
+                    if n > 0 {
+                        ui.add_space(6.);
+                    }
                     // A newer run comes above the one that is being read.
                     focus::keep(ui, run.id, |ui| {
                         ui.separator();
                         entry(ui, run, all.len() - n, &mut d);
-                        ui.add_space(6.);
                     });
                 }
                 if all.is_empty() {
@@ -193,20 +195,17 @@ pub(super) fn head(ui: &mut Ui, run: &PastRun) {
     });
 }
 
+/// The least room for who asked for a run beside its links.
+const LEAST_SOURCE: f32 = 130.;
+
 fn entry(ui: &mut Ui, run: &PastRun, n: usize, d: &mut Draft) {
     head(ui, run);
     let pal = Palette::of(ui.ctx());
     let of = format!("run {n} at {}", date_time(run.at_ms));
     let mut opened = false;
-    ui.horizontal_wrapped(|ui| {
-        let gap = super::links::gap(ui);
-        ui.spacing_mut().item_spacing.x = gap;
-        widgets::muted(ui, &run.source);
-        // Both go under a long name, not one of them.
-        let wide = |label: &str| widgets::text_width(ui, label);
-        super::rows::room_for(ui, wide("Show inputs") + gap + wide("Show output"));
-        // A line is as tall as what it starts with, which may be small print.
-        ui.set_row_height(ui.spacing().interact_size.y);
+    let source = |ui: &mut Ui| _ = widgets::muted(ui, &run.source);
+    let shows = |ui: &mut Ui| {
+        ui.spacing_mut().item_spacing.x = super::links::gap(ui);
         if !run.parameters.is_empty() {
             let open = d.reveal == Some(run.id);
             let label = if open { "Hide inputs" } else { "Show inputs" };
@@ -232,7 +231,10 @@ fn entry(ui: &mut Ui, run: &PastRun, n: usize, d: &mut Draft) {
         } else if run.outcome != Outcome::Running && !run.output.cut() {
             widgets::small_muted(ui, "No output");
         }
-    });
+    };
+    // Both go under a long name, not one of them.
+    let row = super::rows::Ends::new(ui, ("run", run.id)).wrap();
+    row.least(LEAST_SOURCE).show(ui, source, shows);
     if d.reveal == Some(run.id) {
         let inputs = egui::Frame::new()
             .fill(pal.field)

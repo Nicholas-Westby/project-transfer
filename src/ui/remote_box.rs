@@ -27,8 +27,7 @@ pub(super) fn remote_box(
     keep: Option<&mut bool>,
     shared: bool,
 ) {
-    ui.add_space(10.0);
-    let heading = widgets::muted(ui, "Remote runs");
+    let heading = widgets::next_label(ui, "Remote runs");
     // One unpaired while the sheet was open is no longer there to tick.
     ticked.retain(|id| s.peer(*id).is_some());
     if s.peers.is_empty() {

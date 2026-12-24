@@ -61,7 +61,8 @@ impl App {
     }
 
     /// `item` by its name, and while that is open its row under it, which
-    /// `row` draws. `in_list` is as for `remote_row`: that list is of one
+    /// `row` draws: then it returns true, and what comes next stands apart
+    /// from it. `in_list` is as for `remote_row`: that list is of one
     /// computer's commands, by project.
     pub(super) fn compact_row(
         &mut self,
@@ -70,7 +71,7 @@ impl App {
         item: Item<'_>,
         in_list: bool,
         row: impl FnOnce(&mut App, &mut Ui),
-    ) {
+    ) -> bool {
         let panel = match item {
             Item::Here(c) => Panel::Here(c.id),
             Item::There(peer, c) => Panel::There(peer.peer.id, c.project, c.id, in_list),
@@ -79,7 +80,7 @@ impl App {
         // or the keyboard would drop off it.
         let id = ui.scope_id().with(("compact", panel));
         let Some(name) = self.command_name(ui, s, item, panel, id) else {
-            return;
+            return false;
         };
         // As far from its row as one row is from the next.
         ui.add_space(ui.spacing().item_spacing.y - GAP);
@@ -96,7 +97,7 @@ impl App {
         {
             self.view.chosen = None;
         }
-        ui.add_space(6.0);
+        true
     }
 
     /// The name, which opens and folds its command. Returns where it is

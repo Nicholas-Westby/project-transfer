@@ -2055,7 +2055,6 @@ clone's
 cloned
 clones
 close
-close-fitting
 closed
 closely
 closer

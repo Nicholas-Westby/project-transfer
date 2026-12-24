@@ -240,12 +240,10 @@ impl App {
         let pal = Palette::of(ui.ctx());
         widgets::section(ui, "This computer");
         super::settings_name::field(ui, &mut d.name);
-        ui.add_space(6.0);
-        widgets::muted(ui, "Address");
+        widgets::next_label(ui, "Address");
         let here = super::reach_text(&self.view.my_addresses, s.port, s.in_container);
         ui.label(super::preview_view::ticks(&here, pal.ink));
-        ui.add_space(10.0);
-        let title = widgets::muted(ui, "Projects folder").rect;
+        let title = widgets::next_label(ui, "Projects folder").rect;
         let row = ui.horizontal_wrapped(|ui| {
             ui.label(widgets::mono(display_path(&d.projects_folder)).color(pal.ink));
             links::room(ui);
@@ -262,9 +260,7 @@ impl App {
             "Projects that arrive from another computer go here unless you choose a folder.",
         );
 
-        ui.add_space(16.0);
         self.appearance(ui, s);
-
         self.updates_section(ui, s);
         checks_section(ui, d);
         self.backup_section(ui, d, d.actions(&s.me).is_empty());
@@ -288,8 +284,7 @@ impl App {
         control_api::remote_timeout(ui, &mut d.remote_minutes);
         types_settings::section(ui, &mut d.types, &s.me.input_types);
 
-        ui.add_space(16.0);
-        widgets::section(ui, "Logs");
+        widgets::next_section(ui, "Logs");
         ui.horizontal(|ui| {
             if ui.button("Open log folder").clicked() {
                 self.act(Action::OpenLogFolder);
@@ -312,8 +307,7 @@ const EVERY: [(u32, &str); 4] = [(5, "5 min"), (15, "15 min"), (30, "30 min"), (
 
 /// The part of Settings about checks for changes.
 fn checks_section(ui: &mut Ui, d: &mut Draft) {
-    ui.add_space(16.0);
-    widgets::section(ui, "Checks for changes");
+    widgets::next_section(ui, "Checks for changes");
     let on = tick_mark::checkbox(ui, &mut d.watch_on, "Check starred projects for changes");
     let often = ui.add_enabled_ui(d.watch_on, |ui| {
         super::arrows::row(ui, |ui| {

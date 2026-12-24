@@ -158,8 +158,7 @@ fn fields(ui: &mut Ui, d: &mut TypeDraft, others: &[CustomType]) {
     }
     say(ui, &flaws, Part::Name, d.tried);
 
-    ui.add_space(6.0);
-    widgets::muted(ui, "Pattern");
+    widgets::next_label(ui, "Pattern");
     let edit = TextEdit::singleline(&mut d.pattern).font(mono.clone());
     let r = widgets::field(ui, edit.desired_width(f32::INFINITY));
     named(&r, "Pattern", &d.pattern);
@@ -186,8 +185,7 @@ fn fields(ui: &mut Ui, d: &mut TypeDraft, others: &[CustomType]) {
     };
     tick(ui, &mut d.allow_empty, "Allow an empty value", empty);
 
-    ui.add_space(6.0);
-    widgets::muted(ui, "Values that fit, one on each line");
+    widgets::next_label(ui, "Values that fit, one on each line");
     let edit = TextEdit::multiline(&mut d.fits).font(mono.clone());
     let r = widgets::field(ui, edit.desired_rows(2).desired_width(f32::INFINITY));
     named(&r, "Values that fit", &d.fits);
@@ -197,15 +195,13 @@ fn fields(ui: &mut Ui, d: &mut TypeDraft, others: &[CustomType]) {
         "Whoever fills the input in sees these, the first one right under the box.",
     );
 
-    ui.add_space(6.0);
-    widgets::muted(ui, "Values that don't fit, one on each line (optional)");
+    widgets::next_label(ui, "Values that don't fit, one on each line (optional)");
     let edit = TextEdit::multiline(&mut d.misfits).font(mono.clone());
     let r = widgets::field(ui, edit.desired_rows(2).desired_width(f32::INFINITY));
     named(&r, "Values that don't fit", &d.misfits);
     say(ui, &flaws, Part::Misfits, d.tried);
 
-    ui.add_space(6.0);
-    widgets::muted(ui, "Try a value");
+    widgets::next_label(ui, "Try a value");
     let edit = match d.several_lines {
         true => TextEdit::multiline(&mut d.trial).desired_rows(2),
         false => TextEdit::singleline(&mut d.trial),

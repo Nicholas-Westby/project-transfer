@@ -58,10 +58,12 @@ pub(super) fn paragraphs() -> [(&'static str, String); 7] {
 pub(super) fn help(ui: &mut Ui) {
     let mut last = "";
     for (section, text) in paragraphs() {
-        if section != last {
-            widgets::section(ui, section);
-            last = section;
+        match last {
+            "" => _ = widgets::section(ui, section),
+            _ if last == section => ui.add_space(8.0),
+            _ => _ = widgets::next_section(ui, section),
         }
+        last = section;
         paragraph(ui, &text);
     }
 }
@@ -77,5 +79,4 @@ fn alt() -> &'static str {
 fn paragraph(ui: &mut Ui, text: &str) {
     let ink = Palette::of(ui.ctx()).ink;
     ui.add(Label::new(RichText::new(text).color(ink)).wrap());
-    ui.add_space(8.0);
 }

@@ -132,6 +132,7 @@ fn capitalized(s: &str) -> String {
 /// Neither is chosen at first: which one runs is for its user to say.
 fn true_or_false(ui: &mut Ui, name: &str, value: &mut String) -> Response {
     super::arrows::row(ui, |ui| {
+        ui.spacing_mut().item_spacing.x = super::links::gap(ui);
         let mut first = None;
         let mut picked = false;
         for (word, shown) in [("true", "True"), ("false", "False")] {

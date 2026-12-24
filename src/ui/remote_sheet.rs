@@ -160,20 +160,22 @@ impl App {
                 }
                 let found = self.view.remote_search.enter.results(ui);
                 let mut project = None;
+                let mut apart = false;
                 for c in filtered {
                     if project != Some(c.project) {
                         project = Some(c.project);
-                        ui.add_space(10.0);
-                        widgets::section(ui, &c.project_name);
-                        ui.add_space(2.0);
+                        widgets::next_section(ui, &c.project_name);
+                    } else if apart {
+                        ui.add_space(6.0);
                     }
                     let row = |app: &mut App, ui: &mut Ui| app.remote_row(ui, s, peer, c, true);
-                    if compact {
-                        self.compact_row(ui, s, Item::There(peer, c), true, row);
-                        continue;
-                    }
-                    super::focus::keep(ui, (c.project, c.id), |ui| row(self, ui));
-                    ui.add_space(6.0);
+                    apart = match compact {
+                        true => self.compact_row(ui, s, Item::There(peer, c), true, row),
+                        false => {
+                            super::focus::keep(ui, (c.project, c.id), |ui| row(self, ui));
+                            true
+                        }
+                    };
                 }
                 let enter = &mut self.view.remote_search.enter;
                 enter.lead(ui, found, !compact);

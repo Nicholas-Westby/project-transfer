@@ -30,7 +30,6 @@ impl App {
                 tour::mark(ui, tour::Target::Nearby, &found);
                 ui.add_space(14.0);
                 focus::keep(ui, "by address", |ui| self.add_by_address(ui, s));
-                ui.add_space(18.0);
                 self.paired_list(ui, s);
             });
             ui.add_space(12.0);
@@ -92,7 +91,7 @@ impl App {
     }
 
     fn paired_list(&mut self, ui: &mut Ui, s: &UiState) {
-        widgets::section(ui, "Paired");
+        widgets::next_section(ui, "Paired");
         if s.peers.is_empty() {
             widgets::muted(ui, "No paired computers yet. Pair one from the list above.");
             return;

@@ -66,14 +66,12 @@ pub(super) fn command_fields(
     custom: &[CustomType],
 ) {
     name_box(ui, ("Label", "Install and build"), &mut text.label, was);
-    ui.add_space(8.0);
     description_box(
         ui,
         &mut text.description,
         "Installs the packages, then builds the app",
     );
-    ui.add_space(8.0);
-    widgets::muted(ui, "Command");
+    widgets::next_label(ui, "Command");
     let r = super::scroll::show(
         ui,
         ScrollArea::vertical()
@@ -232,7 +230,7 @@ pub(super) fn rate(minimum: NonZeroU32) -> String {
 /// The box for what a command or a chain is for, with an example of it.
 pub(super) fn description_box(ui: &mut Ui, text: &mut String, example: &str) {
     // Not "Description", which names the project's own box behind the sheet.
-    widgets::muted(ui, DESCRIBE);
+    widgets::next_label(ui, DESCRIBE);
     let r = super::scroll::show(
         ui,
         ScrollArea::vertical()

@@ -12,7 +12,7 @@ const SIZES: [u16; 4] = [100, 125, 150, 200];
 
 impl App {
     pub(super) fn appearance(&mut self, ui: &mut Ui, s: &UiState) {
-        widgets::section(ui, "Appearance");
+        widgets::next_section(ui, "Appearance");
         let now = self.width_setting(s);
         // A list made resizable starts from the width it has, so nothing
         // moves until its edge is dragged.

@@ -175,10 +175,8 @@ pub(super) fn body(
             paused_note(ui, p, c);
         }
         name_box(ui, ("Chain name", "Build and publish"), &mut d.name, was);
-        ui.add_space(8.0);
         description_box(ui, &mut d.description, "Builds the app, then publishes it");
-        ui.add_space(8.0);
-        widgets::muted(ui, "Steps");
+        widgets::next_label(ui, "Steps");
         if !has_commands {
             widgets::small_muted(
                 ui,

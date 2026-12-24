@@ -83,12 +83,13 @@ impl App {
         self.description(ui, p);
         ui.add_space(12.0);
         focus::keep(ui, "folders", |ui| self.folders(ui, s, p));
-        ui.add_space(16.0);
+        // Links on both sides of this have room of their own round them.
+        ui.add_space(10.0);
         if self.changes_line(ui, s, p) {
-            ui.add_space(10.0);
+            ui.add_space(6.0);
         }
         focus::keep(ui, "transfer", |ui| self.transfer_bar(ui, s, p));
-        ui.add_space(20.0);
+        ui.add_space(16.0);
         // A wide path or transfer above can stretch the scrolling area.
         // Keep search and the row actions inside the visible panel.
         focus::keep(ui, "commands", |ui| {

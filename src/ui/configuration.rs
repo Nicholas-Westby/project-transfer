@@ -45,8 +45,7 @@ impl App {
         settings: &super::settings::Draft,
         saved: bool,
     ) {
-        ui.add_space(16.0);
-        widgets::section(ui, "Backup and restore");
+        widgets::next_section(ui, "Backup and restore");
         widgets::small_muted(
             ui,
             "All saved projects, commands, groups and global settings on this computer.",
@@ -189,8 +188,7 @@ impl App {
                     ui,
                     "Project files, pairing keys, logs and API tokens stay on this computer.",
                 );
-                ui.add_space(12.);
-                widgets::muted(ui, "Backup file");
+                widgets::next_label(ui, "Backup file");
                 let r = widgets::field(
                     ui,
                     TextEdit::singleline(&mut d.file)
@@ -287,6 +285,5 @@ pub(super) fn description(ui: &mut Ui, op: Operation, text: &mut String) {
         ui,
         "Only you can use this command. Choose the file and settings each time you run it.",
     );
-    ui.add_space(8.);
     command_fields::description_box(ui, text, op.description());
 }

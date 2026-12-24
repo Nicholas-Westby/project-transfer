@@ -105,8 +105,7 @@ pub(super) fn settings(
     reveal: bool,
 ) {
     let pal = Palette::of(ui.ctx());
-    ui.add_space(16.0);
-    let title = widgets::section(ui, "Control API");
+    let title = widgets::next_section(ui, "Control API");
     if reveal {
         title.scroll_to_me(Some(egui::Align::Min));
     }
@@ -151,12 +150,11 @@ pub(super) fn timeout(value: &str) -> Option<crate::model::RemoteTimeout> {
 }
 
 pub(super) fn remote_timeout(ui: &mut Ui, minutes: &mut String) {
-    ui.add_space(16.);
-    widgets::section(ui, "Remote commands");
+    widgets::next_section(ui, "Remote commands");
     let r = ui
         .horizontal_wrapped(|ui| {
             widgets::muted(ui, "Timeout");
-            let r = widgets::field(ui, egui::TextEdit::singleline(minutes).desired_width(54.));
+            let r = widgets::field(ui, egui::TextEdit::singleline(minutes).desired_width(62.));
             super::command_fields::named(&r, "Timeout in minutes", minutes);
             ui.label("minutes");
             r

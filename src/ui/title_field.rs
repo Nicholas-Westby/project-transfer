@@ -29,7 +29,7 @@ pub(super) fn show(
         .font(font)
         .char_limit(MAX_NAME_CHARS)
         .desired_width(width);
-    let r = widgets::field(ui, edit);
+    let r = widgets::in_place(ui, edit);
     named(&r, name, draft);
     // Only as it opens, or Tab could never leave it.
     if !r.has_focus() && !r.lost_focus() {

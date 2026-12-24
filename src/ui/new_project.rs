@@ -48,8 +48,7 @@ impl App {
                     ),
                 );
             }
-            ui.add_space(10.0);
-            widgets::muted(ui, "Name");
+            widgets::next_label(ui, "Name");
             let edit = widgets::field(
                 ui,
                 egui::TextEdit::singleline(&mut name).desired_width(f32::INFINITY),

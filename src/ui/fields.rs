@@ -2,17 +2,31 @@
 
 use egui::{Event, Key, Margin, Modifiers, Response, RichText, TextEdit, Ui};
 
-/// A text field as close-fitting as egui drew one up to 0.36. Since 0.37 it
-/// pads a field like a button and makes it as tall, which the sheets were not
-/// laid out for.
+/// The room round a field's text, its border included: a field of one line is
+/// as high as the button beside it.
+const ROOM: Margin = Margin::symmetric(8, 5);
+
+/// A text field. `TextEdit::desired_width` is its whole width, the room at
+/// both ends included.
 ///
 /// It keeps the keyboard on Enter: egui takes it off a field of one line and
 /// gives it to nothing, so the next Tab would start at the top of the window.
 pub fn field(ui: &mut Ui, edit: TextEdit<'_>) -> Response {
+    keep_keyboard(ui, edit.margin(ROOM))
+}
+
+/// `field` for a title that is changed where it stands: close round its text,
+/// so that what is round it stays in its place as the field comes and goes.
+pub fn in_place(ui: &mut Ui, edit: TextEdit<'_>) -> Response {
     let button_height = std::mem::replace(&mut ui.spacing_mut().interact_size.y, 0.0);
-    let before = ui.memory(|m| m.focused());
-    let r = ui.add(edit.margin(Margin::symmetric(4, 2)));
+    let r = keep_keyboard(ui, edit.margin(Margin::symmetric(4, 2)));
     ui.spacing_mut().interact_size.y = button_height;
+    r
+}
+
+fn keep_keyboard(ui: &mut Ui, edit: TextEdit<'_>) -> Response {
+    let before = ui.memory(|m| m.focused());
+    let r = ui.add(edit);
     let gone = before == Some(r.id) && !r.has_focus();
     if gone && ui.input(|i| i.key_pressed(Key::Enter)) {
         r.request_focus();
