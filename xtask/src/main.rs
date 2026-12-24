@@ -134,9 +134,9 @@ fn bump_version() -> Result<()> {
 fn refresh_words() -> Result<()> {
     let counts = word_list::refresh(&repo_root())?;
     let (added, removed) = counts.words;
-    println!("Words: {added} added, {removed} removed");
+    println!("Words since the last push: {added} added, {removed} removed");
     let (added, removed) = counts.phrases;
-    println!("Phrases: {added} added, {removed} removed");
+    println!("Phrases since the last push: {added} added, {removed} removed");
     Ok(())
 }
 

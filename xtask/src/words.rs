@@ -8,7 +8,7 @@
 //! spotting a committed secret is one reason for the lists.
 
 use crate::{addresses, phrases};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 /// The characters a word is made of. Anything else ends it.
 fn is_word_char(c: char) -> bool {
@@ -19,17 +19,19 @@ fn is_word_char(c: char) -> bool {
 /// leaving `doesn` and `t` behind. Lifetimes and char literals don't match.
 const CONTRACTIONS: [&str; 7] = ["t", "s", "re", "ve", "ll", "d", "m"];
 
-/// The words and phrases of one or more files.
+/// The words and phrases of a file.
 #[derive(Default)]
 pub struct Found {
-    words: BTreeSet<String>,
-    phrases: BTreeSet<String>,
+    pub words: BTreeSet<String>,
+    pub phrases: BTreeSet<String>,
 }
 
 impl Found {
     /// Adds the words and phrases in `text`. `escapes` is for Rust and TOML,
     /// where `\n` in `"a\nb"` is a line break, not part of the word `nb`.
     pub fn read(&mut self, text: &str, escapes: bool) {
+        // Most come many times, and it takes a while to split one up.
+        let mut runs = HashSet::new();
         let mut run = String::new();
         let mut chars: Vec<char> = text.chars().collect();
         self.phrases.extend(addresses::take(&mut chars));
@@ -50,7 +52,7 @@ impl Found {
                 };
             }
             if escapes && raw.is_none() && c == '\\' {
-                self.take(&mut run);
+                end(&mut run, &mut runs);
                 // `\\` is a backslash; `\n`, `\t`, `\u{..}` and so on are one
                 // character whose letter belongs to no word.
                 if chars
@@ -62,28 +64,13 @@ impl Found {
             } else if is_word_char(c) || ((c == '-' || is_apostrophe(c)) && !run.is_empty()) {
                 run.push(c);
             } else {
-                self.take(&mut run);
+                end(&mut run, &mut runs);
             }
         }
-        self.take(&mut run);
-    }
-
-    /// The words and the phrases. A word that is a phrase in lower case, as
-    /// `coolthings` is next to `CoolThings`, is listed only as the phrase.
-    pub fn lists(mut self) -> (BTreeSet<String>, BTreeSet<String>) {
-        for phrase in &self.phrases {
-            self.words.remove(&phrase.to_lowercase());
-        }
-        (self.words, self.phrases)
-    }
-
-    /// Turns a run of word characters, hyphens and apostrophes into words
-    /// and phrases.
-    fn take(&mut self, run: &mut String) {
-        for piece in split_joiners(run) {
+        end(&mut run, &mut runs);
+        for piece in runs.iter().flat_map(|run| split_joiners(run)) {
             self.add(piece.replace('\u{2019}', "'"));
         }
-        run.clear();
     }
 
     /// Lists a phrase as written along with its parts, or else the piece
@@ -101,6 +88,14 @@ impl Found {
             .filter(|w| w.chars().any(char::is_alphabetic));
         self.words.extend(words.map(|w| w.to_lowercase()));
     }
+}
+
+/// Ends a `run` of word characters, hyphens and apostrophes, for `runs`.
+fn end(run: &mut String, runs: &mut HashSet<String>) {
+    if !runs.contains(run) {
+        runs.insert(run.clone());
+    }
+    run.clear();
 }
 
 /// The number of `#`s when the text before a `"` opens a raw string: an `r`
@@ -170,8 +165,8 @@ mod tests {
     fn read(text: &str, escapes: bool) -> (Vec<String>, Vec<String>) {
         let mut found = Found::default();
         found.read(text, escapes);
-        let (words, phrases) = found.lists();
-        (words.into_iter().collect(), phrases.into_iter().collect())
+        let sorted = |found: BTreeSet<String>| found.into_iter().collect();
+        (sorted(found.words), sorted(found.phrases))
     }
 
     fn list(text: &str) -> Vec<String> {
@@ -270,19 +265,6 @@ mod tests {
             ]
         );
         assert_eq!(phrases, ["GardenPlanner-web", "macOS"]);
-    }
-
-    #[test]
-    fn a_word_that_is_also_a_phrase_is_listed_as_the_phrase() {
-        let (words, phrases) = read("CoolThings are coolthings", true);
-        assert_eq!(words, ["are", "cool", "things"]);
-        assert_eq!(phrases, ["CoolThings"]);
-        // The rule covers the lists as a whole, not one file at a time.
-        let mut found = Found::default();
-        found.read("CoolThings", true);
-        found.read("coolthings", true);
-        let (words, phrases) = found.lists();
-        assert!(!words.contains("coolthings") && phrases.contains("CoolThings"));
     }
 
     #[test]

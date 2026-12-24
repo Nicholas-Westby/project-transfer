@@ -287,16 +287,24 @@ real window has still needs one: the system's own keys, clipboard and emoji
 panel, the title bar, and what a file manager shows.
 
 `words.txt` lists every word in the files git tracks, one per line, and
-`word-changes.txt` lists the words a commit added (`+word`) or removed
-(`-word`). A word that mixes cases, such as `ActivityKind` or `macOS` (not
-`TLS`), is a phrase: `phrases.txt` lists it as written, `words.txt` lists
-its parts (`activity` and `kind`), and `phrase-changes.txt` shows the
-phrases a commit added or removed. A key or other random-looking phrase
-adds no parts. An IP address, such as `10.0.0.5` or `fe80::1`, is a phrase
-too and adds no parts, so a commit that adds one shows it in
-`phrase-changes.txt`. A word that is also a phrase in lower case, such as
-`coolthings` next to `CoolThings`, is listed only as the phrase. The
-pre-commit hook refreshes the lists, reading what is staged, so a commit's
-diff shows its new and dropped terms in two short files. Run
-`cargo xtask words` to refresh them by hand. Binary files, `Cargo.lock` and
-the lists themselves are left out.
+`word-changes.txt` lists the words added (`+word`) or removed (`-word`) since
+the last push: by the commit it is in and by each one before it that no
+remote has. A word that one commit adds and a later one removes is listed as
+both, because a push publishes both commits. A word that mixes cases, such as
+`ActivityKind` or `macOS` (not `TLS`), is a phrase: `phrases.txt` lists it as
+written, `words.txt` lists its parts (`activity` and `kind`), and
+`phrase-changes.txt` shows the phrases added or removed since the last push. A
+key or other random-looking phrase adds no parts. An IP address, such as
+`10.0.0.5` or `fe80::1`, is a phrase too and adds no parts, so a new one shows
+in `phrase-changes.txt`. A word that is also a phrase in lower case, such as
+`coolthings` next to `CoolThings`, is listed only as the phrase. Binary files,
+`Cargo.lock` and the lists themselves are left out.
+
+The pre-commit hook refreshes the lists. It reads what is staged and the files
+of each unpushed commit, so before a push the last commit's two short files
+show every new and dropped term. They don't where that commit was made by a
+revert, a cherry-pick, a rebase or a merge without conflicts, for which git
+runs no such hook, or by `git commit --amend`, whose hook still counts the
+commit it replaces. Then run `cargo xtask words` and add the result with
+`git commit --amend --no-edit --no-verify`. In a clone that knows no remote,
+nothing says what was pushed, and each commit lists only its own changes.

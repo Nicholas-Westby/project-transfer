@@ -52,6 +52,7 @@
 090f27
 09233d
 09b-computers-through
+0a1b
 0a1b2c3d
 0a1b2c3d-2f4a-4b5c-9d6e-0f1a2b3c4d5e
 0abc
@@ -1194,6 +1195,7 @@ allocation
 allocator
 allotment
 allow
+allow-empty
 allowance
 allowed
 allowing
@@ -1634,6 +1636,7 @@ blends
 blink
 blinking
 blob
+blobs
 block
 blocked
 blocking
@@ -1967,6 +1970,7 @@ checkout-page-with-every-state-of-the-form-exported-from-the-design-tool-at
 checkpoint-action
 checks
 cheetah
+cherry-pick
 chest
 chevron
 chg
@@ -2240,6 +2244,7 @@ confirming
 confirms
 conflict
 conflicting
+conflicts
 confusable
 conin
 conn
@@ -2674,6 +2679,7 @@ didnt
 died
 dies
 diff
+diff-tree
 diffed
 differ
 differed
@@ -3396,6 +3402,7 @@ fifteen
 fifth
 fifths
 fifty
+fig
 figma
 file
 file's
@@ -3510,6 +3517,7 @@ fonts
 foo
 foot
 for
+for-each-ref
 forbidden
 forbids
 force
@@ -3691,6 +3699,8 @@ gigabytes
 gio
 gio's
 git
+git's
+git-path
 githooks
 githubusercontent
 gitignore
@@ -3731,6 +3741,7 @@ goodbye
 goodwill
 got
 governing
+gpgsign
 gpj
 gpu
 grab
@@ -4590,6 +4601,7 @@ likewise
 lilac
 lima
 limb
+lime
 limit
 limitation
 limitations
@@ -4732,6 +4744,7 @@ lpt1
 lpt9
 ls
 ls-files
+ls-tree
 lsregister
 lt
 lts
@@ -5176,10 +5189,13 @@ no
 no-break
 no-charge
 no-deps
+no-edit
 no-op
 no-run
 no-store
 no-such-program
+no-verify
+no-walk
 noble
 nobody
 nobody's
@@ -5428,6 +5444,7 @@ origin
 origin3d
 original
 originals
+orphan
 ort
 os
 os-release
@@ -5769,6 +5786,7 @@ plot-01
 plot-02
 ploy
 plucky
+plum
 plural
 plurals
 plus
@@ -6194,6 +6212,7 @@ reaped
 reason
 reasonable
 reasons
+rebase
 rebuilds
 rec
 recall
@@ -6331,6 +6350,7 @@ reminders
 reminds
 remote
 remotely
+remotes
 removal
 removals
 remove
@@ -6483,6 +6503,7 @@ reused
 reuses
 reusing
 rev
+rev-list
 rev-parse
 reveal
 revealed
@@ -7765,6 +7786,7 @@ topic
 topic's
 topics
 topmost
+topo-order
 tops
 torn
 tort
@@ -8007,6 +8029,7 @@ ungrouped
 unhex
 unhide
 unholdable
+unhooked
 unhurried
 unicast
 unicode
@@ -8059,6 +8082,7 @@ unprepare
 unprotected
 unproven
 unpublished
+unpushed
 unquoted
 unreachability
 unreachable
@@ -8116,6 +8140,7 @@ up
 update
 update's
 update-cleanup
+update-ref
 update-watch
 updated
 updater
@@ -8472,7 +8497,6 @@ wood's
 wooden
 word
 word-changes
-word-changing
 worded
 wording
 words
