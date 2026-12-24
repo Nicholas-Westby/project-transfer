@@ -20,9 +20,13 @@ type H = Harness<'static, App>;
 /// A window a twentieth of a second a frame, to tell what comes within a
 /// second from what comes after it.
 pub(super) fn timed(fake: &Arc<FakeBackend>) -> H {
+    timed_at(fake, crate::ui_support::TEST_SIZE)
+}
+
+pub(super) fn timed_at(fake: &Arc<FakeBackend>, size: [f32; 2]) -> H {
     let backend = fake.clone();
     Harness::builder()
-        .with_size(crate::ui_support::TEST_SIZE)
+        .with_size(size)
         .with_step_dt(0.05)
         .build_eframe(move |_cc| App::new(backend, Box::new(crate::ui_support::NoPicker)))
 }

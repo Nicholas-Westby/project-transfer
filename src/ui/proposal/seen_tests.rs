@@ -30,15 +30,33 @@ const ACCEPTED: State = State::Accepted {
 #[test]
 fn an_item_settles_a_second_after_it_shows_and_again_after_it_changes() {
     let mut seen = Seen::default();
-    assert_eq!(seen.settled((ID, 0), 1, 10.0), Err(1.0));
-    assert!(seen.settled((ID, 0), 1, 10.5).is_err());
-    assert_eq!(seen.settled((ID, 0), 1, 11.0), Ok(()));
+    let mut at = |item, what, now| seen.settled(item, what, now, true);
+    assert_eq!(at((ID, 0), 1, 10.0), Err(Some(1.0)));
+    assert!(at((ID, 0), 1, 10.5).is_err());
+    assert_eq!(at((ID, 0), 1, 11.0), Ok(()));
     // What it shows changed: a second from then.
-    assert_eq!(seen.settled((ID, 0), 2, 12.0), Err(1.0));
-    assert_eq!(seen.settled((ID, 0), 2, 13.0), Ok(()));
+    assert_eq!(at((ID, 0), 2, 12.0), Err(Some(1.0)));
+    assert_eq!(at((ID, 0), 2, 13.0), Ok(()));
     // Each item on its own, and each proposal.
-    assert!(seen.settled((ID, 1), 2, 13.0).is_err());
-    assert!(seen.settled((Uuid::from_u128(6), 0), 2, 13.0).is_err());
+    assert!(at((ID, 1), 2, 13.0).is_err());
+    assert!(at((Uuid::from_u128(6), 0), 2, 13.0).is_err());
+}
+
+/// The sheet can be scrolled past an item that just opened.
+#[test]
+fn only_the_time_an_item_is_in_sight_counts() {
+    let mut seen = Seen::default();
+    let mut at = |what, now, in_sight| seen.settled((ID, 0), what, now, in_sight);
+    assert_eq!(at(1, 10.0, false), Err(None));
+    assert_eq!(at(1, 15.0, false), Err(None));
+    assert_eq!(at(1, 15.0, true), Err(Some(1.0)));
+    // Out of sight before its second is over: it starts again.
+    assert_eq!(at(1, 15.9, false), Err(None));
+    assert_eq!(at(1, 16.5, true), Err(Some(1.0)));
+    assert_eq!(at(1, 17.5, true), Ok(()));
+    // It has shown then, until it changes.
+    assert_eq!(at(1, 18.0, false), Ok(()));
+    assert_eq!(at(2, 18.0, false), Err(None));
 }
 
 #[test]
@@ -87,10 +105,11 @@ fn what_is_kept_goes_with_the_proposal() {
     seen.later.insert(ID);
     seen.reply.insert(ID, "Thanks".into());
     seen.after = Some(After::new(&proposal(&[State::Waiting]), Some(0)));
-    let _ = seen.settled((ID, 0), 1, 0.0);
+    let _ = seen.settled((ID, 0), 1, 0.0, true);
     seen.keep(&[proposal(&[State::Waiting])]);
     assert!(seen.later.contains(&ID) && seen.after.is_some());
     seen.keep(&[]);
     assert!(seen.later.is_empty() && seen.reply.is_empty() && seen.after.is_none());
-    assert_eq!(seen.settled((ID, 0), 1, 5.0), Err(1.0), "shows anew");
+    let again = seen.settled((ID, 0), 1, 5.0, true);
+    assert_eq!(again, Err(Some(1.0)), "shows anew");
 }

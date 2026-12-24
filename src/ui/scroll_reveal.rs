@@ -62,6 +62,18 @@ pub(super) fn along(ui: &Ui, control: Id, down: Rangef) {
     ui.data_mut(|d| d.insert_temp(along_id(), Along { id, down, pass }));
 }
 
+fn again_id() -> Id {
+    Id::unique("what comes into view once more")
+}
+
+/// Has `control` come into view this pass as if the keyboard just came to
+/// it: it had that already, and what is round it changed, as when the item
+/// it is the heading of opens and a longer one over it folds.
+pub(super) fn again(ui: &Ui, control: Id) {
+    let pass = ui.ctx().cumulative_pass_nr();
+    ui.data_mut(|d| d.insert_temp(again_id(), (control, pass)));
+}
+
 /// Brings the control the keyboard just came to into view, if it is in
 /// the area that `ui` is the content of, and says which it is. `own` is
 /// that area as a stop itself, which is in view as it is.
@@ -76,8 +88,10 @@ pub(super) fn reveal(ui: &Ui, own: Option<Id>) -> Option<Id> {
         }
         return None;
     };
+    let asked = Some((control, ui.ctx().cumulative_pass_nr()));
+    let again = ui.data(|d| d.get_temp::<(Id, u64)>(again_id())) == asked;
     let left = match seen {
-        Some((id, left)) if id == control => left,
+        Some((id, left)) if id == control && !again => left,
         _ => PASSES,
     };
     if left == 0 {

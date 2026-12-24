@@ -10,7 +10,7 @@ use crate::proposals::ended::{Ended, How};
 use crate::proposals::{Kind, MAX_REPLY_CHARS, Received, State, What, command_name, kinds_said};
 use crate::remote_commands::{self, PULL_FILES, PUSH_FILES, may_anyway};
 use crate::transfer::projects::now_ms;
-use egui::{Align2, Frame, Id, Label, Margin, Order, RichText, TextEdit, Ui};
+use egui::{Align2, Frame, Id, Label, Margin, Order, RichText, TextEdit, TextStyle, Ui};
 
 /// What `p` holds, by kind: "2 new commands and 1 change".
 pub fn kinds(p: &Received) -> String {
@@ -178,11 +178,8 @@ pub fn reply_field(ui: &mut Ui, from: &str, reply: &mut String) {
 /// window's bar, between the buttons macOS draws there, as a sheet has
 /// buttons at both ends of its foot. The pointer passes through it.
 pub fn waiting_notice(ui: &Ui, p: &Received) {
-    let text = format!(
-        "{} proposed {}. It shows once you close this.",
-        p.from_name,
-        kinds(p)
-    );
+    let then = "It shows once you close this.";
+    let whole = format!("{} proposed {}. {then}", p.from_name, kinds(p));
     let pal = Palette::of(ui.ctx());
     let radius = super::super::theme::form(ui.ctx()).radius;
     let window = ui.ctx().content_rect().size();
@@ -191,6 +188,8 @@ pub fn waiting_notice(ui: &Ui, p: &Received) {
     let wide = (window.x - 150.0).clamp(200.0, 560.0).min(end - 8.0);
     let aside = (end - (window.x + wide) / 2.0).min(0.0);
     let top = (window.y * 0.008).clamp(2.0, 6.0);
+    // In a low window a sheet's title begins close under two lines.
+    let pad = if window.y < 400.0 { 5 } else { 8 };
     egui::Area::new(Id::unique("proposal waits"))
         .order(Order::Tooltip)
         .anchor(Align2::CENTER_TOP, egui::vec2(aside, top))
@@ -201,9 +200,18 @@ pub fn waiting_notice(ui: &Ui, p: &Received) {
                 .fill(pal.surface)
                 .stroke(egui::Stroke::new(1.0, pal.sheet_edge))
                 .corner_radius(radius)
-                .inner_margin(Margin::symmetric(12, 8))
+                .inner_margin(Margin::symmetric(12, pad))
                 .show(ui, |ui| {
+                    let font = TextStyle::Body.resolve(ui.style());
+                    let width = ui.available_width();
+                    let lines = { ui.painter() }.layout(whole.clone(), font, pal.ink, width);
+                    // A third line would lie over the sheet's title.
+                    let text = match lines.rows.len() {
+                        ..=2 => whole.clone(),
+                        _ => format!("A proposal waits. {then}"),
+                    };
                     let r = ui.add(Label::new(RichText::new(text).color(pal.ink)).wrap());
+                    said::label(&r, &whole);
                     said::polite(ui, &r);
                 });
         });

@@ -88,6 +88,7 @@ mod proposals;
 mod proposals_after;
 mod proposals_batch;
 mod proposals_chains;
+mod proposals_in_sight;
 mod proposals_keys;
 mod proposals_long;
 mod proposals_low;

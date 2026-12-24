@@ -141,7 +141,7 @@ impl App {
                         let deleting = waits.clone().find_map(|i| item::deletes(s, i));
                         let push = { waits }.any(|i| i.what == crate::proposals::What::PushFiles);
                         if let Some(words) = batch.over_all() {
-                            widgets::muted(ui, words);
+                            widgets::muted(ui, &words);
                         }
                         let missing = batch.missing.clone();
                         let last = accept_all(ui, &batch.stops, deleting, push, missing);

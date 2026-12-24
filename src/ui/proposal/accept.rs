@@ -26,16 +26,25 @@ pub enum Stop {
 
 /// Whether the item at `at` has shown as `looks` for a second. That second
 /// starts once someone can see it: not before the window comes to the
-/// front.
-pub(super) fn settled(ui: &Ui, a: &Asked, seen: &mut Seen, at: usize, looks: u64) -> bool {
+/// front, nor before some of it is `in_sight`.
+pub(super) fn settled(
+    ui: &Ui,
+    a: &Asked,
+    seen: &mut Seen,
+    at: usize,
+    looks: u64,
+    in_sight: bool,
+) -> bool {
     if !a.in_front {
         return false;
     }
-    match seen.settled((a.id, at), looks, a.now) {
+    match seen.settled((a.id, at), looks, a.now, in_sight) {
         Ok(()) => true,
         Err(left) => {
-            let left = Duration::from_secs_f64(left);
-            ui.ctx().request_repaint_after(left);
+            if let Some(left) = left {
+                let left = Duration::from_secs_f64(left);
+                ui.ctx().request_repaint_after(left);
+            }
             false
         }
     }

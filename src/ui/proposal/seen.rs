@@ -54,6 +54,16 @@ impl After {
     }
 }
 
+/// An item with some of it on the window.
+struct Shows {
+    /// What it shows, as a hash.
+    what: u64,
+    /// Since when, in the window's seconds.
+    since: f64,
+    /// It has shown so for SETTLE_SECS, and may go out of sight.
+    settled: bool,
+}
+
 #[derive(Default)]
 pub struct Seen {
     /// Put off with "Decide later" or Escape, until "Review proposed
@@ -71,9 +81,8 @@ pub struct Seen {
     pub expanded: HashMap<ProposalId, Option<usize>>,
     /// The last version of each waiting item shown in full for a second.
     pub reviewed: HashMap<(ProposalId, usize), u64>,
-    /// Since when each item has shown as it does now: what it showed, as
-    /// a hash, and when, in the window's seconds.
-    since: HashMap<(ProposalId, usize), (u64, f64)>,
+    /// Since when each item has shown as it does now.
+    since: HashMap<(ProposalId, usize), Shows>,
     /// Once what was decided shows, the keyboard goes on to the next item
     /// still waiting, or to the first that came back with a problem.
     pub after: Option<After>,
@@ -128,21 +137,36 @@ impl Seen {
     }
 
     /// Whether item `at` of proposal `id`, which shows `what` (a hash of
-    /// it) at `now`, has shown so for SETTLE_SECS: if not, the seconds left.
+    /// it) at `now`, has shown so for SETTLE_SECS: if not, the seconds left,
+    /// or none while nothing of it is `in_sight`. The sheet may have been
+    /// scrolled past it, and nobody has read what never was on the window.
     pub fn settled(
         &mut self,
         (id, at): (ProposalId, usize),
         what: u64,
         now: f64,
-    ) -> Result<(), f64> {
-        let since = self.since.entry((id, at)).or_insert((what, now));
-        if since.0 != what {
-            *since = (what, now);
+        in_sight: bool,
+    ) -> Result<(), Option<f64>> {
+        let was = self.since.get(&(id, at)).filter(|s| s.what == what);
+        if was.is_some_and(|s| s.settled) {
+            return Ok(());
         }
-        let left = SETTLE_SECS - (now - since.1);
-        match left <= 0.0 {
+        if !in_sight {
+            self.since.remove(&(id, at));
+            return Err(None);
+        }
+        let since = was.map_or(now, |s| s.since);
+        let left = SETTLE_SECS - (now - since);
+        let settled = left <= 0.0;
+        let shows = Shows {
+            what,
+            since,
+            settled,
+        };
+        self.since.insert((id, at), shows);
+        match settled {
             true => Ok(()),
-            false => Err(left),
+            false => Err(Some(left)),
         }
     }
 

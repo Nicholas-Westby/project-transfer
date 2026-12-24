@@ -4239,6 +4239,7 @@ interrupted
 interrupting
 interruption
 intersect
+intersection
 intersects
 interval
 intervals
@@ -7817,6 +7818,7 @@ transpose
 travel
 travelled
 travels
+trays
 treat
 treated
 treating

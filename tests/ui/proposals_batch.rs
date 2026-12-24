@@ -20,7 +20,7 @@ type H = Harness<'static, App>;
 const TAKEN: &str = "garden-planner has a command with that name now. Reject this.";
 
 /// The heading of the item with the number `at`, whatever its state.
-fn heading(h: &H, at: usize) -> String {
+pub(super) fn heading(h: &H, at: usize) -> String {
     let starts = format!("{at}. ");
     h.get_all_by_role(Role::Button)
         .filter_map(|n| n.accesskit_node().label())
@@ -40,7 +40,7 @@ fn open(h: &H, at: usize) -> bool {
     node.accesskit_node().data().is_expanded().unwrap()
 }
 
-fn off(h: &H, name: &str) -> bool {
+pub(super) fn off(h: &H, name: &str) -> bool {
     h.get_by_label(name).accesskit_node().is_disabled()
 }
 
@@ -149,7 +149,7 @@ fn the_line_over_accept_all_says_what_it_waits_for() {
     let second = heading(&h, 2);
     h.get_by_label(&second).click_accesskit();
     h.run_steps(4);
-    let waits = "Accept all turns on after this has shown for a second.";
+    let waits = "Accept all turns on once item 2 has shown for a second.";
     h.get_by_label(waits);
     assert!(off(&h, "Accept all"));
     let at = h.get_by_label("Accept all").rect();

@@ -28,18 +28,31 @@ pub(super) struct Batch {
     /// The heading of the item that is open, and from where to where all
     /// of that item goes.
     open: Option<(Id, Rangef)>,
+    /// The number of the item that has yet to show for a second, and
+    /// whether some of it shows.
+    settling: Option<(usize, bool)>,
 }
 
 impl Batch {
     /// What stands over Accept all: why it is off, and then that it is on,
-    /// so that it stays where it is as its second ends.
-    pub fn over_all(&self) -> Option<&str> {
-        if self.missing.is_some() || self.stops.len() < 2 {
-            return self.missing.as_deref();
+    /// so that it stays where it is as its second ends. Over the Accept of
+    /// one item only what it waits for out of sight.
+    pub fn over_all(&self) -> Option<String> {
+        if self.missing.is_some() {
+            return self.missing.clone();
         }
-        Some(match self.stops.contains(&Some(Stop::Settling)) {
-            true => "Accept all turns on after this has shown for a second.",
-            false => "You have reviewed every item that waits.",
+        let one = self.stops.len() < 2;
+        let settling = self.stops.contains(&Some(Stop::Settling));
+        Some(match self.settling {
+            Some((_, false)) if one => {
+                "Accept turns on once what it accepts has shown for a second.".into()
+            }
+            _ if one => return None,
+            Some((at, _)) => {
+                format!("Accept all turns on once item {at} has shown for a second.")
+            }
+            None if settling => "Accept all turns on after this has shown for a second.".into(),
+            None => "You have reviewed every item that waits.".into(),
         })
     }
 
@@ -105,6 +118,9 @@ pub(super) fn show(ui: &mut Ui, a: &Asked, seen: &mut Seen) -> Batch {
                 let whole = |r: Response| (r.id, Rangef::new(r.rect.top(), card.bottom));
                 result.open = over.map(whole);
                 result.picked = card.decided.map(|d| (at, d));
+                if card.stop == Some(Stop::Settling) {
+                    result.settling = Some((at + 1, card.in_sight));
+                }
                 if item.state.waiting() {
                     if matches!(card.stop, Some(Stop::Cannot(_))) {
                         blocked.push(at + 1);
@@ -139,7 +155,7 @@ pub(super) fn show(ui: &mut Ui, a: &Asked, seen: &mut Seen) -> Batch {
         // One button decides it, and it would do so out of sight.
         result.folded = Some(format!("Open item {} to decide it.", last + 1));
     }
-    if waits.len() > 1 && !shows && !settled(ui, a, seen, FOLDED, 0) {
+    if waits.len() > 1 && !shows && !settled(ui, a, seen, FOLDED, 0, true) {
         // Accept all moved as the last open one folded.
         result.stops.push(Some(Stop::Settling));
     }
@@ -216,6 +232,7 @@ fn heading(
     }
     if focus {
         r.request_focus();
+        scroll_reveal::again(ui, r.id);
     }
     let asked = said::expansion(ui.ctx(), r.id).map(|show| show != open);
     let pressed = asked.unwrap_or_else(|| pressed(&r));

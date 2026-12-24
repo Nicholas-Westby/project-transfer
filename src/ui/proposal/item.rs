@@ -5,6 +5,7 @@
 
 use super::super::preview_view::ticks;
 use super::super::said;
+use super::super::scroll::LINE;
 use super::super::theme::Palette;
 use super::accept::{Stop, accept, pressed, settled};
 use super::parts::{pull_files, theirs};
@@ -14,7 +15,7 @@ use super::words;
 use crate::core::UiState;
 use crate::model::InstanceId;
 use crate::proposals::{Decision, Item, ProposalId, Received, State, What, command, command_name};
-use egui::{Id, Label, RichText, Ui, UiBuilder};
+use egui::{Id, Label, Rangef, RichText, Ui, UiBuilder};
 
 /// What every item of a proposal shares.
 pub struct Asked<'a> {
@@ -38,6 +39,8 @@ pub struct Card {
     pub stop: Option<Stop>,
     /// Where the last of it ends, its buttons if it has any.
     pub bottom: f32,
+    /// Whether some of what it says is on the window.
+    pub in_sight: bool,
 }
 
 /// The name of the command an item is about, and of its project.
@@ -84,6 +87,7 @@ pub fn card(
     let s = a.s;
     let project = review.project;
     let about = about(s, item);
+    let top = ui.cursor().top();
     ui.add_space(2.0);
     decided(ui, a, item);
     if !item.note.is_empty() {
@@ -146,9 +150,10 @@ pub fn card(
         }
         _ => None,
     };
+    let in_sight = in_sight(ui, Rangef::new(top, ui.min_rect().bottom()));
     if !matches!(stop, Some(Stop::Cannot(_))) && item.state.waiting() {
         let looks = review.looks(a, seen, at);
-        match settled(ui, a, seen, at, looks) {
+        match settled(ui, a, seen, at, looks, in_sight) {
             true => {
                 seen.reviewed.insert((a.id, at), looks);
             }
@@ -172,7 +177,14 @@ pub fn card(
         decided,
         stop,
         bottom,
+        in_sight,
     }
+}
+
+/// Whether two lines or more of what is at `text` show, or all of it.
+fn in_sight(ui: &Ui, text: Rangef) -> bool {
+    let shows = ui.clip_rect().y_range().intersection(text).span();
+    shows >= text.span().min(2.0 * LINE)
 }
 
 /// What became of an item decided already, in words and its colour.

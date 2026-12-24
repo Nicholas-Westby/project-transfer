@@ -4,11 +4,11 @@
 //! with its buttons. And at every size, what says that a proposal waits.
 
 use super::proposals::{settle, with};
-use crate::ui_support::a11y::{focused, focused_name};
+use crate::ui_support::a11y::{focused, focused_name, name};
 use crate::ui_support::proposals;
 use crate::ui_support::remote::DESKTOP;
 use crate::ui_support::{FakeBackend, NoPicker, SIZE, SMALLEST, build};
-use egui::{Key, Pos2, Rect, accesskit::Role, vec2};
+use egui::{Key, Pos2, Rect, Shape, accesskit::Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::UiState;
@@ -36,7 +36,7 @@ fn sized(set: fn(&mut UiState), size: [f32; 2]) -> H {
 }
 
 /// How much of the control called `name` shows, from 0 to 1.
-fn shows(h: &H, name: &str) -> f32 {
+pub(super) fn shows(h: &H, name: &str) -> f32 {
     let at = h.get_by_label(name).rect();
     let same = |r: Rect| r.min.distance(at.min) < 0.6 && r.max.distance(at.max) < 0.6;
     h.ctx.viewport(|v| {
@@ -166,6 +166,16 @@ fn press(h: &mut H, name: &str) {
     h.run_ok();
 }
 
+/// The frame drawn round `text`.
+fn round(h: &H, text: Rect) -> Rect {
+    let boxes = h.output().shapes.iter().filter_map(|s| match &s.shape {
+        Shape::Rect(r) if r.rect.contains_rect(text) => Some(r.rect),
+        _ => None,
+    });
+    let least = boxes.min_by(|a, b| a.area().total_cmp(&b.area()));
+    least.expect("a frame")
+}
+
 /// A sheet's row of buttons has one at each of its ends.
 #[test]
 fn what_says_that_a_proposal_waits_covers_nothing_of_the_sheet() {
@@ -176,22 +186,33 @@ fn what_says_that_a_proposal_waits_covers_nothing_of_the_sheet() {
         [550.0, 360.0],
         [450.0, 300.0],
     ];
-    for size in sizes {
+    let long = "The old laptop beside the seed trays upstairs";
+    let each = |size| ["Desktop Swift Heron", long].map(|from| (size, from));
+    for (size, from) in sizes.into_iter().flat_map(each) {
         let fake = FakeBackend::seeded();
         let mut h = build(fake.clone(), Box::new(NoPicker), size, 1.0, false);
         draw_buttons(&h.ctx);
         h.get_by_label("Settings").click_accesskit();
         h.run_ok();
-        fake.update(proposals::new_one);
+        fake.update(|s| {
+            proposals::new_one(s);
+            s.proposals[0].from_name = from.into();
+        });
         h.run_ok();
-        // Its text and the frame round that.
-        let words = "Desktop Swift Heron proposed a new command. It shows once you close this.";
-        let notice = h.get_by_label(words).rect().expand2(vec2(12.0, 8.0));
+        // Its text and the frame round that. A screen reader hears whose
+        // it is, also where that has no room.
+        let starts = format!("{from} proposed a new command.");
+        let said = h.get_by_label_contains(&starts);
+        let all = name(&said);
+        assert!(all.ends_with("It shows once you close this."), "{all}");
+        let notice = round(&h, said.rect());
         let screen = h.ctx.content_rect();
         assert!(screen.contains_rect(notice), "{size:?}: {notice}");
         let title = h.get_by_role_and_label(Role::Heading, "Settings").rect();
-        let over = notice.intersect(title).height();
-        assert!(over < 5.0, "{size:?}: {title} under {notice}");
+        assert!(
+            title.top() - notice.bottom() > 0.5,
+            "{size:?}: {title} under {notice}"
+        );
         let of_sheet = ["General", "Tour · Settings", "Cancel", "Save settings"];
         for name in [&of_sheet[..], &["Minimize window"]].concat() {
             let button = h.get_by_label(name).rect();
