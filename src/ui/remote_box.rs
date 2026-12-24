@@ -2,6 +2,7 @@
 //! command's sheet that says which paired computers may run it here, and
 //! the badge on its row that says who that is.
 
+use super::focus;
 use super::tick_mark;
 use super::widgets;
 use crate::core::{PeerView, UiState, name_list};
@@ -72,7 +73,11 @@ pub(super) fn ticks(ui: &mut Ui, s: &UiState, ticked: &mut Vec<InstanceId>, enab
         for p in &s.peers {
             let id = p.peer.id;
             let mut on = ticked.contains(&id);
-            if tick_mark::checkbox(ui, &mut on, &p.peer.name).changed() {
+            // The keyboard stays with the computer it is on, and goes to no
+            // other one's box, when another computer is paired meanwhile.
+            let name = &p.peer.name;
+            let tick = |ui: &mut Ui| tick_mark::checkbox(ui, &mut on, name).changed();
+            if focus::keep(ui, ("may run it", id), tick) {
                 ticked.retain(|t| *t != id);
                 if on {
                     ticked.push(id);

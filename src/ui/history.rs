@@ -4,7 +4,7 @@ use super::proposal::text;
 use super::run_status::tick;
 use super::theme::Palette;
 use super::tips::Tips as _;
-use super::{App, Sheet, between, dialogs, history_output, said, widgets};
+use super::{App, Sheet, between, dialogs, focus, history_output, said, widgets};
 use crate::core::{Action, Outcome, PastRun, UiState};
 use crate::model::{ProjectId, groups::Row};
 use crate::proposals::fold::Reader;
@@ -100,7 +100,8 @@ impl App {
                 );
                 ui.add_space(8.);
                 for (n, run) in all.iter().enumerate() {
-                    ui.push_id(run.id, |ui| {
+                    // A newer run comes above the one that is being read.
+                    focus::keep(ui, run.id, |ui| {
                         ui.separator();
                         entry(ui, run, all.len() - n, &mut d);
                         ui.add_space(6.);

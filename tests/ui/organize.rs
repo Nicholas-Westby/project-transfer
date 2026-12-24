@@ -35,7 +35,7 @@ fn sheet(groups: usize) -> (Arc<FakeBackend>, H) {
     (fake, h)
 }
 
-fn group(name: &str, color: usize, rows: &[Row]) -> Group {
+pub(super) fn group(name: &str, color: usize, rows: &[Row]) -> Group {
     Group {
         name: name.into(),
         color,
@@ -56,7 +56,7 @@ fn program(fake: &FakeBackend) {
 }
 
 /// What each group is called in the sheet.
-fn names(h: &H) -> Vec<String> {
+pub(super) fn names(h: &H) -> Vec<String> {
     h.query_all_by_role(Role::TextInput)
         .filter(|n| name(n).starts_with("Name of group"))
         .map(|n| n.accesskit_node().value().unwrap_or_default())

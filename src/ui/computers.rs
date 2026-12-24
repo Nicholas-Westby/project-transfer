@@ -6,7 +6,7 @@ use super::session_bar::peer_status;
 use super::theme::Palette;
 use super::tick_mark;
 use super::widgets::{self, dot};
-use super::{App, Confirm, Sheet, dialogs, pair_again, rows, tour};
+use super::{App, Confirm, Sheet, dialogs, focus, pair_again, rows, tour};
 use crate::core::{Action, PeerView, UiState};
 use crate::model::{InstanceId, Permissions};
 use crate::transfer::projects::now_ms;
@@ -36,7 +36,7 @@ impl App {
                         let found = ui.scope(|ui| self.discovered_list(ui, s)).response;
                         tour::mark(ui, tour::Target::Nearby, &found);
                         ui.add_space(14.0);
-                        self.add_by_address(ui, s);
+                        focus::keep(ui, "by address", |ui| self.add_by_address(ui, s));
                         ui.add_space(18.0);
                         self.paired_list(ui, s);
                     });
@@ -77,14 +77,17 @@ impl App {
                     widgets::small_muted(ui, "connected from behind NAT");
                 }
             };
-            let (_, pair) = rows::Ends::new(ui, ("pair", d.id)).show(
-                ui,
-                |ui| ui.horizontal_wrapped(about),
-                |ui| {
-                    let pair = widgets::primary(ui, "Pair");
-                    said::named(pair, &format!("Pair {}", d.name)).clicked()
-                },
-            );
+            // Another one can come to be found any time, listed before it.
+            let (_, pair) = focus::keep(ui, ("found", d.id), |ui| {
+                rows::Ends::new(ui, ("pair", d.id)).show(
+                    ui,
+                    |ui| ui.horizontal_wrapped(about),
+                    |ui| {
+                        let pair = widgets::primary(ui, "Pair");
+                        said::named(pair, &format!("Pair {}", d.name)).clicked()
+                    },
+                )
+            });
             if pair {
                 self.view.sheet = Sheet::PairSetup {
                     target: d.clone(),
@@ -108,7 +111,7 @@ impl App {
         );
         for p in &s.peers {
             ui.add_space(8.0);
-            self.paired_row(ui, s, p);
+            focus::keep(ui, ("paired", p.peer.id), |ui| self.paired_row(ui, s, p));
         }
     }
 

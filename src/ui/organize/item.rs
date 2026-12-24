@@ -60,7 +60,7 @@ impl<'a> Item<'a> {
         joined(self.label(), self.apart(s))
     }
 
-    pub(super) fn key(self) -> Row {
+    pub(in crate::ui) fn key(self) -> Row {
         match self {
             Self::Here(c) => Row::Here(c.id),
             Self::There(peer, c) => Row::There(peer.peer.id, c.id),

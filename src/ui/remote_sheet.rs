@@ -172,7 +172,7 @@ impl App {
                         self.compact_row(ui, s, Item::There(peer, c), true, row);
                         continue;
                     }
-                    row(self, ui);
+                    super::focus::keep(ui, (c.project, c.id), |ui| row(self, ui));
                     ui.add_space(6.0);
                 }
                 let enter = &mut self.view.remote_search.enter;

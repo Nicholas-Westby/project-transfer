@@ -1189,6 +1189,7 @@ allocated
 allocating
 allocation
 allocator
+allotment
 allow
 allowance
 allowed
@@ -2715,6 +2716,7 @@ disallowed-methods
 disallowed-types
 disc
 discard
+discarding
 discards
 disclaimer
 disclose
@@ -2736,6 +2738,7 @@ dismiss
 dismissable
 dismissals
 dismissed
+dismisses
 dismissing
 dispatch
 dispatches

@@ -5,7 +5,7 @@ use super::tick_mark;
 use super::tips::Tips as _;
 use super::tour::{self, Target};
 use super::widgets;
-use super::{App, Confirm, pair_again, pull_offer};
+use super::{App, Confirm, focus, pair_again, pull_offer};
 use crate::core::{Action, TransferState, UiState};
 use crate::model::{Direction, Project, ProjectId, TransferKind};
 use crate::transfer::TransferRequest;
@@ -206,10 +206,15 @@ impl App {
     pub(super) fn transfer_bar(&mut self, ui: &mut Ui, s: &UiState, p: &Project) {
         let peer = super::peer_name(s).unwrap_or_else(|| "the other computer".into());
         let words = KINDS.map(|k| (blocked_kind(s, p, k), None));
-        let start = transfer_buttons(ui, &peer, &words);
-        if let Some(waiting) = self.dock_waiting(s) {
-            widgets::small_muted(ui, waiting);
-        }
+        // One part, however many reasons show in it: they come and go with
+        // the other computer, and what follows keeps the keyboard.
+        let start = focus::keep(ui, "buttons", |ui| {
+            let start = transfer_buttons(ui, &peer, &words);
+            if let Some(waiting) = self.dock_waiting(s) {
+                widgets::small_muted(ui, waiting);
+            }
+            start
+        });
         if let Some(kind) = start {
             self.start_transfer(s, p.id, kind);
         }

@@ -4,6 +4,7 @@
 //! answers. egui's modal stops the pointer and Tab at a sheet's edge, but
 //! not a screen reader's click, an arrow key, or Enter on what kept focus.
 
+use super::unasked;
 use egui::{Context, Event, FocusDirection, Id, Key, LayerId, Ui};
 use std::collections::HashSet;
 
@@ -96,6 +97,7 @@ fn pressing(ctx: &Context) -> bool {
 /// a screen reader's request nor keeps the keyboard, and a key that is
 /// held down since it opened the sheet presses nothing in it.
 pub(super) fn begin(ctx: &Context) {
+    unasked::begin(ctx);
     let focus = ctx.memory(|m| m.focused());
     let click = ctx.input(|i| i.pointer.any_click());
     let (under, last) = state(ctx, |s| {
@@ -265,9 +267,10 @@ pub(super) fn leave(ctx: &Context, id: Id, layer: LayerId) {
 
 /// Once every sheet is drawn: a sheet that closed gives the keyboard back
 /// to what opened it. One sheet that follows another, as a transfer's
-/// steps do, hands on what opened the first.
+/// steps do, hands on what opened the first. Where nothing did, one that
+/// nobody asked for has a place of its own to go on from (`unasked`).
 pub(super) fn end(ctx: &Context) {
-    let back = state(ctx, |s| {
+    let closed = state(ctx, |s| {
         let (kept, closed): (Vec<Open>, Vec<Open>) =
             s.open.drain(..).partition(|o| s.drawn.contains(&o.id));
         let place = |o: &Open| s.drawn.iter().position(|d| *d == o.id);
@@ -293,10 +296,17 @@ pub(super) fn end(ctx: &Context) {
         } else if s.open.is_empty() {
             s.away.clear();
         }
-        (!handed).then_some(first.opener).flatten()
+        // A click takes the keyboard off what has it.
+        let used = s.focus.is_some() && s.focus == first.last;
+        (!handed).then_some((first.opener, first.layer, used))
     });
-    if let Some(opener) = back {
-        ctx.memory_mut(|m| m.request_focus(opener));
+    let Some((opener, layer, used)) = closed else {
+        return;
+    };
+    let here = opener.filter(|o| layer_of(ctx, *o).is_some());
+    let to = here.or_else(|| unasked::next(ctx, layer, used));
+    if let Some(to) = to.or(opener) {
+        ctx.memory_mut(|m| m.request_focus(to));
     }
 }
 

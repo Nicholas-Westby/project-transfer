@@ -4,6 +4,7 @@
 //! the Settings that go with it (`settings`).
 
 mod accept;
+pub use accept::pressed;
 mod batch;
 mod chain;
 mod command;

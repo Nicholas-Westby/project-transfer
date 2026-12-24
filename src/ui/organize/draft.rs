@@ -1,5 +1,6 @@
 //! The order the Organize sheet arranges, until it is saved.
 
+use super::edit::Next;
 use crate::model::ProjectId;
 use crate::model::groups::{CommandOrder, Group, Row};
 use crate::ui::second_click::FirstClick;
@@ -15,6 +16,8 @@ pub struct Draft {
     began: CommandOrder,
     /// The click that added a group and moved the list to it.
     pub(super) click: Option<FirstClick>,
+    /// Where the keyboard goes once a row or a group has moved.
+    pub(super) next: Option<Next>,
 }
 
 impl Draft {
@@ -27,6 +30,7 @@ impl Draft {
             saved: None,
             began: CommandOrder::default(),
             click: None,
+            next: None,
         };
         d.begin(saved, rows);
         d

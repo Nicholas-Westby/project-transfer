@@ -13,6 +13,7 @@ mod draft;
 mod edit;
 mod item;
 pub use draft::Draft;
+use edit::Next;
 pub(super) use item::Item;
 
 pub(super) struct List<'a> {
@@ -129,15 +130,24 @@ impl App {
                      replaces its changes with yours. Discard edits shows the new order.",
                 );
                 said::polite(ui, &r);
-                if ui.button("Discard edits").clicked() {
+                let r = ui.button("Discard edits");
+                if r.clicked() {
                     d.begin(saved, &list.keys);
+                    if r.has_focus() {
+                        d.next = Some(Next::Sort);
+                    }
                 }
                 ui.add_space(6.0);
             }
             dialogs::sheet_body(ui, |ui| {
                 super::arrows::row(ui, |ui| {
                     for (alpha, label) in [(false, "Manual order"), (true, "Name (A–Z)")] {
-                        if marks::choice(ui, alpha == d.order.alphabetical, label).clicked() {
+                        let chosen = alpha == d.order.alphabetical;
+                        let r = marks::choice(ui, chosen, label);
+                        if chosen && d.next == Some(Next::Sort) {
+                            r.request_focus();
+                        }
+                        if r.clicked() {
                             d.order.alphabetical = alpha;
                         }
                     }
@@ -157,6 +167,9 @@ impl App {
                             .hint_text("New group name"),
                     );
                     named(&r, "New group name", &d.new_name);
+                    if d.next == Some(Next::New) {
+                        r.request_focus();
+                    }
                     let enter = widgets::entered(ui, &r);
                     let fits = d.order.accepts(&d.new_name);
                     let r = ui.add_enabled(fits, Button::new("Add group"));
@@ -174,7 +187,7 @@ impl App {
                     );
                 }
                 ui.add_space(8.0);
-                edit::edit(ui, &list, &mut d.order, added);
+                edit::edit(ui, &list, &mut d.order, added, &mut d.next);
                 let id = ui.scope_id().with("second click");
                 let all = ui.min_rect();
                 if d.click.is_some_and(|c| c.cover(ui, id, all)) {

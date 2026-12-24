@@ -11,7 +11,7 @@ use super::theme::decor::{self, Part};
 use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
 use super::widgets;
-use super::{App, list_edge, rows};
+use super::{App, list_edge, rows, unasked};
 use crate::core::UiState;
 use crate::model::{ListWidth, Os, ProjectId};
 use egui::{FontId, Frame, Id, Margin, Panel, Rect, RichText, ScrollArea, Ui, UiBuilder};
@@ -73,6 +73,9 @@ impl App {
                                 let r = ui.scope_builder(known, |ui| {
                                     project_row(ui, &p.name, selected, mark.as_ref())
                                 });
+                                if selected {
+                                    unasked::shown(ui.ctx(), r.inner.id);
+                                }
                                 if r.inner.clicked() {
                                     self.clicked(ui, p.id, &listed);
                                 }

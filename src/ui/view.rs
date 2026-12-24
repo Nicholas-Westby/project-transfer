@@ -74,6 +74,7 @@ pub struct View {
     /// The commands whose rows are open in the compact view, and the one
     /// just chosen there.
     pub(super) opened: HashSet<super::output_reveal::Panel>,
+    pub(super) deleted: Option<super::deleted_row::Deleted>,
     pub(super) chosen: Option<super::compact::Chosen>,
     pub(super) replies: std::collections::HashMap<uuid::Uuid, super::replies::Draft>,
     pub(super) reveal_output: Option<super::output_reveal::Reveal>,

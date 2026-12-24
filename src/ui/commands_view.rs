@@ -11,8 +11,8 @@ use super::theme::Palette;
 use super::tour::{self, Target};
 use super::widgets::{self, mono};
 use super::{
-    App, Confirm, Sheet, add_command, command_editor, compact, links, organize, remote_box, rows,
-    run_sheet,
+    App, Confirm, Sheet, add_command, command_editor, compact, deleted_row, first_result, focus,
+    links, organize, remote_box, rows, run_sheet,
 };
 use crate::core::{Action, RunStatus, UiState};
 use crate::model::{Command, CommandId, CommandView, Os, Project, ProjectId};
@@ -64,7 +64,10 @@ impl App {
                     ui.add_space(6.);
                     search(ui);
                 }
-                rows::at_end(ui, "add command", 0.0, buttons)
+                // What it says of the outputs comes before them.
+                focus::keep(ui, "over the list", |ui| {
+                    rows::at_end(ui, "add command", 0.0, buttons)
+                })
             })
             .inner
         };
@@ -90,18 +93,28 @@ impl App {
         list.filter(ui, &order, &self.view.command_search.query());
         ui.add_space(4.0);
         let found = self.view.command_search.enter.results(ui);
+        let next = self.view.deleted.is_some().then(|| {
+            let groups = order.groups.iter().map(|g| &g.rows);
+            let rows = groups.chain([&order.loose]);
+            let shown = rows.flat_map(|rows| list.visible(rows, order.alphabetical));
+            let shown: Vec<_> = shown.map(|item| item.key()).collect();
+            deleted_row::next(&mut self.view.deleted, ui, &shown)
+        });
+        let next = next.flatten();
         let mut draw = |ui: &mut Ui, items: Vec<organize::Item<'_>>| {
             for item in items {
                 let row = |app: &mut App, ui: &mut Ui| match item {
                     organize::Item::Here(c) => app.command_row(ui, s, p, c),
                     organize::Item::There(peer, c) => app.remote_row(ui, s, peer, c, false),
                 };
+                let led = (next == Some(item.key())).then(|| first_result::before(ui));
                 if compact {
                     self.compact_row(ui, s, item, false, row);
-                    continue;
+                } else {
+                    focus::keep(ui, item.key(), |ui| row(self, ui));
+                    ui.add_space(6.0);
                 }
-                row(self, ui);
-                ui.add_space(6.0);
+                self.view.command_search.enter.lead(ui, led, !compact);
             }
         };
         for (n, g) in order.groups.iter().enumerate() {

@@ -4,7 +4,7 @@
 use super::said;
 use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
-use super::{App, list_width, rows};
+use super::{App, focus, list_width, rows};
 use crate::core::{Action, TransferState, UiState};
 use crate::model::{Direction, ProjectId};
 use crate::transfer::TransferRequest;
@@ -94,44 +94,47 @@ impl App {
                 self.tick_row(ui, *id, name, None, listed);
                 continue;
             }
-            ui.horizontal(|ui| {
-                ui.add_space(list_width::REMOTE_INDENT);
-                let name_first = |ui: &mut Ui| {
-                    let text = RichText::new(name).color(pal.muted());
-                    // Not a stop for the keyboard: only a modified click
-                    // does anything, and Pull is beside it.
-                    let label = egui::Label::new(text).truncate().sense(Sense::CLICK);
-                    // Only on the other computer, there is no project to
-                    // show; a click can only start ticking, as on one here.
-                    let m = ui.input(|i| i.modifiers);
-                    ui.add(label).clicked() && (m.command || m.shift)
-                };
-                let then_pull = |ui: &mut Ui| {
-                    let button = ui.add_enabled(reason.is_none(), egui::Button::new("Pull"));
-                    let button = said::named(button, &format!("Pull {name}"));
-                    let button = match reason {
-                        Some(why) if !all => button.off(why),
-                        _ => button,
-                    };
-                    button.clicked()
-                };
-                let row = rows::Ends::new(ui, ("remote project", *id));
-                let (ticked, pulled) = row.show(ui, name_first, then_pull);
-                if ticked {
-                    tick = Some(*id);
-                }
-                if pulled {
-                    pull = Some(*id);
-                }
-            });
-            // A preview can save a project rule even when the first pull
-            // is cancelled. Keep those rules reachable before adoption.
-            if s.me.project_ignores.contains_key(id) {
+            // Known by its project, not by how many rows are over it.
+            focus::keep(ui, ("only there", *id), |ui| {
                 ui.horizontal(|ui| {
                     ui.add_space(list_width::REMOTE_INDENT);
-                    self.project_ignores_button(ui, s, *id);
+                    let name_first = |ui: &mut Ui| {
+                        let text = RichText::new(name).color(pal.muted());
+                        // Not a stop for the keyboard: only a modified click
+                        // does anything, and Pull is beside it.
+                        let label = egui::Label::new(text).truncate().sense(Sense::CLICK);
+                        // Only on the other computer, there is no project to
+                        // show; a click can only start ticking, as on one here.
+                        let m = ui.input(|i| i.modifiers);
+                        ui.add(label).clicked() && (m.command || m.shift)
+                    };
+                    let then_pull = |ui: &mut Ui| {
+                        let button = ui.add_enabled(reason.is_none(), egui::Button::new("Pull"));
+                        let button = said::named(button, &format!("Pull {name}"));
+                        let button = match reason {
+                            Some(why) if !all => button.off(why),
+                            _ => button,
+                        };
+                        button.clicked()
+                    };
+                    let row = rows::Ends::new(ui, ("remote project", *id));
+                    let (ticked, pulled) = row.show(ui, name_first, then_pull);
+                    if ticked {
+                        tick = Some(*id);
+                    }
+                    if pulled {
+                        pull = Some(*id);
+                    }
                 });
-            }
+                // A preview can save a project rule even when the first pull
+                // is cancelled. Keep those rules reachable before adoption.
+                if s.me.project_ignores.contains_key(id) {
+                    ui.horizontal(|ui| {
+                        ui.add_space(list_width::REMOTE_INDENT);
+                        self.project_ignores_button(ui, s, *id);
+                    });
+                }
+            });
         }
         if let Some(id) = tick {
             self.clicked(ui, id, listed);

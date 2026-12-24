@@ -1,12 +1,14 @@
 //! Messages wait by Activity. An arrival never raises a sheet, moves
 //! focus or adds the sender's text to the activity log.
+use super::proposal::pressed;
 use super::theme::Palette;
-use super::{App, Sheet, arrows, dialogs, links, marks, rows, said, theme, tick_mark, widgets};
+use super::{App, Sheet, arrows, dialogs, focus, links, marks, rows, said, theme};
+use super::{tick_mark, widgets};
 use crate::core::{Action, UiState};
 use crate::model::Sounds;
 use crate::notifications::{Kind, Preferences, Received, Sound};
 use crate::transfer::projects::now_ms;
-use egui::{Frame, Label, Margin, RichText, Ui};
+use egui::{Frame, Label, Margin, Response, RichText, Ui};
 
 impl App {
     /// Returns whether the latest notification occupies the activity line.
@@ -53,13 +55,19 @@ impl App {
             ui.add_space(10.);
             let now = now_ms();
             dialogs::sheet_body(ui, |ui| {
+                let mut buttons = Vec::new();
                 for (index, n) in s.notifications.iter().enumerate() {
-                    ui.push_id(n.id, |ui| {
-                        if card(ui, n, index, now) {
-                            self.act(Action::DismissNotifications(vec![n.id]));
-                        }
-                    });
+                    // A new message comes above the one that is being read.
+                    buttons.push(focus::keep(ui, n.id, |ui| card(ui, n, index, now)));
                     ui.add_space(7.);
+                }
+                // The next message comes under a second click, unread.
+                if let Some(at) = buttons.iter().position(pressed) {
+                    self.act(Action::DismissNotifications(vec![s.notifications[at].id]));
+                    let beside = buttons.get(at + 1).or(buttons[..at].last());
+                    if let Some(next) = beside.filter(|_| buttons[at].has_focus()) {
+                        next.request_focus();
+                    }
                 }
             });
             ui.add_space(10.);
@@ -150,7 +158,8 @@ impl App {
     }
 }
 
-fn card(ui: &mut Ui, n: &Received, index: usize, now: i64) -> bool {
+/// Returns its Dismiss button.
+fn card(ui: &mut Ui, n: &Received, index: usize, now: i64) -> Response {
     let pal = Palette::of(ui.ctx());
     let accent = match n.note.kind {
         Kind::Info => pal.route,
@@ -164,7 +173,7 @@ fn card(ui: &mut Ui, n: &Received, index: usize, now: i64) -> bool {
         .stroke((1., pal.border()))
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            let (_, dismissed) = rows::Ends::new(ui, ("notification", index))
+            let (_, dismiss) = rows::Ends::new(ui, ("notification", n.id))
                 .wrap()
                 .least(175.)
                 .show(
@@ -185,7 +194,6 @@ fn card(ui: &mut Ui, n: &Received, index: usize, now: i64) -> bool {
                             r,
                             &format!("Dismiss notification {} from {}", index + 1, n.name),
                         )
-                        .clicked()
                     },
                 );
             ui.add_space(7.);
@@ -196,7 +204,7 @@ fn card(ui: &mut Ui, n: &Received, index: usize, now: i64) -> bool {
             said::heading(ui, &r, &n.note.subject, 2);
             ui.add_space(2.);
             ui.add(Label::new(&n.note.message).wrap());
-            dismissed
+            dismiss
         })
         .inner
 }

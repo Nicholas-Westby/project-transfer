@@ -3,8 +3,10 @@
 //! confirms. Each is worded from the current state and sent only on confirm.
 
 use super::chain_remote::deletion_reaches;
+use super::deleted_row::Deleted;
 use super::{App, dialogs};
 use crate::core::{Action, UiState};
+use crate::model::groups::Row;
 use crate::model::{CommandId, FolderId, InstanceId, Permissions, ProjectId, SharedCommandId};
 use egui::Ui;
 
@@ -221,6 +223,9 @@ impl App {
             Some(false) => self.view.confirm = None,
             Some(true) => {
                 self.view.confirm = None;
+                if let Confirm::DeleteCommand(_, id) = c {
+                    self.view.deleted = Deleted::by_key(ui, Row::Here(id));
+                }
                 self.confirmed(c);
             }
         }

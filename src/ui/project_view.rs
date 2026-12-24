@@ -8,7 +8,7 @@ use super::theme::{Palette, title_style};
 use super::tips::Tips as _;
 use super::title_field::{self, Typed};
 use super::widgets::{self, ago, plural};
-use super::{App, Confirm, changes, peer_name, rows};
+use super::{App, Confirm, changes, focus, peer_name, rows};
 use crate::core::{Action, UiState};
 use crate::model::{Direction, Project};
 use crate::proposals::long_label;
@@ -82,16 +82,16 @@ impl App {
         ui.add_space(6.0);
         self.description(ui, p);
         ui.add_space(12.0);
-        self.folders(ui, s, p);
+        focus::keep(ui, "folders", |ui| self.folders(ui, s, p));
         ui.add_space(16.0);
         if self.changes_line(ui, s, p) {
             ui.add_space(10.0);
         }
-        self.transfer_bar(ui, s, p);
+        focus::keep(ui, "transfer", |ui| self.transfer_bar(ui, s, p));
         ui.add_space(20.0);
         // A wide path or transfer above can stretch the scrolling area.
         // Keep search and the row actions inside the visible panel.
-        ui.scope(|ui| {
+        focus::keep(ui, "commands", |ui| {
             ui.set_max_width(ui.clip_rect().width().min(ui.available_width()));
             self.commands_section(ui, s, p);
         });

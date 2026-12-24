@@ -38,10 +38,10 @@ impl Enter {
             return None;
         }
         self.down = false;
-        Some(drawn(ui, |all| all.count()))
+        Some(before(ui))
     }
 
-    /// Gives the keyboard to the first control drawn since `results`. One
+    /// Gives the keyboard to the first control drawn since `before`. One
     /// that `acts`, such as Run, takes no second press of Enter right after.
     pub fn lead(&mut self, ui: &Ui, results: Option<usize>, acts: bool) {
         let Some(before) = results else {
@@ -55,6 +55,11 @@ impl Enter {
         ui.memory_mut(|m| m.request_focus(first));
         ui.ctx().request_repaint();
     }
+}
+
+/// What `lead` has to know once what it leads to is drawn.
+pub(super) fn before(ui: &Ui) -> usize {
+    drawn(ui, |all| all.count())
 }
 
 /// What `find` makes of all that was drawn so far on the layer of `ui`.

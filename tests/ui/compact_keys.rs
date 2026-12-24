@@ -9,6 +9,7 @@ use egui::{Event, Key, Modifiers, PointerButton, Pos2, vec2};
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::Action;
 use project_transfer::model::CommandView;
+use uuid::Uuid;
 
 fn key(h: &mut H, key: Key) {
     h.key_press(key);
@@ -175,5 +176,51 @@ fn the_controls_in_the_sheet_fit_at_every_width() {
             let when = format!("at {wide} in {view:?}");
             fit(&h, &named, sheet.unwrap().right() - 16.0, &when);
         }
+    }
+}
+
+/// Else the next Tab starts at the top of the window, once for each of the
+/// commands someone clears out.
+#[test]
+fn a_command_deleted_by_key_leaves_the_keyboard_on_the_row_in_its_place() {
+    for (view, next, last) in [
+        (CommandView::Compact, "Second", "First"),
+        (CommandView::Full, "Run Second", "Run First"),
+    ] {
+        let (fake, mut h) = window(|s| {
+            s.me.command_view = view;
+            let commands = &mut s.projects[0].commands;
+            let model = commands[0].clone();
+            *commands = ["First", "Gone", "Second"]
+                .iter()
+                .zip(901..)
+                .map(|(label, id)| {
+                    let mut c = model.clone();
+                    (c.id, c.label) = (Uuid::from_u128(id), (*label).into());
+                    c
+                })
+                .collect();
+        });
+        // The one in the middle, then the last one.
+        for (gone, next) in [("Gone", next), ("Second", last)] {
+            if view == CommandView::Compact && h.query_by_label(&format!("Delete {gone}")).is_none()
+            {
+                h.get_by_label(gone).focus();
+                h.run_ok();
+                key(&mut h, Key::Enter);
+            }
+            h.get_by_label(&format!("Delete {gone}")).focus();
+            h.run_ok();
+            key(&mut h, Key::Enter);
+            h.get_by_label("Delete command").focus();
+            h.run_ok();
+            key(&mut h, Key::Enter);
+            fake.update(|s| s.projects[0].commands.retain(|c| c.label != gone));
+            h.step();
+            assert_eq!(focused_name(&h), next, "{view:?}");
+            // The second press of two quick ones runs nothing.
+            key(&mut h, Key::Enter);
+        }
+        assert_eq!(fake.actions().len(), 2, "{:?}", fake.actions());
     }
 }
