@@ -64,6 +64,7 @@ mod proposed_decide;
 mod proposed_send;
 mod proposed_take;
 mod pull_files;
+mod quit;
 mod reach;
 mod recovery;
 mod remote_allow;
@@ -235,22 +236,6 @@ impl AppCore {
 
     pub fn logs_dir(&self) -> PathBuf {
         self.core.shared.store.logs_dir()
-    }
-}
-
-impl Drop for AppCore {
-    fn drop(&mut self) {
-        if let Some(d) = lock(&self.core.discovery).take() {
-            d.stop();
-        }
-        self.core.runs.stop_all();
-        if let Some(rt) = self.runtime.take() {
-            rt.shutdown_background();
-        }
-        // Nothing of this app answers at the address in the file any more.
-        if matches!(self.core.control_port, ControlPort::At(_)) {
-            crate::control::access::forget(self.core.shared.store.root());
-        }
     }
 }
 

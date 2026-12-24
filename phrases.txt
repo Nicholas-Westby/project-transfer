@@ -942,6 +942,7 @@ SharedEdit
 SheetResponse
 ShownChain
 ShowRecovery
+SignalKind
 SignatureAlgorithm
 SignatureScheme
 SignedHandshakeWithUnadvertisedSigScheme

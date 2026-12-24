@@ -90,6 +90,8 @@ fn main() -> anyhow::Result<()> {
             theme::install(&cc.egui_ctx);
             only.answer_show_requests(&cc.egui_ctx);
             let core = AppCore::start(store, Some(cc.egui_ctx.clone()))?;
+            #[cfg(unix)]
+            core.quit_when_told();
             // The window is open, so winit's app delegate, which the menu
             // is added to, is in place.
             let dock = Dock::install(&cc.egui_ctx);

@@ -170,6 +170,11 @@ of an update with `updates:` in front, and the installer's own output goes to
 installer builds with the newest Rust it finds (`xtask/src/toolchain.rs`) and
 says which at the top of that log.
 
+The installer closes a running copy with SIGTERM on macOS and Linux, and on
+Windows as a click on its close button does. Either way the app first ends the
+commands it runs and removes `control-api.json` (`src/core/quit.rs`). Only a
+crash or SIGKILL leaves them, and the next start clears the file.
+
 `cargo xtask icon` redraws `assets/icon.png` and `assets/icon.ico`.
 `cargo xtask screenshot` redraws the README screenshot,
 `assets/images/project-transfer.webp`, from the UI tests' made-up computers

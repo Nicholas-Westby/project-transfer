@@ -25,6 +25,7 @@ mod history;
 mod keep;
 mod pair_again;
 mod printed;
+mod quit;
 mod quotes;
 mod required;
 mod revoke;

@@ -4910,6 +4910,7 @@ min
 mind
 minding
 mine
+mine-started
 mini
 miniaturized
 minification
@@ -6977,6 +6978,7 @@ significant
 signing
 signs
 signum
+sigterm
 sil
 silence
 silences
@@ -7276,6 +7278,7 @@ stepping
 steps
 stick
 still
+still-there
 stillplaying
 stimulate
 stitch
@@ -8370,6 +8373,7 @@ weighted
 well
 well-behaved
 went
+went-on
 were
 weren't
 west
