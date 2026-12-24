@@ -180,6 +180,7 @@ ChildStdout
 CipherSuite
 ClassBuilder
 ClassType
+ClearAll
 ClearHistory
 ClearRecovery
 ClientCertVerified

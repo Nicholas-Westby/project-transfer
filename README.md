@@ -293,7 +293,11 @@ the window, so a larger window shows more of a note at once.
 **Open note** selects a saved or received note. A received one reads
 **From** and the computer that sent it until you edit and save it, which
 makes it yours. Edit the name or text and save again to update it.
-**Clear note** removes only this copy. A note holds only what shows: one
+**Clear note** removes only this copy. With several notes, save or discard
+any edits first, then choose **Clear all notes** and **Confirm clear all**
+to empty this computer's scratchpad. Copies on other computers stay.
+
+A note holds only what shows: one
 with a character that would not show, such as a zero-width space, names
 the character and its line, and **Remove hidden characters** takes them
 out. Each computer keeps up to 32 notes in memory. Quitting clears them,

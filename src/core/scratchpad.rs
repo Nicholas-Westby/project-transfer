@@ -4,7 +4,7 @@ use super::{Core, lock};
 use crate::control::{http::Reply, transfer_pick::computer};
 use crate::model::InstanceId;
 use crate::protocol::{Request, Response};
-use crate::scratchpad::{Change, Delivery, Done, Entry, MAX_NOTES, Note};
+use crate::scratchpad::{CHANGED, Change, Delivery, Done, Entry, MAX_NOTES, Note};
 use crate::transfer::projects::now_ms;
 use serde::Deserialize;
 use serde_json::json;
@@ -96,6 +96,15 @@ impl Core {
                 Arc::make_mut(&mut s.scratchpad).remove(i);
                 Ok(Done::Cleared)
             }),
+            Change::ClearAll(shown) => self.ui.update(|s| {
+                // Every write goes through Arc::make_mut. Holding the list
+                // from the question catches even an edit in the same ms.
+                if !Arc::ptr_eq(&shown, &s.scratchpad) {
+                    return Err(problem(409, CHANGED));
+                }
+                s.scratchpad = Arc::default();
+                Ok(Done::Cleared)
+            }),
             Change::Save(id, note) => {
                 let note = note.checked().map_err(|e| (400, e))?;
                 self.save_note(id, note, None).map(Done::Saved)
@@ -117,12 +126,17 @@ impl Core {
         sender: Option<(InstanceId, String)>,
     ) -> Result<Uuid, Problem> {
         self.ui.update(|s| {
+            // Refused before the list is touched: one that nothing changed
+            // stays the list that a question about clearing it holds.
+            let at = |id| s.scratchpad.iter().position(|e| e.id == id);
+            let known = match id {
+                Some(id) => Some(at(id).ok_or_else(|| problem(404, MISSING))?),
+                None if s.scratchpad.len() >= MAX_NOTES => return Err(problem(409, FULL)),
+                None => None,
+            };
             let entries = Arc::make_mut(&mut s.scratchpad);
-            if let Some(id) = id {
-                let entry = entries
-                    .iter_mut()
-                    .find(|e| e.id == id)
-                    .ok_or_else(|| problem(404, MISSING))?;
+            if let Some(at) = known {
+                let entry = &mut entries[at];
                 // What its user changed here is no longer what the other
                 // computer sent, so it no longer shows under that name.
                 if entry.note != note {
@@ -130,10 +144,7 @@ impl Core {
                 }
                 entry.note = note;
                 entry.at_ms = now_ms();
-                return Ok(id);
-            }
-            if entries.len() >= MAX_NOTES {
-                return Err(problem(409, FULL));
+                return Ok(entry.id);
             }
             let id = Uuid::new_v4();
             let (from, sender) = sender.unzip();

@@ -234,3 +234,45 @@ fn unpairing_says_that_the_notes_that_computer_sent_are_cleared() {
     unpair(&mut h);
     h.get_by_label(&format!("{plain} The scratchpad note it sent is cleared."));
 }
+
+#[test]
+fn clear_all_requires_a_clean_draft_and_a_second_choice() {
+    let f = FakeBackend::seeded();
+    let notes = vec![entry(1, None, "Seeds"), entry(2, Some("Desktop"), "Mint")];
+    f.update(|s| s.scratchpad = notes.clone().into());
+    let mut h = ui_harness(f.clone());
+    click(&mut h, "Scratchpad (2)");
+    click(&mut h, "Clear all notes");
+    assert!(h.get_by_label("Keep notes").accesskit_node().is_focused());
+    h.get_by_label_contains("Clear all 2 notes on this computer?");
+    h.key_press(egui::Key::Enter);
+    h.run_ok();
+    assert!(
+        h.get_by_label("Clear all notes")
+            .accesskit_node()
+            .is_focused()
+    );
+    click(&mut h, "Clear all notes");
+    enter(&mut h, "Note text", "Draft");
+    assert!(h.query_by_label("Confirm clear all").is_none());
+    assert!(h.query_by_label("Clear all notes").is_none());
+    click(&mut h, "Discard edits");
+    click(&mut h, "Clear all notes");
+    assert!(f.actions().is_empty());
+    click(&mut h, "Confirm clear all");
+    let [Action::Scratchpad(job, Change::ClearAll(shown))] = &f.actions()[..] else {
+        panic!("{:?}", f.actions())
+    };
+    assert_eq!(shown.as_ref(), &notes);
+    f.update(|s| {
+        s.scratchpad = Default::default();
+        s.scratch_result = Some((*job, Ok(Done::Cleared)));
+    });
+    h.run_ok();
+    h.get_by_label("All notes cleared.");
+    assert!(
+        h.get_all_by_label("Note name")
+            .any(|n| n.accesskit_node().is_focused())
+    );
+    assert!(h.query_by_label("Clear all notes").is_none());
+}

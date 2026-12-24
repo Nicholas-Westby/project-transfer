@@ -39,3 +39,79 @@ fn only_a_live_pairing_can_deliver_valid_notes_and_only_within_its_limit() {
     ));
     assert_eq!(f.core.state().scratchpad.len(), 10);
 }
+
+#[test]
+fn clear_all_checks_the_whole_list_again_under_the_write_lock() {
+    use super::{Action, wait_until};
+    use crate::scratchpad::{Change, Done};
+    use uuid::Uuid;
+
+    let f = Fixture::new();
+    let edit = |change| {
+        let request = Uuid::new_v4();
+        f.act(Action::Scratchpad(request, change));
+        wait_until(&f.core, "scratchpad to reply", |s| {
+            s.scratch_result.as_ref().is_some_and(|r| r.0 == request)
+        });
+        f.core.state().scratch_result.clone().unwrap().1
+    };
+    let save = |id, name: &str| {
+        edit(Change::Save(
+            id,
+            Note {
+                name: name.into(),
+                text: "Plants".into(),
+            },
+        ))
+        .unwrap()
+    };
+    let Done::Saved(id) = save(None, "Mint") else {
+        panic!()
+    };
+    save(None, "Lettuce");
+    let notes = || f.core.state().scratchpad.clone();
+    let shown = notes();
+    save(None, "Tomatoes");
+    assert!(edit(Change::ClearAll(shown)).is_err());
+    assert_eq!(notes().len(), 3);
+
+    let shown = notes();
+    save(Some(id), "Basil");
+    assert!(edit(Change::ClearAll(shown)).is_err());
+    assert_eq!(notes().len(), 3);
+    assert_eq!(notes()[2].note.name, "Basil");
+    assert_eq!(edit(Change::ClearAll(notes())), Ok(Done::Cleared));
+    assert!(notes().is_empty());
+}
+
+/// A program that keeps trying to save into a full scratchpad changes
+/// nothing, so it must not keep the user from clearing it.
+#[test]
+fn a_save_that_is_refused_leaves_clear_all_as_it_was_asked() {
+    use super::{Action, wait_until};
+    use crate::scratchpad::{Change, Done, MAX_NOTES};
+    use uuid::Uuid;
+
+    let f = Fixture::new();
+    let edit = |change| {
+        let request = Uuid::new_v4();
+        f.act(Action::Scratchpad(request, change));
+        wait_until(&f.core, "scratchpad to reply", |s| {
+            s.scratch_result.as_ref().is_some_and(|r| r.0 == request)
+        });
+        f.core.state().scratch_result.clone().unwrap().1
+    };
+    let note = |n: usize| Note {
+        name: format!("Bed {n}"),
+        text: "Mint".into(),
+    };
+    for n in 0..MAX_NOTES {
+        edit(Change::Save(None, note(n))).unwrap();
+    }
+    let shown = f.core.state().scratchpad.clone();
+    assert!(edit(Change::Save(None, note(MAX_NOTES))).is_err(), "full");
+    let gone = Some(Uuid::new_v4());
+    assert!(edit(Change::Save(gone, note(0))).is_err(), "no such note");
+    assert_eq!(edit(Change::ClearAll(shown)), Ok(Done::Cleared));
+    assert!(f.core.state().scratchpad.is_empty());
+}

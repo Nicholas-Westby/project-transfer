@@ -1,6 +1,6 @@
 //! What the scratchpad's sheet draws for a draft: the list of notes, the
 //! two fields and what can be done with the note.
-use super::{Draft, Spot, lined, links};
+use super::{Clear, Draft, Spot, lined, links};
 use crate::core::{PeerView, UiState};
 use crate::scratchpad::{Change, MAX_BYTES, MAX_NAME_CHARS};
 use crate::ui::{App, command_fields::named, marks, menu, said, scroll, widgets};
@@ -82,6 +82,13 @@ impl Draft {
                 self.open(None);
                 self.next = Some(Spot::Name);
             }
+            if !dirty && s.scratchpad.len() > 1 {
+                let all = ui.button("Clear all notes");
+                self.land(Spot::All, &all);
+                if all.clicked() {
+                    self.question(Clear::All(s.scratchpad.clone()));
+                }
+            }
             if dirty && ui.button("Discard edits").clicked() {
                 self.open(self.original.clone().as_ref());
                 self.next = Some(Spot::Name);
@@ -149,7 +156,7 @@ impl Draft {
         named(&text, "Note text", &self.note.text);
         if name.changed() || text.changed() {
             self.message = None;
-            self.clearing = false;
+            self.clearing = None;
             // What is wrong with it may show over the text.
             ui.ctx().request_repaint();
         }
@@ -176,8 +183,7 @@ impl Draft {
             let clear = ui.add_enabled(id.is_some(), Button::new("Clear note"));
             self.land(Spot::Clear, &clear);
             if clear.clicked() {
-                self.clearing = true;
-                self.next = Some(Spot::Keep);
+                self.question(Clear::One);
             }
             // After the others, which stay where they are as this one comes
             // and goes. Nobody finds by hand what doesn't show.
@@ -212,29 +218,51 @@ impl Draft {
         }
     }
 
-    /// What stands in for the row of buttons once Clear note is pressed.
-    pub(super) fn confirm_clear(&mut self, app: &App, ui: &mut Ui) {
-        let asked = widgets::caution(
-            ui,
-            "Clear this note on this computer? Copies already sent stay on the other computer.",
-        );
+    /// Asks before `which` is cleared. What became of an earlier question
+    /// says nothing of this one.
+    fn question(&mut self, which: Clear) {
+        self.clearing = Some(which);
+        self.next = Some(Spot::Keep);
+        self.message = None;
+    }
+
+    pub(super) fn confirm_clear(&mut self, app: &App, ui: &mut Ui, which: Clear) {
+        let (question, keep, confirm, back, change) = match which {
+            Clear::One => {
+                let Some(entry) = &self.original else { return };
+                (
+                    "Clear this note on this computer? Copies already sent stay on the other computer.".into(),
+                    "Keep note",
+                    "Confirm clear",
+                    Spot::Clear,
+                    Change::Clear(entry.id),
+                )
+            }
+            Clear::All(shown) => (
+                format!(
+                    "Clear all {} notes on this computer? Copies on other computers stay. You can't undo this.",
+                    shown.len()
+                ),
+                "Keep notes",
+                "Confirm clear all",
+                Spot::All,
+                Change::ClearAll(shown),
+            ),
+        };
+        let asked = widgets::caution(ui, &question);
         said::polite(ui, &asked);
         ui.horizontal_wrapped(|ui| {
-            let keep = ui.button("Keep note");
+            let keep = ui.button(keep);
             self.land(Spot::Keep, &keep);
             if keep.clicked() {
-                self.clearing = false;
-                self.next = Some(Spot::Clear);
+                self.clearing = None;
+                self.next = Some(back);
             }
             // It comes up where the buttons before it were: the second half
             // of a double-click on Clear note must not land on it.
-            let clear = ui.button("Confirm clear");
-            if clear.clicked()
-                && !clear.double_clicked()
-                && !clear.triple_clicked()
-                && let Some(entry) = &self.original
-            {
-                self.ask(app, Change::Clear(entry.id), Spot::Clear);
+            let clear = ui.button(confirm);
+            if clear.clicked() && !clear.double_clicked() && !clear.triple_clicked() {
+                self.ask(app, change, back);
             }
         });
     }

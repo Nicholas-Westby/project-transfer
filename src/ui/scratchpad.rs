@@ -41,13 +41,19 @@ pub struct Draft {
     peer: Option<InstanceId>,
     waiting: Option<Uuid>,
     message: Option<Result<String, String>>,
-    clearing: bool,
+    clearing: Option<Clear>,
     fields: Uuid,
     /// Where the keyboard goes in this frame, and in the next one.
     spot: Option<Spot>,
     next: Option<Spot>,
     /// Where it was when this computer was asked, to go back to.
     back: Option<Spot>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Clear {
+    One,
+    All(Arc<Vec<Entry>>),
 }
 
 /// A control the keyboard moves to once the one it was on has gone or can
@@ -60,6 +66,7 @@ enum Spot {
     Save,
     Copy,
     Clear,
+    All,
     Keep,
     Send,
 }
@@ -115,9 +122,9 @@ impl App {
                             widgets::error_text(ui, why);
                         }
                     }
-                    match d.clearing {
-                        true => d.confirm_clear(self, ui),
-                        false => d.actions(self, ui, s),
+                    match d.clearing.clone() {
+                        Some(which) => d.confirm_clear(self, ui, which),
+                        None => d.actions(self, ui, s),
                     }
                 });
             });
@@ -155,7 +162,7 @@ impl Draft {
         self.original = entry.cloned();
         self.note = entry.map(|e| e.note.clone()).unwrap_or_default();
         self.message = None;
-        self.clearing = false;
+        self.clearing = None;
         // A blank note must not inherit the undo history of a cleared one.
         self.fields = Uuid::new_v4();
     }
@@ -211,7 +218,7 @@ impl Draft {
             && self.waiting == Some(*id)
         {
             self.waiting = None;
-            self.clearing = false;
+            self.clearing = None;
             // Every control was off while this waited, and a control that
             // is off gives up the keyboard.
             self.next = match result {
@@ -222,7 +229,13 @@ impl Draft {
             self.message = Some(match result {
                 Ok(Done::Cleared) => {
                     self.open(None);
-                    Ok("Note cleared.".into())
+                    let all = self.back == Some(Spot::All);
+                    Ok(if all {
+                        "All notes cleared."
+                    } else {
+                        "Note cleared."
+                    }
+                    .into())
                 }
                 Ok(Done::Saved(id)) => {
                     self.open(find(*id));
@@ -238,13 +251,48 @@ impl Draft {
         {
             if self.dirty() {
                 self.original = None;
-                self.clearing = false;
+                self.clearing = None;
                 self.message = Some(Err(
                     "The saved note changed. Save this draft as a new note.".into(),
                 ));
             } else {
-                self.open(find(old.id));
+                let now = find(old.id);
+                let asked = self.clearing.take();
+                self.open(now);
+                // The question was about what the sheet no longer shows, and
+                // the keyboard was on its answers.
+                if let Some(which) = asked {
+                    let (why, spot) = match (which, now) {
+                        (Clear::All(_), _) => (crate::scratchpad::CHANGED, all(s)),
+                        (Clear::One, Some(_)) => (
+                            "The note changed. Review it before clearing it.",
+                            Spot::Clear,
+                        ),
+                        (Clear::One, None) => ("The note is cleared already.", Spot::Name),
+                    };
+                    self.message = Some(Err(why.into()));
+                    self.next = Some(spot);
+                }
             }
         }
+        // It names how many notes there were, and any other list of them is
+        // refused once it is answered.
+        if let Some(Clear::All(asked)) = &self.clearing
+            && self.waiting.is_none()
+            && !Arc::ptr_eq(asked, &s.scratchpad)
+        {
+            self.clearing = None;
+            self.message = Some(Err(crate::scratchpad::CHANGED.into()));
+            self.next = Some(all(s));
+        }
+    }
+}
+
+/// Where the keyboard goes from a question about all notes: to the button
+/// that asks it, which only shows while there are several.
+fn all(s: &UiState) -> Spot {
+    match s.scratchpad.len() {
+        0 | 1 => Spot::Name,
+        _ => Spot::All,
     }
 }

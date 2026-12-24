@@ -8,6 +8,9 @@ pub mod links;
 
 pub const MAX_BYTES: usize = 64 * 1024;
 pub const MAX_NOTES: usize = 32;
+/// Why all notes are not cleared: they are not the ones the question was
+/// about.
+pub const CHANGED: &str = "The notes changed. Review them before clearing them all.";
 pub const MAX_NAME_CHARS: usize = 80;
 
 #[derive(Clone, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,6 +126,8 @@ pub struct Entry {
 pub enum Change {
     Save(Option<Uuid>, Note),
     Clear(Uuid),
+    /// Only the notes shown when the window asked for confirmation.
+    ClearAll(std::sync::Arc<Vec<Entry>>),
     Send(InstanceId, Note),
 }
 

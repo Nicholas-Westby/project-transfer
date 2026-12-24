@@ -97,6 +97,7 @@ mod required_inputs;
 mod reveal;
 mod run_times;
 mod scratchpad;
+mod scratchpad_clear;
 mod scratchpad_links;
 mod scratchpad_lists;
 mod scratchpad_size;

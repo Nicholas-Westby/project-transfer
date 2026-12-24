@@ -83,6 +83,11 @@ pub fn all(dir: &Path) {
         h.run_ok();
         h.get_by_label("Clear note").click_accesskit();
     });
+    shot(dir, "74b-clear-all-notes", with_notes(), |h| {
+        h.get_by_label("Scratchpad (2)").click_accesskit();
+        h.run_ok();
+        h.get_by_label("Clear all notes").click_accesskit();
+    });
     shot(dir, "74c-scratchpad-notes", with_notes(), |h| {
         h.get_by_label("Scratchpad (2)").click_accesskit();
         h.run_ok();

@@ -917,6 +917,7 @@
 73-compare
 733x480
 74-scratchpad
+74b-clear-all-notes
 74b-clear-note
 74c-scratchpad-notes
 74d-scratchpad-hidden
@@ -4122,6 +4123,7 @@ letter
 lettering
 letters
 letting
+lettuce
 level
 levels
 lf
