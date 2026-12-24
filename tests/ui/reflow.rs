@@ -1,0 +1,49 @@
+//! Large text in a small window: a sheet's lines fit the window, so that
+//! nobody has to scroll each of them sideways to read it (WCAG 1.4.10). The
+//! project's page may be wider: its folders are a table of two computers.
+
+use super::small_windows::{self, H, SMALLEST_ZOOMED, Screen, at, none, shown};
+use super::small_windows_sheets;
+use crate::ui_support::a11y::name;
+
+const fn tab(name: &'static str, open: &'static [&'static str]) -> Screen {
+    Screen {
+        name,
+        set: none,
+        open,
+    }
+}
+
+/// What the other tests of small windows don't open.
+const MORE: &[Screen] = &[
+    tab("ignore list", &["Settings", "Ignore list"]),
+    tab("advanced settings", &["Settings", "Advanced"]),
+    tab("built-in commands", &["Add command", "Built-in commands"]),
+    tab("new chain", &["Add command", "Chain"]),
+];
+
+/// What of the sheet on top is wider than it.
+fn too_wide(h: &H, screen: &str) -> Vec<String> {
+    let sheet = h.ctx.memory(|m| m.area_rect(m.top_modal_layer()?.id));
+    let Some(edge) = sheet.map(|r| r.right()) else {
+        return Vec::new();
+    };
+    let wide = shown(h).into_iter().filter(|(at, _)| at.right() > edge);
+    wide.map(|(at, n)| format!("{screen}: {} at {at:?}", name(&n)))
+        .collect()
+}
+
+#[test]
+fn no_line_of_a_sheet_is_wider_than_the_smallest_window_zoomed() {
+    let lists = [small_windows::SCREENS, small_windows_sheets::SCREENS, MORE];
+    let every = lists.into_iter().flatten();
+    let wide: Vec<_> = every
+        .flat_map(|s| too_wide(&at(s, SMALLEST_ZOOMED), s.name))
+        .collect();
+    assert!(
+        wide.is_empty(),
+        "{} too wide:\n{}",
+        wide.len(),
+        wide.join("\n")
+    );
+}

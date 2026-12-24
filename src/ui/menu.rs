@@ -10,6 +10,7 @@
 //! closes it as a click does, closing gives the keyboard back to the
 //! button, and a menu closes when Tab leaves it. The button says that it
 //! has a menu and whether it is open, and what is in it are menu items.
+//! One that is taller than the window scrolls, so that its end is in reach.
 
 use super::{scroll, widgets};
 use egui::accesskit::{Action, HasPopup, Role};
@@ -60,6 +61,13 @@ pub fn room(ui: &Ui, button: &Response) -> Vec2 {
     let wide = (window.right() - at.left()).max(at.right() - window.left());
     let tall = (window.bottom() - at.bottom()).max(at.top() - window.top());
     vec2(wide, tall) - frame
+}
+
+/// The most height a menu can have in the window, over its own button if it
+/// must be.
+fn tallest(ui: &Ui) -> f32 {
+    let frame = ui.spacing().menu_margin.sum().y + 2.0;
+    ui.ctx().content_rect().shrink(EDGE).height() - frame
 }
 
 /// A menu's items in a list that scrolls once it is taller than `tall`.
@@ -121,7 +129,10 @@ impl Menu<'_> {
         } = self;
         let (ctx, id) = (button.ctx.clone(), popup.get_id());
         let was_open = Popup::is_id_open(&ctx, id);
-        let shown = super::said::popup(&button, popup).show(content);
+        let shown = super::said::popup(&button, popup).show(|ui| {
+            let tall = tallest(ui);
+            list(ui, tall, content)
+        });
         let mut kept: Kept = ctx.data(|d| d.get_temp(id)).unwrap_or_default();
         if !was_open && Popup::is_id_open(&ctx, id) {
             // Only a key or a screen reader presses a button with no click.

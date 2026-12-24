@@ -23,9 +23,10 @@ pub fn group<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     inner
 }
 
-/// A row of choices, one group to the arrow keys.
+/// A row of choices, one group to the arrow keys. It goes on under itself
+/// where there is no room for all of them.
 pub fn row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    group(ui, |ui| ui.horizontal(add).inner)
+    group(ui, |ui| ui.horizontal_wrapped(add).inner)
 }
 
 /// Moves the keyboard by this frame's arrow keys among `members`, given

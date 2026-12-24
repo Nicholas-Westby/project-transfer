@@ -6,7 +6,7 @@ use super::said;
 use super::theme::Palette;
 use super::transfer_sheet::{cancel_row, done_row, folder_of, viewed_tick};
 use super::widgets::{self, plural};
-use super::{App, dialogs, file_view, pull_offer, transfer_failed, transfer_running};
+use super::{App, dialogs, file_view, pull_offer, rows, transfer_failed, transfer_running};
 use crate::core::{Action, Batch, BatchItem, BatchStep, ItemState, UiState, left_unticked};
 use crate::model::{Direction, TransferKind};
 use crate::transfer::Summary;
@@ -244,7 +244,7 @@ fn result(ui: &mut Ui, item: &BatchItem, peer: &str) {
         (_, Some(p)) if p.is_empty() => ("Already matched.".to_string(), pal.muted()),
         _ => ("Not started.".to_string(), pal.muted()),
     };
-    ui.horizontal_wrapped(|ui| {
+    rows::text(ui, |ui| {
         ui.label(RichText::new(&item.name).strong().color(pal.ink));
         ui.add(Label::new(super::preview_view::ticks(&text, color)).wrap());
     });
@@ -255,7 +255,7 @@ fn result(ui: &mut Ui, item: &BatchItem, peer: &str) {
         for (head, failed) in transfer_failed::by_computer(&sum.failures, peer) {
             ui.label(RichText::new(head).small().color(pal.removed));
             for f in failed.iter().take(room) {
-                ui.horizontal_wrapped(|ui| {
+                rows::text(ui, |ui| {
                     ui.label(widgets::mono(&f.rel).color(pal.ink));
                     widgets::small_muted(ui, &f.why);
                 });
@@ -272,7 +272,7 @@ fn result(ui: &mut Ui, item: &BatchItem, peer: &str) {
             );
         }
     }
-    ui.add_space(6.0);
+    ui.add_space(8.0);
 }
 
 /// "Pushed 42 files in 3.1 s. Removed 2 files or folders."

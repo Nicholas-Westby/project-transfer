@@ -281,7 +281,7 @@ impl App {
         types_settings::section(ui, &mut d.types, &s.me.input_types);
 
         widgets::next_section(ui, "Logs");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if ui.button("Open log folder").clicked() {
                 self.act(Action::OpenLogFolder);
             }

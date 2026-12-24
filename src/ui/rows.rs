@@ -1,13 +1,15 @@
-//! Rows with something against their right edge. A row laid out from the
-//! right makes its last control first, and Tab and screen readers go
-//! through controls in the order they are made. These lay out from the
-//! left: where the right-hand part starts follows from how wide it was
-//! the pass before, and a pass that finds it changed is drawn again
+//! Rows of words, and rows with something against their right edge. A row
+//! laid out from the right makes its last control first, and Tab and screen
+//! readers go through controls in the order they are made. These lay out
+//! from the left: where the right-hand part starts follows from how wide it
+//! was the pass before, and a pass that finds it changed is drawn again
 //! before anyone sees it, as egui's own `Aligned` does. clippy.toml turns
 //! away egui's right-to-left layout and its `Sides`, which make the right
 //! side first.
 
-use egui::{Align, Context, Id, InnerResponse, Layout, NumExt as _, Rect, TextWrapMode, Ui, Vec2};
+use egui::{
+    Align, Context, Id, InnerResponse, Layout, NumExt as _, Rect, TextStyle, TextWrapMode, Ui, Vec2,
+};
 use std::fmt::Debug;
 use std::hash::Hash;
 
@@ -115,6 +117,17 @@ pub fn at_right<R>(
 ) -> InnerResponse<R> {
     let size = egui::vec2(ui.available_width(), height);
     ui.allocate_ui_with_layout(size, row(), |ui| at_end(ui, salt, 0.0, add))
+}
+
+/// A row of words in several looks, which goes on under itself as one text
+/// does: egui makes the first line of a row as high as a button, and the
+/// second line of a sentence would stand apart from it.
+pub fn text<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.horizontal_wrapped(|ui| {
+        ui.set_row_height(ui.text_style_height(&TextStyle::Body));
+        add(ui)
+    })
+    .inner
 }
 
 /// Goes on to the next line of a row that wraps, unless this one still has

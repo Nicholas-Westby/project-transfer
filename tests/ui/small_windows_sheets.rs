@@ -48,7 +48,7 @@ fn messages(s: &mut UiState) {
     s.notifications = Arc::new((0..5).map(each).collect());
 }
 
-const SCREENS: &[Screen] = &[
+pub(super) const SCREENS: &[Screen] = &[
     Screen {
         name: "ten proposed items with every caution",
         set: cautioned,

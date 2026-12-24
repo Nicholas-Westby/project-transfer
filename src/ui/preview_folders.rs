@@ -4,7 +4,7 @@
 
 use super::preview_view::ticks;
 use super::theme::Palette;
-use super::widgets;
+use super::{rows, widgets};
 use crate::model::Direction;
 use crate::plain;
 use crate::transfer::Preview;
@@ -46,7 +46,7 @@ pub(super) fn folder_lines(ui: &mut Ui, p: &Preview, peer: &str) {
         ui.add(Label::new(text).wrap());
     }
     for l in &p.left_out {
-        ui.horizontal_wrapped(|ui| {
+        rows::text(ui, |ui| {
             ui.label(RichText::new(&l.name).strong().color(pal.ink));
             ui.label(RichText::new("Left out.").color(pal.changed));
             ui.add(Label::new(ticks(&l.reason, pal.muted())).wrap());

@@ -2,8 +2,9 @@
 //! percent lays out like one that much smaller. At 900x600, 733x480 (the
 //! usual window at 150%) and 550x360 (at 200%) nothing is cut off or drawn
 //! over something else; at 450x300 (the smallest window at 200%) every
-//! stop can still be reached and shows once it has the keyboard. The sheets
-//! about runs and what other computers ask are in small_windows_sheets.rs.
+//! stop can still be reached and shows once it has the keyboard, and what a
+//! sheet says fits its width (reflow.rs). The sheets about runs and what other
+//! computers ask are in small_windows_sheets.rs.
 
 use crate::ui_support::a11y::{dialogs, focused, focused_name, name, nodes};
 use crate::ui_support::batch::{id, push_batch};
@@ -22,10 +23,10 @@ use project_transfer::ui::App;
 use project_transfer::viewer::{Copies, FileAsk, FileView, Shown};
 use std::sync::Arc;
 
-type H = Harness<'static, App>;
+pub(super) type H = Harness<'static, App>;
 
 const SIZES: [[f32; 2]; 3] = [[900.0, 600.0], [733.0, 480.0], [550.0, 360.0]];
-const SMALLEST_ZOOMED: [f32; 2] = [450.0, 300.0];
+pub(super) const SMALLEST_ZOOMED: [f32; 2] = [450.0, 300.0];
 
 /// A screen: how the state is set, and what is clicked to reach it.
 pub(super) struct Screen {
@@ -35,7 +36,7 @@ pub(super) struct Screen {
     pub open: &'static [&'static str],
 }
 
-fn none(_: &mut UiState) {}
+pub(super) fn none(_: &mut UiState) {}
 
 fn preview(s: &mut UiState) {
     s.transfer = TransferState::Ready(sample_preview(s));
@@ -123,7 +124,7 @@ fn pair_again_prompt(s: &mut UiState) {
     s.pair_prompt.as_mut().unwrap().answer_by_ms = Some(now_ms() + 20_500);
 }
 
-const SCREENS: &[Screen] = &[
+pub(super) const SCREENS: &[Screen] = &[
     Screen {
         name: "main window",
         set: none,
@@ -261,7 +262,7 @@ const SCREENS: &[Screen] = &[
     },
 ];
 
-fn at(screen: &Screen, size: [f32; 2]) -> H {
+pub(super) fn at(screen: &Screen, size: [f32; 2]) -> H {
     let fake = FakeBackend::seeded();
     fake.update(screen.set);
     let mut h = build(fake, Box::new(NoPicker), size, 1.0, false);
@@ -285,6 +286,19 @@ fn rect(n: &Node<'_>) -> Option<Rect> {
     Some(Rect::from_min_max(at(b.x0, b.y0), at(b.x1, b.y1)))
 }
 
+/// All there is to read and use on the top layer, with where it is.
+pub(super) fn shown(h: &H) -> Vec<(Rect, Node<'_>)> {
+    let top = dialogs(h).pop();
+    nodes(h)
+        .into_iter()
+        .filter(|n| match &top {
+            Some(d) => n.accesskit_node().is_descendant_of(&d.accesskit_node()),
+            None => true,
+        })
+        .filter_map(|n| Some((rect(&n).filter(|r| r.width() > 0.0)?, n)))
+        .collect()
+}
+
 /// What is wrong with `h` in a window `size`: what runs past its sides,
 /// a sheet that runs past its bottom, controls drawn over each other.
 fn faults(h: &H, size: [f32; 2]) -> Vec<String> {
@@ -297,15 +311,7 @@ fn faults(h: &H, size: [f32; 2]) -> Vec<String> {
     if let Some(r) = sheet.filter(|r| !window.expand(0.5).contains_rect(*r)) {
         out.push(format!("the sheet is at {r:?}"));
     }
-    let shown: Vec<_> = nodes(h)
-        .into_iter()
-        .filter(|n| match &top {
-            Some(d) => n.accesskit_node().is_descendant_of(&d.accesskit_node()),
-            None => true,
-        })
-        .filter_map(|n| Some((rect(&n).filter(|r| r.width() > 0.0)?, n)))
-        .collect();
-    for (r, n) in &shown {
+    for (r, n) in &shown(h) {
         if r.left() < -0.5 || r.right() > size[0] + 0.5 {
             out.push(format!("{} runs past a side: {r:?}", name(n)));
         }
