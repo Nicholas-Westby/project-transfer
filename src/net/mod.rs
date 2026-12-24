@@ -147,6 +147,8 @@ pub enum NetEvent {
         project: ProjectId,
         peer: InstanceId,
         files: u64,
+        /// Folders it made, which are none of those.
+        folders: u64,
         /// Entries this computer refused; the log says why for each.
         failed: u64,
     },

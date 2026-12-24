@@ -94,8 +94,8 @@ async fn an_unticked_folder_leaves_everything_inside_it_out() {
     let dest = b.dev().join("app");
     assert!(!dest.join("drafts").exists());
     assert_eq!(read(&dest, "drafts.md"), "d");
-    // The folder, the one inside it and their two files.
-    assert_eq!((preview.counts().unticked, summary.unticked), (4, 4));
+    // The files of the folder and of the one inside it.
+    assert_eq!((preview.counts().unticked, summary.unticked), (2, 2));
 }
 
 #[tokio::test]

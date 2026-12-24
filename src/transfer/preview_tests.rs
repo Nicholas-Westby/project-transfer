@@ -101,12 +101,13 @@ fn counts_add_up_across_folders() {
     assert_eq!(
         p.counts(),
         Counts {
-            added: 2,
+            added: 1,
             changed: 2,
             timestamp_only: 1,
             removed_files: 8,
             dest_newer: 0,
             unticked: 0,
+            folders: 1,
         }
     );
     assert!(!p.is_empty());
@@ -230,7 +231,8 @@ fn an_unticked_line_counts_everything_inside_it() {
             timestamp_only: 0,
             removed_files: 0,
             dest_newer: 1,
-            unticked: 2 + 1 + 1 + 7 + 2,
+            unticked: 1 + 1 + 1 + 7 + 2,
+            folders: 0,
         }
     );
     assert!(p.does_something() && !p.all_unticked());

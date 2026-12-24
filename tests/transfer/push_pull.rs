@@ -20,9 +20,10 @@ async fn first_push_creates_everything_including_empty_dirs() {
     let dest = b.dev().join("app");
     assert_eq!(fp.dest_path, dest.display().to_string());
     assert!(fp.dest_will_be_created);
-    // src, src/main.rs, README.md, empty, empty/nested
-    assert_eq!(preview.counts().added, 5);
-    assert_eq!(summary.files, 2);
+    // The folders are src, empty and empty/nested.
+    let c = preview.counts();
+    assert_eq!((c.added, c.folders), (2, 3));
+    assert_eq!((summary.files, summary.folders), (2, 3));
     assert_eq!(summary.bytes, 14);
     assert!(summary.failures.is_empty(), "{:?}", summary.failures);
 
@@ -53,7 +54,27 @@ async fn first_push_creates_everything_including_empty_dirs() {
         (b.id().await, Direction::Push, 2)
     );
     let received = b.received.lock().unwrap().clone();
-    assert_eq!(received, vec![(p.id, a.id().await, 2, 0)]);
+    assert_eq!(received, vec![(p.id, a.id().await, [2, 3], 0)]);
+}
+
+/// The window and the computer it goes to said that nothing came: 0 files.
+#[tokio::test]
+async fn a_folder_that_comes_without_a_file_is_counted_on_both_sides() {
+    let (a, b) = pair_full().await;
+    let src = a.project_dir("app");
+    write(&src, "README.md", "hi");
+    let p = a.add_project("Garden", &[("app", &src)]).await;
+    push(&a, &b, p.id, false).await;
+
+    std::fs::create_dir(src.join("empty")).unwrap();
+    let (_, pushed) = push(&a, &b, p.id, false).await;
+    assert_eq!((pushed.files, pushed.folders), (0, 1));
+    let received = b.received.lock().unwrap().clone();
+    assert_eq!(received.last(), Some(&(p.id, a.id().await, [0, 1], 0)));
+
+    std::fs::create_dir_all(b.dev().join("app/beds/shed")).unwrap();
+    let (_, pulled) = pull(&a, &b, p.id).await;
+    assert_eq!((pulled.files, pulled.folders), (0, 2));
 }
 
 #[tokio::test]
@@ -73,7 +94,7 @@ async fn edit_add_and_delete_mirror_on_the_next_push() {
     std::fs::remove_dir_all(src.join("olddir")).unwrap();
     let (preview, summary) = push(&a, &b, p.id, false).await;
     let c = preview.counts();
-    assert_eq!((c.added, c.changed, c.removed_files), (2, 1, 2));
+    assert_eq!((c.added, c.changed, c.removed_files), (1, 1, 2));
     assert_eq!(summary.removed, 2);
 
     let dest = b.dev().join("app");

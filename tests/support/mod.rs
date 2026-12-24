@@ -19,8 +19,8 @@ use tokio::sync::{RwLock, mpsc};
 pub mod delay;
 pub mod ticks;
 
-/// (project, peer, files, failed) from one `NetEvent::Received`.
-pub type Received = (ProjectId, uuid::Uuid, u64, u64);
+/// (project, peer, [files, folders], failed) from one `NetEvent::Received`.
+pub type Received = (ProjectId, uuid::Uuid, [u64; 2], u64);
 
 pub struct Instance {
     pub shared: Shared,
@@ -104,8 +104,12 @@ impl Instance {
                         project,
                         peer,
                         files,
+                        folders,
                         failed,
-                    } => r.lock().unwrap().push((project, peer, files, failed)),
+                    } => {
+                        let came = (project, peer, [files, folders], failed);
+                        r.lock().unwrap().push(came);
+                    }
                     _ => {}
                 }
             }

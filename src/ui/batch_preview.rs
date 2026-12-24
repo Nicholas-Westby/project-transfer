@@ -102,10 +102,11 @@ pub(super) fn show(ui: &mut Ui, b: &Batch, peer: &str) -> (Option<bool>, Option<
         return (done_row(ui).then_some(true), picked);
     }
     let removes = runs.iter().any(|p| p.counts().removed_files > 0);
-    let changes: u64 = runs.iter().map(|p| file_count(p)).sum();
+    let files: u64 = runs.iter().map(|p| file_count(p)).sum();
+    let folders: u64 = runs.iter().map(|p| p.counts().folders).sum();
     let any = runs.iter().any(|p| p.does_something());
     let descriptions = runs.iter().any(|p| p.description);
-    let label = confirm_label(b.kind, changes, descriptions, peer);
+    let label = confirm_label(b.kind, (files, folders), descriptions, peer);
     (preview_keys::start_row(ui, &label, removes, any), picked)
 }
 
@@ -125,11 +126,17 @@ pub fn title(b: &Batch, peer: &str) -> String {
     }
 }
 
-pub fn confirm_label(kind: TransferKind, changes: u64, descriptions: bool, peer: &str) -> String {
+/// `files` and `folders` as `preview::changes` takes them.
+pub fn confirm_label(
+    kind: TransferKind,
+    (files, folders): (u64, u64),
+    descriptions: bool,
+    peer: &str,
+) -> String {
     // Only descriptions differ; the transfers still carry them.
-    let what = match changes {
-        0 if descriptions => "the descriptions".to_string(),
-        n => plural(n, "file change", "file changes"),
+    let what = match (files, folders) {
+        (0, 0) if descriptions => "the descriptions".to_string(),
+        _ => preview::changes(files, folders),
     };
     match kind {
         TransferKind::Push => format!("Push {what} to {peer}"),
@@ -279,6 +286,9 @@ fn changes(ui: &mut Ui, p: &Preview) {
         if n > 0 {
             ui.label(RichText::new(format!("{n} {what}")).color(color));
         }
+    }
+    if file_count(p) + c.unticked == 0 {
+        widgets::muted(ui, preview::changes(0, c.folders));
     }
 }
 

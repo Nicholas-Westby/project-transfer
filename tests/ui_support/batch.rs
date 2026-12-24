@@ -149,6 +149,7 @@ pub fn finished_batch(s: &UiState) -> Batch {
     let mut b = sync_batch(s);
     b.items[0].state = ItemState::Done(Summary {
         files: 42,
+        folders: 0,
         bytes: 9_800_000,
         removed: 2,
         took_ms: 3_100,

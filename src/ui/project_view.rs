@@ -189,12 +189,11 @@ fn last_transfer(ui: &mut Ui, s: &UiState, p: &Project) {
         (true, Direction::Push) => format!("{who} last pushed here"),
         (true, Direction::Pull) => format!("{who} last pulled from here"),
     };
-    widgets::small_muted(
-        ui,
-        format!(
-            "{verb} {}, {}.",
-            ago(now_ms(), t.at_ms),
-            plural(t.files, "file", "files")
-        ),
-    );
+    let files = match t.files {
+        // It made or removed folders, or brought the description alone.
+        0 => String::new(),
+        n => format!(", {}", plural(n, "file", "files")),
+    };
+    let when = ago(now_ms(), t.at_ms);
+    widgets::small_muted(ui, format!("{verb} {when}{files}."));
 }

@@ -203,6 +203,42 @@ fn the_button_counts_files_like_the_counts_row() {
 }
 
 #[test]
+fn a_new_folder_is_not_counted_as_a_file() {
+    let folder = |rel: &str| {
+        let kind = Kind::Dir;
+        Change::Add(Entry {
+            rel: rel.into(),
+            kind,
+        })
+    };
+    let changes = vec![
+        folder(".git"),
+        Change::Add(file(".git/HEAD")),
+        folder(".git/objects"),
+        folder("docs"),
+        Change::Add(file("docs/plan.md")),
+    ];
+    let p = preview(Direction::Push, changes);
+    assert_eq!(confirm_label(&p, "Desk"), "Push 2 file changes to Desk");
+    let added = group(&p, "Desk").added;
+    // What is new inside .git is one line, and its folders go unsaid.
+    let says = held("Added", p.counts().added, &added);
+    assert_eq!(says, "2 files, 1 folder");
+    assert_eq!(added.last().unwrap().text, ".git contents (1 file)");
+
+    let empty = Change::RemoveDir {
+        rel: "old".into(),
+        files: 0,
+        ignored: 0,
+    };
+    let p = preview(Direction::Pull, vec![folder("new"), empty]);
+    assert_eq!(confirm_label(&p, "Desk"), "Pull 2 folder changes from Desk");
+    let g = group(&p, "Desk");
+    assert_eq!(held("Added", 0, &g.added), "1 folder");
+    assert_eq!(held("Removed", 0, &g.removed), "1 folder");
+}
+
+#[test]
 fn a_skipped_name_is_listed_once_and_summed_up_on_top() {
     let p = preview(Direction::Push, vec![]);
     assert_eq!(skipped(&p), ["aux.txt is reserved on Windows."]);

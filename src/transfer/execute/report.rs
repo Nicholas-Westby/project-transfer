@@ -88,6 +88,7 @@ mod tests {
     fn summary() -> Summary {
         Summary {
             files: 3,
+            folders: 1,
             bytes: 1_500_000,
             removed: 1,
             took_ms: 2_000,

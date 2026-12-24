@@ -34,9 +34,9 @@ pub(super) enum Awaiting {
 /// What an applied change adds to the summary.
 #[derive(Clone, Copy)]
 pub(super) enum Counts {
-    Nothing,
     /// A file with this many content bytes, or a link or a time (0 bytes).
     File(u64),
+    Folder,
     Removal,
 }
 
@@ -97,11 +97,11 @@ impl Run<'_> {
 
     pub(super) fn count(&mut self, c: Counts) {
         match c {
-            Counts::Nothing => {}
             Counts::File(bytes) => {
                 self.summary.files += 1;
                 self.summary.bytes += bytes;
             }
+            Counts::Folder => self.summary.folders += 1,
             Counts::Removal => self.summary.removed += 1,
         }
     }

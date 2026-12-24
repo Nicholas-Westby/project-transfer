@@ -199,6 +199,7 @@ pub fn all(dir: &Path) {
         f.update(|s| {
             s.transfer = TransferState::Finished(Summary {
                 files: 42,
+                folders: 0,
                 bytes: 9_800_000,
                 removed: 2,
                 took_ms: 3_100,

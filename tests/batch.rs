@@ -26,7 +26,9 @@ fn one_batch_fills_a_computer_that_has_no_projects() {
     for item in &ready.items {
         let p = item.preview.as_deref().expect("compared");
         assert_eq!(item.state, ItemState::Ready, "{}", item.name);
-        assert_eq!(p.counts().added, 1 + u64::from(item.name == "api"));
+        let c = p.counts();
+        let src = u64::from(item.name == "api");
+        assert_eq!((c.added, c.folders), (1, src), "{}", item.name);
     }
     a.act(Action::Execute);
     let done = finished(&a);

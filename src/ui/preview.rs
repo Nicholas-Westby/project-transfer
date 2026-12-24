@@ -69,8 +69,31 @@ pub fn file_count(p: &Preview) -> u64 {
     c.added + c.changed + c.timestamp_only + c.removed_files
 }
 
+/// What a list titled `title` holds, for its header: `files` of them and
+/// the folders among its `lines`. A folder that goes is told of by its
+/// files, unless it has none.
+pub fn held(title: &str, files: u64, lines: &[Line]) -> String {
+    let folder = |l: &&Line| l.is_dir && l.tick == Tick::On && noise_root(&l.rel).is_none();
+    let folders = lines.iter().filter(folder).count() as u64;
+    let named = plural(folders, "folder", "folders");
+    let files_named = plural(files, "file", "files");
+    match (files, folders) {
+        (0, 1..) => named,
+        (_, 1..) if title == "Added" => format!("{files_named}, {named}"),
+        _ => files_named,
+    }
+}
+
+/// "6 file changes" or, where no file does, "1 folder change".
+pub fn changes(files: u64, folders: u64) -> String {
+    match (files, folders) {
+        (0, 1..) => plural(folders, "folder change", "folder changes"),
+        _ => plural(files, "file change", "file changes"),
+    }
+}
+
 pub fn confirm_label(p: &Preview, peer: &str) -> String {
-    let changes = plural(file_count(p), "file change", "file changes");
+    let changes = changes(file_count(p), p.counts().folders);
     match p.request.direction {
         Direction::Push => format!("Push {changes} to {peer}"),
         Direction::Pull => format!("Pull {changes} from {peer}"),
@@ -108,14 +131,18 @@ pub fn group(p: &Preview, peer: &str) -> Groups {
             tick_rel: Some(rel.to_string()),
             tick: tick_of(f, rel),
         };
-        // (list, root) -> count, so noise folders become one line per list.
-        let mut noise: Vec<(u8, &str, u64)> = Vec::new();
-        let mut bump = |list: u8, root: &'static str| match noise
-            .iter_mut()
-            .find(|(l, r, _)| *l == list && *r == root)
-        {
-            Some(e) => e.2 += 1,
-            None => noise.push((list, root, 1)),
+        // (list, root) -> files and folders, so noise folders become one
+        // line per list.
+        let mut noise: Vec<(u8, &str, [u64; 2])> = Vec::new();
+        let mut bump = |list: u8, root: &'static str, is_dir: bool| {
+            let known = noise
+                .iter()
+                .position(|(l, r, _)| *l == list && *r == root)
+                .unwrap_or(noise.len());
+            if known == noise.len() {
+                noise.push((list, root, [0; 2]));
+            }
+            noise[known].2[usize::from(is_dir)] += 1;
         };
         for c in &f.plan.changes {
             let list = match c {
@@ -126,7 +153,7 @@ pub fn group(p: &Preview, peer: &str) -> Groups {
             };
             let (rel, is_dir) = path_of(c);
             if let Some(root) = noise_root(rel) {
-                bump(list, root);
+                bump(list, root, is_dir);
                 continue;
             }
             let newer = f.newer.contains(rel);
@@ -157,8 +184,12 @@ pub fn group(p: &Preview, peer: &str) -> Groups {
             let copies = Copies::of(c, p.request.direction);
             g.list(list).push(line(rel, is_dir, text, copies));
         }
-        for (list, root, n) in noise {
-            let text = format!("{root} contents ({})", plural(n, "file", "files"));
+        for (list, root, [files, folders]) in noise {
+            let holds = match files {
+                0 => plural(folders, "folder", "folders"),
+                _ => plural(files, "file", "files"),
+            };
+            let text = format!("{root} contents ({holds})");
             g.list(list).push(line(root, true, text, None));
         }
         // Counted as removed files, so they are listed with the removals.

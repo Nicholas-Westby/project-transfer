@@ -284,6 +284,14 @@ fn the_activity_line_for_a_finished_transfer_tells_the_time_in_minutes() {
         "Pushed 25731 files to Windows PC in 40 min 9 s."
     );
     assert_eq!(said(3_100), "Pushed 25731 files to Windows PC in 3.1 s.");
+    let folders = crate::transfer::Summary {
+        folders: 1,
+        took_ms: 100,
+        ..Default::default()
+    };
+    let pulled =
+        transfer_words::done_sentence(crate::model::Direction::Pull, "Windows PC", &folders);
+    assert_eq!(pulled, "Pulled 1 folder from Windows PC in 0.1 s.");
 }
 
 #[test]

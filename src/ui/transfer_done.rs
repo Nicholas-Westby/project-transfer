@@ -7,15 +7,16 @@ use super::widgets::{self, plural};
 use crate::core::left_unticked;
 use crate::model::Direction;
 use crate::transfer::Summary;
-use crate::units::{size, speed, took};
+use crate::units::{size, speed, took, written};
 use egui::{RichText, Ui};
 use std::time::Duration;
 
 pub(super) fn finished(ui: &mut Ui, sum: &Summary, dir: Direction, peer: &str) {
     let pal = Palette::of(ui.ctx());
+    let went = written(sum.files, sum.folders);
     let verb = match dir {
-        Direction::Push => format!("Pushed {} to {peer}", plural(sum.files, "file", "files")),
-        Direction::Pull => format!("Pulled {} from {peer}", plural(sum.files, "file", "files")),
+        Direction::Push => format!("Pushed {went} to {peer}"),
+        Direction::Pull => format!("Pulled {went} from {peer}"),
     };
     let elapsed = Duration::from_millis(sum.took_ms);
     ui.label(RichText::new(format!("{verb} in {}.", took(elapsed))).color(pal.ink));
@@ -31,11 +32,13 @@ pub(super) fn finished(ui: &mut Ui, sum: &Summary, dir: Direction, peer: &str) {
     if let Some(left) = left_unticked(sum.unticked) {
         widgets::muted(ui, left);
     }
-    let sent = match speed(sum.bytes, elapsed) {
-        Some(rate) => format!("{} sent at {rate}.", size(sum.bytes)),
-        None => format!("{} sent.", size(sum.bytes)),
-    };
-    widgets::small_muted(ui, sent);
+    if sum.files > 0 {
+        let sent = match speed(sum.bytes, elapsed) {
+            Some(rate) => format!("{} sent at {rate}.", size(sum.bytes)),
+            None => format!("{} sent.", size(sum.bytes)),
+        };
+        widgets::small_muted(ui, sent);
+    }
     for (head, failed) in transfer_failed::by_computer(&sum.failures, peer) {
         ui.add_space(8.0);
         ui.label(RichText::new(&head).color(pal.removed));

@@ -10,7 +10,7 @@ use super::{App, dialogs, file_view, pull_offer, rows, transfer_failed, transfer
 use crate::core::{Action, Batch, BatchItem, BatchStep, ItemState, UiState, left_unticked};
 use crate::model::{Direction, TransferKind};
 use crate::transfer::Summary;
-use crate::units::{size, speed, took};
+use crate::units::{size, speed, took, written};
 use egui::{Label, ProgressBar, RichText, Ui};
 use std::time::Duration;
 
@@ -277,10 +277,10 @@ fn result(ui: &mut Ui, item: &BatchItem, peer: &str) {
 
 /// "Pushed 42 files in 3.1 s. Removed 2 files or folders."
 fn done_text(sum: &Summary, d: Direction, peer: &str) -> String {
-    let files = plural(sum.files, "file", "files");
+    let went = written(sum.files, sum.folders);
     let mut text = match d {
-        Direction::Push => format!("Pushed {files} to {peer}"),
-        Direction::Pull => format!("Pulled {files} from {peer}"),
+        Direction::Push => format!("Pushed {went} to {peer}"),
+        Direction::Pull => format!("Pulled {went} from {peer}"),
     };
     text.push_str(&format!(
         " in {}.",

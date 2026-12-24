@@ -112,6 +112,18 @@ pub fn about(d: Duration) -> String {
     }
 }
 
+/// What a transfer wrote: "42 files" or, where no file went, "1 folder".
+pub fn written(files: u64, folders: u64) -> String {
+    let (n, what) = match (files, folders) {
+        (0, 1..) => (folders, "folder"),
+        _ => (files, "file"),
+    };
+    match n {
+        1 => format!("1 {what}"),
+        n => format!("{n} {what}s"),
+    }
+}
+
 /// Average speed, once enough moved for it to mean something.
 pub fn speed(bytes: u64, took: Duration) -> Option<String> {
     let secs = took.as_secs_f64();
@@ -125,6 +137,16 @@ mod tests {
 
     fn s(secs: u64) -> Duration {
         Duration::from_secs(secs)
+    }
+
+    #[test]
+    fn folders_are_told_of_where_no_file_went() {
+        assert_eq!(written(0, 1), "1 folder");
+        assert_eq!(written(0, 2), "2 folders");
+        // The preview and its button count files, so these do too.
+        assert_eq!(written(3, 2), "3 files");
+        assert_eq!(written(1, 0), "1 file");
+        assert_eq!(written(0, 0), "0 files");
     }
 
     #[test]

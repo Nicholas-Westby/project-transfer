@@ -288,7 +288,7 @@ impl Run<'_> {
         // An unticked change leaves its path as it is on both computers.
         for c in fp.chosen().filter(|c| is_dir_change(c)) {
             let rel = written_rel(c);
-            self.simple(side, rel, Op::MakeDir, Counts::Nothing).await?;
+            self.simple(side, rel, Op::MakeDir, Counts::Folder).await?;
         }
         for e in fp.chosen().filter_map(content) {
             self.check_cancel()?;

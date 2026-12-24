@@ -130,7 +130,7 @@ async fn a_push_says_which_step_failed_and_both_computers_log_each_refusal() {
     assert!(log.warned(&["\"same.txt\"", &src, "is not a file"]));
     // B counts what it refused, for its own activity line.
     let received = b.received.lock().unwrap().clone();
-    assert_eq!(received.last(), Some(&(p.id, a.id().await, 0, 2)));
+    assert_eq!(received.last(), Some(&(p.id, a.id().await, [0, 0], 2)));
 }
 
 #[tokio::test]

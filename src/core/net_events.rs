@@ -32,6 +32,7 @@ impl Core {
                 project,
                 peer,
                 files,
+                folders,
                 failed,
             } => {
                 self.sync_projects().await;
@@ -45,7 +46,8 @@ impl Core {
                             .map_or("a paired computer".into(), |v| v.peer.name.clone()),
                     )
                 };
-                let text = format!("Received {} for `{what}` from {who}.", files_word(files));
+                let came = crate::units::written(files, folders);
+                let text = format!("Received {came} for `{what}` from {who}.");
                 if failed == 0 {
                     self.ui.info(text);
                 } else {

@@ -1,7 +1,7 @@
 //! What a transfer will do, and the pure checks that shape it.
 
 use super::sync_count::SyncChoice;
-use crate::manifest::{Change, Plan};
+use crate::manifest::{Change, Kind, Plan};
 use crate::model::{Direction, FolderId, InstanceId, ProjectId};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -185,6 +185,7 @@ impl Replaced {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
+    /// New files. A new folder is none of them.
     pub added: u64,
     pub changed: u64,
     pub timestamp_only: u64,
@@ -196,6 +197,9 @@ pub struct Counts {
     /// Files the transfer leaves as they are, as the line about them is
     /// unticked; an unticked folder counts the files inside it.
     pub unticked: u64,
+    /// Folders the transfer makes, and empty ones it removes, which the
+    /// files don't tell of.
+    pub folders: u64,
 }
 
 impl Preview {
@@ -215,6 +219,7 @@ impl Preview {
             for change in &f.plan.changes {
                 let files = match change {
                     Change::RemoveDir { files, ignored, .. } => files + ignored,
+                    Change::Add(e) if e.kind == Kind::Dir => 0,
                     _ => 1,
                 };
                 if with_ticks && f.is_unticked(change.rel()) {
@@ -222,11 +227,12 @@ impl Preview {
                     continue;
                 }
                 match change {
-                    Change::Add(_) => c.added += 1,
+                    Change::Add(_) => c.added += files,
                     Change::Update { .. } | Change::Replace { .. } => c.changed += 1,
                     Change::TimestampOnly(_) => c.timestamp_only += 1,
                     Change::RemoveFile(_) | Change::RemoveDir { .. } => c.removed_files += files,
                 }
+                c.folders += u64::from(files == 0);
                 c.dest_newer += u64::from(f.newer.contains(change.rel()));
             }
             for r in &f.replaced {

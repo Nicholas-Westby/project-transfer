@@ -78,6 +78,8 @@ pub enum Progress {
 pub struct Summary {
     /// Files and links written, plus files whose time was fixed.
     pub files: u64,
+    /// Folders made, which are none of those.
+    pub folders: u64,
     /// File content bytes sent.
     pub bytes: u64,
     /// Removed entries (a removed folder counts once).

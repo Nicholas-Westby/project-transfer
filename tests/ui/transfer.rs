@@ -56,6 +56,17 @@ fn a_transfer_too_small_to_measure_gives_no_speed() {
 }
 
 #[test]
+fn a_transfer_of_folders_alone_says_that_they_went() {
+    let h = finished(Summary {
+        folders: 2,
+        took_ms: 20,
+        ..Default::default()
+    });
+    h.get_by_label("Pushed 2 folders to Desktop Swift Heron in 0.0 s.");
+    assert!(h.query_by_label_contains("bytes sent").is_none());
+}
+
+#[test]
 fn a_running_transfer_shows_elapsed_and_remaining_time() {
     let fake = FakeBackend::seeded();
     let mut h = ui_harness(fake.clone());

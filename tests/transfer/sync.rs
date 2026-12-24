@@ -163,7 +163,7 @@ async fn send_everything_does_not_turn_a_sync_around() {
     assert_eq!((choice.tally.here, choice.tally.there), (1, 0));
     // Four folders and three files arrive; nothing is removed.
     let c = preview.counts();
-    assert_eq!((c.added, c.removed_files), (7, 0));
+    assert_eq!((c.folders, c.added, c.removed_files), (4, 3, 0));
 }
 
 #[tokio::test]

@@ -87,7 +87,7 @@ fn pair_push_and_see_the_files_on_the_other_computer() {
     let TransferState::Ready(preview) = a.state().transfer.clone() else {
         unreachable!()
     };
-    assert_eq!(preview.counts().added, 2);
+    assert_eq!(preview.counts().added, 1);
     a.act(Action::Execute);
     wait(&a, "the push to finish", |s| {
         matches!(s.transfer, TransferState::Finished(_))

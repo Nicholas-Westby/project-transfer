@@ -1,7 +1,6 @@
 //! The sentences for a finished or failed transfer, apart from the code
 //! that runs one.
 
-use super::net_events::files_word;
 use crate::model::Direction;
 use crate::transfer::Summary;
 
@@ -41,7 +40,7 @@ pub(super) fn done_sentence(d: Direction, peer: &str, s: &Summary) -> String {
     let mut text = format!(
         "{} {} {dir} {peer} in {}.",
         verb(d, true),
-        files_word(s.files),
+        crate::units::written(s.files, s.folders),
         crate::units::took(std::time::Duration::from_millis(s.took_ms))
     );
     if s.removed > 0 {

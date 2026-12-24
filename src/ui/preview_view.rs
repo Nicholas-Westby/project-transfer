@@ -1,7 +1,7 @@
 //! Drawing the preview body: folders, warnings, counts and the lists.
 
 use super::ignore_sheet::Draft;
-use super::preview::{Groups, group, skipped, warnings};
+use super::preview::{self, Groups, group, skipped, warnings};
 use super::preview_folders::folder_lines;
 use super::preview_keys::{self, KEYS};
 use super::preview_line::{List, lines, path_line};
@@ -155,9 +155,10 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Pi
         if items.is_empty() {
             continue;
         }
+        let held = preview::held(title, files, items);
         let header = match unticked {
-            0 => format!("{title} ({})", plural(files, "file", "files")),
-            n => format!("{title} ({}, {n} unticked)", plural(files, "file", "files")),
+            0 => format!("{title} ({held})"),
+            n => format!("{title} ({held}, {n} unticked)"),
         };
         // A batch has a list of each kind for every project.
         let called = match what {
