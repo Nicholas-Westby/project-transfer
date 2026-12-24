@@ -53,7 +53,12 @@ pub fn all(dir: &Path) {
         dir,
         "50-proposal-groups-and-commands",
         with(crate::ui_support::proposals::with_groups),
-        none,
+        |h| {
+            settled(h);
+            h.get_by_label("2. Command groups for garden-planner, Unreviewed")
+                .click_accesskit();
+            settled(h);
+        },
     );
     super::shot(dir, "50-proposal-new", with(new_one), none);
     super::shot(dir, "50-proposal-revise", with(new_one), |h| {
@@ -206,7 +211,12 @@ fn settling(dir: &Path) {
 fn chains(dir: &Path) {
     let size = [1100.0, 1900.0];
     let tall = |name, f| super::shot_at(dir, name, f, size, settled);
-    tall("50p-proposal-chain", with(proposed));
+    super::shot_at(dir, "50p-proposal-chain", with(proposed), size, |h| {
+        settled(h);
+        h.get_by_label("2. New chain: Release in garden-planner, Unreviewed")
+            .click_accesskit();
+        settled(h);
+    });
     tall(
         "50q-proposal-chain-change",
         with(|s| proposed_change(s, &[LAPTOP])),

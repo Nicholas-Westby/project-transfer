@@ -32,6 +32,8 @@ fn a_group_that_needs_a_new_command_can_be_accepted_together_with_it() {
     let fake = with(proposals::with_groups);
     let mut h = ui_harness(fake.clone());
     settle(&mut h);
+    click(&mut h, "2. Command groups for garden-planner, Unreviewed");
+    settle(&mut h);
     h.get_by_label_contains("Move “Package” from “Ungrouped”");
     // By name: only the edits above are numbered.
     h.get_by_label("This moves Package. Accept that one first, or accept all together.");
@@ -64,6 +66,8 @@ fn edits_that_no_longer_fit_still_show_with_why_they_cannot_be_accepted() {
     // Nothing the proposing program would be told to do instead.
     h.get_by_label_contains("The groups on this computer changed since this was proposed");
     assert!(h.get_by_label("Accept").accesskit_node().is_disabled());
+    // Which speaks for itself: there is no list to open it in.
+    assert!(h.query_by_label_contains("Item 1").is_none());
 }
 
 /// The edits can move a command that computer may not run, and a reader
@@ -87,4 +91,33 @@ fn the_setting_says_what_a_paired_computer_can_list_while_it_is_on() {
     click(&mut h, "Let paired computers propose commands");
     assert!(h.query_by_label_contains(on).is_none());
     h.get_by_label_contains("Paired computers can't list your command groups either.");
+}
+
+/// A changed command behind a folded heading may no longer be accepted
+/// as part of a batch that was ready a moment ago.
+#[test]
+fn accept_all_waits_for_a_folded_item_to_be_reviewed_again_after_it_changed() {
+    let fake = with(proposals::with_groups);
+    let mut h = ui_harness(fake.clone());
+    settle(&mut h);
+    click(&mut h, "2. Command groups for garden-planner, Unreviewed");
+    settle(&mut h);
+    assert!(!h.get_by_label("Accept all").accesskit_node().is_disabled());
+    h.get_by_label("1. New command: Package in garden-planner, Viewed");
+    fake.update(|s| {
+        let project = s.proposals[0].items[0].project;
+        let p = s.projects.iter_mut().find(|p| p.id == project).unwrap();
+        p.folders[0].local_path = Some("/new/place".into());
+    });
+    settle(&mut h);
+    h.get_by_label("Review item 1 before accepting all.");
+    assert!(h.get_by_label("Accept all").accesskit_node().is_disabled());
+    click(&mut h, "Accept all");
+    assert!(fake.actions().is_empty());
+    click(
+        &mut h,
+        "1. New command: Package in garden-planner, Unreviewed",
+    );
+    settle(&mut h);
+    assert!(!h.get_by_label("Accept all").accesskit_node().is_disabled());
 }

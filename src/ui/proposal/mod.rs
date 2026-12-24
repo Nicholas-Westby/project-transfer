@@ -4,10 +4,12 @@
 //! the Settings that go with it (`settings`).
 
 mod accept;
+mod batch;
 mod chain;
 mod command;
 mod item;
 pub(super) mod parts;
+mod review;
 mod revise;
 mod rows;
 mod seen;

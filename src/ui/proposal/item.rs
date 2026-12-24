@@ -1,22 +1,20 @@
 //! One item of a proposal in its sheet: what it would add or change, in
 //! full, where it would run and for whom, and the other computer's note in
 //! a frame that says whose words they are. While more than one item waits
-//! it has Reject and Accept of its own. Its heading takes the keyboard,
-//! and nothing else, so the keyboard can be put on it after a decision.
+//! it has Reject and Accept of its own. Its heading is in `batch`.
 
 use super::super::preview_view::ticks;
 use super::super::said;
 use super::super::theme::Palette;
-use super::accept::{Stop, accept};
+use super::accept::{Stop, accept, pressed, settled};
 use super::parts::{pull_files, theirs};
-use super::seen::{Seen, looks};
+use super::review::Review;
+use super::seen::Seen;
 use super::words;
 use crate::core::UiState;
 use crate::model::InstanceId;
-use crate::proposals::{
-    Decision, Item, ProposalId, Received, State, What, command, command_name, offered, shown,
-};
-use egui::{Label, RichText, Ui};
+use crate::proposals::{Decision, Item, ProposalId, Received, State, What, command, command_name};
+use egui::{Id, Label, RichText, Ui, UiBuilder};
 
 /// What every item of a proposal shares.
 pub struct Asked<'a> {
@@ -38,6 +36,8 @@ pub struct Card {
     pub decided: Option<Decision>,
     /// What keeps it from being accepted now, while it waits.
     pub stop: Option<Stop>,
+    /// Where the last of it ends, its buttons if it has any.
+    pub bottom: f32,
 }
 
 /// The name of the command an item is about, and of its project.
@@ -61,7 +61,7 @@ pub fn about(s: &UiState, item: &Item) -> String {
 
 /// "New command: Lint in garden-planner": each item's apart from the
 /// others', as the keyboard stops on it.
-fn heading_of(s: &UiState, item: &Item) -> String {
+pub fn heading_of(s: &UiState, item: &Item) -> String {
     let (name, project) = names(s, item);
     match &item.what {
         What::New(_) => format!("New command: {name} in {project}"),
@@ -73,21 +73,19 @@ fn heading_of(s: &UiState, item: &Item) -> String {
 }
 
 /// Draws `item`, the one at `at`.
-pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> Card {
+pub fn card(
+    ui: &mut Ui,
+    a: &Asked,
+    seen: &mut Seen,
+    at: usize,
+    item: &Item,
+    review: Review<'_>,
+) -> Card {
     let s = a.s;
-    let project = s.projects.iter().find(|p| p.id == item.project);
+    let project = review.project;
     let about = about(s, item);
-    super::parts::heading(ui, &heading_of(s, item), seen.focus == Some((a.id, at)));
     ui.add_space(2.0);
     decided(ui, a, item);
-    let key = (a.id, at);
-    if !item.state.waiting() && !super::revise::details(ui, seen, key, &about) {
-        ui.separator();
-        return Card {
-            decided: None,
-            stop: None,
-        };
-    }
     if !item.note.is_empty() {
         theirs(ui, &format!("Note from {}", a.from_name), |ui| {
             let ink = Palette::of(ui.ctx()).ink;
@@ -98,61 +96,17 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
         let r = ui.add(Label::new(ticks(problem, Palette::of(ui.ctx()).removed)).wrap());
         said::error(ui, &r);
     }
-    let shown = shown(a.of, at, &s.projects, &s.me.input_types);
-    let change = match &item.what {
-        What::Change(c) => Some(c.command),
-        What::ChangeChain(c) => Some(c.command),
-        _ => None,
-    };
-    let mut cannot = match (project, &item.what, &shown) {
-        (None, _, _) => Some("Its project is gone from this computer. Reject it.".to_string()),
-        (Some(_), What::Delete { command: id, .. }, _)
-            if item.state.waiting() && offered(&s.projects, item, *id, a.from).is_none() =>
-        {
-            Some(
-                "This command is gone or no longer offered to that computer. Reject the deletion."
-                    .into(),
-            )
-        }
-        (Some(_), What::Change(_) | What::ChangeChain(_), None) => {
-            Some("The command it changes is gone from this computer. Reject it.".to_string())
-        }
-        (_, _, Some(_))
-            if item.state.waiting()
-                && change.is_some_and(|id| offered(&s.projects, item, id, a.from).is_none()) =>
-        {
-            Some("This command is no longer offered to that computer. Reject the change.".into())
-        }
-        (_, _, Some(sh)) => sh.unacceptable(),
-        _ => None,
-    };
-    let mut hash = shown.as_ref().map(|s| &s.hash);
-    let mut first = shown.as_ref().and_then(|s| s.chain.as_ref()?.waits());
-    let layout;
-    match (project, &item.what, &shown) {
-        (Some(_), What::Groups(plan), _) => {
-            if item.state.waiting() {
-                match crate::proposals::groups::review(a.of, at, &s.projects, &s.me) {
-                    Ok(review) => {
-                        layout = review;
-                        hash = Some(&layout.hash);
-                        first = layout.waits();
-                        super::parts::groups(ui, a.from_name, &layout.lines);
-                    }
-                    // What it asked for still shows, beside why it can't be.
-                    Err(why) => {
-                        super::parts::groups(ui, a.from_name, &plan.requested());
-                        cannot = Some(why);
-                    }
-                }
-            } else {
-                super::parts::groups(ui, a.from_name, &plan.requested());
-            }
-        }
+    let mut cannot = review.cannot.clone();
+    match (project, &item.what, &review.shown) {
+        (Some(_), What::Groups(plan), _) => match &review.layout {
+            Some(layout) => super::parts::groups(ui, a.from_name, &layout.lines),
+            None => super::parts::groups(ui, a.from_name, &plan.requested()),
+        },
         (Some(p), What::New(n), Some(sh)) => super::command::new(ui, a, p, n, sh),
         (Some(p), What::Change(c), Some(sh)) => super::command::change(ui, a, p, item, c, sh),
         (Some(p), What::NewChain(_) | What::ChangeChain(_), Some(sh)) => {
-            if change
+            if review
+                .change
                 .and_then(|id| command(&s.projects, item, id))
                 .is_some_and(|c| c.linked_to.is_some())
             {
@@ -175,7 +129,7 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
         _ => {}
     }
     if item.state.waiting()
-        && let Some(sh) = &shown
+        && let Some(sh) = &review.shown
     {
         let why = super::revise::editor(ui, a, seen, at, item, sh);
         cannot = cannot.or(why);
@@ -184,7 +138,7 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
         let r = ui.add(Label::new(ticks(why, Palette::of(ui.ctx()).removed)).wrap());
         said::label(&r, why);
     }
-    let mut stop = match (cannot.take(), first) {
+    let mut stop = match (cannot.take(), review.waits()) {
         (Some(why), _) => Some(Stop::Cannot(why)),
         (None, Some(why)) if a.own_buttons => {
             ui.add(Label::new(ticks(&why, Palette::of(ui.ctx()).muted())).wrap());
@@ -193,27 +147,32 @@ pub fn card(ui: &mut Ui, a: &Asked, seen: &mut Seen, at: usize, item: &Item) -> 
         _ => None,
     };
     if !matches!(stop, Some(Stop::Cannot(_))) && item.state.waiting() {
-        // Its second starts once someone can see it: not before the window
-        // comes to the front.
-        let looks = looks(hash, project, seen.revisions.get(&key));
-        match a.in_front {
-            false => stop = Some(Stop::Settling),
+        let looks = review.looks(a, seen, at);
+        match settled(ui, a, seen, at, looks) {
             true => {
-                if let Err(left) = seen.settled((a.id, at), looks, a.now) {
-                    ui.ctx()
-                        .request_repaint_after(std::time::Duration::from_secs_f64(left));
-                    stop = Some(Stop::Settling);
-                }
+                seen.reviewed.insert((a.id, at), looks);
             }
+            false => stop = Some(Stop::Settling),
         }
     }
     let decided = match a.own_buttons && item.state.waiting() {
-        true => buttons(ui, a, at, item, &about, stop.as_ref(), seen),
+        // An id of their own: a reason that comes to show above them
+        // leaves the keyboard where it is.
+        true => {
+            let known = UiBuilder::new().scope_id(Id::unique(("decide", a.id, at)));
+            let add = |ui: &mut Ui| buttons(ui, a, at, item, &about, stop.as_ref(), seen);
+            ui.scope_builder(known, add).inner
+        }
         false => None,
     };
+    let bottom = ui.min_rect().bottom();
     ui.add_space(6.0);
     ui.separator();
-    Card { decided, stop }
+    Card {
+        decided,
+        stop,
+        bottom,
+    }
 }
 
 /// What became of an item decided already, in words and its colour.
@@ -269,7 +228,7 @@ fn buttons(
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         let reject = said::named(ui.button("Reject"), &format!("Reject {name}"));
-        if reject.clicked() {
+        if pressed(&reject) {
             return Some(Decision::Reject);
         }
         let (words, label) = match (&item.what, deletes(s, item)) {

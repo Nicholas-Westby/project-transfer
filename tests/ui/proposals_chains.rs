@@ -58,7 +58,11 @@ fn hash(fake: &FakeBackend, at: usize) -> String {
 
 #[test]
 fn a_new_chain_shows_every_step_and_what_else_it_lets_run() {
-    let (_, h) = with(proposed);
+    let (_, mut h) = with(proposed);
+    click(
+        &mut h,
+        "2. New chain: Release in garden-planner, Unreviewed",
+    );
     assert!(shows(&h, "proposes 1 new command and 1 new chain"));
     h.get_by_label("New chain: Release in garden-planner");
     for text in [
@@ -86,6 +90,11 @@ fn a_new_chain_shows_every_step_and_what_else_it_lets_run() {
 #[test]
 fn a_chain_waits_for_the_command_it_needs_unless_all_are_accepted() {
     let (fake, mut h) = with(proposed);
+    click(
+        &mut h,
+        "2. New chain: Release in garden-planner, Unreviewed",
+    );
+    settled(&mut h);
     let accept = "Accept Release in garden-planner";
     assert!(off(&h, accept));
     assert!(shows(

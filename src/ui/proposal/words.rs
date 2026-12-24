@@ -96,13 +96,19 @@ pub fn title(p: &Received, s: &UiState) -> String {
     }
 }
 
+/// What the last decision did, which a screen reader says by itself.
+pub fn just_done(ui: &mut Ui, words: &str) {
+    let r = widgets::small_muted(ui, words);
+    said::polite(ui, &r);
+}
+
 pub fn intro(ui: &mut Ui, s: &UiState, p: &Received) {
     let from = &p.from_name;
     let when = widgets::ago(now_ms(), p.at_ms);
     let ink = Palette::of(ui.ctx()).ink;
     let some = match p.items.len() {
         1 => "",
-        _ => " You can accept some and reject others.",
+        _ => " Open each item to review it. You can accept some and reject others.",
     };
     let said = format!(
         "A program on {from} proposed this {when}. Nothing changes on this computer until you \

@@ -1,0 +1,142 @@
+//! A low window, and what comes into view: the introduction of the
+//! proposal sheet scrolls with the items where it would leave them no
+//! room, its own buttons stay in the window, and an item that opens shows
+//! with its buttons.
+
+use super::proposals::{settle, with};
+use crate::ui_support::a11y::{focused, focused_name};
+use crate::ui_support::proposals;
+use crate::ui_support::remote::DESKTOP;
+use crate::ui_support::{NoPicker, SIZE, build};
+use egui::{Key, Pos2, Rect};
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use project_transfer::core::UiState;
+use project_transfer::proposals::State;
+use project_transfer::remote_commands;
+use project_transfer::ui::App;
+
+type H = Harness<'static, App>;
+
+/// Every caution the introduction can have: Desktop Swift Heron may push
+/// here, and use Push files for garden-planner. And another one waits.
+pub(super) fn cautioned(s: &mut UiState) {
+    proposals::ten(s);
+    proposals::another(s);
+    s.peers[0].peer.allows.may_push_to_me = true;
+    let push = remote_commands::push_files(&[DESKTOP], 0);
+    s.projects[0].commands.push(push);
+}
+
+fn sized(set: fn(&mut UiState), size: [f32; 2]) -> H {
+    let mut h = build(with(set), Box::new(NoPicker), size, 1.0, false);
+    settle(&mut h);
+    h
+}
+
+/// How much of the control called `name` shows, from 0 to 1.
+fn shows(h: &H, name: &str) -> f32 {
+    let at = h.get_by_label(name).rect();
+    let same = |r: Rect| r.min.distance(at.min) < 0.6 && r.max.distance(at.max) < 0.6;
+    h.ctx.viewport(|v| {
+        let all = &v.prev_pass.widgets;
+        let mut of = all.layer_ids().flat_map(|l| all.get_layer(l));
+        let w = of.find(|w| w.enabled && w.sense.is_focusable() && same(w.rect));
+        w.map_or(0.0, |w| w.interact_rect.height().max(0.0) / w.rect.height())
+    })
+}
+
+/// At 200% text the smallest window is 450x300. The introduction left the
+/// items ten points there and put the sheet's buttons under the window.
+#[test]
+fn what_one_accepts_can_be_read_in_a_low_window() {
+    for size in [[450.0, 300.0], [550.0, 360.0], [733.0, 480.0]] {
+        let mut h = sized(cautioned, size);
+        let window = Rect::from_min_size(Pos2::ZERO, size.into());
+        for name in ["Decide later", "Reject all"] {
+            let at = h.get_by_label(name).rect();
+            assert!(window.contains_rect(at), "{size:?}: {name} is at {at:?}");
+        }
+        let starts = "A program on Desktop Swift Heron proposed this";
+        let intro = |h: &H| h.get_by_label_contains(starts).rect();
+        let title = focused(&h).expect("the title has the keyboard").rect();
+        let before = intro(&h);
+        assert!(before.top() > title.bottom(), "{size:?}");
+        let room = h.get_by_label("Decide later").rect().top() - title.bottom();
+        assert!(room > 110.0, "{size:?}: {room} for the items");
+        // Out of their way once the keyboard is on them.
+        let accept = "Accept Lint in garden-planner";
+        h.get_by_label(accept).focus();
+        h.run_ok();
+        assert!(intro(&h).top() < before.top(), "{size:?}: it stays");
+        assert_eq!(shows(&h, accept), 1.0, "{size:?}");
+    }
+}
+
+/// What was decided takes no room from the items there either.
+#[test]
+fn a_low_window_says_what_was_decided_beside_the_buttons() {
+    for (size, low) in [([450.0, 300.0], true), (SIZE, false)] {
+        let fake = with(proposals::ten);
+        let mut h = build(fake.clone(), Box::new(NoPicker), size, 1.0, false);
+        settle(&mut h);
+        press(&mut h, "Reject Lint in garden-planner");
+        fake.update(|s| s.proposals[0].items[0].state = State::Rejected);
+        h.run_ok();
+        let said = h.get_by_label("You rejected Lint in garden-planner. 8 items still wait.");
+        let later = h.get_by_label("Decide later").rect();
+        let beside = later.y_range().contains(said.rect().center().y);
+        assert_eq!(beside, low, "{size:?}: {:?}", said.rect());
+    }
+}
+
+/// Whoever decides by mouse would have to scroll before each decision.
+#[test]
+fn the_next_item_shows_with_its_buttons() {
+    let fake = with(proposals::ten);
+    let mut h = build(fake.clone(), Box::new(NoPicker), SIZE, 1.0, false);
+    settle(&mut h);
+    press(&mut h, "Accept Lint in garden-planner");
+    fake.update(|s| {
+        let command = s.projects[0].commands[0].id;
+        s.proposals[0].items[0].state = State::Accepted { command };
+    });
+    h.run_ok();
+    let next = "2. New command: Run tests in garden-planner, Reviewing";
+    assert_eq!(focused_name(&h), next);
+    for name in [
+        next,
+        "Reject Run tests in garden-planner",
+        "Accept Run tests in garden-planner",
+    ] {
+        assert_eq!(shows(&h, name), 1.0, "{name}");
+    }
+}
+
+/// The last one waiting has its Accept after the reply, as Accept all was.
+/// The two take somewhat more than the app's own first height.
+#[test]
+fn the_last_item_shows_with_its_accept_too() {
+    let fake = with(|s| {
+        proposals::ten(s);
+        s.proposals[0].items.truncate(2);
+    });
+    let size = [SIZE[0], 790.0];
+    let mut h = build(fake.clone(), Box::new(NoPicker), size, 1.0, false);
+    settle(&mut h);
+    press(&mut h, "Reject Lint in garden-planner");
+    fake.update(|s| s.proposals[0].items[0].state = State::Rejected);
+    h.run_ok();
+    let last = "2. New command: Run tests in garden-planner, Reviewing";
+    assert_eq!(focused_name(&h), last);
+    for name in [last, "Accept"] {
+        assert_eq!(shows(&h, name), 1.0, "{name}");
+    }
+}
+
+fn press(h: &mut H, name: &str) {
+    h.get_by_label(name).focus();
+    h.run_ok();
+    h.key_press(Key::Enter);
+    h.run_ok();
+}

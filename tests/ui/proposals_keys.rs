@@ -158,23 +158,30 @@ fn after_an_item_is_decided_the_keyboard_goes_on_to_the_next_one_waiting() {
     fake.update(|s| s.proposals[0].items[0].state = State::Rejected);
     h.run_ok();
     let now = focused_name(&h);
-    assert_eq!(now, "New command: Run tests in garden-planner");
+    assert_eq!(
+        now,
+        "2. New command: Run tests in garden-planner, Reviewing"
+    );
     assert_ne!(now, title);
     h.get_by_label("You rejected Lint in garden-planner. 8 items still wait.");
     // It, and the one rejected before.
-    let rejected = h.get_all_by_label("Rejected: nothing of it changed on this computer.");
-    assert_eq!(rejected.count(), 2);
-    // A key there presses nothing.
+    h.get_by_label("1. New command: Lint in garden-planner, Rejected");
+    h.get_by_label("3. New command: Tag release in garden-planner, Rejected");
+    // Enter there only folds it.
     press(&mut h, Key::Enter);
     assert_eq!(fake.actions().len(), 1);
     assert!(
         h.query_by_label("Lint before each push from Desktop Swift Heron.")
             .is_none()
     );
-    tab_to(&mut h, "Show details for Lint in garden-planner");
+    assert!(
+        h.query_by_label("Reject Run tests in garden-planner")
+            .is_none()
+    );
+    tab_to(&mut h, "1. New command: Lint in garden-planner, Rejected");
     press(&mut h, Key::Enter);
     h.get_by_label("Lint before each push from Desktop Swift Heron.");
-    h.get_by_label("Hide details for Lint in garden-planner");
+    h.get_by_label("Rejected: nothing of it changed on this computer.");
 }
 
 /// What became of an item is said in words, as what it did here.
@@ -187,8 +194,14 @@ fn an_accepted_item_says_what_it_did_here() {
         s.proposals[0].items[0].state = State::Accepted { command };
         s.proposals[0].items[9].state = State::Accepted { command };
     });
-    let h = ui_harness(fake);
+    let mut h = ui_harness(fake);
+    h.get_by_label("1. New command: Lint in garden-planner, Accepted")
+        .click_accesskit();
+    h.run_ok();
     h.get_by_label("Accepted and saved as Install git hooks in garden-planner. Desktop Swift Heron cannot run it directly.");
+    h.get_by_label("10. Pull files for tide-tables, Accepted")
+        .click_accesskit();
+    h.run_ok();
     h.get_by_label(
         "Accepted: Desktop Swift Heron may pull the files of tide-tables from this computer.",
     );

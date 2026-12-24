@@ -268,11 +268,14 @@ must not overlap the recovery folder.
   Proposals require approval on the host. Choose **Revise** before accepting
   to change the script, settings, or who can run it directly. For **Push
   files** and **Pull files**, choose **Revise → Require approval for every
-  remote run** to approve each future transfer individually. Decided items
-  collapse and **Show details** reopens them. **API transfers skip the
-  preview.** Send notifications with `POST /v1/notify`. Choose chimes, spoken
-  labels or silence under **Settings → General → Notifications** on the receiving
-  computer. Open **Help** or see the [API reference](src/control/help.md).
+  remote run** to approve each future transfer individually. In a batch, open
+  a numbered item to review it. Its heading shows its status. A decision opens
+  the next waiting item. **Accept all** requires each waiting item to have been
+  open for a second, again if it changed. An item it could not save opens with
+  the reason. **API transfers skip the preview.** Send notifications with
+  `POST /v1/notify`. Choose chimes, spoken labels or silence under **Settings →
+  General → Notifications** on the receiving computer. Open **Help** or see the
+  [API reference](src/control/help.md).
 
 The app makes a sound for a notification, for proposed commands, for a run
 that needs your approval and for a computer that asks to pair, also while its

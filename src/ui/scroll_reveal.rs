@@ -42,6 +42,26 @@ pub(super) fn through(ui: &Ui, within: Option<Id>, shows: Rect) {
     });
 }
 
+/// What comes into view along with a control.
+#[derive(Clone, Copy)]
+struct Along {
+    id: Id,
+    down: Rangef,
+    pass: u64,
+}
+
+fn along_id() -> Id {
+    Id::unique("what comes into view along with a control")
+}
+
+/// Notes that what is at `down` comes into view with `control`, such as the
+/// item it is the heading of: all of it, or as much as fits from its top.
+pub(super) fn along(ui: &Ui, control: Id, down: Rangef) {
+    let pass = ui.ctx().cumulative_pass_nr();
+    let id = control;
+    ui.data_mut(|d| d.insert_temp(along_id(), Along { id, down, pass }));
+}
+
 /// Brings the control the keyboard just came to into view, if it is in
 /// the area that `ui` is the content of, and says which it is. `own` is
 /// that area as a stop itself, which is in view as it is.
@@ -112,19 +132,19 @@ fn place(ui: &Ui, control: Id) -> Option<Rect> {
             Rangef::new(top, top + view),
         ));
     }
-    let y = match neighbours(ui, control) {
-        Some((before, after)) => {
-            let all = ui.min_rect().y_range();
-            // egui keeps the spacing clear at the edge it scrolls to, which
-            // a stretch as tall as the view would lose at the other edge.
-            let room = view - 2.0 * ui.spacing().item_spacing.y;
-            stretch(room, rect.y_range(), before, after, all)
-        }
-        None => rect.y_range().expand(ROOM),
+    let all = ui.min_rect().y_range();
+    // egui keeps the spacing clear at the edge it scrolls to, which a
+    // stretch as tall as the view would lose at the other edge.
+    let room = view - 2.0 * ui.spacing().item_spacing.y;
+    let along: Option<Along> = ui.data(|d| d.get_temp(along_id()));
+    let along = along.filter(|a| a.id == control && a.pass == now);
+    let y = match (along, neighbours(ui, control)) {
+        (Some(a), _) => Rangef::new(a.down.min, a.down.max.min(a.down.min + room)),
+        (None, Some((before, after))) => stretch(room, rect.y_range(), before, after, all),
+        (None, None) => rect.y_range().expand(ROOM),
     };
     // Never past the content's ends: the area can't scroll there, and
     // egui would go on asking for frames to try.
-    let all = ui.min_rect().y_range();
     let y = Rangef::new(y.min.max(all.min), y.max.min(all.max));
     Some(Rect::from_x_y_ranges(across(ui, rect), y))
 }

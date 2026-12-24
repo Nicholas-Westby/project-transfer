@@ -2,26 +2,9 @@
 use super::super::{between, command_fields, said, tick_mark, widgets};
 use super::item::{Asked, about};
 use super::{Seen, text};
-use crate::proposals::{Item, ProposalId, Revision, Shown, What, command, fold::Reader};
+use crate::proposals::{Item, Revision, Shown, What, command, fold::Reader};
 use crate::remote_commands;
 use egui::Ui;
-
-pub fn details(ui: &mut Ui, seen: &mut Seen, key: (ProposalId, usize), name: &str) -> bool {
-    let open = seen.expanded.contains(&key);
-    let label = if open { "Hide details" } else { "Show details" };
-    let r = said::named(ui.button(label), &format!("{label} for {name}"));
-    let show = said::expansion(ui.ctx(), r.id).unwrap_or(open ^ r.clicked());
-    said::expanded(&r, show);
-    if show != open {
-        if show {
-            seen.expanded.insert(key);
-        } else {
-            seen.expanded.remove(&key);
-        }
-        seen.unshown();
-    }
-    show
-}
 
 pub fn editor(
     ui: &mut Ui,

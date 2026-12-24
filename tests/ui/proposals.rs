@@ -7,7 +7,7 @@
 
 use crate::ui_support::a11y::{dialogs, in_dialog};
 use crate::ui_support::proposals::{self, DEPLOY_AFTER, HIDDEN, PADDED, TEN};
-use crate::ui_support::{FakeBackend, ui_harness};
+use crate::ui_support::{FakeBackend, NoPicker, SIZE, build, ui_harness};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{By, NodeT, Queryable};
@@ -166,7 +166,7 @@ fn an_input_type_shows_as_settings_have_it_and_one_gone_says_so() {
 
 #[test]
 fn ten_items_fit_and_accept_all_comes_after_the_last() {
-    let h = ui_harness(with(proposals::ten));
+    let mut h = ui_harness(with(proposals::ten));
     let title = "Desktop Swift Heron proposes 8 new commands, 1 change and Pull files";
     h.get_by_label(title);
     let headings: Vec<_> = h
@@ -174,7 +174,18 @@ fn ten_items_fit_and_accept_all_comes_after_the_last() {
         .filter(|n| in_dialog(n, title) && n.accesskit_node().data().level() == Some(2))
         .collect();
     assert_eq!(headings.len(), 10);
-    h.get_by_label("Rejected: nothing of it changed on this computer.");
+    h.get_by_label("3. New command: Tag release in garden-planner, Rejected");
+    assert!(
+        h.get_by_label("1. New command: Lint in garden-planner, Reviewing")
+            .accesskit_node()
+            .data()
+            .is_expanded()
+            .unwrap()
+    );
+    assert!(
+        h.query_by_label("Accept Run tests in garden-planner")
+            .is_none()
+    );
     // What goes for every item is said once.
     let pushes = h
         .get_all_by_label_contains("may push to this computer")
@@ -185,12 +196,15 @@ fn ten_items_fit_and_accept_all_comes_after_the_last() {
             .is_none(),
         "a decided item has no buttons"
     );
-    for name in [
-        "Lint in garden-planner",
-        "Bump version in garden-planner",
-        "the change to Deploy preview in garden-planner",
-        "Pull files for tide-tables",
+    for (at, name) in [
+        (1, "Lint in garden-planner"),
+        (8, "Bump version in garden-planner"),
+        (9, "the change to Deploy preview in garden-planner"),
+        (10, "Pull files for tide-tables"),
     ] {
+        if at != 1 {
+            open(&mut h, at);
+        }
         h.get_by_label(&format!("Accept {name}"));
         h.get_by_label(&format!("Reject {name}"));
     }
@@ -206,11 +220,53 @@ fn ten_items_fit_and_accept_all_comes_after_the_last() {
     }
 }
 
+/// Nothing that accepts stays in sight, so the sheet says where it is.
 #[test]
-fn accept_all_accepts_every_item_still_waiting() {
+fn the_sheet_says_where_accept_is_until_it_shows() {
+    for (set, accept) in [
+        (proposals::new_one as fn(&mut UiState), "Accept"),
+        (proposals::ten, "Accept all"),
+    ] {
+        let mut h = build(with(set), Box::new(NoPicker), SIZE, 1.0, false);
+        h.run_ok();
+        let hint = format!("{accept} is at the end.");
+        let (at, later) = (
+            h.get_by_label(&hint).rect(),
+            h.get_by_label("Decide later").rect(),
+        );
+        assert!(at.right() < later.left() && later.y_range().contains(at.center().y));
+        h.get_by_label(accept).scroll_to_me();
+        h.run_ok();
+        assert!(h.query_by_label(&hint).is_none(), "{accept} shows");
+        let now = h.get_by_label("Decide later").rect();
+        assert_eq!(now, later, "nothing moves");
+    }
+}
+
+fn open(h: &mut H, at: usize) {
+    let item = h
+        .get_all_by_role(Role::Button)
+        .find(|n| {
+            n.accesskit_node()
+                .label()
+                .is_some_and(|s| s.starts_with(&format!("{at}. ")))
+        })
+        .unwrap();
+    assert_eq!(item.accesskit_node().data().is_expanded(), Some(false));
+    item.click_accesskit();
+    settle(h);
+}
+
+#[test]
+fn accept_all_waits_for_each_item_then_accepts_every_item_still_waiting() {
     let fake = with(proposals::ten);
     let mut h = ui_harness(fake.clone());
     settle(&mut h);
+    for item in [2, 4, 5, 6, 7, 8, 9, 10] {
+        assert!(h.get_by_label("Accept all").accesskit_node().is_disabled());
+        open(&mut h, item);
+    }
+    assert!(!h.get_by_label("Accept all").accesskit_node().is_disabled());
     h.get_by_label("Accept all").click_accesskit();
     h.run_ok();
     let [Action::Proposal(d)] = &fake.actions()[..] else {

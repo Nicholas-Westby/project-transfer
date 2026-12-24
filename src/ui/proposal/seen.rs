@@ -3,7 +3,7 @@
 //! shown as it is, and where the keyboard goes after a decision.
 
 use crate::model::{InstanceId, Project};
-use crate::proposals::{Decision, ProposalId, Received, Revision, What};
+use crate::proposals::{Decision, ProposalId, Received, Revision, State, What};
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -25,6 +25,35 @@ pub struct Showing {
     pub from_name: String,
 }
 
+/// A decision on its way to the core, for the keyboard to follow.
+#[derive(Clone, Debug, PartialEq)]
+pub struct After {
+    id: ProposalId,
+    /// The item decided by its own buttons. None for all that waited.
+    at: Option<usize>,
+    /// How each item was then. A problem an item had before its user
+    /// decided again says nothing of how the new decision went.
+    was: Vec<(State, Option<String>)>,
+}
+
+impl After {
+    pub fn new(p: &Received, at: Option<usize>) -> Self {
+        let was = p.items.iter().map(|i| (i.state, i.problem.clone()));
+        After {
+            id: p.id,
+            at,
+            was: was.collect(),
+        }
+    }
+
+    /// Whether the decision on the item at `at` came back with a problem.
+    fn failed(&self, p: &Received, at: usize) -> bool {
+        let item = &p.items[at];
+        let before = self.was.get(at).and_then(|(_, problem)| problem.as_ref());
+        item.state.waiting() && item.problem.is_some() && item.problem.as_ref() != before
+    }
+}
+
 #[derive(Default)]
 pub struct Seen {
     /// Put off with "Decide later" or Escape, until "Review proposed
@@ -38,13 +67,16 @@ pub struct Seen {
     /// user's decision: the sheet says so until they go on.
     pub went: Option<Showing>,
     pub revisions: HashMap<(ProposalId, usize), Revision>,
-    pub expanded: HashSet<(ProposalId, usize)>,
+    /// At most one item per proposal. None means the user folded it.
+    pub expanded: HashMap<ProposalId, Option<usize>>,
+    /// The last version of each waiting item shown in full for a second.
+    pub reviewed: HashMap<(ProposalId, usize), u64>,
     /// Since when each item has shown as it does now: what it showed, as
     /// a hash, and when, in the window's seconds.
     since: HashMap<(ProposalId, usize), (u64, f64)>,
-    /// An item decided by its own buttons: once it shows decided, the
-    /// keyboard goes on to the next one still waiting.
-    pub after: Option<(ProposalId, usize)>,
+    /// Once what was decided shows, the keyboard goes on to the next item
+    /// still waiting, or to the first that came back with a problem.
+    pub after: Option<After>,
     /// The item the keyboard goes to this frame.
     pub focus: Option<(ProposalId, usize)>,
     /// What was last decided, said in the sheet.
@@ -64,11 +96,10 @@ impl Seen {
                 .and_then(|p| p.items.get(*at))
                 .is_some_and(|i| i.state.waiting())
         });
-        self.expanded.retain(|(id, _)| waits(id));
+        self.expanded.retain(|id, _| waits(id));
+        self.reviewed.retain(|(id, _), _| waits(id));
         self.since.retain(|(id, _), _| waits(id));
-        if self.after.is_some_and(|(id, _)| !waits(&id)) {
-            self.after = None;
-        }
+        self.after.take_if(|a| !waits(&a.id));
         if self.said.as_ref().is_some_and(|(id, _)| !waits(id)) {
             self.said = None;
         }
@@ -115,34 +146,44 @@ impl Seen {
         }
     }
 
-    /// Once the item decided by its own buttons shows decided: the next
-    /// item still waiting, after it or else before it, for the keyboard,
-    /// and what was decided, in words. Nothing while the decision is on
-    /// its way, and nothing more once it came back with a problem.
+    /// Once what was decided shows: the item the keyboard goes on to, and
+    /// what was decided, in words. Nothing while the decision is on its
+    /// way.
     pub fn moved_on(&mut self, p: &Received, name: impl Fn(usize) -> String) {
-        let Some((id, at)) = self.after.filter(|(id, _)| *id == p.id) else {
+        let Some(after) = self.after.clone().filter(|a| a.id == p.id) else {
             return;
         };
-        let Some(item) = p.items.get(at) else {
-            self.after = None;
-            return;
-        };
-        if item.problem.is_some() {
+        match after.at {
+            Some(at) => self.moved_on_from(p, &after, at, name),
+            None => self.back_from_all(p, &after),
+        }
+    }
+
+    /// From the item at `at`, decided by its own buttons, to the next still
+    /// waiting, after it or else before it. One that came back with a
+    /// problem says why where the keyboard is.
+    fn moved_on_from(
+        &mut self,
+        p: &Received,
+        after: &After,
+        at: usize,
+        name: impl Fn(usize) -> String,
+    ) {
+        let gone = at >= p.items.len();
+        if gone || after.failed(p, at) {
             self.after = None;
             return;
         }
+        let item = &p.items[at];
         if item.state.waiting() {
             return;
         }
         self.after = None;
-        self.unshown();
         let waiting = |i: &usize| p.items[*i].state.waiting();
         let next = (at + 1..p.items.len()).chain(0..at).find(waiting);
-        self.focus = next.map(|n| (id, n));
+        self.go_to(p.id, next);
         let did = match item.state {
-            crate::proposals::State::Accepted { .. } | crate::proposals::State::GroupsAccepted => {
-                "accepted"
-            }
+            State::Accepted { .. } | State::GroupsAccepted => "accepted",
             _ => "rejected",
         };
         let left = p.items.iter().filter(|i| i.state.waiting()).count();
@@ -150,7 +191,40 @@ impl Seen {
             1 => "1 item still waits.".to_string(),
             n => format!("{n} items still wait."),
         };
-        self.said = Some((id, format!("You {did} {}. {still}", name(at))));
+        self.said = Some((p.id, format!("You {did} {}. {still}", name(at))));
+    }
+
+    /// All were accepted but for some that came back with a problem: the
+    /// first of those opens, as its reason shows nowhere else.
+    fn back_from_all(&mut self, p: &Received, after: &After) {
+        let failed: Vec<usize> = (0..p.items.len()).filter(|i| after.failed(p, *i)).collect();
+        let Some(first) = failed.first() else {
+            return;
+        };
+        self.after = None;
+        self.go_to(p.id, Some(*first));
+        if p.items.len() == 1 {
+            return;
+        }
+        let accepted = { p.items.iter().zip(&after.was) }
+            .filter(|(now, (before, _))| before.waiting() && !now.state.waiting())
+            .count();
+        let did = match accepted {
+            0 => String::new(),
+            1 => "You accepted 1 item. ".into(),
+            n => format!("You accepted {n} items. "),
+        };
+        let still = match failed.len() {
+            1 => "1 item could not be accepted and still waits.".to_string(),
+            n => format!("{n} items could not be accepted and still wait."),
+        };
+        self.said = Some((p.id, format!("{did}{still}")));
+    }
+
+    fn go_to(&mut self, id: ProposalId, item: Option<usize>) {
+        self.unshown();
+        self.expanded.insert(id, item);
+        self.focus = item.map(|at| (id, at));
     }
 }
 
@@ -160,9 +234,11 @@ pub fn looks(
     shown: Option<&String>,
     project: Option<&Project>,
     revision: Option<&Revision>,
+    problem: Option<&str>,
 ) -> u64 {
     let mut h = DefaultHasher::new();
     shown.hash(&mut h);
+    problem.hash(&mut h);
     if let Some(p) = project {
         p.name.hash(&mut h);
         p.primary.hash(&mut h);

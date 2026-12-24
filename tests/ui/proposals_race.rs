@@ -243,3 +243,30 @@ fn a_proposal_that_went_says_how() {
     );
     h.get_by_label("Desktop Swift Heron proposes a new command: Tag release");
 }
+
+#[test]
+fn enter_held_while_a_new_item_settles_accepts_nothing() {
+    let fake = FakeBackend::seeded();
+    let mut h = timed(&fake);
+    fake.update(proposals::with_groups);
+    h.run_steps(25);
+    h.get_by_label("2. Command groups for garden-planner, Unreviewed")
+        .click_accesskit();
+    h.run_ok();
+    h.get_by_label("Accept all").focus();
+    h.run_ok();
+    assert!(off(&h, "Accept all"));
+    for n in 0..30 {
+        h.input_mut().events.push(egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: n > 0,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.step();
+    }
+    assert_eq!(focused_name(&h), "Accept all");
+    assert!(!off(&h, "Accept all"));
+    assert!(fake.actions().is_empty());
+}

@@ -48,7 +48,7 @@ pub fn command_name(item: &Item, projects: &[Project]) -> String {
         }
         What::Change(Change { command: id, .. })
         | What::ChangeChain(ChainChange { command: id, .. }) => command(projects, item, *id)
-            .map_or_else(|| "A command that is gone".into(), |c| c.label.clone()),
+            .map_or_else(|| "a command that is gone".into(), |c| c.label.clone()),
         What::Delete { command: id, label } => {
             command(projects, item, *id).map_or_else(|| label.clone(), |c| c.label.clone())
         }

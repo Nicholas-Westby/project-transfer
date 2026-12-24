@@ -1792,12 +1792,14 @@ caught
 cause
 causes
 caution
+cautioned
 cautions
 cb
 cc
 cd
 cd-5678
 cdef
+cease
 ceil
 cel
 cel's
@@ -3898,6 +3900,7 @@ intervals
 into
 intrinsic
 intro
+introduction
 invalid
 invalidate
 invalidates
@@ -5876,6 +5879,7 @@ review
 reviewable
 reviewed
 reviewer
+reviewing
 reviews
 revise
 revised
@@ -6434,6 +6438,7 @@ somebody
 someone
 someone's
 something
+somewhat
 somewhere
 soon
 sooner

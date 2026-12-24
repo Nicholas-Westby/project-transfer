@@ -45,19 +45,21 @@ fn an_item_settles_a_second_after_it_shows_and_again_after_it_changes() {
 fn once_an_item_shows_decided_the_keyboard_goes_to_the_next_that_waits() {
     let mut seen = Seen::default();
     let name = |at: usize| format!("item {at}");
-    seen.after = Some((ID, 1));
+    let waits = proposal(&[State::Waiting; 4]);
+    let decided = After::new(&waits, Some(1));
+    seen.after = Some(decided.clone());
     // On its way: nothing yet.
-    seen.moved_on(&proposal(&[State::Waiting; 4]), name);
-    assert_eq!((seen.after, seen.focus), (Some((ID, 1)), None));
+    seen.moved_on(&waits, name);
+    assert_eq!((&seen.after, seen.focus), (&Some(decided), None));
     let p = proposal(&[State::Waiting, State::Rejected, ACCEPTED, State::Waiting]);
     seen.moved_on(&p, name);
-    assert_eq!((seen.after, seen.focus), (None, Some((ID, 3))));
+    assert_eq!((&seen.after, seen.focus), (&None, Some((ID, 3))));
     assert_eq!(
         seen.said,
         Some((ID, "You rejected item 1. 2 items still wait.".into()))
     );
     // The last one before it, once none after it waits.
-    seen.after = Some((ID, 3));
+    seen.after = Some(After::new(&p, Some(3)));
     let p = proposal(&[State::Waiting, State::Rejected, ACCEPTED, ACCEPTED]);
     seen.moved_on(&p, name);
     assert_eq!(seen.focus, Some((ID, 0)));
@@ -69,11 +71,11 @@ fn once_an_item_shows_decided_the_keyboard_goes_to_the_next_that_waits() {
 
 #[test]
 fn a_decision_that_came_back_with_a_problem_leaves_the_keyboard_where_it_is() {
+    let mut p = proposal(&[State::Waiting, State::Waiting]);
     let mut seen = Seen {
-        after: Some((ID, 0)),
+        after: Some(After::new(&p, Some(0))),
         ..Seen::default()
     };
-    let mut p = proposal(&[State::Waiting, State::Waiting]);
     p.items[0].problem = Some("This changed since it showed.".into());
     seen.moved_on(&p, |at| format!("item {at}"));
     assert_eq!((seen.after, seen.focus, seen.said), (None, None, None));
@@ -84,7 +86,7 @@ fn what_is_kept_goes_with_the_proposal() {
     let mut seen = Seen::default();
     seen.later.insert(ID);
     seen.reply.insert(ID, "Thanks".into());
-    seen.after = Some((ID, 0));
+    seen.after = Some(After::new(&proposal(&[State::Waiting]), Some(0)));
     let _ = seen.settled((ID, 0), 1, 0.0);
     seen.keep(&[proposal(&[State::Waiting])]);
     assert!(seen.later.contains(&ID) && seen.after.is_some());

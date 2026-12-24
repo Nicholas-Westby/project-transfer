@@ -4,8 +4,19 @@
 
 use egui::{
     CollapsingHeader, CollapsingResponse, CornerRadius, EventFilter, Key, Rect, Response, Stroke,
-    Ui,
+    Ui, UiBuilder,
 };
+use std::fmt::Debug;
+use std::hash::Hash;
+
+/// Draws `add` with ids that go by `name`, which is its own among all that
+/// `ui` draws. egui counts what was drawn before into the ids it makes,
+/// `push_id`'s too, so a line that came or went above a control would take
+/// the keyboard off it.
+pub fn keep<R>(ui: &mut Ui, name: impl Hash + Debug, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let id = ui.scope_id().with(name);
+    ui.scope_builder(UiBuilder::new().scope_id(id), add).inner
+}
 
 /// The ring a focused control gets: the stroke framed buttons draw.
 pub fn stroke(ui: &Ui) -> Stroke {

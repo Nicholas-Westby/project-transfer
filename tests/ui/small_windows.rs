@@ -2,7 +2,8 @@
 //! percent lays out like one that much smaller. At 900x600, 733x480 (the
 //! usual window at 150%) and 550x360 (at 200%) nothing is cut off or drawn
 //! over something else; at 450x300 (the smallest window at 200%) every
-//! stop can still be reached and shows once it has the keyboard.
+//! stop can still be reached and shows once it has the keyboard. The sheets
+//! about runs and what other computers ask are in small_windows_sheets.rs.
 
 use crate::ui_support::a11y::{dialogs, focused, focused_name, name, nodes};
 use crate::ui_support::batch::{id, push_batch};
@@ -27,10 +28,11 @@ const SIZES: [[f32; 2]; 3] = [[900.0, 600.0], [733.0, 480.0], [550.0, 360.0]];
 const SMALLEST_ZOOMED: [f32; 2] = [450.0, 300.0];
 
 /// A screen: how the state is set, and what is clicked to reach it.
-struct Screen {
-    name: &'static str,
-    set: fn(&mut UiState),
-    open: &'static [&'static str],
+pub(super) struct Screen {
+    pub name: &'static str,
+    pub set: fn(&mut UiState),
+    /// By name, or with a `*` at its end by how the name starts.
+    pub open: &'static [&'static str],
 }
 
 fn none(_: &mut UiState) {}
@@ -265,7 +267,11 @@ fn at(screen: &Screen, size: [f32; 2]) -> H {
     let mut h = build(fake, Box::new(NoPicker), size, 1.0, false);
     for label in screen.open {
         // The opener, not a menu of the same name.
-        h.get_by(|n| n.role() != Role::Menu && n.label().as_deref() == Some(*label))
+        let named = |name: String| match label.strip_suffix('*') {
+            Some(start) => name.starts_with(start),
+            None => name == *label,
+        };
+        h.get_by(|n| n.role() != Role::Menu && n.label().is_some_and(named))
             .click_accesskit();
         h.run_ok();
     }
@@ -350,9 +356,13 @@ fn overlaps(h: &H, sheet: bool) -> Vec<String> {
 
 #[test]
 fn nothing_is_cut_off_or_drawn_over_in_a_small_or_zoomed_window() {
+    nothing_cut_off(SCREENS);
+}
+
+pub(super) fn nothing_cut_off(screens: &[Screen]) {
     let mut all = Vec::new();
     for size in SIZES {
-        for screen in SCREENS {
+        for screen in screens {
             let h = at(screen, size);
             for f in faults(&h, size) {
                 all.push(format!("{}, {}x{}: {f}", screen.name, size[0], size[1]));
@@ -386,8 +396,12 @@ const TALL_ENOUGH: f32 = 40.0;
 
 #[test]
 fn every_stop_can_be_reached_and_seen_in_the_smallest_window_zoomed() {
+    every_stop_seen(SCREENS);
+}
+
+pub(super) fn every_stop_seen(screens: &[Screen]) {
     let mut all = Vec::new();
-    for screen in SCREENS {
+    for screen in screens {
         let mut h = at(screen, SMALLEST_ZOOMED);
         let mut first = None;
         for n in 0..200 {

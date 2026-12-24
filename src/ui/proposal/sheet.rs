@@ -12,11 +12,11 @@
 //! nothing until what it accepts has shown for a second while the window
 //! is in front (`accept`).
 
-use super::super::{App, dialogs, rows, said, sheets, widgets};
-use super::accept::{Stop, accept};
+use super::super::{App, dialogs, focus, rows, sheets, tips, widgets};
+use super::accept::{Stop, accept, pressed};
 use super::item::{self, Asked};
-use super::seen::Showing;
-use super::words::{Went, intro, reply_field, title, waiting_notice, went};
+use super::seen::{After, Showing};
+use super::words::{Went, intro, just_done, reply_field, title, waiting_notice, went};
 use crate::core::{Action, UiState};
 use crate::proposals::ended::How;
 use crate::proposals::{Decide, Decision, ProposalId, Received};
@@ -24,6 +24,15 @@ use egui::{Id, Ui};
 
 const SHEET: &str = "proposal";
 const WIDTH: f32 = 640.0;
+
+/// In a window lower than this, as it is unless someone makes it larger,
+/// the introduction scrolls with the items: fixed over them, it leaves less
+/// than a short one takes with its buttons.
+const LOW: f32 = 800.0;
+
+/// And lower than this, what was decided last shows beside the sheet's
+/// buttons, not over the items.
+const LOWEST: f32 = 600.0;
 
 impl App {
     /// Drawn after every other sheet: what another computer started.
@@ -91,53 +100,69 @@ impl App {
         let waiting = p.items.iter().filter(|i| i.state.waiting()).count();
         seen.moved_on(p, |at| item::about(s, &p.items[at]));
         let now = ui.input(|i| i.time);
+        let height = ui.ctx().content_rect().height();
+        let (low, lowest) = (height < LOW, height < LOWEST);
+        let done = seen.said.as_ref().filter(|(id, _)| *id == p.id);
+        let done = done.map(|(_, words)| words.clone());
         // A sheet of its own for each proposal, so every control in it
         // goes by the proposal, and one that takes another's place opens
         // anew, with the keyboard on its title and none of the other's.
         let r = dialogs::sheet(ui, (SHEET, p.id), WIDTH, true, |ui| {
             dialogs::sheet_title_unasked(ui, &title(p, s));
             ui.push_id(p.id, |ui| {
-                intro(ui, s, p);
-                if let Some((_, said_now)) = seen.said.as_ref().filter(|(id, _)| *id == p.id) {
-                    let r = widgets::small_muted(ui, said_now);
-                    said::polite(ui, &r);
+                if !low {
+                    intro(ui, s, p);
+                }
+                if let Some(words) = done.as_ref().filter(|_| !lowest) {
+                    just_done(ui, words);
                 }
                 let body = dialogs::sheet_body(ui, |ui| {
-                    ui.add_space(4.0);
-                    ui.separator();
-                    let asked = Asked {
-                        s,
-                        of: p,
-                        id: p.id,
-                        from: p.from,
-                        from_name: &p.from_name,
-                        own_buttons: waiting > 1,
-                        now,
-                        in_front,
-                    };
-                    let mut picked = None;
-                    let mut stops = Vec::new();
-                    for (at, item) in p.items.iter().enumerate() {
-                        let card = ui.push_id(at, |ui| item::card(ui, &asked, seen, at, item));
-                        let card = card.inner;
-                        if let Some(d) = card.decided {
-                            picked = Some((at, d));
-                        }
-                        if item.state.waiting() {
-                            stops.push(card.stop);
-                        }
+                    if low {
+                        intro(ui, s, p);
                     }
-                    seen.focus = None;
-                    reply_field(ui, &p.from_name, &mut reply);
-                    ui.add_space(12.0);
-                    let waits = p.items.iter().filter(|i| i.state.waiting());
-                    let deleting = waits.clone().find_map(|i| item::deletes(s, i));
-                    let push = { waits }.any(|i| i.what == crate::proposals::What::PushFiles);
-                    (picked, accept_all(ui, &stops, deleting, push))
+                    // Counted by themselves, whatever comes to show over them.
+                    focus::keep(ui, "items", |ui| {
+                        ui.add_space(4.0);
+                        ui.separator();
+                        let asked = Asked {
+                            s,
+                            of: p,
+                            id: p.id,
+                            from: p.from,
+                            from_name: &p.from_name,
+                            own_buttons: waiting > 1,
+                            now,
+                            in_front,
+                        };
+                        let batch = super::batch::show(ui, &asked, seen);
+                        reply_field(ui, &p.from_name, &mut reply);
+                        ui.add_space(12.0);
+                        let waits = p.items.iter().filter(|i| i.state.waiting());
+                        let deleting = waits.clone().find_map(|i| item::deletes(s, i));
+                        let push = { waits }.any(|i| i.what == crate::proposals::What::PushFiles);
+                        if let Some(words) = batch.over_all() {
+                            widgets::muted(ui, words);
+                        }
+                        let missing = batch.missing.clone();
+                        let last = accept_all(ui, &batch.stops, deleting, push, missing);
+                        // The last one waiting has its Accept down here.
+                        let end = (waiting == 1).then_some(ui.min_rect().bottom());
+                        batch.show_open(ui, end);
+                        (batch.picked, last, batch.folded)
+                    })
                 });
                 ui.add_space(12.0);
-                let bottom = dialogs::right_row(ui, |ui| bottom_row(ui, waiting)).inner;
-                (body, bottom)
+                let (picked, last, folded) = body;
+                let where_it_is = |ui: &mut Ui| match (&done, last.below) {
+                    (Some(words), _) if lowest => just_done(ui, words),
+                    (_, Some(words)) => {
+                        widgets::small_muted(ui, format!("{words} is at the end."));
+                    }
+                    _ => {}
+                };
+                let buttons = |ui: &mut Ui| bottom_row(ui, waiting, folded.as_deref());
+                let bottom = dialogs::status_row(ui, where_it_is, buttons);
+                ((picked, last.pressed), bottom)
             })
             .inner
         });
@@ -145,10 +170,13 @@ impl App {
         let ((picked, all), bottom) = r.inner;
         let items = match (picked, all, bottom) {
             (Some(one), _, _) => {
-                seen.after = Some((p.id, one.0));
+                seen.after = Some(After::new(p, Some(one.0)));
                 vec![one]
             }
-            (None, true, _) => everything(p, s, seen, true),
+            (None, true, _) => {
+                seen.after = Some(After::new(p, None));
+                everything(p, s, seen, true)
+            }
             (None, false, Some(Bottom::Reject)) => everything(p, s, seen, false),
             (None, false, Some(Bottom::Later)) => return self.put_off(p.id),
             (None, false, None) if r.dismissed => return self.put_off(p.id),
@@ -181,47 +209,59 @@ impl App {
     }
 }
 
+/// The button that accepts all there is.
+struct Last {
+    pressed: bool,
+    /// What it says while it is out of sight.
+    below: Option<&'static str>,
+}
+
 /// After every item and the reply, so that the pointer and the keyboard
 /// pass every item on the way to it: Accept, for the one item that waits,
-/// or Accept all. Whether it was pressed.
-/// `deleting` is what it says when that one item deletes something.
+/// or Accept all.
+/// `deleting` is what it says when that one item deletes something, and
+/// `missing` why not all can be accepted, which stands above it.
 fn accept_all(
     ui: &mut Ui,
     stops: &[Option<Stop>],
     deleting: Option<&'static str>,
     push: bool,
-) -> bool {
+    missing: Option<String>,
+) -> Last {
     let cannot = stops.iter().flatten().find_map(|s| match s {
         Stop::Cannot(why) => Some(why.clone()),
         Stop::Settling | Stop::Later(_) => None,
     });
     let settling = stops.contains(&Some(Stop::Settling));
-    let (words, cannot) = match stops.len() {
-        1 if push => ("Allow Push files", cannot),
-        1 => (deleting.unwrap_or("Accept"), cannot),
-        _ => (
-            if deleting.is_some() && push {
-                "Accept all including deletions and Push files"
-            } else if push {
-                "Accept all including Push files"
-            } else if deleting.is_some() {
-                "Accept all including deletions"
-            } else {
-                "Accept all"
-            },
-            cannot.map(|_| {
-                "Some of these can't be accepted as they are. Decide each on its own.".to_string()
-            }),
-        ),
+    let words = match stops.len() {
+        1 if push => "Allow Push files",
+        1 => deleting.unwrap_or("Accept"),
+        _ if deleting.is_some() && push => "Accept all including deletions and Push files",
+        _ if push => "Accept all including Push files",
+        _ if deleting.is_some() => "Accept all including deletions",
+        _ => "Accept all",
     };
-    let stop = match (cannot, settling) {
+    let stop = match (missing.or(cannot), settling) {
         (Some(why), _) => Some(Stop::Cannot(why)),
         (None, true) => Some(Stop::Settling),
         (None, false) => None,
     };
     let height = ui.spacing().interact_size.y + 4.0;
     let add = |ui: &mut Ui| accept(ui, words, words, true, stop.as_ref());
-    rows::at_right(ui, "accept all", height, add).inner
+    let r = rows::at_right(ui, "accept all", height, add);
+    let shows = ui
+        .clip_rect()
+        .y_range()
+        .contains(r.response.rect.center().y);
+    let brief = if stops.len() == 1 {
+        words
+    } else {
+        "Accept all"
+    };
+    Last {
+        pressed: r.inner,
+        below: (!shows).then_some(brief),
+    }
 }
 
 enum Bottom {
@@ -230,7 +270,8 @@ enum Bottom {
 }
 
 /// What stays on the window while the items scroll: nothing that accepts.
-fn bottom_row(ui: &mut Ui, waiting: usize) -> Option<Bottom> {
+/// `folded` says why the last item waiting can't be rejected out of sight.
+fn bottom_row(ui: &mut Ui, waiting: usize, folded: Option<&str>) -> Option<Bottom> {
     if ui.button("Decide later").clicked() {
         return Some(Bottom::Later);
     }
@@ -238,7 +279,13 @@ fn bottom_row(ui: &mut Ui, waiting: usize) -> Option<Bottom> {
         1 => "Reject",
         _ => "Reject all",
     };
-    if ui.button(reject).clicked() {
+    let on = waiting > 1 || folded.is_none();
+    let reject = ui.add_enabled(on, egui::Button::new(reject));
+    let reject = match folded {
+        Some(why) if !on => tips::off(reject, why),
+        _ => reject,
+    };
+    if pressed(&reject) {
         return Some(Bottom::Reject);
     }
     None

@@ -137,8 +137,14 @@ pub fn sheet_title_unasked(ui: &mut Ui, title: &str) {
 /// A sheet's content between its title and its buttons. It scrolls once
 /// the window is too short for all of it, so the buttons stay on the window.
 pub fn sheet_body<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    let area = body_area(ui).0;
-    super::scroll::show(ui, area, add).inner
+    // Counted by itself, as the buttons are (`foot`): a line that comes to
+    // show above it takes the keyboard off none of its fields.
+    let id = ui.scope_id().with("a sheet's body");
+    ui.scope_builder(UiBuilder::new().scope_id(id), |ui| {
+        let area = body_area(ui).0;
+        super::scroll::show(ui, area, add).inner
+    })
+    .inner
 }
 
 /// `sheet_body` for one of a sheet's tabs. `from_top` starts it at its top,
