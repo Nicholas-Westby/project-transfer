@@ -72,6 +72,8 @@ additionalContext
 addMethod
 AddSharedCommand
 AddSharedFor
+AIOQWYaiuæɑɒɔəɛɜɪʊʌᵻɐ
+AIOWYiuæɑəɛɪɹʊʌ
 AlertDescription
 AlertReceived
 AllowedText
@@ -140,6 +142,7 @@ BufRead
 BufReader
 BufWriter
 BumpVersion
+bˈækspAs
 CalledBack
 CallSync
 caM
@@ -245,11 +248,14 @@ CurrencySymbol
 CursorIcon
 CustomType
 DashPunctuation
+dB
+dBFS
 DBus
 DecimalNumber
 DefaultGuard
 DefaultHasher
 DeleteCommand
+deleteFile
 DeleteProject
 DeleteSharedCommand
 DerivedCoreProperties
@@ -277,6 +283,9 @@ dwForwardMask
 dwForwardMetric1
 dwForwardNextHop
 dwNumEntries
+DynValue
+dəlˈiTᵻd
+dˌuOlˈɪŋɡO
 ECPrivateKey
 EditChain
 EditCommand
@@ -459,7 +468,9 @@ kCFStringNormalizationFormC
 KeepOpen
 KeptBy
 keyEquivalent
+kHz
 KiB
+Kokoro-82M
 LastStarted
 LaunchAgents
 LaunchServices
@@ -480,6 +491,7 @@ LoadOp
 LocalFree
 LocalHost
 LocalShare
+LogLevel
 LSMinimumSystemVersion
 MacBook
 MacOS
@@ -515,6 +527,7 @@ MouseWheelSource
 MouseWheelUnit
 MultilineTextInput
 MutexGuard
+mˌɑŋɡOdˌibˈi
 nA
 NamedGroup
 NamedTempFile
@@ -575,9 +588,13 @@ nTo
 numberOfItems
 NumericValue
 NumExt
+NumPy
 objectAtIndex
 OffsetDateTime
 OffsetInLine
+OggOpusReader
+OggOpusWriter
+OggS
 oidutS
 OlderCallers
 OlderVersion
@@ -596,6 +613,8 @@ OpenProcessToken
 OpenSettings
 OpenStandardInput
 OpenUrl
+OpusEncoder
+OpusHead
 OrderCommands
 OsStr
 OsStrExt
@@ -652,6 +671,8 @@ PeerView
 PendingFile
 PermissionDenied
 PermissionsExt
+PgDn
+PgUp
 PipeWire
 PkgInfo
 pL
@@ -713,10 +734,12 @@ PushedHere
 PushFiles
 PushState
 PutFile
+pɹˈOɾObˌʌf
 QueryFullProcessImageNameW
 RadioButton
 RadioGroup
 RanAs
+RateControl
 RawInput
 ReadFile
 ReadLine
@@ -875,6 +898,7 @@ SignatureScheme
 SignedHandshakeWithUnadvertisedSigScheme
 SigningKey
 SilentlyContinue
+SimpleFileOptions
 sk-proj-Xy7Qa9Lm
 SocketAddr
 SockRef
@@ -921,6 +945,7 @@ TcpKeepalive
 TcpListener
 TcpStream
 TempDir
+TensorRef
 TerminateJobObject
 TerminateProcess
 TessellationOptions
@@ -1045,3 +1070,8 @@ xAAyy
 xAB-1234
 XGlobalHeader
 XHeader
+ZipArchive
+ZipWriter
+ʌmbɹˈɑkO
+ʤˈæŋɡO
+ʤˌiOʤˈAsˌɑn

@@ -176,6 +176,14 @@ and projects. Run it whenever the main window looks different, and commit the
 image. On macOS the session bar leaves space for the system's window
 buttons. On Linux and Windows the app draws them at the right.
 
+Edit the scripts in [tts/tours.json](tts/tours.json). Run `cargo tts setup`
+once, then `cargo tts render pull` to record and check a preview of the Pull
+step. Listen to `tts/target/tours/pull.wav`, then use `cargo tts install pull`
+to update the recording and its word times together. The [narration
+guide](tts/README.md) covers pronunciation, offline use and tests.
+The Rust recording tool has its own workspace and lockfile. App builds,
+installs and updates do not build the tool or fetch models.
+
 `UI_SHOTS_DIR=<folder> cargo test --test ui screenshots` draws every screen
 of the UI tests to PNG files in that folder, and `UI_SHOTS_ONLY=<start>`
 keeps those whose names start so. The `t-` ones show each theme on the main

@@ -1,0 +1,125 @@
+{
+  "pronunciations": {},
+  "clips": {
+    "new": {
+      "script": "New project starts with a folder on this computer. Give the project a name you'll recognize on both computers."
+    },
+    "list": {
+      "script": "Choose a project in this list to see its folders. You can drag projects to put your favorites first."
+    },
+    "peer": {
+      "script": "Open the computer menu and choose Pair another computer. Check that both screens show the same pairing code."
+    },
+    "settings": {
+      "script": "In Settings, choose which files to ignore. You can skip temporary files across all your projects."
+    },
+    "pull": {
+      "script": "Pull brings files here. Check the preview for files that would be replaced or deleted on this computer."
+    },
+    "push": {
+      "script": "Push sends your copy to the other computer. In the preview, untick any file you want to leave alone."
+    },
+    "sync": {
+      "script": "Sync picks one direction for the whole transfer. Check which way it goes before you continue."
+    },
+    "everything": {
+      "script": "Send everything includes ignored files for one transfer. Leave it off to keep your usual exclusions."
+    },
+    "details": {
+      "script": "Sync details sends folder information, descriptions and commands. Use it when the files can stay where they are."
+    },
+    "add": {
+      "script": "Choose Add command to save a script you run often. It runs in the project's primary folder."
+    },
+    "organize": {
+      "script": "Organize lets you group related commands. Put your most frequent tasks together and move that group to the top."
+    },
+    "search": {
+      "script": "Type in Search commands to narrow the list. Press Enter once to move to the first result."
+    },
+    "compact": {
+      "script": "Turn on Compact to show just the names. Choose a name to see the command and its controls."
+    },
+    "help": {
+      "script": "Help has a searchable guide and a list of every tour. Choose the question mark whenever you need it."
+    },
+    "folders-name": {
+      "script": "Choose the project's name to change it. Add a description underneath to remind yourself what it's for."
+    },
+    "folders-star": {
+      "script": "Give a project a star to have the app check it for changes. The project list then shows which computer has newer files."
+    },
+    "folders-table": {
+      "script": "Each row matches a folder here with its copy on the other computer. The two can live in different places."
+    },
+    "folders-add": {
+      "script": "Choose Add folder when a project has files in more than one place. They all move together in each transfer."
+    },
+    "preview-counts": {
+      "script": "Nothing has moved yet. These counts show how many files would be added, changed or removed."
+    },
+    "preview-lines": {
+      "script": "Untick a line to leave that file as it is this time. Choose a file to compare both copies."
+    },
+    "preview-ignore": {
+      "script": "Ignore files leaves out files you never want to transfer. Explain a path tells you why a file is skipped."
+    },
+    "preview-go": {
+      "script": "This button starts the transfer. If anything looks wrong, choose Cancel and no files change."
+    },
+    "run": {
+      "script": "Choose a command's name to run it on this computer. Its output shows up underneath while it runs."
+    },
+    "history": {
+      "script": "History keeps the output of runs since the app started. Open it to see what a command printed earlier."
+    },
+    "command-kinds": {
+      "script": "Write a new command or pick one that's built in. A chain runs several commands one after another."
+    },
+    "command-script": {
+      "script": "Type the script as you would in a terminal. All of its lines run together in the project's primary folder."
+    },
+    "command-inputs": {
+      "script": "A command can ask for a value each time it runs. This note shows how to write that in your script."
+    },
+    "command-share": {
+      "script": "Share a command to use it in other projects too. Linked copies all change when you edit one of them."
+    },
+    "command-remote": {
+      "script": "Tick a paired computer to let it run this command here. Computers you leave unticked can't run it."
+    },
+    "computers-nearby": {
+      "script": "Open Project Transfer on your other computer and it shows up here. Choose Pair, then compare the code on both screens."
+    },
+    "computers-address": {
+      "script": "If a computer isn't listed, type its address here. You can find the address in its Settings."
+    },
+    "computers-allow": {
+      "script": "These boxes set what a paired computer may do here. A push can overwrite your files, and a pull only reads them."
+    },
+    "settings-tabs": {
+      "script": "General has the settings most people change. The other two tabs cover ignored files and advanced options."
+    },
+    "settings-folder": {
+      "script": "Projects from your other computers go in this folder. Choose another one if you keep your work somewhere else."
+    },
+    "settings-look": {
+      "script": "Pick the theme and text size that suit you. These changes show right away."
+    },
+    "settings-checks": {
+      "script": "The app can look for changes in your starred projects. Choose how often it checks."
+    },
+    "settings-save": {
+      "script": "Choose Save settings to keep your other changes. Cancel closes this window without saving them."
+    },
+    "note-text": {
+      "script": "Type or paste something you need for a while. Notes stay in memory and are gone when you quit."
+    },
+    "note-save": {
+      "script": "Save note adds it to your list, so you can open it again. Copy text puts all of it on the clipboard."
+    },
+    "note-send": {
+      "script": "Choose a paired computer and send it a copy. Your own note stays here."
+    }
+  }
+}

@@ -1,5 +1,5 @@
-//! Fixed mono PCM clips. The spoken ones were rendered offline with
-//! local-tts (Kokoro af_heart). Each chime has its own soft mallet motif.
+//! Fixed mono PCM clips. The spoken ones use the Kokoro af_heart voice.
+//! Each chime has its own soft mallet motif.
 use crate::notifications::{Kind, Sound};
 
 pub(super) fn clip(style: Sound, kind: Kind) -> Option<&'static [u8]> {

@@ -94,7 +94,7 @@ fn order(entry: &str) -> (String, &str) {
 }
 
 pub fn excluded(path: &str) -> bool {
-    EXCLUDED.contains(&path)
+    EXCLUDED.contains(&path) || path.ends_with("/Cargo.lock")
 }
 
 /// Rust and TOML strings use backslash escapes.
@@ -212,6 +212,7 @@ mod tests {
     #[test]
     fn leaves_out_generated_files_and_binaries() {
         assert!(excluded("words.txt") && excluded("word-changes.txt") && excluded("Cargo.lock"));
+        assert!(excluded("tts/Cargo.lock"));
         assert!(excluded("phrases.txt") && excluded("phrase-changes.txt"));
         assert!(!excluded("README.md") && !excluded("docs/words.txt"));
         assert_eq!(as_text(b"\x00\x01font".to_vec()), None);
