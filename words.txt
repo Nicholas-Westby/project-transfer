@@ -763,6 +763,7 @@
 40f-remote-smallest
 40g-remote-badge-hover
 40h-remote-waiting
+40i-long-names
 41-remote-runs-editor
 41b-remote-runs-add
 41c-kept-row
@@ -6239,6 +6240,7 @@ recursively
 recv
 recycled
 red
+redesigned
 redirect
 redirected
 redirects

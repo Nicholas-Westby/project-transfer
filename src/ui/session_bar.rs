@@ -10,7 +10,7 @@ use super::title_field::{self, Typed};
 use super::widgets::{self, ago};
 use super::{App, Sheet, focus, help, pair_again, rows, settings, update};
 use crate::core::{Action, PeerView, UiState};
-use egui::{FontId, Frame, Id, Margin, NumExt as _, Panel, RichText, Sense, Ui};
+use egui::{FontId, Frame, Id, Label, Margin, NumExt as _, Panel, RichText, Ui};
 
 /// "Online", "Offline, last seen 3 min ago" and so on.
 pub fn peer_status(p: &PeerView, now: i64) -> String {
@@ -58,12 +58,16 @@ impl App {
                 decor::part(ui, Part::Bar, margin, |ui| {
                     // Zoomed in, or in a narrow window, the other computer goes
                     // on a second row, so nothing runs off the window's edge.
-                    let two = self.two_rows(ui);
+                    let room = room(ui);
+                    let two = self.two_rows(ui, room);
                     let mut wide = [0.0; 2];
                     ui.horizontal(|ui| {
                         ui.set_min_height(30.0);
                         wide[0] = ui
                             .vertical(|ui| {
+                                // A long name gives way to the bar's end.
+                                let most = room - ui.spacing().item_spacing.x;
+                                ui.set_max_width(most.at_least(0.0));
                                 ui.spacing_mut().item_spacing.y = f32::from(apart);
                                 ui.add(
                                     egui::Label::new(
@@ -114,11 +118,9 @@ impl App {
     }
 
     /// Whether the bar takes two rows: whether its parts, as wide as they
-    /// came out the pass before, leave too little room for one.
-    fn two_rows(&mut self, ui: &Ui) -> bool {
+    /// came out the pass before, have too little `room` in one.
+    fn two_rows(&mut self, ui: &Ui, room: f32) -> bool {
         let wide: Option<[f32; 2]> = ui.data(|d| d.get_temp(Id::unique(PARTS)));
-        let tail = rows::width(ui, TAIL).unwrap_or(0.0);
-        let room = ui.available_width() - tail - update::SPACE;
         let two = wide.is_some_and(|[me, peer]| me + 14.0 + peer > room);
         if two != self.view.bar_two_rows {
             self.view.bar_two_rows = two;
@@ -203,13 +205,9 @@ impl App {
             self.view.rename_me = open.then_some(draft);
             return;
         }
-        let r = ui
-            .add(
-                egui::Label::new(RichText::new(&s.me.name).font(name_font).color(pal.ink))
-                    .sense(Sense::click()),
-            )
-            .on_hover_cursor(egui::CursorIcon::Text)
-            .tip("Click or press Enter to rename this computer");
+        let name = RichText::new(&s.me.name).font(name_font).color(pal.ink);
+        let how = "Click or press Enter to rename this computer";
+        let r = title_field::title(ui, Label::new(name).truncate(), how);
         // A button to the keyboard and a screen reader, which a label is not.
         let r = said::named(r, &format!("{}, rename this computer", s.me.name));
         title_field::back(ui, FIELD, &r);
@@ -217,6 +215,13 @@ impl App {
             self.view.rename_me = Some(s.me.name.clone());
         }
     }
+}
+
+/// The room the bar has before its right end, which goes by how wide that
+/// was the pass before.
+fn room(ui: &Ui) -> f32 {
+    let tail = rows::width(ui, TAIL).unwrap_or(0.0);
+    ui.available_width() - tail - update::SPACE
 }
 
 #[cfg(test)]

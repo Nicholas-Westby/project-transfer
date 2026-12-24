@@ -1,9 +1,9 @@
 //! Remote commands, on the computer that asks and the one that keeps
 //! them, and Help with the control API.
 
-use super::{FakeBackend, shot};
-use crate::ui_support::SMALLEST;
+use super::{FakeBackend, shot, shot_at};
 use crate::ui_support::remote::{DEPS, DESKTOP, LAPTOP, TOKEN, kept_for, offered, token_run};
+use crate::ui_support::{SIZE, SMALLEST};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::{CommandRun, ControlState, RunClock, RunStatus};
@@ -13,6 +13,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+const LONG: &str = "Study Virtual Machine Mighty Tiger, Second From the Left";
 const WITH_INPUT: &str = "./scripts/token.sh \"$INPUT_ENVIRONMENT\"";
 
 fn asking(line: &str) -> Arc<FakeBackend> {
@@ -61,6 +62,19 @@ pub fn all(dir: &Path) {
     let mut h = super::window(off, SMALLEST);
     h.run_ok();
     super::finish(dir, "40f-remote-smallest", &mut h);
+    // Two long names in it, as wide as the app opens and zoomed in.
+    let named = || {
+        let f = asking("./token.sh");
+        f.update(|s| {
+            s.me.name = "Living Room Virtual Machine Swift Wombat by the Window".into();
+            s.peers[0].peer.name = LONG.into();
+        });
+        f
+    };
+    for [w, h] in [SIZE, [733.0, 480.0], [450.0, 300.0]] {
+        let name = format!("40i-long-names-{w}x{h}");
+        shot_at(dir, &name, named(), [w, h], none);
+    }
     tall(dir, "40g-remote-badge-hover", asking("./token.sh"), |h| {
         h.get_by_label("Runs on Desktop Swift Heron, API token")
             .hover();

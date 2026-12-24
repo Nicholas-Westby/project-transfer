@@ -3,11 +3,14 @@
 //! out of sight, and the sheet grew too wide or scrolled sideways.
 
 use super::file_inputs::Picker;
+use crate::ui_support::a11y::{name as name_of, nodes, takes_focus};
 use crate::ui_support::typed::{ticket, typed, with_release};
-use crate::ui_support::{FakeBackend, NoPicker, SIZE, build, open_computers, with_older_pairing};
+use crate::ui_support::with_older_pairing;
+use crate::ui_support::{FakeBackend, NoPicker, SIZE, SMALLEST, build, open_computers, remote};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::ui::widgets::display_path;
+use project_transfer::ui::window::draw_buttons;
 use project_transfer::ui::{App, Sheet};
 use std::path::Path;
 use std::sync::Arc;
@@ -20,6 +23,8 @@ const COMPUTER: &str =
 const FOLDER: &str = "/Users/jdoe/Documents/Customers/Orchard Company/2026/Websites/Shop front/\
                       checkout-page-redesign";
 const TYPE: &str = "Ticket number of the issue tracker the customer opened for the checkout page";
+
+const PROJECT: &str = "Shop front for the Orchard Company with the checkout page redesigned";
 
 /// As the app opens, and the smallest window with text at 150%.
 const WINDOWS: [[f32; 2]; 2] = [SIZE, [600.0, 400.0]];
@@ -145,5 +150,122 @@ fn computers_with_long_names_can_be_paired_and_unpaired() {
             end(&h, "Close", &buttons.each_ref().map(String::as_str))
         });
         assert_eq!(ends[0], ends[1], "{size:?}");
+    }
+}
+
+/// Adds to `out` the controls of the bar that don't show whole.
+fn past_the_edge(h: &Harness<'static, App>, out: &mut Vec<String>) {
+    let screen = h.ctx.content_rect();
+    let under = h.get_by_label("Projects").rect().top();
+    let all = nodes(h).into_iter().filter(takes_focus);
+    for n in all.filter(|n| n.rect().bottom() < under) {
+        if !screen.expand(SLACK).contains_rect(n.rect()) {
+            let (of, at, size) = (name_of(&n), n.rect(), screen.size());
+            out.push(format!("{of:.40} at {at:?} in {size}"));
+        }
+    }
+}
+
+/// The names stand in the bar at the top, before Settings and Help and,
+/// but on a Mac, the window's own buttons.
+#[test]
+fn the_bar_keeps_every_button_in_sight_beside_long_names() {
+    let sizes = [
+        SIZE,
+        SMALLEST,
+        [733., 480.],
+        [600., 400.],
+        [550., 360.],
+        [450., 300.],
+    ];
+    let mut out = Vec::new();
+    for size in sizes {
+        for name in ["Desk", "Study Virtual Machine Mighty Tiger", COMPUTER] {
+            for own_buttons in [false, true] {
+                let fake = FakeBackend::seeded();
+                fake.update(|s| {
+                    s.me.name = name.into();
+                    s.peers[0].peer.name = name.into();
+                    remote::offered(s, "op read token");
+                });
+                let mut h = window(fake, size);
+                if own_buttons {
+                    draw_buttons(&h.ctx);
+                }
+                h.run_ok();
+                past_the_edge(&h, &mut out);
+                // Nor beside the field for a new name.
+                click(&mut h, &format!("{name}, rename this computer"));
+                past_the_edge(&h, &mut out);
+            }
+        }
+    }
+    assert!(
+        out.is_empty(),
+        "{} out of sight:\n{}",
+        out.len(),
+        out.join("\n")
+    );
+}
+
+#[test]
+fn a_name_the_bar_cuts_short_shows_whole_under_the_pointer() {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| s.peers[0].peer.name = COMPUTER.into());
+    let shown = |h: &Harness<'static, App>| h.query_all_by_label(COMPUTER).count();
+    for (size, short) in [(SIZE, false), ([450., 300.], true)] {
+        let mut h = window(fake.clone(), size);
+        h.run_ok();
+        let before = shown(&h);
+        h.get_by_label(&format!("{COMPUTER}, choose a computer"))
+            .hover();
+        h.run_ok();
+        assert_eq!(shown(&h) > before, short, "{size:?}");
+    }
+}
+
+/// This computer's name and a project's are cut where they stand. The tip
+/// that says how to change one has the whole of it then.
+#[test]
+fn a_title_cut_short_is_read_whole_with_the_keyboard_too() {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| {
+        s.me.name = COMPUTER.into();
+        s.projects[0].name = PROJECT.into();
+    });
+    for (size, short) in [([1500., 720.], false), ([450., 300.], true)] {
+        let mut h = window(fake.clone(), size);
+        h.run_ok();
+        for (whole, does) in [
+            (COMPUTER, "rename this computer"),
+            (PROJECT, "rename project"),
+        ] {
+            let called = format!("{whole}, {does}");
+            let title = h.get_by_label(&called);
+            let said = title.accesskit_node().description().unwrap_or_default();
+            assert!(said.contains("press Enter to rename"), "{size:?}: {said:?}");
+            assert_eq!(said.starts_with(whole), short, "{size:?}: {said:?}");
+            title.focus();
+            h.run_ok();
+            h.get_by_label(&said);
+        }
+    }
+}
+
+/// Text goes up to 500 percent, which leaves the smallest window less room
+/// than the bar's buttons take.
+#[test]
+fn the_bar_draws_with_text_as_large_as_it_goes() {
+    for percent in [200., 250., 300., 350., 400., 450., 500.] {
+        for own_buttons in [false, true] {
+            let fake = FakeBackend::seeded();
+            fake.update(|s| s.me.name = COMPUTER.into());
+            let mut h = window(fake, SMALLEST.map(|side| side * 100. / percent));
+            if own_buttons {
+                draw_buttons(&h.ctx);
+            }
+            h.run_ok();
+            h.get_by_label("Settings");
+        }
     }
 }

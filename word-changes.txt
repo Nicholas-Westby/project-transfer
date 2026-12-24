@@ -1,3 +1,2 @@
-+tour-hidden
-+tour-hidden-help
-+tour-hidden-setting
++40i-long-names
++redesigned

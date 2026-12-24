@@ -3,6 +3,7 @@
 
 use super::session_bar::peer_status;
 use super::theme::{Palette, semibold};
+use super::tips::Tips as _;
 use super::widgets::{self, dot};
 use super::{App, Sheet, links, menu, pair_again, remote_rows};
 use crate::core::{Action, UiState};
@@ -14,6 +15,9 @@ const DOT: f32 = 10.0;
 /// How wide `widgets::chevron` draws, and how far it sits from the name.
 const CHEVRON: f32 = 7.0;
 const CHEVRON_GAP: f32 = 7.0;
+/// The least a long name is cut to, with its dot and chevron: enough to
+/// tell by and to click.
+const LEAST: f32 = 120.0;
 
 impl App {
     pub(super) fn peer_picker(&mut self, ui: &mut Ui, s: &UiState) {
@@ -39,7 +43,24 @@ impl App {
             text,
             Atom::custom(IdSalt::new("peer chevron"), chevron_room),
         );
-        let button = widgets::frameless(ui, Button::new(atoms));
+        let now = now_ms();
+        let status = match selected {
+            Some(p) => peer_status(p, now),
+            None if s.peers.is_empty() => "Not paired yet".into(),
+            None => "No computer selected".into(),
+        };
+        // A long name gives way to the status after it.
+        let after = links::gap(ui) + widgets::text_width(ui, RichText::new(&status));
+        let room = (ui.available_width() - after).max(LEAST);
+        let button = ui.scope(|ui| {
+            ui.set_max_width(room);
+            widgets::frameless(ui, Button::new(atoms).truncate())
+        });
+        let mut button = button.inner;
+        let whole = button.intrinsic_size().unwrap_or_default().x;
+        if whole > button.rect.width() + 0.5 {
+            button = button.tip(&label);
+        }
         super::tour::mark(ui, super::tour::Target::Peer, &button);
         let (rect, mid) = (button.rect, button.rect.center().y);
         let dot_at = egui::pos2(rect.left() + DOT / 2.0, mid);
@@ -59,12 +80,6 @@ impl App {
             ui.ctx()
                 .accesskit_node_builder(button.id, |n| n.set_value(value));
         }
-        let now = now_ms();
-        let status = match selected {
-            Some(p) => peer_status(p, now),
-            None if s.peers.is_empty() => "Not paired yet".into(),
-            None => "No computer selected".into(),
-        };
         links::room(ui);
         widgets::muted(ui, status);
 

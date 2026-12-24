@@ -5,7 +5,6 @@
 use super::said;
 use super::theme::decor::{self, Part};
 use super::theme::{Palette, title_style};
-use super::tips::Tips as _;
 use super::title_field::{self, Typed};
 use super::widgets::{self, ago, plural};
 use super::{App, Confirm, changes, focus, peer_name, rows, scroll};
@@ -13,7 +12,7 @@ use crate::core::{Action, UiState};
 use crate::model::{Direction, Project};
 use crate::proposals::long_label;
 use crate::transfer::projects::now_ms;
-use egui::{CentralPanel, Frame, Margin, RichText, ScrollArea, Sense, Ui};
+use egui::{CentralPanel, Frame, Margin, RichText, ScrollArea, Ui};
 
 /// The least of a project's name its title row shows beside the buttons.
 const LEAST_TITLE: f32 = 120.0;
@@ -142,17 +141,10 @@ impl App {
                     }
                     self.view.rename_project = open.then_some((id, draft));
                 } else {
-                    let r = ui
-                        .add(
-                            egui::Label::new(
-                                RichText::new(&p.name)
-                                    .text_style(title_style())
-                                    .color(pal.ink),
-                            )
-                            .sense(Sense::click()),
-                        )
-                        .on_hover_cursor(egui::CursorIcon::Text)
-                        .tip("Click or press Enter to rename this project");
+                    let name = RichText::new(&p.name).text_style(title_style());
+                    let name = egui::Label::new(name.color(pal.ink));
+                    let how = "Click or press Enter to rename this project";
+                    let r = title_field::title(ui, name, how);
                     let r = said::named(r, &format!("{}, rename project", p.name));
                     super::tour::mark(ui, super::tour::Target::ProjectName, &r);
                     title_field::back(ui, FIELD, &r);

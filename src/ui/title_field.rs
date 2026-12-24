@@ -2,9 +2,10 @@
 //! computer's: a click or Enter on it puts a field there.
 
 use super::command_fields::named;
+use super::tips::Tips as _;
 use super::widgets;
 use crate::plain::MAX_NAME_CHARS;
-use egui::{FontSelection, Id, Key, Response, TextEdit, Ui};
+use egui::{CursorIcon, FontSelection, Id, Key, Label, Response, Sense, TextEdit, Ui};
 
 /// What came of the field in this pass.
 pub(super) enum Typed {
@@ -48,6 +49,20 @@ pub(super) fn show(
         (true, _) => Typed::Dropped,
         (false, true) => Typed::Done { enter },
         (false, false) => Typed::Open,
+    }
+}
+
+/// The title itself while there is no field, with `how` to have one. Where
+/// it is cut short the tip starts with the whole of it, which egui's own
+/// tooltip shows to a pointer alone.
+pub(super) fn title(ui: &mut Ui, text: Label, how: &str) -> Response {
+    let whole = text.text().to_owned();
+    let text = text.show_tooltip_when_elided(false).sense(Sense::click());
+    let r = ui.add(text).on_hover_cursor(CursorIcon::Text);
+    let wide = r.intrinsic_size().unwrap_or_default().x;
+    match wide > r.rect.width() + 0.5 {
+        true => r.tip(format!("{whole}\n{how}")),
+        false => r.tip(how),
     }
 }
 
