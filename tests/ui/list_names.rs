@@ -1,5 +1,5 @@
 //! Names in the project list: one too long for the list is cut short, and
-//! shows in full when the pointer rests on its row.
+//! shows in full when the pointer rests on its row or the keyboard is on it.
 
 use crate::ui_support::drawn::{cut, leftmost};
 use crate::ui_support::seed::now_ms;
@@ -48,7 +48,7 @@ fn a_cut_off_name_with_a_box_to_tick_shows_in_full_on_hover() {
 }
 
 #[test]
-fn a_cut_off_name_with_a_mark_shows_both_on_hover() {
+fn a_cut_off_name_with_a_mark_shows_both_on_hover_and_with_the_keyboard() {
     let fake = long_named();
     let tide = Uuid::from_u128(11);
     fake.update(|s| {
@@ -57,24 +57,23 @@ fn a_cut_off_name_with_a_mark_shows_both_on_hover() {
         let at_ms = now_ms() - 60_000;
         s.changes.checked.insert(tide, Checked { at_ms, found });
     });
-    let mut h = build(fake, Box::new(NoPicker), SIZE, 1.0, false);
-    // Screen readers hear the name, then what the mark means.
-    let row = h
-        .get_by_label_contains(LONG)
-        .accesskit_node()
-        .label()
-        .unwrap();
-    let said = row.strip_prefix(&format!("{LONG}. ")).unwrap().to_string();
-    h.get_by_label_contains(LONG).hover();
-    h.run();
-    assert_eq!(
-        h.query_all_by_label(LONG).count(),
-        1,
-        "no name in the tooltip"
-    );
-    assert_eq!(
-        h.query_all_by_label(&said).count(),
-        1,
-        "no mark in the tooltip"
-    );
+    for keyboard in [false, true] {
+        let mut h = build(fake.clone(), Box::new(NoPicker), SIZE, 1.0, false);
+        // Screen readers hear the name, then what the mark means, once.
+        let node = h.get_by_label_contains(LONG);
+        let row = node.accesskit_node().label().unwrap();
+        let said = row.strip_prefix(&format!("{LONG}. ")).unwrap().to_string();
+        match keyboard {
+            true => node.focus(),
+            false => node.hover(),
+        }
+        h.run();
+        // On the row itself and in the tooltip.
+        for part in [LONG, &said] {
+            let shown = h.query_all_by_label_contains(part).count();
+            assert_eq!(shown, 2, "{part:?} with the keyboard: {keyboard}");
+        }
+        let row = h.get_by_label(&row);
+        assert_eq!(row.accesskit_node().description(), None);
+    }
 }

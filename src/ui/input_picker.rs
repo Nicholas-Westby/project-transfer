@@ -135,12 +135,9 @@ fn picker(
     let menu = menu::under(&button, &format!("Type of {}", input.label)).width(280.0);
     menu.start(start).show(|ui| {
         let mut item = |ui: &mut Ui, kind: InputType, shown: String| {
-            let about = kind.described();
-            let r = super::marks::choice(ui, kind == *current.base(), shown).on_hover_ui(|ui| {
-                ui.set_max_width(360.0);
-                ui.add(Label::new(small_ticks(&about, pal.ink)).wrap());
-            });
-            if r.clicked() {
+            let about = small_ticks(&kind.described(), pal.ink);
+            let r = super::marks::choice(ui, kind == *current.base(), shown);
+            if tips::item(r, about).clicked() {
                 // As required as it was, whatever the new type takes.
                 picked = Some(current.with_base(kind));
             }

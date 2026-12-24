@@ -24,6 +24,7 @@ disallowed-methods = [
     # A tooltip shows only under a still pointer; an off control's reason
     # reaches no screen reader.
     { path = "egui::response::Response::on_hover_text", reason = "use ui::tips::tip, which shows it with the keyboard too" },
+    { path = "egui::response::Response::on_hover_ui", reason = "use ui::tips::tip, or tips::item in a menu, which show it with the keyboard too" },
     { path = "egui::response::Response::on_disabled_hover_text", reason = "use ui::tips::off, which says it to a screen reader too" },
     # A look may fill a ticked box, which egui's own checkbox cannot.
     { path = "egui::ui::Ui::checkbox", reason = "use ui::tick_mark::checkbox, which fills a ticked box where the look does" },

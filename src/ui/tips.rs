@@ -5,7 +5,14 @@
 
 use super::theme::{self, Palette};
 use super::widgets::BADGE_PAD;
-use egui::{Button, Popup, PopupKind, Response, RichText, Ui, WidgetText, vec2};
+use egui::{Button, Frame, Label, Popup, PopupKind, Rect, RectAlign, Response, RichText, Tooltip};
+use egui::{Ui, WidgetText, vec2};
+
+/// How wide the explanation of a menu's item is, and how narrow it can get
+/// beside the menu before it is too long a column to read.
+const ITEM: std::ops::RangeInclusive<f32> = 160.0..=360.0;
+/// From the menu to the explanation beside it.
+const BESIDE: f32 = 4.0;
 
 /// `r` explained by `text`: under the pointer, beside `r` while it has the
 /// keyboard, and to a screen reader as its description (egui sets that).
@@ -26,6 +33,52 @@ pub fn tip(r: Response, text: impl Into<WidgetText>) -> Response {
             .show(|ui| ui.label(shown));
     }
     r.on_hover_text(text)
+}
+
+/// `tip` for `r`, an item of a menu that is open. `text` shows beside the
+/// menu, as under the item it would lie over the ones to go to next. A
+/// window with no room there shows it under the item, to the pointer alone.
+#[allow(clippy::disallowed_methods)]
+pub fn item(r: Response, text: impl Into<WidgetText>) -> Response {
+    let text = text.into();
+    super::said::described(&r, text.text());
+    let words = |ui: &mut Ui, wide: f32| {
+        ui.set_max_width(wide);
+        ui.add(Label::new(text.clone()).wrap());
+    };
+    let window = r.ctx.content_rect();
+    let menu = r.ctx.memory(|m| m.area_rect(r.layer_id.id));
+    let menu = menu.unwrap_or(r.rect);
+    let frame = Frame::popup(&r.ctx.global_style()).total_margin().sum().x;
+    let left = menu.left() - window.left() - BESIDE - frame;
+    let right = window.right() - menu.right() - BESIDE - frame;
+    let wide = left.max(right).min(*ITEM.end());
+    if wide < *ITEM.start() {
+        return r.on_hover_ui(|ui| words(ui, *ITEM.end()));
+    }
+    let (top, bottom) = match right >= wide {
+        true => (RectAlign::RIGHT_START, [RectAlign::RIGHT_END]),
+        false => (RectAlign::LEFT_START, [RectAlign::LEFT_END]),
+    };
+    let at = Rect::from_x_y_ranges(menu.x_range(), r.rect.y_range());
+    // One at a time: of the item the pointer rests on, or else of the one
+    // with the keyboard, in the same place.
+    let (pointed, now) = (r.layer_id.id.with("pointed"), r.ctx.cumulative_pass_nr());
+    let mut tip = Tooltip::for_enabled(&r);
+    let popup = tip.popup.anchor(at).gap(BESIDE).width(wide);
+    tip.popup = popup.align(top).align_alternatives(&bottom);
+    if tip.show(|ui| words(ui, wide)).is_some() {
+        r.ctx.data_mut(|d| d.insert_temp(pointed, now));
+    }
+    let last: Option<u64> = r.ctx.data(|d| d.get_temp(pointed));
+    if r.has_focus() && last.is_none_or(|last| last + 1 < now) {
+        let popup = Popup::from_response(&r).kind(PopupKind::Tooltip);
+        let popup = popup.id(r.id.with("keyboard tip"));
+        let popup = popup.anchor(at).gap(BESIDE).width(wide);
+        let popup = popup.align(top).align_alternatives(&bottom);
+        popup.show(|ui| words(ui, wide));
+    }
+    r
 }
 
 /// `r`, off for the reason `why`, which shows under the pointer and is its

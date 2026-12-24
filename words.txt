@@ -6437,6 +6437,7 @@ rest
 restart
 restarted
 restarts
+rested
 restore
 restore-pending
 restore-rollback

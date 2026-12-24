@@ -3,10 +3,14 @@
 //! control that is off says why in words; a badge opens its meaning; a cut
 //! path keeps its whole text.
 
+use crate::ui_support::a11y::focused_name;
 use crate::ui_support::remote::offered;
-use crate::ui_support::{FakeBackend, NoPicker, SMALLEST, build, ui_harness};
+use crate::ui_support::typed::{typed, with_release};
+use crate::ui_support::{FakeBackend, NoPicker, SIZE, SMALLEST, build, buttons, ui_harness};
 use egui::accesskit::Role;
+use egui::{Key, Rect, pos2, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
+use project_transfer::input_types::InputType;
 
 #[test]
 fn sync_says_what_it_does_to_a_screen_reader_and_with_the_keyboard_on_it() {
@@ -58,4 +62,59 @@ fn a_cut_path_keeps_its_whole_text() {
         false,
     );
     h.get_by_label("/Users/jdoe/Dev/garden-planner/plant-data");
+}
+
+/// Opens the menu of types on an input that takes a whole number and goes
+/// on to the type after that, with the keys or the `pointer`. Says what that
+/// one's rule is, where the menu's items are and where the rule shows, if it
+/// does.
+fn types(size: [f32; 2], pointer: bool) -> (String, Vec<Rect>, Option<Rect>) {
+    let (fake, _) = with_release("echo $INPUT_COUNT", vec![typed("INPUT_COUNT", "integer")]);
+    let mut h = build(fake, Box::new(NoPicker), size, 1.0, false);
+    buttons(&h, "Edit").last().unwrap().click_accesskit();
+    h.run();
+    h.get_by_label("Type of Count: Whole number").focus();
+    h.run();
+    h.key_press(Key::Enter);
+    h.run();
+    if pointer {
+        h.get_by_role_and_label(Role::MenuItemRadio, "Number")
+            .hover();
+        // It shows once the pointer has rested there, and the one for the
+        // type with the keyboard no longer does.
+        h.run_steps(60);
+        let other = InputType::builtin("integer").described().replace('`', "");
+        assert!(h.query_by_label(&other).is_none(), "{size:?}: both show");
+    } else {
+        h.key_press(Key::ArrowDown);
+        h.run();
+        assert_eq!(focused_name(&h), "Number");
+    }
+    let rule = InputType::builtin("number").described().replace('`', "");
+    let item = h.get_by_role_and_label(Role::MenuItemRadio, "Number");
+    assert_eq!(item.accesskit_node().description(), Some(rule.clone()));
+    let items = h.query_all_by_role(Role::MenuItemRadio);
+    let items = items.map(|n| n.rect()).collect();
+    let shown = h.query_by_label(&rule).map(|n| n.rect());
+    (rule, items, shown)
+}
+
+/// Under its item it would lie over the types to go to next.
+#[test]
+fn a_type_in_the_menu_is_explained_beside_it() {
+    // The smallest window comes last, at 150% and 160% text.
+    let small = [[600.0, 400.0], [562.5, 375.0]];
+    let sizes = [SIZE, [900.0, 600.0]].into_iter().chain(small);
+    for (size, pointer) in sizes.flat_map(|s| [(s, false), (s, true)]) {
+        let (rule, items, shown) = types(size, pointer);
+        let at = shown.unwrap_or_else(|| panic!("no {rule:?} at {size:?}, {pointer}"));
+        let window = Rect::from_min_size(pos2(0.0, 0.0), vec2(size[0], size[1]));
+        assert!(window.contains_rect(at), "{at:?} in {size:?}");
+        let over = items.iter().filter(|i| i.intersects(at)).count();
+        assert_eq!(over, 0, "{at:?} lies over types at {size:?}, {pointer}");
+    }
+    // No room on either side: it is read once the type is chosen, and under
+    // the pointer, which leaves it to go on.
+    assert_eq!(types([450.0, 300.0], false).2, None);
+    assert!(types([450.0, 300.0], true).2.is_some());
 }

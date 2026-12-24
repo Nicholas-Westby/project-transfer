@@ -784,12 +784,14 @@ QueryFullProcessImageNameW
 RadioButton
 RadioGroup
 RanAs
+RangeInclusive
 RateControl
 RawInput
 ReadFile
 ReadLine
 ReadSomethingNew
 RecoverFile
+RectAlign
 RectShape
 RefCell
 RefCnt

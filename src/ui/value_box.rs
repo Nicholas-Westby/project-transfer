@@ -96,6 +96,7 @@ pub(super) fn value_box(
         // The two buttons already say all there is to choose from.
         None if !leaving_says || any_text => {}
         None => {
+            #[allow(clippy::disallowed_methods)] // in full as text once a value doesn't fit
             ui.add(Label::new(small_ticks(&kind.hint(), pal.muted())).wrap())
                 .on_hover_ui(|ui| {
                     ui.set_max_width(360.0);

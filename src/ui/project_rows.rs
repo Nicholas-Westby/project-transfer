@@ -58,15 +58,17 @@ fn hover_text(r: egui::Response, name: &str, mark: Option<&Mark>) -> egui::Respo
     let cut = r
         .intrinsic_size()
         .is_some_and(|s| s.x > r.rect.width() + 0.5);
-    match (cut, mark) {
-        (false, None) => r,
+    let r = match (cut, mark) {
+        (false, None) => return r,
         (false, Some(m)) => r.tip(&m.said),
         (true, None) => r.tip(name),
-        (true, Some(m)) => r.on_hover_ui(|ui| {
-            ui.label(name);
-            ui.label(&m.said);
-        }),
-    }
+        (true, Some(m)) => r.tip(format!("{name}\n{}", m.said)),
+    };
+    // The row is named by all of that (`said`): a screen reader would say
+    // it twice.
+    r.ctx
+        .accesskit_node_builder(r.id, |n| n.clear_description());
+    r
 }
 
 /// A row's name for screen readers, with what its mark means.
