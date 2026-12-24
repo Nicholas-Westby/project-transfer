@@ -41,6 +41,9 @@ impl App {
                 }
             }
             UpdateState::Updating { version, step, .. } => {
+                if SPINNER > room {
+                    return false;
+                }
                 let text = format!("Updating to v{version}…");
                 ui.add(Spinner::new().size(SPINNER))
                     .tip(progress(version, *step));
@@ -195,6 +198,15 @@ pub(super) fn dot(ui: &Ui, cog: Rect) {
     let pal = Palette::of(ui.ctx());
     let at = cog.right_top() + vec2(-5.0, 6.0);
     ui.painter().circle_filled(at, 3.5, pal.route);
+}
+
+/// What the Settings button is called while it has that mark.
+pub(super) fn told(s: &UiState) -> &'static str {
+    match &s.update {
+        UpdateState::Updating { .. } => "Settings, update under way",
+        UpdateState::Installed(_) => "Settings, update installed",
+        _ => "Settings, update available",
+    }
 }
 
 /// Whether `version` is still the one on offer, so its question stands.

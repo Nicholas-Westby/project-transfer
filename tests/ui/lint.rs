@@ -6,7 +6,7 @@
 use crate::ui_support::{FakeBackend, NoPicker, SMALLEST, build, sample_preview, ui_harness};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::kittest::{NodeT, Queryable};
-use project_transfer::core::{TransferState, UpdateState};
+use project_transfer::core::{TransferState, UpdateState, UpdateStep};
 
 #[test]
 fn every_screen_names_its_controls_and_says_what_they_are() {
@@ -74,18 +74,38 @@ fn the_computer_picker_says_which_computer_is_chosen() {
 fn an_update_behind_the_cog_is_said() {
     let fake = FakeBackend::seeded();
     fake.update(|s| {
-        s.update = UpdateState::Available("0.1.95".into());
         // With two rows the update can move back into view. At the
-        // largest text size even the first row has no space for it.
+        // largest text size even the first row has no space for it, nor
+        // beside a name that is cut short for the spinner of one under way.
         s.me.text_size = project_transfer::model::TextSize(200);
-        s.me.name = "Workshop MacBook Pro 16-inch".into();
+        s.me.name = "Workshop MacBook Pro 16-inch beside the lathe".into();
         let picked = s.selected_peer;
         if let Some(p) = s.peers.iter_mut().find(|p| Some(p.peer.id) == picked) {
             p.peer.name = "Upstairs Windows Desktop".into();
             p.online = false;
         }
     });
-    let mut h = build(fake, Box::new(NoPicker), SMALLEST, 1.0, false);
-    h.run();
-    h.get_by_role_and_label(Role::Button, "Settings, update available");
+    let mut h = build(fake.clone(), Box::new(NoPicker), SMALLEST, 1.0, false);
+    let version = || "0.1.95".to_string();
+    let under_way = UpdateState::Updating {
+        version: version(),
+        step: UpdateStep::Building,
+        detail: String::new(),
+    };
+    for (update, said) in [
+        (UpdateState::Off, "Settings"),
+        (
+            UpdateState::Available(version()),
+            "Settings, update available",
+        ),
+        (under_way, "Settings, update under way"),
+        (
+            UpdateState::Installed(version()),
+            "Settings, update installed",
+        ),
+    ] {
+        fake.update(|s| s.update = update);
+        h.run_ok();
+        h.get_by_role_and_label(Role::Button, said);
+    }
 }

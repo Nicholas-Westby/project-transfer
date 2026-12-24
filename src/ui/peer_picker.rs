@@ -6,7 +6,7 @@ use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
 use super::widgets::{self, dot};
 use super::{App, Sheet, links, menu, pair_again, remote_rows};
-use crate::core::{Action, UiState};
+use crate::core::{Action, PeerView, UiState};
 use crate::transfer::projects::now_ms;
 use egui::{Atom, Button, FontId, IdSalt, RichText, Role, Ui, Vec2, WidgetInfo};
 
@@ -19,19 +19,40 @@ const CHEVRON_GAP: f32 = 7.0;
 /// tell by and to click.
 const LEAST: f32 = 120.0;
 
+fn selected(s: &UiState) -> Option<&PeerView> {
+    s.selected_peer.and_then(|id| s.peer(id))
+}
+
+/// What the picker says, and the status after it.
+fn said(s: &UiState) -> (String, String) {
+    match selected(s) {
+        Some(p) => (p.peer.name.clone(), peer_status(p, now_ms())),
+        None if s.peers.is_empty() => ("Pair a computer".into(), "Not paired yet".into()),
+        None => ("Choose a computer".into(), "No computer selected".into()),
+    }
+}
+
+fn named(label: &str) -> RichText {
+    RichText::new(label).font(FontId::new(15.0, semibold()))
+}
+
+/// How wide the picker and its status are with nothing cut short.
+pub(super) fn width(ui: &Ui, s: &UiState) -> f32 {
+    let (label, status) = said(s);
+    let name = widgets::text_width(ui, named(&label));
+    let picker = DOT + ui.spacing().item_spacing.x + name + CHEVRON_GAP + CHEVRON;
+    picker + links::gap(ui) + widgets::text_width(ui, RichText::new(status))
+}
+
 impl App {
     pub(super) fn peer_picker(&mut self, ui: &mut Ui, s: &UiState) {
         let pal = Palette::of(ui.ctx());
-        let selected = s.selected_peer.and_then(|id| s.peer(id));
-        let (dot_color, label) = match selected {
-            Some(p) if p.online => (pal.added, p.peer.name.clone()),
-            Some(p) => (pal.muted(), p.peer.name.clone()),
-            None if s.peers.is_empty() => (pal.muted(), "Pair a computer".to_string()),
-            None => (pal.muted(), "Choose a computer".to_string()),
+        let selected = selected(s);
+        let dot_color = match selected {
+            Some(p) if p.online => pal.added,
+            _ => pal.muted(),
         };
-        let text = RichText::new(label.clone())
-            .font(FontId::new(15.0, semibold()))
-            .color(pal.ink);
+        let (label, status) = said(s);
         // The dot and the chevron are drawn inside the button, so its
         // highlight and its click take in the whole control. The name keeps
         // the place a dot beside it gave it.
@@ -40,15 +61,9 @@ impl App {
         let chevron_room = Vec2::new(CHEVRON_GAP - spacing.icon_spacing + CHEVRON, CHEVRON);
         let atoms = (
             Atom::custom(IdSalt::new("peer dot"), dot_room),
-            text,
+            named(&label).color(pal.ink),
             Atom::custom(IdSalt::new("peer chevron"), chevron_room),
         );
-        let now = now_ms();
-        let status = match selected {
-            Some(p) => peer_status(p, now),
-            None if s.peers.is_empty() => "Not paired yet".into(),
-            None => "No computer selected".into(),
-        };
         // A long name gives way to the status after it.
         let after = links::gap(ui) + widgets::text_width(ui, RichText::new(&status));
         let room = (ui.available_width() - after).max(LEAST);
@@ -100,7 +115,7 @@ impl App {
                         dot(ui, if p.online { pal.added } else { pal.muted() });
                         let text = RichText::new(&p.peer.name).color(pal.ink);
                         let r = super::marks::choice(ui, is_selected, text);
-                        widgets::small_muted(ui, peer_status(p, now));
+                        widgets::small_muted(ui, peer_status(p, now_ms()));
                         r
                     })
                     .inner;

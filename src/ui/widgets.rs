@@ -148,10 +148,13 @@ pub fn dot(ui: &mut Ui, color: Color32) {
     ui.painter().circle_filled(rect.center(), 4.0, color);
 }
 
+/// How wide `swap_glyph` draws.
+pub const GLYPH: f32 = 22.0;
+
 /// Two opposed arrows between this computer and the peer. Drawn, because
 /// the bundled fonts have no ⇄.
 pub fn swap_glyph(ui: &mut Ui, color: Color32) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(22.0, 16.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(GLYPH, 16.0), Sense::hover());
     let p = ui.painter();
     let stroke = egui::Stroke::new(1.6, color);
     let (l, r) = (rect.left() + 2.0, rect.right() - 2.0);

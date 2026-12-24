@@ -4462,6 +4462,7 @@ lately
 latency
 later
 latest
+lathe
 latin
 latin-1
 launch
@@ -6590,6 +6591,7 @@ routes
 routing
 row
 row's
+rowan
 rows
 royalty-free
 rposition

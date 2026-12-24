@@ -118,8 +118,8 @@ pub struct View {
     pub(super) applied_theme: Option<(ThemeChoice, u32)>,
     /// The text size the settings had and the window has, as last seen.
     pub(super) text_size: Option<super::text_size::Sizes>,
-    /// Where the top bar's right end began last frame: the version,
-    /// Settings and Help. What the bar adds on the left stops short of it.
+    /// Where the top bar's right end begins: the version, Settings and
+    /// Help. What the bar adds on the left stops short of it.
     pub(super) bar_end_from: f32,
     /// Whether the top bar took two rows last frame: too narrow for one.
     pub(super) bar_two_rows: bool,

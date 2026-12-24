@@ -8,9 +8,9 @@ use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
 use super::title_field::{self, Typed};
 use super::widgets::{self, ago};
-use super::{App, Sheet, focus, help, pair_again, rows, settings, update};
+use super::{App, Sheet, focus, help, pair_again, peer_picker, rows, settings, update};
 use crate::core::{Action, PeerView, UiState};
-use egui::{FontId, Frame, Id, Label, Margin, NumExt as _, Panel, RichText, Ui};
+use egui::{FontId, Frame, Label, Margin, NumExt as _, Panel, RichText, Ui};
 
 /// "Online", "Offline, last seen 3 min ago" and so on.
 pub fn peer_status(p: &PeerView, now: i64) -> String {
@@ -28,9 +28,12 @@ pub fn peer_status(p: &PeerView, now: i64) -> String {
 const VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"));
 /// What the version, Settings and Help at the bar's right end go by.
 const TAIL: &str = "bar tail";
-/// What the widths of the bar's two parts go by.
-const PARTS: &str = "bar parts";
+const APP: &str = "Project Transfer";
 const FIELD: &str = "Name of this computer";
+/// How wide that field is where it has the room.
+const FIELD_WIDE: f32 = 220.0;
+/// Between this computer and the other one, besides the usual gap.
+const BETWEEN: f32 = 14.0;
 
 impl App {
     pub(super) fn session_bar(&mut self, ui: &mut Ui, s: &UiState) {
@@ -58,31 +61,25 @@ impl App {
                 decor::part(ui, Part::Bar, margin, |ui| {
                     // Zoomed in, or in a narrow window, the other computer goes
                     // on a second row, so nothing runs off the window's edge.
-                    let room = room(ui);
-                    let two = self.two_rows(ui, room);
-                    let mut wide = [0.0; 2];
+                    let two = self.two_rows(ui, s);
+                    // Known before the links that give way to it: one that
+                    // stayed a pass too long would take the Update button's
+                    // room, and with it the keyboard off that.
+                    let end = |tail| ui.max_rect().right() - tail;
+                    self.view.bar_end_from = rows::width(ui, TAIL).map_or(0.0, end);
                     ui.horizontal(|ui| {
                         ui.set_min_height(30.0);
-                        wide[0] = ui
-                            .vertical(|ui| {
-                                // A long name gives way to the bar's end.
-                                let most = room - ui.spacing().item_spacing.x;
-                                ui.set_max_width(most.at_least(0.0));
-                                ui.spacing_mut().item_spacing.y = f32::from(apart);
-                                ui.add(
-                                    egui::Label::new(
-                                        RichText::new("Project Transfer").small().color(pal.route),
-                                    )
-                                    .selectable(false),
-                                );
-                                self.my_name(ui, s);
-                            })
-                            .response
-                            .rect
-                            .width();
+                        ui.vertical(|ui| {
+                            // A long name gives way to the bar's end.
+                            ui.set_max_width(room(ui));
+                            ui.spacing_mut().item_spacing.y = f32::from(apart);
+                            let app = RichText::new(APP).small().color(pal.route);
+                            ui.add(egui::Label::new(app).selectable(false));
+                            self.my_name(ui, s);
+                        });
                         if !two {
-                            ui.add_space(14.0);
-                            wide[1] = self.peer_part(ui, s);
+                            ui.add_space(BETWEEN);
+                            self.peer_part(ui, s);
                         }
                         // By a name, as what stands before it can go on to
                         // the second row: Maximize, pressed by key, would
@@ -92,36 +89,44 @@ impl App {
                     if two {
                         ui.horizontal(|ui| {
                             ui.set_min_height(30.0);
-                            wide[1] = self.peer_part(ui, s);
+                            self.peer_part(ui, s);
                         });
                     }
-                    ui.data_mut(|d| d.insert_temp(Id::unique(PARTS), wide));
                 })
             });
         super::window::bar(ui.ctx(), bar.response.rect);
     }
 
-    /// The other computer, and what it runs for this one. Returns how wide
-    /// it came out.
-    fn peer_part(&mut self, ui: &mut Ui, s: &UiState) -> f32 {
+    /// The other computer, and what it runs for this one.
+    fn peer_part(&mut self, ui: &mut Ui, s: &UiState) {
         let pal = Palette::of(ui.ctx());
         focus::keep(ui, "other computer", |ui| {
-            let part = ui.horizontal(|ui| {
+            ui.horizontal(|ui| {
                 widgets::swap_glyph(ui, pal.route);
-                ui.add_space(14.0);
+                ui.add_space(BETWEEN);
                 self.peer_picker(ui, s);
                 self.remote_link(ui, s);
                 self.pair_again_link(ui, s);
             });
-            part.response.rect.width()
-        })
+        });
     }
 
-    /// Whether the bar takes two rows: whether its parts, as wide as they
-    /// came out the pass before, have too little `room` in one.
-    fn two_rows(&mut self, ui: &Ui, room: f32) -> bool {
-        let wide: Option<[f32; 2]> = ui.data(|d| d.get_temp(Id::unique(PARTS)));
-        let two = wide.is_some_and(|[me, peer]| me + 14.0 + peer > room);
+    /// Whether the bar takes two rows: whether its parts have too little
+    /// room in one with nothing cut short. The links don't count, as they
+    /// go first. It goes by what the parts say now, not by how wide they
+    /// were the pass before: as a computer goes offline, or a name has room
+    /// again, they would stand wrong for a pass, without the Update button
+    /// and so with the keyboard off it.
+    fn two_rows(&mut self, ui: &Ui, s: &UiState) -> bool {
+        let gap = ui.spacing().item_spacing.x;
+        let me = match self.view.rename_me {
+            Some(_) => FIELD_WIDE,
+            None => widgets::text_width(ui, RichText::new(&s.me.name).font(name_font())),
+        };
+        let me = me.max(widgets::text_width(ui, RichText::new(APP).small()));
+        let peer = widgets::GLYPH + gap + BETWEEN + peer_picker::width(ui, s);
+        let tail = rows::width(ui, TAIL).unwrap_or(0.0);
+        let two = me + gap + BETWEEN + peer + gap > ui.available_width() - tail;
         if two != self.view.bar_two_rows {
             self.view.bar_two_rows = two;
             rows::again(ui.ctx(), "the bar changed its rows");
@@ -141,18 +146,14 @@ impl App {
         let room = end - rest.min.x - update::CLEAR;
         let part = rest.with_max_x(end.at_least(rest.min.x));
         let (fits, _) = rows::right_in(ui, "update", part, |ui| self.update_button(ui, s, room));
-        let (cog, version) = rows::at_end(ui, TAIL, 0.0, |ui| {
+        let cog = rows::at_end(ui, TAIL, 0.0, |ui| {
             // Counts up with every commit, so a screenshot says which
             // build is running.
-            let version = widgets::small_muted_from_right(ui, VERSION)
+            widgets::small_muted_from_right(ui, VERSION)
                 .tip("The version of Project Transfer on this computer.");
-            // When the update's button gives way, a dot on the cog says
-            // there is one, and so does its name.
-            let called = if fits {
-                "Settings"
-            } else {
-                "Settings, update available"
-            };
+            // When the update's part gives way, a dot on the cog says there
+            // is one, and so does its name.
+            let called = if fits { "Settings" } else { update::told(s) };
             let cog = widgets::icon_button(ui, "⚙", called);
             super::tour::mark(ui, super::tour::Target::Settings, &cog);
             if cog.clicked() {
@@ -164,32 +165,17 @@ impl App {
                 self.view.sheet = Sheet::Help(help::Draft::default());
             }
             super::window::controls(ui);
-            (cog.rect, version.rect.left())
+            cog.rect
         });
-        // Not from the unseen pass that measures it, past the bar's end.
-        if wide.is_some() {
-            self.bar_end_from(ui, version);
-        }
         if !fits {
             update::dot(ui, cog);
         }
     }
 
-    /// Remembers where the bar's right end begins, and draws again when
-    /// that moved: what gives way to it was laid out before it was known.
-    fn bar_end_from(&mut self, ui: &Ui, x: f32) {
-        if (self.view.bar_end_from - x).abs() > 0.5 {
-            self.view.bar_end_from = x;
-            ui.ctx().request_repaint();
-        }
-    }
-
     fn my_name(&mut self, ui: &mut Ui, s: &UiState) {
-        let pal = Palette::of(ui.ctx());
-        let name_font = FontId::new(15.0, semibold());
         if let Some(mut draft) = self.view.rename_me.take() {
             let mut open = false;
-            match title_field::show(ui, FIELD, name_font, 220.0, &mut draft) {
+            match title_field::show(ui, FIELD, name_font(), FIELD_WIDE, &mut draft) {
                 Typed::Open => open = true,
                 Typed::Done { enter } => {
                     let name = draft.trim();
@@ -205,7 +191,8 @@ impl App {
             self.view.rename_me = open.then_some(draft);
             return;
         }
-        let name = RichText::new(&s.me.name).font(name_font).color(pal.ink);
+        let name = RichText::new(&s.me.name).font(name_font());
+        let name = name.color(Palette::of(ui.ctx()).ink);
         let how = "Click or press Enter to rename this computer";
         let r = title_field::title(ui, Label::new(name).truncate(), how);
         // A button to the keyboard and a screen reader, which a label is not.
@@ -217,11 +204,17 @@ impl App {
     }
 }
 
-/// The room the bar has before its right end, which goes by how wide that
-/// was the pass before.
+fn name_font() -> FontId {
+    FontId::new(15.0, semibold())
+}
+
+/// The room this computer's name has before the bar's right end, which
+/// goes by how wide that was the pass before. With the largest text the
+/// smallest window has none.
 fn room(ui: &Ui) -> f32 {
     let tail = rows::width(ui, TAIL).unwrap_or(0.0);
-    ui.available_width() - tail - update::SPACE
+    let apart = ui.spacing().item_spacing.x + update::SPACE;
+    (ui.available_width() - tail - apart).at_least(0.0)
 }
 
 #[cfg(test)]

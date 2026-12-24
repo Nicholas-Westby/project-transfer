@@ -11,6 +11,7 @@ mod ui_support;
 mod announce;
 mod approval;
 mod backup;
+mod bar;
 mod batch;
 mod batch_ignore;
 mod between;

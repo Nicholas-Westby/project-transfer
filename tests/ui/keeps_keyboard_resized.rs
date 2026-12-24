@@ -5,7 +5,7 @@
 use super::chains::click;
 use super::keeps_keyboard::{on, once, page, there};
 use crate::ui_support::a11y::{focused_name, name, nodes, takes_focus};
-use crate::ui_support::{FakeBackend, NoPicker, SIZE, build, remote, sample_preview};
+use crate::ui_support::{FakeBackend, NoPicker, SIZE, SMALLEST, build, remote, sample_preview};
 use egui::Key;
 use egui_kittest::Harness;
 use project_transfer::core::{TransferState, UiState, UpdateState};
@@ -75,7 +75,12 @@ fn none(lost: &[String]) {
 #[test]
 fn on_the_project_page() {
     let mut h = window(busy, SIZE);
-    for sizes in [[SIZE, NARROW], [NARROW, LOWEST], [LOWEST, SIZE]] {
+    for sizes in [
+        [SIZE, SMALLEST],
+        [SIZE, NARROW],
+        [NARROW, LOWEST],
+        [LOWEST, SIZE],
+    ] {
         none(&lost(&mut h, sizes, 40));
     }
 }
