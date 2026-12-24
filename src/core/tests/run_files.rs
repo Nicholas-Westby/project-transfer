@@ -213,6 +213,8 @@ fn a_run_that_brought_no_files_gets_an_empty_folder_or_is_turned_away() {
     assert_eq!(values[0].0, "INPUT_SHOTS");
     let at = PathBuf::from(&values[0].1);
     assert_eq!(at.read_dir().unwrap().count(), 0);
+    let record = PastRun::here(f.project().id, c.id, "You".into(), &values, Some(&folder));
+    assert!(record.parameters.is_empty(), "kept the temporary path");
     drop(folder);
     assert!(!at.exists());
 }

@@ -107,13 +107,14 @@ impl PastRun {
         folder: Option<&RunFolder>,
     ) -> Self {
         let mut run = Self::new(project, Row::Here(command), source);
-        let files = folder.map(RunFolder::files).unwrap_or_default();
+        // Even an input with no files gets a temporary folder path.
+        let file_inputs = folder.map(RunFolder::inputs).unwrap_or_default();
         for (k, v) in inputs {
-            if !files.iter().any(|f| f.var == *k) {
+            if !file_inputs.iter().any(|f| f.var == *k) {
                 run.parameter(k, v);
             }
         }
-        for file in files {
+        for file in folder.into_iter().flat_map(RunFolder::files) {
             run.parameter(&file.var, &file.name);
         }
         run
