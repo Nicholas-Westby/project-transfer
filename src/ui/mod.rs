@@ -268,6 +268,7 @@ impl App {
             self.view.applied_theme = Some(applied);
         }
         self.keep_text_size(ui.ctx(), &s);
+        tips::fit(ui.ctx());
         if matches!(s.transfer, TransferState::Idle) {
             // Cancelled: the project kept its id.
             self.view.follow = None;

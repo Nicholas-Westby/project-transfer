@@ -5,14 +5,30 @@
 
 use super::theme::{self, Palette};
 use super::widgets::BADGE_PAD;
-use egui::{Button, Frame, Id, Label, Popup, PopupKind, Rect, RectAlign, Response, RichText};
-use egui::{Tooltip, Ui, WidgetText, vec2};
+use egui::{Button, Context, Frame, Id, Label, Popup, PopupKind, Rect, RectAlign, Response};
+use egui::{RichText, Tooltip, Ui, WidgetText, vec2};
 
 /// How wide the explanation of a menu's item is, and how narrow it can get
 /// beside the menu before it is too long a column to read.
 const ITEM: std::ops::RangeInclusive<f32> = 160.0..=360.0;
 /// From the menu to the explanation beside it.
 const BESIDE: f32 = 4.0;
+
+/// How wide a tip gets where the window has the room, as egui has it.
+const WIDEST: f32 = 500.0;
+/// Between a tip as wide as the window and the window's edges.
+const CLEAR: f32 = 8.0;
+
+/// Holds every tip to the window's width, which egui doesn't: zoomed in,
+/// the smallest window is narrower than a tip gets.
+pub fn fit(ctx: &Context) {
+    let style = ctx.global_style();
+    let around = Frame::popup(&style).total_margin().sum().x + CLEAR;
+    let wide = (ctx.content_rect().width() - around).clamp(0.0, WIDEST);
+    if style.spacing.tooltip_width != wide {
+        ctx.all_styles_mut(|s| s.spacing.tooltip_width = wide);
+    }
+}
 
 /// `r` explained by `text`: under the pointer, beside `r` while it has the
 /// keyboard, and to a screen reader as its description (egui sets that).

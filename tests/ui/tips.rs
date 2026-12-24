@@ -3,12 +3,12 @@
 //! control that is off says why in words; a badge opens its meaning; a cut
 //! path keeps its whole text.
 
-use crate::ui_support::a11y::focused_name;
+use crate::ui_support::a11y::{focused_name, name, nodes, takes_focus};
 use crate::ui_support::remote::offered;
 use crate::ui_support::typed::{typed, with_release};
 use crate::ui_support::{FakeBackend, NoPicker, SIZE, SMALLEST, build, buttons, ui_harness};
 use egui::accesskit::Role;
-use egui::{Key, Rect, pos2, vec2};
+use egui::{Frame, Key, Rect, pos2, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::input_types::InputType;
 
@@ -62,6 +62,52 @@ fn a_cut_path_keeps_its_whole_text() {
         false,
     );
     h.get_by_label("/Users/jdoe/Dev/garden-planner/plant-data");
+}
+
+/// With its text at 200 percent, the smallest window is narrower than egui
+/// lets a tip be.
+#[test]
+fn every_tip_stays_inside_a_window_narrower_than_tips_are_wide() {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| offered(s, "./token.sh"));
+    let mut h = build(fake, Box::new(NoPicker), [450.0, 300.0], 1.0, false);
+    // One whose words the window has beside it anyway would be counted twice.
+    let unseen = |said: &String| h.query_by_label(said).is_none();
+    let explained: Vec<_> = nodes(&h)
+        .iter()
+        .filter(|n| takes_focus(n))
+        .filter_map(|n| Some((name(n), n.accesskit_node().description()?)))
+        .filter(|(_, said)| unseen(said))
+        .collect();
+    let around = Frame::popup(&h.ctx.global_style()).total_margin();
+    // egui rounds a tip's place to whole pixels.
+    let screen = h.ctx.content_rect().expand(0.5);
+    let (mut shown, mut out) = (0, Vec::new());
+    for (of, said) in explained {
+        for pointer in [false, true] {
+            let Some(control) = h.query_all_by_label(&of).find(takes_focus) else {
+                continue;
+            };
+            control.focus();
+            h.run_ok();
+            if pointer {
+                // Where the keyboard's arrival has scrolled it into sight.
+                h.query_all_by_label(&of).find(takes_focus).unwrap().hover();
+                h.run_steps(60);
+            }
+            for tip in h.query_all_by_label(&said) {
+                shown += 1;
+                if !screen.contains_rect(tip.rect() + around) {
+                    let at = tip.rect();
+                    out.push(format!(
+                        "{of:.30}, by pointer {pointer}: {said:.40} at {at}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(shown >= 20, "only {shown}");
+    assert!(out.is_empty(), "{} cut off:\n{}", out.len(), out.join("\n"));
 }
 
 /// Opens the menu of types on an input that takes a whole number and goes
