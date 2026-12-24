@@ -1,6 +1,6 @@
 //! Answers go straight to the local process. They never enter the activity
 //! log, the network protocol, a command's saved inputs or another step.
-use super::{said, tick_mark, widgets};
+use super::{links, said, tick_mark, widgets};
 use crate::commands::Replies;
 use egui::{Key, TextEdit, Ui};
 
@@ -42,6 +42,7 @@ impl Draft {
                 ui.ctx().accesskit_node_builder(show.id, |n| {
                     n.set_label(format!("Show input for {label}"))
                 });
+                links::room(ui);
                 let end = said::named(
                     widgets::quiet(ui, "End input", None),
                     &format!("End input for {label}"),

@@ -161,10 +161,8 @@ pub(super) fn transfer_buttons(
         ui.vertical(|ui| {
             let r = ui
                 .add_enabled_ui(reason.is_none(), |ui| {
-                    widgets::glowing(ui, |ui| {
-                        widgets::with_fill(ui, pal.primary, |ui| {
-                            button::show(ui, &labels[i], pal.primary, height, icons.then_some(kind))
-                        })
+                    widgets::glowing(ui, pal.primary, |ui| {
+                        button::show(ui, &labels[i], pal.primary, height, icons.then_some(kind))
                     })
                 })
                 .inner;

@@ -8,7 +8,7 @@ use super::preview::{Groups, file_count, group};
 use super::preview_view::ticks;
 use super::theme::Palette;
 use super::widgets;
-use super::{App, dialogs, patterns};
+use super::{App, dialogs, patterns, tick_mark};
 use crate::core::{Action, UiState};
 use crate::ignore_rules::{Conditional, IgnoreSpec, Matcher, check, trim};
 use crate::model::{InstanceSettings, ProjectId};
@@ -209,10 +209,8 @@ fn body(ui: &mut Ui, s: &UiState, over: &Over, peer: &str, d: &mut Draft) -> (bo
         }
         super::arrows::group(ui, |ui| {
             for o in &d.options {
-                if ui
-                    .radio(d.pattern == o.pattern, ticks(&o.label, pal.ink))
-                    .clicked()
-                {
+                let label = ticks(&o.label, pal.ink);
+                if tick_mark::radio(ui, d.pattern == o.pattern, label).clicked() {
                     d.pattern = o.pattern.clone();
                 }
             }

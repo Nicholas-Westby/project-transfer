@@ -3,8 +3,8 @@
 //! buttons draw the same ring themselves.
 
 use egui::{
-    CollapsingHeader, CollapsingResponse, CornerRadius, EventFilter, Key, Rect, Response, Stroke,
-    Ui, UiBuilder,
+    CollapsingHeader, CollapsingResponse, Context, CornerRadius, EventFilter, Id, IdMap, Key, Rect,
+    Response, Stroke, Ui, UiBuilder,
 };
 use std::fmt::Debug;
 use std::hash::Hash;
@@ -18,14 +18,80 @@ pub fn keep<R>(ui: &mut Ui, name: impl Hash + Debug, add: impl FnOnce(&mut Ui) -
     ui.scope_builder(UiBuilder::new().scope_id(id), add).inner
 }
 
+/// Where a control draws its box while it is lit: under the pointer,
+/// pressed or with the keyboard.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lit {
+    pub at: Rect,
+    /// What would cut it off.
+    pub clip: Rect,
+    pub ring: Ring,
+}
+
+/// Who draws the ring round a control that has the keyboard.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Ring {
+    /// The control, or in its place a heavy look (`decor::finish`).
+    Usual,
+    /// The control in every look, as round one line of a long list, where
+    /// there is no room for a heavy one.
+    Own,
+    /// A heavy look alone. In others only a part of the control lights up,
+    /// such as the small box of a checkbox.
+    Heavy,
+}
+
+/// The boxes of this pass that reach past the controls they are for.
+#[derive(Clone, Default)]
+struct Boxes {
+    pass: u64,
+    of: IdMap<Lit>,
+}
+
+fn boxes_id() -> Id {
+    Id::unique("lit boxes")
+}
+
+/// Notes that the control `id` draws its box at `at` while it is lit. Every
+/// control whose box is not its own rect says so, lit or not: the test over
+/// every screen (tests/ui/lit_boxes.rs) holds the boxes clear of what is
+/// round them, and a heavy look rings them. So does every one without a
+/// frame, or that look would ring it well outside, as it does a button.
+pub fn note(ui: &Ui, id: Id, at: Rect) {
+    note_as(ui, id, at, Ring::Usual);
+}
+
+/// `note` for a control whose ring is not drawn as others' are.
+pub fn note_as(ui: &Ui, id: Id, at: Rect, ring: Ring) {
+    let (pass, clip) = (ui.ctx().cumulative_pass_nr(), ui.clip_rect());
+    let lit = Lit { at, clip, ring };
+    ui.data_mut(|d| {
+        let boxes = d.get_temp_mut_or_default::<Boxes>(boxes_id());
+        if boxes.pass != pass {
+            boxes.of.clear();
+            boxes.pass = pass;
+        }
+        boxes.of.insert(id, lit);
+    });
+}
+
+/// The box of the control `id`, if the last pass noted one.
+pub fn lit(ctx: &Context, id: Id) -> Option<Lit> {
+    ctx.data(|d| d.get_temp::<Boxes>(boxes_id()))?
+        .of
+        .get(&id)
+        .copied()
+}
+
 /// The ring a focused control gets: the stroke framed buttons draw.
 pub fn stroke(ui: &Ui) -> Stroke {
     ui.visuals().widgets.active.bg_stroke
 }
 
-/// Draws the ring round `rect` while `r` has the keyboard.
+/// Draws the ring round `rect` while `r` has the keyboard, unless the look
+/// draws one round every control that does.
 pub fn ring(ui: &Ui, r: &Response, rect: Rect) {
-    if r.has_focus() {
+    if r.has_focus() && !super::theme::form(ui.ctx()).heavy {
         around(ui, rect);
     }
 }
@@ -103,6 +169,7 @@ pub fn collapsing<R>(
         state.toggle(ui);
         state.store(ui.ctx());
     }
+    note(ui, button.id, button.rect);
     ring(ui, button, button.rect);
     r
 }

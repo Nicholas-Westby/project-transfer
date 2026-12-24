@@ -39,9 +39,10 @@ impl App {
                     ui.add_space(6.0);
                     // What a look draws round the shown row egui cuts at the area's ends.
                     let room = super::theme::form(ui.ctx()).row_room;
-                    // At high zoom the tour needs the New project button
+                    // A low window keeps New project in view, with a row and
+                    // a half over it. At high zoom the tour needs the button
                     // in view even when there is room for only part of a row.
-                    let mut list = ScrollArea::vertical();
+                    let mut list = ScrollArea::vertical().min_scrolled_height(48.);
                     if self.tour.playing() {
                         list = list.min_scrolled_height(12.).id_salt("tour list");
                     }

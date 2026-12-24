@@ -6,7 +6,7 @@ use super::list_width::TICK;
 use super::theme::decor;
 use super::theme::{Paint, Palette};
 use super::tips::Tips as _;
-use super::{tick_mark, widgets};
+use super::{focus, tick_mark, widgets};
 use egui::{Atoms, Button, CornerRadius, RichText, Role, Sense, Ui, Vec2, WidgetInfo};
 
 /// A project's row with a box before its name, tinted like a selected row
@@ -45,6 +45,7 @@ pub(super) fn tick_button(
         tick_mark::draw(ui, rect, TICK, ticked, pal.tick.fill, pal.muted());
     }
     let r = laid.response;
+    focus::note(ui, r.id, r.rect);
     let label = said(name, mark);
     r.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, ticked, &label));
     hover_text(r, name, mark)
@@ -105,6 +106,7 @@ pub(super) fn project_row(
                 .sense(Sense::click_and_drag()),
         )
     });
+    focus::note(ui, r.id, r.rect);
     let label = said(name, mark);
     r.widget_info(|| WidgetInfo::selected(Role::Button, true, selected, &label));
     if selected {

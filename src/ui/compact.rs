@@ -8,7 +8,7 @@ use super::organize::Item;
 use super::output_reveal::Panel;
 use super::theme::Palette;
 use super::tips::Tips as _;
-use super::{App, between, run_status, said, tick_mark, widgets};
+use super::{App, between, focus, run_status, said, tick_mark, widgets};
 use crate::core::{Action, RunStatus, UiState};
 use crate::model::CommandView;
 use egui::{Atom, Button, Id, IdSalt, Rect, TextFormat, TextStyle, Ui, UiBuilder, Vec2, vec2};
@@ -81,6 +81,8 @@ impl App {
         let Some(name) = self.command_name(ui, s, item, panel, id) else {
             return;
         };
+        // As far from its row as one row is from the next.
+        ui.add_space(ui.spacing().item_spacing.y - GAP);
         let mut at = ui.available_rect_before_wrap();
         if at.width() >= SPARE {
             // As far in as the words of the name, which it belongs to.
@@ -154,6 +156,7 @@ impl App {
         ui.spacing_mut().item_spacing.y = usual;
         let at = laid.rect(mark);
         let r = said::named(laid.response, &said);
+        focus::note(ui, r.id, r.rect);
         let was = self.view.opened.contains(&panel);
         let open = said::expansion(ui.ctx(), r.id).unwrap_or(was != r.clicked());
         said::expanded(&r, open);

@@ -33,12 +33,14 @@ mod nature;
 mod neon;
 mod phosphor;
 pub mod pixels;
+mod rings;
 mod scallops;
 mod whiteboard;
 
-use super::{Look, Palette, look, visuals};
+use super::{Look, Palette, look};
+use crate::ui::focus;
 use egui::layers::ShapeIdx;
-use egui::{Color32, Context, Id, LayerId, Margin, Painter, Rect, Shape, Ui, pos2};
+use egui::{Color32, Context, Id, LayerId, Margin, Painter, Rect, Shape, Ui};
 
 pub use anime::TITLE_ROOM as ANIME_TITLE;
 pub use blueprint::BAR_ROOM as BLUEPRINT_BAR;
@@ -51,8 +53,10 @@ pub use legal::BAR_ROOM as LEGAL_BAR;
 pub use nature::BAR_ROOM as NATURE_BAR;
 pub use neon::BAR_ROOM as NEON_BAR;
 
-use hooks::{Around, put};
+use hooks::put;
 pub use hooks::{card, heading, reserve, shown_row, title, under_button};
+pub use rings::{PAST_BOX, past_box, ring_reach};
+use rings::{around, seen, within};
 
 /// How far an outline round the project list's shown row reaches past it,
 /// in points, and the most of a glow round it that shows.
@@ -211,9 +215,17 @@ pub fn finish(ctx: &Context) {
     let Some(w) = ctx.viewport(|v| v.this_pass.widgets.get(id).copied()) else {
         return;
     };
+    let lit = focus::lit(ctx, id);
+    if lit.is_some_and(|l| l.ring == focus::Ring::Own) {
+        return;
+    }
+    let (rect, shows) = match lit {
+        Some(l) => (within(ctx, look, l.at), l.at.intersect(l.clip)),
+        None => (w.rect, w.interact_rect),
+    };
     let inside = |s: &&Slot| s.layer == w.layer_id && s.clip.intersects(w.rect);
-    let seen = seen(w.rect, w.interact_rect);
-    let around = around(ctx, look, w.rect);
+    let seen = seen(lit.map_or(rect, |l| l.at), shows);
+    let around = around(ctx, look, rect);
     if let Some(slot) = frame.glows.iter().rev().find(inside) {
         let painter = Painter::new(ctx.clone(), slot.layer, seen.intersect(slot.clip));
         put(&painter, slot.at, around);
@@ -223,39 +235,6 @@ pub fn finish(ctx: &Context) {
         let painter = Painter::new(ctx.clone(), *layer, seen.intersect(*rect));
         painter.add(Shape::Vec(around.1));
     }
-}
-
-/// What `look` draws round the control the keyboard is on at `rect`: a
-/// glow under it and a ring on top.
-fn around(ctx: &Context, look: Look, rect: Rect) -> Around {
-    let p = Palette::look(look);
-    let radius = visuals::form(look).radius;
-    match look {
-        Look::FutureNeon => (neon::focus(rect, radius), Vec::new()),
-        Look::GreenScreen => (phosphor::focus(rect, radius, p), Vec::new()),
-        Look::Cartoon => (Vec::new(), cartoon::focus(ctx, rect, radius, p)),
-        _ => Around::default(),
-    }
-}
-
-/// How far a ring or glow round the focused control reaches outside it.
-const AROUND: f32 = 24.0;
-
-/// Where a ring round a control at `rect`, of which `seen` is in sight, may
-/// show: round the sides in sight, and not past a side its scroll area
-/// cuts off.
-fn seen(rect: Rect, seen: Rect) -> Rect {
-    let reach = |cut: bool| if cut { 0.0 } else { AROUND };
-    Rect::from_min_max(
-        pos2(
-            seen.left() - reach(seen.left() > rect.left()),
-            seen.top() - reach(seen.top() > rect.top()),
-        ),
-        pos2(
-            seen.right() + reach(seen.right() < rect.right()),
-            seen.bottom() + reach(seen.bottom() < rect.bottom()),
-        ),
-    )
 }
 
 /// The strongest colours `look`'s drawing puts behind or beside text and

@@ -128,7 +128,7 @@ impl App {
                         }
                         None => {
                             ui.vertical(|ui| {
-                                ui.spacing_mut().item_spacing.y = 0.0;
+                                ui.spacing_mut().item_spacing.y = 4.0;
                                 ui.add(
                                     egui::Label::new(
                                         RichText::new(not_set_up_here(f)).color(pal.changed),

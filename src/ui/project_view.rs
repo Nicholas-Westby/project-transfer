@@ -8,7 +8,7 @@ use super::theme::{Palette, title_style};
 use super::tips::Tips as _;
 use super::title_field::{self, Typed};
 use super::widgets::{self, ago, plural};
-use super::{App, Confirm, changes, focus, peer_name, rows};
+use super::{App, Confirm, changes, focus, peer_name, rows, scroll};
 use crate::core::{Action, UiState};
 use crate::model::{Direction, Project};
 use crate::proposals::long_label;
@@ -41,11 +41,9 @@ impl App {
                             ui.set_min_size(ui.available_size());
                             let project = self.view.selected.and_then(|id| s.project(id));
                             if self.view.selection.is_some() {
-                                super::scroll::show(
-                                    ui,
-                                    ScrollArea::vertical().auto_shrink([false, false]),
-                                    |ui| self.batch_panel(ui, s),
-                                );
+                                let area = ScrollArea::vertical().auto_shrink([false, false]);
+                                let area = scroll::in_margin(area);
+                                scroll::show(ui, area, |ui| self.batch_panel(ui, s));
                                 return;
                             }
                             match project {
@@ -55,7 +53,8 @@ impl App {
                                     if self.tour.playing() {
                                         area = area.id_salt("tour project");
                                     }
-                                    super::scroll::show(ui, area, |ui| self.project_body(ui, s, p));
+                                    let area = scroll::in_margin(area);
+                                    scroll::show(ui, area, |ui| self.project_body(ui, s, p));
                                 }
                                 None => self.no_projects(ui),
                             }
@@ -78,6 +77,7 @@ impl App {
     }
 
     fn project_body(&mut self, ui: &mut Ui, s: &UiState, p: &Project) {
+        let width = ui.available_width();
         self.title_row(ui, s, p);
         ui.add_space(6.0);
         self.description(ui, p);
@@ -92,7 +92,7 @@ impl App {
         // A wide path or transfer above can stretch the scrolling area.
         // Keep search and the row actions inside the visible panel.
         focus::keep(ui, "commands", |ui| {
-            ui.set_max_width(ui.clip_rect().width().min(ui.available_width()));
+            ui.set_max_width(width);
             self.commands_section(ui, s, p);
         });
         ui.add_space(16.0);

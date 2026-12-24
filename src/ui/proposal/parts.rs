@@ -7,7 +7,7 @@
 //! command would run, and what Pull files would give.
 
 use super::super::theme::{self, Palette};
-use super::super::{said, widgets};
+use super::super::{focus, said, widgets};
 use super::text;
 use crate::command_inputs;
 use crate::command_text::CommandText;
@@ -281,10 +281,12 @@ pub fn heading(ui: &mut Ui, text: &str, focus: bool) {
     if focus {
         r.request_focus();
     }
+    let at = r.rect.expand(4.5);
+    focus::note_as(ui, r.id, at, focus::Ring::Own);
     if r.has_focus() {
         let ring = Stroke::new(1.5, Palette::of(ui.ctx()).ink);
         let radius = theme::form(ui.ctx()).radius;
         ui.painter()
-            .rect_stroke(r.rect.expand(3.0), radius, ring, egui::StrokeKind::Outside);
+            .rect_stroke(at, radius, ring, egui::StrokeKind::Inside);
     }
 }

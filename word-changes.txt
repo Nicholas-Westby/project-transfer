@@ -1,3 +1,4 @@
-+allotment
-+discarding
-+dismisses
++hollow
++parallelism
+-right-aligned
++rung

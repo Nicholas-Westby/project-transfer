@@ -70,7 +70,7 @@ fn the_buttons_go_under_words_that_have_no_room_beside_them() {
         // The part ends short of the panel's edge, for its bar.
         let part = at(&h, "Output of Install git hooks");
         for button in [copy, at(&h, HIDE)] {
-            let within = button.left() >= part.left() && button.right() < part.right() + 11.0;
+            let within = button.left() >= part.left() && button.right() < part.right() + 15.0;
             assert!(within, "{button:?} by {part:?} at {wide}");
         }
     }

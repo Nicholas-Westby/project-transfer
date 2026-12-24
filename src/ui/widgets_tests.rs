@@ -98,7 +98,10 @@ fn a_filled_button_that_is_off_has_no_glow() {
     crate::ui::theme::apply(&ctx, crate::model::ThemeChoice::FutureNeon);
     let drawn = |enabled: bool| {
         let mut out = ctx.run_ui(Default::default(), |ui| {
-            glowing(ui, |ui| ui.add_enabled(enabled, egui::Button::new("Push")));
+            let paint = Palette::of(ui.ctx()).primary;
+            glowing(ui, paint, |ui| {
+                ui.add_enabled(enabled, egui::Button::new("Push"))
+            });
         });
         // No frame is drawn: its textures go nowhere.
         out.textures_delta.clear();

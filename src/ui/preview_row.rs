@@ -7,7 +7,7 @@ use super::preview_keys::{At, Press, hold_arrows};
 use super::said;
 use super::theme::{self, Palette};
 use super::tips::Tips as _;
-use super::{focus, tick_mark};
+use super::{focus, focus::Ring, tick_mark};
 use egui::style::ScrollAnimation;
 use egui::text::LayoutJob;
 use egui::{
@@ -139,6 +139,9 @@ pub(super) fn row(ui: &mut Ui, mut r: Row<'_>, id: Id, at: At) -> Option<Click> 
         open
     });
     let around = rect.expand2(vec2(4.0, 1.0));
+    for part in ["open", "tick"] {
+        focus::note(ui, id.with(part), around);
+    }
     let radius = theme::form(ui.ctx()).radius;
     let pointed = ui.rect_contains_pointer(rect);
     if pointed {
@@ -147,6 +150,8 @@ pub(super) fn row(ui: &mut Ui, mut r: Row<'_>, id: Id, at: At) -> Option<Click> 
         ui.painter().set(backdrop, shape);
     }
     if at.focused {
+        // The keyboard is on the list, and shows on this line of it.
+        focus::note_as(ui, ui.unique_id(), around, Ring::Own);
         let ring = focus::stroke(ui);
         ui.painter()
             .rect_stroke(around, radius, ring, StrokeKind::Inside);
@@ -193,14 +198,19 @@ fn ignore(ui: &mut Ui, r: &Row<'_>, id: Id, rect: Rect, at: At, pointed: bool) -
         button.request_focus();
     }
     hold_arrows(ui, &button);
+    let color = if button.hovered() { pal.ink } else { pal.route };
+    let font = FontId::proportional(13.0);
+    let words = ui.painter().layout_no_wrap("Ignore…".into(), font, color);
+    let end = room.right_center() - vec2(4.0, 0.0);
+    let drawn = Align2::RIGHT_CENTER.anchor_size(end, words.size());
+    // Inside the line's own box.
+    let ring = drawn.expand2(vec2(4.0, 0.0));
+    focus::note_as(ui, id, ring, Ring::Own);
     if pointed || at.focused || button.has_focus() {
-        let color = if button.hovered() { pal.ink } else { pal.route };
-        let font = FontId::proportional(13.0);
-        let at = room.right_center();
-        let drawn = ui
-            .painter()
-            .text(at, Align2::RIGHT_CENTER, "Ignore…", font, color);
-        focus::ring(ui, &button, drawn.expand2(vec2(4.0, 1.0)));
+        ui.painter().galley(drawn.min, words, color);
+        if button.has_focus() {
+            focus::around(ui, ring);
+        }
     }
     button.clicked()
 }

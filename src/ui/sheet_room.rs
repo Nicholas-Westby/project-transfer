@@ -39,7 +39,7 @@ pub fn filled<R>(
         }
         None => (then, area),
     };
-    let out = scroll::show(ui, area, |ui| add(ui, part));
+    let out = scroll::show(ui, scroll::in_margin(area), |ui| add(ui, part));
     let now = out.content_size.y - part;
     if others.is_none_or(|others| (others - now).abs() > 0.01) {
         ui.data_mut(|d| d.insert_temp(id, now));
@@ -71,10 +71,11 @@ pub fn split<R>(
             over(ui);
             main(ui, least)
         };
-        return scroll::show(ui, area, both).inner;
+        return scroll::show(ui, scroll::in_margin(area), both).inner;
     }
     let bottom = ui.cursor().top() + room;
     let area = area.max_height(most).min_scrolled_height(most);
+    let area = scroll::in_margin(area);
     scroll::text(ui, "over the main part", name, area, over);
     main(ui, (bottom - ui.cursor().top()).floor())
 }

@@ -3965,6 +3965,7 @@ holding
 holds
 hole
 holes
+hollow
 home
 home's
 home-root
@@ -5550,6 +5551,7 @@ paper
 paragraph
 paragraphs
 parallel
+parallelism
 param
 parameter
 parameters
@@ -6524,7 +6526,6 @@ ride
 ridges
 riff
 right
-right-aligned
 right-hand
 right-to-left
 rightly
@@ -6609,6 +6610,7 @@ run's
 run-build-script-build-script-build
 run-files
 run-wide
+rung
 runnable
 runner
 running

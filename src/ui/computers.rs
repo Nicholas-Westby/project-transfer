@@ -6,7 +6,7 @@ use super::session_bar::peer_status;
 use super::theme::Palette;
 use super::tick_mark;
 use super::widgets::{self, dot};
-use super::{App, Confirm, Sheet, dialogs, focus, pair_again, rows, tour};
+use super::{App, Confirm, Sheet, dialogs, focus, links, pair_again, rows, tour};
 use crate::core::{Action, PeerView, UiState};
 use crate::model::{InstanceId, Permissions};
 use crate::transfer::projects::now_ms;
@@ -26,20 +26,12 @@ impl App {
         let r = dialogs::sheet(ui, "computers", 560.0, true, |ui| {
             dialogs::sheet_title(ui, "Computers");
             dialogs::sheet_body(ui, |ui| {
-                // Room for the scroll bar, so right-aligned buttons stay clear of it.
-                egui::Frame::new()
-                    .inner_margin(egui::Margin {
-                        right: 16,
-                        ..Default::default()
-                    })
-                    .show(ui, |ui| {
-                        let found = ui.scope(|ui| self.discovered_list(ui, s)).response;
-                        tour::mark(ui, tour::Target::Nearby, &found);
-                        ui.add_space(14.0);
-                        focus::keep(ui, "by address", |ui| self.add_by_address(ui, s));
-                        ui.add_space(18.0);
-                        self.paired_list(ui, s);
-                    });
+                let found = ui.scope(|ui| self.discovered_list(ui, s)).response;
+                tour::mark(ui, tour::Target::Nearby, &found);
+                ui.add_space(14.0);
+                focus::keep(ui, "by address", |ui| self.add_by_address(ui, s));
+                ui.add_space(18.0);
+                self.paired_list(ui, s);
             });
             ui.add_space(12.0);
             let offer = |ui: &mut Ui| tour::offer_beside(ui, tour::Topic::Computers);
@@ -134,6 +126,7 @@ impl App {
                     if said::named(pair, &called).clicked() {
                         self.view.sheet = pair_again::sheet(s, p, true);
                     }
+                    links::room(ui);
                 }
                 let unpair = widgets::quiet(ui, "Unpair", Some(pal.removed));
                 if said::named(unpair, &format!("Unpair {name}")).clicked() {

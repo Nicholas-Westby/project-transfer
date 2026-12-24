@@ -125,7 +125,9 @@ pub fn style(look: Look, ppp: f32) -> egui::Style {
     let s = &mut style.spacing;
     s.item_spacing = Vec2::new(8.0, 6.0);
     s.button_padding = Vec2::new(12.0, 5.0);
-    s.interact_size.y = 26.0;
+    // As high as a button's text and padding, so that links, tick boxes and
+    // buttons on one row are one height, lit or not.
+    s.interact_size.y = 27.0;
     s.window_margin = Margin::same(24);
     s.menu_margin = Margin::same(6);
     s.icon_width = 16.0;
@@ -134,6 +136,8 @@ pub fn style(look: Look, ppp: f32) -> egui::Style {
     // Solid bars take their own room and show whenever content overflows,
     // so a clipped list always looks scrollable.
     s.scroll = egui::style::ScrollStyle::solid();
+    // Past the box of a lit link at the end of a line.
+    s.scroll.bar_inner_margin = crate::ui::links::REACH + 2.0;
     // A list stops at its end, as it did before egui could pull one past it.
     s.scroll.kinetic.rubber_band = false;
     // egui fades a clipped end in the frame's plain fill, which across a

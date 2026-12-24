@@ -14,7 +14,7 @@ use egui::Ui;
 
 /// The least room the copies keep in a window too short for more: four
 /// lines, the bar that moves them sideways and the buttons over them.
-const LEAST: f32 = 4.0 * ROW + 50.0;
+const LEAST: f32 = 4.0 * ROW + 54.0;
 
 /// Draws the viewer for `view` over a preview going `direction`; `folder`
 /// names the file's folder when the project has several, and `tick` is
@@ -89,8 +89,9 @@ fn include_box(ui: &mut Ui, tick: Tick, direction: Direction) -> Option<bool> {
     #[allow(clippy::disallowed_methods)]
     let r = tick_mark::filled_if(ui, ticked, |ui| {
         ui.add_enabled(tick != Tick::Under, egui::Checkbox::new(&mut on, label))
-    })
-    .off("The folder it is in is unticked.");
+    });
+    tick_mark::note(ui, &r);
+    let r = r.off("The folder it is in is unticked.");
     r.changed().then_some(on)
 }
 

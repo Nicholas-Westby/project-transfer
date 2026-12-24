@@ -82,13 +82,21 @@ fn shot_at(
     finish(dir, name, &mut h);
 }
 
+/// What a check looks at every screen for, and what it found so far.
+struct Check {
+    look: fn(&Harness<'static, App>, &str) -> Vec<String>,
+    /// Shows every screen in this theme and at this density instead of its own.
+    at: Option<(ThemeChoice, f32)>,
+    found: Vec<String>,
+}
+
 thread_local! {
-    /// While the lint runs, what it found so far; None while drawing.
-    static LINT: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
+    /// None while drawing.
+    static CHECK: RefCell<Option<Check>> = const { RefCell::new(None) };
 }
 
 fn linting() -> bool {
-    LINT.with(|l| l.borrow().is_some())
+    CHECK.with(|c| c.borrow().is_some())
 }
 
 /// `UI_SHOTS_ONLY=17` renders only the shots whose names start so. The
@@ -100,9 +108,20 @@ fn skipped(name: &str) -> bool {
 /// Lays every screen out, undrawn, and returns what `lint::faults` finds
 /// in each one's tree.
 pub fn lint_all() -> Vec<String> {
-    LINT.with(|l| *l.borrow_mut() = Some(Vec::new()));
+    check_all(None, super::lint::faults)
+}
+
+/// Lays every screen out, undrawn, and returns what `look` finds in each:
+/// `at` a theme and a number of pixels per point, or as each screen is.
+pub fn check_all(
+    at: Option<(ThemeChoice, f32)>,
+    look: fn(&Harness<'static, App>, &str) -> Vec<String>,
+) -> Vec<String> {
+    let found = Vec::new();
+    CHECK.with(|c| *c.borrow_mut() = Some(Check { look, at, found }));
     all(Path::new("unused"));
-    LINT.with(|l| l.borrow_mut().take()).unwrap_or_default()
+    let done = CHECK.with(|c| c.borrow_mut().take());
+    done.map(|c| c.found).unwrap_or_default()
 }
 
 /// A window for a screen, drawn only when pictures are wanted.
@@ -112,15 +131,20 @@ fn window(fake: Arc<FakeBackend>, size: [f32; 2]) -> Harness<'static, App> {
 
 /// `window` at `ppp` pixels per point.
 fn window_at(fake: Arc<FakeBackend>, size: [f32; 2], ppp: f32) -> Harness<'static, App> {
+    let at = CHECK.with(|c| c.borrow().as_ref().and_then(|c| c.at));
+    if let Some((theme, _)) = at {
+        fake.update(|s| s.me.theme = theme);
+    }
+    let ppp = at.map_or(ppp, |(_, ppp)| ppp);
     super::build(fake, Box::new(FixedPicker), size, ppp, !linting())
 }
 
 /// Saves the picture of the screen `name`, or checks its tree. It asks
 /// about the name too, as some screens are laid out without asking.
 fn finish(dir: &Path, name: &str, h: &mut Harness<'static, App>) {
-    if linting() {
-        let found = super::lint::faults(h, name);
-        LINT.with(|l| l.borrow_mut().as_mut().map(|all| all.extend(found)));
+    if let Some(look) = CHECK.with(|c| c.borrow().as_ref().map(|c| c.look)) {
+        let found = look(h, name);
+        CHECK.with(|c| c.borrow_mut().as_mut().map(|c| c.found.extend(found)));
         return;
     }
     if skipped(name) {

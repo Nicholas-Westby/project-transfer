@@ -61,6 +61,7 @@ mod list_edge;
 mod list_edge_keys;
 mod list_names;
 mod list_width;
+mod lit_boxes;
 mod long_names;
 mod menus;
 mod notifications;

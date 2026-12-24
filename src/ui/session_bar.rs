@@ -41,7 +41,12 @@ impl App {
             // The native traffic lights do not scale with the app's text.
             margin.left = (82.0 / ui.ctx().zoom_factor()).ceil().min(127.0) as i8;
         }
-        margin.bottom += super::theme::form(ui.ctx()).bar_room;
+        let form = super::theme::form(ui.ctx());
+        // A heavy look's ring goes round this computer's name, under the
+        // app's own, in as high a bar.
+        let apart = if form.heavy { 6 } else { 0 };
+        margin.top -= apart / 2;
+        margin.bottom += form.bar_room - apart / 2;
         let frame = Frame::new().fill(pal.bar()).inner_margin(margin);
         let bar = Panel::top("session_bar")
             .frame(frame)
@@ -59,7 +64,7 @@ impl App {
                         ui.set_min_height(30.0);
                         wide[0] = ui
                             .vertical(|ui| {
-                                ui.spacing_mut().item_spacing.y = 0.0;
+                                ui.spacing_mut().item_spacing.y = f32::from(apart);
                                 ui.add(
                                     egui::Label::new(
                                         RichText::new("Project Transfer").small().color(pal.route),

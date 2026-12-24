@@ -7,7 +7,7 @@ use super::command_fields::named;
 use super::preview_view::small_ticks;
 use super::theme::Palette;
 use super::tick_mark;
-use super::{dialogs, input_values, widgets};
+use super::{dialogs, input_values, links, widgets};
 use crate::input_types::{CustomType, Flaw, InputTypeId, Part};
 use egui::{Label, RichText, TextEdit, TextStyle, Ui};
 
@@ -220,6 +220,7 @@ fn tick(ui: &mut Ui, on: &mut bool, label: &str, means: &str) {
     let muted = Palette::of(ui.ctx()).muted();
     ui.horizontal_wrapped(|ui| {
         tick_mark::checkbox(ui, on, label);
+        links::room(ui);
         ui.add(Label::new(small_ticks(means, muted)).wrap());
     });
 }

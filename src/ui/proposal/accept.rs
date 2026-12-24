@@ -66,7 +66,7 @@ pub fn accept(ui: &mut Ui, words: &str, name: &str, filled: bool, stop: Option<&
         }
     };
     let r = match filled {
-        true => widgets::glowing(ui, |ui| widgets::with_fill(ui, pal.primary, add)),
+        true => widgets::glowing(ui, pal.primary, add),
         false => add(ui),
     };
     let r = said::named(r, name);

@@ -17,7 +17,7 @@ mod fields;
 #[path = "fills.rs"]
 mod fills;
 pub use fields::{entered, field, hint};
-pub use fills::{danger, filled, glowing, primary, with_fill};
+pub use fills::{danger, filled, filled_in, glowing, primary, with_fill};
 
 /// A quiet "more" button for a row's menu, drawn as three dots.
 pub fn more_button(ui: &mut Ui, label: &str) -> Response {
@@ -28,6 +28,7 @@ pub fn more_button(ui: &mut Ui, label: &str) -> Response {
         ui.painter()
             .rect_filled(rect, CornerRadius::same(radius), pal.hover);
     }
+    super::focus::note(ui, r.id, rect);
     super::focus::ring(ui, &r, rect);
     let color = if r.hovered() { pal.ink } else { pal.muted() };
     for dx in [-6.0, 0.0, 6.0] {

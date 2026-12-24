@@ -148,7 +148,9 @@ fn a_press_on_the_mark_of_one_line_in_a_huge_file_shows_that_line() {
         assert!(!differs_in_view(&h, n), "{n}");
         // Anywhere on its mark, a few points of which are hundreds of lines.
         let marks = drawn(&h).0;
-        let mark = marks.iter().find(|m| m.contains(at(&h, n, 30_000)));
+        let here = at(&h, n, 30_000);
+        // Its ends are on whole pixels.
+        let mark = marks.iter().find(|m| m.expand(1.0).contains(here));
         let pos = mark.expect("its mark").center_bottom() - egui::vec2(0.0, 0.5);
         h.drag_at(pos);
         h.run_ok();

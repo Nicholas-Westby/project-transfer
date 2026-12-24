@@ -4,7 +4,7 @@ use super::{List, card};
 use crate::model::groups::{CommandOrder, Row};
 use crate::ui::command_fields::named;
 use crate::ui::proposal::pressed;
-use crate::ui::{between, marks, menu, rows, said, widgets};
+use crate::ui::{between, links, marks, menu, rows, said, widgets};
 use egui::style::ScrollAnimation;
 use egui::{TextEdit, TextStyle, Ui};
 
@@ -73,6 +73,7 @@ pub(super) fn edit(
                     if let Some(i) = moves(ui, &tag, (index, count), went) {
                         change = Some(Change::Move(index, i));
                     }
+                    links::room(ui);
                     let r = widgets::quiet(ui, "Remove", None);
                     let r = said::named(r, &format!("Remove {tag}"));
                     if to == Some(Next::Remove(index)) {

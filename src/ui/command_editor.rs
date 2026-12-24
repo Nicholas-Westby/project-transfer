@@ -151,10 +151,10 @@ pub(super) fn share_box(ui: &mut Ui, share: &mut bool) {
     });
 }
 
-/// Draws `add` with no gap between its lines, so they read as one item.
+/// Draws `add` with hardly a gap between its lines, so they read as one item.
 pub(super) fn grouped<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.scope(|ui| {
-        ui.spacing_mut().item_spacing.y = 0.0;
+        ui.spacing_mut().item_spacing.y = 2.0;
         add(ui)
     })
     .inner

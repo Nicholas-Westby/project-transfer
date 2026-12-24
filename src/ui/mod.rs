@@ -109,6 +109,7 @@ mod run_status;
 mod said;
 pub mod scratchpad;
 mod scroll;
+mod scroll_bar;
 mod scroll_pages;
 mod scroll_pair;
 mod scroll_reveal;
@@ -143,6 +144,7 @@ pub mod widgets;
 mod window;
 
 pub use confirmations::Confirm;
+pub use focus::{Ring, lit};
 pub use picker::{FolderPicker, NativePicker};
 pub use view::{Sheet, View};
 

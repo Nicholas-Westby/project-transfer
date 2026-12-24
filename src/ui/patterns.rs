@@ -219,6 +219,7 @@ pub(super) fn toggle(ui: &mut Ui, alongside: &mut Option<String>) -> bool {
         "Add condition"
     };
     let pal = Palette::of(ui.ctx());
+    links::room(ui);
     if widgets::quiet(ui, label, Some(pal.route)).clicked() {
         *alongside = alongside.is_none().then(String::new);
         return alongside.is_some();

@@ -6,12 +6,13 @@
 //! Page Down, Space, Home and End scroll it. egui's `ScrollArea` does
 //! none of this.
 
-use super::focus;
+use super::scroll_bar::{self, Drawn};
 use super::scroll_reveal::{reveal, through};
+use super::theme::decor;
+use super::{focus, focus::Ring, links};
 use egui::accesskit::Action;
 use egui::scroll_area::ScrollAreaOutput;
 use egui::style::ScrollAnimation;
-use egui::style::Widgets;
 use egui::{
     Event, EventFilter, Id, Key, Rect, Response, Role, ScrollArea, Sense, Ui, UiBuilder, Vec2,
     WidgetInfo, vec2,
@@ -20,8 +21,14 @@ use std::fmt::Debug;
 use std::hash::Hash;
 use std::ops::Range;
 
+pub use super::scroll_bar::{Area, in_margin};
+
 /// How far an arrow key scrolls text: about a line.
 pub const LINE: f32 = 20.0;
+
+/// How far outside lines that run to their area's edges its ring goes, such
+/// as the tinted ones of a file.
+pub(super) const EDGE: f32 = 4.0;
 
 /// Further than any text is long: Home and End.
 const ALL: f32 = 1.0e7;
@@ -43,8 +50,8 @@ fn sideways(ui: &Ui, key: Id, area: ScrollArea) -> ScrollArea {
 }
 
 /// Notes whether the content of the area `key` was wider than the area.
-fn note_width<R>(ui: &Ui, key: Id, out: &ScrollAreaOutput<R>) {
-    let wide = out.content_size.x > out.inner_rect.width() + 1.0;
+fn note_width<R>(ui: &Ui, key: Id, drawn: &Drawn<R>) {
+    let wide = drawn.out.content_size.x > drawn.room + 1.0;
     if ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(false) != wide {
         ui.data_mut(|d| d.insert_temp(key, wide));
         ui.ctx().request_repaint();
@@ -66,49 +73,28 @@ fn note_move<R>(ui: &Ui, placed: f32, out: &ScrollAreaOutput<R>) {
     }
 }
 
-/// Runs `show` with scroll bars whose handle stands out 3:1 from its
-/// track: egui draws a handle in a control's fill, which barely differs
-/// from the ground the track is. What is inside the area keeps the style
-/// it had (`inside`).
-pub(super) fn handles<R>(ui: &mut Ui, show: impl FnOnce(&mut Ui, &Widgets) -> R) -> R {
-    let kept = ui.visuals().widgets.clone();
-    let pal = super::theme::Palette::of(ui.ctx());
-    let w = &mut ui.visuals_mut().widgets;
-    w.inactive.bg_fill = pal.outline;
-    w.hovered.bg_fill = super::theme::mix(pal.outline, pal.ink, 0.3);
-    w.active.bg_fill = pal.route;
-    let out = show(ui, &kept);
-    ui.visuals_mut().widgets = kept;
-    out
-}
-
-/// Gives what is inside a scrolling area the style it had outside.
-pub(super) fn inside(ui: &mut Ui, kept: &Widgets) {
-    ui.visuals_mut().widgets = kept.clone();
-}
-
 /// Shows `area`, whose content is controls to stop at.
 #[allow(clippy::disallowed_methods)] // Where every scrolling area is made.
 pub fn show<R>(
     ui: &mut Ui,
-    area: ScrollArea,
+    area: impl Into<Area>,
     add: impl FnOnce(&mut Ui) -> R,
 ) -> ScrollAreaOutput<R> {
     let mut within = None;
     let key = ui.next_auto_id().with("wider than its area");
-    let area = sideways(ui, key, prompt(area));
-    let out = handles(ui, |ui, kept| {
+    let area = area.into().map(|area| sideways(ui, key, prompt(area)));
+    let drawn = scroll_bar::draw(ui, area, |ui, area, inside| {
         area.show(ui, |ui| {
-            inside(ui, kept);
+            inside.enter(ui);
             let r = add(ui);
             within = reveal(ui, None);
             super::scroll_pages::keys(ui, within);
             r
         })
     });
-    note_width(ui, key, &out);
-    through(ui, within, out.inner_rect);
-    out
+    note_width(ui, key, &drawn);
+    through(ui, within, drawn.out.inner_rect);
+    drawn.out
 }
 
 /// Shows `area`, whose content is text to read, called `name`: while
@@ -119,28 +105,39 @@ pub fn text<R>(
     ui: &mut Ui,
     salt: impl Hash + Debug,
     name: &str,
-    area: ScrollArea,
+    area: impl Into<Area>,
     add: impl FnOnce(&mut Ui) -> R,
 ) -> ScrollAreaOutput<R> {
     let stop = stop_id(ui, &salt);
     let mut within = None;
     let key = stop.with("wider than its area");
-    let area = sideways(ui, key, prompt(area)).id_salt(salt);
+    let area = area.into();
+    let area = area.map(|area| sideways(ui, key, prompt(area)).id_salt(salt));
     let mut placed = 0.0;
-    let out = handles(ui, |ui, kept| {
+    let drawn = scroll_bar::draw(ui, area, |ui, area, inside| {
         area.show(ui, |ui| {
-            inside(ui, kept);
+            inside.enter(ui);
             placed = ui.max_rect().top();
             let r = stop_at(ui, stop, name, LINE, add);
             within = reveal(ui, Some(stop));
             r
         })
     });
-    note_width(ui, key, &out);
+    note_width(ui, key, &drawn);
+    let ring = drawn.all.expand2(round(ui));
+    let out = drawn.out;
     note_move(ui, placed, &out);
-    after(ui, stop, more(&out), out.inner_rect);
+    after(ui, stop, more(&out), ring);
     through(ui, within, out.inner_rect);
     out
+}
+
+/// How far outside a text its ring goes: sideways past the box of a lit
+/// link at the end of a line, and up and down no further than what is over
+/// and under the text leaves free.
+fn round(ui: &Ui) -> Vec2 {
+    let lit = links::REACH + decor::past_box(ui.ctx());
+    vec2(lit + 1.0 + focus::stroke(ui).width, 4.0)
 }
 
 /// `text` for `rows` rows, each `row` high, of which `add` draws the ones
@@ -155,10 +152,10 @@ pub fn text_rows<R>(
     add: impl FnOnce(&mut Ui, Range<usize>) -> R,
 ) -> ScrollAreaOutput<R> {
     let stop = stop_id(ui, &salt);
-    let area = prompt(area).id_salt(salt);
-    let out = handles(ui, |ui, kept| {
+    let area = Area::from(prompt(area).id_salt(salt));
+    let drawn = scroll_bar::draw(ui, area, |ui, area, inside| {
         area.show_rows(ui, row, rows, |ui, range| {
-            inside(ui, kept);
+            inside.enter(ui);
             stop_at(ui, stop, name, row, |ui| {
                 // As egui does for the rows' own `Ui`: a row keeps its ids
                 // wherever the text is scrolled to.
@@ -167,7 +164,8 @@ pub fn text_rows<R>(
             })
         })
     });
-    after(ui, stop, more(&out), out.inner_rect);
+    let out = drawn.out;
+    after(ui, stop, more(&out), out.inner_rect.expand(EDGE));
     let within = ui.memory(|m| m.has_focus(stop)).then_some(stop);
     through(ui, within, out.inner_rect);
     out
@@ -228,14 +226,13 @@ fn more<R>(out: &ScrollAreaOutput<R>) -> Vec2 {
 }
 
 /// Once the text is laid out: notes whether there is `more` of it than
-/// `shows`, across and down, and marks it while it has the keyboard.
-pub(super) fn after(ui: &Ui, stop: Id, more: Vec2, shows: Rect) {
+/// shows, across and down, and draws `ring` while it has the keyboard.
+pub(super) fn after(ui: &Ui, stop: Id, more: Vec2, ring: Rect) {
     // A stop from the next pass on.
     ui.data_mut(|d| d.insert_temp(stop, [more.x > 0.5, more.y > 0.5]));
+    focus::note_as(ui, stop, ring, Ring::Own);
     if ui.memory(|m| m.has_focus(stop)) {
-        // Outside the text, which runs to the area's edges.
-        let ring = ui.spacing().item_spacing.x.min(4.0);
-        focus::around(ui, shows.expand(ring));
+        focus::around(ui, ring);
     }
 }
 

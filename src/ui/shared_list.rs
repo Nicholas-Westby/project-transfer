@@ -7,7 +7,7 @@ use super::commands_view::os_name;
 use super::said;
 use super::theme::Palette;
 use super::widgets::{self, mono};
-use super::{dialogs, links, rows};
+use super::{dialogs, links, rows, tick_mark};
 use crate::core::UiState;
 use crate::model::{Os, Project, SharedCommand, SharedCommandId};
 use egui::{ScrollArea, Ui};
@@ -42,7 +42,11 @@ pub(super) fn pick_shared(
     widgets::muted(ui, "Add it as");
     super::arrows::group(ui, |ui| {
         grouped(ui, |ui| {
-            ui.add_enabled_ui(!here, |ui| ui.radio_value(&mut d.linked, true, "Linked"));
+            ui.add_enabled_ui(!here, |ui| {
+                if tick_mark::radio(ui, d.linked, "Linked").clicked() {
+                    d.linked = true;
+                }
+            });
             choice_note(
                 ui,
                 match here {
@@ -53,7 +57,9 @@ pub(super) fn pick_shared(
         });
         ui.add_space(4.0);
         grouped(ui, |ui| {
-            ui.radio_value(&mut d.linked, false, "Separate");
+            if tick_mark::radio(ui, !d.linked, "Separate").clicked() {
+                d.linked = false;
+            }
             choice_note(
                 ui,
                 "A copy of its text as it is now. Changes to it stay in this project.",
@@ -85,7 +91,7 @@ fn shared_row(
             .show(
                 ui,
                 |ui| {
-                    let r = ui.radio(d.picked == Some(c.id), &c.label);
+                    let r = tick_mark::radio(ui, d.picked == Some(c.id), &c.label);
                     if let Some(steps) = chain {
                         ui.label(format!("Chain · {}", super::chain_editor::summary(steps)));
                     } else {

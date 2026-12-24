@@ -390,6 +390,7 @@ FutureNeon
 GardenPlanner-web
 GeneralCategory
 GeneralCategoryGroup
+GenericContainer
 Get-ChildItem
 GetACP
 GetCurrentProcess
@@ -434,6 +435,7 @@ IcoEncoder
 IcoFrame
 IdleDisplaySleepDisabled
 IdleSystemSleepDisabled
+IdMap
 IDs
 IdSalt
 IfKind

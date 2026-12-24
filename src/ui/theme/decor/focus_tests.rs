@@ -78,3 +78,14 @@ fn a_heavy_look_rings_focus_heavier_than_its_outline_at_rest() {
         }
     }
 }
+
+/// Two controls under each other stand 6 points apart.
+#[test]
+fn a_heavy_ring_leaves_a_point_to_the_control_beside_it_at_every_density() {
+    for ppp in [1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.25, 3.0] {
+        for look in Look::ALL {
+            let reach = super::ring_reach(look, ppp);
+            assert!(reach <= 5.01, "{look:?} at {ppp}x: {reach}");
+        }
+    }
+}

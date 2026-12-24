@@ -86,6 +86,7 @@ fn required_tick(ui: &mut Ui, input: &Input, current: &InputType) -> Option<Inpu
     let r = tick_mark::filled_if(ui, on, |ui| {
         ui.add_enabled(why.is_none(), Checkbox::new(&mut on, shown))
     });
+    tick_mark::note(ui, &r);
     said::checkbox(&r, on, &format!("Required, {}", input.label));
     let r = match why {
         Some(why) => tips::off(r, why),

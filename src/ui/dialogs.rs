@@ -3,7 +3,7 @@
 use super::preview_view::ticks;
 use super::theme::decor::{self, Part};
 use super::theme::{self, Palette};
-use super::{rows, sheets, widgets};
+use super::{rows, scroll, sheets, widgets};
 use egui::{Frame, Id, Label, Margin, Modal, Response, RichText, ScrollArea, Ui, UiBuilder};
 use std::hash::Hash;
 
@@ -154,8 +154,8 @@ pub fn sheet_body<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     // show above it takes the keyboard off none of its fields.
     let id = ui.scope_id().with("a sheet's body");
     ui.scope_builder(UiBuilder::new().scope_id(id), |ui| {
-        let area = body_area(ui).0;
-        super::scroll::show(ui, area, add).inner
+        let area = scroll::in_margin(body_area(ui).0);
+        scroll::show(ui, area, add).inner
     })
     .inner
 }
@@ -169,17 +169,18 @@ pub fn sheet_tab<R>(ui: &mut Ui, from_top: bool, add: impl FnOnce(&mut Ui) -> R)
         true => area.vertical_scroll_offset(0.0),
         false => area,
     };
-    super::scroll::show(ui, area, add).inner
+    scroll::show(ui, scroll::in_margin(area), add).inner
 }
 
 /// `sheet_body` for text to read, called `name`, such as Help's: while it
 /// is taller than its room it is a stop, which the keys scroll.
 pub fn sheet_text<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
-    let area = body_area(ui).0;
-    super::scroll::text(ui, "sheet text", name, area, add).inner
+    let area = scroll::in_margin(body_area(ui).0);
+    scroll::text(ui, "sheet text", name, area, add).inner
 }
 
-/// The area a sheet's body scrolls in, and how tall it may get.
+/// The area a sheet's body scrolls in, and how tall it may get. Its bar
+/// goes in the sheet's margin (`scroll::in_margin`).
 pub(super) fn body_area(ui: &Ui) -> (ScrollArea, f32) {
     let spacing = ui.spacing();
     let row = right_row_height(ui);
@@ -251,8 +252,9 @@ pub(super) fn button_pair(
     enabled: bool,
 ) -> [Response; 2] {
     let fill = fill_of(ui, destructive);
+    let room = ui.available_width();
     ui.add_space(ROW_GAP);
-    right_row(ui, |ui| buttons(ui, enabled, confirm_label, fill)).inner
+    right_row(ui, |ui| buttons(ui, room, enabled, confirm_label, fill)).inner
 }
 
 /// `button_pair` with `left` at the other end of their row, such as the
@@ -265,8 +267,11 @@ pub(super) fn button_pair_beside(
     left: impl FnOnce(&mut Ui),
 ) -> [Response; 2] {
     let fill = fill_of(ui, destructive);
+    let room = ui.available_width();
     ui.add_space(ROW_GAP);
-    status_row(ui, left, |ui| buttons(ui, enabled, confirm_label, fill))
+    status_row(ui, left, |ui| {
+        buttons(ui, room, enabled, confirm_label, fill)
+    })
 }
 
 fn fill_of(ui: &Ui, destructive: bool) -> theme::Paint {
@@ -295,9 +300,18 @@ pub(super) fn status_row<R>(
     foot(ui, |ui| row.truncate().show(ui, status, add).1)
 }
 
-fn buttons(ui: &mut Ui, enabled: bool, label: &str, fill: theme::Paint) -> [Response; 2] {
+/// Cancel and the confirm button, in a row with `room` for them. A label
+/// that names a computer can be longer than that in a narrow window.
+fn buttons(
+    ui: &mut Ui,
+    room: f32,
+    enabled: bool,
+    label: &str,
+    fill: theme::Paint,
+) -> [Response; 2] {
     let cancel = ui.button("Cancel");
-    [cancel, widgets::filled(ui, enabled, label, fill, false)]
+    let left = room - cancel.rect.width() - ui.spacing().item_spacing.x;
+    [cancel, widgets::filled_in(ui, left, enabled, label, fill)]
 }
 
 pub(super) fn answer([cancel, confirm]: [Response; 2]) -> Option<bool> {

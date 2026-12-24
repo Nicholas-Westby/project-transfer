@@ -9,10 +9,10 @@
 
 use crate::ui_support::a11y::takes_focus;
 use crate::ui_support::parts::grab_near;
-use crate::ui_support::pixels::{each_look, marked, marked_at};
+use crate::ui_support::pixels::{MARK, each_look, marked, marked_at, ratio};
 use crate::ui_support::{FakeBackend, NoPicker, SIZE, build, with_drawings};
-use egui::Rect;
 use egui::accesskit::Role;
+use egui::{Rect, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::{TransferState, UiState};
@@ -100,6 +100,27 @@ fn links_and_icon_buttons_show_focus() {
             "Activity",
         ];
         shows_focus(tag, h, &stops);
+    });
+}
+
+/// A ring along its edge, in the colour of its text, would be lost on a
+/// ground like that, and the button would only look smaller.
+#[test]
+fn a_main_button_shows_focus_and_keeps_its_size() {
+    let (fake, mut h) = window(|_| {});
+    each_look(&fake, &mut h, |tag, _, h| {
+        let label = "Push to Desktop Swift Heron";
+        let edge = |h: &mut H| {
+            let top = h.get_by_label(label).rect().center_top();
+            let part = Rect::from_center_size(top + vec2(0.0, 0.5), vec2(40.0, 1.0));
+            grab_near(h, part).commonest(part, PPP)
+        };
+        nothing_focused(h);
+        h.run_ok();
+        let rest = edge(h);
+        shows_focus(tag, h, &[label]);
+        let apart = ratio(rest, edge(h));
+        assert!(apart < MARK, "{tag}: its edge changed by {apart:.1}:1");
     });
 }
 

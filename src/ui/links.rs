@@ -1,14 +1,24 @@
 //! Text buttons without a frame, for actions that read as links: Edit,
 //! Sort, Check now. Each gets a backdrop under the pointer, while pressed
 //! and while focused, drawn behind it rather than as a frame so its text
-//! keeps lining up with the text around it. The backdrop is the box a
-//! framed button with the same text has, so highlights look alike across
-//! the app; what sits beside a link keeps `gap` from it to stay clear.
+//! keeps lining up with the text around it. The backdrop is as high as the
+//! link's row, which is a framed button's height, and reaches `REACH` past
+//! the text: a link stands at the end of a row, where a wider one would lie
+//! over the edge of its box or over a scroll bar. What sits beside a link
+//! keeps `gap` from it.
 
 use super::focus;
 use super::theme::{self, Palette};
 use super::tips::Tips as _;
-use egui::{Button, Color32, Rect, Response, RichText, Role, TextStyle, Ui, Vec2, WidgetInfo};
+use egui::{Button, Color32, Rect, Response, RichText, Role, Ui, Vec2, WidgetInfo};
+
+/// How far a link's backdrop reaches past its text on either side. What a
+/// link can stand at the end of has more room than that: a box's margin,
+/// and what is between a text and its scroll bar (`scroll`).
+pub const REACH: f32 = 6.0;
+
+/// How wide the backdrop of a symbol is.
+const ICON: f32 = 28.0;
 
 /// A frameless text button for secondary row actions.
 pub fn quiet(ui: &mut Ui, text: &str, color: Option<Color32>) -> Response {
@@ -17,7 +27,7 @@ pub fn quiet(ui: &mut Ui, text: &str, color: Option<Color32>) -> Response {
     frameless(ui, Button::new(text))
 }
 
-/// Adds a frameless button with a backdrop as big as a framed button's box.
+/// Adds a frameless button with a backdrop as high as a framed button.
 pub fn frameless(ui: &mut Ui, button: Button) -> Response {
     frameless_if(ui, true, button)
 }
@@ -25,22 +35,20 @@ pub fn frameless(ui: &mut Ui, button: Button) -> Response {
 /// `frameless`, greyed out unless `enabled`. Added straight to `ui`, so a
 /// wrapping row can still move it to the next line.
 pub fn frameless_if(ui: &mut Ui, enabled: bool, button: Button) -> Response {
-    let pad = ui.spacing().button_padding;
-    let tall = ui.text_style_height(&TextStyle::Button) + 2.0 * pad.y;
+    backdropped(ui, enabled, button, |r| r.expand2(Vec2::new(REACH, 0.0)))
+}
+
+/// A frameless symbol, such as ↻ or ☆, with a backdrop about as wide as it
+/// is high: a button's box would be wide and flat around one character.
+pub fn frameless_icon_if(ui: &mut Ui, enabled: bool, button: Button) -> Response {
     backdropped(ui, enabled, button, |r| {
-        let size = Vec2::new(r.width() + 2.0 * pad.x, r.height().max(tall));
+        let size = Vec2::new(r.width().max(ICON), r.height());
         Rect::from_center_size(r.center(), size)
     })
 }
 
-/// A frameless symbol, such as ↻ or ☆. A button's box would be wide and
-/// flat around one character, so its backdrop stays close around it.
-pub fn frameless_icon_if(ui: &mut Ui, enabled: bool, button: Button) -> Response {
-    backdropped(ui, enabled, button, |r| r.expand2(Vec2::new(5.0, 2.0)))
-}
-
-/// How far a link sits from its neighbours: its backdrop reaches the
-/// button padding past its text and should stop short of theirs.
+/// How far a link sits from its neighbours: a framed button's padding and a
+/// little more, which leaves 4 points between the backdrops of two links.
 pub fn gap(ui: &Ui) -> f32 {
     ui.spacing().button_padding.x + 4.0
 }
@@ -63,6 +71,8 @@ fn backdropped(
 ) -> Response {
     let backdrop = ui.painter().add(egui::Shape::Noop);
     let r = ui.add_enabled(enabled, button.frame(false));
+    let at = area(r.rect);
+    focus::note(ui, r.id, at);
     let lit = r.hovered() || r.has_focus() || r.is_pointer_button_down_on();
     if r.enabled() && lit {
         let w = &ui.visuals().widgets;
@@ -70,7 +80,6 @@ fn backdropped(
             true => w.active.weak_bg_fill,
             false => w.hovered.weak_bg_fill,
         };
-        let at = area(r.rect);
         ui.painter().set(
             backdrop,
             egui::epaint::RectShape::filled(at, theme::form(ui.ctx()).radius, fill),

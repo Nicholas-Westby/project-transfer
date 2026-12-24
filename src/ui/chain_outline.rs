@@ -115,11 +115,8 @@ fn steps(ui: &mut Ui, rows: &mut Rows, items: &mut Vec<Item>, at: &mut Path) {
         at.push(n);
         ui.push_id(n, |ui| {
             if n > 0 {
-                // Nearer its own step than the one before.
-                let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.y, 1.0);
                 let condition = items[n].when_mut();
                 when(ui, condition, before, !within.is_empty(), &tag);
-                ui.spacing_mut().item_spacing.y = gap;
             }
             match &mut items[n] {
                 Item::Step(s) => step(ui, rows, s, at, (&number, &tag)),
@@ -127,7 +124,8 @@ fn steps(ui: &mut Ui, rows: &mut Rows, items: &mut Vec<Item>, at: &mut Path) {
             }
         });
         at.pop();
-        ui.add_space(2.0);
+        // What a step waits for stands nearer to it than to the one before.
+        ui.add_space(4.0);
     }
     add(ui, rows, items, at);
 }

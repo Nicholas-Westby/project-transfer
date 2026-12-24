@@ -6,14 +6,15 @@ use super::history::{date_time, head, title};
 use super::theme::Palette;
 use super::{dialogs, links, sheet_room, widgets};
 use crate::core::PastRun;
-use egui::{Frame, Ui};
+use egui::{Frame, Margin, Ui};
 use uuid::Uuid;
 
-/// Around the lines, in their box.
-const PAD: f32 = 10.;
+/// Around the lines, in their box: their ring goes further out sideways than
+/// up and down.
+const PAD: Margin = Margin::symmetric(12, 10);
 /// The least room the box keeps in a window too short for more: three
 /// lines.
-const LEAST: f32 = 3. * 23. + 2. * PAD;
+const LEAST: f32 = 3. * 23. + 2. * PAD.top as f32;
 
 /// Draws what `run` printed, the `n`th run of the command `label`. `last`
 /// is the run whose output was copied last. Returns whether to go back to
@@ -50,7 +51,7 @@ pub(super) fn sheet(
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     let name = format!("Output of run {n} at {}", date_time(run.at_ms));
-                    lines(ui, "output", &name, tall - 2. * PAD, run.output.lines());
+                    lines(ui, "output", &name, tall - PAD.sum().y, run.output.lines());
                 });
         });
         ui.add_space(12.);

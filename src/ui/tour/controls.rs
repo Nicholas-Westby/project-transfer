@@ -259,13 +259,11 @@ fn primary(ui: &mut Ui, icon: Icon, text: &str) -> Response {
         .color(paint.text)
         .font(theme::action_font());
     let button = Button::new((mark, text)).min_size(vec2(96., 0.));
-    widgets::glowing(ui, |ui| {
-        widgets::with_fill(ui, paint, |ui| {
-            let laid = button.atom_ui(ui);
-            if let Some(at) = laid.rect(id) {
-                icon.paint(ui.painter(), at.center(), paint.text);
-            }
-            laid.response
-        })
+    widgets::glowing(ui, paint, |ui| {
+        let laid = button.atom_ui(ui);
+        if let Some(at) = laid.rect(id) {
+            icon.paint(ui.painter(), at.center(), paint.text);
+        }
+        laid.response
     })
 }

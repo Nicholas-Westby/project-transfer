@@ -34,14 +34,16 @@ fn near(a: f32, b: f32) -> bool {
     (a - b).abs() < 0.5
 }
 
+/// As high as the button beside it, and no wider than what is at the end of
+/// a row has room for.
 #[test]
-fn a_links_backdrop_is_the_box_a_button_with_its_text_has() {
+fn a_links_backdrop_is_as_high_as_a_button_and_close_to_its_text() {
     let (framed, _) = under_pointer(|ui| ui.button("Edit").rect);
     let (link, under) = under_pointer(|ui| quiet(ui, "Edit", None).rect);
     let backdrop = under.expect("a backdrop under the pointer");
     assert!(
-        near(backdrop.width(), framed.width()),
-        "{backdrop:?} {framed:?}"
+        near(backdrop.width(), link.width() + 2.0 * REACH),
+        "{backdrop:?} {link:?}"
     );
     assert!(
         near(backdrop.height(), framed.height()),
@@ -52,14 +54,29 @@ fn a_links_backdrop_is_the_box_a_button_with_its_text_has() {
 }
 
 #[test]
-fn an_icons_backdrop_stays_close_around_it() {
+fn an_icons_backdrop_is_about_square() {
     let (icon, under) = under_pointer(|ui| icon_button(ui, "⚙", "Settings").rect);
     let backdrop = under.expect("a backdrop under the pointer");
     // A button's box would be wide and flat around one symbol.
-    assert!(
-        near(backdrop.width(), icon.width() + 10.0),
-        "{backdrop:?} {icon:?}"
-    );
+    let off = backdrop.width() - backdrop.height();
+    assert!(off.abs() <= 1.5, "{backdrop:?} {icon:?}");
+    assert!(backdrop.contains_rect(icon), "{backdrop:?} {icon:?}");
+}
+
+/// Two of them side by side, both lit: one under the pointer and one with
+/// the keyboard.
+#[test]
+fn the_backdrops_of_two_links_side_by_side_leave_room_between_them() {
+    let gap = std::cell::Cell::new(0.0);
+    under_pointer(|ui| {
+        gap.set(gap_of(ui));
+        ui.label("").rect
+    });
+    assert!(gap.get() >= 2.0 * REACH + 2.0, "{}", gap.get());
+}
+
+fn gap_of(ui: &Ui) -> f32 {
+    gap(ui)
 }
 
 /// A gap that reached past the edge would widen all that comes after it.

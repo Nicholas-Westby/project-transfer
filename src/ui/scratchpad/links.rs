@@ -24,6 +24,9 @@ const MOST: usize = 100;
 /// would cover the window, and no one reads it.
 const TOLD: usize = 1000;
 
+/// Room between the boxes that two links under each other light up in.
+const APART: f32 = 2.;
+
 /// A link as it is drawn.
 struct Laid {
     text: Arc<Galley>,
@@ -60,8 +63,8 @@ pub(super) fn show(ui: &mut Ui, found: &[Link]) {
             .find(|n| lines(*n) < most)
             .unwrap_or(0),
     };
-    // Each is tall enough to hit without a gap, and the text gets the rest.
-    let gap = std::mem::take(&mut ui.spacing_mut().item_spacing.y);
+    // Each is tall enough to hit on its own, and the text gets the rest.
+    let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.y, APART);
     for (link, laid) in found.iter().zip(laid).take(shown) {
         let told = laid.told.clone();
         let button = links::frameless(ui, Button::new(laid.text.clone()));
@@ -71,7 +74,7 @@ pub(super) fn show(ui: &mut Ui, found: &[Link]) {
     }
     ui.spacing_mut().item_spacing.y = gap;
     if shown > 0 {
-        ui.add_space(gap);
+        ui.add_space(gap - APART);
     }
     if !all {
         list(ui, found);

@@ -3,6 +3,7 @@
 //! which a look that fills a ticked box fills the same way.
 
 use super::theme::{self, Palette, decor, states};
+use super::{focus, links};
 use egui::{
     Color32, CornerRadius, Rect, Response, Shape, Stroke, StrokeKind, Ui, Vec2, WidgetText,
 };
@@ -14,7 +15,23 @@ use egui::{
 pub fn checkbox(ui: &mut Ui, checked: &mut bool, text: impl Into<WidgetText>) -> Response {
     let text = text.into();
     let on = *checked;
-    filled_if(ui, on, |ui| ui.checkbox(checked, text))
+    let r = filled_if(ui, on, |ui| ui.checkbox(checked, text));
+    note(ui, &r);
+    r
+}
+
+/// A radio button named `text`.
+pub fn radio(ui: &mut Ui, on: bool, text: impl Into<WidgetText>) -> Response {
+    let r = ui.radio(on, text.into());
+    note(ui, &r);
+    r
+}
+
+/// Notes the box round the checkbox or radio button `r` and its words, where
+/// a heavy look rings it. Other looks light up its small box alone.
+pub fn note(ui: &Ui, r: &Response) {
+    let at = r.rect.expand2(Vec2::new(links::REACH, 0.0));
+    focus::note_as(ui, r.id, at, focus::Ring::Heavy);
 }
 
 /// Runs `add`, which adds a checkbox that is `ticked` or not, with its box

@@ -3,7 +3,8 @@
 //! stop of its own for the keyboard, called by its own name, and the keys
 //! move both from either.
 
-use super::scroll::{after, handles, inside, prompt, stop_at, stop_id};
+use super::scroll::{Area, EDGE, after, prompt, stop_at, stop_id};
+use super::scroll_bar;
 use super::scroll_reveal::through;
 use egui::{Rect, ScrollArea, Ui, UiBuilder, Vec2, pos2, vec2};
 use std::fmt::Debug;
@@ -36,10 +37,10 @@ pub fn show(
 ) -> Vec2 {
     let stops = [0, 1].map(|i| stop_id(ui, (&salt, i)));
     let (row, rows) = pair.rows;
-    let area = prompt(area).id_salt(&salt);
-    let out = handles(ui, |ui, kept| {
+    let area = Area::from(prompt(area).id_salt(&salt));
+    let drawn = scroll_bar::draw(ui, area, |ui, area, inside| {
         area.show_viewport(ui, |ui, view| {
-            inside(ui, kept);
+            inside.enter(ui);
             let half = half(view.width());
             // As far as the wider one needs, so that both move alike.
             ui.set_width(view.width() + (pair.wide - half).max(0.0));
@@ -70,9 +71,10 @@ pub fn show(
             })
         })
     });
+    let out = drawn.out;
     let more = out.content_size - out.inner_rect.size();
     for (stop, shows) in stops.into_iter().zip(out.inner) {
-        after(ui, stop, more, shows);
+        after(ui, stop, more, shows.expand(EDGE));
         let within = ui.memory(|m| m.has_focus(stop)).then_some(stop);
         through(ui, within, shows);
     }

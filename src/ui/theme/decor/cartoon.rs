@@ -6,7 +6,7 @@
 //! behind a sheet's title with a scalloped edge; a lavender band behind
 //! section headings; the shown project a white pill in a black outline;
 //! round the control the keyboard is on, a heavier outline and a second
-//! ring in the accent. The fills themselves are the palette's.
+//! ring in the accent (`rings`). The fills themselves are the palette's.
 //!
 //! Nothing here lies behind text but the palette's own fills, which the
 //! contrast test holds as fills; the lines go round what they mark, and
@@ -37,7 +37,7 @@ const NOTCH_IN: f32 = 40.0;
 const SCALLOP: f32 = 30.0;
 const BAND_UNDER: f32 = 3.0;
 
-fn heavy(ppp: f32) -> f32 {
+pub(super) fn heavy(ppp: f32) -> f32 {
     pixels::whole(HEAVY, ppp)
 }
 
@@ -236,23 +236,6 @@ pub fn heading(ui: &Ui, rect: Rect, p: &Palette) -> Vec<Shape> {
         band.fill,
         Stroke::new(heavy(ppp), p.ink),
     )]
-}
-
-/// Round the control the keyboard is on: its outline made heavier, and a
-/// second ring in the accent outside it, which stands 3:1 from every fill
-/// it can lie on.
-pub fn focus(ctx: &Context, rect: Rect, radius: u8, p: &Palette) -> Vec<Shape> {
-    let ppp = ctx.pixels_per_point();
-    let w = heavy(ppp);
-    let r = pixels::snap_rect(rect, ppp);
-    let gap = pixels::whole(1.0, ppp);
-    let ring = r.expand(w + gap);
-    let outer = CornerRadius::same(radius.saturating_add((w + gap).round() as u8));
-    let inner = CornerRadius::same(radius);
-    vec![
-        Shape::rect_stroke(r, inner, Stroke::new(w, p.ink), StrokeKind::Outside),
-        Shape::rect_stroke(ring, outer, Stroke::new(w, p.route), StrokeKind::Outside),
-    ]
 }
 
 /// The bar with its notch, and the list, on the theme's card.

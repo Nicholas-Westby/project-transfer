@@ -136,7 +136,7 @@ fn true_or_false(ui: &mut Ui, name: &str, value: &mut String) -> Response {
         let mut picked = false;
         for (word, shown) in [("true", "True"), ("false", "False")] {
             let chosen = value.as_str() == word;
-            let r = ui.radio(chosen, shown);
+            let r = super::tick_mark::radio(ui, chosen, shown);
             if r.clicked() {
                 *value = word.to_string();
                 picked = true;
