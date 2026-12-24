@@ -193,7 +193,10 @@ pub fn focused<'a>(h: &'a Harness<'static, App>) -> Option<Node<'a>> {
 pub fn takes_text(h: &Harness<'static, App>) -> bool {
     let field = |n: Node<'_>| {
         let role = n.accesskit_node().role();
-        matches!(role, Role::TextInput | Role::MultilineTextInput)
+        matches!(
+            role,
+            Role::TextInput | Role::MultilineTextInput | Role::PasswordInput
+        )
     };
     focused(h).is_some_and(field)
 }

@@ -697,6 +697,7 @@ PartError
 PartGone
 PartialEq
 PartialOrd
+PasswordInput
 PastRun
 PathBuf
 PathShape
