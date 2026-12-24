@@ -37,16 +37,22 @@ impl App {
             tour::mark(ui, Target::Add, &add);
             (organize.clicked(), add.clicked())
         };
-        let (organize, add) = if ui.available_width() < 400.0 {
-            ui.horizontal(heading);
-            ui.horizontal_wrapped(buttons).inner
-        } else {
-            ui.horizontal(|ui| {
+        // One part, on one line or on two, and the buttons one in it: what
+        // has the keyboard there or after it keeps that in a window that
+        // gets wider or narrower.
+        let (organize, add) = focus::keep(ui, "heading", |ui| {
+            let own = ui.scope_id().with("buttons");
+            if ui.available_width() < 400.0 {
+                ui.horizontal(heading);
+                return focus::keep_as(ui, own, |ui| ui.horizontal_wrapped(buttons).inner);
+            }
+            let line = |ui: &mut Ui| {
                 heading(ui);
-                rows::at_end(ui, "add command", 0.0, buttons)
-            })
-            .inner
-        };
+                let end = |ui: &mut Ui| rows::at_end(ui, "add command", 0.0, buttons);
+                focus::keep_as(ui, own, end)
+            };
+            ui.horizontal(line).inner
+        });
         if organize {
             let rows: Vec<_> = list.keys().collect();
             let saved = s.me.command_order.get(&p.id);
@@ -183,24 +189,14 @@ impl App {
                 }
                 r.clicked()
             },
-            |ui| {
-                let of = |verb: &str| format!("{verb} {}", c.label);
-                let stop = running
-                    && said::named(widgets::quiet(ui, "Stop", Some(pal.removed)), &of("Stop"))
-                        .clicked();
-                self.history_button(
-                    ui,
-                    s,
-                    p.id,
-                    crate::model::groups::Row::Here(c.id),
-                    &c.label,
-                    false,
-                );
-                let unlink = linked
-                    && said::named(widgets::quiet(ui, "Unlink", None), &of("Unlink")).clicked();
-                let edit = said::named(widgets::quiet(ui, "Edit", None), &of("Edit")).clicked();
-                let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
-                let delete = said::named(delete, &of("Delete")).clicked();
+            |links| {
+                let red = Some(pal.removed);
+                let stop = links.pressed(running, "Stop", &c.label, red);
+                let row = crate::model::groups::Row::Here(c.id);
+                self.history_button(links, s, p.id, row, &c.label, false);
+                let unlink = links.pressed(linked, "Unlink", &c.label, None);
+                let edit = links.pressed(true, "Edit", &c.label, None);
+                let delete = links.pressed(true, "Delete", &c.label, red);
                 (stop, unlink, edit, delete)
             },
         );

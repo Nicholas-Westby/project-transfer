@@ -11,7 +11,7 @@ use super::theme::decor::{self, Part};
 use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
 use super::widgets;
-use super::{App, list_edge, rows, unasked};
+use super::{App, focus, list_edge, rows, unasked};
 use crate::core::UiState;
 use crate::model::{ListWidth, Os, ProjectId};
 use egui::{FontId, Frame, Id, Margin, Panel, Rect, RichText, ScrollArea, Ui, UiBuilder};
@@ -123,8 +123,14 @@ impl App {
             self.check_all_button(ui, s);
             rows::at_end(ui, "list header", links::REACH, |ui| {
                 ui.spacing_mut().item_spacing.x = links::gap(ui);
+                // One takes the place of the other, and its keyboard.
+                let ticking = |ui: &mut Ui, text: &str| {
+                    focus::keep(ui, "ticking", |ui| {
+                        widgets::quiet(ui, text, Some(pal.route))
+                    })
+                };
                 if self.view.selection.is_some() {
-                    let stop = widgets::quiet(ui, "Stop selecting", Some(pal.route))
+                    let stop = ticking(ui, "Stop selecting")
                         .tip("Clear the ticks and show one project again.");
                     if stop.clicked() {
                         self.view.selection = None;
@@ -139,7 +145,7 @@ impl App {
                         Os::MacOs => "Cmd",
                         Os::Windows | Os::Linux => "Ctrl",
                     };
-                    let select = widgets::quiet(ui, "Select", Some(pal.route)).tip(format!(
+                    let select = ticking(ui, "Select").tip(format!(
                         "Tick several projects to push, pull or sync them together. \
                              {key}-click or Shift-click a project to start ticking too."
                     ));

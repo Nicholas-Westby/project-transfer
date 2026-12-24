@@ -156,9 +156,12 @@ pub(super) fn transfer_buttons(
         36.0
     };
     let mut start = None;
+    // Beside the others or under them, each keeps its id and so the keyboard.
+    let ids = ui.scope_id();
     let mut one = |ui: &mut Ui, i: usize| {
         let (kind, (reason, note)) = (KINDS[i], &words[i]);
-        ui.vertical(|ui| {
+        let id = ids.with(("start", i));
+        let part = |ui: &mut Ui| {
             let r = ui
                 .add_enabled_ui(reason.is_none(), |ui| {
                     widgets::glowing(ui, pal.primary, |ui| {
@@ -187,7 +190,8 @@ pub(super) fn transfer_buttons(
             if let Some(text) = under {
                 ui.add(egui::Label::new(RichText::new(text).small().color(pal.muted())).wrap());
             }
-        });
+        };
+        focus::keep_as(ui, id, |ui| ui.vertical(part));
     };
     if side_by_side {
         ui.columns(3, |cols| (0..3).for_each(|i| one(&mut cols[i], i)));

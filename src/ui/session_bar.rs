@@ -8,7 +8,7 @@ use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
 use super::title_field::{self, Typed};
 use super::widgets::{self, ago};
-use super::{App, Sheet, help, pair_again, rows, settings, update};
+use super::{App, Sheet, focus, help, pair_again, rows, settings, update};
 use crate::core::{Action, PeerView, UiState};
 use egui::{FontId, Frame, Id, Margin, NumExt as _, Panel, RichText, Sense, Ui};
 
@@ -80,7 +80,10 @@ impl App {
                             ui.add_space(14.0);
                             wide[1] = self.peer_part(ui, s);
                         }
-                        self.bar_end(ui, s);
+                        // By a name, as what stands before it can go on to
+                        // the second row: Maximize, pressed by key, would
+                        // take the keyboard off itself.
+                        focus::keep(ui, "bar end", |ui| self.bar_end(ui, s));
                     });
                     if two {
                         ui.horizontal(|ui| {
@@ -98,16 +101,16 @@ impl App {
     /// it came out.
     fn peer_part(&mut self, ui: &mut Ui, s: &UiState) -> f32 {
         let pal = Palette::of(ui.ctx());
-        let part = ui.scope(|ui| {
-            ui.horizontal(|ui| {
+        focus::keep(ui, "other computer", |ui| {
+            let part = ui.horizontal(|ui| {
                 widgets::swap_glyph(ui, pal.route);
                 ui.add_space(14.0);
                 self.peer_picker(ui, s);
                 self.remote_link(ui, s);
                 self.pair_again_link(ui, s);
             });
-        });
-        part.response.rect.width()
+            part.response.rect.width()
+        })
     }
 
     /// Whether the bar takes two rows: whether its parts, as wide as they

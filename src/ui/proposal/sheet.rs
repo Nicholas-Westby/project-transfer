@@ -199,7 +199,8 @@ impl App {
     pub(in crate::ui) fn proposals_button(&mut self, ui: &mut Ui, s: &UiState) {
         let later = &self.view.proposals.later;
         let text = match s.proposals.iter().filter(|p| later.contains(&p.id)).count() {
-            0 => return,
+            // What comes after it keeps its id, and with it the keyboard.
+            0 => return ui.skip_ahead_auto_ids(1),
             1 => "Review proposed commands".to_string(),
             n => format!("Review proposed commands ({n} proposals)"),
         };

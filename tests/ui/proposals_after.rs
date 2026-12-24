@@ -5,10 +5,13 @@
 use super::proposals::{settle, with};
 use crate::ui_support::a11y::{dialogs, focused_name};
 use crate::ui_support::proposals::{self, ONE};
-use crate::ui_support::{FakeBackend, ui_harness};
+use crate::ui_support::remote::DESKTOP;
+use crate::ui_support::{FakeBackend, seed, ui_harness};
 use egui::Key;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use project_transfer::core::UiState;
+use project_transfer::notifications::{Kind, Notification, Received};
 use project_transfer::proposals::ended::{Ended, How};
 use project_transfer::ui::App;
 
@@ -51,6 +54,44 @@ fn deciding_by_key_leaves_the_keyboard_on_the_project_shown() {
         let now = focused_name(&h);
         assert!(now.starts_with(SHOWN), "after {name}: {now:?}");
     }
+}
+
+fn notify(s: &mut UiState) {
+    let item = Received {
+        id: uuid::Uuid::from_u128(91),
+        from: DESKTOP,
+        name: "Desktop Swift Heron".into(),
+        at_ms: seed::now_ms(),
+        note: Notification {
+            kind: Kind::Info,
+            subject: "Build".into(),
+            message: "Passed".into(),
+        },
+    };
+    std::sync::Arc::make_mut(&mut s.notifications).insert(0, item);
+}
+
+/// The strip at the bottom has a button for proposals put off, before the
+/// one for notifications. It comes and goes, and that one stays.
+#[test]
+fn a_button_that_comes_or_goes_in_the_strip_takes_no_keyboard() {
+    let fake = with(notify);
+    let mut h = ui_harness(fake.clone());
+    h.get_by_label("Notifications (1)").focus();
+    h.run_ok();
+    fake.update(proposals::new_one);
+    settle(&mut h);
+    h.key_press(Key::Escape);
+    h.run_ok();
+    assert_eq!(focused_name(&h), "Notifications (1)");
+    // Opened again from its own button, which then has nothing to show.
+    press(&mut h, "Review proposed commands", Key::Enter);
+    settle(&mut h);
+    press(&mut h, "Accept", Key::Enter);
+    decided(&fake);
+    h.run_ok();
+    let now = focused_name(&h);
+    assert!(now.starts_with(SHOWN), "{now:?}");
 }
 
 #[test]

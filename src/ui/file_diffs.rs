@@ -5,7 +5,7 @@
 use super::file_pair::{Room, Two};
 use super::file_place::Place;
 use super::theme::Palette;
-use super::{held, said, widgets};
+use super::{focus, held, rows, said, widgets};
 use crate::viewer::rows::Row;
 use egui::{Align2, Sense, TextStyle, Ui, vec2};
 use std::ops::Range;
@@ -114,7 +114,12 @@ pub fn bar(
             widgets::muted(ui, sentence);
         }
         for (words, n) in BUTTONS.into_iter().zip(beside) {
-            if held::button(ui, n.is_some(), egui::Button::new(words)).clicked() {
+            // By its name: the sentence is over the row in some windows, and
+            // the keyboard would go from one button to the other.
+            let add = |ui: &mut Ui| held::button(ui, n.is_some(), egui::Button::new(words));
+            let pad = 2.0 * ui.spacing().button_padding.x;
+            rows::room_for(ui, widgets::text_width(ui, words) + pad);
+            if focus::keep(ui, words, add).clicked() {
                 to = n;
             }
         }

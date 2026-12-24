@@ -4,7 +4,7 @@
 //! size of the text decide which, so no fixed width could. Only the script
 //! is ever cut short.
 
-use super::{id, known, learn, room_for};
+use super::{Links, id, known, learn, room_for};
 use crate::ui::{links, widgets};
 use egui::{Label, Response, RichText, TextWrapMode, Ui, UiBuilder, Vec2};
 use std::fmt::Debug;
@@ -21,12 +21,14 @@ const SLACK: f32 = 0.5;
 
 /// `left`, then `actions` against the right edge of the line `left` ends on,
 /// or of one of their own where that has no room for them. `left` is told
-/// how much of its last line they take, which `script` leaves free.
+/// how much of its last line they take, which `script` leaves free. Its
+/// first control, as the button that runs the command is, gets the keyboard
+/// from an action that goes with none after it.
 pub fn command<L, R>(
     ui: &mut Ui,
     salt: impl Hash + Debug,
     left: impl FnOnce(&mut Ui, f32) -> L,
-    actions: impl FnOnce(&mut Ui) -> R,
+    actions: impl FnOnce(&mut Links) -> R,
 ) -> (L, R) {
     let id = id(ui, salt);
     let known = known(ui, id);
@@ -38,6 +40,7 @@ pub fn command<L, R>(
             if known.is_none() {
                 ui.set_invisible();
             }
+            let first = ui.next_auto_id();
             let l = left(ui, after);
             // The usual space follows what `left` made already.
             let need = after - ui.spacing().item_spacing.x;
@@ -60,7 +63,9 @@ pub fn command<L, R>(
                     .layout(super::row().with_main_wrap(several)),
             );
             part.spacing_mut().item_spacing.x = gap;
-            let r = actions(&mut part);
+            let mut links = Links::new(&mut part);
+            let r = actions(&mut links);
+            links.or(first);
             let used = part.min_rect();
             if used.width() > 0.0 {
                 // Past the edge only while nothing says how wide they are.

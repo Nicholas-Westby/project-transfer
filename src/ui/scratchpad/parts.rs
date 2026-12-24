@@ -205,6 +205,9 @@ impl Draft {
                 let wide = button_width(ui, &links::label(&self.links)) + MARK;
                 room_for(ui, wide);
                 links::list(ui, &self.links);
+            } else {
+                // What comes after them keeps its id, and so the keyboard.
+                ui.skip_ahead_auto_ids(1);
             }
             if !ready.is_empty() {
                 self.send(app, ui, &ready, fine);

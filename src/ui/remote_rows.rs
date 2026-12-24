@@ -151,14 +151,12 @@ impl App {
                 }
                 r.clicked()
             },
-            |ui| {
+            |links| {
                 // Before History, as in a row of this computer's own: that
                 // has the keyboard once Stop is gone.
-                let stop = format!("Stop {row}");
-                let stop = running
-                    && said::named(widgets::quiet(ui, "Stop", Some(pal.removed)), &stop).clicked();
+                let stop = links.pressed(running, "Stop", &row, Some(pal.removed));
                 self.history_button(
-                    ui,
+                    links,
                     s,
                     c.project,
                     crate::model::groups::Row::There(host, c.id),

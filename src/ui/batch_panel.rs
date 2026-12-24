@@ -5,7 +5,7 @@ use super::selection::{self, for_kind, kind_words, name_of};
 use super::theme::{Palette, title_style};
 use super::transfer_bar::{KINDS, sync_transfer_blocked, transfer_buttons};
 use super::widgets;
-use super::{App, Sheet, links, pull_offer, rows};
+use super::{App, Sheet, focus, links, pull_offer, rows};
 use crate::core::{Action, Batch, TransferState, UiState};
 use crate::model::{Direction, ProjectId, TransferKind};
 use crate::transfer::BatchRequest;
@@ -54,7 +54,10 @@ impl App {
             let (blocked, note) = kind_words(s, &chosen, k, &named);
             (peer_reason(s, &chosen, k).or(blocked), note)
         });
-        if let Some(kind) = transfer_buttons(ui, &named, &words) {
+        // One part, beside each other or stacked: what follows keeps the
+        // keyboard.
+        let start = |ui: &mut Ui| transfer_buttons(ui, &named, &words);
+        if let Some(kind) = focus::keep(ui, "buttons", start) {
             self.start_batch(s, kind, for_kind(s, &chosen, kind).0);
         }
         ui.add_space(6.0);
@@ -84,10 +87,15 @@ impl App {
             },
             |ui| {
                 ui.spacing_mut().item_spacing.x = links::gap(ui);
-                let all = ticked < listed.len()
-                    && widgets::quiet(ui, "Select all", Some(pal.route)).clicked();
-                let none = ticked > 0 && widgets::quiet(ui, "Clear selection", None).clicked();
-                (all, none)
+                let mut links = rows::Links::new(ui);
+                let some_left = ticked < listed.len();
+                let (all, none) = ("Select all", "Clear selection");
+                let all = links.link(some_left, all, all, Some(pal.route));
+                let none = links.link(ticked > 0, none, none, None);
+                if let Some(all) = &all {
+                    links.or(all.id);
+                }
+                [all, none].map(|r| r.is_some_and(|r| r.clicked())).into()
             },
         );
         if let Some(sel) = &mut self.view.selection {

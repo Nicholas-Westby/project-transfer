@@ -5,8 +5,8 @@
 
 use super::theme::{self, Palette};
 use super::widgets::BADGE_PAD;
-use egui::{Button, Frame, Label, Popup, PopupKind, Rect, RectAlign, Response, RichText, Tooltip};
-use egui::{Ui, WidgetText, vec2};
+use egui::{Button, Frame, Id, Label, Popup, PopupKind, Rect, RectAlign, Response, RichText};
+use egui::{Tooltip, Ui, WidgetText, vec2};
 
 /// How wide the explanation of a menu's item is, and how narrow it can get
 /// beside the menu before it is too long a column to read.
@@ -110,7 +110,11 @@ pub fn reason(ui: &mut Ui, why: &str) -> Response {
 /// small button that opens it in a box (Escape or a click elsewhere closes
 /// it), shows it under the pointer and says it to a screen reader.
 pub fn badge(ui: &mut Ui, text: &str, about: impl Into<String>) -> Response {
-    let about = about.into();
+    named_badge(ui, text, about.into(), None)
+}
+
+/// `badge`, by an `id` of its own where it is given one.
+fn named_badge(ui: &mut Ui, text: &str, about: String, id: Option<Id>) -> Response {
     let badge = Palette::of(ui.ctx()).badge;
     let words = RichText::new(text).small().color(badge.text);
     let wide = super::widgets::text_width(ui, words.clone()) + 2.0 * f32::from(BADGE_PAD);
@@ -118,12 +122,14 @@ pub fn badge(ui: &mut Ui, text: &str, about: impl Into<String>) -> Response {
     let button = Button::new(words)
         .fill(badge.fill)
         .corner_radius(theme::form(ui.ctx()).radius);
-    let r = ui
-        .scope(|ui| {
-            ui.spacing_mut().button_padding = vec2(f32::from(BADGE_PAD), 1.0);
-            ui.add(button)
-        })
-        .inner;
+    let add = |ui: &mut Ui| {
+        ui.spacing_mut().button_padding = vec2(f32::from(BADGE_PAD), 1.0);
+        ui.add(button)
+    };
+    let r = match id {
+        Some(id) => super::focus::keep_as(ui, id, add),
+        None => ui.scope(add).inner,
+    };
     let popup = Popup::from_toggle_button_response(&r);
     let open = super::said::popup(&r, popup)
         .show(|ui| {
@@ -142,10 +148,13 @@ pub fn badge(ui: &mut Ui, text: &str, about: impl Into<String>) -> Response {
 }
 
 /// `badge` on the row of `row`, named after it, as other rows have one
-/// with the same words.
+/// with the same words. It goes by that name too: words before it in the
+/// row take an id for each of their lines, which the window's width decides.
 pub fn row_badge(ui: &mut Ui, text: &str, row: &str, about: impl Into<String>) -> Response {
-    let r = badge(ui, text, about);
-    super::said::named(r, &format!("{text}, {row}"))
+    let name = format!("{text}, {row}");
+    let id = ui.scope_id().with(&name);
+    let r = named_badge(ui, text, about.into(), Some(id));
+    super::said::named(r, &name)
 }
 
 /// `tip` and `off` as methods, to read in a chain as egui's own did.

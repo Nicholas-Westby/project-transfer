@@ -74,9 +74,9 @@ fn row(ui: &mut Ui, width: f32, run: &str, badges: &[&str], verbs: &[&str]) -> R
             parts.push(part(NOTE, words(ui, note)));
             parts
         },
-        |ui| {
-            let draw = |v: &&str| part(v, widgets::quiet(ui, v, None));
-            verbs.iter().map(draw).collect::<Vec<_>>()
+        |links| {
+            let mut draw = |v: &&str| part(v, links.link(true, v, v, None).unwrap());
+            verbs.iter().map(&mut draw).collect::<Vec<_>>()
         },
     );
     parts.extend(does);
@@ -168,7 +168,9 @@ fn verbs_after_words_longer_than_a_line_get_one_of_their_own() {
     let ((said, edit), _) = frames(&ctx, 2, |ui| {
         ui.set_max_width(160.0);
         let say = |ui: &mut Ui, _| words(ui, RichText::new(long)).rect;
-        command(ui, "a row", say, |ui| widgets::quiet(ui, "Edit", None).rect)
+        command(ui, "a row", say, |links| {
+            widgets::quiet(links.ui, "Edit", None).rect
+        })
     });
     assert!(said.height() > 20.0, "it takes several lines: {said:?}");
     assert!(edit.top() >= said.bottom(), "{edit:?} under {said:?}");

@@ -14,7 +14,9 @@ use std::fmt::Debug;
 use std::hash::Hash;
 
 mod command;
+mod links;
 pub use command::{command, script, words};
+pub use links::Links;
 
 fn row() -> Layout {
     Layout::left_to_right(Align::Center)

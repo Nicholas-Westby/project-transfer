@@ -207,14 +207,17 @@ pub(super) fn ignore_files(ui: &mut Ui, send_everything: bool) -> Option<Picked>
     if rows::width(ui, "ignore files").is_some_and(|w| w > rest) {
         ui.end_row();
     }
-    rows::at_end(ui, "ignore files", 0.0, |ui| {
+    let links = |ui: &mut Ui| {
         let ignore = !send_everything && widgets::quiet(ui, "Ignore files…", Some(route)).clicked();
         let explain = explain(ui);
         if !send_everything {
             tour::mark_at(ui, Target::Ignore, ui.min_rect());
         }
         explain.or_else(|| ignore.then(|| Picked::Ignore(Box::new(Draft::blank()))))
-    })
+    };
+    // A count that goes on to the next line takes one more id than it did.
+    let end = |ui: &mut Ui| rows::at_end(ui, "ignore files", 0.0, links);
+    focus::keep(ui, "ignore files", end)
 }
 
 pub(super) fn explain(ui: &mut Ui) -> Option<Picked> {

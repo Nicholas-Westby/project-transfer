@@ -102,25 +102,11 @@ impl App {
                 rows::words(ui, RichText::new("All projects").color(pal.muted()));
                 run
             },
-            |ui| {
-                self.history_button(
-                    ui,
-                    s,
-                    p.id,
-                    crate::model::groups::Row::Here(c.id),
-                    op.label(),
-                    false,
-                );
-                let edit = said::named(
-                    widgets::quiet(ui, "Edit", None),
-                    &format!("Edit {}", op.label()),
-                )
-                .clicked();
-                let delete = said::named(
-                    widgets::quiet(ui, "Delete", Some(pal.removed)),
-                    &format!("Delete {}", op.label()),
-                )
-                .clicked();
+            |links| {
+                let row = crate::model::groups::Row::Here(c.id);
+                self.history_button(links, s, p.id, row, op.label(), false);
+                let edit = links.pressed(true, "Edit", op.label(), None);
+                let delete = links.pressed(true, "Delete", op.label(), Some(pal.removed));
                 (edit, delete)
             },
         );

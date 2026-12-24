@@ -36,11 +36,15 @@ pub fn show(ui: &mut Ui, now: ThemeChoice) -> Option<ThemeChoice> {
         let columns = room.floor().clamp(1.0, MOST_COLUMNS) as usize;
         let cell = (width - GAP * (columns - 1) as f32) / columns as f32;
         super::arrows::group(ui, |ui| {
+            // In whichever row the width puts it, a card keeps the keyboard.
+            let ids = ui.scope_id();
             for row in ThemeChoice::ALL.chunks(columns) {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = GAP;
                     for &choice in row {
-                        let r = card(ui, choice, choice.name(), choice == now, cell);
+                        let name = choice.name();
+                        let add = |ui: &mut Ui| card(ui, choice, name, choice == now, cell);
+                        let r = focus::keep_as(ui, ids.with(name), add);
                         if r.clicked() && choice != now {
                             picked = Some(choice);
                         }

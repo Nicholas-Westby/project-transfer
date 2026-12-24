@@ -4,7 +4,7 @@ use super::proposal::text;
 use super::run_status::tick;
 use super::theme::Palette;
 use super::tips::Tips as _;
-use super::{App, Sheet, between, dialogs, focus, history_output, said, widgets};
+use super::{App, Sheet, between, dialogs, focus, history_output, rows, said, widgets};
 use crate::core::{Action, Outcome, PastRun, UiState};
 use crate::model::{ProjectId, groups::Row};
 use crate::proposals::fold::Reader;
@@ -31,16 +31,13 @@ pub struct Draft {
 impl App {
     pub(super) fn history_button(
         &mut self,
-        ui: &mut Ui,
+        links: &mut rows::Links,
         s: &UiState,
         project: ProjectId,
         row: Row,
         label: &str,
         in_list: bool,
     ) {
-        if s.history.recent(project, row).next().is_none() {
-            return;
-        }
         // Two projects can have a command of the same name there. The sheet
         // covers the page that says whose this one is, so it does itself.
         let whole = match row {
@@ -51,10 +48,13 @@ impl App {
         }
         .unwrap_or_else(|| label.into());
         let of = if in_list { &whole } else { label };
-        let b = widgets::quiet(ui, "History", None)
-            .tip("See the runs since the app opened, with their inputs and output.");
-        super::tour::mark(ui, super::tour::Target::History, &b);
-        if said::named(b, &format!("History of {of}")).clicked() {
+        let ran = s.history.recent(project, row).next().is_some();
+        let Some(b) = links.link(ran, "History", &format!("History of {of}"), None) else {
+            return;
+        };
+        super::tour::mark(links.ui, super::tour::Target::History, &b);
+        let tip = "See the runs since the app opened, with their inputs and output.";
+        if b.tip(tip).clicked() {
             self.view.sheet = Sheet::History(Draft {
                 project,
                 row,
@@ -233,7 +233,7 @@ fn entry(ui: &mut Ui, run: &PastRun, n: usize, d: &mut Draft) {
         }
     };
     // Both go under a long name, not one of them.
-    let row = super::rows::Ends::new(ui, ("run", run.id)).wrap();
+    let row = rows::Ends::new(ui, ("run", run.id)).wrap();
     row.least(LEAST_SOURCE).show(ui, source, shows);
     if d.reveal == Some(run.id) {
         let inputs = egui::Frame::new()

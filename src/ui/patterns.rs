@@ -82,7 +82,10 @@ fn existing(ui: &mut Ui, list: &mut Vec<String>, folders: &[&str], scope: &str) 
                 ui.label(ticks(&why, pal.changed));
                 let change = format!("Change to {fixed}");
                 links::room(ui);
-                if widgets::quiet(ui, &change, Some(pal.route)).clicked() {
+                // By a name: the reason takes an id for each of its lines.
+                rows::room_for(ui, widgets::text_width(ui, &change));
+                let add = |ui: &mut Ui| widgets::quiet(ui, &change, Some(pal.route));
+                if focus::keep(ui, (scope, "change", i), add).clicked() {
                     fix = Some((i, fixed));
                 }
             });

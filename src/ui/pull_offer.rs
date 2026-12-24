@@ -200,9 +200,9 @@ impl App {
                 }
                 r.clicked()
             },
-            |ui| {
+            |links| {
                 self.history_button(
-                    ui,
+                    links,
                     s,
                     c.project,
                     crate::model::groups::Row::There(peer.peer.id, c.id),

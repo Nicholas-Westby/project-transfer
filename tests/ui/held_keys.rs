@@ -21,14 +21,14 @@ use std::sync::Arc;
 
 type H = Harness<'static, App>;
 
-fn app(fake: Arc<FakeBackend>) -> H {
+pub(super) fn app(fake: Arc<FakeBackend>) -> H {
     let mut h = build(fake, Box::new(NoPicker), SIZE, 1.0, false);
     h.run_ok();
     h
 }
 
 /// Presses `label` with the keyboard.
-fn press(h: &mut H, label: &str) {
+pub(super) fn press(h: &mut H, label: &str) {
     h.get_by_role_and_label(Role::Button, label).focus();
     h.run_ok();
     assert_eq!(focused_name(h), label);
@@ -89,7 +89,7 @@ fn next_difference_keeps_the_keyboard_once_at_the_last() {
     assert_ne!(focused_name(&h), "", "Tab goes on from there");
 }
 
-fn running(s: &mut project_transfer::core::UiState) {
+pub(super) fn running(s: &mut project_transfer::core::UiState) {
     let run = CommandRun {
         id: uuid::Uuid::new_v4(),
         lines: Vec::new(),
@@ -189,6 +189,10 @@ fn stop_hands_the_keyboard_to_the_history_beside_it() {
         fake.update(ended);
         h.run_ok();
         assert_eq!(focused_name(&h), history);
+        // Nothing stands after that one: the row's own button, then.
+        fake.update(|s| s.history = Default::default());
+        h.run_ok();
+        assert_eq!(focused_name(&h), label.replace("Stop", "Run"));
     }
 }
 

@@ -28,21 +28,18 @@ const TAKES_BACK: Happens = ("it takes back its leave to push", |s, on| {
     s.peers[0].peer.granted.may_push_to_me = !on;
 });
 const RUNS: Happens = ("it runs a command here", |s, on| {
-    s.command_runs.retain(|id, _| *id != HOOKS);
+    hooks_run(s, on.then_some(RunStatus::Exited(Some(0))));
+});
+/// Stop is in the row of a command while it runs.
+const STARTS: Happens = ("it starts a command here, or that ends", |s, on| {
+    hooks_run(s, on.then_some(RunStatus::Running));
+});
+/// History is in the row of a command that ran.
+const FIRST_RUN: Happens = ("a command runs for the first time", |s, on| {
+    s.history = Default::default();
     if on {
-        let run = CommandRun {
-            id: Uuid::from_u128(77),
-            lines: vec![OutputLine::new(false, "done")],
-            status: RunStatus::Exited(Some(0)),
-            input: None,
-            asked_by: Some("Desktop Swift Heron".into()),
-            waiting: false,
-            gated: false,
-            sending: None,
-            at: None,
-            clock: Default::default(),
-        };
-        s.command_runs.insert(HOOKS, run);
+        let run = PastRun::new(s.projects[0].id, Row::Here(HOOKS), "You".into());
+        s.history.start(run);
     }
 });
 const ANOTHER_RUN: Happens = ("a run joins the history", |s, _| {
@@ -124,12 +121,33 @@ const OFFERS: Happens = ("the other computer offers commands", |s, on| {
     }
 });
 
+/// Desktop Swift Heron has Install git hooks run here, which stands so.
+fn hooks_run(s: &mut UiState, status: Option<RunStatus>) {
+    s.command_runs.retain(|id, _| *id != HOOKS);
+    let Some(status) = status else {
+        return;
+    };
+    let run = CommandRun {
+        id: Uuid::from_u128(77),
+        lines: vec![OutputLine::new(false, "done")],
+        status,
+        input: None,
+        asked_by: Some("Desktop Swift Heron".into()),
+        waiting: false,
+        gated: false,
+        sending: None,
+        at: None,
+        clock: Default::default(),
+    };
+    s.command_runs.insert(HOOKS, run);
+}
+
 /// Whether what `h` shows can be told apart by the name `of` alone.
-fn once(h: &H, of: &str) -> bool {
+pub(super) fn once(h: &H, of: &str) -> bool {
     nodes(h).iter().filter(|n| name(n) == of).count() == 1
 }
 
-fn there(h: &H, of: &str) -> bool {
+pub(super) fn there(h: &H, of: &str) -> bool {
     let mut all = nodes(h).into_iter();
     all.any(|n| name(&n) == of && takes_focus(&n) && !n.accesskit_node().is_disabled())
 }
@@ -189,7 +207,7 @@ fn sweep(events: &[Happens], set: fn(&mut UiState), open: fn(&mut H), least: usi
     assert!(lost.is_empty(), "{} lost:\n{}", lost.len(), lost.join("\n"));
 }
 
-fn page(s: &mut UiState) {
+pub(super) fn page(s: &mut UiState) {
     remote::kept_for(s, &[DESKTOP]);
     remote::history(s);
 }
@@ -200,7 +218,9 @@ fn on_the_project_page() {
         LEAVES,
         TAKES_BACK,
         RUNS,
+        STARTS,
         ANOTHER_RUN,
+        FIRST_RUN,
         MESSAGE,
         PAIRS,
         UPDATE,
@@ -218,7 +238,7 @@ fn on_the_project_page_with_the_compact_view() {
         page(s);
         s.me.command_view = project_transfer::model::CommandView::Compact;
     };
-    sweep(&[LEAVES, RUNS, OFFERS], set, |_| (), 20);
+    sweep(&[LEAVES, RUNS, STARTS, FIRST_RUN, OFFERS], set, |_| (), 20);
 }
 
 #[test]
@@ -244,7 +264,27 @@ fn among_the_remote_commands() {
             remote::token_run(s, &["one"], RunStatus::Exited(Some(0)));
         }
     });
-    sweep(&[run, LEAVES], set, |h| click(h, "2 remote commands"), 4);
+    let events = [run, THERE_STARTS, LEAVES];
+    sweep(&events, set, |h| click(h, "2 remote commands"), 4);
+}
+
+/// A program on this computer can have the other one run it.
+const THERE_STARTS: Happens = ("a command there starts, or ends", |s, on| {
+    s.remote_runs.clear();
+    if on {
+        remote::token_run(s, &["one"], RunStatus::Running);
+    }
+});
+
+#[test]
+fn on_the_row_of_a_command_there() {
+    let set = |s: &mut UiState| {
+        remote::offered(s, "op read token");
+        let row = Row::There(DESKTOP, remote::TOKEN);
+        let run = PastRun::new(s.projects[0].id, row, "You".into());
+        s.history.start(run);
+    };
+    sweep(&[THERE_STARTS], set, |_| (), 20);
 }
 
 #[test]
@@ -255,7 +295,7 @@ fn in_the_editor_of_a_command() {
 }
 
 /// Puts the keyboard on the control called `of`.
-fn on(h: &mut H, of: &str) {
+pub(super) fn on(h: &mut H, of: &str) {
     let found = nodes(h).into_iter().find(|n| name(n) == of);
     found.unwrap_or_else(|| panic!("no {of}")).focus();
     h.run_ok();

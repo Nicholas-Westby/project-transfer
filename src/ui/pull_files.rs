@@ -1,7 +1,6 @@
 //! Built-in transfers on the host. Its user picks the paired computers
 //! that can push or pull files separately for each project.
 
-use super::said;
 use super::theme::Palette;
 use super::transfer_grant::file_box;
 use super::widgets;
@@ -136,20 +135,11 @@ impl App {
                     rows::words(ui, RichText::new(update).color(pal.muted()));
                 }
             },
-            |ui| {
-                let of = |verb: &str| format!("{verb} {}", c.label);
-                self.history_button(
-                    ui,
-                    s,
-                    p.id,
-                    crate::model::groups::Row::Here(c.id),
-                    &c.label,
-                    false,
-                );
-                let edit = ends.is_some()
-                    && said::named(widgets::quiet(ui, "Edit", None), &of("Edit")).clicked();
-                let delete = widgets::quiet(ui, "Delete", Some(pal.removed));
-                let delete = said::named(delete, &of("Delete")).clicked();
+            |links| {
+                let row = crate::model::groups::Row::Here(c.id);
+                self.history_button(links, s, p.id, row, &c.label, false);
+                let edit = links.pressed(ends.is_some(), "Edit", &c.label, None);
+                let delete = links.pressed(true, "Delete", &c.label, Some(pal.removed));
                 (edit, delete)
             },
         );

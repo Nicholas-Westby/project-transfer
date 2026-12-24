@@ -1,6 +1,6 @@
 //! The editor keeps its draft when a new note arrives. Sending a copy
 //! and saving the local note are independent actions.
-use super::{App, Sheet, dialogs, said, sheet_room, tour, widgets};
+use super::{App, Sheet, dialogs, focus, said, sheet_room, tour, widgets};
 use crate::core::{Action, UiState};
 use crate::model::InstanceId;
 use crate::scratchpad::links::Link;
@@ -101,7 +101,9 @@ impl App {
                     );
                     ui.add_space(6.);
                 }
-                ui.add_enabled_ui(!busy, |ui| {
+                // In parts by name: how much of this shows goes by the size
+                // of the window, and what stays keeps the keyboard.
+                let note = |ui: &mut Ui| {
                     let lined = lined(ui);
                     let gap = if lined { 4. } else { 0. };
                     d.choose(ui, s);
@@ -117,11 +119,12 @@ impl App {
                             widgets::error_text(ui, why);
                         }
                     }
-                    match d.clearing.clone() {
+                    focus::keep(ui, "buttons", |ui| match d.clearing.clone() {
                         Some(which) => d.confirm_clear(self, ui, which),
                         None => d.actions(self, ui, s),
-                    }
-                });
+                    });
+                };
+                focus::keep(ui, "note", |ui| ui.add_enabled_ui(!busy, note));
             });
             ui.add_space(12.);
             let said = match &d.message {
