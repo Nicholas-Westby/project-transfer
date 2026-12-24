@@ -234,6 +234,8 @@ must not overlap the recovery folder.
   the script ends, which also ends what the script left running with `&`.
   To keep that running, start it with `nohup`, such as
   `nohup npm run dev &`. **Stop** still ends it.
+- Quitting the app ends every command it runs, also for a paired computer. So
+  does an update, which restarts the app.
 - A run passes when the last command of its script does. To end the script
   at an earlier one that fails, join them with `&&` on macOS and Linux. On
   Windows put `if ($LASTEXITCODE) { exit $LASTEXITCODE }` after a program,

@@ -254,19 +254,19 @@ pub(super) fn confirm(ui: &mut Ui, s: &UiState, version: &str) -> Option<bool> {
 }
 
 /// What the restart means for commands still running: like any quit, it
-/// leaves them running, and the new copy doesn't know them.
+/// ends them, also those that paired computers run here.
 fn running_commands(s: &UiState) -> Option<String> {
     let running = s.command_runs.values();
     match running.filter(|r| r.status == RunStatus::Running).count() {
         0 => None,
         1 => Some(
-            "A command is still running. After the restart it keeps running, but Project \
-             Transfer can't show or stop it, so stop it first if you need to."
+            "A command is still running. The restart stops it, so wait until it ends if you \
+             need it to finish."
                 .into(),
         ),
         n => Some(format!(
-            "{n} commands are still running. After the restart they keep running, but \
-             Project Transfer can't show or stop them, so stop them first if you need to."
+            "{n} commands are still running. The restart stops them, so wait until they end \
+             if you need them to finish."
         )),
     }
 }

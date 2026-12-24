@@ -4,7 +4,7 @@
 use crate::ui_support::{FakeBackend, NoPicker, SMALLEST, build, ui_harness};
 use egui::accesskit::Role;
 use egui_kittest::kittest::{By, Queryable};
-use project_transfer::core::{Action, UpdateState, UpdateStep};
+use project_transfer::core::{Action, RunStatus, UpdateState, UpdateStep};
 use project_transfer::transfer::projects::now_ms;
 
 const ME: &str = env!("CARGO_PKG_VERSION");
@@ -238,8 +238,22 @@ fn the_question_says_what_happens_to_a_running_command() {
     h.get_by_label("Update to v0.1.95").click();
     h.run();
     h.get_by_label(
-        "A command is still running. After the restart it keeps running, but Project \
-         Transfer can't show or stop it, so stop it first if you need to.",
+        "A command is still running. The restart stops it, so wait until it ends if you need \
+         it to finish.",
+    );
+
+    fake.update(|s| {
+        let run = s
+            .command_runs
+            .values()
+            .find(|r| r.status == RunStatus::Running);
+        let run = run.unwrap().clone();
+        s.command_runs.insert(uuid::Uuid::new_v4(), run);
+    });
+    h.run();
+    h.get_by_label(
+        "2 commands are still running. The restart stops them, so wait until they end if you \
+         need them to finish.",
     );
 
     fake.update(|s| s.command_runs.clear());
