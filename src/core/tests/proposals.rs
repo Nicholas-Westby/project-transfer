@@ -97,6 +97,43 @@ fn a_proposal_is_heard_as_it_comes_and_one_turned_away_is_not() {
     assert_eq!(f.core.sounds_played(), 1);
 }
 
+/// As the lines for what was accepted do. Several go by their kinds.
+#[test]
+fn the_activity_names_what_was_rejected() {
+    use super::paired::{id, name, pair};
+    use crate::proposals::{Decide, Decision};
+    let f = Fixture::new();
+    let peer = Fixture::new();
+    pair(&f, &peer, None, None);
+    let from = id(&peer);
+    let mut one = lint();
+    one.project = f.create("Garden", "garden").id;
+    let mut two = one.clone();
+    if let Proposed::New { label, .. } = &mut two.what {
+        *label = "Test".into();
+    }
+    for (items, said) in [
+        (vec![one.clone()], "the new command `Lint`"),
+        (vec![one, two], "2 new commands"),
+    ] {
+        let count = items.len();
+        let take = f.core.core.take_proposal(from, name(&peer), items, &[]);
+        let Answer::Taken { id } = f.core.runtime.as_ref().unwrap().block_on(take) else {
+            panic!("proposal declined")
+        };
+        f.act(Action::Proposal(Decide {
+            from,
+            id,
+            items: (0..count).map(|at| (at, Decision::Reject)).collect(),
+            reply: String::new(),
+        }));
+        let s = f.core.state();
+        let last = &s.activity.last().unwrap().text;
+        let line = format!("Rejected {said}, as proposed by {}.", name(&peer));
+        assert_eq!(*last, line);
+    }
+}
+
 #[test]
 fn a_revision_can_keep_a_new_command_here_without_a_remote_grant() {
     use super::paired::{id, name, pair};

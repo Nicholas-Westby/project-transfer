@@ -14,13 +14,30 @@
 use super::Core;
 use super::proposed_apply::{By, apply};
 use crate::input_types::CustomType;
-use crate::model::CommandId;
+use crate::model::{CommandId, Project};
 use crate::proposals::ended::{self, How};
 use crate::proposals::{
-    Decide, Decision, ProposalId, Received, State, What, kinds_said, shown, tidy_reply,
+    Decide, Decision, Item, ProposalId, Received, State, What, item_name, kinds_said, shown,
+    tidy_reply,
 };
 use crate::transfer::projects::now_ms;
 use anyhow::bail;
+
+/// What the activity strip calls the items that were rejected together: one
+/// by its name, as it does one that was accepted, and several by their kinds.
+fn said(rejected: &[&Item], projects: &[Project]) -> Option<String> {
+    let name = |i: &Item| item_name(i, projects);
+    Some(match rejected {
+        [] => return None,
+        [one] => match one.what {
+            What::New(_) => format!("the new command {}", name(one)),
+            What::NewChain(_) => format!("the new chain {}", name(one)),
+            What::Groups(_) => kinds_said(&[one.kind()]),
+            _ => name(one),
+        },
+        more => kinds_said(&more.iter().map(|i| i.kind()).collect::<Vec<_>>()),
+    })
+}
 
 impl Core {
     pub(super) async fn decide_proposal(&self, d: Decide) -> anyhow::Result<()> {
@@ -56,7 +73,7 @@ impl Core {
             }
             let decided = match decision {
                 Decision::Reject => {
-                    rejected.push(r.items[*at].kind());
+                    rejected.push(*at);
                     Ok(State::Rejected)
                 }
                 _ if !paired => Err(format!(
@@ -78,6 +95,8 @@ impl Core {
                 Err(why) => item.problem = Some(why),
             }
         }
+        let rejected: Vec<&Item> = rejected.iter().map(|at| &r.items[*at]).collect();
+        let rejected = said(&rejected, &self.shared.projects.read().await);
         let deleted = r.items.iter().any(|i| {
             matches!(i.what, What::Delete { .. }) && matches!(i.state, State::Accepted { .. })
         });
@@ -92,11 +111,9 @@ impl Core {
         {
             self.stop_runs_taken_back().await;
         }
-        if !rejected.is_empty() {
-            self.ui.info(format!(
-                "Rejected {}, as proposed by {from_name}.",
-                kinds_said(&rejected)
-            ));
+        if let Some(rejected) = rejected {
+            self.ui
+                .info(format!("Rejected {rejected}, as proposed by {from_name}."));
         }
         Ok(())
     }

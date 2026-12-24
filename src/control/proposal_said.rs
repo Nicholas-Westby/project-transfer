@@ -3,7 +3,7 @@
 //! that a program and a person read the same.
 
 use super::http::Reply;
-use crate::proposals::{ASK_AGAIN_SECS, ProposalId, Sent, SentItem, State};
+use crate::proposals::{ASK_AGAIN_SECS, Kind, ProposalId, Sent, SentItem, State};
 use serde_json::{Value, json};
 
 /// A proposal as the API answers it. `unasked` says why the other computer
@@ -60,15 +60,15 @@ impl Parts {
     fn of(s: &Sent) -> Parts {
         let named = |state: fn(&State) -> bool| -> Vec<String> {
             let picked = s.items.iter().filter(|i| state(&i.state));
-            picked
-                .map(|i| match i.kind {
-                    crate::proposals::Kind::Groups => {
-                        format!("command groups in {}", i.project_name)
-                    }
-                    crate::proposals::Kind::Delete => format!("deleting `{}`", i.name),
-                    _ => format!("`{}`", i.name),
-                })
-                .collect()
+            // A deletion comes last and names one command, or the names
+            // after it in the list would read as deleted too.
+            let (deleted, kept): (Vec<_>, Vec<_>) = picked.partition(|i| i.kind == Kind::Delete);
+            let name = |i: &SentItem| match i.kind {
+                Kind::Groups => format!("command groups in {}", i.project_name),
+                Kind::Delete => format!("the deletion of `{}`", i.name),
+                _ => format!("`{}`", i.name),
+            };
+            kept.into_iter().chain(deleted).map(name).collect()
         };
         Parts {
             accepted: named(|st| matches!(st, State::Accepted { .. } | State::GroupsAccepted)),

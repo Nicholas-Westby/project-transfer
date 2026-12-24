@@ -166,3 +166,29 @@ fn a_429_says_when_to_try_again_in_its_header_too() {
     assert_eq!(body["retry_after_seconds"], 90);
     assert_eq!(body["waiting_proposal"], id.to_string());
 }
+
+/// "deleting `List beds`, `Prune` and `Pull files`" read as three deletions.
+#[test]
+fn only_what_was_deleted_reads_as_deleted() {
+    let accepted = MADE;
+    let mut s = sent(&[accepted, accepted, State::Rejected]);
+    s.items[0].kind = Kind::Delete;
+    assert!(
+        stdout(&s).starts_with(
+            "Desktop's user accepted `Lint` and the deletion of `Tag release` and rejected \
+             `API token`."
+        ),
+        "{}",
+        stdout(&s)
+    );
+    let mut s = sent(&[State::Rejected, State::Rejected, accepted]);
+    s.items[0].kind = Kind::Delete;
+    assert!(
+        stdout(&s).starts_with(
+            "Desktop's user accepted `API token` and rejected `Lint` and the deletion of `Tag \
+             release`."
+        ),
+        "{}",
+        stdout(&s)
+    );
+}
