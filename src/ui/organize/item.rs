@@ -1,7 +1,7 @@
 //! One command as the project's list, the compact view and Organize know
 //! it: kept here, or on another computer that lets this one run it.
 
-use crate::core::{PeerView, UiState};
+use crate::core::{CommandRun, PeerView, UiState};
 use crate::model::Command;
 use crate::model::groups::Row;
 use crate::protocol::RemoteCommand;
@@ -14,6 +14,13 @@ pub(in crate::ui) enum Item<'a> {
 }
 
 impl<'a> Item<'a> {
+    pub(in crate::ui) fn run(self, s: &UiState) -> Option<&CommandRun> {
+        match self {
+            Self::Here(c) => s.command_runs.get(&c.id),
+            Self::There(peer, c) => s.remote_runs.get(&(peer.peer.id, c.project, c.id)),
+        }
+    }
+
     pub(super) fn label(self) -> &'a str {
         match self {
             Self::Here(c) => &c.label,

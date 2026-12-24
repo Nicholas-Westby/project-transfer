@@ -2,10 +2,10 @@
 //! Never change the saved order or fold the output of a future run.
 use super::command_fields::named;
 use super::first_result::Enter;
+use super::organize::Item;
 use super::tips::Tips as _;
 use super::{said, widgets};
 use crate::core::UiState;
-use crate::model::groups::Row;
 use egui::{Align, Key, Modifiers, TextEdit, Ui};
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -83,19 +83,13 @@ pub fn count(ui: &mut Ui, found: usize, total: usize) {
     said::polite(ui, &r);
 }
 
-pub fn collapse(
+pub(super) fn collapse<'a>(
     ui: &mut Ui,
     s: &UiState,
-    rows: impl Iterator<Item = Row>,
+    rows: impl Iterator<Item = Item<'a>>,
     hidden: &mut HashSet<Uuid>,
 ) {
-    let ids: Vec<_> = rows
-        .filter_map(|row| match row {
-            Row::Here(id) => s.command_runs.get(&id),
-            Row::There(peer, id) => s.remote_runs.get(&(peer, id)),
-        })
-        .map(|r| r.id)
-        .collect();
+    let ids: Vec<_> = rows.filter_map(|item| item.run(s)).map(|r| r.id).collect();
     if ids.is_empty() {
         return;
     }

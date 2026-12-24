@@ -36,7 +36,7 @@ fn a_windows_host_takes_no_value_that_powershell_would_split() {
         let refusal = format!("`Say` did not run: {why}");
         wait(&pair.sandbox, "the host's refusal", |s| {
             s.remote_runs
-                .get(&(pair.host_id, say))
+                .get(&(pair.host_id, garden, say))
                 .is_some_and(|r| matches!(&r.status, RunStatus::Failed(t) if t.contains(&refusal)))
         });
         let run = pair.finished(say);
@@ -49,7 +49,7 @@ fn a_windows_host_takes_no_value_that_powershell_would_split() {
     pair.run(garden, say, &[("INPUT_MESSAGE", "Fix the login page")]);
     wait(&pair.sandbox, "the run that fits to end", |s| {
         s.remote_runs
-            .get(&(pair.host_id, say))
+            .get(&(pair.host_id, garden, say))
             .is_some_and(|r| r.status == RunStatus::Exited(Some(0)))
     });
     let run = pair.finished(say);
@@ -78,7 +78,7 @@ fn a_windows_host_takes_no_value_that_a_batch_file_would_read_as_its_own() {
         let refusal = format!("`Say` did not run: Message can't hold `{read}`: ");
         wait(&pair.sandbox, "the host's refusal", |s| {
             s.remote_runs
-                .get(&(pair.host_id, say))
+                .get(&(pair.host_id, garden, say))
                 .is_some_and(|r| matches!(&r.status, RunStatus::Failed(t) if t.contains(&refusal)))
         });
         let run = pair.finished(say);
@@ -90,7 +90,7 @@ fn a_windows_host_takes_no_value_that_a_batch_file_would_read_as_its_own() {
     pair.run(garden, say, &[("INPUT_MESSAGE", "Fix (a), b; c=d")]);
     wait(&pair.sandbox, "the run that fits to end", |s| {
         s.remote_runs
-            .get(&(pair.host_id, say))
+            .get(&(pair.host_id, garden, say))
             .is_some_and(|r| r.status == RunStatus::Exited(Some(0)))
     });
     let run = pair.finished(say);
@@ -119,7 +119,7 @@ fn a_windows_host_takes_no_value_that_its_code_page_would_split() {
         pair.run(garden, command, &[(var, &value)]);
         wait(&pair.sandbox, "the host's refusal", |s| {
             s.remote_runs
-                .get(&(pair.host_id, command))
+                .get(&(pair.host_id, garden, command))
                 .is_some_and(|r| matches!(&r.status, RunStatus::Failed(t) if t.contains(&why)))
         });
         let run = pair.finished(command);
@@ -155,7 +155,7 @@ fn a_windows_host_takes_no_value_that_its_code_page_would_split() {
     pair.run(garden, say, &[("INPUT_MESSAGE", "Fix the caf\u{E9} page")]);
     wait(&pair.sandbox, "the run that fits to end", |s| {
         s.remote_runs
-            .get(&(pair.host_id, say))
+            .get(&(pair.host_id, garden, say))
             .is_some_and(|r| r.status == RunStatus::Exited(Some(0)))
     });
 }
@@ -186,7 +186,7 @@ fn a_windows_host_takes_no_file_whose_name_its_code_page_makes_a_path_of() {
         "`Show` did not run. INPUT_NOTES: `{name}` has a slash in its name, as some programs on"
     );
     wait(&pair.sandbox, "the host's refusal", |s| {
-        let run = s.remote_runs.get(&(pair.host_id, show));
+        let run = s.remote_runs.get(&(pair.host_id, garden, show));
         run.is_some_and(|r| matches!(&r.status, RunStatus::Failed(t) if t.contains(&why)))
             || s.activity.iter().any(|l| l.text.contains(&why))
     });

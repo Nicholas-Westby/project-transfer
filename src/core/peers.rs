@@ -101,7 +101,7 @@ impl Core {
             std::sync::Arc::make_mut(&mut s.scratchpad).retain(|n| n.from != Some(id));
             std::sync::Arc::make_mut(&mut s.notifications).retain(|n| n.from != id);
             s.history.forget(id);
-            s.remote_runs.retain(|(peer, _), _| *peer != id);
+            s.remote_runs.retain(|(peer, _, _), _| *peer != id);
         });
         self.remote_calls.unpaired.notify_waiters();
         self.shared.run_events.forget(id);

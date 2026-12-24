@@ -8,7 +8,7 @@ use super::{Core, Outcome, PastRun, RunClock, StateHandle, Stopped};
 use crate::control::commands::Offered;
 use crate::control::job::Job;
 use crate::control::pull::PullEnd;
-use crate::model::{CommandId, Direction, InstanceId, groups::Row};
+use crate::model::{Direction, groups::Row};
 use crate::remote_commands::{PULL_FILES, PUSH_FILES};
 use crate::transfer::{Cancelled, Summary, TransferRequest};
 
@@ -25,13 +25,11 @@ impl PastRun {
 }
 
 impl Core {
-    /// Who starts `cmd` of `peer`'s in this window, and `on` which computer
+    /// Who starts the command in this window, and `on` which computer
     /// it runs. One the app has built in reads both computers.
-    pub(super) fn started_here(&self, peer: InstanceId, cmd: CommandId, on: &str) -> String {
+    pub(super) fn started_here(&self, key: super::remote_calls::Key, on: &str) -> String {
         let s = self.ui.lock();
-        let known = s.remote_commands.get(&peer);
-        let c = known.and_then(|all| all.iter().find(|c| c.id == cmd));
-        match c.is_some_and(|c| c.builtin.is_some()) {
+        match s.remote_command(key).is_some_and(|c| c.builtin.is_some()) {
             true => "You".into(),
             false => format!("You · On {on}"),
         }

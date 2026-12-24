@@ -2,7 +2,7 @@
 //! until asked for, and clearing them asks first.
 
 use super::chains::click;
-use crate::ui_support::remote::{self, HOOKS};
+use crate::ui_support::remote::{self, DESKTOP, HOOKS, TOKEN};
 use crate::ui_support::{FakeBackend, ui_harness};
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::{Action, OutputLine, PastRun};
@@ -38,6 +38,36 @@ fn local_history_hides_inputs_and_requires_confirmation_to_clear_just_one_row() 
     click(&mut h, "Clear these runs");
     let p = fake.snapshot().projects[0].id;
     assert_eq!(fake.actions(), [Action::ClearHistory(p, Row::Here(HOOKS))]);
+}
+
+/// The sheet covers the page that says whose the command is, and another
+/// project can have one of the same name there.
+#[test]
+fn the_history_of_a_command_there_names_its_project_and_its_computer() {
+    for in_list in [false, true] {
+        let fake = FakeBackend::seeded();
+        fake.update(|s| {
+            remote::offered(s, "./token.sh");
+            let row = Row::There(DESKTOP, TOKEN);
+            let run = PastRun::new(s.projects[0].id, row, "You".into());
+            let id = run.id;
+            s.history.start(run);
+            s.history
+                .print(id, &OutputLine::new(false, "tok_4711"), false);
+        });
+        let mut h = ui_harness(fake);
+        let mut row = "History of API token on Desktop Swift Heron";
+        if in_list {
+            click(&mut h, "2 remote commands");
+            row = "History of API token in garden-planner on Desktop Swift Heron";
+        }
+        click(&mut h, row);
+        h.get_by_label("Run history for API token in garden-planner on Desktop Swift Heron");
+        h.get_by_label_contains("Show output for run 1")
+            .click_accesskit();
+        h.run_ok();
+        h.get_by_label("Output of API token in garden-planner on Desktop Swift Heron");
+    }
 }
 
 #[test]

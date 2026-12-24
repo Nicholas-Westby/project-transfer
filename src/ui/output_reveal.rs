@@ -3,7 +3,7 @@
 
 use super::View;
 use crate::core::{CommandRun, RunStatus};
-use crate::model::{CommandId, InstanceId};
+use crate::model::{CommandId, InstanceId, ProjectId};
 use egui::style::ScrollAnimation;
 use egui::{Event, Rect, Ui};
 use std::time::{Duration, Instant};
@@ -11,7 +11,9 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub(super) enum Panel {
     Here(CommandId),
-    There(InstanceId, CommandId, bool), // in the list of remote commands
+    /// Of a project there, as one id can be in two of them. The last says
+    /// whether the row is in the list of remote commands.
+    There(InstanceId, ProjectId, CommandId, bool),
 }
 
 pub(super) struct Reveal {

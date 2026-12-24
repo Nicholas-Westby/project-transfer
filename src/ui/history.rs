@@ -41,22 +41,23 @@ impl App {
         if s.history.recent(project, row).next().is_none() {
             return;
         }
-        let label = match row {
-            Row::There(peer, id) if in_list => s
-                .remote_commands
-                .get(&peer)
-                .and_then(|all| all.iter().find(|c| (c.project, c.id) == (project, id)))
-                .map(|c| format!("{label} in {}", c.project_name)),
-            _ => None,
+        // Two projects can have a command of the same name there. The sheet
+        // covers the page that says whose this one is, so it does itself.
+        let whole = match row {
+            Row::There(peer, id) => { s.remote_command((peer, project, id)) }
+                .zip(s.peer(peer))
+                .map(|(c, p)| format!("{} in {} on {}", c.label, c.project_name, p.peer.name)),
+            Row::Here(_) => None,
         }
         .unwrap_or_else(|| label.into());
+        let of = if in_list { &whole } else { label };
         let b = widgets::quiet(ui, "History", None)
             .tip("See the runs since the app opened, with their inputs and output.");
-        if said::named(b, &format!("History of {label}")).clicked() {
+        if said::named(b, &format!("History of {of}")).clicked() {
             self.view.sheet = Sheet::History(Draft {
                 project,
                 row,
-                label,
+                label: whole,
                 in_list,
                 reveal: None,
                 output: None,

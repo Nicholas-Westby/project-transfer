@@ -20,7 +20,10 @@ fn asked_for(gated: bool) -> Harness<'static, App> {
         remote::offered(s, "./token.sh");
         s.remote_commands.get_mut(&DESKTOP).unwrap()[0].gated = gated;
         remote::token_run(s, &[], RunStatus::Running);
-        let run = s.remote_runs.get_mut(&(DESKTOP, TOKEN)).unwrap();
+        let run = s
+            .remote_runs
+            .get_mut(&(DESKTOP, s.projects[0].id, TOKEN))
+            .unwrap();
         (run.waiting, run.gated) = (true, gated);
     });
     ui_harness(fake)

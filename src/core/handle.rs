@@ -262,11 +262,11 @@ impl Core {
                 .await
             }
             Action::RunRemote { peer, run, files } => {
-                let files = self.files_to_send(peer, run.command, &files)?;
+                let files = self.files_to_send(peer, &run, &files)?;
                 self.run_remote(super::RemoteAsk { peer, run, files })
             }
-            Action::StopRemote(peer, c) => {
-                self.stop_remote(peer, c);
+            Action::StopRemote(peer, project, c) => {
+                self.stop_remote((peer, project, c));
                 Ok(())
             }
             Action::Proposal(d) => self.decide_proposal(d).await,

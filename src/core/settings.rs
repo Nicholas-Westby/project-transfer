@@ -78,6 +78,7 @@ impl Core {
                 );
             }
         }
+        self.runs.follow_link(old, now);
         self.ui.update(|s| {
             s.history.follow_link(old, now);
             if let Some(c) = s.changes.checked.remove(&old) {

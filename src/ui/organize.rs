@@ -45,6 +45,10 @@ impl<'a> List<'a> {
         order
     }
 
+    pub(super) fn all(&self) -> impl Iterator<Item = Item<'a>> + '_ {
+        self.items.values().copied()
+    }
+
     pub(super) fn keys(&self) -> impl Iterator<Item = Row> + '_ {
         self.keys.iter().copied()
     }

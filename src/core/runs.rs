@@ -5,7 +5,7 @@ use super::history_tracking::Tracking;
 use super::state::{OutputLine, RunStatus, StateHandle};
 use super::{Core, lock};
 use crate::commands::{CommandOutput, Running};
-use crate::model::{CommandId, InstanceId};
+use crate::model::{CommandId, InstanceId, ProjectId};
 use crate::run_files::RunFolder;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -45,6 +45,7 @@ struct Reserved {
 #[derive(Clone)]
 pub(super) struct Asker {
     pub(super) id: InstanceId,
+    pub(super) project: ProjectId,
     /// Cancelled when this computer stops the run, so that handing its
     /// output on doesn't wait for a reader that may be gone.
     pub(super) stopped_here: CancellationToken,
@@ -131,17 +132,27 @@ impl Runs {
         }
     }
 
+    /// A transfer gave `old` the id `now`: the runs that paired computers
+    /// asked for in it go on as runs in that project, or the next look at
+    /// who may run what would find no project for them and stop them.
+    pub(super) fn follow_link(&self, old: ProjectId, now: ProjectId) {
+        let mut live = lock(&self.live);
+        let mut reserved = lock(&self.reserved);
+        let live = live.values_mut().map(|l| &mut l.asker);
+        let askers = live.chain(reserved.values_mut().map(|r| &mut r.asker));
+        for asker in askers.flatten().filter(|a| a.project == old) {
+            asker.project = now;
+        }
+    }
+
     /// The commands running for other computers, each with who asked.
-    pub(super) fn asked(&self) -> Vec<(CommandId, InstanceId)> {
-        let asker = |a: &Option<Asker>| a.as_ref().map(|a| a.id);
+    pub(super) fn asked(&self) -> Vec<(CommandId, Asker)> {
         let live = lock(&self.live);
-        let live = live.iter().map(|(cmd, l)| (*cmd, asker(&l.asker)));
-        let mut asked: Vec<_> = live.collect();
         let reserved = lock(&self.reserved);
-        asked.extend(reserved.iter().map(|(cmd, r)| (*cmd, asker(&r.asker))));
-        asked
-            .into_iter()
-            .filter_map(|(cmd, who)| Some((cmd, who?)))
+        let live = live.iter().map(|(cmd, l)| (cmd, &l.asker));
+        let held = reserved.iter().map(|(cmd, r)| (cmd, &r.asker));
+        live.chain(held)
+            .filter_map(|(cmd, who)| Some((*cmd, who.clone()?)))
             .collect()
     }
 }

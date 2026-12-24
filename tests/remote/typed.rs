@@ -75,7 +75,7 @@ fn the_computer_that_runs_a_command_refuses_a_value_that_does_not_fit() {
         let refusal = format!("`Show` did not run: {why}");
         wait(&pair.sandbox, "the host's refusal", |s| {
             s.remote_runs
-                .get(&(pair.host_id, show))
+                .get(&(pair.host_id, garden, show))
                 .is_some_and(|r| matches!(&r.status, RunStatus::Failed(t) if t.contains(&refusal)))
         });
         let run = pair.finished(show);
@@ -97,7 +97,7 @@ fn the_computer_that_runs_a_command_refuses_a_value_that_does_not_fit() {
     );
     wait(&pair.sandbox, "the run that fits to end", |s| {
         s.remote_runs
-            .get(&(pair.host_id, show))
+            .get(&(pair.host_id, garden, show))
             .is_some_and(|r| r.status == RunStatus::Exited(Some(0)))
     });
     let run = pair.finished(show);

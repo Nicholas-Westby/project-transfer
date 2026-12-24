@@ -93,8 +93,11 @@ impl Core {
         let _starting = self.runs.starting.lock().await;
         let all = self.shared.projects.read().await;
         for (cmd, who) in self.runs.asked() {
-            let command = all.iter().flat_map(|p| &p.commands).find(|c| c.id == cmd);
-            if !command.is_some_and(|c| remote_commands::ticked(c, who)) {
+            let command = all
+                .iter()
+                .find(|p| p.id == who.project)
+                .and_then(|p| p.commands.iter().find(|c| c.id == cmd));
+            if !command.is_some_and(|c| remote_commands::ticked(c, who.id)) {
                 info!("stopping a command whose asker may no longer run it");
                 self.runs.stop(cmd);
             }

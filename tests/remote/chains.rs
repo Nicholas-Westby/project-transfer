@@ -172,7 +172,7 @@ fn the_asker_hears_which_step_runs_and_which_try_it_is() {
     let ready = again(Until::Passes, 10, 1, step(check));
     let poll = pair.offered_chain(garden, "Poll", chain([ready]));
     pair.run(garden, poll, &[]);
-    let key = (pair.host_id, poll);
+    let key = (pair.host_id, garden, poll);
     wait(&pair.sandbox, "the second try", |s| {
         let at = s.remote_runs.get(&key).and_then(|r| r.at.as_deref());
         at == Some("Running 1 Check · try 2 of at most 10")

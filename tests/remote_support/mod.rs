@@ -195,13 +195,14 @@ impl Pair {
 
     /// The sandbox's view of its run of `command`, once it is over.
     pub fn finished(&self, command: CommandId) -> CommandRun {
-        let key = (self.host_id, command);
-        wait(&self.sandbox, "the run to end", |s| {
-            s.remote_runs
-                .get(&key)
-                .is_some_and(|r| r.status != RunStatus::Running)
-        });
-        self.sandbox.state().remote_runs[&key].clone()
+        let find = |s: &project_transfer::core::UiState| {
+            s.remote_runs.iter().find_map(|(&(peer, _, cmd), run)| {
+                (peer == self.host_id && cmd == command && run.status != RunStatus::Running)
+                    .then(|| run.clone())
+            })
+        };
+        wait(&self.sandbox, "the run to end", |s| find(s).is_some());
+        find(&self.sandbox.state()).unwrap()
     }
 }
 

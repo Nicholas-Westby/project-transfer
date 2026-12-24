@@ -9,7 +9,7 @@ use crate::remote_support::*;
 use project_transfer::command_text::CommandText;
 use project_transfer::core::{Action, RunStatus};
 use project_transfer::input_types::{InputType, TypedInput};
-use project_transfer::model::CommandId;
+use project_transfer::model::{CommandId, ProjectId};
 use serde_json::json;
 
 /// Prints its notes, which it must have, and a tag, which may be empty.
@@ -24,10 +24,10 @@ fn publish() -> CommandText {
 
 /// Waits for the host to turn a run of `command` away for `why`: the run
 /// before it may have ended the same way.
-fn refused(pair: &Pair, command: CommandId, why: &str) {
+fn refused(pair: &Pair, garden: ProjectId, command: CommandId, why: &str) {
     wait(&pair.sandbox, why, |s| {
         s.remote_runs
-            .get(&(pair.host_id, command))
+            .get(&(pair.host_id, garden, command))
             .is_some_and(|r| matches!(&r.status, RunStatus::Failed(t) if t.ends_with(why)))
     });
     let run = pair.finished(command);
@@ -51,7 +51,7 @@ fn the_computer_that_runs_a_command_takes_no_blank_for_an_answer() {
     ] {
         let given = [("INPUT_NOTES", notes), ("INPUT_TAG", "v2")];
         pair.run(garden, publish, &given);
-        refused(&pair, publish, why);
+        refused(&pair, garden, publish, why);
     }
     assert!(pair.host.state().command_runs.is_empty());
     // The other one may be empty.
@@ -79,7 +79,7 @@ fn nothing_is_asked_or_started_for_a_run_that_lacks_an_answer() {
     ));
     pair.host.settle();
     pair.run(garden, id, &[("INPUT_NOTES", ""), ("INPUT_TAG", "v2")]);
-    refused(&pair, id, "Notes must not be left empty.");
+    refused(&pair, garden, id, "Notes must not be left empty.");
     assert!(pair.host.state().approvals.is_empty());
 
     let build = command(&pair.host, garden, "Build", "echo built");
@@ -87,7 +87,7 @@ fn nothing_is_asked_or_started_for_a_run_that_lacks_an_answer() {
     let given = [("2.INPUT_NOTES", ""), ("2.INPUT_TAG", "v2")];
     pair.run(garden, release, &given);
     let why = "`Release` did not run. Step 2, `Publish`: Notes must not be left empty.";
-    refused(&pair, release, why);
+    refused(&pair, garden, release, why);
     assert!(pair.host.state().approvals.is_empty());
     assert!(pair.host.state().command_runs.is_empty());
 }

@@ -111,11 +111,12 @@ fn stopping_a_run_from_the_asking_computer_ends_the_command() {
     let garden = project(&pair.host, dh.path(), "garden");
     let serve = pair.offered(garden, "Serve", "echo up; sleep 300; touch survived");
     pair.run(garden, serve, &[]);
-    let key = (pair.host_id, serve);
+    let key = (pair.host_id, garden, serve);
     wait(&pair.sandbox, "the first line", |s| {
         s.remote_runs.get(&key).is_some_and(|r| !r.lines.is_empty())
     });
-    pair.sandbox.act(Action::StopRemote(pair.host_id, serve));
+    pair.sandbox
+        .act(Action::StopRemote(pair.host_id, garden, serve));
     let run = pair.finished(serve);
     assert_eq!(run.status, RunStatus::Exited(None));
     // On the host, the command itself is gone, not just the connection.
@@ -169,7 +170,7 @@ fn runs_of_one_command_take_turns() {
     });
     pair.run(garden, once, &[]);
     // Until its turn comes the sandbox shows it waiting, not running.
-    let key = (pair.host_id, once);
+    let key = (pair.host_id, garden, once);
     let mine = |s: &project_transfer::core::UiState| s.remote_runs.get(&key).cloned();
     wait(&pair.sandbox, "the sandbox's run to be asked for", |s| {
         mine(s).is_some()

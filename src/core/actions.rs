@@ -236,7 +236,7 @@ pub enum Action {
         files: Vec<(String, Vec<PathBuf>)>,
     },
     /// Stops this computer's run of that command on that computer.
-    StopRemote(InstanceId, CommandId),
+    StopRemote(InstanceId, ProjectId, CommandId),
     /// Accepts or rejects what a paired computer proposed (`proposals`).
     Proposal(crate::proposals::Decide),
     /// Whether paired computers may propose commands.

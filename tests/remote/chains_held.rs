@@ -83,12 +83,13 @@ fn stopping_a_chain_from_the_asking_computer_ends_it_there() {
     let steps = chain([step(serve), on(When::Always, step(after))]);
     let both = pair.offered_chain(garden, "Both", steps);
     pair.run(garden, both, &[]);
-    let key = (pair.host_id, both);
+    let key = (pair.host_id, garden, both);
     wait(&pair.sandbox, "the first step", |s| {
         let run = s.remote_runs.get(&key);
         run.is_some_and(|r| says(r, "up"))
     });
-    pair.sandbox.act(Action::StopRemote(pair.host_id, both));
+    pair.sandbox
+        .act(Action::StopRemote(pair.host_id, garden, both));
     assert_eq!(pair.finished(both).status, RunStatus::Exited(None));
     wait(&pair.host, "the chain to end on the host", |s| {
         s.command_runs
@@ -153,7 +154,7 @@ fn a_step_waits_its_turn_for_a_command_that_runs_already() {
         s.command_runs.contains_key(&build) && !trace(dh.path()).is_empty()
     });
     pair.run(garden, release, &[]);
-    let key = (pair.host_id, release);
+    let key = (pair.host_id, garden, release);
     wait(&pair.sandbox, "the step to wait", |s| {
         let run = s.remote_runs.get(&key);
         let waits = "Waiting for another run of Build to end.";

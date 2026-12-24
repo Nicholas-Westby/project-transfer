@@ -1,5 +1,1 @@
-+cautioned
-+cease
-+introduction
-+reviewing
-+somewhat
++ops-token

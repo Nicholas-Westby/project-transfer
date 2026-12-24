@@ -177,7 +177,8 @@ pub fn all(dir: &Path) {
             at: None,
             clock: Default::default(),
         };
-        s.remote_runs.insert((DESKTOP, TOKEN), run);
+        s.remote_runs
+            .insert((DESKTOP, s.projects[0].id, TOKEN), run);
     });
     shot(dir, "17q-run-remote-files-sending", sending, |_| {});
 }

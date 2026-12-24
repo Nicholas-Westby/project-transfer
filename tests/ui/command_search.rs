@@ -78,7 +78,7 @@ fn remote_search_includes_the_project_and_history_returns_to_the_filtered_list()
     h.get_by_label("Showing 1 of 2 commands");
     click(
         &mut h,
-        "History of API token on Desktop Swift Heron in garden-planner",
+        "History of API token in garden-planner on Desktop Swift Heron",
     );
     h.get_by_label_contains("Run history for API token");
     click(&mut h, "Close");

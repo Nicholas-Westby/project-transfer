@@ -82,7 +82,7 @@ impl Core {
             // Once: said again, it would find this run's own place taken,
             // and dropping the panel would end its row and its Stop.
             if event == RunEvent::Started && panel.is_none() {
-                let key = (ask.peer, ask.run.command);
+                let key = ask.key();
                 panel = ProgramPanel::start(self, key, stop.clone(), clock);
             } else if let Some(p) = &panel {
                 p.event(event.clone());

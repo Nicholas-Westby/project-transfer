@@ -106,7 +106,7 @@ fn the_wait_for_an_earlier_run_is_not_counted() {
         s.command_runs.contains_key(&build)
     });
     pair.run(garden, build, &[]);
-    let key = (pair.host_id, build);
+    let key = (pair.host_id, garden, build);
     wait(&pair.sandbox, "the host to have the request", |s| {
         s.remote_runs.get(&key).is_some_and(|r| r.waiting)
     });
@@ -158,7 +158,7 @@ fn a_chain_that_waits_for_approval_says_so_and_stands_still() {
     gate(&pair, garden, build, text);
     let release = pair.offered_chain(garden, "Release", chain([step(build)]));
     pair.run(garden, release, &[]);
-    let key = (pair.host_id, release);
+    let key = (pair.host_id, garden, release);
     let asking = Some("Waiting for approval to run 1 Build");
     wait(&pair.sandbox, "the chain to wait", |s| {
         let run = s.remote_runs.get(&key);
@@ -189,11 +189,12 @@ fn a_run_stopped_from_here_has_a_time_on_both() {
     let garden = project(&pair.host, dh.path(), "garden");
     let serve = pair.offered(garden, "Serve", "echo up; exec sleep 60");
     pair.run(garden, serve, &[]);
-    let key = (pair.host_id, serve);
+    let key = (pair.host_id, garden, serve);
     wait(&pair.sandbox, "the command to print", |s| {
         s.remote_runs.get(&key).is_some_and(|r| !r.lines.is_empty())
     });
-    pair.sandbox.act(Action::StopRemote(pair.host_id, serve));
+    pair.sandbox
+        .act(Action::StopRemote(pair.host_id, garden, serve));
     assert_eq!(pair.finished(serve).status, RunStatus::Exited(None));
     for time in everywhere(&pair, garden, serve) {
         assert!(time.is_some_and(|t| t < 50_000), "{time:?}");

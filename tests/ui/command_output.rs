@@ -84,7 +84,8 @@ fn chains_and_commands_asked_of_a_peer_bring_their_own_output_into_view() {
         let mut run = CommandRun::asked();
         run.lines = lines(24);
         run.status = RunStatus::Exited(Some(0));
-        s.remote_runs.insert((DESKTOP, remote::TOKEN), run);
+        s.remote_runs
+            .insert((DESKTOP, s.projects[0].id, remote::TOKEN), run);
     });
     h.run_ok();
     visible(&h, "Run API token", "Finished with exit code 0");

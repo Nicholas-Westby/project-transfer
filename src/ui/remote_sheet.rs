@@ -12,7 +12,7 @@ use super::widgets;
 use super::{App, Sheet, between, dialogs, rows};
 use crate::chain::Sent;
 use crate::core::UiState;
-use crate::model::{CommandId, CommandView, InstanceId};
+use crate::model::{CommandId, CommandView, InstanceId, ProjectId};
 use crate::protocol::RemoteCommand;
 use crate::remote_commands::{PULL_FILES, PUSH_FILES};
 use egui::Ui;
@@ -20,6 +20,8 @@ use egui::Ui;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
     pub peer: InstanceId,
+    /// Of `id`, which a transfer can bring into a second project there.
+    project: ProjectId,
     pub id: CommandId,
     /// What has been typed for its inputs.
     pub values: Values,
@@ -38,6 +40,7 @@ impl Draft {
     pub fn of(peer: InstanceId, c: &RemoteCommand, in_list: bool) -> Draft {
         Draft {
             peer,
+            project: c.project,
             id: c.id,
             values: Values::default(),
             steps: StepValues::default(),
@@ -45,6 +48,10 @@ impl Draft {
             changed: false,
             in_list,
         }
+    }
+
+    fn is_for(&self, c: &RemoteCommand) -> bool {
+        (c.project, c.id) == (self.project, self.id)
     }
 
     /// Whether nothing is typed or chosen yet.
@@ -120,9 +127,7 @@ impl App {
                     self.view
                         .remote_search
                         .field(ui, peer.peer.id, "Search remote commands");
-                    let rows = list
-                        .iter()
-                        .map(|c| crate::model::groups::Row::There(peer.peer.id, c.id));
+                    let rows = list.iter().map(|c| Item::There(peer, c));
                     if !compact {
                         super::command_search::collapse(ui, s, rows, &mut self.view.hidden_output);
                     }
@@ -190,7 +195,7 @@ impl App {
         // No longer offered: nothing is left to run.
         let found = s.peer(d.peer).zip(s.remote_commands.get(&d.peer));
         let Some((peer, c)) =
-            found.and_then(|(p, all)| Some((p, all.iter().find(|c| c.id == d.id)?)))
+            found.and_then(|(p, all)| Some((p, all.iter().find(|c| d.is_for(c))?)))
         else {
             self.view.sheet = back;
             return;

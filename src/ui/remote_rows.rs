@@ -71,8 +71,8 @@ impl App {
             return self.offer_row(ui, s, peer, c, in_list);
         }
         let pal = Palette::of(ui.ctx());
-        let (name, key) = (&peer.peer.name, (peer.peer.id, c.id));
-        let run = s.remote_runs.get(&key);
+        let (name, host) = (&peer.peer.name, peer.peer.id);
+        let run = s.remote_runs.get(&(host, c.project, c.id));
         let running = run.is_some_and(|r| r.status == RunStatus::Running);
         let waits = run.filter(|r| r.waiting).map(|r| match r.gated {
             true => "for approval",
@@ -81,17 +81,16 @@ impl App {
         // Only one the app has built in looks at both computers.
         let ends = between::there(peer, c);
         // The command line gives way to the button on the right.
+        let row = match in_list {
+            true => format!("{} in {}", c.label, c.project_name),
+            false => c.label.clone(),
+        };
         let (start, stop) = rows::command(
             ui,
             ("remote command", peer.peer.id, c.project, c.id),
             |ui, after| {
                 let button = Button::new(format!("▶ {}", c.label));
                 let r = super::held::button(ui, peer.online && !running, button);
-                // A list of a computer's commands has one of each project's.
-                let row = match in_list {
-                    true => format!("{} in {}", c.label, c.project_name),
-                    false => c.label.clone(),
-                };
                 let r = said::named(r, &format!("Run {row}")).off(match (peer.online, waits) {
                     (false, _) => format!("{name} is offline."),
                     (true, Some(what)) => format!("It is waiting {what} on {name}."),
@@ -155,14 +154,14 @@ impl App {
             |ui| {
                 // Before History, as in a row of this computer's own: that
                 // has the keyboard once Stop is gone.
-                let stop = format!("Stop {}", c.label);
+                let stop = format!("Stop {row}");
                 let stop = running
                     && said::named(widgets::quiet(ui, "Stop", Some(pal.removed)), &stop).clicked();
                 self.history_button(
                     ui,
                     s,
                     c.project,
-                    crate::model::groups::Row::There(key.0, key.1),
+                    crate::model::groups::Row::There(host, c.id),
                     &format!("{} on {name}", c.label),
                     in_list,
                 );
@@ -180,14 +179,14 @@ impl App {
             self.request_remote(peer, c, in_list);
         }
         if stop {
-            self.act(Action::StopRemote(key.0, key.1));
+            self.act(Action::StopRemote(host, c.project, c.id));
         }
         if let Some(run) = run {
             output_panel(
                 ui,
                 &mut self.view,
-                Panel::There(key.0, key.1, in_list),
-                &format!("{} on {name}", c.label),
+                Panel::There(host, c.project, c.id, in_list),
+                &format!("{row} on {name}"),
                 run,
                 Some(name),
             );
@@ -216,7 +215,8 @@ impl App {
         inputs: Vec<(String, String)>,
         files: Chosen,
     ) {
-        self.view.show_output(Panel::There(peer, c.id, in_list));
+        let panel = Panel::There(peer, c.project, c.id, in_list);
+        self.view.show_output(panel);
         self.act(Action::RunRemote {
             peer,
             run: RunOf {

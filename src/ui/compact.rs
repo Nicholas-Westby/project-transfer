@@ -72,7 +72,7 @@ impl App {
     ) {
         let panel = match item {
             Item::Here(c) => Panel::Here(c.id),
-            Item::There(peer, c) => Panel::There(peer.peer.id, c.id, in_list),
+            Item::There(peer, c) => Panel::There(peer.peer.id, c.project, c.id, in_list),
         };
         // Rows open and grow above it: its id stays the same through that,
         // or the keyboard would drop off it.
@@ -107,12 +107,11 @@ impl App {
         id: Id,
     ) -> Option<Rect> {
         let pal = Palette::of(ui.ctx());
-        let (label, run, project) = match item {
-            Item::Here(c) => (&c.label, s.command_runs.get(&c.id), None),
-            Item::There(peer, c) => {
-                let run = s.remote_runs.get(&(peer.peer.id, c.id));
+        let (label, project) = match item {
+            Item::Here(c) => (&c.label, None),
+            Item::There(_, c) => {
                 let in_list = matches!(panel, Panel::There(.., true));
-                (&c.label, run, in_list.then_some(&c.project_name))
+                (&c.label, in_list.then_some(&c.project_name))
             }
         };
         // The list of one computer's commands names that computer above.
@@ -128,7 +127,7 @@ impl App {
         }
         // How a run ended shows for as long as the open row says it too.
         let hidden = &self.view.hidden_output;
-        if let Some(run) = run
+        if let Some(run) = item.run(s)
             && (run.status == RunStatus::Running || !hidden.contains(&run.id))
         {
             let words = run_status::brief(run, matches!(item, Item::There(..)));

@@ -207,3 +207,61 @@ fn a_command_added_for_no_paired_computer_is_an_ordinary_one() {
     assert_eq!(c.remote, None);
     assert_eq!(h.said(), "Added command `Status` to `garden`.");
 }
+
+#[test]
+fn a_grant_in_another_project_cannot_keep_a_run_alive() {
+    let h = host();
+    h.allow();
+    let mut second = h.me.project();
+    let project = uuid::Uuid::new_v4();
+    second.id = project;
+    let core = &h.me.core.core;
+    let who = runs::Asker {
+        id: id(&h.sandbox),
+        project,
+        stopped_here: Default::default(),
+    };
+    let held = core.runs.reserve(h.token, Some(who));
+    let runtime = h.me.core.runtime.as_ref().unwrap();
+    runtime.block_on(async {
+        core.shared.projects.write().await.push(second);
+        core.stop_runs_taken_back().await;
+        assert!(!held.stop.is_cancelled());
+        core.shared.projects.write().await[1].commands[0].remote = None;
+        core.stop_runs_taken_back().await;
+        assert!(held.stop.is_cancelled());
+    });
+}
+
+/// A first transfer with a computer that has the project too gives it that
+/// computer's id for it. Whoever runs one of its commands just then may
+/// still run it.
+#[test]
+fn a_run_for_a_ticked_computer_goes_on_once_its_project_has_another_id() {
+    let h = host();
+    h.allow();
+    let core = &h.me.core.core;
+    let who = runs::Asker {
+        id: id(&h.sandbox),
+        project: h.project,
+        stopped_here: Default::default(),
+    };
+    let held = core.runs.reserve(h.token, Some(who));
+    let link = crate::transfer::link::Link {
+        from: h.project,
+        to: uuid::Uuid::new_v4(),
+        folders: Default::default(),
+        their_name: "garden".into(),
+    };
+    let runtime = h.me.core.runtime.as_ref().unwrap();
+    runtime.block_on(async {
+        core.shared.projects.write().await[0].id = link.to;
+        core.follow_link(&link).await;
+        core.stop_runs_taken_back().await;
+        assert!(!held.stop.is_cancelled(), "stopped, though still ticked");
+        // And it is still held to the grant, under the new id.
+        core.shared.projects.write().await[0].commands[0].remote = None;
+        core.stop_runs_taken_back().await;
+        assert!(held.stop.is_cancelled());
+    });
+}

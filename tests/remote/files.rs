@@ -152,11 +152,12 @@ fn a_run_stopped_while_its_files_travel_never_starts_and_leaves_nothing() {
             ("INPUT_SHOTS".into(), vec![video]),
         ],
     );
-    let key = (pair.host_id, pr);
+    let key = (pair.host_id, garden, pr);
     wait(&pair.sandbox, "the files to be on their way", |s| {
         s.remote_runs.get(&key).is_some_and(|r| r.sending.is_some())
     });
-    pair.sandbox.act(Action::StopRemote(pair.host_id, pr));
+    pair.sandbox
+        .act(Action::StopRemote(pair.host_id, garden, pr));
     assert_eq!(pair.finished(pr).status, RunStatus::Exited(None));
     let kept = dh.path().join("home").join("run-files");
     let empty = || kept.read_dir().map_or(true, |mut d| d.next().is_none());

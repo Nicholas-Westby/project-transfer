@@ -80,12 +80,12 @@ impl Core {
         }
     }
 
-    /// The files its user chose for a run of `cmd` on `peer`, looked at
+    /// The files its user chose for `run` on `peer`, looked at
     /// for the system that computer runs.
     pub(super) fn files_to_send(
         &self,
         peer: InstanceId,
-        cmd: CommandId,
+        run: &RunOf,
         chosen: &[(String, Vec<PathBuf>)],
     ) -> anyhow::Result<Vec<Local>> {
         // Nothing to look at, and whether the command runs is the other
@@ -93,11 +93,8 @@ impl Core {
         if chosen.iter().all(|(_, files)| files.is_empty()) {
             return Ok(Vec::new());
         }
-        let offered = {
-            let s = self.ui.lock();
-            let all = s.remote_commands.get(&peer);
-            all.and_then(|all| all.iter().find(|c| c.id == cmd).cloned())
-        };
+        let key = (peer, run.project, run.command);
+        let offered = self.ui.lock().remote_command(key).cloned();
         let Some(c) = offered else {
             bail!(
                 "{} no longer runs that command for this computer.",

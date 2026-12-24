@@ -22,7 +22,11 @@ fn hooks(f: &FakeBackend, change: impl Fn(&mut CommandRun)) {
 fn token(f: &FakeBackend, change: impl Fn(&mut CommandRun)) {
     f.update(|s| {
         remote::token_run(s, &["tok_live"], RunStatus::Running);
-        change(s.remote_runs.get_mut(&(DESKTOP, TOKEN)).unwrap());
+        change(
+            s.remote_runs
+                .get_mut(&(DESKTOP, s.projects[0].id, TOKEN))
+                .unwrap(),
+        );
     });
 }
 

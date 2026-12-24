@@ -69,7 +69,10 @@ pub fn all(dir: &Path) {
     let waiting = asking("./token.sh");
     waiting.update(|s| {
         token_run(s, &[], RunStatus::Running);
-        s.remote_runs.get_mut(&(DESKTOP, TOKEN)).unwrap().waiting = true;
+        s.remote_runs
+            .get_mut(&(DESKTOP, s.projects[0].id, TOKEN))
+            .unwrap()
+            .waiting = true;
     });
     tall(dir, "40h-remote-waiting", waiting, none);
 

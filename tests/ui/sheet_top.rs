@@ -64,7 +64,7 @@ fn a_sheet_opened_from_another_opens_at_its_top_again_too() {
     h.run_ok();
     open(&mut h, "2 remote commands");
     let list = name(&dialogs(&h)[0]);
-    let history = "History of API token on Desktop Swift Heron in garden-planner";
+    let history = "History of API token in garden-planner on Desktop Swift Heron";
     open(&mut h, history);
     let title = name(&dialogs(&h)[0]);
     assert_ne!(title, list);

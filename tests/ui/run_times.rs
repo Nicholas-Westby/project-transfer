@@ -125,7 +125,8 @@ fn a_run_that_nobody_sees_costs_nothing() {
     let idle = next(&mut window(|_| {}));
     let mut h = window(|s| {
         let runs = run(counting(), RunStatus::Running);
-        s.remote_runs.insert((DESKTOP, TOKEN), runs);
+        s.remote_runs
+            .insert((DESKTOP, s.projects[0].id, TOKEN), runs);
         // A project that isn't the one shown.
         let elsewhere = s.projects[1].commands.first().map(|c| c.id);
         let id = elsewhere.unwrap_or_else(uuid::Uuid::new_v4);

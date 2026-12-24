@@ -70,7 +70,8 @@ pub fn token_run(s: &mut UiState, lines: &[&str], status: RunStatus) {
         at: None,
         clock: RunClock::at(Duration::from_millis(3_120)),
     };
-    s.remote_runs.insert((DESKTOP, TOKEN), run);
+    s.remote_runs
+        .insert((DESKTOP, s.projects[0].id, TOKEN), run);
 }
 
 /// This computer runs the seed's Fetch dependencies for `computers`.

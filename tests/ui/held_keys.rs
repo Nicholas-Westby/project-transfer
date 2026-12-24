@@ -163,17 +163,29 @@ fn stop_hands_the_keyboard_to_the_history_beside_it() {
             s.history.start(run);
         });
         let mut h = app(fake.clone());
-        let mut history = "History of API token on Desktop Swift Heron".to_string();
+        let mut history = "History of API token on Desktop Swift Heron";
         if in_list {
             press(&mut h, "2 remote commands");
-            history += " in garden-planner";
+            history = "History of API token in garden-planner on Desktop Swift Heron";
         }
-        let stop = h.get_all_by_role_and_label(Role::Button, "Stop API token");
+        let label = if in_list {
+            "Stop API token in garden-planner"
+        } else {
+            "Stop API token"
+        };
+        let stop = h.get_all_by_role_and_label(Role::Button, label);
         stop.last().unwrap().focus();
         h.run_ok();
         h.key_press(Key::Enter);
         h.run_ok();
-        assert_eq!(fake.actions(), [Action::StopRemote(DESKTOP, TOKEN)]);
+        assert_eq!(
+            fake.actions(),
+            [Action::StopRemote(
+                DESKTOP,
+                uuid::Uuid::from_u128(10),
+                TOKEN
+            )]
+        );
         fake.update(ended);
         h.run_ok();
         assert_eq!(focused_name(&h), history);

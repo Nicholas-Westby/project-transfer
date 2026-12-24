@@ -145,7 +145,10 @@ fn a_running_remote_command_shows_what_it_prints_and_can_be_stopped() {
     h.get_by_role_and_label(Role::Button, "Stop API token")
         .click();
     h.run();
-    assert_eq!(fake.actions(), vec![Action::StopRemote(DESKTOP, TOKEN)]);
+    assert_eq!(
+        fake.actions(),
+        vec![Action::StopRemote(DESKTOP, garden(&fake), TOKEN)]
+    );
 }
 
 #[test]

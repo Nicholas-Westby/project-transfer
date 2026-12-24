@@ -78,7 +78,8 @@ fn each_remote_chain_step_needs_its_own_approval_and_stop_withdraws_it() {
     );
     pair.host.act(Action::AnswerRun(first, true));
     let second = pending(&pair, Some(first));
-    pair.sandbox.act(Action::StopRemote(pair.host_id, release));
+    pair.sandbox
+        .act(Action::StopRemote(pair.host_id, p, release));
     wait(&pair.host, "withdrawal", |s| s.approvals.is_empty());
     pair.host.act(Action::AnswerRun(second, true));
     assert_ne!(pair.finished(release).status, RunStatus::Exited(Some(0)));
@@ -189,15 +190,19 @@ fn the_asking_computer_says_that_someone_there_has_to_approve_the_run() {
     });
     pair.run(p, id, &[]);
     let ask = pending(&pair, None);
-    let run = pair.sandbox.state().remote_runs[&(pair.host_id, id)].clone();
+    let run = pair.sandbox.state().remote_runs[&(pair.host_id, p, id)].clone();
     assert!(run.waiting && run.gated, "{run:?}");
-    let asked = format!("Asked {host} to run `Build`. Someone there has to approve it first.");
+    let asked =
+        format!("Asked {host} to run `Build` in `garden`. Someone there has to approve it first.");
     assert_eq!(last_said(&pair.sandbox), (ActivityKind::Info, asked));
     pair.host.act(Action::AnswerRun(ask, true));
     assert_eq!(pair.finished(id).status, RunStatus::Exited(Some(0)));
 
     pair.run(p, free, &[]);
-    assert!(said(&pair.sandbox, &format!("Running `Test` on {host}.")));
+    assert!(said(
+        &pair.sandbox,
+        &format!("Running `Test` in `garden` on {host}.")
+    ));
     assert!(!pair.finished(free).gated);
 }
 
@@ -216,7 +221,7 @@ fn a_run_that_was_denied_says_by_whom_and_is_no_error() {
     let denied = format!("Someone on {host} denied the request.");
     let status = RunStatus::Failed(denied.clone());
     assert_eq!(pair.finished(id).status, status);
-    let said = format!("`Build` did not run. {denied}");
+    let said = format!("`Build` in `garden` did not run. {denied}");
     assert_eq!(last_said(&pair.sandbox), (ActivityKind::Warn, said));
 }
 

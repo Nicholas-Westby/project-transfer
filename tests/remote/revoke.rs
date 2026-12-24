@@ -14,7 +14,7 @@ fn serving(pair: &Pair, dir: &std::path::Path) -> (ProjectId, CommandId) {
     let garden = project(&pair.host, dir, "garden");
     let serve = pair.offered(garden, "Serve", "echo up; sleep 300; touch survived");
     pair.run(garden, serve, &[]);
-    let key = (pair.host_id, serve);
+    let key = (pair.host_id, garden, serve);
     wait(&pair.sandbox, "the first line", |s| {
         s.remote_runs.get(&key).is_some_and(|r| !r.lines.is_empty())
     });
@@ -48,7 +48,7 @@ fn a_run_goes_on_while_its_computer_stays_ticked() {
     let garden = project(&pair.host, dh.path(), "garden");
     let brief = pair.offered(garden, "Brief", "echo up; sleep 2; echo done");
     pair.run(garden, brief, &[]);
-    let key = (pair.host_id, brief);
+    let key = (pair.host_id, garden, brief);
     wait(&pair.sandbox, "the first line", |s| {
         s.remote_runs.get(&key).is_some_and(|r| !r.lines.is_empty())
     });
@@ -78,11 +78,11 @@ fn unpairing_a_computer_stops_the_run_it_has_under_way() {
 fn unpairing_the_computer_that_runs_a_command_stops_the_run_asked_of_it() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let pair = paired(dh.path(), ds.path());
-    let (_, serve) = serving(&pair, dh.path());
+    let (garden, serve) = serving(&pair, dh.path());
     pair.sandbox.act(Action::Unpair(pair.host_id));
     stopped_on_the_host(&pair, dh.path(), serve);
     wait(&pair.sandbox, "the sandbox to drop the run", |s| {
-        !s.remote_runs.contains_key(&(pair.host_id, serve))
+        !s.remote_runs.contains_key(&(pair.host_id, garden, serve))
     });
     let host = pair.host.state().me.name.clone();
     wait(&pair.sandbox, "the sandbox to say why it ended", |s| {

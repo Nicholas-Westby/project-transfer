@@ -60,9 +60,8 @@ pub struct UiState {
     /// said. The selected computer's are kept fresh; the others' are from
     /// the last time something asked for them all.
     pub remote_commands: HashMap<InstanceId, Vec<RemoteCommand>>,
-    /// Runs of those commands that this computer's user started, by the
-    /// computer running them.
-    pub remote_runs: HashMap<(InstanceId, CommandId), CommandRun>,
+    /// Runs this computer asked for, by host, project there and command.
+    pub remote_runs: HashMap<(InstanceId, ProjectId, CommandId), CommandRun>,
     /// The file the viewer over the preview shows, if any.
     pub file_view: Option<FileView>,
     /// Whether this computer listens on IPv6 too, so its IPv6 addresses

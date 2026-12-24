@@ -38,6 +38,7 @@ impl Core {
             id,
             Some(runs::Asker {
                 id: who.id,
+                project: project.id,
                 stopped_here: stopped_here.clone(),
             }),
         );

@@ -95,6 +95,7 @@ mod remote;
 mod remote_caution;
 mod remote_only;
 mod remote_runs;
+mod remote_twins;
 mod required_inputs;
 mod reveal;
 mod run_times;

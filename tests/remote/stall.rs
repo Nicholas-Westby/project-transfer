@@ -109,7 +109,7 @@ fn the_host_stops_a_command_whose_asker_went_silent_and_runs_it_again() {
     // Prints without end, as a build or a server's log does, only faster.
     let chatty = pair.offered(garden, "Chatty", "exec yes 0123456789012345678901234567890");
     pair.run(garden, chatty, &[]);
-    let key = (pair.host_id, chatty);
+    let key = (pair.host_id, garden, chatty);
     wait(&pair.sandbox, "the first lines", |s| {
         s.remote_runs.get(&key).is_some_and(|r| r.lines.len() > 100)
     });

@@ -5,7 +5,7 @@
 use super::run_clock::timed;
 use super::state::{CommandRun, RunStatus};
 use super::{Core, lock};
-use crate::model::{CommandId, InstanceId};
+use crate::model::{CommandId, InstanceId, ProjectId};
 use crate::net::{Connection, NotApproved, RunEnd, RunEvent, why_not};
 use crate::protocol::{Request, Response, RunOf};
 use crate::run_files::Local;
@@ -15,8 +15,8 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
-/// A run by the computer that does it and the command.
-pub(super) type Key = (InstanceId, CommandId);
+/// A transfer can put the same command ID in two different projects.
+pub(super) type Key = (InstanceId, ProjectId, CommandId);
 
 /// The runs under way on other computers.
 #[derive(Clone, Default)]
@@ -36,6 +36,24 @@ pub struct RemoteAsk {
     pub run: RunOf,
     /// Looked at, for the system that runs the command (`run_files::gather`).
     pub files: Vec<Local>,
+}
+
+impl RemoteAsk {
+    pub(super) fn key(&self) -> Key {
+        (self.peer, self.run.project, self.run.command)
+    }
+}
+
+impl super::UiState {
+    pub(crate) fn remote_command(
+        &self,
+        (peer, project, cmd): Key,
+    ) -> Option<&crate::protocol::RemoteCommand> {
+        self.remote_commands
+            .get(&peer)?
+            .iter()
+            .find(|c| (c.project, c.id) == (project, cmd))
+    }
 }
 
 impl Core {
@@ -137,21 +155,21 @@ impl Core {
         }
     }
 
-    /// What this computer's user calls the command, for sentences about it,
-    /// and whether each run of it needs approval there, by what that
-    /// computer last said.
-    fn known_there(&self, (peer, cmd): Key) -> (String, bool) {
+    /// What this computer's user calls the command, with its project, for
+    /// sentences about it, and whether each run of it needs approval there,
+    /// by what that computer last said.
+    fn known_there(&self, key: Key) -> (String, bool) {
         let s = self.ui.lock();
-        let known = s.remote_commands.get(&peer);
-        match known.and_then(|all| all.iter().find(|c| c.id == cmd)) {
-            Some(c) => (format!("`{}`", c.label), c.gated),
+        match s.remote_command(key) {
+            // Another project there can have a command of the same name.
+            Some(c) => (format!("`{}` in `{}`", c.label, c.project_name), c.gated),
             None => ("a command".into(), false),
         }
     }
 
     /// Starts the run the user asked for and shows it as it goes.
     pub(super) fn run_remote(&self, ask: RemoteAsk) -> anyhow::Result<()> {
-        let key = (ask.peer, ask.run.command);
+        let key = ask.key();
         let stop = CancellationToken::new();
         {
             let mut calls = lock(&self.remote_calls.visible);
@@ -170,7 +188,7 @@ impl Core {
         self.ui.update(|s| {
             s.remote_runs.insert(key, shown);
         });
-        let by = self.started_here(ask.peer, ask.run.command, &name);
+        let by = self.started_here(key, &name);
         let record = super::PastRun::remote(&ask, by).track(&self.ui, &clock);
         self.ui.info(match gated {
             true => format!("Asked {name} to run {label}. Someone there has to approve it first."),
@@ -231,8 +249,8 @@ impl Core {
         Ok(())
     }
 
-    pub(super) fn stop_remote(&self, peer: InstanceId, cmd: CommandId) {
-        if let Some(stop) = lock(&self.remote_calls.visible).get(&(peer, cmd)) {
+    pub(super) fn stop_remote(&self, key: Key) {
+        if let Some(stop) = lock(&self.remote_calls.visible).get(&key) {
             stop.cancel();
         }
     }

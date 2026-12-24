@@ -135,7 +135,10 @@ fn an_opened_row_works_as_it_does_in_the_full_view() {
     h.run_ok();
     h.get_by_label("tok_live");
     click(&mut h, "Stop API token");
-    assert_eq!(fake.actions()[1], Action::StopRemote(DESKTOP, TOKEN));
+    assert_eq!(
+        fake.actions()[1],
+        Action::StopRemote(DESKTOP, run.project, TOKEN)
+    );
     click(&mut h, "Install git hooks. Running…");
     click(&mut h, "Edit Install git hooks");
     h.get_by_label("Edit command");

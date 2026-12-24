@@ -166,7 +166,8 @@ fn a_run_whose_turn_never_came_is_not_answered_as_one_that_ran() {
              more time with \"timeout_seconds\"."
         )
     );
-    pair.sandbox.act(Action::StopRemote(pair.host_id, serve));
+    pair.sandbox
+        .act(Action::StopRemote(pair.host_id, garden, serve));
     stopped_on_the_host(&pair, serve);
     assert_eq!(std::fs::read_to_string(ran).unwrap(), "up\n", "it ran once");
 }

@@ -131,6 +131,7 @@ impl Core {
             &env,
             files.as_ref(),
         );
+        let id = project.id;
         let (cmd, label, project) = (command.id, command.label.clone(), project.name);
         let (tx, rx) = commands::ahead();
         let running = commands::run(&command.line, &cwd, &command.environment(env.clone()), tx)
@@ -146,6 +147,7 @@ impl Core {
         let stopped_here = CancellationToken::new();
         let asker = runs::Asker {
             id: who.id,
+            project: id,
             stopped_here: stopped_here.clone(),
         };
         // Said before the folder goes into the run, which keeps it.

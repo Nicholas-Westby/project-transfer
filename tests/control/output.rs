@@ -90,7 +90,7 @@ fn each_program_run_gets_fresh_output_in_both_windows_and_can_be_stopped() {
     let p = project(&pair.host, dh.path(), "garden");
     let c = pair.offered(p, "Listen", "echo started; sleep 300");
     let api = api(&pair.sandbox);
-    let key = (pair.host_id, c);
+    let key = (pair.host_id, p, c);
     let mut previous = None;
     for _ in 0..2 {
         std::thread::scope(|scope| {
@@ -105,7 +105,7 @@ fn each_program_run_gets_fresh_output_in_both_windows_and_can_be_stopped() {
             assert_eq!(printed(&here), [(false, "started")]);
             assert_ne!(previous, Some((here.id, there.id)));
             previous = Some((here.id, there.id));
-            pair.sandbox.act(Action::StopRemote(key.0, c));
+            pair.sandbox.act(Action::StopRemote(key.0, p, c));
             let (code, body) = job.join().unwrap();
             assert_eq!(code, 200, "{body}");
             assert!(body["exit_code"].is_null());

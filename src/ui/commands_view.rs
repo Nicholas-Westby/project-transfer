@@ -38,7 +38,7 @@ impl App {
             self.view.command_search.field(ui, p.id, "Search commands");
             // A folded command shows no output to hide.
             if !compact {
-                super::command_search::collapse(ui, s, list.keys(), &mut self.view.hidden_output);
+                super::command_search::collapse(ui, s, list.all(), &mut self.view.hidden_output);
             }
         };
         let (view, organize, add) = if ui.available_width() < 400.0 {

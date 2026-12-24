@@ -63,10 +63,7 @@ pub(super) fn of_row(s: &UiState, project: ProjectId, row: Row) -> Option<String
             let mut all = s.project(project)?.commands.iter();
             here(s, all.find(|c| c.id == id)?)
         }
-        Row::There(peer, id) => {
-            let mut all = s.remote_commands.get(&peer)?.iter();
-            there(s.peer(peer)?, all.find(|c| c.id == id)?)
-        }
+        Row::There(peer, id) => there(s.peer(peer)?, s.remote_command((peer, project, id))?),
     }
 }
 
