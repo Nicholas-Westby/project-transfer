@@ -175,6 +175,11 @@ Windows as a click on its close button does. Either way the app first ends the
 commands it runs and removes `control-api.json` (`src/core/quit.rs`). Only a
 crash or SIGKILL leaves them, and the next start clears the file.
 
+Explorer doesn't notice when the program behind a shortcut is replaced. On
+Windows the installer therefore tells it that the app and the shortcuts pinned
+to the taskbar changed (`xtask/src/windows/icons.rs`), or a pinned copy would
+keep the icon of an older version.
+
 `cargo xtask icon` redraws `assets/icon.png` and `assets/icon.ico`.
 `cargo xtask screenshot` redraws the README screenshot,
 `assets/images/project-transfer.webp`, from the UI tests' made-up computers

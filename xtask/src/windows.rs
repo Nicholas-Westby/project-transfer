@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[cfg(windows)]
+mod icons;
+#[cfg(windows)]
 mod running;
 
 const EXE_NAME: &str = "Project Transfer.exe";
@@ -112,9 +114,11 @@ pub fn install(root: &Path, dest: Option<PathBuf>, reopen: bool) -> Result<()> {
     }
     swapped?;
 
-    let appdata = std::env::var("APPDATA").context("APPDATA is not set")?;
-    let programs = PathBuf::from(appdata).join(r"Microsoft\Windows\Start Menu\Programs");
+    let appdata = PathBuf::from(std::env::var("APPDATA").context("APPDATA is not set")?);
+    let programs = appdata.join(r"Microsoft\Windows\Start Menu\Programs");
     let lnk = programs.join("Project Transfer.lnk");
+    #[cfg(windows)]
+    icons::refresh(&appdata, &target, &lnk);
     run(Command::new("powershell").args([
         "-NoProfile",
         "-NonInteractive",

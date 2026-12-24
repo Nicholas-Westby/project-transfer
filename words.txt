@@ -4178,6 +4178,7 @@ inherent
 inherit
 inherited
 inherits
+ini
 init
 initial
 initializers
@@ -5625,6 +5626,7 @@ patent
 path
 path's
 paths
+pathw
 patience
 pattern
 pattern's
@@ -6917,6 +6919,8 @@ shares
 sharing
 sharp
 sharpest
+shcne
+shcnf
 shed
 sheet
 sheet's
@@ -6942,6 +6946,7 @@ shopping
 short
 short-lived
 shortcut
+shortcut's
 shortcuts
 shorten
 shortened
@@ -7545,7 +7550,6 @@ target's
 target-dir
 targets
 task
-taskbar
 taskkill
 tasklist
 tasks
@@ -8143,6 +8147,7 @@ update-cleanup
 update-ref
 update-watch
 updated
+updateitem
 updater
 updates
 updating

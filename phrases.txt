@@ -943,6 +943,7 @@ sharedApplication
 SharedCommand
 SharedCommandId
 SharedEdit
+SHChangeNotify
 SheetResponse
 ShownChain
 ShowRecovery
@@ -994,6 +995,7 @@ SystemTime
 TakeFiles
 TakeProposals
 TargetPath
+TaskBar
 TCFType
 TcpKeepalive
 TcpListener
