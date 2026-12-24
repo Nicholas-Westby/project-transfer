@@ -54,3 +54,21 @@ async fn a_computer_with_the_paired_keys_but_another_id_is_not_the_paired_one() 
     let want = format!("Laptop isn't at {at} any more: another computer answers there.");
     assert!(err.to_string().starts_with(&want), "{err}");
 }
+
+/// As the app does when it quits just then, or another program that has its
+/// port.
+#[tokio::test]
+async fn a_computer_that_hangs_up_at_once_is_said_to_have_closed_the_connection() {
+    let d = tempfile::tempdir().unwrap();
+    let (s, _rx) = shared(d.path());
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let at = listener.local_addr().unwrap();
+    tokio::spawn(async move { drop(listener.accept().await) });
+    let err = match Connection::open_peer(at, &s, &laptop()).await {
+        Ok(_) => panic!("connected to a computer that hung up"),
+        Err(e) => format!("{e:#}"),
+    };
+    let why = "The other computer closed the connection";
+    let want = format!("Could not set up a secure connection to {at}: {why}");
+    assert_eq!(err, want);
+}

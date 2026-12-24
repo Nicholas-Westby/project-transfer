@@ -64,15 +64,50 @@ impl fmt::Display for Disconnected {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         // Always the whole chain: an error shown with `{:#}` shows each
         // cause plainly, and this one keeps its causes inside.
-        write!(f, "{:#}", self.0)
+        for (i, cause) in self.0.chain().enumerate() {
+            if i > 0 {
+                f.write_str(": ")?;
+            }
+            match closed(cause) {
+                true => f.write_str("The other computer closed the connection")?,
+                false => write!(f, "{cause}")?,
+            }
+        }
+        Ok(())
     }
 }
 
 impl std::error::Error for Disconnected {}
 
+/// Whether `cause` is that the other computer closed the connection, as
+/// it does when the app quits there. The words for it are the system's or
+/// those of the TLS library, which link to its manual.
+fn closed(cause: &(dyn std::error::Error + 'static)) -> bool {
+    use std::io::ErrorKind::{BrokenPipe, ConnectionAborted, ConnectionReset, UnexpectedEof};
+    let ends = [
+        UnexpectedEof,
+        ConnectionReset,
+        ConnectionAborted,
+        BrokenPipe,
+    ];
+    let io = cause.downcast_ref::<std::io::Error>();
+    io.is_some_and(|io| ends.contains(&io.kind()))
+}
+
+/// Whether the other computer closed the connection, which `e` came of.
+pub fn hung_up(e: &anyhow::Error) -> bool {
+    e.chain().any(closed)
+}
+
 /// `e` as an error in the connection.
 pub fn lost(e: impl Into<anyhow::Error>) -> anyhow::Error {
-    anyhow::Error::new(Disconnected(e.into()))
+    let e = e.into();
+    if hung_up(&e) {
+        // How it ended shows nowhere else. Not at `info`: computers that
+        // are looked for every few seconds can end each try like this.
+        tracing::debug!("the other computer closed the connection: {e:#}");
+    }
+    anyhow::Error::new(Disconnected(e))
 }
 
 #[cfg(test)]
@@ -96,10 +131,27 @@ mod tests {
         assert_eq!(Place::of(&cut), Place::Connection);
         assert_eq!(
             format!("{cut:#}"),
-            "Sending a.txt: reading the answer: unexpected end of file"
+            "Sending a.txt: reading the answer: The other computer closed the connection"
         );
 
         let here = anyhow::anyhow!("Could not read /dev/app: Permission denied");
         assert_eq!(Place::of(&here), Place::Here);
+    }
+
+    #[test]
+    fn a_closed_connection_reads_the_same_whoever_noticed() {
+        use std::io::{Error, ErrorKind};
+        let tls = "peer closed connection without sending TLS close_notify: https://docs.rs/rustls";
+        for io in [
+            Error::new(ErrorKind::UnexpectedEof, tls),
+            ErrorKind::ConnectionReset.into(),
+            ErrorKind::ConnectionAborted.into(),
+            ErrorKind::BrokenPipe.into(),
+        ] {
+            let said = lost(io).to_string();
+            assert_eq!(said, "The other computer closed the connection");
+        }
+        // What else went wrong keeps its words.
+        assert_eq!(lost(Error::other("no route")).to_string(), "no route");
     }
 }

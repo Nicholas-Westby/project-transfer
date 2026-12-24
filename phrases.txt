@@ -143,6 +143,7 @@ BeginPush
 BeginResize
 BindCommand
 BoundParameters
+BrokenPipe
 BTreeMap
 BTreeSet
 BufferDescriptor
@@ -234,6 +235,8 @@ ConfigureCompare
 ConfigureFiles
 ConfigureStatus
 ConfirmPairCode
+ConnectionAborted
+ConnectionReset
 ConstantValue
 ControlApi
 ControlPort

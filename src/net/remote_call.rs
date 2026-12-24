@@ -5,7 +5,7 @@
 //! command's line can be.
 
 use super::client::Connection;
-use super::fault::{lost, on_peer};
+use super::fault::{hung_up, lost, on_peer};
 use super::gate::refused;
 use crate::commands::MAX_LINE;
 use crate::proposals::tidy;
@@ -16,6 +16,7 @@ use crate::run_files::{self, Local};
 use anyhow::{anyhow, bail};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tracing::info;
 
 /// How much of a file is read and sent at a time.
 const CHUNK: usize = 256 * 1024;
@@ -165,6 +166,14 @@ impl Connection {
                  up. Update Project Transfer on both computers, then try again.",
                 self.peer_name
             ))),
+            Err(e) if hung_up(&e) => {
+                let name = &self.peer_name;
+                info!("{name} closed the connection during a run: {e:#}");
+                Err(lost(anyhow!(
+                    "{name} closed the connection, as it does when Project Transfer quits or \
+                     updates there. Run it again once {name} is online."
+                )))
+            }
             Err(e) => Err(lost(e)),
         }
     }

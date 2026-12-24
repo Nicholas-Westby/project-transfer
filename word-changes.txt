@@ -1,4 +1,1 @@
-+mine-started
-+sigterm
-+still-there
-+went-on
++aborted

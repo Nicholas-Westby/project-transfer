@@ -3,6 +3,7 @@
 //! connection parked here.
 
 use super::client::{Connection, Io, NotThePairedComputer};
+use super::fault::lost;
 use super::gate::IDENTITY_CHANGED_THERE;
 use super::{OlderVersion, Shared, older, other_keys, tls};
 use crate::address::own_ips;
@@ -70,7 +71,7 @@ pub(super) async fn handshake<IO: Io + 'static>(
             let who = expected.map_or(lead.as_str(), |p| &p.name);
             return Err(OlderVersion::of(who).into());
         }
-        Ok(connected) => connected.with_context(failed)?,
+        Ok(connected) => connected.map_err(lost).with_context(failed)?,
         Err(_) => return Err(late()),
     };
     // Boxing the stream hides the TLS session, so read the keys first.
@@ -88,6 +89,7 @@ pub(super) async fn handshake<IO: Io + 'static>(
     })
     .await
     .map_err(|_| late())?
+    .map_err(lost)
     .with_context(failed)?;
     let (peer_id, peer_name) = match reply.made_plain(None) {
         Response::Hello { id, name, version } if version == PROTOCOL_VERSION => (id, name),

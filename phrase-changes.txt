@@ -1,1 +1,3 @@
-+SignalKind
++BrokenPipe
++ConnectionAborted
++ConnectionReset

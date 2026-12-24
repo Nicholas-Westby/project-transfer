@@ -254,6 +254,25 @@ async fn more_at_once_than_a_line_can_be_is_not_read() {
     assert_eq!(lines, 0);
 }
 
+/// As when Project Transfer quits there, which ends the run.
+#[tokio::test]
+async fn a_computer_that_hangs_up_during_a_run_is_named() {
+    let (ours, mut theirs) = duplex(64 * 1024);
+    tokio::spawn(async move {
+        let _: Request = read_msg(&mut theirs).await.unwrap();
+        let started = Response::RemoteStarted;
+        write_msg(&mut theirs, &started).await.unwrap();
+    });
+    let ended = studio(ours).follow_run(&a_run(), &[], |_| {}).await;
+    let err = ended.unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "Studio closed the connection, as it does when Project Transfer quits or updates \
+         there. Run it again once Studio is online."
+    );
+    assert_eq!(Place::of(&err), Place::Connection);
+}
+
 #[tokio::test]
 async fn a_refusal_ends_the_run_in_the_other_computers_words() {
     let refused = Response::Refused {

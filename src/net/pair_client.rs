@@ -2,6 +2,7 @@
 //! user confirmed the code and the other computer's user accepted.
 
 use super::client::Connection;
+use super::fault::lost;
 use super::pair_deadline::OTHER_WAIT;
 use super::{NetEvent, Shared, remember};
 use crate::identity::{NONCE_LEN, commitment, hex, nonce, pairing_code, unhex};
@@ -118,10 +119,12 @@ pub async fn pair_finish(
             granted
         }
     };
-    write_msg(&mut wr, &Request::PairFinal { confirmed: true }).await?;
+    let confirmed = Request::PairFinal { confirmed: true };
+    write_msg(&mut wr, &confirmed).await.map_err(lost)?;
     let done = timeout(STEP_WAIT, read_msg::<_, Response>(&mut rd))
         .await
         .map_err(|_| anyhow!("{name} did not finish pairing. Pair again."))?
+        .map_err(lost)
         .with_context(|| format!("{name} did not finish pairing. Pair again"))?;
     match done {
         Response::Ok => {}
@@ -170,3 +173,7 @@ fn accepted(
         Err(_) => bail!("{name} did not answer the pairing request."),
     }
 }
+
+#[cfg(test)]
+#[path = "pair_client_tests.rs"]
+mod tests;
