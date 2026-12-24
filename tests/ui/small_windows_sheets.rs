@@ -2,7 +2,8 @@
 //! what other computers ask of this one's user.
 
 use super::proposals_low::cautioned;
-use super::small_windows::{Screen, every_stop_seen, nothing_cut_off};
+use super::small_windows::{every_stop_seen, nothing_cut_off};
+use super::small_windows_screens::Screen;
 use crate::ui_support::compact::crowded;
 use crate::ui_support::remote::{self, DESKTOP, LAPTOP};
 use crate::ui_support::{chains, proposals, seed};
