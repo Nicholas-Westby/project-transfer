@@ -23,7 +23,6 @@ impl App {
         let mut list = organize::List::new(s, p);
         let order = list.order(s, p);
         let has_rows = list.keys().next().is_some();
-        let wide = ui.available_width() >= 780.;
         let heading = |ui: &mut Ui| {
             widgets::section(ui, "Commands");
             links::room(ui);
@@ -31,43 +30,20 @@ impl App {
         };
         let compact = s.me.command_view == CommandView::Compact;
         let buttons = |ui: &mut Ui| {
-            let view = has_rows.then(|| {
-                let view = compact::toggle(ui, s.me.command_view);
-                links::room(ui);
-                view
-            });
             let organize = widgets::quiet(ui, "Organize", None);
             tour::mark(ui, Target::Organize, &organize);
-            ui.add_space(6.);
+            links::room(ui);
             let add = ui.button("Add command");
             tour::mark(ui, Target::Add, &add);
-            (view.flatten(), organize.clicked(), add.clicked())
+            (organize.clicked(), add.clicked())
         };
-        let mut search = |ui: &mut Ui| {
-            self.view.command_search.field(ui, p.id, "Search commands");
-            // A folded command shows no output to hide.
-            if !compact {
-                super::command_search::collapse(ui, s, list.all(), &mut self.view.hidden_output);
-            }
-        };
-        let (view, organize, add) = if ui.available_width() < 465.0 {
+        let (organize, add) = if ui.available_width() < 400.0 {
             ui.horizontal(heading);
-            if ui.available_width() < 212. {
-                buttons(ui)
-            } else {
-                ui.horizontal_wrapped(buttons).inner
-            }
+            ui.horizontal_wrapped(buttons).inner
         } else {
             ui.horizontal(|ui| {
                 heading(ui);
-                if wide && has_rows {
-                    ui.add_space(6.);
-                    search(ui);
-                }
-                // What it says of the outputs comes before them.
-                focus::keep(ui, "over the list", |ui| {
-                    rows::at_end(ui, "add command", 0.0, buttons)
-                })
+                rows::at_end(ui, "add command", 0.0, buttons)
             })
             .inner
         };
@@ -86,9 +62,14 @@ impl App {
             );
             return;
         }
-        if !wide {
-            ui.horizontal_wrapped(search);
-        }
+        let search = |ui: &mut Ui| {
+            self.view.command_search.field(ui, p.id, "Search commands");
+            // A folded command shows no output to hide.
+            if !compact {
+                super::command_search::collapse(ui, s, list.all(), &mut self.view.hidden_output);
+            }
+        };
+        let view = compact::over_list(ui, s.me.command_view, search);
         self.set_command_view(view);
         list.filter(ui, &order, &self.view.command_search.query());
         ui.add_space(4.0);

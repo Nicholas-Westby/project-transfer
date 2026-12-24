@@ -175,10 +175,11 @@ must not overlap the recovery folder.
   see all commands again. **Collapse all**
   hides output even on filtered rows. You can still stop a running command,
   and the next run opens its own output.
-- **Compact**, beside **Organize**, lists the groups and the commands by
-  name only, to find one at a glance. Choose a name to open its command
-  under it, and again to fold it. Choosing a name never runs anything, and
-  a folded command says when it is running and how its last run ended.
+- **Compact**, on the same line as the search, lists the groups and the
+  commands by name only, to find one at a glance. Choose a name to open its
+  command under it, and again to fold it. Choosing a name never runs
+  anything, and a folded command says when it is running and how its last
+  run ended.
   Search and groups work as before. The app remembers the choice, and a
   computer's remote command list has the same box.
 - **History** beside a command lists this session's runs, newest first.

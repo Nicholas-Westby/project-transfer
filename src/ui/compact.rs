@@ -8,7 +8,7 @@ use super::organize::Item;
 use super::output_reveal::Panel;
 use super::theme::Palette;
 use super::tips::Tips as _;
-use super::{App, between, focus, run_status, said, tick_mark, widgets};
+use super::{App, between, focus, links, rows, run_status, said, tick_mark, widgets};
 use crate::core::{Action, RunStatus, UiState};
 use crate::model::CommandView;
 use egui::{Atom, Button, Id, IdSalt, Rect, TextFormat, TextStyle, Ui, UiBuilder, Vec2, vec2};
@@ -30,9 +30,37 @@ const MARK: f32 = 9.0;
 /// narrower one gives the row all of its width.
 const SPARE: f32 = 300.0;
 
-/// The box over a list that turns the compact view on and off. Returns
-/// the view it asks for once it is clicked.
-pub(super) fn toggle(ui: &mut Ui, view: CommandView) -> Option<CommandView> {
+/// The line over a list of commands: what finds one and folds them, which
+/// `search` draws, and at its end the compact view. Returns the view asked
+/// for once that box is clicked.
+pub(super) fn over_list(
+    ui: &mut Ui,
+    view: CommandView,
+    search: impl FnOnce(&mut Ui),
+) -> Option<CommandView> {
+    // What `search` can come to, with a query typed, and the box.
+    let whole = match view {
+        CommandView::Compact => 340.0,
+        _ => 430.0,
+    };
+    if ui.available_width() < whole {
+        let line = ui.horizontal_wrapped(|ui| {
+            search(ui);
+            links::room(ui);
+            rows::room_for(ui, widgets::text_width(ui, "Compact") + 24.0);
+            toggle(ui, view)
+        });
+        return line.inner;
+    }
+    ui.horizontal(|ui| {
+        search(ui);
+        rows::at_end(ui, "compact view", 0.0, |ui| toggle(ui, view))
+    })
+    .inner
+}
+
+/// The box that turns the compact view on and off.
+fn toggle(ui: &mut Ui, view: CommandView) -> Option<CommandView> {
     // An id of its own: what comes before it on the line goes as the view
     // changes, and would take the keyboard from the box that changed it.
     let id = Id::unique(("compact view", ui.layer_id()));

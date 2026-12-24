@@ -54,7 +54,7 @@ fn clicking_a_name_twice_or_more_runs_nothing() {
 #[test]
 fn the_keyboard_opens_a_name_stays_on_it_and_goes_on_into_the_row() {
     let (fake, mut h) = window(compact);
-    h.get_by_label("Add command").focus();
+    h.get_by_label("Compact").focus();
     h.run_ok();
     for want in &LISTED[1..3] {
         key(&mut h, Key::Tab);

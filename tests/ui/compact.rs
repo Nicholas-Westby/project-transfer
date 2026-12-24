@@ -27,13 +27,13 @@ pub(super) fn window(set: impl FnOnce(&mut UiState)) -> (Arc<FakeBackend>, H) {
 }
 
 /// Everything a person reads in the project's list of commands, top to
-/// bottom: what is between the buttons over it and the last transfer.
+/// bottom: what is between the line over it and the last transfer.
 pub(super) fn listed(h: &H) -> Vec<String> {
     let all: Vec<(Role, String)> = nodes(h)
         .iter()
         .map(|n| (n.accesskit_node().role(), name(n)))
         .collect();
-    let over = all.iter().position(|(_, n)| n == "Add command").unwrap();
+    let over = all.iter().rposition(|(_, n)| n == "Compact").unwrap();
     all[over + 1..]
         .iter()
         .take_while(|(_, n)| !n.starts_with("Last pushed"))

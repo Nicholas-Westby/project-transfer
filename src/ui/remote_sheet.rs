@@ -9,7 +9,7 @@ use super::remote_rows::offered;
 use super::run_sheet::{description, script};
 use super::theme::Palette;
 use super::widgets;
-use super::{App, Sheet, between, dialogs, rows};
+use super::{App, Sheet, between, dialogs};
 use crate::chain::Sent;
 use crate::core::UiState;
 use crate::model::{CommandId, CommandView, InstanceId, ProjectId};
@@ -123,7 +123,7 @@ impl App {
                 );
                 ui.add_space(6.);
                 let compact = s.me.command_view == CommandView::Compact;
-                let mut search = |ui: &mut Ui| {
+                let search = |ui: &mut Ui| {
                     self.view
                         .remote_search
                         .field(ui, peer.peer.id, "Search remote commands");
@@ -132,17 +132,7 @@ impl App {
                         super::command_search::collapse(ui, s, rows, &mut self.view.hidden_output);
                     }
                 };
-                let toggle = |ui: &mut Ui| super::compact::toggle(ui, s.me.command_view);
-                let view = if ui.available_width() < 470. {
-                    ui.horizontal_wrapped(search);
-                    toggle(ui)
-                } else {
-                    ui.horizontal(|ui| {
-                        search(ui);
-                        rows::at_end(ui, "compact view", 0.0, toggle)
-                    })
-                    .inner
-                };
+                let view = super::compact::over_list(ui, s.me.command_view, search);
                 self.set_command_view(view);
                 let query = self.view.remote_search.query();
                 let filtered: Vec<_> = list
