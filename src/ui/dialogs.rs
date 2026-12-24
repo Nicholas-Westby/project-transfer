@@ -138,9 +138,10 @@ pub(super) fn titled(ui: &mut Ui, r: &Response) {
 }
 
 /// `sheet_title` for a sheet nobody at this computer asked for, such as
-/// another computer's request to pair. The keyboard goes to the first stop
-/// of a sheet that opens, and here that is the title, which does nothing:
-/// a key meant for what was being typed must not press a button.
+/// another computer's request to pair, or of what came unasked. The keyboard
+/// goes to the first stop of a sheet that opens, and here that is the title,
+/// which does nothing: a key meant for what was being typed must not press a
+/// button.
 pub fn sheet_title_unasked(ui: &mut Ui, title: &str) {
     super::unasked::sheet(ui.ctx(), ui.layer_id());
     let text = RichText::new(title).heading();

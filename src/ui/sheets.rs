@@ -303,7 +303,10 @@ pub(super) fn end(ctx: &Context) {
     let Some((opener, layer, used)) = closed else {
         return;
     };
-    let here = opener.filter(|o| layer_of(ctx, *o).is_some());
+    // The window under it is drawn by now: a button that went with what the
+    // sheet was about, as the one for messages does with the last of them,
+    // is no place to go back to.
+    let here = opener.filter(|o| ctx.viewport(|v| v.this_pass.widgets.contains(*o)));
     let to = here.or_else(|| unasked::next(ctx, layer, used));
     if let Some(to) = to.or(opener) {
         ctx.memory_mut(|m| m.request_focus(to));

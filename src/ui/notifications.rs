@@ -47,7 +47,11 @@ impl App {
             return;
         }
         let r = dialogs::sheet(ui, "notifications", 540., true, |ui| {
-            dialogs::sheet_title(ui, "Notifications");
+            // With the keyboard on it: Enter pressed twice on the button that
+            // opens this must not dismiss a message unread. That button goes
+            // with the last message, and the keyboard from here to the
+            // project shown.
+            dialogs::sheet_title_unasked(ui, "Notifications");
             widgets::small_muted(
                 ui,
                 "The latest 50 messages from paired computers stay here until you dismiss them or quit.",

@@ -103,6 +103,45 @@ fn dismissing_by_key_goes_on_to_the_next_message() {
     }
 }
 
+/// Enter pressed twice on the button that opens the messages.
+#[test]
+fn no_message_is_dismissed_unread_by_a_key_pressed_twice() {
+    let fake = FakeBackend::seeded();
+    arrive(&fake, Kind::Urgent, "Disk full");
+    let mut h = ui_harness(fake.clone());
+    h.get_by_label("Notifications (1) · Urgent").focus();
+    h.run_ok();
+    h.key_press(egui::Key::Enter);
+    h.run_ok();
+    assert_eq!(focused_name(&h), "Notifications");
+    h.key_press(egui::Key::Enter);
+    h.run_ok();
+    assert!(fake.actions().is_empty(), "{:?}", fake.actions());
+    h.key_press(egui::Key::Tab);
+    h.run_ok();
+    assert_eq!(focused_name(&h), "Dismiss notification 1 from Desk");
+}
+
+/// The button that opened the sheet goes with the last message.
+#[test]
+fn dismissing_the_last_message_by_key_goes_on_from_the_project_shown() {
+    let fake = FakeBackend::seeded();
+    arrive(&fake, Kind::Info, "Build");
+    let mut h = ui_harness(fake.clone());
+    h.get_by_label("Notifications (1)").focus();
+    h.run_ok();
+    h.key_press(egui::Key::Enter);
+    h.run_ok();
+    h.key_press(egui::Key::Tab);
+    h.run_ok();
+    h.key_press(egui::Key::Enter);
+    h.run_ok();
+    fake.update(|s| s.notifications = Default::default());
+    h.run_ok();
+    let now = focused_name(&h);
+    assert!(now.starts_with("garden-planner"), "{now:?}");
+}
+
 /// The sheet with `count` messages.
 fn opened(fake: &std::sync::Arc<FakeBackend>, count: usize) -> Harness<'static, App> {
     for n in 0..count {
