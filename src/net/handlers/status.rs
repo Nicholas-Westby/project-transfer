@@ -5,7 +5,7 @@ use crate::protocol::Response;
 use crate::remote_commands::{self, COMPARE_PROJECT, TRANSFER_STATUS};
 use crate::transfer::inventory::Unfit;
 use crate::transfer::status::{self, Summary};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Said of a scan that failed for a reason that could name a path, or
 /// tell more of the copy than the check is for. The host's log has the
@@ -42,13 +42,18 @@ pub(super) async fn check(
                             .as_ref()
                             .is_some_and(|a| a.peer == ctx.peer.id && a.unchanged(p, c)))
             })
-            .map(|(p, _)| p.clone())
+            .map(|(p, c)| (p.clone(), c.clone()))
     };
-    let Some(p) = permitted(&ctx.shared.projects.read().await) else {
+    let starting = ctx.shared.starts.gate.lock().await;
+    let Some((p, c)) = permitted(&ctx.shared.projects.read().await) else {
         return refused(GONE);
     };
     let compare = kind == COMPARE_PROJECT;
-    let started = Instant::now();
+    let started = match ctx.shared.starts.scan(project, &c) {
+        Ok(at) => at,
+        Err(why) => return refused(why),
+    };
+    drop(starting);
     let used = |failed| used(ctx, project, command, failed, started.elapsed());
     let scanned = status::summarize(ctx.shared, &p, ctx.peer.id, os, compare).await;
     let (host, inventory) = match scanned {
@@ -70,7 +75,7 @@ pub(super) async fn check(
         .await
         .iter()
         .any(|other| other.id == ctx.peer.id && other.fingerprint == ctx.peer.fingerprint);
-    if !paired || permitted(&ctx.shared.projects.read().await).as_ref() != Some(&p) {
+    if !paired || permitted(&ctx.shared.projects.read().await).is_none_or(|(now, _)| now != p) {
         return refused(GONE);
     }
     used(false);

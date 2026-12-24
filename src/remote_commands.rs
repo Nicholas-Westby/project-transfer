@@ -274,6 +274,7 @@ pub fn deleted_here(c: &mut Command) {
     c.chain = None;
     c.linked_to = None;
     c.deleted = true;
+    c.minimum_s = None;
     c.remote = None;
 }
 
@@ -282,6 +283,7 @@ pub fn deleted_here(c: &mut Command) {
 pub fn as_sent(c: &Command) -> Command {
     let plain = Command {
         chain: None,
+        minimum_s: None,
         last_run_hash: None,
         remote: None,
         ..c.clone()
@@ -306,6 +308,7 @@ pub fn as_sent(c: &Command) -> Command {
 pub fn from_peer(c: &Command) -> Command {
     Command {
         chain: None,
+        minimum_s: None,
         last_run_hash: None,
         remote: None,
         ..c.clone()

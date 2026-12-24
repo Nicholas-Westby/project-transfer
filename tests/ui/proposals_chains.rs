@@ -85,6 +85,24 @@ fn a_new_chain_shows_every_step_and_what_else_it_lets_run() {
     ));
 }
 
+/// A step that comes too soon ends the chain, so whoever accepts one reads
+/// of the limit at that step, also inside a group.
+#[test]
+fn a_step_says_that_its_command_has_a_rate_limit() {
+    let (_, mut h) = with(|s| {
+        proposed(s);
+        let deploy = { s.projects[0].commands.iter_mut() }.find(|c| c.id == DEPLOY);
+        deploy.unwrap().minimum_s = std::num::NonZeroU32::new(30);
+    });
+    click(
+        &mut h,
+        "2. New chain: Release in garden-planner, Unreviewed",
+    );
+    let top = |text: &str| h.get_by_label_contains(text).rect().top();
+    let at = top("Rate limit · Once every 30 seconds. Trying sooner ends the chain.");
+    assert!(top("Step 2.2: Deploy") < at && at < top("Step 3: Smoke test"));
+}
+
 /// Its own Accept would come to nothing, so it is off and says why. Accept
 /// all takes the two in their order.
 #[test]

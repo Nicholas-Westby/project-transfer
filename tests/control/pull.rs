@@ -306,6 +306,7 @@ fn gated_file_commands_ask_once_for_each_api_transfer() {
             p,
             push,
             project_transfer::core::FileGrant {
+                minimum_s: None,
                 computers: vec![pair.sandbox_id],
                 gated: true,
                 description: "Test files".into(),

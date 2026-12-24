@@ -81,6 +81,7 @@ fn built_in_command(computers: &[InstanceId], now_ms: i64, kind: &str, label: &s
         updated_at_ms: now_ms,
         deleted: false,
         chain: None,
+        minimum_s: None,
         last_run_hash: None,
         linked_to: None,
         remote: None,

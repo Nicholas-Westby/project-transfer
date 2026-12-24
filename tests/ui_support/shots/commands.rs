@@ -48,6 +48,7 @@ pub(super) fn with_shared_commands() -> Arc<FakeBackend> {
                 updated_at_ms: release.updated_at_ms,
                 deleted: false,
                 chain: None,
+                minimum_s: None,
                 last_run_hash: None,
                 linked_to: Some(release.id),
                 remote: None,

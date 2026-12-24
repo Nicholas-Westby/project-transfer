@@ -72,7 +72,7 @@ impl Core {
         hash: String,
         args: Vec<Args>,
     ) -> anyhow::Result<()> {
-        let _starting = self.runs.starting.lock().await;
+        let _starting = self.shared.starts.gate.lock().await;
         if self.runs.running(id) {
             bail!("This chain is running. Stop it first.");
         }
@@ -97,6 +97,10 @@ impl Core {
             {
                 bail!("The chain changed. Look over its steps and run it again.");
             }
+            self.shared
+                .starts
+                .check(p.id, c)
+                .map_err(anyhow::Error::msg)?;
             let run = ChainRun {
                 project: p.clone(),
                 id,
@@ -135,6 +139,9 @@ impl Core {
         held: Reservation,
         ended: impl FnOnce(&RunStatus, Option<Duration>) + Send + 'static,
     ) {
+        self.shared
+            .starts
+            .record(run.project.id, run.id, std::time::Instant::now());
         run.clock.start();
         let record = super::PastRun::chain(&run).track(&self.ui, &run.clock);
         let core = self.clone();

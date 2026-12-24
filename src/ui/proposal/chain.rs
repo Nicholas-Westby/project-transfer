@@ -5,6 +5,7 @@
 
 use super::super::chain_remote::for_each;
 use super::super::chain_view::{list, repeats};
+use super::super::command_fields::step_rate;
 use super::super::widgets;
 use super::command::runs_changed_for;
 use super::item::Asked;
@@ -18,6 +19,7 @@ use crate::model::{Os, Project};
 use crate::proposals::fold::Reader;
 use crate::proposals::{self, Lets, ShownChain};
 use egui::Ui;
+use std::num::NonZeroU32;
 
 /// A new chain, or the change to one when `shown` has what it is now.
 pub fn chain(ui: &mut Ui, a: &Asked, p: &Project, shown: &proposals::Shown, c: &ShownChain) {
@@ -41,13 +43,17 @@ pub fn chain(ui: &mut Ui, a: &Asked, p: &Project, shown: &proposals::Shown, c: &
             widgets::muted(ui, format!("What it runs, {}", counts(&c.after)));
         }
     }
-    steps(ui, &c.after);
+    steps(ui, &c.after, &c.limits);
     runs_in(ui, p);
     runs_for(ui, a, before.is_some(), &c.lets);
 }
 
-/// Every step of `chain`, with its text.
-pub fn steps(ui: &mut Ui, chain: &Chain<Shown>) {
+/// Every step of `chain`, with its text and its command's rate limit.
+pub fn steps(ui: &mut Ui, chain: &Chain<Shown>, limits: &[Option<NonZeroU32>]) {
+    let mut limits = limits.iter().copied();
+    let mut step = |ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown| {
+        step(ui, number, repeat, c, limits.next().flatten());
+    };
     list(ui, &chain.steps, "", &mut step, &|ui, name| {
         // After the app's own word, as it may be another computer's.
         fact(ui, "Name", name, false);
@@ -55,7 +61,7 @@ pub fn steps(ui: &mut Ui, chain: &Chain<Shown>) {
     ui.add_space(4.0);
 }
 
-fn step(ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown) {
+fn step(ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown, limit: Option<NonZeroU32>) {
     fact(ui, &format!("Step {number}"), &c.label, false);
     let elsewhere = c.created_on != Os::current();
     if repeat.is_some() || elsewhere {
@@ -65,6 +71,9 @@ fn step(ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown) {
                 widgets::small_muted(ui, format!("Made on {}", c.created_on.name()));
             }
         });
+    }
+    if let Some(n) = limit {
+        widgets::small_muted(ui, step_rate(n));
     }
     text::script(ui, &text::folded(ui, &c.line, Reader::Shell));
     if !command_inputs::inputs(&c.line).is_empty() {

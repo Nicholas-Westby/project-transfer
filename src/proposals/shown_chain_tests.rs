@@ -234,6 +234,7 @@ fn a_change_shows_the_steps_as_they_are_and_everyone_it_lets_run_more() {
     let mut c = p.commands[1].clone();
     (c.id, c.label, c.line) = (LINT, "Release".into(), String::new());
     c.chain = Some(chain([step(TOKEN).on(When::Always)]));
+    c.minimum_s = std::num::NonZeroU32::new(300);
     let texts = c.chain.as_ref().unwrap().texts(&p);
     allow(&mut c, vec![LAPTOP, DESK], texts);
     p.commands.push(c);
@@ -246,6 +247,11 @@ fn a_change_shows_the_steps_as_they_are_and_everyone_it_lets_run_more() {
         steps: Some(steps.tidied()),
     }));
     let s = sheet(&r, &p);
+    assert_eq!(s.after.minimum_s, std::num::NonZeroU32::new(300));
+    let draft = crate::proposals::Revision::new(&s, false);
+    p.commands[2].minimum_s = None;
+    let changed = sheet(&r, &p);
+    assert!(draft.check(&r.items[1].what, &changed, &[]).is_err());
     let shown = s.chain.unwrap();
     let before = shown.before.unwrap();
     assert_eq!(before.numbered().len(), 1);

@@ -133,8 +133,11 @@ fn outline(p: &Project, c: &Command) -> (Option<Chain<Shown>>, Option<blake3::Ha
     let mut hash = blake3::Hasher::new();
     for (_, step) in steps.numbered() {
         let c = &step.command;
-        serde_json::to_writer(&mut hash, &(c.id, c.local(), remote_commands::gated(c)))
-            .expect("command settings are plain data");
+        serde_json::to_writer(
+            &mut hash,
+            &(c.id, c.local(), c.minimum_s, remote_commands::gated(c)),
+        )
+        .expect("command settings are plain data");
     }
     (Some(steps.shown()), Some(hash.finalize()))
 }

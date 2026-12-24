@@ -240,3 +240,44 @@ fn whoever_denies_a_run_is_not_warned_of_it() {
     assert_eq!(last_said(&pair.host), (ActivityKind::Info, denied));
     assert!(!said(&pair.host, "Turned away"));
 }
+
+#[test]
+fn rate_limits_are_checked_on_the_host_before_approval_and_denials_cost_nothing() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired(dh.path(), ds.path());
+    let p = project(&pair.host, dh.path(), "garden");
+    let id = gated(&pair, p);
+    let mut text = CommandText::new("Build", "echo built");
+    text.minimum_s = std::num::NonZeroU32::new(600);
+    pair.host.act(Action::EditCommand(p, id, text));
+    pair.host.settle();
+    pair.run(p, id, &[]);
+    let first = pending(&pair, None);
+    pair.host.act(Action::AnswerRun(first, false));
+    assert!(matches!(pair.finished(id).status, RunStatus::Failed(_)));
+    pair.run(p, id, &[]);
+    let second = pending(&pair, Some(first));
+    pair.host.act(Action::AnswerRun(second, true));
+    assert_eq!(pair.finished(id).status, RunStatus::Exited(Some(0)));
+    let before = pair.host.sounds_played();
+    pair.run(p, id, &[]);
+    let RunStatus::Failed(why) = pair.finished(id).status else {
+        panic!("an early run started");
+    };
+    assert!(
+        why.contains("rate limit") && why.contains("Try again in"),
+        "{why}"
+    );
+    // It never started, and nothing went wrong on either computer.
+    let (kind, text) = last_said(&pair.sandbox);
+    let host = pair.sandbox.state().peers[0].peer.name.clone();
+    let start =
+        format!("`Build` in `garden` did not run on {host} because of its rate limit there.");
+    assert!(
+        text.starts_with(&start) && text.contains(" Try again in "),
+        "{text}"
+    );
+    assert_eq!(kind, ActivityKind::Warn);
+    assert_eq!(pair.host.sounds_played(), before);
+    assert!(pair.host.state().approvals.is_empty());
+}

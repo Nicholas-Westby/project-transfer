@@ -87,6 +87,7 @@ impl Instance {
             pair_slot: Default::default(),
             writers: Default::default(),
             run_events: Default::default(),
+            starts: Default::default(),
             // A home of its own, beside the Projects folder and `src`, so
             // only folders a test puts under it travel by their place there.
             home: Some(dir.path().join("user")),
@@ -391,6 +392,7 @@ pub fn command(label: &str, at: i64, hash: Option<&str>) -> Command {
         updated_at_ms: at,
         deleted: false,
         chain: None,
+        minimum_s: None,
         last_run_hash: hash.map(str::to_string),
         linked_to: None,
         remote: None,

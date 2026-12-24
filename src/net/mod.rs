@@ -28,6 +28,7 @@ mod relay;
 mod remote_call;
 mod routes;
 mod run_events;
+mod too_soon;
 pub use run_events::{Completion, RunEvents};
 mod server;
 mod status;
@@ -67,6 +68,7 @@ pub use parker::Parker;
 pub use peek::{FilePart, PartError};
 pub use remote_call::{Printed, RunEnd, RunEvent};
 pub use server::serve;
+pub use too_soon::TooSoon;
 pub use writers::{Busy, Way, Writer, Writers, Writing};
 
 /// What the server needs, shared with the app core.
@@ -102,6 +104,8 @@ pub struct Shared {
     /// The transfers writing into this computer's projects just now.
     pub writers: Writers,
     pub run_events: RunEvents,
+    /// Session timers for scripts, chains and explicit project checks.
+    pub starts: Arc<crate::core::Starts>,
 }
 
 #[derive(Debug)]

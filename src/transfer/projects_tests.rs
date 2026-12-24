@@ -127,6 +127,7 @@ fn wire_forms_drop_local_state() {
         updated_at_ms: 1,
         deleted: false,
         chain: None,
+        minimum_s: None,
         last_run_hash: Some("h".into()),
         linked_to: None,
         remote: None,

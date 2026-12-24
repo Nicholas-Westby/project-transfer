@@ -18,10 +18,9 @@ fn a_single_file_restores_every_project_library_groups_and_grants() {
         true,
     ));
     let command = me.project().commands[0].id;
-    me.act(Action::AddSharedCommand(
-        project,
-        CommandText::new("Test", "echo ok"),
-    ));
+    let mut test = CommandText::new("Test", "echo ok");
+    test.minimum_s = std::num::NonZeroU32::new(90);
+    me.act(Action::AddSharedCommand(project, test));
     let order = CommandOrder {
         groups: vec![Group {
             name: "Bot commands".into(),
@@ -74,6 +73,8 @@ fn a_single_file_restores_every_project_library_groups_and_grants() {
     let p = s.project(project).unwrap();
     assert_eq!(p.commands.len(), 4);
     assert_eq!(p.commands[1].linked_to, Some(s.shared_commands[0].id));
+    assert_eq!(p.commands[1].minimum_s, std::num::NonZeroU32::new(90));
+    assert_eq!(s.shared_commands[0].text().minimum_s, None);
     let offered = remote_commands::offered(&s.projects, id(&other));
     assert_eq!(offered.len(), 1);
     assert!(offered[0].gated);

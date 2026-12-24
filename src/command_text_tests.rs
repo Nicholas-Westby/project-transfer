@@ -51,6 +51,7 @@ fn commands_saved_or_sent_before_descriptions_read_as_undescribed() {
     let old = r#"{"id":"00000000-0000-0000-0000-000000000001","label":"Build",
         "line":"make","created_on":"MacOs","updated_at_ms":5,"deleted":false}"#;
     let c: Command = serde_json::from_str(old).unwrap();
+    assert_eq!(c.minimum_s, None);
     let s: SharedCommand = serde_json::from_str(old).unwrap();
     assert_eq!(
         (c.description, s.description),

@@ -22,7 +22,11 @@ impl Place {
     /// Where `e` happened. An error marked neither on the other computer
     /// nor in the connection happened here.
     pub fn of(e: &anyhow::Error) -> Place {
-        if e.downcast_ref::<OnPeer>().is_some() || e.downcast_ref::<OlderVersion>().is_some() {
+        let there = e.downcast_ref::<OnPeer>().is_some()
+            || e.downcast_ref::<OlderVersion>().is_some()
+            // A refusal of the other computer's, as any other it sends.
+            || e.downcast_ref::<super::TooSoon>().is_some();
+        if there {
             Place::Peer
         } else if e.downcast_ref::<Disconnected>().is_some()
             || e.downcast_ref::<NotThePairedComputer>().is_some()

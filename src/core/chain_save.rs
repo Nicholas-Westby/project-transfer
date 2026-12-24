@@ -25,6 +25,7 @@ pub struct ChainEdit {
     /// The paired computers ticked to run it here.
     pub computers: Vec<InstanceId>,
     pub gated: bool,
+    pub minimum_s: Option<std::num::NonZeroU32>,
     pub share: bool,
     /// The texts of its commands as the sheet showed them, which are all
     /// that those computers may run with it.
@@ -62,6 +63,7 @@ impl Core {
             let c = live_command(p, id)?;
             (c.label, c.description) = (text.label, text.description);
             c.chain = Some(e.steps.tidied());
+            c.minimum_s = e.minimum_s;
             chain::allow(c, ids, e.seen);
             if let Some(r) = &mut c.remote {
                 r.gated = e.gated;

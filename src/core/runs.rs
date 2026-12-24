@@ -20,9 +20,6 @@ pub(super) struct Runs {
     /// Runs here with no process of their own: those whose files are still
     /// being copied in, and the chains, whose steps run one at a time.
     reserved: Arc<Mutex<HashMap<CommandId, Reserved>>>,
-    /// Held from finding a command free to listing its run, so that two
-    /// requests for it never both start it.
-    pub(super) starting: Arc<tokio::sync::Mutex<()>>,
     /// Notified when a run ends, for the runs waiting their turn.
     pub(super) ended: Arc<Notify>,
 }
@@ -72,40 +69,47 @@ impl Runs {
             stop,
         }
     }
+}
 
+impl Core {
     /// A run whose files were copied in starts. Stop finds it in `live`
     /// before it leaves `reserved`, and a Stop that came meanwhile stops it.
     pub(super) fn add_copied(
         &self,
+        project: ProjectId,
         cmd: CommandId,
         run: Running,
         files: RunFolder,
         copying: Reservation,
     ) -> Arc<Running> {
-        let run = self.add(cmd, run, None, Some(files));
+        let run = self.add_run(project, cmd, run, None, Some(files));
         if copying.stop.is_cancelled() {
             run.stop();
         }
         run
     }
 
-    pub(super) fn add(
+    pub(super) fn add_run(
         &self,
+        project: ProjectId,
         cmd: CommandId,
         run: Running,
         asker: Option<Asker>,
         files: Option<RunFolder>,
     ) -> Arc<Running> {
+        self.shared.starts.record(project, cmd, run.started);
         let run = Arc::new(run);
         let live = Live {
             run: run.clone(),
             asker,
             _files: files,
         };
-        lock(&self.live).insert(cmd, live);
+        lock(&self.runs.live).insert(cmd, live);
         run
     }
+}
 
+impl Runs {
     fn remove(&self, cmd: CommandId) {
         // Its files go once the lock is let go: removing them takes a while.
         let gone = lock(&self.live).remove(&cmd);

@@ -36,6 +36,7 @@ pub struct Draft {
     /// The paired computers ticked to run it here.
     pub remote: Vec<InstanceId>,
     pub gated: bool,
+    pub minimum_s: Option<std::num::NonZeroU32>,
     pub share: bool,
     /// The text each of its commands had when this sheet first showed it.
     /// Saving lets the ticked computers run these and no newer ones, which
@@ -54,6 +55,7 @@ impl Draft {
             limits: Limits::new(),
             remote: Vec::new(),
             gated: false,
+            minimum_s: None,
             share: false,
             seen: Vec::new(),
         }
@@ -69,6 +71,7 @@ impl Draft {
             limits: Limits::new(),
             remote: computers(c).to_vec(),
             gated: crate::remote_commands::gated(c),
+            minimum_s: c.minimum_s,
             share: c.linked_to.is_some(),
             seen: chain.texts(p),
         }
@@ -82,6 +85,7 @@ impl Draft {
             && same(computers(c), &self.remote)
             && self.share == c.linked_to.is_some()
             && self.gated == crate::remote_commands::gated(c)
+            && self.minimum_s == c.minimum_s
     }
 
     /// Keeps the text of every command that has just been chosen.
@@ -102,6 +106,7 @@ impl Draft {
             steps: self.steps.clone(),
             computers: self.remote.clone(),
             gated: self.gated,
+            minimum_s: self.minimum_s,
             share: self.share,
             seen: self.seen.clone(),
         }))
@@ -205,6 +210,7 @@ pub(super) fn body(
                 "Sharing links the steps in this computer's library. Other projects can add the chain and its scripts together. Newly shared steps stay here. Each project keeps its own permissions and saved values.",
             );
         }
+        super::command_fields::rate_limit(ui, &mut d.minimum_s, super::command_fields::CHAIN_RATE);
         chain_box(ui, s, p, &d.steps, &mut d.remote, &mut d.gated);
     });
     let problem = if !has_commands {

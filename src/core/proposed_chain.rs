@@ -73,6 +73,7 @@ pub(super) fn change(
     let name = p.name.clone();
     let c = live_command(p, now.id)?;
     (c.label, c.description) = (after.label, after.description);
+    c.minimum_s = after.minimum_s;
     c.chain = Some(steps);
     c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms());
     let computers = c.remote.as_ref().map(|r| r.computers.clone());

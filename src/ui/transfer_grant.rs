@@ -131,6 +131,13 @@ pub(super) fn file_box(
         },
     );
     ui.add_space(10.0);
+    if status || compare {
+        super::command_fields::rate_limit(
+            ui,
+            &mut grant.minimum_s,
+            "Applies only to this check. Automatic checks and transfers stay separate.",
+        );
+    }
     covered(ui, p, kind);
     ui.add_space(10.0);
     widgets::muted(

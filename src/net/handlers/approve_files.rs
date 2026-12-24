@@ -38,6 +38,9 @@ pub(super) async fn ask(
                 "That gated file transfer is no longer available. Refresh the command list.",
             ));
         };
+        if let Err(why) = ctx.shared.starts.check(project, c) {
+            return Ok(refused(why));
+        }
         Arc::new(Approval::new(who.id, &who.name, p, c))
     };
     let (reply, answer) = oneshot::channel();

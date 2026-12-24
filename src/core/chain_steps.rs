@@ -19,7 +19,7 @@ pub(super) type Went = Option<RunStatus>;
 /// Why a chain ends before its steps do.
 pub(super) enum Halt {
     Stopped,
-    /// It is no longer the chain that was looked over.
+    /// A change, a refusal or a rate limit prevents further steps.
     Broken(anyhow::Error),
 }
 

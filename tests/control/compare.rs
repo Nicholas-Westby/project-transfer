@@ -212,6 +212,7 @@ fn a_compare_by_a_file_command_that_needs_approval_asks_for_it() {
     let api = api(&pair.sandbox);
     let grant = |push: bool, computers, gated| {
         let grant = project_transfer::core::FileGrant {
+            minimum_s: None,
             computers,
             gated,
             description: String::new(),

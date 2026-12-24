@@ -168,6 +168,9 @@ impl Link {
 
     /// Saves the new ids. A project already moved to them is left alone.
     pub(super) async fn apply(&self, shared: &Shared) -> anyhow::Result<()> {
+        // No command may start under either id until both the projects
+        // and the rate limits name this project the same way.
+        let starting = shared.starts.gate.lock().await;
         update_projects(shared, |all| {
             if all.iter().any(|p| p.id == self.to) && !all.iter().any(|p| p.id == self.from) {
                 return Ok(());
@@ -176,6 +179,8 @@ impl Link {
                 .map_err(|_| "This project changed since the preview. Preview again.".to_string())
         })
         .await?;
+        shared.starts.follow_link(self.from, self.to);
+        drop(starting);
         info!(
             "matched project {} with the other computer's",
             self.their_name

@@ -59,6 +59,7 @@ impl Core {
                 )),
             });
         }
+        self.shared.starts.check(p.id, c).map_err(Refusal::same)?;
         let steps = match &c.chain {
             None => None,
             Some(chain) => Some(chain.filled(p).map_err(Refusal::same)?),

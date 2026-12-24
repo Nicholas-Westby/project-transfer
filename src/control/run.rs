@@ -226,6 +226,22 @@ fn capitalized(s: &str) -> String {
     }
 }
 
+/// Why the other computer, `name`, didn't run what a program asked for. A
+/// run that came too soon for the command's rate limit there is a 429 that
+/// says how long to wait, as that computer told it; anything else a 502.
+pub fn not_run(e: &anyhow::Error, name: &str) -> Reply {
+    let why = crate::net::why_not(e, name);
+    match e.downcast_ref::<crate::net::TooSoon>() {
+        Some(soon) => {
+            // A part of a second is a whole one to wait.
+            let wait = soon.wait.as_secs().max(1);
+            let said = json!({ "error": why, "retry_after_seconds": wait });
+            Reply::json(429, &said).after(wait)
+        }
+        None => Reply::error(502, why),
+    }
+}
+
 #[cfg(test)]
 #[path = "run_tests.rs"]
 mod tests;

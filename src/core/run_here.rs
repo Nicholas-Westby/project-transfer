@@ -34,7 +34,7 @@ impl Core {
         values: Vec<(String, String)>,
         files: Vec<(String, Vec<PathBuf>)>,
     ) -> anyhow::Result<()> {
-        let starting = self.runs.starting.clone().lock_owned().await;
+        let starting = self.shared.starts.gate.lock().await;
         if self.runs.running(cmd) {
             bail!("That command is already running. Stop it first to run it again.");
         }
@@ -57,7 +57,7 @@ impl Core {
                 .files_here(cmd, &ready.command, &files, &copying.stop)
                 .await;
             let started = async {
-                let _starting = core.runs.starting.clone().lock_owned().await;
+                let _starting = core.shared.starts.gate.lock().await;
                 let Some(folder) = copied? else {
                     return Ok(false);
                 };
@@ -148,6 +148,10 @@ impl Core {
             ),
             _ => {}
         }
+        self.shared
+            .starts
+            .check(id, &command)
+            .map_err(anyhow::Error::msg)?;
         Ok(Ready {
             command,
             cwd,
@@ -220,8 +224,8 @@ impl Core {
             }
         };
         match files {
-            Some((folder, copying)) => self.runs.add_copied(cmd, running, folder, copying),
-            None => self.runs.add(cmd, running, None, None),
+            Some((folder, copying)) => self.add_copied(id, cmd, running, folder, copying),
+            None => self.add_run(id, cmd, running, None, None),
         };
         let hash = commands::command_hash(&command);
         let saved = update_projects(&self.shared, |all| {

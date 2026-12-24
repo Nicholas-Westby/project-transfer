@@ -38,6 +38,7 @@ fn token() -> Command {
         updated_at_ms: 1,
         deleted: false,
         chain: None,
+        minimum_s: None,
         last_run_hash: None,
         linked_to: None,
         remote: None,

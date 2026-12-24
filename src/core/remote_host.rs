@@ -70,7 +70,7 @@ impl Core {
             tokio::pin!(ended);
             ended.as_mut().enable();
             {
-                let _starting = self.runs.starting.lock().await;
+                let _starting = self.shared.starts.gate.lock().await;
                 // Read again each turn: its user may have changed it since.
                 let allowed = self.allowed(who, run).await?;
                 if let Some(shown) = &approved
@@ -152,7 +152,7 @@ impl Core {
         };
         // Said before the folder goes into the run, which keeps it.
         let with = files_said(who, files.as_ref());
-        let running = self.runs.add(cmd, running, Some(asker), files);
+        let running = self.add_run(id, cmd, running, Some(asker), files);
         let asker = who.name.to_string();
         self.ui.update(|s| {
             s.command_runs.insert(cmd, shown);

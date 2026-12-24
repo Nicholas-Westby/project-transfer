@@ -16,6 +16,8 @@ pub struct FileGrant {
     pub computers: Vec<InstanceId>,
     pub description: String,
     pub gated: bool,
+    /// For a read-only check. Transfers have several independent grants.
+    pub minimum_s: Option<std::num::NonZeroU32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -99,6 +101,9 @@ fn configure(
         p.commands.push(make(&ids, now_ms()));
         p.commands.last_mut().unwrap()
     };
+    if matches!(kind, GrantKind::Compare | GrantKind::Status) {
+        c.minimum_s = grant.minimum_s;
+    }
     c.description = grant
         .description
         .trim()

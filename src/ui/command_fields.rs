@@ -4,12 +4,13 @@
 use super::input_picker::typed_inputs;
 use super::preview_view::small_ticks;
 use super::theme::Palette;
-use super::{said, widgets};
+use super::{marks, menu, said, widgets};
 use crate::command_inputs::PREFIX;
 use crate::command_text::{CommandText, MAX_COMMAND_DESCRIPTION_CHARS, name_problem};
 use crate::input_types::CustomType;
 use crate::proposals::{MAX_LABEL_CHARS, long_label};
 use egui::{Label, Response, ScrollArea, TextEdit, Ui, WidgetInfo};
+use std::num::NonZeroU32;
 
 /// The most the command box grows to before it scrolls, so a long script
 /// leaves the sheet's buttons on the window.
@@ -142,6 +143,13 @@ pub(super) fn local_settings(ui: &mut Ui, text: &mut CommandText) {
             TextEdit::store_state(ui.ctx(), r.id, state);
         }
     }
+    // After all that is about the script's variables: between the two
+    // hints, the second would read as being about the limit.
+    rate_limit(
+        ui,
+        &mut text.minimum_s,
+        "Applies to every start, including retries. A step that hits its limit ends the chain.",
+    );
     super::tick_mark::checkbox(
         ui,
         &mut text.local.hidden,
@@ -158,6 +166,65 @@ pub(super) fn local_settings(ui: &mut Ui, text: &mut CommandText) {
     if !text.local.for_line(&text.line).empty() {
         widgets::small_muted(ui, STAYS);
     }
+}
+
+pub(super) const CHAIN_RATE: &str =
+    "Applies to starts of this whole chain. Its steps keep their own limits.";
+
+pub(super) fn rate_limit(ui: &mut Ui, minimum: &mut Option<NonZeroU32>, what: &str) {
+    const OPTIONS: &[u32] = &[
+        0, 1, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 21600, 86400,
+    ];
+    let current = minimum.map_or(0, NonZeroU32::get);
+    let label = match *minimum {
+        Some(n) => format!("Rate limit · {}", rate(n)),
+        None => "Rate limit · Off".to_owned(),
+    };
+    let button = widgets::dropdown(ui, egui::RichText::new(label), true);
+    let at = OPTIONS.iter().position(|&n| n == current).unwrap_or(0);
+    menu::under(&button, "Rate limit").start(at).show(|ui| {
+        let height = menu::room(ui, &button).y.min(360.);
+        menu::list(ui, height, |ui| {
+            for &s in OPTIONS {
+                let value = NonZeroU32::new(s);
+                let words = value.map_or_else(|| "Off".to_string(), rate);
+                if marks::choice(ui, current == s, &words).clicked() {
+                    *minimum = value;
+                }
+            }
+        });
+    });
+    if minimum.is_some() {
+        widgets::small_muted(
+            ui,
+            format!(
+                "{what} All requests share the limit for this project on this computer. \
+                 Quitting resets the timer."
+            ),
+        );
+    }
+}
+
+/// What a step of a chain says of its command's rate limit.
+pub(super) fn step_rate(minimum: NonZeroU32) -> String {
+    format!(
+        "Rate limit · {}. Trying sooner ends the chain.",
+        rate(minimum)
+    )
+}
+
+pub(super) fn rate(minimum: NonZeroU32) -> String {
+    let n = minimum.get();
+    let gap = match n {
+        1 => "second".into(),
+        60 => "minute".into(),
+        3600 => "hour".into(),
+        86400 => "day".into(),
+        _ if n.is_multiple_of(3600) => format!("{} hours", n / 3600),
+        _ if n.is_multiple_of(60) => format!("{} minutes", n / 60),
+        _ => crate::chain::seconds(n),
+    };
+    format!("Once every {gap}")
 }
 
 /// The box for what a command or a chain is for, with an example of it.

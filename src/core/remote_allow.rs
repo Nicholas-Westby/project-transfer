@@ -90,7 +90,7 @@ impl Core {
     pub(super) async fn stop_runs_taken_back(&self) {
         // No run starts meanwhile: one about to would be missed here, and
         // has not yet read that it may not.
-        let _starting = self.runs.starting.lock().await;
+        let _starting = self.shared.starts.gate.lock().await;
         let all = self.shared.projects.read().await;
         for (cmd, who) in self.runs.asked() {
             let command = all

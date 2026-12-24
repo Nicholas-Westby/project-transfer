@@ -160,6 +160,20 @@ pub fn all(dir: &Path) {
         field.type_text("mirror.example.test");
     });
 
+    let limited = FakeBackend::seeded();
+    limited.update(|s| {
+        let c = s.projects[0].commands.iter_mut().find(|c| c.id == DEPS);
+        c.unwrap().minimum_s = std::num::NonZeroU32::new(60);
+    });
+    tall(dir, "41k-rate-limit", limited, |h| {
+        h.get_by_label("Edit Fetch dependencies").click_accesskit();
+        h.run_ok();
+        h.get_by_role_and_label(
+            egui::accesskit::Role::Button,
+            "Rate limit · Once every minute",
+        )
+        .click_accesskit();
+    });
     shot(dir, "42-help", FakeBackend::seeded(), |h| {
         h.get_by_label("Help").click_accesskit();
     });

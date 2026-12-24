@@ -71,6 +71,16 @@ impl Steps<'_> {
         let label = &c.label;
         // What it waits for until it starts is no time of the chain's.
         let held = self.run.clock.hold();
+        // A refusal stops the chain. It must not count as a failed run
+        // that triggers a fallback or a fresh round of retries.
+        let check = || {
+            self.core
+                .shared
+                .starts
+                .check(self.run.project.id, c)
+                .map_err(anyhow::Error::msg)
+        };
+        check()?;
         let mut waited = false;
         let folder = match run_files::file_inputs(&c.line, &c.input_types).is_empty() {
             true => None,
@@ -116,6 +126,7 @@ impl Steps<'_> {
         };
         let all = self.core.shared.projects.read().await;
         let cwd = self.still(&all)?;
+        check()?;
         let values = match &folder {
             Some(folder) => with_files(&args.values, folder),
             None => args.values.clone(),
@@ -153,7 +164,9 @@ impl Steps<'_> {
             };
         held.until(running.started);
         let record = record.track(&self.core.ui, clock);
-        let running = self.core.runs.add(c.id, running, None, folder);
+        let running = self
+            .core
+            .add_run(self.run.project.id, c.id, running, None, folder);
         drop((all, starting));
         if waited {
             self.now(turn.running.clone()).await;
@@ -216,7 +229,7 @@ impl Steps<'_> {
             let ended = self.core.runs.ended.notified();
             tokio::pin!(ended);
             ended.as_mut().enable();
-            let starting = self.core.runs.starting.lock().await;
+            let starting = self.core.shared.starts.gate.lock().await;
             if !self.core.runs.running(c.id) {
                 return Ok(Some(starting));
             }
@@ -251,6 +264,7 @@ impl Steps<'_> {
                     || remote_commands::gated(now) == remote_commands::gated(c))
                     && now.label == c.label
                     && now.local() == c.local()
+                    && now.minimum_s == c.minimum_s
                     && now.line == c.line
                     && now.description == c.description
                     && now.input_types == c.input_types

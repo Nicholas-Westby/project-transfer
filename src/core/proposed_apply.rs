@@ -74,6 +74,7 @@ pub(super) fn apply(
             let was = std::mem::replace(&mut c.label, after.label.clone());
             (c.line, c.description) = (after.line, after.description);
             c.input_types = after.types;
+            c.minimum_s = after.minimum_s;
             remote_commands::configure(c, after.local);
             c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms());
             remote_commands::edited_here(c);

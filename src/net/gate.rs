@@ -1,5 +1,6 @@
 //! Decides what a peer may ask for, before any handler runs.
 
+use super::TooSoon;
 use super::fault::on_peer;
 use crate::model::{Peer, Permissions};
 use crate::protocol::Request;
@@ -95,11 +96,13 @@ impl fmt::Display for NotApproved {
 impl std::error::Error for NotApproved {}
 
 /// `reason`, why the other computer refused a request, as an error there.
-/// That its user didn't approve it is one of its own kind.
+/// That its user didn't approve it is one of its own kind, and so is a
+/// run that came too soon for the command's rate limit.
 pub fn refused(reason: String) -> anyhow::Error {
-    match NotApproved::read(&reason) {
-        Some(not) => not.into(),
-        None => on_peer(reason),
+    match (NotApproved::read(&reason), TooSoon::read(&reason)) {
+        (Some(not), _) => not.into(),
+        (None, Some(soon)) => soon.into(),
+        (None, None) => on_peer(reason),
     }
 }
 

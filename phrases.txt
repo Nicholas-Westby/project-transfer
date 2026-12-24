@@ -540,6 +540,7 @@ NoNap
 NonCapturing
 NonInteractive
 NonspacingMark
+NonZeroU32
 NoPicker
 NoProfile
 NorthEast
@@ -968,6 +969,7 @@ ToldRow
 TooLong
 TooManyPaths
 TooMuch
+TooSoon
 TouchPhase
 TrailingDotOrSpace
 TransferBody

@@ -141,6 +141,16 @@ must not overlap the recovery folder.
   script or input rules, remote runs pause until you review and save the
   command. Your own save of a shared script applies in every project that
   links it, and the editor names the computers that then run the new text.
+- **Rate limit** in the command or chain editor sets the minimum time
+  between starts, from one second to a day. The default is **Off**.
+  Each project keeps its own limit on this computer, even for a shared
+  script. It covers your own runs and all paired computers together.
+  A request that comes too soon tells you how long to wait. Steps and
+  retries count as starts of their commands. A step that hits its limit
+  ends the chain. **Transfer status** and **Compare project** can each
+  have a limit too. Automatic checks, transfers and backups are separate.
+  Time that this computer sleeps counts. Quitting resets the timers and
+  keeps the limits.
 - **Organize** groups commands under names you choose. Move groups and
   commands up or down, or sort by name inside each group. Each project
   keeps its own layout on this computer, including commands offered by

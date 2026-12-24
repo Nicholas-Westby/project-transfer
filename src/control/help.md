@@ -83,6 +83,7 @@ The answer looks like this. Its values are examples: the commands, computers and
 - `computer` and `project` (optional): a name or an id, for when two commands share a name.
 - `timeout_seconds` (optional): 1 to 3600. If omitted, the timeout in Settings → Advanced → Remote commands on this computer applies, initially 600 seconds. It counts from when the request arrives.
 - By its `id`, or with `computer` given, a command from the list is asked of the computer that keeps it alone. By a name alone every paired computer is asked first, in case two of them use the name, and so is every one for a command this computer hasn't heard of. One that is switched off can take 5 seconds to give up on, after which it is left alone for a minute.
+- The host can set a rate limit on a script, a chain, Transfer status or Compare project. All callers in that project share the same interval between starts. If a run is too early, nothing runs and the answer is a 429: `retry_after_seconds` and the `Retry-After` header say how long to wait, as that computer told it, and the error says the same. A step or retry that hits its limit ends the chain and reports the wait in its output. Earlier steps may have run.
 - The command runs as it is on the other computer when the run starts. Its user may have changed it since you listed it. The answer's `command` is its name then.
 
     printf 'Authorization: Bearer %s' "$TOKEN" | curl -s -H @- "$URL/v1/run" \

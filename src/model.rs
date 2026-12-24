@@ -141,6 +141,9 @@ pub struct Command {
     /// Local only: the network layer strips this before sending a command.
     #[serde(default)]
     pub last_run_hash: Option<String>,
+    /// Minimum time between starts in this project, on this computer only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minimum_s: Option<std::num::NonZeroU32>,
     /// The shared command this one follows. A linked command always carries
     /// that command's text too, so it still runs where the shared one is
     /// unknown, such as on an older version.

@@ -51,6 +51,7 @@ impl Draft {
                 computers: granted(c),
                 description: c.description.clone(),
                 gated: gated(c),
+                minimum_s: c.minimum_s,
             },
         }
     }
@@ -157,6 +158,12 @@ impl App {
         }
         if !c.description.is_empty() {
             widgets::small_muted(ui, &c.description);
+        }
+        if let Some(n) = c.minimum_s {
+            widgets::small_muted(
+                ui,
+                format!("Rate limit · {}", super::command_fields::rate(n)),
+            );
         }
         if delete {
             self.view.confirm = Some(Confirm::DeleteCommand(p.id, c.id));

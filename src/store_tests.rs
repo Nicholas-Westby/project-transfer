@@ -44,6 +44,7 @@ fn sample_project() -> Project {
             updated_at_ms: 5,
             deleted: false,
             chain: None,
+            minimum_s: None,
             last_run_hash: Some("abc".into()),
             linked_to: Some(Uuid::new_v4()),
             remote: None,

@@ -47,3 +47,53 @@ fn a_saved_value_is_said_to_keep_the_command_here() {
     h.run();
     assert!(said(&h));
 }
+
+/// "Set it here for this project" is about a saved value. Under the rate
+/// limit it would read as being about that.
+#[test]
+fn the_rate_limit_comes_after_all_there_is_to_say_of_variables() {
+    let fake = FakeBackend::seeded();
+    fake.update(|s| {
+        let c = s.projects[0].commands.iter_mut().find(|c| c.id == DEPS);
+        c.unwrap().line = "deploy \"$CONFIG_SERVER\"".into();
+    });
+    let mut h = ui_harness(fake);
+    open_editor(&mut h);
+    let top = |name: &str| h.get_by_label_contains(name).rect().top();
+    let limit = top("Rate limit · Off");
+    for about in [
+        "To ask for a value each time it runs",
+        "For a saved value use $CONFIG_NAME",
+        "CONFIG_SERVER saved value",
+    ] {
+        assert!(top(about) < limit, "{about} comes after the rate limit");
+    }
+}
+
+#[test]
+fn the_keyboard_can_set_a_rate_limit_without_keeping_the_command_here() {
+    let fake = FakeBackend::seeded();
+    let mut h = ui_harness(fake.clone());
+    open_editor(&mut h);
+    h.get_by_label("Rate limit · Off").focus();
+    h.run_ok();
+    for key in [
+        egui::Key::Enter,
+        egui::Key::ArrowDown,
+        egui::Key::ArrowDown,
+        egui::Key::Enter,
+    ] {
+        h.key_press(key);
+        h.run_ok();
+    }
+    h.get_by_label("Rate limit · Once every 5 seconds");
+    h.get_by_label_contains("including retries");
+    assert!(h.query_by_label(KEEP).is_none());
+    save(&mut h);
+    let mut text = deps(&fake).text();
+    text.minimum_s = std::num::NonZeroU32::new(5);
+    assert_eq!(
+        fake.actions(),
+        [Action::EditCommand(garden(&fake), DEPS, text)]
+    );
+}

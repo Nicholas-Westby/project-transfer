@@ -35,6 +35,7 @@ fn command(id: Uuid, label: &str, line: &str) -> Command {
         updated_at_ms: 0,
         deleted: false,
         chain: None,
+        minimum_s: None,
         last_run_hash: None,
         linked_to: None,
         remote: None,

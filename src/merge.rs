@@ -6,10 +6,9 @@ use crate::remote_commands::{from_peer, kept_here};
 use std::collections::HashMap;
 
 /// Union by id; the copy that `replaces` the other wins, and otherwise a tie
-/// keeps the local copy. What a computer keeps to itself, the run hash and
-/// who may run a command on it, always comes from the local side. A
-/// command kept here for other computers to run is never replaced: only
-/// this computer's user changes what it runs for them.
+/// keeps the local copy. Run hashes, rate limits and permission to run
+/// commands always come from the local side. Only this computer's user
+/// changes a command kept here for other computers to run.
 pub fn merge_commands(local: &[Command], remote: &[Command]) -> Vec<Command> {
     let mut by_id: HashMap<CommandId, Command> = local.iter().map(|c| (c.id, c.clone())).collect();
     for r in remote {
@@ -18,6 +17,7 @@ pub fn merge_commands(local: &[Command], remote: &[Command]) -> Vec<Command> {
             Some(mine) if replaces(r.version(), mine.version()) => {
                 let hash = mine.last_run_hash.take();
                 *mine = Command {
+                    minimum_s: mine.minimum_s,
                     last_run_hash: hash,
                     ..from_peer(r)
                 };
@@ -94,6 +94,7 @@ mod tests {
             updated_at_ms: at,
             deleted: false,
             chain: None,
+            minimum_s: None,
             last_run_hash: None,
             linked_to: None,
             remote: None,
@@ -234,16 +235,20 @@ mod tests {
     }
 
     #[test]
-    fn local_run_hash_is_preserved() {
+    fn local_run_hash_and_rate_limit_are_preserved() {
         let id = Uuid::new_v4();
         let mut local = cmd(id, "x", 1);
         local.last_run_hash = Some("abc".into());
+        local.minimum_s = std::num::NonZeroU32::new(120);
         let mut remote = cmd(id, "y", 9);
         remote.last_run_hash = Some("zzz".into());
+        remote.minimum_s = std::num::NonZeroU32::new(1);
         let m = merge_commands(&[local], &[remote]);
         assert_eq!(m[0].label, "y");
         assert_eq!(m[0].last_run_hash.as_deref(), Some("abc"));
-        let m = merge_commands(&[], &[cmd(Uuid::new_v4(), "n", 1)]);
+        assert_eq!(m[0].minimum_s, std::num::NonZeroU32::new(120));
+        let m = merge_commands(&[], &m);
+        assert_eq!(m[0].minimum_s, None);
         assert_eq!(m[0].last_run_hash, None);
     }
 }

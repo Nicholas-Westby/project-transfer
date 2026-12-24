@@ -10,6 +10,7 @@ fn typed(var: &str, kind: &str) -> TypedInput {
 
 fn before() -> CommandText {
     CommandText {
+        minimum_s: None,
         local: Default::default(),
         label: "API token".into(),
         line: "./token.sh \"$INPUT_ENV\" \"$INPUT_TTL\"".into(),

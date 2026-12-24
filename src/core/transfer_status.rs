@@ -3,10 +3,10 @@ use super::{Core, Outcome, RunClock};
 use crate::control::commands::{Offered, pick};
 use crate::control::http::Reply;
 use crate::control::run::{
-    Collected, Ended, Reached, RunBody, never_started, result, still_comparing,
+    Collected, Ended, Reached, RunBody, never_started, not_run, result, still_comparing,
 };
 use crate::model::{Direction, Os};
-use crate::net::{Connection, Printed, refused, why_not};
+use crate::net::{Connection, Printed, refused};
 use crate::protocol::{Request, Response};
 use crate::transfer::inventory::Unfit;
 use crate::transfer::status;
@@ -147,7 +147,7 @@ impl Core {
         }
         let clock = RunClock::default();
         let wrong = |reply| (Outcome::Failed, reply);
-        let failed = |e| wrong(Reply::error(502, why_not(&e, &cmd.computer_name)));
+        let failed = |e| wrong(not_run(&e, &cmd.computer_name));
         let late = |reply| Err((Outcome::TimedOut, reply));
         let check = async {
             let conn = match timeout_at(by, self.reach_for_run(cmd.computer)).await {

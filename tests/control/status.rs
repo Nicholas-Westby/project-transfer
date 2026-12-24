@@ -173,3 +173,61 @@ fn status_uses_the_last_transfer_to_recognize_a_removal() {
     assert_eq!(removed["direction"], "push", "{removed}");
     assert!(folder.join("plan.txt").exists());
 }
+
+#[test]
+fn the_two_read_only_commands_have_separate_rate_limits_on_the_host() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired_with_api(dh.path(), ds.path());
+    let garden = project(&pair.host, dh.path(), "garden");
+    let grant = FileGrant {
+        computers: vec![pair.sandbox_id],
+        minimum_s: std::num::NonZeroU32::new(600),
+        ..Default::default()
+    };
+    pair.host
+        .act(Action::ConfigureStatus(garden, grant.clone()));
+    pair.host
+        .act(Action::ConfigureCompare(garden, grant.clone()));
+    pair.host.settle();
+    let api = api(&pair.sandbox);
+    let run = |label| api.run(json!({"command":label, "timeout_seconds":30}));
+    for command in ["Transfer status", "Compare project"] {
+        let (code, body) = run(command);
+        assert_eq!(code, 200, "{body}");
+        // Too soon is no fault of either computer: the program is told
+        // how long to wait, as for a notification that came too soon.
+        let (code, body) = run(command);
+        assert_eq!(code, 429, "{body}");
+        assert!(
+            body["error"].as_str().unwrap().contains("rate limit"),
+            "{body}"
+        );
+        let wait = body["retry_after_seconds"].as_u64().unwrap();
+        assert!((1..=600).contains(&wait), "{body}");
+    }
+    // Turning on approvals doesn't reset the timer or spend an approval
+    // on a request that cannot yet run.
+    pair.host.act(Action::ConfigureStatus(
+        garden,
+        FileGrant {
+            gated: true,
+            ..grant.clone()
+        },
+    ));
+    pair.host.settle();
+    let (_, body) = run("Transfer status");
+    assert!(
+        body["error"].as_str().unwrap().contains("rate limit"),
+        "{body}"
+    );
+    assert!(pair.host.state().approvals.is_empty());
+    pair.host.act(Action::ConfigureStatus(
+        garden,
+        FileGrant {
+            minimum_s: None,
+            ..grant
+        },
+    ));
+    pair.host.settle();
+    assert_eq!(run("Transfer status").0, 200);
+}

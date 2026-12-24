@@ -167,6 +167,9 @@ fn step(ui: &mut Ui, rows: &mut Rows, s: &mut Step, at: &Path, (number, tag): (&
         },
     );
     limits(ui, &mut s.repeat, tag, at, rows.limits);
+    if let Some(n) = c.and_then(|c| c.minimum_s) {
+        widgets::small_muted(ui, super::command_fields::step_rate(n));
+    }
     if let Some(about) = c.and_then(|c| (rows.about)(c)) {
         widgets::caution(ui, &about);
     }

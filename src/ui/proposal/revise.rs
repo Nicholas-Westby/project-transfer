@@ -103,6 +103,7 @@ pub fn editor(
         let name = ("Chain name", "Build and publish");
         command_fields::name_box(ui, name, &mut draft.text.label, was);
         command_fields::description_box(ui, &mut draft.text.description, "What this chain does");
+        command_fields::rate_limit(ui, &mut draft.text.minimum_s, command_fields::CHAIN_RATE);
         widgets::small_muted(
             ui,
             "Accept saves this name and description with the steps shown above.",

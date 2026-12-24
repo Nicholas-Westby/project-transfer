@@ -12,6 +12,7 @@ use crate::input_types::CustomType;
 use crate::model::{Command, CommandId, InstanceId, Os, Project};
 use crate::remote_commands::allowed;
 use serde::Serialize;
+use std::num::NonZeroU32;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShownChain {
@@ -19,6 +20,9 @@ pub struct ShownChain {
     pub before: Option<Chain<Shown>>,
     /// As accepting the item saves them.
     pub after: Chain<Shown>,
+    /// How seldom the command of each step of `after` runs, in the order
+    /// the steps stand, where its user limits that.
+    pub limits: Vec<Option<NonZeroU32>>,
     pub lets: Vec<Lets>,
     /// The names of the new commands that other items, still waiting, add
     /// and that this chain runs: those have to be accepted first.
@@ -69,8 +73,13 @@ pub(super) fn shown_chain(
         })
         .collect();
     let (mut first, mut broken) = (Vec::new(), None);
+    let mut limits = Vec::new();
     let after = steps.map(|step, runs| {
         let stands = stands(r, p, step, runs, custom);
+        limits.push(match &stands {
+            Stands::Command(c) => c.minimum_s,
+            Stands::Waiting(_) | Stands::Gone(_) => None,
+        });
         let (shown, runs_for): (Shown, &dyn Fn(InstanceId) -> bool) = match &stands {
             Stands::Command(c) => {
                 let runs = |id| had.contains(&c.id) || allowed(p, c, id);
@@ -98,6 +107,7 @@ pub(super) fn shown_chain(
     ShownChain {
         before: None,
         after: after.unwrap_or_else(|never| match never {}),
+        limits,
         lets,
         first,
         broken,

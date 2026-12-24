@@ -122,6 +122,7 @@ fn a_revision_can_keep_a_new_command_here_without_a_remote_grant() {
     draft.remote = false;
     draft.text.label = "My lint".into();
     draft.text.line = "make check".into();
+    draft.text.minimum_s = std::num::NonZeroU32::new(300);
     let decide = |revision: Revision| {
         f.act(Action::Proposal(Decide {
             from,
@@ -140,6 +141,7 @@ fn a_revision_can_keep_a_new_command_here_without_a_remote_grant() {
     let c = &p.commands[0];
     assert_eq!(c.label, "My lint");
     assert_eq!(c.line, "make check");
+    assert_eq!(c.minimum_s, std::num::NonZeroU32::new(300));
     assert!(remote_commands::kept_here(c));
     assert!(!remote_commands::allowed(&p, c, from));
     assert!(f.core.state().proposals.is_empty());
@@ -157,12 +159,10 @@ fn revising_a_linked_change_can_revoke_the_proposer_while_preserving_other_grant
     let project = f.create("Garden", "garden").id;
     let from = id(&peer);
     let grant = id(&other);
-    f.act(Action::AddSharedFor(
-        project,
-        CommandText::new("Build", "make"),
-        vec![from, grant],
-        true,
-    ));
+    let mut text = CommandText::new("Build", "make");
+    let minimum = std::num::NonZeroU32::new(90);
+    text.minimum_s = minimum;
+    f.act(Action::AddSharedFor(project, text, vec![from, grant], true));
     let command = f.project().commands[0].id;
     let item = ProposedItem {
         project,
@@ -186,6 +186,7 @@ fn revising_a_linked_change_can_revoke_the_proposer_while_preserving_other_grant
     let review = shown(&s.proposals[0], 0, &s.projects, &[]).unwrap();
     drop(s);
     let mut draft = Revision::new(&review, true);
+    assert_eq!(draft.text.minimum_s, minimum);
     draft.remote = false;
     draft.text.line = "make release test".into();
     draft.text.local.hidden = true;
@@ -198,6 +199,7 @@ fn revising_a_linked_change_can_revoke_the_proposer_while_preserving_other_grant
     let p = f.project();
     let c = &p.commands[0];
     assert_eq!(c.line, "make release test");
+    assert_eq!(c.minimum_s, minimum);
     assert!(!remote_commands::allowed(&p, c, from));
     assert!(remote_commands::allowed(&p, c, grant));
     assert!(remote_commands::gated(c) && c.hidden());

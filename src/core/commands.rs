@@ -86,6 +86,7 @@ impl Core {
                 deleted: false,
             };
             let mut command = new_command(&s.text(), s.created_on, s.updated_at_ms, Some(s.id));
+            command.minimum_s = text.minimum_s;
             remote_commands::configure(&mut command, text.local);
             let ids: Vec<_> = paired.into_iter().map(|(id, _)| id).collect();
             remote_commands::allow(&mut command, &ids, now_ms());
@@ -115,6 +116,7 @@ impl Core {
                 return Err(why);
             }
             let text = command_text(&text, Some(&c.label))?;
+            c.minimum_s = text.minimum_s;
             remote_commands::configure(c, text.local.clone());
             if let Some((ids, gated)) = policy {
                 remote_commands::allow(c, &ids, now_ms());
@@ -282,6 +284,7 @@ pub(super) fn new_command(
         updated_at_ms: at_ms,
         deleted: false,
         chain: None,
+        minimum_s: text.minimum_s,
         last_run_hash: None,
         linked_to,
         remote: None,

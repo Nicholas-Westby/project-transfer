@@ -32,6 +32,7 @@ fn command(linked_to: Option<Uuid>, at: i64) -> Command {
         updated_at_ms: at,
         deleted: false,
         chain: None,
+        minimum_s: None,
         last_run_hash: None,
         linked_to,
         remote: None,

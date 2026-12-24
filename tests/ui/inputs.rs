@@ -27,6 +27,7 @@ fn with_release(line: &str, trusted: bool) -> (Arc<FakeBackend>, Command) {
         updated_at_ms: 1,
         deleted: false,
         chain: None,
+        minimum_s: None,
         last_run_hash: None,
         linked_to: None,
         remote: None,

@@ -6,7 +6,7 @@ use super::run_clock::timed;
 use super::state::{CommandRun, RunStatus};
 use super::{Core, lock};
 use crate::model::{CommandId, InstanceId, ProjectId};
-use crate::net::{Connection, NotApproved, RunEnd, RunEvent, why_not};
+use crate::net::{Connection, NotApproved, RunEnd, RunEvent, TooSoon, why_not};
 use crate::protocol::{Request, Response, RunOf};
 use crate::run_files::Local;
 use anyhow::bail;
@@ -217,6 +217,11 @@ impl Core {
             let [within, after] = timed(took);
             // Nothing went wrong then, on either computer.
             let unapproved = matches!(&outcome, Err(e) if e.is::<NotApproved>());
+            let too_soon = outcome
+                .as_ref()
+                .err()
+                .and_then(|e| e.downcast_ref::<TooSoon>());
+            let too_soon = too_soon.map(|soon| soon.said(&label, &name));
             let status = match outcome {
                 Ok(end) => RunStatus::Exited(end.code),
                 Err(e) => RunStatus::Failed(why_not(&e, &name)),
@@ -229,6 +234,10 @@ impl Core {
                 RunStatus::Exited(None) => core
                     .ui
                     .info(format!("{label} on {name} was stopped{after}.")),
+                // It never started, and nothing went wrong either.
+                RunStatus::Failed(_) if too_soon.is_some() => {
+                    core.ui.warn(too_soon.unwrap_or_default());
+                }
                 RunStatus::Failed(e) if unapproved => {
                     core.ui.warn(format!("{label} did not run. {e}"));
                 }

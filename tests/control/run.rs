@@ -6,6 +6,7 @@ use crate::api_support::{Api, api};
 use crate::core_support::wait;
 use crate::remote_support::*;
 use crate::run_time::time_to_print;
+use project_transfer::command_text::CommandText;
 use project_transfer::core::{Action, RunStatus};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -253,4 +254,28 @@ fn turning_the_api_off_ends_what_programs_are_waiting_for() {
     let _ = tcp.read_to_end(&mut answer);
     assert_eq!(String::from_utf8_lossy(&answer), "");
     assert!(std::net::TcpStream::connect(api.url.strip_prefix("http://").unwrap()).is_err());
+}
+
+/// The other computer is reached and nothing is wrong: it is too soon, and
+/// the program learns how long to wait as it does for a notification.
+#[test]
+fn a_run_too_soon_for_its_rate_limit_says_how_long_to_wait() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired_with_api(dh.path(), ds.path());
+    let garden = project(&pair.host, dh.path(), "garden");
+    let mut text = CommandText::new("Limited", "echo ran");
+    text.minimum_s = std::num::NonZeroU32::new(600);
+    pair.offered_with(garden, text);
+    let api = api(&pair.sandbox);
+    let (code, body) = api.run(json!({ "command": "Limited" }));
+    assert_eq!(code, 200, "{body}");
+    let (code, body) = api.run(json!({ "command": "Limited" }));
+    assert_eq!(code, 429, "{body}");
+    let why = body["error"].as_str().unwrap();
+    assert!(
+        why.starts_with("`Limited` did not run because of its rate limit."),
+        "{why}"
+    );
+    let wait = body["retry_after_seconds"].as_u64().unwrap();
+    assert!((590..=600).contains(&wait), "{body}");
 }

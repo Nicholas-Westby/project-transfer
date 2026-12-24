@@ -25,6 +25,8 @@ pub fn name_problem(name: &str, was: Option<&str>) -> Option<String> {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CommandText {
     pub local: Local,
+    /// Like the run hash this stays here even when the command travels.
+    pub minimum_s: Option<std::num::NonZeroU32>,
     pub label: String,
     pub line: String,
     /// What the command is for, or nothing.
@@ -37,6 +39,7 @@ impl CommandText {
     pub fn new(label: impl Into<String>, line: impl Into<String>) -> CommandText {
         CommandText {
             local: Local::default(),
+            minimum_s: None,
             label: label.into(),
             line: line.into(),
             description: String::new(),
@@ -70,6 +73,7 @@ impl CommandText {
         let line = self.line.trim().replace("\r\n", "\n");
         CommandText {
             local: self.local.for_line(&line),
+            minimum_s: self.minimum_s,
             label: self.label.trim().to_string(),
             description: description
                 .chars()
@@ -86,6 +90,7 @@ impl Command {
     pub fn text(&self) -> CommandText {
         CommandText {
             local: self.local(),
+            minimum_s: self.minimum_s,
             label: self.label.clone(),
             line: self.line.clone(),
             description: self.description.clone(),
@@ -97,6 +102,7 @@ impl Command {
 impl SharedCommand {
     pub fn text(&self) -> CommandText {
         CommandText {
+            minimum_s: None,
             local: Local {
                 hidden: matches!(self.local, Some(crate::model::LocalShare::Hidden)),
                 ..Default::default()

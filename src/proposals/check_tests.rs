@@ -22,6 +22,7 @@ fn command(id: Uuid, label: &str, line: &str, for_whom: &[InstanceId]) -> Comman
         updated_at_ms: 10,
         deleted: false,
         chain: None,
+        minimum_s: None,
         last_run_hash: None,
         linked_to: None,
         remote: None,

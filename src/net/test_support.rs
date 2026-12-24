@@ -63,6 +63,7 @@ pub(super) fn shared(
         pair_slot: Default::default(),
         writers: Default::default(),
         run_events: Default::default(),
+        starts: Default::default(),
         home: None,
     };
     (s, rx)

@@ -22,6 +22,7 @@ fn command(n: u128, label: &str, line: &str) -> Command {
         updated_at_ms: 10,
         deleted: false,
         chain: None,
+        minimum_s: None,
         last_run_hash: None,
         linked_to: None,
         remote: None,
@@ -245,12 +246,14 @@ fn a_command_kept_here_goes_out_as_a_bare_deletion() {
     // Any other command goes as it is, without what only this computer keeps.
     let mut build = command(2, "Build", "make");
     build.last_run_hash = Some("abc".into());
+    build.minimum_s = std::num::NonZeroU32::new(300);
     let sent = as_sent(&build);
     assert_eq!(sent.last_run_hash, None);
     assert_eq!(
         sent,
         Command {
             chain: None,
+            minimum_s: None,
             last_run_hash: None,
             ..build
         }

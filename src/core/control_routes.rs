@@ -238,11 +238,12 @@ impl Core {
     ) -> Result<Ended, Reply> {
         let failed = |cmd: &Offered, e: anyhow::Error| {
             let (label, name) = (&cmd.command.label, &cmd.computer_name);
-            let why = crate::net::why_not(&e, name);
+            let reply = crate::control::run::not_run(&e, name);
+            let why = reply.why();
             self.ui.warn(format!(
                 "A program on this computer asked {name} for `{label}`: {why}"
             ));
-            Reply::error(502, why)
+            reply
         };
         let reached = self.reach_for_run(cmd.computer).await;
         let conn = reached.map_err(|e| failed(cmd, e))?;

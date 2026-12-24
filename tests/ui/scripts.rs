@@ -81,6 +81,7 @@ fn a_long_script_and_description_leave_the_sheet_buttons_on_the_window() {
     let (project, c) = (s.projects[0].id, &s.projects[0].commands[1]);
     let mut add = add_command::Draft::new(project);
     add.text = CommandText {
+        minimum_s: None,
         local: Default::default(),
         label: "Release".into(),
         line,

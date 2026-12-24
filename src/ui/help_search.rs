@@ -60,6 +60,11 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Write a variable that starts with INPUT_, such as \"$INPUT_NOTES\", in a command's script and the command asks for it each time it runs. In the command's editor, choose a type for each input under Asks when it runs. Tick Required for one that must not be left empty. Most types take no empty value, so their inputs are always required. The computer that runs the command checks every value before the script starts.",
     ),
     (
+        "Rate limits",
+        "throttle cooldown frequency interval minimum seconds",
+        "Choose Rate limit when adding or editing a command or chain to set the time between starts. Your runs and all paired computers share the same limit in this project. A step or retry that hits its limit ends the chain. Transfer status and Compare project have separate limits. Quitting resets the timers.",
+    ),
+    (
         "Run history and run times",
         "log past runs output printed duration how long timer clock elapsed seconds milliseconds",
         "Choose History beside a command to see its runs since the app opened: who asked for each, when it started, how long it took and how it ended. The time is the command's own, without the wait for approval, for an earlier run or for files. The line under a command's output shows it too, with a clock while the command runs, and so does the entry in Activity once the run ended. Show inputs reveals the values of one run, and Show output opens what it printed, which Copy output puts on the clipboard. Of a long output the end is kept. Quitting the app clears the history.",

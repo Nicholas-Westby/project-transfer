@@ -195,6 +195,12 @@ impl App {
             let text = RichText::new(&c.description).small().color(pal.muted());
             ui.add(Label::new(text).wrap());
         }
+        if let Some(n) = c.minimum_s {
+            widgets::small_muted(
+                ui,
+                format!("Rate limit · {}", super::command_fields::rate(n)),
+            );
+        }
         if start {
             if let Some(chain) = &c.chain {
                 self.view.sheet = Sheet::RunChain(super::chain_review::Draft::new(p, c.id, chain));

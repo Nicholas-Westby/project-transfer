@@ -123,7 +123,7 @@ pub fn deletion(ui: &mut Ui, s: &UiState, p: &Project, c: &Command, shown: &Show
     }
     if let Some(chain) = &shown.chain {
         widgets::muted(ui, "Its steps now");
-        super::chain::steps(ui, &chain.after);
+        super::chain::steps(ui, &chain.after, &[]);
     } else if crate::remote_commands::builtin(c).is_none() {
         widgets::muted(ui, "Current command text");
         text::script(ui, &text::folded(ui, &current.line, Reader::Shell));
