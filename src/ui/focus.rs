@@ -15,6 +15,12 @@ use std::hash::Hash;
 /// the keyboard off it.
 pub fn keep<R>(ui: &mut Ui, name: impl Hash + Debug, add: impl FnOnce(&mut Ui) -> R) -> R {
     let id = ui.scope_id().with(name);
+    keep_as(ui, id, add)
+}
+
+/// `keep` by an `id` of the caller's, for what can stand in more than one
+/// place of a part of the window.
+pub fn keep_as<R>(ui: &mut Ui, id: Id, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.scope_builder(UiBuilder::new().scope_id(id), add).inner
 }
 

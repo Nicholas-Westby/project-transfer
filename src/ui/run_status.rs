@@ -14,7 +14,7 @@ use std::time::Duration;
 pub(super) fn status(run: &CommandRun, on: Option<&str>) -> String {
     let took = run.clock.read().map(run_time);
     let ended = match (&run.status, took) {
-        (RunStatus::Running, _) => return under_way(run, on),
+        (RunStatus::Running, _) => return under_way(run, on, run.clock.read()),
         // The reason says it all, and can be long. One that never started
         // took no time.
         (RunStatus::Failed(why), None) => return why.clone(),
@@ -27,6 +27,15 @@ pub(super) fn status(run: &CommandRun, on: Option<&str>) -> String {
         (RunStatus::Exited(None), Some(took)) => format!("Stopped after {took}"),
     };
     with_asker(run, ended)
+}
+
+/// `status` without how long the run has taken so far, for a screen reader
+/// with its keyboard on those words: it would read them out every second.
+pub(super) fn status_untimed(run: &CommandRun, on: Option<&str>) -> String {
+    match run.status {
+        RunStatus::Running => under_way(run, on, None),
+        _ => status(run, on),
+    }
 }
 
 /// `ended`, how `run` did, with who asked for it if someone did.
@@ -69,8 +78,8 @@ pub(super) fn color(run: &CommandRun, pal: Palette) -> Color32 {
 }
 
 /// A chain says which step it is at and which time that is, and how long
-/// all of it has run.
-fn under_way(run: &CommandRun, on: Option<&str>) -> String {
+/// all of it has run: `so_far`.
+fn under_way(run: &CommandRun, on: Option<&str>, so_far: Option<Duration>) -> String {
     match (on, run.sending) {
         (Some(name), Some((done, total))) if done < total => {
             let (done, total) = (size(done), size(total));
@@ -101,7 +110,7 @@ fn under_way(run: &CommandRun, on: Option<&str>) -> String {
         (None, "") => "Running".into(),
         (None, whose) => format!("Running {whose}"),
     };
-    if let Some(so_far) = run.clock.read() {
+    if let Some(so_far) = so_far {
         said.push_str(&format!(" · {}", run_clock(so_far)));
         // It stands after the words for one step, and isn't that step's.
         if run.at.is_some() {

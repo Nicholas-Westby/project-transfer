@@ -70,6 +70,7 @@ mod menu;
 mod new_project;
 mod notifications;
 pub mod organize;
+mod output_keyboard;
 mod output_reveal;
 mod pair_again;
 mod pair_prompt;

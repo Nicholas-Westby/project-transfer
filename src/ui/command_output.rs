@@ -3,12 +3,12 @@
 //! on another computer.
 
 use super::output_reveal::Panel;
-use super::run_status::{color, status, tick};
+use super::run_status::{color, status, status_untimed, tick};
 use super::theme::{self, Palette};
 use super::widgets::{self, mono};
-use super::{links, rows, said};
+use super::{focus, links, output_keyboard, rows, said};
 use crate::core::{CommandRun, OutputLine, RunStatus};
-use egui::{Frame, Margin, RichText, ScrollArea, Ui};
+use egui::{Frame, Id, Margin, Response, RichText, ScrollArea, Ui};
 use std::fmt::Debug;
 use std::hash::Hash;
 use std::sync::Arc;
@@ -37,17 +37,21 @@ pub(super) fn output_panel(
     run: &CommandRun,
     on: Option<&str>,
 ) {
+    let ids = ui.scope_id().with("output");
     if view.hidden_output.contains(&run.id) {
-        ui.horizontal_wrapped(|ui| {
+        let row = ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = links::gap(ui);
-            if toggle(ui, label, false) {
+            let (show, pressed) = toggle(ui, ids, label, false);
+            if pressed {
                 view.hidden_output.remove(&run.id);
             }
             if run.status == RunStatus::Running {
                 let said = widgets::small_muted(ui, status(run, on));
                 tick(ui, &said, &run.clock);
             }
+            show
         });
+        view.hand_on(ui, panel, (row.response.rect, true), |_| row.inner);
         return;
     }
     let output = Frame::new()
@@ -62,31 +66,40 @@ pub(super) fn output_panel(
             lines(ui, ("output", panel), &name, tall, printed);
             ui.add_space(4.0);
             let under = |ui: &mut Ui| {
-                if let Some(input) = &run.input {
+                let replies = run.input.as_ref().map(|input| {
                     let reply = view.replies.entry(input.id).or_default();
-                    reply.field(ui, input, label);
-                }
-                foot(ui, &mut view.copied_output, panel, label, run, on)
+                    reply.field(ui, input, label, ids.with("replies"))
+                });
+                let last = &mut view.copied_output;
+                let (stands, hide) = foot(ui, last, (ids, panel), label, run, on);
+                (replies.unwrap_or(stands), hide)
             };
             Frame::new().inner_margin(GUTTER).show(ui, under).inner
         });
-    view.reveal_panel(ui, panel, run, output.response.rect);
-    if output.inner {
+    let at = output.response.rect;
+    view.reveal_panel(ui, panel, run, at);
+    let (words, hide) = output.inner;
+    view.hand_on(ui, panel, (at, false), |hidden| match hide {
+        Some((hide, _)) if hidden => hide,
+        _ => words,
+    });
+    if hide.is_some_and(|(_, pressed)| pressed) {
         view.hidden_output.insert(run.id);
     }
 }
 
 /// The line under an output: how the run stands, and what can be done with
 /// the output beside that or, where there is no room, under it. `last` is
-/// the run whose output was copied last. Returns whether to hide this one.
+/// the run whose output was copied last. Returns the words on the run and,
+/// where it can be hidden, the button for that and whether it was pressed.
 fn foot(
     ui: &mut Ui,
     last: &mut Option<uuid::Uuid>,
-    panel: Panel,
+    (ids, panel): (Id, Panel),
     label: &str,
     run: &CommandRun,
     on: Option<&str>,
-) -> bool {
+) -> (Id, Option<(Id, bool)>) {
     let gap = links::gap(ui);
     let color = color(run, Palette::of(ui.ctx()));
     let words = RichText::new(status(run, on)).small().color(color);
@@ -104,10 +117,14 @@ fn foot(
     let beside = line + buttons <= ui.available_width();
     let copied_now = *last == Some(run.id);
     let said = |ui: &mut Ui| {
-        let said = ui.label(words);
+        let r = output_keyboard::words(ui, ids.with("status"), words);
         if run.status == RunStatus::Running {
-            tick(ui, &said, &run.clock);
+            if r.has_focus() {
+                said::label(&r, &status_untimed(run, on));
+            }
+            tick(ui, &r, &run.clock);
         }
+        r.id
     };
     let does = |ui: &mut Ui| {
         ui.spacing_mut().item_spacing.x = gap;
@@ -115,15 +132,12 @@ fn foot(
         if copied_now && beside {
             say_copied(ui);
         }
-        if !run.lines.is_empty() {
-            let copy = widgets::quiet(ui, "Copy output", None);
-            if said::named(copy, &format!("Copy output of {label}")).clicked() {
-                ui.ctx()
-                    .copy_text(copied(run.lines.iter().map(Arc::as_ref)));
-                *last = Some(run.id);
-            }
+        if !run.lines.is_empty() && button(ui, ids, "Copy output", label).clicked() {
+            ui.ctx()
+                .copy_text(copied(run.lines.iter().map(Arc::as_ref)));
+            *last = Some(run.id);
         }
-        let hide = run.status != RunStatus::Running && toggle(ui, label, true);
+        let hide = (run.status != RunStatus::Running).then(|| toggle(ui, ids, label, true));
         if copied_now && !beside {
             say_copied(ui);
         }
@@ -131,10 +145,21 @@ fn foot(
     };
     if beside {
         let row = rows::Ends::new(ui, ("output", panel)).wrap().spacing(gap);
-        return row.show(ui, said, does).1;
+        return row.show(ui, said, does);
     }
-    said(ui);
-    ui.horizontal_wrapped(does).inner
+    (said(ui), ui.horizontal_wrapped(does).inner)
+}
+
+/// A text button of the panel, whose ids start with `ids`: what comes and
+/// goes beside or above it, such as "Copied.", leaves the keyboard on it.
+fn button(ui: &mut Ui, ids: Id, does: &'static str, label: &str) -> Response {
+    let add = |ui: &mut Ui| {
+        let r = widgets::quiet(ui, does, None);
+        said::named(r, &format!("{does} of {label}"))
+    };
+    // A part of a line that wraps doesn't go on to the next one by itself.
+    rows::room_for(ui, widgets::text_width(ui, does));
+    focus::keep_as(ui, ids.with(does), add)
 }
 
 /// Tells that an output is on the clipboard, which nothing else shows.
@@ -180,14 +205,18 @@ pub(super) fn lines<'a>(
     });
 }
 
-fn toggle(ui: &mut Ui, label: &str, open: bool) -> bool {
-    let verb = if open { "Hide output" } else { "Show output" };
-    let r = said::named(
-        widgets::quiet(ui, verb, None),
-        &format!("{verb} of {label}"),
+/// The button that hides an `open` output or shows a hidden one, and
+/// whether it was pressed.
+fn toggle(ui: &mut Ui, ids: Id, label: &str, open: bool) -> (Id, bool) {
+    let r = button(
+        ui,
+        ids,
+        if open { "Hide output" } else { "Show output" },
+        label,
     );
     said::expanded(&r, open);
-    said::expansion(ui.ctx(), r.id).map_or_else(|| r.clicked(), |want| want != open)
+    let asked = said::expansion(ui.ctx(), r.id);
+    (r.id, asked.map_or_else(|| r.clicked(), |want| want != open))
 }
 
 /// What the clipboard gets of it: the text of both outputs, as it came.

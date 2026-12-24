@@ -78,6 +78,7 @@ pub struct View {
     pub(super) chosen: Option<super::compact::Chosen>,
     pub(super) replies: std::collections::HashMap<uuid::Uuid, super::replies::Draft>,
     pub(super) reveal_output: Option<super::output_reveal::Reveal>,
+    pub(super) output_keyboard: Option<super::output_keyboard::On>,
     /// The request behind the current transfer, for the running sheet's
     /// wording after the preview is gone.
     pub last_request: Option<TransferRequest>,

@@ -69,6 +69,7 @@ mod notifications;
 mod order;
 mod organize;
 mod organize_keys;
+mod output_keyboard;
 mod output_line;
 mod output_room;
 mod page_keys;
