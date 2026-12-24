@@ -183,9 +183,10 @@ where a control is made, says that a step is about it, and a tour leaves out
 the steps whose control doesn't show. The guide and the player have a strip
 of the window to themselves (`stage.rs`), so they never cover what they
 point at. For a new tour, add its topic, steps and titles to `script.rs`,
-mark the controls, offer it with `tour::offer`, or `tour::offer_beside` in a
-sheet's row of buttons, and add it to `tests/ui_support/tours.rs`. The tests
-and the pictures go through that list.
+mark the controls, offer it with `tour::heading` beside a heading,
+`tour::offer_beside` in a sheet's row of buttons or `tour::offer`, and add it
+to `tests/ui_support/tours.rs`. The tests and the pictures go through that
+list. None of the three draws a button while **Show tours** is off in Settings.
 
 The player in `src/narration` uses only the recordings and word timings in
 `assets/tours`. A headless window uses the same timing without audio. Tests

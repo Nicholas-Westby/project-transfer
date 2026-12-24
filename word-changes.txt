@@ -1,2 +1,3 @@
-+intersection
-+trays
++tour-hidden
++tour-hidden-help
++tour-hidden-setting

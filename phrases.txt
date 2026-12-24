@@ -930,6 +930,7 @@ setTarget
 SetTextSize
 SetTheme
 SetThreadPriority
+SetTours
 SetValue
 SetWatch
 ShapeIdx

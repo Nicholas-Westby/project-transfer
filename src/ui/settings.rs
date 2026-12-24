@@ -52,6 +52,8 @@ pub struct Draft {
     pub proposals: super::proposal::settings::Choices,
     pub notifications: crate::notifications::Preferences,
     pub receive_notes: bool,
+    /// Whether the window offers its tours.
+    pub tours: bool,
 }
 
 impl From<&InstanceSettings> for Draft {
@@ -82,6 +84,7 @@ impl From<&InstanceSettings> for Draft {
             proposals: super::proposal::settings::Choices::of(s),
             notifications: s.notifications,
             receive_notes: !s.block_scratchpad,
+            tours: !s.hide_tours,
         }
     }
 }
@@ -137,6 +140,9 @@ impl Draft {
         out.extend(self.proposals.actions(me));
         if self.receive_notes == me.block_scratchpad {
             out.push(Action::SetReceiveNotes(self.receive_notes));
+        }
+        if self.tours == me.hide_tours {
+            out.push(Action::SetTours(self.tours));
         }
         if self.notifications != me.notifications {
             out.push(Action::SetNotifications(self.notifications));
@@ -290,6 +296,8 @@ impl App {
                 "Every connection, transfer and command run is logged there.",
             );
         });
+
+        tour::setting(ui, &mut d.tours);
 
         // Last, under what more people change. Help scrolls here.
         let reveal = std::mem::take(&mut d.reveal_control_api);

@@ -31,6 +31,7 @@ fn me() -> InstanceSettings {
         away_sounds: Default::default(),
         notifications: Default::default(),
         block_scratchpad: false,
+        hide_tours: false,
         input_types: Vec::new(),
     }
 }

@@ -2,15 +2,16 @@
 //! beside a heading in the window and at the foot of a sheet.
 
 use super::{Frame, Topic, guide, store};
-use crate::ui::{said, theme::Palette, tips::Tips as _, widgets};
-use egui::{Atom, Button, IdSalt, RichText, Ui, vec2};
+use crate::ui::{focus, links, said, theme::Palette, tick_mark, tips::Tips as _, widgets};
+use egui::{Atom, Button, Id, IdSalt, RichText, Ui, vec2};
 
 const FACE: f32 = 17.0;
 const TALL: f32 = 26.0;
 const GAP: f32 = 6.0;
 
-/// Offers the tour of `topic`. Pressed, it shows what the tour is: a
-/// second choice there starts the clock and the voice.
+/// Offers the tour of `topic`, unless its user has the tours hidden.
+/// Pressed, it shows what the tour is: a second choice there starts the
+/// clock and the voice.
 pub(in crate::ui) fn offer(ui: &mut Ui, topic: Topic) {
     show(ui, topic, true);
 }
@@ -27,7 +28,33 @@ pub(in crate::ui) fn offer_beside(ui: &mut Ui, topic: Topic) {
     }
 }
 
+/// The heading `text` in a row of its own, with the tour of `topic` beside
+/// it. While the tours are hidden the row is no taller than the heading.
+pub(in crate::ui) fn heading(ui: &mut Ui, text: &str, topic: Topic) {
+    // One part either way, so that what follows keeps the keyboard.
+    focus::keep(ui, ("heading", text), |ui| match super::frame(ui).hidden {
+        true => drop(widgets::section(ui, text)),
+        false => drop(ui.horizontal(|ui| heading_in_row(ui, text, topic))),
+    });
+}
+
+/// `heading` in a row that goes on after it.
+pub(in crate::ui) fn heading_in_row(ui: &mut Ui, text: &str, topic: Topic) {
+    widgets::section(ui, text);
+    links::room(ui);
+    offer_beside(ui, topic);
+}
+
 fn show(ui: &mut Ui, topic: Topic, words: bool) {
+    if super::frame(ui).hidden {
+        return;
+    }
+    // Known by its tour, not its place, which goes by the room there is.
+    let own = Id::unique(("tour button", topic.name()));
+    focus::keep_as(ui, own, |ui| button(ui, topic, words));
+}
+
+fn button(ui: &mut Ui, topic: Topic, words: bool) {
     let id = IdSalt::new("guide");
     let face = Atom::custom(id, vec2(FACE, FACE));
     let button = match words {
@@ -53,4 +80,15 @@ fn show(ui: &mut Ui, topic: Topic, words: bool) {
             },
         );
     }
+}
+
+/// The part of Settings that hides the tours, for whoever knows the window.
+pub(in crate::ui) fn setting(ui: &mut Ui, on: &mut bool) {
+    widgets::next_section(ui, "Tours");
+    tick_mark::explained(
+        ui,
+        on,
+        "Show tours",
+        "Turning this off hides every Tour button and the list of tours in Help.",
+    );
 }

@@ -8,6 +8,9 @@ use crate::core::{ControlState, UiState};
 use egui::{Frame, Label, Margin, Ui};
 
 const RECOVER: &str = "Recover files after a transfer";
+const TOURS: &str = "Tours";
+/// What the guide says of the tours while they are hidden.
+const NO_TOURS: &str = "Tours point out the controls by voice and in captions. They are hidden on this computer. To see them again, tick Show tours in Settings → Advanced.";
 const GUIDE: &[(&str, &str, &str)] = &[
     (
         RECOVER,
@@ -20,9 +23,9 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Run Project Transfer on both computers. Open the menu at the top of the window, choose the other computer and pair it. If it isn't listed, choose Pair another computer… and add it by the address that Settings shows on that computer.",
     ),
     (
-        "Tours",
-        "walkthrough voice narration captions spoken learn start introduction",
-        "Choose Tour beside a heading, or at the bottom of Settings, Computers, Scratchpad, Add command or a transfer preview, to have the controls there pointed out by voice and in captions. A tour runs no commands and changes none of your files. Mute turns off the voice. Options sets the speed, a pause after each step and reduced motion. Help lists every tour under Tours.",
+        TOURS,
+        "walkthrough voice narration captions spoken learn start introduction hide disable turn off",
+        "Choose Tour beside a heading, or at the bottom of Settings, Computers, Scratchpad, Add command or a transfer preview, to have the controls there pointed out by voice and in captions. A tour runs no commands and changes none of your files. Mute turns off the voice. Options sets the speed, a pause after each step and reduced motion. Help lists every tour under Tours. To hide the Tour buttons, untick Show tours in Settings → Advanced.",
     ),
     (
         "Projects and folders",
@@ -91,9 +94,20 @@ const GUIDE: &[(&str, &str, &str)] = &[
     ),
 ];
 
-pub(super) fn guide(ui: &mut Ui, query: &str) -> Option<Asked> {
+/// The parts of the guide, each its title, its other names and its text.
+fn parts(s: &UiState) -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
+    let hidden = s.me.hide_tours;
+    GUIDE
+        .iter()
+        .map(move |&(title, aliases, text)| match title {
+            TOURS if hidden => (title, aliases, NO_TOURS),
+            _ => (title, aliases, text),
+        })
+}
+
+pub(super) fn guide(ui: &mut Ui, s: &UiState, query: &str) -> Option<Asked> {
     let mut asked = None;
-    for &(title, aliases, text) in GUIDE {
+    for (title, aliases, text) in parts(s) {
         if matches(query, &[title, aliases, text]) {
             widgets::section(ui, title);
             ui.label(text);
@@ -146,10 +160,8 @@ fn pieces(text: &str) -> Vec<Piece<'_>> {
 }
 
 pub(super) fn results(ui: &mut Ui, s: &UiState, query: &str) -> Option<Asked> {
-    let asked = guide(ui, query);
-    let mut found = GUIDE
-        .iter()
-        .any(|&(title, aliases, text)| matches(query, &[title, aliases, text]));
+    let asked = guide(ui, s, query);
+    let mut found = parts(s).any(|(title, aliases, text)| matches(query, &[title, aliases, text]));
     let mut last = String::new();
     // A text is found by its own words or by those of the heading it
     // stands under.

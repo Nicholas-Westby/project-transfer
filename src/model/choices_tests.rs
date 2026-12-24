@@ -41,6 +41,20 @@ fn the_commands_show_in_full_unless_the_compact_view_is_chosen() {
     }
 }
 
+#[test]
+fn the_tours_show_until_they_are_hidden() {
+    assert!(!read("").hide_tours);
+    let mut me = read("");
+    me.hide_tours = true;
+    let saved = serde_json::to_string(&me).unwrap();
+    let back: InstanceSettings = serde_json::from_str(&saved).unwrap();
+    assert!(back.hide_tours);
+    for unknown in [r#""Some""#, "null", "1"] {
+        let newer = read(&format!(r#","hide_tours":{unknown}"#));
+        assert!(!newer.hide_tours, "{unknown}");
+    }
+}
+
 /// Settings from before there was a level make every sound, and a level a
 /// newer version added makes none: it was chosen to hear less.
 #[test]

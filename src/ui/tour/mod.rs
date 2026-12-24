@@ -18,7 +18,7 @@ mod stage;
 
 use super::{dialogs, sheets};
 use crate::narration::Player;
-pub(super) use button::{offer, offer_beside};
+pub(super) use button::{heading, heading_in_row, offer, offer_beside, setting};
 use egui::{Align, Context, Id, Rect, Response, Ui, style::ScrollAnimation};
 pub(super) use list::list;
 pub(super) use script::{Target, Topic};
@@ -28,6 +28,8 @@ use std::time::Duration;
 /// What a frame tells its tour, and the tour the frame.
 #[derive(Clone, Copy, Default)]
 struct Frame {
+    /// Its user has the tours hidden, so nothing offers one.
+    hidden: bool,
     /// The tour whose button was pressed.
     asked: Option<Topic>,
     /// The controls drawn so far, a bit each: a tour leaves out the rest.
@@ -172,8 +174,11 @@ impl Tours {
         self.waiting = Some(Waiting { topic, left, seen });
     }
 
-    pub fn begin(&mut self, ui: &Ui) {
-        let mut next = Frame::default();
+    pub fn begin(&mut self, ui: &Ui, hidden: bool) {
+        let mut next = Frame {
+            hidden,
+            ..Default::default()
+        };
         if let Some(s) = &self.session {
             let view = s.stage(ui.ctx()).view;
             next.wanted = s.started.then(|| s.target());

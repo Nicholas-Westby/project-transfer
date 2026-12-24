@@ -247,6 +247,8 @@ pub enum Action {
     SetAwaySounds(crate::model::AwaySounds),
     Scratchpad(uuid::Uuid, crate::scratchpad::Change),
     SetReceiveNotes(bool),
+    /// Whether the window offers its tours.
+    SetTours(bool),
     SetNotifications(crate::notifications::Preferences),
     PreviewNotification(crate::notifications::Sound, crate::notifications::Kind),
     /// Dismiss only items seen in the snapshot the user acted on.

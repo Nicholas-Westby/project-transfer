@@ -1,2 +1,1 @@
-+RangeInclusive
-+RectAlign
++SetTours

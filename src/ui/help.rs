@@ -59,7 +59,8 @@ impl App {
             if Topic::ALL.len() > 1 {
                 super::arrows::group(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        for t in Topic::ALL {
+                        let hidden = |t: &Topic| s.me.hide_tours && *t == Topic::Tours;
+                        for t in Topic::ALL.iter().filter(|t| !hidden(t)) {
                             let chosen = d.topic == *t && before.1.is_empty();
                             let label = if compact && *t == Topic::Keys {
                                 "Keyboard"
@@ -88,7 +89,7 @@ impl App {
                 }
                 match d.topic {
                     _ if !query.is_empty() => help_search::results(ui, s, &query),
-                    Topic::Guide => help_search::guide(ui, ""),
+                    Topic::Guide => help_search::guide(ui, s, ""),
                     Topic::ControlApi => control_api::help(ui, s, &mut d.copied),
                     Topic::Keys => {
                         help_keys::help(ui);

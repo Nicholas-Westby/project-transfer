@@ -47,6 +47,7 @@ pub(super) fn shared(
         away_sounds: Default::default(),
         notifications: Default::default(),
         block_scratchpad: false,
+        hide_tours: false,
         input_types: Vec::new(),
     };
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();

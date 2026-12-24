@@ -221,15 +221,20 @@ impl App {
             self.start_transfer(s, p.id, kind);
         }
         ui.add_space(6.0);
-        // Stack the link below the checkbox and its explanation before
-        // they push the whole project wider than its scroll area.
-        super::rows::Ends::new(ui, "transfer tour")
-            .least(290.)
-            .show(
-                ui,
-                |ui| self.send_everything_row(ui),
-                |ui| tour::offer(ui, tour::Topic::Transfers),
-            );
+        // Alone in its row or not, the box keeps the keyboard, and so does
+        // what follows.
+        focus::keep(ui, "send everything", |ui| {
+            let own = ui.scope_id().with("box");
+            let mut everything =
+                |ui: &mut Ui| focus::keep_as(ui, own, |ui| self.send_everything_row(ui));
+            if s.me.hide_tours {
+                return everything(ui);
+            }
+            // Stack the button below the checkbox and its explanation before
+            // they push the whole project wider than its scroll area.
+            let row = super::rows::Ends::new(ui, "transfer tour").least(290.);
+            row.show(ui, everything, |ui| tour::offer(ui, tour::Topic::Transfers));
+        });
         ui.add_space(8.0);
         self.sync_row(ui, s, p, &peer);
     }

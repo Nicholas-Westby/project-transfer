@@ -45,7 +45,8 @@ Tours work offline. Read along as each word lights up. **Mute** turns off
 the voice, and **Options** sets the speed, a pause after each step and
 reduced motion. Use **Previous**, **Next** or **Replay step** to revisit a
 point. Leaving the window pauses the tour. **End tour** or Escape takes you
-back to your work.
+back to your work. To hide the **Tour** buttons and the list in Help, untick
+**Show tours** under **Settings → Advanced**.
 
 1. Open the app on both computers. Choose the other computer and pair it.
    If it isn't listed, choose **Pair another computer…** and add it by the

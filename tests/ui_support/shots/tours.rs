@@ -17,6 +17,33 @@ pub fn all(dir: &Path) {
         h.run_steps(5);
         h.get_by_label("Tours").click_accesskit();
     });
+    let hidden = |name| {
+        let fake = tours::backend(name);
+        fake.update(|s| s.me.hide_tours = true);
+        fake
+    };
+    shot(dir, "tour-hidden", hidden("Commands"), |_| {});
+    shot(dir, "tour-hidden-setting", hidden("Settings"), |h| {
+        h.get_by_label("Settings").click_accesskit();
+        h.run_steps(5);
+        h.get_by_label("Advanced").click_accesskit();
+        h.run_steps(5);
+        h.get_by_label("Show tours").scroll_to_me();
+    });
+    shot(dir, "tour-hidden-help", hidden("Projects"), |h| {
+        h.get_by_label("Help").click_accesskit();
+        h.run_steps(5);
+        h.get_by_label("Project guide").click_accesskit();
+    });
+    for (size, points) in SIZES {
+        shot_at(
+            dir,
+            &format!("tour-hidden-{size}"),
+            hidden("Commands"),
+            points,
+            |_| {},
+        );
+    }
     shot(dir, "tour-options", FakeBackend::seeded(), |h| {
         tours::start(h, "Projects");
         h.get_by_label("Pause").click_accesskit();

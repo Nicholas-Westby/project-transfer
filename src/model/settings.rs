@@ -173,6 +173,10 @@ pub struct InstanceSettings {
     pub notifications: crate::notifications::Preferences,
     #[serde(default)]
     pub block_scratchpad: bool,
+    /// Whether the window leaves out its tours: the Tour buttons and the
+    /// list of them in Help.
+    #[serde(default, deserialize_with = "forgiving")]
+    pub hide_tours: bool,
     /// The types of input this computer's user made, which any command's
     /// input can be held to (`input_types`).
     #[serde(default, deserialize_with = "each_that_reads")]

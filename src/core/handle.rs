@@ -284,6 +284,7 @@ impl Core {
                 .update_settings(|s| s.block_scratchpad = !on)
                 .await
                 .map(drop),
+            Action::SetTours(on) => self.update_settings(|s| s.hide_tours = !on).await.map(drop),
             Action::SetNotifications(prefs) => self.set_notifications(prefs).await,
             Action::PreviewNotification(style, kind) => {
                 if self.shared.settings.read().await.sounds != crate::model::Sounds::Muted {

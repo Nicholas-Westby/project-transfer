@@ -7767,6 +7767,9 @@ touchpad
 tour
 tour's
 tour-help
+tour-hidden
+tour-hidden-help
+tour-hidden-setting
 tour-options
 tour-start
 toured

@@ -288,7 +288,7 @@ impl App {
         self.dock_menu(ui, &s);
 
         sheets::begin(ui.ctx());
-        self.tour.begin(ui);
+        self.tour.begin(ui, s.me.hide_tours);
         if self.tour.show_bar(ui) {
             self.session_bar(ui, &s);
         }

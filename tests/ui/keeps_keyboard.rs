@@ -114,6 +114,7 @@ const FOLDER: Happens = ("a folder comes with a transfer", |s, on| {
         folders.push(last);
     }
 });
+const NO_TOURS: Happens = ("the tours are hidden", |s, on| s.me.hide_tours = on);
 const OFFERS: Happens = ("the other computer offers commands", |s, on| {
     s.remote_commands.clear();
     if on {
@@ -228,6 +229,7 @@ fn on_the_project_page() {
         OFFERS,
         PROJECT,
         FOLDER,
+        NO_TOURS,
     ];
     sweep(&events, page, |_| (), 25);
 }

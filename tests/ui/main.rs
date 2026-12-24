@@ -131,6 +131,7 @@ mod text_size;
 mod theme_picker;
 mod tips;
 mod tours;
+mod tours_hidden;
 mod tours_room;
 mod transfer;
 mod typed_inputs;

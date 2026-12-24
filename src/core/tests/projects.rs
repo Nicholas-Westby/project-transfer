@@ -161,6 +161,17 @@ fn the_view_of_the_commands_is_kept() {
 }
 
 #[test]
+fn hiding_the_tours_is_kept_and_so_is_bringing_them_back() {
+    let f = Fixture::new();
+    let saved = || f.store().load_or_create_instance().unwrap();
+    for on in [false, true] {
+        f.act(Action::SetTours(on));
+        assert_eq!(saved().hide_tours, !on);
+        assert_eq!(f.core.state().me, saved());
+    }
+}
+
+#[test]
 fn rename_and_folder_path_changes_persist() {
     let f = Fixture::new();
     let p = f.create("Garden", "app");

@@ -90,11 +90,7 @@ impl App {
             ),
         ];
         let [here_w, there_w] = column_widths(ui.available_width(), natural);
-        ui.horizontal(|ui| {
-            widgets::section(ui, "Folders");
-            links::room(ui);
-            tour::offer_beside(ui, tour::Topic::Folders);
-        });
+        tour::heading(ui, "Folders", tour::Topic::Folders);
         let table = Grid::new(("folders", p.id))
             .num_columns(3)
             .spacing([GAP, 6.0])

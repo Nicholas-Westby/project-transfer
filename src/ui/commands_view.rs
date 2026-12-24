@@ -23,11 +23,6 @@ impl App {
         let mut list = organize::List::new(s, p);
         let order = list.order(s, p);
         let has_rows = list.keys().next().is_some();
-        let heading = |ui: &mut Ui| {
-            widgets::section(ui, "Commands");
-            links::room(ui);
-            tour::offer_beside(ui, tour::Topic::Commands);
-        };
         let compact = s.me.command_view == CommandView::Compact;
         let buttons = |ui: &mut Ui| {
             let organize = widgets::quiet(ui, "Organize", None);
@@ -42,12 +37,14 @@ impl App {
         // gets wider or narrower.
         let (organize, add) = focus::keep(ui, "heading", |ui| {
             let own = ui.scope_id().with("buttons");
-            if ui.available_width() < 400.0 {
-                ui.horizontal(heading);
+            // What the heading and its buttons need, with a Tour button or not.
+            let on_one = if s.me.hide_tours { 320.0 } else { 400.0 };
+            if ui.available_width() < on_one {
+                tour::heading(ui, "Commands", tour::Topic::Commands);
                 return focus::keep_as(ui, own, |ui| ui.horizontal_wrapped(buttons).inner);
             }
             let line = |ui: &mut Ui| {
-                heading(ui);
+                tour::heading_in_row(ui, "Commands", tour::Topic::Commands);
                 let end = |ui: &mut Ui| rows::at_end(ui, "add command", 0.0, buttons);
                 focus::keep_as(ui, own, end)
             };
