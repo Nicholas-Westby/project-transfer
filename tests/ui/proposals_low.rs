@@ -73,6 +73,30 @@ fn what_one_accepts_can_be_read_in_a_low_window() {
     }
 }
 
+/// The keyboard starts on the title, and the cautions are longer than what
+/// shows of them.
+#[test]
+fn the_cautions_are_read_by_keyboard_in_a_low_window() {
+    let mut h = sized(cautioned, [450.0, 300.0]);
+    let title = focused_name(&h);
+    assert!(title.starts_with("Desktop Swift Heron proposes"), "{title}");
+    let later = h.get_by_label("Decide later").rect().top();
+    let last = |h: &H| {
+        h.get_by_label("Another proposal waits after this one.")
+            .rect()
+    };
+    assert!(last(&h).top() > later, "all of it shows as it is");
+    for _ in 0..8 {
+        if last(&h).bottom() < later {
+            break;
+        }
+        h.key_press(Key::PageDown);
+        h.run_ok();
+    }
+    assert!(last(&h).bottom() < later, "{:?}", last(&h));
+    assert_eq!(focused_name(&h), title);
+}
+
 /// What was decided takes no room from the items there either.
 #[test]
 fn a_low_window_says_what_was_decided_beside_the_buttons() {

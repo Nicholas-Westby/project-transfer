@@ -155,9 +155,20 @@ pub fn sheet_body<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     let id = ui.scope_id().with("a sheet's body");
     ui.scope_builder(UiBuilder::new().scope_id(id), |ui| {
         let area = scroll::in_margin(body_area(ui).0);
-        scroll::show(ui, area, add).inner
+        paged(ui, area, add)
     })
     .inner
+}
+
+/// A sheet's body in `area`, which the page keys also scroll from what is
+/// round it.
+fn paged<R>(ui: &mut Ui, area: scroll::Area, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let add = |ui: &mut Ui| {
+        let r = add(ui);
+        super::scroll_pages::from_outside(ui);
+        r
+    };
+    scroll::show(ui, area, add).inner
 }
 
 /// `sheet_body` for one of a sheet's tabs. `from_top` starts it at its top,
@@ -169,7 +180,7 @@ pub fn sheet_tab<R>(ui: &mut Ui, from_top: bool, add: impl FnOnce(&mut Ui) -> R)
         true => area.vertical_scroll_offset(0.0),
         false => area,
     };
-    scroll::show(ui, scroll::in_margin(area), add).inner
+    paged(ui, scroll::in_margin(area), add)
 }
 
 /// `sheet_body` for text to read, called `name`, such as Help's: while it

@@ -7,7 +7,7 @@
 //! command would run, and what Pull files would give.
 
 use super::super::theme::{self, Palette};
-use super::super::{focus, said, widgets};
+use super::super::{focus, said, scroll_pages, widgets};
 use super::text;
 use crate::command_inputs;
 use crate::command_text::CommandText;
@@ -277,6 +277,7 @@ pub fn heading(ui: &mut Ui, text: &str, focus: bool) {
     let words = egui::RichText::new(text).font(egui::FontId::new(15.0, theme::semibold()));
     let r = ui.add(Label::new(words).sense(egui::Sense::focusable_noninteractive()));
     said::heading(ui, &r, text, 2);
+    scroll_pages::from_heading(&r);
     theme::decor::heading(ui, under, r.rect);
     if focus {
         r.request_focus();

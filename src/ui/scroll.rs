@@ -31,7 +31,7 @@ pub const LINE: f32 = 20.0;
 pub(super) const EDGE: f32 = 4.0;
 
 /// Further than any text is long: Home and End.
-const ALL: f32 = 1.0e7;
+pub(super) const ALL: f32 = 1.0e7;
 
 /// A scroll that is asked for happens at once. egui's animation, even one
 /// of no length, ends a frame after the content was last placed, and

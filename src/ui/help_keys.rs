@@ -23,8 +23,9 @@ pub(super) fn paragraphs() -> [(&'static str, String); 7] {
          way, and the keyboard goes back to where it was. In a group of choices, such as the \
          themes or the text sizes in Settings, the arrow keys move from one to another and stop \
          at the group's edge; Tab leaves it.".into()),
-        ("Keyboard", "In a list that scrolls, the arrow keys, Page Up, Page Down, Home and End scroll it. On \
-         the header of a list that folds, Right opens it and Left shuts it. In a transfer's \
+        ("Keyboard", "In a list that scrolls, the arrow keys, Page Up, Page Down, Home and End scroll it. Page \
+         Up and Page Down also read on in a sheet with more than fits the window. On the \
+         header of a list that folds, Right opens it and Left shuts it. In a transfer's \
          preview, Up and Down move through the lines, Space ticks or unticks one, Enter opens \
          its file, and Right goes to its Ignore… and Left back.".into()),
         ("Keyboard", format!(
