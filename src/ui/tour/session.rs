@@ -21,6 +21,8 @@ pub(super) struct Session {
     /// The mark the keyboard pressed last, while it is still on it.
     pub pressed: Option<Id>,
     pub paused: bool,
+    /// The window was in front in the last frame.
+    front: bool,
     pub seconds: f32,
     /// How tall the player came out.
     pub tall: f32,
@@ -54,6 +56,7 @@ impl Session {
             focus_pause: false,
             pressed: None,
             paused: true,
+            front: true,
             seconds: 0.,
             tall: TALL,
             at_top: false,
@@ -110,6 +113,13 @@ impl Session {
                 self.select(self.index + 1);
             }
         }
+    }
+
+    /// Whether the window has just gone from the front, which pauses the tour.
+    /// Being behind another one doesn't: that would undo Resume a frame after
+    /// it was pressed, for as long as a system is wrong about the window.
+    pub fn leaves(&mut self, front: bool) -> bool {
+        std::mem::replace(&mut self.front, front) && !front
     }
 
     /// Whether what it is of still shows, with nothing over it. A control

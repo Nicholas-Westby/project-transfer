@@ -143,6 +143,7 @@ mod value_box;
 mod view;
 pub mod widgets;
 pub mod window;
+mod window_focus;
 
 pub use confirmations::Confirm;
 pub use focus::{Ring, lit};
@@ -368,6 +369,17 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
+        window_focus::ask(input);
+    }
+
+    /// Before each frame, and alone while the window is hidden.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if window_focus::hidden(ctx) {
+            self.tour.hide();
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.show(ui);
     }

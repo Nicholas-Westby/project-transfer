@@ -231,3 +231,61 @@ fn the_spotlight_blocks_repeated_pointer_clicks_and_the_last_step_stops() {
     assert!(h.query_by_label("Pause").is_none());
     assert!(fake.actions().is_empty());
 }
+
+/// So does a copy that was just opened, where its system never says that
+/// it has the keyboard.
+#[test]
+fn a_tour_can_be_worked_in_a_window_that_counts_as_behind_another_one() {
+    let fake = FakeBackend::seeded();
+    let mut h = super::proposals_race::timed(&fake);
+    h.input_mut().focused = false;
+    h.run_steps(6);
+    start(&mut h, "Projects");
+    h.get_by_label("Pause");
+    for (press, then, step) in [
+        ("Pause", "Resume", 1),
+        ("Next", "Resume", 2),
+        ("Resume", "Pause", 2),
+        ("Next", "Pause", 3),
+        ("Replay step", "Pause", 3),
+    ] {
+        click(&mut h, press);
+        h.get_by_label(then);
+        h.get_by_label_contains(&format!("Projects  ·  {step} of 5"));
+    }
+    h.run_steps(600);
+    h.get_by_label("Restart tour");
+    h.get_by_label_contains("Projects  ·  5 of 5");
+    assert!(fake.actions().is_empty());
+}
+
+/// The same button is Resume in a tour that is paused.
+#[test]
+fn pause_pressed_as_the_window_goes_from_the_front_pauses() {
+    let (_, mut h) = opened("Projects", SIZE);
+    start(&mut h, "Projects");
+    h.get_by_label("Pause").click_accesskit();
+    h.input_mut().focused = false;
+    h.run_steps(3);
+    h.get_by_label("Resume");
+}
+
+/// No frame is drawn then that would pause it.
+#[test]
+fn a_tour_pauses_as_its_window_is_minimized_or_covered() {
+    for minimized in [true, false] {
+        let (_, mut h) = opened("Projects", SIZE);
+        start(&mut h, "Projects");
+        h.get_by_label("Pause");
+        let mut input = h.input().clone();
+        let window = input.viewports.entry(input.viewport_id).or_default();
+        window.minimized = Some(minimized);
+        window.occluded = Some(!minimized);
+        let (ctx, app) = (h.ctx.clone(), h.state_mut());
+        let mut frame = eframe::Frame::_new_kittest();
+        let _ = ctx.run_logic(&input, |ctx| eframe::App::logic(app, ctx, &mut frame));
+        h.run_steps(3);
+        click(&mut h, "Resume");
+        h.get_by_label("Pause");
+    }
+}

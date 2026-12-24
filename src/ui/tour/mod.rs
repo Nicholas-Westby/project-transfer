@@ -233,6 +233,15 @@ impl Tours {
         Some([s.lit?, s.stage(ctx).strip])
     }
 
+    /// Pauses the tour of a window that is hidden. No frame does so then, and
+    /// its voice would go on to the end of the step.
+    pub fn hide(&mut self) {
+        if let Some(s) = self.session.as_mut().filter(|s| !s.paused) {
+            s.paused = true;
+            self.player.stop();
+        }
+    }
+
     pub fn show(&mut self, ui: &Ui) {
         let frame = frame(ui);
         let ctx = ui.ctx();
@@ -251,9 +260,8 @@ impl Tours {
         }
         let was = (s.index, s.paused, self.options.muted, self.options.speed);
         let dt = s.elapsed(ui.input(|i| i.time));
-        if !dialogs::in_front(ui) {
-            s.paused = true;
-        } else if !s.paused {
+        let leaves = s.leaves(dialogs::in_front(ui));
+        if !leaves && !s.paused {
             let dt = self.player.elapsed(dt) * self.options.speed();
             s.tick(dt, self.options.manual);
         }
@@ -268,6 +276,8 @@ impl Tours {
             controls::Action::Restart => true,
             controls::Action::None => false,
         };
+        // After the buttons: Pause, pressed just then, would play it on.
+        s.paused |= leaves;
         if replay || was != (s.index, s.paused, self.options.muted, self.options.speed) {
             self.player.stop();
             if !s.paused && !self.options.muted {

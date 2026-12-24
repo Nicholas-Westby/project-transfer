@@ -77,6 +77,31 @@ fn approval_requires_a_full_visible_second_for_each_request() {
     assert!(off(&h, "Approve once"));
 }
 
+/// macOS may send no event for the keyboard that a new window has. eframe asks
+/// it before each frame, and hands the app what it said.
+#[test]
+fn a_window_that_was_never_told_it_has_the_keyboard_is_in_front_all_the_same() {
+    let fake = FakeBackend::seeded();
+    let mut h = timed(&fake);
+    h.input_mut().focused = false;
+    fake.update(|s| {
+        let p = &s.projects[0];
+        let ask =
+            project_transfer::core::Approval::new(s.peers[0].peer.id, "Desktop", p, &p.commands[0]);
+        s.approvals.push(ask.into());
+    });
+    h.run_steps(40);
+    assert!(off(&h, "Approve once"));
+    let mut input = h.input().clone();
+    let window = input.viewports.entry(input.viewport_id).or_default();
+    window.focused = Some(true);
+    let ctx = h.ctx.clone();
+    eframe::App::raw_input_hook(h.state_mut(), &ctx, &mut input);
+    *h.input_mut() = input;
+    h.run_steps(25);
+    assert!(!off(&h, "Approve once"));
+}
+
 #[test]
 fn the_second_starts_again_for_a_window_that_was_minimized() {
     let fake = FakeBackend::seeded();
