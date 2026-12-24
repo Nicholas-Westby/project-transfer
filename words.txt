@@ -764,6 +764,7 @@
 40g-remote-badge-hover
 40h-remote-waiting
 40i-long-names
+40j-long-names-menu
 41-remote-runs-editor
 41b-remote-runs-add
 41c-kept-row
@@ -7673,6 +7674,7 @@ tie
 tied
 ties
 tiger
+tight
 tightens
 tightest
 tiktok

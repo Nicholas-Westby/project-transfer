@@ -5,10 +5,10 @@ use super::session_bar::peer_status;
 use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
 use super::widgets::{self, dot};
-use super::{App, Sheet, links, menu, pair_again, remote_rows};
+use super::{App, Sheet, links, menu, pair_again, remote_rows, rows};
 use crate::core::{Action, PeerView, UiState};
 use crate::transfer::projects::now_ms;
-use egui::{Atom, Button, FontId, IdSalt, RichText, Role, Ui, Vec2, WidgetInfo};
+use egui::{Atom, Button, FontId, IdSalt, Response, RichText, Role, Ui, Vec2, WidgetInfo};
 
 /// The square a status dot takes, as `widgets::dot` draws it.
 const DOT: f32 = 10.0;
@@ -102,23 +102,18 @@ impl App {
             .peers
             .iter()
             .position(|p| Some(p.peer.id) == s.selected_peer);
+        // With room for the bar that scrolls it, which the smallest window
+        // needs for a few computers already.
+        let most = menu::room(ui, &button).x - ui.spacing().scroll.allocated_width();
         let menu = menu::under(&button, &called).width(300.0);
         menu.start(start.unwrap_or_default()).show(|ui| {
-            ui.set_min_width(280.0);
+            ui.set_min_width(most.min(280.0));
             if s.peers.is_empty() {
                 menu::note(ui, "No paired computers yet.");
             }
             for p in &s.peers {
                 let is_selected = Some(p.peer.id) == s.selected_peer;
-                let r = ui
-                    .horizontal(|ui| {
-                        dot(ui, if p.online { pal.added } else { pal.muted() });
-                        let text = RichText::new(&p.peer.name).color(pal.ink);
-                        let r = super::marks::choice(ui, is_selected, text);
-                        widgets::small_muted(ui, peer_status(p, now_ms()));
-                        r
-                    })
-                    .inner;
+                let r = computer(ui, p, is_selected, most);
                 if r.clicked() && !is_selected {
                     // A computer chosen by hand replaces a Dock pick still
                     // waiting for another.
@@ -147,4 +142,43 @@ impl App {
             }
         });
     }
+}
+
+/// `p` in the menu of computers, which has `most` points of room. A name
+/// that is long for that has the status under it instead of beside it, and
+/// goes on to more lines: names that differ at their ends must show whole.
+fn computer(ui: &mut Ui, p: &PeerView, chosen: bool, most: f32) -> Response {
+    let pal = Palette::of(ui.ctx());
+    let status = RichText::new(peer_status(p, now_ms())).small();
+    let (gap, pad) = (ui.spacing().item_spacing.x, ui.spacing().button_padding.x);
+    let room = most - DOT - gap;
+    let button = 2.0 * pad + widgets::text_width(ui, p.peer.name.as_str());
+    let beside = button + gap + widgets::text_width(ui, status.clone()) <= room;
+    let status = status.color(pal.muted());
+    let name = |ui: &mut Ui| {
+        let text = RichText::new(&p.peer.name).color(pal.ink);
+        super::marks::choice(ui, chosen, text)
+    };
+    let row = ui.horizontal(|ui| {
+        dot(ui, if p.online { pal.added } else { pal.muted() });
+        if beside {
+            let r = name(ui);
+            ui.label(status);
+            return r;
+        }
+        let both = ui.vertical(|ui| {
+            ui.set_max_width(room);
+            let r = name(ui);
+            // Under the words of the name, not the edge of its box.
+            rows::text(ui, |ui| {
+                ui.add_space(pad);
+                ui.label(status);
+            });
+            // Nearer its own name than the next one.
+            ui.add_space(6.0);
+            r
+        });
+        both.inner
+    });
+    row.inner
 }

@@ -3,10 +3,11 @@
 //! out of sight, and the sheet grew too wide or scrolled sideways.
 
 use super::file_inputs::Picker;
-use crate::ui_support::a11y::{name as name_of, nodes, takes_focus};
+use crate::ui_support::a11y::{inside, name as name_of, nodes, takes_focus};
 use crate::ui_support::typed::{ticket, typed, with_release};
 use crate::ui_support::with_older_pairing;
 use crate::ui_support::{FakeBackend, NoPicker, SIZE, SMALLEST, build, open_computers, remote};
+use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::ui::widgets::display_path;
@@ -268,4 +269,43 @@ fn the_bar_draws_with_text_as_large_as_it_goes() {
             h.get_by_label("Settings");
         }
     }
+}
+
+#[test]
+fn the_menu_of_computers_keeps_a_long_name_and_its_status_in_the_window() {
+    let mut out = Vec::new();
+    for size in [SIZE, SMALLEST, [600., 400.], [450., 300.]] {
+        for online in [true, false] {
+            let fake = FakeBackend::seeded();
+            fake.update(|s| {
+                remote::offered(s, "op read token");
+                for p in &mut s.peers {
+                    p.peer.name = COMPUTER.into();
+                    p.online = online;
+                }
+            });
+            let mut h = window(fake, size);
+            h.run_ok();
+            click(&mut h, &format!("{COMPUTER}, choose a computer"));
+            let screen = h.ctx.content_rect();
+            let mut seen = 0;
+            for n in nodes(&h).iter().filter(|n| inside(n, Role::Menu)) {
+                let Some(at) = n.accesskit_node().bounding_box() else {
+                    continue;
+                };
+                seen += 1;
+                if at.x0 < 0. || at.x1 > f64::from(screen.right() + SLACK) {
+                    let (of, to) = (name_of(n), at.x1);
+                    out.push(format!("{size:?}, online {online}: {of:.30} to {to:.0}"));
+                }
+            }
+            assert!(seen > 6, "only {seen} at {size:?}");
+        }
+    }
+    assert!(
+        out.is_empty(),
+        "{} out of sight:\n{}",
+        out.len(),
+        out.join("\n")
+    );
 }

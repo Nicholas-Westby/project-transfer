@@ -75,6 +75,13 @@ pub fn all(dir: &Path) {
         let name = format!("40i-long-names-{w}x{h}");
         shot_at(dir, &name, named(), [w, h], none);
     }
+    // The menu has them whole, with the status underneath where it is tight.
+    let picker = format!("{LONG}, choose a computer");
+    for [w, h] in [[733.0, 480.0], [450.0, 300.0]] {
+        let name = format!("40j-long-names-menu-{w}x{h}");
+        let open = |h: &mut Window| h.get_by_label(&picker).click();
+        shot_at(dir, &name, named(), [w, h], open);
+    }
     tall(dir, "40g-remote-badge-hover", asking("./token.sh"), |h| {
         h.get_by_label("Runs on Desktop Swift Heron, API token")
             .hover();
