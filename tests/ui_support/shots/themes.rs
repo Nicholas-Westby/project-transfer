@@ -1,11 +1,11 @@
 //! Each theme on the screens that show most of it: the main window with a
-//! project shown, a transfer preview, Settings at the theme picker, and a
-//! sheet with fields, boxes to tick and a filled button. At 1x and 2x for
+//! project shown, a transfer preview, Settings at the theme picker, a
+//! sheet with fields, boxes to tick and a filled button, and a tour. At 1x and 2x for
 //! every theme, and at 1.5x as well for the ones that draw; their main
 //! window also at 1.25x and 3x, and at 1x with larger text.
 //! `UI_SHOTS_ONLY=t-` renders only these.
 
-use super::super::{pixels::themes, sample_preview};
+use super::super::{pixels::themes, sample_preview, tours};
 use super::{FakeBackend, finish, linting, skipped, window_at};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -61,17 +61,23 @@ fn sheet(h: &mut Harness<'static, App>) {
     h.get_by_label("Add command").click_accesskit();
 }
 
+fn tour(h: &mut Harness<'static, App>) {
+    tours::start(h, "Transfers");
+    h.run_steps(8);
+}
+
 pub fn all(dir: &Path) {
-    // Their trees are those of the screens 01, 04, 13 and 16 but for the
-    // chosen card, which the picker's own tests check.
+    // Their trees are those of the screens 01, 04, 13, 16 and the tour's but
+    // for the chosen card, which the picker's own tests check.
     if linting() {
         return;
     }
-    let screens: [Screen; 4] = [
+    let screens: [Screen; 5] = [
         ("main", |_| {}, |_| {}),
         ("preview", preview, |_| {}),
         ("settings", |_| {}, settings),
         ("sheet", |_| {}, sheet),
+        ("tour", |_| {}, tour),
     ];
     for (tag, theme) in themes() {
         for (screen, set, open) in screens {

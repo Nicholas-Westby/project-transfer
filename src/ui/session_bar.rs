@@ -144,10 +144,13 @@ impl App {
                 "Settings, update available"
             };
             let cog = widgets::icon_button(ui, "⚙", called);
+            super::tour::mark(ui, super::tour::Target::Settings, &cog);
             if cog.clicked() {
                 self.view.sheet = Sheet::Settings(settings::Draft::from(&s.me));
             }
-            if widgets::icon_button(ui, "?", "Help").clicked() {
+            let help = widgets::icon_button(ui, "?", "Help");
+            super::tour::mark(ui, super::tour::Target::Help, &help);
+            if help.clicked() {
                 self.view.sheet = Sheet::Help(help::Draft::default());
             }
             super::window::controls(ui);

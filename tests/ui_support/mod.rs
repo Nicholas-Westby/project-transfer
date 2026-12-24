@@ -19,6 +19,7 @@ pub mod recovery;
 pub mod remote;
 pub mod seed;
 pub mod shots;
+pub mod tours;
 pub mod typed;
 pub mod viewer;
 

@@ -300,6 +300,12 @@ pub(super) fn end(ctx: &Context) {
     }
 }
 
+/// The sheets drawn so far this frame besides `id`, lowest first.
+pub(super) fn besides(ctx: &Context, id: Id) -> Vec<Id> {
+    let others = |s: &mut Sheets| s.drawn.iter().copied().filter(|d| *d != id).collect();
+    state(ctx, others)
+}
+
 /// Whether a sheet other than `id` was drawn so far this frame, which one
 /// that nobody here asked for waits behind rather than covers.
 pub(super) fn others_drawn(ctx: &Context, id: Id) -> bool {

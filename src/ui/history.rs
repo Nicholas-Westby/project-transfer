@@ -53,6 +53,7 @@ impl App {
         let of = if in_list { &whole } else { label };
         let b = widgets::quiet(ui, "History", None)
             .tip("See the runs since the app opened, with their inputs and output.");
+        super::tour::mark(ui, super::tour::Target::History, &b);
         if said::named(b, &format!("History of {of}")).clicked() {
             self.view.sheet = Sheet::History(Draft {
                 project,

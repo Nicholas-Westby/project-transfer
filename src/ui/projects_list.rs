@@ -14,7 +14,7 @@ use super::widgets;
 use super::{App, list_edge, rows};
 use crate::core::UiState;
 use crate::model::{ListWidth, Os, ProjectId};
-use egui::{FontId, Frame, Id, Margin, Panel, RichText, ScrollArea, Ui, UiBuilder};
+use egui::{FontId, Frame, Id, Margin, Panel, Rect, RichText, ScrollArea, Ui, UiBuilder};
 
 impl App {
     /// Returns how a resizable list's edge looks, to draw over the project.
@@ -39,14 +39,20 @@ impl App {
                     ui.add_space(6.0);
                     // What a look draws round the shown row egui cuts at the area's ends.
                     let room = super::theme::form(ui.ctx()).row_room;
+                    // At high zoom the tour needs the New project button
+                    // in view even when there is room for only part of a row.
+                    let mut list = ScrollArea::vertical();
+                    if self.tour.playing() {
+                        list = list.min_scrolled_height(12.).id_salt("tour list");
+                    }
                     super::scroll::show(
                         ui,
-                        ScrollArea::vertical()
-                            .auto_shrink([false, true])
+                        list.auto_shrink([false, true])
                             .max_height(ui.available_height() - 48.0)
                             .content_margin(Margin::symmetric(0, room)),
                         |ui| {
                             self.find_place(ui, shown.len().saturating_sub(1));
+                            let from = ui.cursor().min;
                             // How many rows are drawn, the dragged one left out.
                             let mut place = 0;
                             for p in &shown {
@@ -75,6 +81,10 @@ impl App {
                                 place += 1;
                             }
                             self.gap(ui, place);
+                            if !shown.is_empty() {
+                                let rows = Rect::from_min_max(from, ui.min_rect().max);
+                                super::tour::mark_at(ui, super::tour::Target::List, rows);
+                            }
                             self.remote_projects(ui, s, &listed);
                             self.drag_over(ui, s);
                         },
@@ -82,9 +92,13 @@ impl App {
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         ui.add_space(4.0);
-                        if ui.button("New project").clicked() {
+                        let add = ui.button("New project");
+                        super::tour::mark(ui, super::tour::Target::New, &add);
+                        if add.clicked() {
                             self.start_new_project();
                         }
+                        links::room(ui);
+                        super::tour::offer(ui, super::tour::Topic::Projects);
                     });
                 })
             });

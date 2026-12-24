@@ -34,6 +34,19 @@ virtual machine, make sure it exposes those instructions to the guest.
 
 ## Transfer a project
 
+For a guided introduction, choose **Tour** beside **New project**,
+**Folders** or **Commands**, or below the transfer buttons. Computers,
+Settings, Scratchpad, **Add command** and a transfer's preview have one at
+the bottom, and **Help → Tours** lists all nine. The guide points at each
+control as it talks about it. It presses nothing, runs no commands and
+changes none of your files.
+
+Tours work offline. Read along as each word lights up. **Mute** turns off
+the voice, and **Options** sets the speed, a pause after each step and
+reduced motion. Use **Previous**, **Next** or **Replay step** to revisit a
+point. Leaving the window pauses the tour. **End tour** or Escape takes you
+back to your work.
+
 1. Open the app on both computers. Choose the other computer and pair it.
    If it isn't listed, choose **Pair another computer…** and add it by the
    address that **Settings** shows on that computer.

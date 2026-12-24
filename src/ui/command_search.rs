@@ -44,6 +44,7 @@ impl Search {
                 )
                 .desired_width((ui.available_width() - 10.).clamp(80., 178.)),
         );
+        super::tour::mark(ui, super::tour::Target::Search, &r);
         named(&r, label, &self.text);
         self.enter.field(ui, &r);
         if front && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::F)) {

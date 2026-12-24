@@ -5,6 +5,7 @@
 use super::patterns;
 use super::theme::Palette;
 use super::tick_mark;
+use super::tour::{self, Target};
 use super::types_settings::{self, Types};
 use super::widgets::{self, display_path};
 use super::{App, Sheet, control_api, dialogs, links};
@@ -164,7 +165,7 @@ impl App {
         let types_as_saved = d.types.list == s.me.input_types;
         let r = dialogs::sheet(ui, "settings", 640.0, types_as_saved, |ui| {
             dialogs::sheet_title(ui, "Settings");
-            super::arrows::row(ui, |ui| {
+            let tabs = super::arrows::row(ui, |ui| {
                 for (tab, label) in [
                     (Section::General, "General"),
                     (Section::Ignores, "Ignore list"),
@@ -176,7 +177,9 @@ impl App {
                         d.section = tab;
                     }
                 }
+                ui.min_rect()
             });
+            tour::mark_at(ui, Target::Tabs, tabs);
             ui.add_space(6.0);
             ui.separator();
             ui.add_space(6.0);
@@ -202,15 +205,19 @@ impl App {
             if d.section != Section::General && name_holds_up {
                 widgets::error_text(ui, "Check this computer's name in General.");
             }
-            dialogs::button_row(
-                ui,
-                "Save settings",
-                false,
-                !name_holds_up
-                    && control_api::timeout(&d.remote_minutes).is_some()
-                    && d.recovery.value().is_some()
-                    && d.ignores.can_save(),
-            )
+            let fine = !name_holds_up
+                && control_api::timeout(&d.remote_minutes).is_some()
+                && d.recovery.value().is_some()
+                && d.ignores.can_save();
+            let offer = |ui: &mut Ui| {
+                // Its steps are on this tab.
+                if d.section == Section::General {
+                    tour::offer_beside(ui, tour::Topic::Settings);
+                }
+            };
+            let pair = dialogs::button_pair_beside(ui, "Save settings", false, fine, offer);
+            tour::mark(ui, Target::Save, &pair[1]);
+            dialogs::answer(pair)
         });
         match (r.dismissed, r.inner) {
             (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
@@ -238,8 +245,8 @@ impl App {
         let here = super::reach_text(&self.view.my_addresses, s.port, s.in_container);
         ui.label(super::preview_view::ticks(&here, pal.ink));
         ui.add_space(10.0);
-        widgets::muted(ui, "Projects folder");
-        ui.horizontal_wrapped(|ui| {
+        let title = widgets::muted(ui, "Projects folder").rect;
+        let row = ui.horizontal_wrapped(|ui| {
             ui.label(widgets::mono(display_path(&d.projects_folder)).color(pal.ink));
             links::room(ui);
             if widgets::quiet(ui, "Choose folder", Some(pal.route)).clicked()
@@ -247,7 +254,9 @@ impl App {
             {
                 d.projects_folder = p;
             }
+            ui.min_rect()
         });
+        tour::mark_at(ui, Target::ProjectsFolder, title.union(row.inner));
         widgets::small_muted(
             ui,
             "Projects that arrive from another computer go here unless you choose a folder.",
@@ -305,8 +314,8 @@ const EVERY: [(u32, &str); 4] = [(5, "5 min"), (15, "15 min"), (30, "30 min"), (
 fn checks_section(ui: &mut Ui, d: &mut Draft) {
     ui.add_space(16.0);
     widgets::section(ui, "Checks for changes");
-    tick_mark::checkbox(ui, &mut d.watch_on, "Check starred projects for changes");
-    ui.add_enabled_ui(d.watch_on, |ui| {
+    let on = tick_mark::checkbox(ui, &mut d.watch_on, "Check starred projects for changes");
+    let often = ui.add_enabled_ui(d.watch_on, |ui| {
         super::arrows::row(ui, |ui| {
             widgets::muted(ui, "Every");
             for (minutes, label) in EVERY {
@@ -314,8 +323,10 @@ fn checks_section(ui: &mut Ui, d: &mut Draft) {
                     d.every_min = minutes;
                 }
             }
-        });
+            ui.min_rect()
+        })
     });
+    tour::mark_at(ui, Target::Checks, on.rect.union(often.inner));
     widgets::small_muted(
         ui,
         "Star a project with ☆ at its top. Starred projects are compared with the computer \

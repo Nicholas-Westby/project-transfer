@@ -116,6 +116,14 @@ impl Pix {
         )
     }
 
+    /// How many pixels nothing was painted on: the desktop, or the frame
+    /// before, shows there.
+    #[allow(dead_code)] // Not every test binary uses it.
+    pub fn unpainted(&self) -> usize {
+        let all = self.data.as_chunks::<4>().0;
+        all.iter().filter(|p| p[3] != 255).count()
+    }
+
     /// The colour most of `rect` has: what it is drawn on.
     pub fn commonest(&self, rect: Rect, ppp: f32) -> [u8; 3] {
         let (x0, y0, x1, y1) = self.span(rect, 0.0, ppp);

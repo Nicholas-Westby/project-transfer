@@ -78,12 +78,23 @@ pub fn sheet<T>(
     let width = width.min(room).max(0.0);
     // Pinned near the top rather than centred, so a sheet whose content
     // grows or shrinks never moves under the pointer.
-    let top = (ui.ctx().content_rect().height() * 0.08).clamp(24.0, 72.0);
+    let lends = super::tour::lends_room(ui.ctx());
+    let window = ui.ctx().content_rect().height();
+    let top = match lends {
+        // Its title is at the edge of the window. In a very low one, what
+        // the tour points at is there, and what the sheet has over it is
+        // past the edge.
+        true if window < 340.0 => 8.0 - super::tour::head(ui.ctx()),
+        true => 8.0 - f32::from(MARGIN),
+        false => (window * 0.08).clamp(24.0, 72.0),
+    };
     // An area's content may only use the size it had last frame, so the
     // first frame offers the whole height; the sheet then shrinks to fit.
-    let tall = ui.ctx().content_rect().height() - top - GAP_UNDER;
+    let floor = super::tour::floor(ui.ctx()) - ui.ctx().content_rect().top();
+    let tall = (floor - top - GAP_UNDER).max(LEAST_BODY);
     let area = Modal::default_area(id)
         .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, top))
+        .constrain(!lends)
         .default_size(egui::vec2(width + 48.0, tall));
     let layer = area.layer();
     sheets::enter(ui.ctx(), id, layer);
@@ -97,6 +108,7 @@ pub fn sheet<T>(
             decor::part(ui, Part::Sheet, Margin::same(MARGIN), content)
         });
     sheets::leave(ui.ctx(), id, layer);
+    super::tour::sheet_at(ui, r.response.rect.top());
     // The bar is a safe place to bring the window forward, and goes on
     // moving it and working its buttons. The backdrop stays over it, so a
     // click reaches none of the other controls there.
@@ -170,12 +182,20 @@ pub fn sheet_text<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R) ->
 pub(super) fn body_area(ui: &Ui) -> (ScrollArea, f32) {
     let spacing = ui.spacing();
     let row = right_row_height(ui);
-    let under = 2.0 * spacing.item_spacing.y + ROW_GAP + row + f32::from(MARGIN) + GAP_UNDER;
+    let under = match super::tour::lends_room(ui.ctx()) {
+        // Its buttons are under the tour's player.
+        true => 8.0,
+        false => 2.0 * spacing.item_spacing.y + ROW_GAP + row + f32::from(MARGIN) + GAP_UNDER,
+    };
     // A window too short even for that still shows a little of it, and
     // the rest by scrolling.
-    let room = (ui.ctx().content_rect().bottom() - ui.cursor().top() - under).max(LEAST_BODY);
+    let floor = super::tour::floor(ui.ctx());
+    let room = (floor - ui.cursor().top() - under).max(LEAST_BODY);
     let area = ScrollArea::vertical()
-        .id_salt("sheet body")
+        .id_salt(match super::tour::of_a_sheet(ui.ctx()) {
+            true => "sheet on tour",
+            false => "sheet body",
+        })
         .max_height(room)
         // A sheet's content only has the height the sheet had last frame;
         // this lets a sheet whose content grew reach its room at once.
@@ -229,10 +249,28 @@ pub(super) fn button_pair(
     destructive: bool,
     enabled: bool,
 ) -> [Response; 2] {
-    let pal = Palette::of(ui.ctx());
-    let fill = if destructive { pal.danger } else { pal.primary };
+    let fill = fill_of(ui, destructive);
     ui.add_space(ROW_GAP);
     right_row(ui, |ui| buttons(ui, enabled, confirm_label, fill)).inner
+}
+
+/// `button_pair` with `left` at the other end of their row, such as the
+/// way to a tour of the sheet.
+pub(super) fn button_pair_beside(
+    ui: &mut Ui,
+    confirm_label: &str,
+    destructive: bool,
+    enabled: bool,
+    left: impl FnOnce(&mut Ui),
+) -> [Response; 2] {
+    let fill = fill_of(ui, destructive);
+    ui.add_space(ROW_GAP);
+    status_row(ui, left, |ui| buttons(ui, enabled, confirm_label, fill))
+}
+
+fn fill_of(ui: &Ui, destructive: bool) -> theme::Paint {
+    let pal = Palette::of(ui.ctx());
+    if destructive { pal.danger } else { pal.primary }
 }
 
 /// Keep a short status beside Save, in sight even when its form scrolls.
@@ -242,11 +280,7 @@ pub(super) fn save_row(
     enabled: bool,
     status: impl FnOnce(&mut Ui),
 ) -> Option<bool> {
-    let fill = Palette::of(ui.ctx()).primary;
-    ui.add_space(ROW_GAP);
-    answer(status_row(ui, status, |ui| {
-        buttons(ui, enabled, save, fill)
-    }))
+    answer(button_pair_beside(ui, save, false, enabled, status))
 }
 
 /// `right_row` with a short status on its left. There it is in sight

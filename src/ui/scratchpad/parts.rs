@@ -3,6 +3,7 @@
 use super::{Clear, Draft, Spot, lined, links};
 use crate::core::{PeerView, UiState};
 use crate::scratchpad::{Change, MAX_BYTES, MAX_NAME_CHARS};
+use crate::ui::tour::{self, Target};
 use crate::ui::{App, command_fields::named, marks, menu, said, scroll, widgets};
 use egui::{Button, Color32, RichText, ScrollArea, TextEdit, TextStyle, Ui, vec2};
 
@@ -154,6 +155,7 @@ impl Draft {
         })
         .inner;
         named(&text, "Note text", &self.note.text);
+        tour::mark(ui, Target::NoteText, &text);
         if name.changed() || text.changed() {
             self.message = None;
             self.clearing = None;
@@ -179,6 +181,7 @@ impl Draft {
                 ui.ctx().copy_text(self.note.text.clone());
                 self.message = Some(Ok("Copied.".into()));
             }
+            tour::mark_at(ui, Target::NoteSave, save.rect.union(copy.rect));
             // A draft that was never saved is dropped with Discard edits.
             let clear = ui.add_enabled(id.is_some(), Button::new("Clear note"));
             self.land(Spot::Clear, &clear);
@@ -292,6 +295,7 @@ impl Draft {
         });
         let send = ui.add_enabled(fine && peer.is_some(), Button::new("Send copy"));
         self.land(Spot::Send, &send);
+        tour::mark_at(ui, Target::NoteSend, list.rect.union(send.rect));
         if send.clicked()
             && let Some(to) = peer
         {

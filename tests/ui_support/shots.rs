@@ -25,6 +25,7 @@ mod scratchpad;
 mod small;
 mod suggestions;
 mod themes;
+mod tours;
 mod types;
 mod update;
 mod viewer;
@@ -127,6 +128,8 @@ fn finish(dir: &Path, name: &str, h: &mut Harness<'static, App>) {
     }
     super::pixels::one_at_a_time();
     let img = h.render().expect("render");
+    let bare = img.pixels().filter(|p| p.0[3] != 255).count();
+    assert_eq!(bare, 0, "{name}: pixels that nothing was painted on");
     img.save(dir.join(format!("{name}.png"))).expect("save png");
 }
 
@@ -140,6 +143,8 @@ pub fn all(dir: &Path) {
     light.update(|s| s.me.theme = ThemeChoice::Light);
     shot(dir, "02-main-light", light, none);
     shot(dir, "03-empty", FakeBackend::empty(), none);
+
+    tours::all(dir);
 
     preview::all(dir);
     viewer::all(dir);

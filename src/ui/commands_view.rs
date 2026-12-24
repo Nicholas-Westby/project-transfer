@@ -8,6 +8,7 @@ use super::input_values::Chosen;
 use super::output_reveal::Panel;
 use super::said;
 use super::theme::Palette;
+use super::tour::{self, Target};
 use super::widgets::{self, mono};
 use super::{
     App, Confirm, Sheet, add_command, command_editor, compact, links, organize, remote_box, rows,
@@ -22,7 +23,12 @@ impl App {
         let mut list = organize::List::new(s, p);
         let order = list.order(s, p);
         let has_rows = list.keys().next().is_some();
-        let wide = ui.available_width() >= 760.;
+        let wide = ui.available_width() >= 780.;
+        let heading = |ui: &mut Ui| {
+            widgets::section(ui, "Commands");
+            links::room(ui);
+            tour::offer_beside(ui, tour::Topic::Commands);
+        };
         let compact = s.me.command_view == CommandView::Compact;
         let buttons = |ui: &mut Ui| {
             let view = has_rows.then(|| {
@@ -30,9 +36,12 @@ impl App {
                 links::room(ui);
                 view
             });
-            let organize = widgets::quiet(ui, "Organize", None).clicked();
+            let organize = widgets::quiet(ui, "Organize", None);
+            tour::mark(ui, Target::Organize, &organize);
             ui.add_space(6.);
-            (view.flatten(), organize, ui.button("Add command").clicked())
+            let add = ui.button("Add command");
+            tour::mark(ui, Target::Add, &add);
+            (view.flatten(), organize.clicked(), add.clicked())
         };
         let mut search = |ui: &mut Ui| {
             self.view.command_search.field(ui, p.id, "Search commands");
@@ -41,8 +50,8 @@ impl App {
                 super::command_search::collapse(ui, s, list.all(), &mut self.view.hidden_output);
             }
         };
-        let (view, organize, add) = if ui.available_width() < 400.0 {
-            widgets::section(ui, "Commands");
+        let (view, organize, add) = if ui.available_width() < 465.0 {
+            ui.horizontal(heading);
             if ui.available_width() < 212. {
                 buttons(ui)
             } else {
@@ -50,7 +59,7 @@ impl App {
             }
         } else {
             ui.horizontal(|ui| {
-                widgets::section(ui, "Commands");
+                heading(ui);
                 if wide && has_rows {
                     ui.add_space(6.);
                     search(ui);
@@ -132,6 +141,9 @@ impl App {
                 let button = egui::Button::new(format!("▶ {}", c.label));
                 let r = super::held::button(ui, !running, button);
                 let r = said::named(r, &format!("Run {}", c.label));
+                if !running {
+                    tour::mark(ui, Target::Run, &r);
+                }
                 if linked {
                     super::tips::row_badge(
                         ui,

@@ -5,7 +5,7 @@
 //! through the lines and Left goes back. Screen readers hear a list, and
 //! which line the keyboard is on.
 
-use super::{dialogs, focus};
+use super::{dialogs, focus, tour};
 use egui::{Context, Event, EventFilter, Id, Key, Response, Ui};
 
 /// What the keys do: on the sheet while a list has the keyboard, and with
@@ -80,7 +80,10 @@ pub(super) fn start_row(
     destructive: bool,
     enabled: bool,
 ) -> Option<bool> {
-    let pair = dialogs::button_pair(ui, label, destructive, enabled);
+    let pair = dialogs::button_pair_beside(ui, label, destructive, enabled, |ui| {
+        tour::offer_beside(ui, tour::Topic::Preview)
+    });
+    tour::mark(ui, tour::Target::Go, &pair[1]);
     for r in &pair {
         focus::not_by_arrow(ui, r);
     }

@@ -50,6 +50,7 @@ pub(super) fn star(ui: &mut Ui, s: &UiState, p: &Project) -> bool {
     let r = links::frameless_icon_if(ui, true, Button::new(text)).tip(tip);
     // A toggle, so screen readers say whether it is on.
     r.widget_info(|| WidgetInfo::selected(Role::Button, true, starred, "Star"));
+    super::tour::mark(ui, super::tour::Target::Star, &r);
     r.clicked()
 }
 

@@ -9,7 +9,7 @@ use project_transfer::core::TransferState;
 use project_transfer::model::TextSize;
 use std::path::Path;
 
-const SIZES: [(&str, [f32; 2]); 3] = [
+pub(super) const SIZES: [(&str, [f32; 2]); 3] = [
     ("733x480", [733.0, 480.0]),
     ("550x360", [550.0, 360.0]),
     ("450x300", [450.0, 300.0]),

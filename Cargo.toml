@@ -65,6 +65,10 @@ opt-level = 3
 [profile.dev.package.ahash]
 opt-level = 3
 
+# A tour decodes each recording as its step begins, and a test every one.
+[profile.dev.package.opus-pure]
+opt-level = 3
+
 # Likewise the two signatures each connection starts with, which take
 # most of a tenth of a second between them when nothing is optimised.
 [profile.dev.package.ml-dsa]
@@ -81,7 +85,7 @@ opt-level = 3
 
 [package]
 name = "project-transfer"
-version = "1.0.116"
+version = "1.0.117"
 edition = "2024"
 description = "Mirror project folders between computers on a LAN"
 # Where installed copies look for updates (src/update).
@@ -170,6 +174,8 @@ url = "2"
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 flate2 = "1"
 tar = { version = "0.4", default-features = false }
+# The tours' recordings (`src/narration`). Rust alone, with no dependencies.
+opus-pure = "0.2.6"
 # Custom input types: the engine the ignore list already brings, used at the
 # level where a pattern can be held to the whole of a value.
 regex-automata = "0.4"
@@ -207,6 +213,8 @@ libloading = "0.8"
 system-configuration-sys = "0.6"
 core-foundation = "0.10"
 objc2 = "0.6"
+objc2-audio-toolbox = { version = "0.3", default-features = false, features = ["std", "AudioQueue", "objc2-core-audio-types", "objc2-core-foundation"] }
+objc2-core-audio-types = { version = "0.3", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSMenu", "NSMenuItem", "NSResponder", "NSSound", "NSWindow"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSProcessInfo", "NSString"] }
 

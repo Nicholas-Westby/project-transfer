@@ -174,9 +174,9 @@ pub fn reply_field(ui: &mut Ui, from: &str, reply: &mut String) {
     );
 }
 
-/// Beside the sheet that is open: a proposal waits for it to close. In a
-/// corner, away from where a sheet keeps its buttons, and the pointer
-/// passes through it.
+/// Over the sheet that is open: a proposal waits for it to close. On the
+/// window's bar, between the buttons macOS draws there, as a sheet has
+/// buttons at both ends of its foot. The pointer passes through it.
 pub fn waiting_notice(ui: &Ui, p: &Received) {
     let text = format!(
         "{} proposed {}. It shows once you close this.",
@@ -185,12 +185,18 @@ pub fn waiting_notice(ui: &Ui, p: &Received) {
     );
     let pal = Palette::of(ui.ctx());
     let radius = super::super::theme::form(ui.ctx()).radius;
+    let window = ui.ctx().content_rect().size();
+    // In the middle, or as near to that as the window's buttons leave it.
+    let end = window.x - super::super::window::controls_take(ui.ctx()) - 8.0;
+    let wide = (window.x - 150.0).clamp(200.0, 560.0).min(end - 8.0);
+    let aside = (end - (window.x + wide) / 2.0).min(0.0);
+    let top = (window.y * 0.008).clamp(2.0, 6.0);
     egui::Area::new(Id::unique("proposal waits"))
         .order(Order::Tooltip)
-        .anchor(Align2::LEFT_BOTTOM, egui::vec2(12.0, -12.0))
+        .anchor(Align2::CENTER_TOP, egui::vec2(aside, top))
         .interactable(false)
         .show(ui.ctx(), |ui| {
-            ui.set_max_width(320.0);
+            ui.set_max_width(wide);
             Frame::new()
                 .fill(pal.surface)
                 .stroke(egui::Stroke::new(1.0, pal.sheet_edge))

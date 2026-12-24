@@ -93,7 +93,9 @@ fn main() -> anyhow::Result<()> {
             // The window is open, so winit's app delegate, which the menu
             // is added to, is in place.
             let dock = Dock::install(&cc.egui_ctx);
-            let app = App::new(Arc::new(core), Box::new(NativePicker)).with_dock(dock);
+            let app = App::new(Arc::new(core), Box::new(NativePicker))
+                .with_dock(dock)
+                .with_narration();
             Ok(Box::new(app))
         }),
     )

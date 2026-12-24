@@ -1,0 +1,90 @@
+{
+  "script": "General has the settings most people change. The other two tabs cover ignored files and advanced options.",
+  "words": [
+    {
+      "w": "General",
+      "s": 0.115,
+      "e": 0.605
+    },
+    {
+      "w": "has",
+      "s": 0.885,
+      "e": 1.095
+    },
+    {
+      "w": "the",
+      "s": 1.145,
+      "e": 1.22
+    },
+    {
+      "w": "settings",
+      "s": 1.295,
+      "e": 1.745
+    },
+    {
+      "w": "most",
+      "s": 1.82,
+      "e": 2.12
+    },
+    {
+      "w": "people",
+      "s": 2.17,
+      "e": 2.495
+    },
+    {
+      "w": "change.",
+      "s": 2.57,
+      "e": 3.01
+    },
+    {
+      "w": "The",
+      "s": 3.73,
+      "e": 3.815
+    },
+    {
+      "w": "other",
+      "s": 3.865,
+      "e": 4.09
+    },
+    {
+      "w": "two",
+      "s": 4.165,
+      "e": 4.34
+    },
+    {
+      "w": "tabs",
+      "s": 4.415,
+      "e": 4.915
+    },
+    {
+      "w": "cover",
+      "s": 4.99,
+      "e": 5.34
+    },
+    {
+      "w": "ignored",
+      "s": 5.415,
+      "e": 5.94
+    },
+    {
+      "w": "files",
+      "s": 6.015,
+      "e": 6.51
+    },
+    {
+      "w": "and",
+      "s": 6.835,
+      "e": 6.94
+    },
+    {
+      "w": "advanced",
+      "s": 6.965,
+      "e": 7.49
+    },
+    {
+      "w": "options.",
+      "s": 7.565,
+      "e": 8.115
+    }
+  ]
+}

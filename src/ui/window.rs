@@ -55,6 +55,13 @@ pub(super) fn controls(ui: &mut Ui) {
     }
 }
 
+/// How much of the window's right end its own buttons take: nothing on
+/// macOS, which draws them itself, at the other end.
+pub(super) fn controls_take(ctx: &Context) -> f32 {
+    let first = chrome(ctx, |c| c.buttons.first().map(|(rect, _)| rect.left()));
+    first.map_or(0.0, |left| ctx.content_rect().right() - left)
+}
+
 /// Notes where the bar is, once it is drawn.
 pub(super) fn bar(ctx: &Context, rect: Rect) {
     chrome(ctx, |c| c.bar = Some(rect));

@@ -23,6 +23,13 @@ fn tab_to_edge(h: &mut Harness<'static, App>) {
     h.run();
     h.key_press(Key::Tab);
     h.run();
+    assert!(
+        h.get_by_label("Tour · Projects")
+            .accesskit_node()
+            .is_focused()
+    );
+    h.key_press(Key::Tab);
+    h.run();
     assert!(edge(h).accesskit_node().is_focused());
 }
 

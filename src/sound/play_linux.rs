@@ -5,14 +5,41 @@
 
 use super::super::chime::RATE;
 use super::HEADER;
+use crate::narration::{Feed, RATE as SPEECH};
 use libloading::{Library, Symbol};
 use std::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void};
 use std::ptr::{null, null_mut};
 
-/// Either library's `drain` waits for the sound to end.
+/// One sound on its way through either library.
+trait Card {
+    fn write(&mut self, pcm: &[u8]) -> Result<(), String>;
+    /// Waits for what was written to end.
+    fn drain(&mut self) -> Result<(), String>;
+}
+
 pub fn play(wav: &[u8]) -> Result<(), String> {
     let pcm = wav.get(HEADER..).unwrap_or_default();
-    pulse(pcm).or_else(|pulse| alsa(pcm).map_err(|alsa| format!("{pulse}; {alsa}")))
+    let through = |mut card: Box<dyn Card>| {
+        card.write(pcm)?;
+        card.drain()
+    };
+    Pulse::open(RATE, None).and_then(through).or_else(|pulse| {
+        let played = Alsa::open(RATE, 500_000).and_then(through);
+        played.map_err(|alsa| format!("{pulse}; {alsa}"))
+    })
+}
+
+/// Keeps less than a tenth of a second ahead of Pause and Mute.
+pub(crate) fn speech(feed: &mut Feed) -> Result<(), String> {
+    let rate = SPEECH as u32;
+    let mut card = Pulse::open(rate, Some(rate * 2 / 15))
+        .or_else(|pulse| Alsa::open(rate, 80_000).map_err(|alsa| format!("{pulse}; {alsa}")))?;
+    while let Some(piece) = feed.next() {
+        let bytes: Vec<u8> = piece.iter().flat_map(|x| x.to_le_bytes()).collect();
+        card.write(&bytes)?;
+        feed.playing(0);
+    }
+    card.drain()
 }
 
 /// `pa_sample_spec`.
@@ -41,40 +68,69 @@ type PaWrite = unsafe extern "C" fn(*mut c_void, *const c_void, usize, *mut c_in
 type PaDrain = unsafe extern "C" fn(*mut c_void, *mut c_int) -> c_int;
 type PaFree = unsafe extern "C" fn(*mut c_void);
 
-fn pulse(pcm: &[u8]) -> Result<(), String> {
-    // SAFETY: the library is the system's own; loading it runs nothing of
-    // ours, and the functions below are given the types its header has.
-    unsafe {
-        let lib = Library::new("libpulse-simple.so.0").map_err(|e| format!("PulseAudio: {e}"))?;
-        let new: Symbol<PaNew> = found(&lib, b"pa_simple_new\0")?;
-        let write: Symbol<PaWrite> = found(&lib, b"pa_simple_write\0")?;
-        let drain: Symbol<PaDrain> = found(&lib, b"pa_simple_drain\0")?;
-        let free: Symbol<PaFree> = found(&lib, b"pa_simple_free\0")?;
+struct Pulse {
+    lib: Library,
+    /// Open until `drop`, before the library goes.
+    stream: *mut c_void,
+}
+
+impl Pulse {
+    /// The server holds `ahead` bytes of the sound, or as many as it likes.
+    fn open(rate: u32, ahead: Option<u32>) -> Result<Box<dyn Card>, String> {
         let spec = SampleSpec {
             format: PA_SAMPLE_S16LE,
-            rate: RATE,
+            rate,
             channels: 1,
         };
+        // The five fields of pa_buffer_attr are byte counts, and u32::MAX
+        // picks the default.
+        let attr = ahead.map(|bytes| [u32::MAX, bytes, u32::MAX, u32::MAX, u32::MAX]);
         let mut error: c_int = 0;
-        let stream = new(
-            null(),
-            c"Project Transfer".as_ptr(),
-            PA_STREAM_PLAYBACK,
-            null(),
-            c"Project Transfer sounds".as_ptr(),
-            &spec,
-            null(),
-            null(),
-            &mut error,
-        );
-        if stream.is_null() {
-            return Err(format!("PulseAudio would not play (error {error})"));
+        // SAFETY: the library is the system's own; loading it runs nothing of
+        // ours, and its functions are given the types its header has.
+        unsafe {
+            let lib =
+                Library::new("libpulse-simple.so.0").map_err(|e| format!("PulseAudio: {e}"))?;
+            let stream = found::<PaNew>(&lib, b"pa_simple_new\0")?(
+                null(),
+                c"Project Transfer".as_ptr(),
+                PA_STREAM_PLAYBACK,
+                null(),
+                c"Project Transfer sounds".as_ptr(),
+                &spec,
+                null(),
+                attr.as_ref().map_or(null(), |a| a.as_ptr().cast()),
+                &mut error,
+            );
+            if stream.is_null() {
+                return Err(format!("PulseAudio would not play (error {error})"));
+            }
+            Ok(Box::new(Pulse { lib, stream }))
         }
-        let mut done = write(stream, pcm.as_ptr().cast(), pcm.len(), &mut error);
-        if done >= 0 {
-            done = drain(stream, &mut error);
+    }
+}
+
+impl Card for Pulse {
+    fn write(&mut self, pcm: &[u8]) -> Result<(), String> {
+        let mut error: c_int = 0;
+        // SAFETY: as in `open`, and the stream is open until `drop`.
+        let done = unsafe {
+            let write = found::<PaWrite>(&self.lib, b"pa_simple_write\0")?;
+            write(self.stream, pcm.as_ptr().cast(), pcm.len(), &mut error)
+        };
+        match done {
+            0.. => Ok(()),
+            _ => Err(format!("PulseAudio stopped playing (error {error})")),
         }
-        free(stream);
+    }
+
+    fn drain(&mut self) -> Result<(), String> {
+        let mut error: c_int = 0;
+        // SAFETY: as in `write`.
+        let done = unsafe {
+            let drain = found::<PaDrain>(&self.lib, b"pa_simple_drain\0")?;
+            drain(self.stream, &mut error)
+        };
         match done {
             0.. => Ok(()),
             _ => Err(format!("PulseAudio stopped playing (error {error})")),
@@ -82,11 +138,20 @@ fn pulse(pcm: &[u8]) -> Result<(), String> {
     }
 }
 
+impl Drop for Pulse {
+    fn drop(&mut self) {
+        // SAFETY: as in `write`, and nothing uses the stream after this.
+        unsafe {
+            if let Ok(free) = found::<PaFree>(&self.lib, b"pa_simple_free\0") {
+                free(self.stream);
+            }
+        }
+    }
+}
+
 const SND_PCM_STREAM_PLAYBACK: c_int = 0;
 const SND_PCM_FORMAT_S16_LE: c_int = 2;
 const SND_PCM_ACCESS_RW_INTERLEAVED: c_int = 3;
-/// Half a second of room, which no system finds too little.
-const LATENCY_US: c_uint = 500_000;
 
 type Open = unsafe extern "C" fn(*mut *mut c_void, *const c_char, c_int, c_int) -> c_int;
 type SetParams =
@@ -96,43 +161,80 @@ type Recover = unsafe extern "C" fn(*mut c_void, c_int, c_int) -> c_int;
 type Drain = unsafe extern "C" fn(*mut c_void) -> c_int;
 type Close = unsafe extern "C" fn(*mut c_void) -> c_int;
 
-fn alsa(pcm: &[u8]) -> Result<(), String> {
-    // SAFETY: as for PulseAudio above.
-    unsafe {
-        let lib = Library::new("libasound.so.2").map_err(|e| format!("ALSA: {e}"))?;
-        let open: Symbol<Open> = found(&lib, b"snd_pcm_open\0")?;
-        let set_params: Symbol<SetParams> = found(&lib, b"snd_pcm_set_params\0")?;
-        let writei: Symbol<WriteI> = found(&lib, b"snd_pcm_writei\0")?;
-        let recover: Symbol<Recover> = found(&lib, b"snd_pcm_recover\0")?;
-        let drain: Symbol<Drain> = found(&lib, b"snd_pcm_drain\0")?;
-        let close: Symbol<Close> = found(&lib, b"snd_pcm_close\0")?;
-        let mut device: *mut c_void = null_mut();
-        let opened = open(&mut device, c"default".as_ptr(), SND_PCM_STREAM_PLAYBACK, 0);
-        if opened < 0 || device.is_null() {
-            return Err(format!(
-                "ALSA would not open the sound card (error {opened})"
-            ));
-        }
-        let format = SND_PCM_FORMAT_S16_LE;
-        let access = SND_PCM_ACCESS_RW_INTERLEAVED;
-        let set = set_params(device, format, access, 1, RATE, 1, LATENCY_US);
-        let mut result = if set < 0 {
-            Err(format!("ALSA would not play it (error {set})"))
-        } else {
-            write_frames(
-                pcm,
-                |rest| writei(device, rest.as_ptr().cast(), (rest.len() / 2) as c_ulong),
-                |error| recover(device, error, 1) >= 0,
-            )
-        };
-        if result.is_ok() {
-            let drained = drain(device);
-            if drained < 0 {
-                result = Err(format!("ALSA stopped playing (error {drained})"));
+struct Alsa {
+    lib: Library,
+    /// Open until `drop`, before the library goes.
+    device: *mut c_void,
+}
+
+impl Alsa {
+    /// The card holds `latency` microseconds of the sound.
+    fn open(rate: u32, latency: c_uint) -> Result<Box<dyn Card>, String> {
+        // SAFETY: as for PulseAudio above.
+        unsafe {
+            let lib = Library::new("libasound.so.2").map_err(|e| format!("ALSA: {e}"))?;
+            let mut device: *mut c_void = null_mut();
+            let open = found::<Open>(&lib, b"snd_pcm_open\0")?;
+            let opened = open(&mut device, c"default".as_ptr(), SND_PCM_STREAM_PLAYBACK, 0);
+            if opened < 0 || device.is_null() {
+                return Err(format!(
+                    "ALSA would not open the sound card (error {opened})"
+                ));
+            }
+            // From here on `drop` closes the device.
+            let card = Alsa { lib, device };
+            let set = found::<SetParams>(&card.lib, b"snd_pcm_set_params\0")?(
+                device,
+                SND_PCM_FORMAT_S16_LE,
+                SND_PCM_ACCESS_RW_INTERLEAVED,
+                1,
+                rate,
+                1,
+                latency,
+            );
+            match set {
+                0.. => Ok(Box::new(card)),
+                _ => Err(format!("ALSA would not play it (error {set})")),
             }
         }
-        close(device);
-        result
+    }
+}
+
+impl Card for Alsa {
+    fn write(&mut self, pcm: &[u8]) -> Result<(), String> {
+        // SAFETY: as in `open`, and the device is open until `drop`.
+        unsafe {
+            let writei = found::<WriteI>(&self.lib, b"snd_pcm_writei\0")?;
+            let recover = found::<Recover>(&self.lib, b"snd_pcm_recover\0")?;
+            write_frames(
+                pcm,
+                |rest| {
+                    let frames = (rest.len() / 2) as c_ulong;
+                    writei(self.device, rest.as_ptr().cast(), frames)
+                },
+                |error| recover(self.device, error, 1) >= 0,
+            )
+        }
+    }
+
+    fn drain(&mut self) -> Result<(), String> {
+        // SAFETY: as in `write`.
+        let drained = unsafe { found::<Drain>(&self.lib, b"snd_pcm_drain\0")?(self.device) };
+        match drained {
+            0.. => Ok(()),
+            _ => Err(format!("ALSA stopped playing (error {drained})")),
+        }
+    }
+}
+
+impl Drop for Alsa {
+    fn drop(&mut self) {
+        // SAFETY: as in `write`, and nothing uses the device after this.
+        unsafe {
+            if let Ok(close) = found::<Close>(&self.lib, b"snd_pcm_close\0") {
+                close(self.device);
+            }
+        }
     }
 }
 

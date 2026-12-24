@@ -9,11 +9,13 @@ use super::preview_keys::{At, KEYS, Keys, line_with_it};
 use super::preview_row::{Click, Row, TEXT, row};
 use super::preview_view::{Lists, Picked};
 use super::theme::Palette;
-use super::widgets;
+use super::{tour, widgets};
 use crate::transfer::Preview;
 use crate::viewer::Copies;
 use egui::text::LayoutJob;
-use egui::{Color32, FontId, Id, RichText, Role, Sense, TextFormat, Ui, UiBuilder, WidgetInfo};
+use egui::{
+    Color32, FontId, Id, Rect, RichText, Role, Sense, TextFormat, Ui, UiBuilder, WidgetInfo, pos2,
+};
 
 /// A list's lines, and what they are drawn as.
 pub(super) struct List<'a> {
@@ -186,7 +188,14 @@ fn draw(ui: &mut Ui, p: &Preview, list: &List<'_>, keys: Option<Keys>) -> Option
                 node.set_active_descendant(on);
             });
         }
-        match row(ui, r, id, at) {
+        let whole = r.tick.is_some() && r.openable;
+        let from = ui.cursor().min;
+        let click = row(ui, r, id, at);
+        if whole {
+            let to = pos2(ui.max_rect().right(), ui.min_rect().bottom());
+            tour::mark_at(ui, tour::Target::Lines, Rect::from_min_max(from, to));
+        }
+        match click {
             Some(Click::Ignore) => {
                 let d = Draft::for_path(&line.rel, line.is_dir);
                 picked = Some(Picked::Ignore(Box::new(d)));

@@ -6,7 +6,7 @@ use super::said;
 use super::theme::Palette;
 use super::tips::Tips as _;
 use super::widgets::{self, display_path};
-use super::{App, Confirm, links, menu, peer_name, pull_offer};
+use super::{App, Confirm, links, menu, peer_name, pull_offer, tour};
 use crate::core::{Action, UiState};
 use crate::model::{Folder, Project};
 use crate::net::may_ask;
@@ -90,8 +90,12 @@ impl App {
             ),
         ];
         let [here_w, there_w] = column_widths(ui.available_width(), natural);
-        widgets::section(ui, "Folders");
-        Grid::new(("folders", p.id))
+        ui.horizontal(|ui| {
+            widgets::section(ui, "Folders");
+            links::room(ui);
+            tour::offer_beside(ui, tour::Topic::Folders);
+        });
+        let table = Grid::new(("folders", p.id))
             .num_columns(3)
             .spacing([GAP, 6.0])
             // Each cell sets its own column's width below; the last column
@@ -161,9 +165,12 @@ impl App {
                     ui.end_row();
                 }
             });
+        tour::mark(ui, tour::Target::FolderTable, &table.response);
         ui.add_space(2.0);
         ui.horizontal_wrapped(|ui| {
-            if widgets::quiet(ui, "Add folder", Some(pal.route)).clicked()
+            let add = widgets::quiet(ui, "Add folder", Some(pal.route));
+            tour::mark(ui, tour::Target::AddFolder, &add);
+            if add.clicked()
                 && let Some(path) = self.pick_folder("Choose a folder to add to this project")
             {
                 self.act(Action::AddFolder(p.id, path));

@@ -62,8 +62,9 @@ On Linux, building needs a C compiler (`build-essential` on Debian and
 Ubuntu), though only to link with, as Apple's tools do on a Mac and the
 Visual Studio C++ Build Tools on Windows, whose `rc.exe` also gives the app
 its icon. No C goes into the app: TLS uses Graviola, whose assembly rustc
-builds, and BLAKE3 its `pure` feature. On Intel and AMD, BLAKE3's build still
-tries the C compiler on an empty program, and carries on without one.
+builds, BLAKE3 its `pure` feature, and the tours' recordings `opus-pure`. On
+Intel and AMD, BLAKE3's build still tries the C compiler on an empty program,
+and carries on without one.
 `CC=false cargo build` fails when a new dependency needs C, as linking
 doesn't read `CC`. `cc` and `ring` are still in `Cargo.lock`, for features
 that are off.
@@ -175,6 +176,24 @@ says which at the top of that log.
 and projects. Run it whenever the main window looks different, and commit the
 image. On macOS the session bar leaves space for the system's window
 buttons. On Linux and Windows the app draws them at the right.
+
+The tours in `src/ui/tour` take positions from the window. `tour::mark`,
+where a control is made, says that a step is about it, and a tour leaves out
+the steps whose control doesn't show. The guide and the player have a strip
+of the window to themselves (`stage.rs`), so they never cover what they
+point at. For a new tour, add its topic, steps and titles to `script.rs`,
+mark the controls, offer it with `tour::offer`, or `tour::offer_beside` in a
+sheet's row of buttons, and add it to `tests/ui_support/tours.rs`. The tests
+and the pictures go through that list.
+
+The player in `src/narration` uses only the recordings and word timings in
+`assets/tours`. A headless window uses the same timing without audio. Tests
+never open an audio device: they give the player a stand-in for the speaker.
+
+The recordings are Ogg Opus files, which take a fifth of the room of a WAV and
+which `opus-pure`, Rust alone, decodes to the exact sample. The player
+hands a system 20 ms at a time (`Feed`), so that a voice told to stop fades
+out instead of clicking. A new system's player only passes those pieces on.
 
 Edit the scripts in [tts/tours.json](tts/tours.json). Run `cargo tts setup`
 once, then `cargo tts render pull` to record and check a preview of the Pull

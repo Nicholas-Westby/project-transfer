@@ -4,7 +4,7 @@
 use super::input_picker::typed_inputs;
 use super::preview_view::small_ticks;
 use super::theme::Palette;
-use super::{marks, menu, said, widgets};
+use super::{marks, menu, said, tour, widgets};
 use crate::command_inputs::PREFIX;
 use crate::command_text::{CommandText, MAX_COMMAND_DESCRIPTION_CHARS, name_problem};
 use crate::input_types::CustomType;
@@ -94,6 +94,7 @@ pub(super) fn command_fields(
     )
     .inner;
     named(&r, "Command", &text.line);
+    tour::mark(ui, tour::Target::Script, &r);
     let shell = if cfg!(windows) {
         "PowerShell"
     } else {
@@ -117,7 +118,8 @@ pub(super) fn command_fields(
         "To ask for a value each time it runs, use a variable that starts with `{PREFIX}`, \
          such as `\"${PREFIX}RELEASE_NOTES\"`."
     );
-    ui.add(Label::new(small_ticks(&help, muted)).wrap());
+    let help = ui.add(Label::new(small_ticks(&help, muted)).wrap());
+    tour::mark(ui, tour::Target::Inputs, &help);
     typed_inputs(ui, text, custom);
 }
 

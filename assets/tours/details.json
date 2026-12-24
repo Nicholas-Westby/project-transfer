@@ -1,0 +1,95 @@
+{
+  "script": "Sync details sends folder information, descriptions and commands. Use it when the files can stay where they are.",
+  "words": [
+    {
+      "w": "Sync",
+      "s": 0.125,
+      "e": 0.45
+    },
+    {
+      "w": "details",
+      "s": 0.525,
+      "e": 1.155
+    },
+    {
+      "w": "sends",
+      "s": 1.4,
+      "e": 1.75
+    },
+    {
+      "w": "folder",
+      "s": 1.875,
+      "e": 2.275
+    },
+    {
+      "w": "information,",
+      "s": 2.3,
+      "e": 3.035
+    },
+    {
+      "w": "descriptions",
+      "s": 3.42,
+      "e": 4.2
+    },
+    {
+      "w": "and",
+      "s": 4.4,
+      "e": 4.5
+    },
+    {
+      "w": "commands.",
+      "s": 4.55,
+      "e": 5.175
+    },
+    {
+      "w": "Use",
+      "s": 5.89,
+      "e": 6.205
+    },
+    {
+      "w": "it",
+      "s": 6.255,
+      "e": 6.355
+    },
+    {
+      "w": "when",
+      "s": 6.405,
+      "e": 6.505
+    },
+    {
+      "w": "the",
+      "s": 6.53,
+      "e": 6.605
+    },
+    {
+      "w": "files",
+      "s": 6.705,
+      "e": 7.13
+    },
+    {
+      "w": "can",
+      "s": 7.18,
+      "e": 7.305
+    },
+    {
+      "w": "stay",
+      "s": 7.38,
+      "e": 7.63
+    },
+    {
+      "w": "where",
+      "s": 7.68,
+      "e": 7.855
+    },
+    {
+      "w": "they",
+      "s": 7.905,
+      "e": 8.03
+    },
+    {
+      "w": "are.",
+      "s": 8.13,
+      "e": 8.335
+    }
+  ]
+}

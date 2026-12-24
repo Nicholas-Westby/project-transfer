@@ -1,0 +1,85 @@
+{
+  "script": "Send everything includes ignored files for one transfer. Leave it off to keep your usual exclusions.",
+  "words": [
+    {
+      "w": "Send",
+      "s": 0.12,
+      "e": 0.515
+    },
+    {
+      "w": "everything",
+      "s": 0.74,
+      "e": 1.28
+    },
+    {
+      "w": "includes",
+      "s": 1.355,
+      "e": 1.885
+    },
+    {
+      "w": "ignored",
+      "s": 2.055,
+      "e": 2.605
+    },
+    {
+      "w": "files",
+      "s": 2.68,
+      "e": 3.23
+    },
+    {
+      "w": "for",
+      "s": 3.28,
+      "e": 3.38
+    },
+    {
+      "w": "one",
+      "s": 3.43,
+      "e": 3.605
+    },
+    {
+      "w": "transfer.",
+      "s": 3.655,
+      "e": 4.22
+    },
+    {
+      "w": "Leave",
+      "s": 4.935,
+      "e": 5.175
+    },
+    {
+      "w": "it",
+      "s": 5.2,
+      "e": 5.25
+    },
+    {
+      "w": "off",
+      "s": 5.325,
+      "e": 5.655
+    },
+    {
+      "w": "to",
+      "s": 5.95,
+      "e": 6.05
+    },
+    {
+      "w": "keep",
+      "s": 6.1,
+      "e": 6.325
+    },
+    {
+      "w": "your",
+      "s": 6.375,
+      "e": 6.475
+    },
+    {
+      "w": "usual",
+      "s": 6.55,
+      "e": 6.975
+    },
+    {
+      "w": "exclusions.",
+      "s": 7.025,
+      "e": 7.805
+    }
+  ]
+}

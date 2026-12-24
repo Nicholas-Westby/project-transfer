@@ -50,11 +50,12 @@ impl App {
                             }
                             match project {
                                 Some(p) => {
-                                    super::scroll::show(
-                                        ui,
-                                        ScrollArea::vertical().auto_shrink([false, false]),
-                                        |ui| self.project_body(ui, s, p),
-                                    );
+                                    let mut area =
+                                        ScrollArea::vertical().auto_shrink([false, false]);
+                                    if self.tour.playing() {
+                                        area = area.id_salt("tour project");
+                                    }
+                                    super::scroll::show(ui, area, |ui| self.project_body(ui, s, p));
                                 }
                                 None => self.no_projects(ui),
                             }
@@ -152,6 +153,7 @@ impl App {
                         .on_hover_cursor(egui::CursorIcon::Text)
                         .tip("Click or press Enter to rename this project");
                     let r = said::named(r, &format!("{}, rename project", p.name));
+                    super::tour::mark(ui, super::tour::Target::ProjectName, &r);
                     title_field::back(ui, FIELD, &r);
                     if r.clicked() {
                         self.view.rename_project = Some((p.id, p.name.clone()));

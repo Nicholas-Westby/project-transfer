@@ -30,6 +30,7 @@ pub mod missing_library;
 pub mod model;
 pub mod naming;
 pub mod nap;
+mod narration;
 pub mod net;
 pub mod notifications;
 pub mod plain;

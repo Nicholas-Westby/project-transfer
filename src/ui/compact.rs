@@ -43,6 +43,7 @@ pub(super) fn toggle(ui: &mut Ui, view: CommandView) -> Option<CommandView> {
         })
         .inner
         .tip("List the groups and the commands by name only. Choose a name to see its command.");
+    super::tour::mark(ui, super::tour::Target::Compact, &r);
     r.changed().then_some(match on {
         true => CommandView::Compact,
         false => CommandView::Full,

@@ -40,6 +40,7 @@ impl App {
             Atom::custom(IdSalt::new("peer chevron"), chevron_room),
         );
         let button = widgets::frameless(ui, Button::new(atoms));
+        super::tour::mark(ui, super::tour::Target::Peer, &button);
         let (rect, mid) = (button.rect, button.rect.center().y);
         let dot_at = egui::pos2(rect.left() + DOT / 2.0, mid);
         ui.painter()

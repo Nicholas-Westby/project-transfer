@@ -13,6 +13,9 @@ mod system;
 #[path = "play_windows.rs"]
 mod system;
 
+#[cfg(target_os = "linux")]
+pub(crate) use system::speech;
+
 /// How long the header of the app's WAV files is, before the samples.
 #[cfg(any(test, target_os = "linux", target_os = "macos"))]
 const HEADER: usize = 44;

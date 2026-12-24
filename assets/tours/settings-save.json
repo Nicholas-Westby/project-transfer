@@ -1,0 +1,80 @@
+{
+  "script": "Choose Save settings to keep your other changes. Cancel closes this window without saving them.",
+  "words": [
+    {
+      "w": "Choose",
+      "s": 0.115,
+      "e": 0.505
+    },
+    {
+      "w": "Save",
+      "s": 0.63,
+      "e": 0.955
+    },
+    {
+      "w": "settings",
+      "s": 1.03,
+      "e": 1.485
+    },
+    {
+      "w": "to",
+      "s": 1.63,
+      "e": 1.705
+    },
+    {
+      "w": "keep",
+      "s": 1.755,
+      "e": 1.955
+    },
+    {
+      "w": "your",
+      "s": 1.98,
+      "e": 2.055
+    },
+    {
+      "w": "other",
+      "s": 2.105,
+      "e": 2.305
+    },
+    {
+      "w": "changes.",
+      "s": 2.355,
+      "e": 2.92
+    },
+    {
+      "w": "Cancel",
+      "s": 3.635,
+      "e": 4.075
+    },
+    {
+      "w": "closes",
+      "s": 4.175,
+      "e": 4.65
+    },
+    {
+      "w": "this",
+      "s": 4.7,
+      "e": 4.875
+    },
+    {
+      "w": "window",
+      "s": 4.95,
+      "e": 5.375
+    },
+    {
+      "w": "without",
+      "s": 5.705,
+      "e": 6.0
+    },
+    {
+      "w": "saving",
+      "s": 6.075,
+      "e": 6.45
+    },
+    {
+      "w": "them.",
+      "s": 6.5,
+      "e": 6.72
+    }
+  ]
+}

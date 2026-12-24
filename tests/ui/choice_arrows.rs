@@ -173,6 +173,7 @@ fn the_arrows_stay_among_help_topics_and_kinds_of_command() {
             "Control API",
             "Keyboard, screen readers and text size",
             "Project guide",
+            "Tours",
         ],
     );
     keeps(&mut h, "help topics", &topics);

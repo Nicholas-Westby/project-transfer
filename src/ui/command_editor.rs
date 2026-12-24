@@ -142,7 +142,8 @@ impl App {
 pub(super) fn share_box(ui: &mut Ui, share: &mut bool) {
     ui.add_space(8.0);
     grouped(ui, |ui| {
-        tick_mark::checkbox(ui, share, "Share with other projects");
+        let r = tick_mark::checkbox(ui, share, "Share with other projects");
+        super::tour::mark(ui, super::tour::Target::Share, &r);
         choice_note(
             ui,
             "Other projects can add it linked or as a separate copy. Unless hidden, transfers send the shared script to paired computers. Each project keeps its own remote permissions.",

@@ -27,13 +27,15 @@ pub(super) fn remote_box(
     shared: bool,
 ) {
     ui.add_space(10.0);
-    widgets::muted(ui, "Remote runs");
+    let heading = widgets::muted(ui, "Remote runs");
     // One unpaired while the sheet was open is no longer there to tick.
     ticked.retain(|id| s.peer(*id).is_some());
     if s.peers.is_empty() {
         widgets::small_muted(ui, "Pair a computer to let it run this command here.");
     } else {
-        ticks(ui, s, ticked, true);
+        let boxes = ui.scope(|ui| ticks(ui, s, ticked, true)).response.rect;
+        let all = heading.rect.union(boxes);
+        super::tour::mark_at(ui, super::tour::Target::Remote, all);
         approval(ui, ticked, gated);
         if shared {
             widgets::small_muted(

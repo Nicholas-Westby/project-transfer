@@ -1,14 +1,14 @@
 //! A low window, and what comes into view: the introduction of the
 //! proposal sheet scrolls with the items where it would leave them no
 //! room, its own buttons stay in the window, and an item that opens shows
-//! with its buttons.
+//! with its buttons. And at every size, what says that a proposal waits.
 
 use super::proposals::{settle, with};
 use crate::ui_support::a11y::{focused, focused_name};
 use crate::ui_support::proposals;
 use crate::ui_support::remote::DESKTOP;
-use crate::ui_support::{NoPicker, SIZE, build};
-use egui::{Key, Pos2, Rect};
+use crate::ui_support::{FakeBackend, NoPicker, SIZE, SMALLEST, build};
+use egui::{Key, Pos2, Rect, accesskit::Role, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::UiState;
@@ -139,4 +139,43 @@ fn press(h: &mut H, name: &str) {
     h.run_ok();
     h.key_press(Key::Enter);
     h.run_ok();
+}
+
+/// A sheet's row of buttons has one at each of its ends.
+#[test]
+fn what_says_that_a_proposal_waits_covers_nothing_of_the_sheet() {
+    let sizes = [
+        SIZE,
+        SMALLEST,
+        [733.0, 480.0],
+        [550.0, 360.0],
+        [450.0, 300.0],
+    ];
+    for size in sizes {
+        let fake = FakeBackend::seeded();
+        let mut h = build(fake.clone(), Box::new(NoPicker), size, 1.0, false);
+        h.get_by_label("Settings").click_accesskit();
+        h.run_ok();
+        fake.update(proposals::new_one);
+        h.run_ok();
+        // Its text and the frame round that.
+        let words = "Desktop Swift Heron proposed a new command. It shows once you close this.";
+        let notice = h.get_by_label(words).rect().expand2(vec2(12.0, 8.0));
+        let screen = h.ctx.content_rect();
+        assert!(screen.contains_rect(notice), "{size:?}: {notice}");
+        let title = h.get_by_role_and_label(Role::Heading, "Settings").rect();
+        let over = notice.intersect(title).height();
+        assert!(over < 5.0, "{size:?}: {title} under {notice}");
+        let mut buttons = vec!["General", "Tour · Settings", "Cancel", "Save settings"];
+        if !cfg!(target_os = "macos") {
+            buttons.push("Minimize window");
+        }
+        for name in buttons {
+            let button = h.get_by_label(name).rect();
+            assert!(
+                !notice.intersects(button),
+                "{size:?}: {name} under {notice}"
+            );
+        }
+    }
 }

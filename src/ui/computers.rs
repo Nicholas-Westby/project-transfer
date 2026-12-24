@@ -6,7 +6,7 @@ use super::session_bar::peer_status;
 use super::theme::Palette;
 use super::tick_mark;
 use super::widgets::{self, dot};
-use super::{App, Confirm, Sheet, dialogs, pair_again, rows};
+use super::{App, Confirm, Sheet, dialogs, pair_again, rows, tour};
 use crate::core::{Action, PeerView, UiState};
 use crate::model::{InstanceId, Permissions};
 use crate::transfer::projects::now_ms;
@@ -33,7 +33,8 @@ impl App {
                         ..Default::default()
                     })
                     .show(ui, |ui| {
-                        self.discovered_list(ui, s);
+                        let found = ui.scope(|ui| self.discovered_list(ui, s)).response;
+                        tour::mark(ui, tour::Target::Nearby, &found);
                         ui.add_space(14.0);
                         self.add_by_address(ui, s);
                         ui.add_space(18.0);
@@ -41,7 +42,8 @@ impl App {
                     });
             });
             ui.add_space(12.0);
-            dialogs::right_row(ui, |ui| ui.button("Close").clicked()).inner
+            let offer = |ui: &mut Ui| tour::offer_beside(ui, tour::Topic::Computers);
+            dialogs::status_row(ui, offer, |ui| ui.button("Close").clicked())
         });
         if (r.inner || r.dismissed) && self.view.sheet == Sheet::Computers {
             self.view.sheet = Sheet::None;
@@ -138,7 +140,7 @@ impl App {
         );
         let old = p.peer.allows;
         let mut new = old;
-        ui.indent(("allows", p.peer.id), |ui| {
+        let boxes = ui.indent(("allows", p.peer.id), |ui| {
             if again {
                 widgets::small_muted(ui, pair_again::update_first(name));
             }
@@ -168,6 +170,7 @@ impl App {
                 widgets::caution(ui, &caution);
             }
         });
+        tour::mark(ui, tour::Target::Allow, &boxes.response);
         if new != old {
             let revokes = (old.may_push_to_me && !new.may_push_to_me)
                 || (old.may_pull_from_me && !new.may_pull_from_me);
@@ -187,7 +190,7 @@ impl App {
         ui.add(egui::Label::new(super::preview_view::ticks(&text, pal.muted())).wrap());
         let mut send = false;
         let mut field = None;
-        ui.horizontal(|ui| {
+        let row = ui.horizontal(|ui| {
             let r = widgets::field(
                 ui,
                 TextEdit::singleline(&mut self.view.address)
@@ -203,6 +206,7 @@ impl App {
                 .add_enabled(ok, egui::Button::new("Add computer"))
                 .clicked();
         });
+        tour::mark(ui, tour::Target::Address, &row.response);
         if send && !self.view.address.trim().is_empty() {
             self.act(Action::AddByAddress(self.view.address.trim().to_string()));
         }

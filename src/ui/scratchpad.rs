@@ -1,6 +1,6 @@
 //! The editor keeps its draft when a new note arrives. Sending a copy
 //! and saving the local note are independent actions.
-use super::{App, Sheet, dialogs, said, sheet_room, widgets};
+use super::{App, Sheet, dialogs, said, sheet_room, tour, widgets};
 use crate::core::{Action, UiState};
 use crate::model::InstanceId;
 use crate::scratchpad::links::Link;
@@ -78,12 +78,7 @@ impl App {
             n => format!("Scratchpad ({n})"),
         };
         if widgets::quiet(ui, &label, None).clicked() {
-            let mut draft = Draft {
-                peer: s.selected_peer,
-                ..Default::default()
-            };
-            draft.open(s.scratchpad.first());
-            self.view.sheet = Sheet::Scratchpad(draft);
+            self.view.sheet = Sheet::Scratchpad(Draft::opened(s));
         }
     }
 
@@ -135,6 +130,7 @@ impl App {
                 _ => None,
             };
             let status = |ui: &mut Ui| {
+                tour::offer_beside(ui, tour::Topic::Scratchpad);
                 if let Some(said) = said {
                     let r = widgets::muted(ui, said);
                     said::polite(ui, &r);
@@ -158,6 +154,16 @@ impl App {
 }
 
 impl Draft {
+    /// The scratchpad as it opens: on the first note.
+    pub(super) fn opened(s: &UiState) -> Draft {
+        let mut draft = Draft {
+            peer: s.selected_peer,
+            ..Default::default()
+        };
+        draft.open(s.scratchpad.first());
+        draft
+    }
+
     fn open(&mut self, entry: Option<&Entry>) {
         self.original = entry.cloned();
         self.note = entry.map(|e| e.note.clone()).unwrap_or_default();

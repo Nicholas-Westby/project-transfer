@@ -121,6 +121,15 @@ AtomicBool
 AtomicU64
 AtomicU8
 AtomicUsize
+AudioQueue
+AudioQueueAllocateBuffer
+AudioQueueBufferRef
+AudioQueueDispose
+AudioQueueEnqueueBuffer
+AudioQueueNewOutput
+AudioQueueRef
+AudioQueueStart
+AudioStreamBasicDescription
 AwaySounds
 BadCharOnWindows
 BadSignature
@@ -152,6 +161,7 @@ cargoBin
 cargoHome
 CaseCollision
 CaseInsensitive
+cbSize
 CCursor
 CentralPanel
 CertificateDer
@@ -174,6 +184,7 @@ ChainEdit
 ChainRun
 ChangeChain
 ChangeTag
+CharIndex
 CheckBox
 CheckChanges
 CheckFailed
@@ -181,6 +192,7 @@ CheckForUpdate
 ChildStderr
 ChildStdout
 CipherSuite
+CircleShape
 ClassBuilder
 ClassType
 ClearAll
@@ -234,6 +246,7 @@ CoolThings
 CopyImage
 CopySharedCommand
 CopyText
+CoreAudioBaseTypes
 CoreServices
 CornerRadius
 CountFiles
@@ -278,6 +291,7 @@ DropGuard
 dSYM
 DTDs
 DuplexStream
+dwBufferLength
 dwForwardDest
 dwForwardMask
 dwForwardMetric1
@@ -356,6 +370,7 @@ FolderNames
 FolderPicker
 FolderPreview
 FolderScan
+FolderTable
 FontData
 FontDefinitions
 FontFamily
@@ -378,6 +393,7 @@ GeneralCategoryGroup
 Get-ChildItem
 GetACP
 GetCurrentProcess
+GetCurrentThread
 GetDiskFreeSpaceExW
 GetExitCodeProcess
 GetFile
@@ -464,6 +480,9 @@ JetBrainsMono-Regular
 JobObjects
 JoinHandle
 JoinSet
+kAudioFormatFlagIsPacked
+kAudioFormatFlagIsSignedInteger
+kAudioFormatLinearPCM
 kCFStringNormalizationFormC
 KeepOpen
 KeptBy
@@ -492,6 +511,7 @@ LocalFree
 LocalHost
 LocalShare
 LogLevel
+lpData
 LSMinimumSystemVersion
 MacBook
 MacOS
@@ -505,7 +525,13 @@ MakeSymlink
 MapMode
 MaskInput
 MathSymbol
+mAudioData
+mAudioDataByteSize
 MaybeUninit
+mBitsPerChannel
+mBytesPerFrame
+mBytesPerPacket
+mChannelsPerFrame
 mDNS
 MenuBar
 MenuButton
@@ -515,6 +541,9 @@ MenuItemRadio
 MessageDialog
 MessageLevel
 MetadataExt
+mFormatFlags
+mFormatID
+mFramesPerPacket
 MiB
 MlDsa65
 MlDsaKey
@@ -525,6 +554,8 @@ MorePairTime
 MouseWheel
 MouseWheelSource
 MouseWheelUnit
+mReserved
+mSampleRate
 MultilineTextInput
 MutexGuard
 mˌɑŋɡOdˌibˈi
@@ -536,8 +567,11 @@ NativeCommandError
 NativeOptions
 NativePicker
 NATs
+nAvgBytesPerSec
+nBlockAlign
 nCD
 nCD-
+nChannels
 NetEvent
 NetworkManagement
 NewChain
@@ -552,6 +586,7 @@ nOn
 NoNap
 NonCapturing
 NonInteractive
+NonNull
 NonspacingMark
 NonZeroU32
 NoPicker
@@ -561,12 +596,16 @@ NorthWest
 NotADirectory
 NotAllowed
 NotApproved
+NoteSave
+NoteSend
+NoteText
 NotFound
 NotMade
 NotStarted
 NotThePairedComputer
 NotThere
 NSActivityOptions
+nSamplesPerSec
 NSApplication
 NSArray
 NSBonjourServices
@@ -659,6 +698,7 @@ PartialOrd
 PastRun
 PathBuf
 PathShape
+PathStroke
 PaWrite
 paypaI
 PCs
@@ -704,7 +744,9 @@ ProgressPreference
 ProjectId
 ProjectIgnores
 ProjectInfo
+ProjectName
 ProjectsChanged
+ProjectsFolder
 ProjectSort
 ProjectSummary
 projectTransferAt
@@ -882,6 +924,7 @@ SetTakeProposals
 setTarget
 SetTextSize
 SetTheme
+SetThreadPriority
 SetValue
 SetWatch
 ShapeIdx
@@ -1005,6 +1048,7 @@ TransferState
 TransferStatus
 TryFrom
 TryLockError
+TryRecvError
 TrySendError
 TurnedAway
 TypedInput
@@ -1042,8 +1086,19 @@ VolumeSerialNumber
 WaitAnswer
 WaitForSingleObject
 WAVEfmt
+waveOut
+waveOutClose
+waveOutGetErrorTextW
+waveOutGetPosition
+waveOutOpen
+waveOutPrepareHeader
+waveOutReset
+waveOutUnprepareHeader
+waveOutWrite
+wBitsPerSample
 WebName
 WebPEncoder
+wFormatTag
 WgpuTestRenderer
 WhatBody
 WhyStopped
@@ -1063,6 +1118,7 @@ WriteI
 WriteLine
 WritesTo
 WScript
+wType
 x0B
 x0C
 x2Qd

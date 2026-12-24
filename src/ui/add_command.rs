@@ -7,7 +7,7 @@ use super::chain_remote::edit_reaches;
 use super::command_editor::{command_fields, linked_note, links_run, share_box};
 use super::remote_box::remote_box;
 use super::shared_list::{live_shared, pick_shared};
-use super::{App, Confirm, Sheet, dialogs, widgets};
+use super::{App, Confirm, Sheet, dialogs, tour, widgets};
 use crate::backup::Operation;
 use crate::command_text::CommandText;
 use crate::core::{Action, GrantKind, UiState};
@@ -108,7 +108,7 @@ impl App {
                 return edit_shared(ui, s, e);
             }
             dialogs::sheet_title(ui, "Add command");
-            super::arrows::group(ui, |ui| {
+            let kinds = super::arrows::group(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     let new = !d.from_shared && !d.built_in && !d.composing;
                     if super::marks::choice(ui, new, "New command").clicked() {
@@ -126,8 +126,10 @@ impl App {
                     if super::marks::choice(ui, d.composing, "Chain").clicked() {
                         (d.composing, d.built_in) = (true, false);
                     }
+                    ui.min_rect()
                 })
             });
+            tour::mark_at(ui, tour::Target::Kinds, kinds.inner);
             ui.add_space(10.0);
             if d.composing {
                 return super::chain_editor::body(ui, s, p, &mut d.chain, "Add chain").map(added);
@@ -227,7 +229,10 @@ fn new_command(ui: &mut Ui, s: &UiState, d: &mut Draft) -> Option<Asked> {
         share_box(ui, &mut d.share);
         remote_box(ui, s, d.project, &mut d.remote, &mut d.gated, None, d.share);
     });
-    dialogs::button_row(ui, "Add command", false, d.text.savable(None)).map(added)
+    dialogs::save_row(ui, "Add command", d.text.savable(None), |ui| {
+        tour::offer_beside(ui, tour::Topic::Editor)
+    })
+    .map(added)
 }
 
 fn edit_shared(ui: &mut Ui, s: &UiState, e: &mut SharedEdit) -> Option<Asked> {

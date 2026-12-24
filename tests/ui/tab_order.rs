@@ -15,12 +15,16 @@ use project_transfer::ui::App;
 type H = Harness<'static, App>;
 
 fn app(set: impl FnOnce(&mut UiState)) -> H {
+    app_in(SIZE, set)
+}
+
+fn app_in(size: [f32; 2], set: impl FnOnce(&mut UiState)) -> H {
     let fake = FakeBackend::seeded();
     fake.update(set);
     let mut h = build(
         fake,
         Box::new(crate::ui_support::NoPicker),
-        SIZE,
+        size,
         1.0,
         false,
     );
@@ -126,7 +130,9 @@ fn tab_goes_through_the_main_window_in_reading_order() {
 
 #[test]
 fn along_a_row_tab_goes_left_to_right() {
-    let mut h = app(|_| {});
+    // Tall enough for all of it: where Tab scrolls, two rows would each be
+    // brought to the same height and look like one.
+    let mut h = app_in([SIZE[0], 1400.0], |_| {});
     let stops = stops(&mut h);
     assert!(stops.len() > 30, "{}", stops.len());
     for pair in stops.windows(2) {

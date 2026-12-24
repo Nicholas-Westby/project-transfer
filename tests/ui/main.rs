@@ -118,6 +118,7 @@ mod targets;
 mod text_size;
 mod theme_picker;
 mod tips;
+mod tours;
 mod transfer;
 mod typed_inputs;
 mod typed_local;

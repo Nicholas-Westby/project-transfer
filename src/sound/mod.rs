@@ -10,6 +10,8 @@ pub mod chime;
 mod line;
 mod notifications;
 mod play;
+#[cfg(target_os = "linux")]
+pub(crate) use play::speech;
 #[cfg(test)]
 pub(crate) mod testing;
 

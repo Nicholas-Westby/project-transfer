@@ -3,7 +3,8 @@
 //! `help_sheet`; the list of topics shows once there is more than one.
 
 use super::{
-    App, Sheet, command_search::Search, control_api, dialogs, help_keys, help_search, settings,
+    App, Sheet, add_command, command_search::Search, control_api, dialogs, help_keys, help_search,
+    scratchpad, settings, tour,
 };
 use crate::core::UiState;
 use egui::Ui;
@@ -16,17 +17,20 @@ pub enum Topic {
     /// Using the window by keyboard, and its text size.
     Keys,
     Guide,
+    /// The narrated tours, to start from here.
+    Tours,
 }
 
 impl Topic {
     /// Every topic, in the order Help lists them.
-    pub const ALL: &'static [Topic] = &[Topic::ControlApi, Topic::Keys, Topic::Guide];
+    pub const ALL: &'static [Topic] = &[Topic::ControlApi, Topic::Keys, Topic::Guide, Topic::Tours];
 
     pub fn title(self) -> &'static str {
         match self {
             Topic::Guide => "Project guide",
             Topic::ControlApi => "Control API",
             Topic::Keys => "Keyboard, screen readers and text size",
+            Topic::Tours => "Tours",
         }
     }
 }
@@ -43,6 +47,7 @@ pub struct Draft {
 pub(super) enum Asked {
     OpenSettings,
     Recovery,
+    Tour(tour::Topic),
 }
 
 impl App {
@@ -89,6 +94,7 @@ impl App {
                         help_keys::help(ui);
                         None
                     }
+                    Topic::Tours => tour::list(ui, !s.projects.is_empty()).map(Asked::Tour),
                 }
             });
             d.search.enter.lead(ui, found, false);
@@ -109,8 +115,30 @@ impl App {
                 reveal_control_api: true,
                 ..settings::Draft::from(&s.me)
             }),
+            Some(Asked::Tour(topic)) => {
+                self.tour.open(topic);
+                self.toured(s, topic)
+            }
             None if close || r.dismissed => Sheet::None,
             None => Sheet::Help(d),
         };
+    }
+
+    /// The sheet a tour is of, or none for one of the window, with the
+    /// project in it.
+    fn toured(&mut self, s: &UiState, topic: tour::Topic) -> Sheet {
+        match topic {
+            tour::Topic::Computers => Sheet::Computers,
+            tour::Topic::Settings => Sheet::Settings(settings::Draft::from(&s.me)),
+            tour::Topic::Scratchpad => Sheet::Scratchpad(scratchpad::Draft::opened(s)),
+            tour::Topic::Editor => match self.view.selected {
+                Some(p) => Sheet::AddCommand(add_command::Draft::new(p)),
+                None => Sheet::None,
+            },
+            _ => {
+                self.view.selection = None;
+                Sheet::None
+            }
+        }
     }
 }

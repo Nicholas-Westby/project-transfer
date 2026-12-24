@@ -7,6 +7,7 @@ use super::preview_keys::{self, KEYS};
 use super::preview_line::{List, lines, path_line};
 use super::said;
 use super::theme::Palette;
+use super::tour::{self, Target};
 use super::widgets::{self, plural};
 use super::{focus, rows};
 use crate::core::Action;
@@ -94,6 +95,7 @@ pub fn show(ui: &mut Ui, p: &Preview, peer: &str) -> Option<Picked> {
         if c.unticked > 0 {
             count(ui, c.unticked, "unticked", pal.muted());
         }
+        tour::mark_at(ui, Target::Counts, ui.min_rect());
         picked = ignore_files(ui, p.request.send_everything);
     });
     ui.add_space(8.0);
@@ -206,7 +208,11 @@ pub(super) fn ignore_files(ui: &mut Ui, send_everything: bool) -> Option<Picked>
     }
     rows::at_end(ui, "ignore files", 0.0, |ui| {
         let ignore = !send_everything && widgets::quiet(ui, "Ignore files…", Some(route)).clicked();
-        explain(ui).or_else(|| ignore.then(|| Picked::Ignore(Box::new(Draft::blank()))))
+        let explain = explain(ui);
+        if !send_everything {
+            tour::mark_at(ui, Target::Ignore, ui.min_rect());
+        }
+        explain.or_else(|| ignore.then(|| Picked::Ignore(Box::new(Draft::blank()))))
     })
 }
 

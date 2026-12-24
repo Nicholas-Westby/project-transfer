@@ -3,6 +3,7 @@
 use super::theme::Palette;
 use super::tick_mark;
 use super::tips::Tips as _;
+use super::tour::{self, Target};
 use super::widgets;
 use super::{App, Confirm, pair_again, pull_offer};
 use crate::core::{Action, TransferState, UiState};
@@ -167,6 +168,12 @@ pub(super) fn transfer_buttons(
                     })
                 })
                 .inner;
+            let target = match kind {
+                TransferKind::Pull => Target::Pull,
+                TransferKind::Push => Target::Push,
+                TransferKind::Sync => Target::Sync,
+            };
+            tour::mark(ui, target, &r);
             let r = match kind {
                 TransferKind::Sync => r.tip(SYNC_TRANSFER_HELP),
                 _ => r,
@@ -207,7 +214,15 @@ impl App {
             self.start_transfer(s, p.id, kind);
         }
         ui.add_space(6.0);
-        self.send_everything_row(ui);
+        // Stack the link below the checkbox and its explanation before
+        // they push the whole project wider than its scroll area.
+        super::rows::Ends::new(ui, "transfer tour")
+            .least(290.)
+            .show(
+                ui,
+                |ui| self.send_everything_row(ui),
+                |ui| tour::offer(ui, tour::Topic::Transfers),
+            );
         ui.add_space(8.0);
         self.sync_row(ui, s, p, &peer);
     }
@@ -217,10 +232,10 @@ impl App {
     pub(super) fn send_everything_row(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
             let mut ticked = self.view.send_everything;
-            if tick_mark::checkbox(ui, &mut ticked, "Send everything")
-                .tip("Skip global and project ignores for the next transfer only.")
-                .changed()
-            {
+            let toggle = tick_mark::checkbox(ui, &mut ticked, "Send everything")
+                .tip("Skip global and project ignores for the next transfer only.");
+            tour::mark(ui, Target::Everything, &toggle);
+            if toggle.changed() {
                 if ticked {
                     self.view.confirm = Some(Confirm::SendEverything);
                 } else {
@@ -274,6 +289,7 @@ impl App {
         let row = |ui: &mut Ui| {
             let button = egui::Button::new(label.as_str()).wrap_mode(TextWrapMode::Wrap);
             let r = ui.add_enabled(reason.is_none(), button).tip(SYNC_HELP);
+            tour::mark(ui, Target::Details, &r);
             if r.clicked() {
                 self.act(Action::SyncDetails(p.id));
             }

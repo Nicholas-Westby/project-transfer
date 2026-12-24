@@ -20,6 +20,11 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Run Project Transfer on both computers. Open the menu at the top of the window, choose the other computer and pair it. If it isn't listed, choose Pair another computer… and add it by the address that Settings shows on that computer.",
     ),
     (
+        "Tours",
+        "walkthrough voice narration captions spoken learn start introduction",
+        "Choose Tour beside a heading, or at the bottom of Settings, Computers, Scratchpad, Add command or a transfer preview, to have the controls there pointed out by voice and in captions. A tour runs no commands and changes none of your files. Mute turns off the voice. Options sets the speed, a pause after each step and reduced motion. Help lists every tour under Tours.",
+    ),
+    (
         "Projects and folders",
         "finder explorer reveal file manager",
         "Choose New project and pick a folder. Use Add folder for additional folders. Open the … menu on a folder row to show it in the file manager, change its location or make it the primary folder for commands.",

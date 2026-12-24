@@ -180,6 +180,7 @@ fn totals(ui: &mut Ui, runs: &[&Preview]) -> Option<Pick> {
         if c.unticked > 0 {
             count(ui, c.unticked, "unticked", pal.muted());
         }
+        super::tour::mark_at(ui, super::tour::Target::Counts, ui.min_rect());
         // A batch sends everything for every project, or for none.
         let first = runs[0];
         preview_view::ignore_files(ui, first.request.send_everything).map(|d| Pick::of(d, first))

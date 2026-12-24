@@ -125,6 +125,7 @@ pub mod theme_picker;
 mod tick_mark;
 mod tips;
 mod title_field;
+mod tour;
 mod transfer_bar;
 mod transfer_done;
 mod transfer_failed;
@@ -184,6 +185,7 @@ pub struct App {
     backend: Arc<dyn Backend>,
     picker: Box<dyn FolderPicker>,
     styled: bool,
+    tour: tour::Tours,
     pub view: View,
     /// The Dock icon's menu: one that shows nothing until `with_dock`.
     pub dock: Dock,
@@ -195,9 +197,23 @@ impl App {
             backend,
             picker,
             styled: false,
+            tour: Default::default(),
             view: View::default(),
             dock: Dock::default(),
         }
+    }
+
+    /// Only an actual window plays recordings. Headless copies always
+    /// run the same clock and captions silently.
+    pub fn with_narration(mut self) -> Self {
+        self.tour.player.enable();
+        self
+    }
+
+    /// The control an open tour points at, and the strip of the window its
+    /// player takes. For the tests.
+    pub fn tour_shows(&self, ctx: &egui::Context) -> Option<[egui::Rect; 2]> {
+        self.tour.shows(ctx)
     }
 
     /// Fills and follows the Dock menu `main` installed.
@@ -267,12 +283,19 @@ impl App {
         self.dock_menu(ui, &s);
 
         sheets::begin(ui.ctx());
-        self.session_bar(ui, &s);
+        self.tour.begin(ui);
+        if self.tour.show_bar(ui) {
+            self.session_bar(ui, &s);
+        }
         // The strip under the list and the project is made after them, so
         // that Tab and screen readers come to it last.
-        let above = egui::UiBuilder::new().max_rect(activity::above(ui));
+        let above = egui::UiBuilder::new().max_rect(self.tour.room(ui, activity::above(ui)));
         let mut body = ui.new_child(above);
-        let edge = self.projects_list(&mut body, &s);
+        let edge = if self.tour.show_list(ui) {
+            self.projects_list(&mut body, &s)
+        } else {
+            None
+        };
         self.project_view(&mut body, &s);
         list_edge::paint(ui, edge);
         self.activity(ui, &s);
@@ -285,6 +308,7 @@ impl App {
         self.pairing(ui, &s);
         self.proposals(ui, &s);
         self.approvals(ui, &s);
+        self.tour.show(ui);
         sheets::end(ui.ctx());
         // Once everything is laid out: where the keyboard is is known.
         self.view.boards.paint(ui.ctx(), self.view.selected);

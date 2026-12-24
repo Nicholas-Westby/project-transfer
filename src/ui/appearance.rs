@@ -1,7 +1,7 @@
 //! Settings' Appearance part: the theme, the text size and how wide the
 //! project list is. Each applies the moment it's picked, without Save.
 
-use super::{App, arrows, theme_picker, widgets};
+use super::{App, arrows, theme_picker, tour, widgets};
 use crate::core::{Action, UiState};
 use crate::model::{ListWidth, TextSize};
 use egui::{Grid, Ui};
@@ -23,24 +23,29 @@ impl App {
             (ListWidth::Resizable(self.view.list_shown), "Resizable"),
         ];
         // Across the whole sheet: the cards take all the room there is.
-        widgets::muted(ui, "Theme");
-        if let Some(choice) = theme_picker::show(ui, s.me.theme) {
-            self.act(Action::SetTheme(choice));
-        }
+        let themes = ui.scope(|ui| {
+            widgets::muted(ui, "Theme");
+            if let Some(choice) = theme_picker::show(ui, s.me.theme) {
+                self.act(Action::SetTheme(choice));
+            }
+        });
         ui.add_space(8.0);
         Grid::new("appearance")
             .num_columns(2)
             .spacing([16.0, 8.0])
             .show(ui, |ui| {
                 widgets::muted(ui, "Text size");
-                arrows::row(ui, |ui| {
+                let sizes = arrows::row(ui, |ui| {
                     for percent in SIZES {
                         let on = s.me.text_size == TextSize(percent);
                         if super::marks::choice(ui, on, format!("{percent}%")).clicked() && !on {
                             self.act(Action::SetTextSize(TextSize(percent)));
                         }
                     }
+                    ui.min_rect()
                 });
+                let both = themes.response.rect.union(sizes);
+                tour::mark_at(ui, tour::Target::Look, both);
                 ui.end_row();
                 widgets::muted(ui, "Project list width");
                 arrows::row(ui, |ui| {

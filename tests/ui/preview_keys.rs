@@ -27,6 +27,7 @@ fn a_list_is_one_stop_and_the_ignore_of_its_current_line_another() {
         "Added (4 files)",
         "Timestamp only (1 file)",
         "Skipped (1 file)",
+        "Tour · Preview",
         "Cancel",
         "Push 319 file changes to Desktop Swift Heron",
         "Ignore files…",
