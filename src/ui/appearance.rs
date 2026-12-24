@@ -1,6 +1,7 @@
 //! Settings' Appearance part: the theme, the text size and how wide the
 //! project list is. Each applies the moment it's picked, without Save.
 
+use super::settings::{self, Item};
 use super::{App, arrows, theme_picker, tour, widgets};
 use crate::core::{Action, UiState};
 use crate::model::{ListWidth, TextSize};
@@ -26,8 +27,56 @@ fn named_row(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui)) -> Rect {
 }
 
 impl App {
-    pub(super) fn appearance(&mut self, ui: &mut Ui, s: &UiState) {
-        widgets::next_section(ui, "Appearance");
+    /// Those of its settings that are in `view`.
+    pub(super) fn appearance(&mut self, ui: &mut Ui, s: &UiState, view: &[Item]) {
+        let shown = [Item::Theme, Item::TextSize, Item::ListWidth].map(|i| view.contains(&i));
+        let [theme, size, width] = shown;
+        if !shown.contains(&true) {
+            return;
+        }
+        settings::section(ui, "Appearance");
+        let mut look = Rect::NOTHING;
+        if theme {
+            look = self.themes(ui, s);
+        }
+        if size {
+            if theme {
+                ui.add_space(8.0);
+            }
+            look |= self.text_sizes(ui, s);
+        }
+        tour::mark_at(ui, tour::Target::Look, look);
+        if width {
+            if theme || size {
+                ui.add_space(2.0);
+            }
+            self.list_widths(ui, s);
+        }
+    }
+
+    fn themes(&mut self, ui: &mut Ui, s: &UiState) -> Rect {
+        // Across the whole sheet: the cards take all the room there is.
+        let themes = ui.scope(|ui| {
+            widgets::muted(ui, "Theme");
+            if let Some(choice) = theme_picker::show(ui, s.me.theme) {
+                self.act(Action::SetTheme(choice));
+            }
+        });
+        themes.response.rect
+    }
+
+    fn text_sizes(&mut self, ui: &mut Ui, s: &UiState) -> Rect {
+        named_row(ui, "Text size", |ui| {
+            for percent in SIZES {
+                let on = s.me.text_size == TextSize(percent);
+                if super::marks::choice(ui, on, format!("{percent}%")).clicked() && !on {
+                    self.act(Action::SetTextSize(TextSize(percent)));
+                }
+            }
+        })
+    }
+
+    fn list_widths(&mut self, ui: &mut Ui, s: &UiState) {
         let now = self.width_setting(s);
         // A list made resizable starts from the width it has, so nothing
         // moves until its edge is dragged.
@@ -37,25 +86,6 @@ impl App {
             (ListWidth::FitContent, "Fit content"),
             (ListWidth::Resizable(self.view.list_shown), "Resizable"),
         ];
-        // Across the whole sheet: the cards take all the room there is.
-        let themes = ui.scope(|ui| {
-            widgets::muted(ui, "Theme");
-            if let Some(choice) = theme_picker::show(ui, s.me.theme) {
-                self.act(Action::SetTheme(choice));
-            }
-        });
-        ui.add_space(8.0);
-        let sizes = named_row(ui, "Text size", |ui| {
-            for percent in SIZES {
-                let on = s.me.text_size == TextSize(percent);
-                if super::marks::choice(ui, on, format!("{percent}%")).clicked() && !on {
-                    self.act(Action::SetTextSize(TextSize(percent)));
-                }
-            }
-        });
-        let both = themes.response.rect.union(sizes);
-        tour::mark_at(ui, tour::Target::Look, both);
-        ui.add_space(2.0);
         named_row(ui, LIST_WIDTH, |ui| {
             for (width, label) in widths {
                 let on = discriminant(&now) == discriminant(&width);

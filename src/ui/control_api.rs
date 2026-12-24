@@ -105,7 +105,7 @@ pub(super) fn settings(
     reveal: bool,
 ) {
     let pal = Palette::of(ui.ctx());
-    let title = widgets::next_section(ui, "Control API");
+    let title = super::settings::section(ui, "Control API");
     if reveal {
         title.scroll_to_me(Some(egui::Align::Min));
     }
@@ -153,7 +153,7 @@ pub(super) fn timeout(value: &str) -> Option<crate::model::RemoteTimeout> {
 }
 
 pub(super) fn remote_timeout(ui: &mut Ui, minutes: &mut String) {
-    widgets::next_section(ui, "Remote commands");
+    super::settings::section(ui, "Remote commands");
     let r = ui
         .horizontal_wrapped(|ui| {
             widgets::muted(ui, "Timeout");

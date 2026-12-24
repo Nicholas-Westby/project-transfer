@@ -52,7 +52,7 @@ impl Types {
 /// list here has moved on from them.
 pub(super) fn section(ui: &mut Ui, types: &mut Types, saved: &[CustomType]) {
     let pal = Palette::of(ui.ctx());
-    widgets::next_section(ui, "Input types");
+    super::settings::section(ui, "Input types");
     widgets::small_muted(
         ui,
         "A command's input can be held to a type: a value that doesn't fit stops the run, \

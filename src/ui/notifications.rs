@@ -99,7 +99,7 @@ impl App {
         muted: bool,
         saved: Sounds,
     ) {
-        widgets::next_section(ui, "Notifications");
+        super::settings::section(ui, "Notifications");
         let means = match prefs.enabled {
             true => {
                 "Programs on paired computers can send messages here through the Control API. Open them beside Activity."

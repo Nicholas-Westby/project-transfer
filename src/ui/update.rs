@@ -70,7 +70,7 @@ impl App {
             return;
         };
         let pal = Palette::of(ui.ctx());
-        widgets::next_section(ui, "Updates");
+        super::settings::section(ui, "Updates");
         let color = match s.update {
             UpdateState::Failed { .. } | UpdateState::CheckFailed(_) => pal.removed,
             _ => pal.ink,

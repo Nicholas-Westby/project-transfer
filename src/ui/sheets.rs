@@ -26,6 +26,8 @@ struct Open {
     /// What the keyboard was put on while the sheet was still being filled
     /// (`fills`), and whether it is whole since.
     waits: Option<(Id, bool)>,
+    /// Where the keyboard starts, if not at its first control (`starts_at`).
+    start: Option<Id>,
     /// A key that presses has been held down since before it opened.
     held: bool,
 }
@@ -155,7 +157,8 @@ pub(super) fn fills(ctx: &Context, fills: bool) {
 }
 
 /// A sheet starts drawing. From the frame after it opens until the
-/// keyboard has been in it, the first control it draws takes it.
+/// keyboard has been in it, the first control it draws takes it, or the one
+/// it starts at.
 pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
     let focused = ctx.memory(|m| m.focused());
     // A click opened it: what the pointer pressed takes no keyboard, and
@@ -163,7 +166,7 @@ pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
     // there would scroll a sheet under it away from where the click was.
     let clicked = ctx.input(|i| i.pointer.any_click());
     let held = pressing(ctx);
-    let (pull, back, waited) = state(ctx, |s| {
+    let (pull, start, back, waited) = state(ctx, |s| {
         s.drawn.push(id);
         if !s.open.iter().any(|o| o.id == id) {
             s.fresh.push(id);
@@ -184,6 +187,7 @@ pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
                 restore,
                 returned: away.is_some(),
                 waits: None,
+                start: None,
                 held,
             });
         }
@@ -196,11 +200,11 @@ pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
         // where nothing takes the keyboard.
         let open = s.open.iter_mut().find(|o| o.id == id);
         let Some(o) = open.filter(|_| !new) else {
-            return (pull, None, None);
+            return (pull, None, None, None);
         };
         // Not in the first frame it is whole, which is still laid out.
         let waited = o.waits.take_if(|(_, whole)| *whole).map(|(id, _)| id);
-        (pull, o.restore.take(), waited)
+        (pull, o.start.take(), o.restore.take(), waited)
     });
     if let Some(last) = back {
         ctx.memory_mut(|m| m.request_focus(last));
@@ -213,7 +217,22 @@ pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
         if let Some(f) = focused {
             m.surrender_focus(f);
         }
-        m.move_focus(FocusDirection::Next);
+        match start {
+            Some(start) => m.request_focus(start),
+            None => m.move_focus(FocusDirection::Next),
+        }
+    });
+}
+
+/// Has the keyboard start on `control` when the sheet being drawn opens,
+/// for one whose first control is a text field: that one takes the keys
+/// that scroll the sheet.
+pub(super) fn starts_at(ctx: &Context, control: Id) {
+    state(ctx, |s| {
+        let drawn = s.drawn.last().copied();
+        if let Some(o) = s.open.iter_mut().find(|o| Some(o.id) == drawn) {
+            o.start = Some(control);
+        }
     });
 }
 

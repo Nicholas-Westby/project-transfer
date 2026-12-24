@@ -58,6 +58,11 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Press Ctrl+F or ⌘F to search a project's commands, and Enter to go to the first one found. Tick Compact above them to list the groups and the commands by name only. Choose a name to open its command under it, and again to fold it. Choosing a name never runs anything. Use Organize to put commands in groups.",
     ),
     (
+        "Find a setting",
+        "search filter preferences options configuration look up where",
+        "Open Settings and type in Search settings, or press Ctrl+F or ⌘F there. It finds settings on all three tabs, also by other common names, such as dark mode for the theme, undo for file recovery or font for the text size. What it finds can be changed right there. Enter goes to the first one found. Clear the search or choose a tab to see everything again.",
+    ),
+    (
         "Remote commands and approvals",
         "gated proposal revise script chain",
         "Edit a command to choose who can run it. Tick Require approval for every remote run to review each request. For proposed Push files or Pull files, choose Revise before accepting. General push and pull permissions still apply independently.",

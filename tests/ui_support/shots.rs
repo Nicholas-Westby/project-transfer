@@ -22,6 +22,7 @@ mod pull;
 mod remote;
 mod required;
 mod scratchpad;
+mod settings;
 mod small;
 mod suggestions;
 mod themes;
@@ -234,20 +235,7 @@ pub fn all(dir: &Path) {
     });
     pairing::all(dir);
     ignores::all(dir);
-    shot(dir, "13-settings", FakeBackend::seeded(), |h| {
-        h.get_by_label("Settings").click_accesskit();
-        h.run_ok();
-        fixed_address(h);
-    });
-    let f = FakeBackend::seeded();
-    f.update(|s| s.me.extra_ignores = vec!["*.log".into(), "app/exports/".into()]);
-    shot(dir, "13b-settings-patterns", f, |h| {
-        h.get_by_label("Settings").click_accesskit();
-        fixed_address(h);
-        h.get_by_label("Ignore list").click_accesskit();
-        h.run_ok();
-        h.get_by_label("Add to always include").scroll_to_me();
-    });
+    settings::all(dir);
     shot(dir, "14-new-project", FakeBackend::seeded(), |h| {
         h.get_by_label("New project").click_accesskit();
     });

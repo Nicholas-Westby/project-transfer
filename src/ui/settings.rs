@@ -1,19 +1,19 @@
 //! Settings: this computer's name, the Projects folder, the theme, updates,
 //! checks for changes, the ignore list, the types of input, the log folder
-//! and the control API.
+//! and the control API. They are on three tabs, with one search over all of
+//! them (`search`).
 
-use super::patterns;
-use super::theme::Palette;
-use super::tick_mark;
+use super::command_search::Search;
 use super::tour::{self, Target};
-use super::types_settings::{self, Types};
-use super::widgets::{self, display_path};
-use super::{App, Sheet, control_api, dialogs, links};
-use crate::core::{Action, UiState};
-use crate::ignore_rules::ProjectIgnores;
-use crate::model::{ControlApi, ControlTransfers, InstanceSettings};
-use egui::Ui;
-use std::path::PathBuf;
+use super::{App, Sheet, control_api, dialogs, focus, settings_name, sheets, widgets};
+use crate::core::{UiState, UpdateState};
+use egui::{Rect, Response, Ui};
+
+mod draft;
+mod search;
+mod tabs;
+pub use draft::Draft;
+pub(super) use search::Item;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Section {
@@ -23,132 +23,88 @@ pub enum Section {
     Advanced,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Draft {
-    pub section: Section,
-    /// The tabs shown since Settings opened: each starts at its top.
-    pub shown: Vec<Section>,
-    pub recovery: super::recovery::Draft,
-    pub name: String,
-    pub projects_folder: PathBuf,
-    pub ignores: patterns::Editor,
-    pub always_include: Vec<String>,
-    pub removed_defaults: Vec<String>,
-    pub new_include: String,
-    /// Whether starred projects are checked for changes, and how many
-    /// minutes apart.
-    pub watch_on: bool,
-    pub every_min: u32,
-    /// Whether other programs on this computer can use the control API.
-    pub control_api: bool,
-    /// Whether the control API pushes and pulls projects for them.
-    pub control_transfers: bool,
-    pub remote_minutes: String,
-    /// The types of input made here, and the one being edited.
-    pub types: Types,
-    /// Scroll to the control API's part once: Help opened Settings for it.
-    pub reveal_control_api: bool,
-    /// Whether paired computers may propose commands, and sounds are muted.
-    pub proposals: super::proposal::settings::Choices,
-    pub notifications: crate::notifications::Preferences,
-    pub receive_notes: bool,
-    /// Whether the window offers its tours.
-    pub tours: bool,
-}
+impl Section {
+    const ALL: [Section; 3] = [Section::General, Section::Ignores, Section::Advanced];
 
-impl From<&InstanceSettings> for Draft {
-    fn from(s: &InstanceSettings) -> Draft {
-        Draft {
-            section: Section::General,
-            shown: Vec::new(),
-            recovery: s.recovery.into(),
-            name: s.name.clone(),
-            projects_folder: s.projects_folder.clone(),
-            ignores: patterns::Editor {
-                list: ProjectIgnores {
-                    patterns: s.extra_ignores.clone(),
-                    conditional: s.conditional_ignores.clone(),
-                },
-                ..Default::default()
-            },
-            always_include: s.always_include.clone(),
-            removed_defaults: s.removed_default_ignores.clone(),
-            new_include: String::new(),
-            watch_on: s.watch.on,
-            every_min: s.watch.every_min,
-            control_api: s.control_api == ControlApi::On,
-            control_transfers: s.control_transfers == ControlTransfers::On,
-            remote_minutes: s.remote_timeout.minutes().to_string(),
-            types: Types::of(&s.input_types),
-            reveal_control_api: false,
-            proposals: super::proposal::settings::Choices::of(s),
-            notifications: s.notifications,
-            receive_notes: !s.block_scratchpad,
-            tours: !s.hide_tours,
+    fn label(self) -> &'static str {
+        match self {
+            Section::General => "General",
+            Section::Ignores => "Ignore list",
+            Section::Advanced => "Advanced",
         }
     }
 }
 
-impl Draft {
-    /// The actions that turn `me` into this draft; nothing for unchanged parts.
-    pub fn actions(&self, me: &InstanceSettings) -> Vec<Action> {
-        let mut out = Vec::new();
-        if let Some(prefs) = self.recovery.value()
-            && prefs != me.recovery
-        {
-            out.push(Action::SetRecovery(prefs));
-        }
-        let name = self.name.trim();
-        if !name.is_empty() && name != me.name {
-            out.push(Action::Rename(name.to_string()));
-        }
-        if self.projects_folder != me.projects_folder {
-            out.push(Action::SetProjectsFolder(self.projects_folder.clone()));
-        }
-        if self.ignores.list.patterns != me.extra_ignores
-            || self.ignores.list.conditional != me.conditional_ignores
-            || self.always_include != me.always_include
-            || self.removed_defaults != me.removed_default_ignores
-        {
-            out.push(Action::SetIgnores {
-                extra: self.ignores.list.patterns.clone(),
-                conditional: self.ignores.list.conditional.clone(),
-                always_include: self.always_include.clone(),
-                removed_defaults: self.removed_defaults.clone(),
-            });
-        }
-        if self.watch_on != me.watch.on || self.every_min != me.watch.every_min {
-            out.push(Action::SetWatch {
-                on: self.watch_on,
-                every_min: self.every_min,
-            });
-        }
-        if self.control_api != (me.control_api == ControlApi::On) {
-            out.push(Action::SetControlApi(self.control_api));
-        }
-        if self.control_transfers != (me.control_transfers == ControlTransfers::On) {
-            out.push(Action::SetControlTransfers(self.control_transfers));
-        }
-        if let Some(time) = control_api::timeout(&self.remote_minutes)
-            && time != me.remote_timeout
-        {
-            out.push(Action::SetRemoteTimeout(time));
-        }
-        if self.types.list != me.input_types {
-            out.push(Action::SetInputTypes(self.types.list.clone()));
-        }
-        out.extend(self.proposals.actions(me));
-        if self.receive_notes == me.block_scratchpad {
-            out.push(Action::SetReceiveNotes(self.receive_notes));
-        }
-        if self.tours == me.hide_tours {
-            out.push(Action::SetTours(self.tours));
-        }
-        if self.notifications != me.notifications {
-            out.push(Action::SetNotifications(self.notifications));
-        }
-        out
+/// The heading of a part of Settings. A search leaves parts out, so any of
+/// them can be the first in view.
+pub(super) fn section(ui: &mut Ui, text: &str) -> Response {
+    match ui.min_rect().height() > 0.0 {
+        true => widgets::next_section(ui, text),
+        false => widgets::section(ui, text),
     }
+}
+
+/// The title, the tabs and the search. That is beside the tabs or, in a
+/// narrow window, beside the title: a line of its own would take most of
+/// what a low one has left for the settings.
+fn head(ui: &mut Ui, d: &mut Draft) {
+    const TITLE: &str = "Settings";
+    const SEARCH: &str = "Search settings";
+    const APART: f32 = 8.0;
+    let between = ui.spacing().item_spacing.x;
+    let padding = 2.0 * ui.spacing().button_padding.x;
+    let tab = |t: Section| widgets::text_width(ui, t.label()) + padding + between;
+    let tabs: f32 = Section::ALL.map(tab).iter().sum();
+    let beside = Search::fits(ui, SEARCH, ui.available_width() - tabs - APART);
+    // By one name in either place, so that it keeps the keyboard as the
+    // window gets narrower.
+    let id = ui.scope_id().with(SEARCH);
+    let search = |ui: &mut Ui, d: &mut Draft, wide: f32| {
+        ui.add_space(APART);
+        let nil = uuid::Uuid::nil();
+        focus::keep_as(ui, id, |ui| d.search.field_as_wide(ui, nil, SEARCH, wide));
+    };
+    if beside.is_some() {
+        dialogs::sheet_title(ui, TITLE);
+    } else {
+        let title = ui.horizontal(|ui| {
+            let title = widgets::heading(ui, TITLE);
+            let room = ui.available_width() - APART - between;
+            let wide = Search::fits(ui, SEARCH, room).unwrap_or(0.0);
+            search(ui, d, wide);
+            title
+        });
+        dialogs::titled(ui, &title.inner);
+    }
+    ui.horizontal_wrapped(|ui| {
+        choose_tab(ui, d);
+        if let Some(wide) = beside {
+            search(ui, d, wide);
+        }
+    });
+}
+
+/// None of them is the one that shows while there is something to search
+/// for: what that finds is from all three.
+fn choose_tab(ui: &mut Ui, d: &mut Draft) {
+    let searching = !d.search.query().is_empty();
+    let mut all = Rect::NOTHING;
+    super::arrows::group(ui, |ui| {
+        for tab in Section::ALL {
+            let chosen = !searching && d.section == tab;
+            let button = super::marks::choice(ui, chosen, tab.label());
+            all |= button.rect;
+            if chosen {
+                sheets::starts_at(ui.ctx(), button.id);
+            }
+            if button.clicked() {
+                button.request_focus();
+                d.section = tab;
+                *d.search = Search::default();
+            }
+        }
+    });
+    tour::mark_at(ui, Target::Tabs, all);
 }
 
 impl App {
@@ -170,54 +126,42 @@ impl App {
         // here aren't lost to a stray click outside or Escape.
         let types_as_saved = d.types.list == s.me.input_types;
         let r = dialogs::sheet(ui, "settings", 640.0, types_as_saved, |ui| {
-            dialogs::sheet_title(ui, "Settings");
-            let tabs = super::arrows::row(ui, |ui| {
-                for (tab, label) in [
-                    (Section::General, "General"),
-                    (Section::Ignores, "Ignore list"),
-                    (Section::Advanced, "Advanced"),
-                ] {
-                    let button = super::marks::choice(ui, d.section == tab, label);
-                    if button.clicked() {
-                        button.request_focus();
-                        d.section = tab;
-                    }
-                }
-                ui.min_rect()
-            });
-            tour::mark_at(ui, Target::Tabs, tabs);
+            let before = d.search.query();
+            head(ui, &mut d);
             ui.add_space(6.0);
             ui.separator();
             ui.add_space(6.0);
-            let first = !d.shown.contains(&d.section);
-            d.shown.extend(first.then_some(d.section));
-            ui.push_id(d.section, |ui| {
-                dialogs::sheet_tab(ui, first, |ui| match d.section {
-                    Section::General => self.settings_body(ui, s, &mut d),
-                    Section::Ignores => super::ignore_settings::show(self, ui, s, &mut d),
-                    Section::Advanced => self.advanced(ui, s, &mut d),
+            let query = d.search.query();
+            let searching = !query.is_empty();
+            if query != before {
+                // The tabs above say whether one of them is shown.
+                ui.ctx().request_repaint();
+            }
+            let tab = d.section;
+            let view = match searching {
+                true => search::find(&query, &s.me, s.update != UpdateState::Off),
+                false => search::on(tab),
+            };
+            let from_top = match searching {
+                true => query != before,
+                false => !d.shown.contains(&tab),
+            };
+            if from_top && !searching {
+                d.shown.push(tab);
+            }
+            let entered = d.search.enter.results(ui);
+            ui.push_id((searching, tab), |ui| {
+                dialogs::sheet_tab(ui, from_top, |ui| match searching {
+                    true => self.found(ui, s, &mut d, &view),
+                    false => self.tab(ui, s, &mut d, tab, &view),
                 })
             });
-            if d.section != Section::Advanced
-                && (control_api::timeout(&d.remote_minutes).is_none()
-                    || d.recovery.value().is_none())
-            {
-                widgets::error_text(ui, "Check the highlighted fields in Advanced.");
-            }
-            if d.section != Section::Ignores && !d.ignores.can_save() {
-                widgets::error_text(ui, "Finish or clear the pattern in Ignore list.");
-            }
-            let name_holds_up = super::settings_name::holds_up(&d.name, &s.me);
-            if d.section != Section::General && name_holds_up {
-                widgets::error_text(ui, "Check this computer's name in General.");
-            }
-            let fine = !name_holds_up
-                && control_api::timeout(&d.remote_minutes).is_some()
-                && d.recovery.value().is_some()
-                && d.ignores.can_save();
+            // Some of what it leads to acts at once, such as a theme.
+            d.search.enter.lead(ui, entered.filter(|_| searching), true);
+            let fine = holds_up(ui, s, &d, &view);
             let offer = |ui: &mut Ui| {
                 // Its steps are on this tab.
-                if d.section == Section::General {
+                if !searching && tab == Section::General {
                     tour::offer_beside(ui, tour::Topic::Settings);
                 }
             };
@@ -241,99 +185,24 @@ impl App {
             }
         }
     }
-
-    fn settings_body(&mut self, ui: &mut Ui, s: &UiState, d: &mut Draft) {
-        let pal = Palette::of(ui.ctx());
-        widgets::section(ui, "This computer");
-        super::settings_name::field(ui, &mut d.name);
-        widgets::next_label(ui, "Address");
-        let here = super::reach_text(&self.view.my_addresses, s.port, s.in_container);
-        ui.label(super::preview_view::ticks(&here, pal.ink));
-        let title = widgets::next_label(ui, "Projects folder").rect;
-        let row = ui.horizontal_wrapped(|ui| {
-            ui.label(widgets::mono(display_path(&d.projects_folder)).color(pal.ink));
-            links::room(ui);
-            if widgets::quiet(ui, "Choose folder", Some(pal.route)).clicked()
-                && let Some(p) = self.pick_folder("Choose the Projects folder")
-            {
-                d.projects_folder = p;
-            }
-            ui.min_rect()
-        });
-        tour::mark_at(ui, Target::ProjectsFolder, title.union(row.inner));
-        widgets::small_muted(
-            ui,
-            "Projects that arrive from another computer go here unless you choose a folder.",
-        );
-
-        self.appearance(ui, s);
-        self.updates_section(ui, s);
-        checks_section(ui, d);
-        self.backup_section(ui, d, d.actions(&s.me).is_empty());
-        super::proposal::settings::section(ui, &mut d.proposals);
-        self.notification_settings(ui, &mut d.notifications, d.proposals.muted, s.me.sounds);
-        widgets::next_section(ui, "Scratchpad");
-        tick_mark::explained(
-            ui,
-            &mut d.receive_notes,
-            "Let paired computers send scratchpad notes",
-            "Notes stay in memory until cleared or you quit. Local programs with Control API access can read and edit them.",
-        );
-    }
-
-    fn advanced(&mut self, ui: &mut Ui, s: &UiState, d: &mut Draft) {
-        self.recovery_settings(ui, s, &mut d.recovery);
-        control_api::remote_timeout(ui, &mut d.remote_minutes);
-        types_settings::section(ui, &mut d.types, &s.me.input_types);
-
-        widgets::next_section(ui, "Logs");
-        ui.horizontal_wrapped(|ui| {
-            if ui.button("Open log folder").clicked() {
-                self.act(Action::OpenLogFolder);
-            }
-            widgets::small_muted(
-                ui,
-                "Every connection, transfer and command run is logged there.",
-            );
-        });
-
-        tour::setting(ui, &mut d.tours);
-
-        // Last, under what more people change. Help scrolls here.
-        let reveal = std::mem::take(&mut d.reveal_control_api);
-        let (api, transfers) = (&mut d.control_api, &mut d.control_transfers);
-        control_api::settings(ui, s, api, transfers, reveal);
-    }
 }
 
-/// The intervals offered for checks for changes, in minutes.
-const EVERY: [(u32, &str); 4] = [(5, "5 min"), (15, "15 min"), (30, "30 min"), (60, "1 hour")];
-
-/// The part of Settings about checks for changes.
-fn checks_section(ui: &mut Ui, d: &mut Draft) {
-    widgets::next_section(ui, "Checks for changes");
-    let on = tick_mark::checkbox(ui, &mut d.watch_on, "Check starred projects for changes");
-    let often = ui.add_enabled_ui(d.watch_on, |ui| {
-        super::arrows::row(ui, |ui| {
-            widgets::muted(ui, "Every");
-            for (minutes, label) in EVERY {
-                if super::marks::choice(ui, d.every_min == minutes, label).clicked() {
-                    d.every_min = minutes;
-                }
-            }
-            ui.min_rect()
-        })
-    });
-    tour::mark_at(ui, Target::Checks, on.rect.union(often.inner));
-    widgets::small_muted(
-        ui,
-        "Star a project with ☆ at its top. Starred projects are compared with the computer \
-         chosen at the top of the window, and the list marks each: ↓ for changes on that \
-         computer, ↑ for changes on this one, ✓ when the two match. They are also checked when \
-         this window comes forward and after each transfer.",
-    );
+/// Whether every field can be saved. Where one that can't is out of view,
+/// this says on which tab it is.
+fn holds_up(ui: &mut Ui, s: &UiState, d: &Draft, view: &[Item]) -> bool {
+    let timeout = control_api::timeout(&d.remote_minutes).is_some();
+    let limit = d.recovery.value().is_some();
+    let patterns = d.ignores.can_save();
+    let name = !settings_name::holds_up(&d.name, &s.me);
+    let hidden = |fine: bool, item: Item| !fine && !view.contains(&item);
+    if hidden(timeout, Item::Timeout) || hidden(limit, Item::Recovery) {
+        widgets::error_text(ui, "Check the highlighted fields in Advanced.");
+    }
+    if hidden(patterns, Item::Patterns) {
+        widgets::error_text(ui, "Finish or clear the pattern in Ignore list.");
+    }
+    if hidden(name, Item::Name) {
+        widgets::error_text(ui, "Check this computer's name in General.");
+    }
+    timeout && limit && patterns && name
 }
-
-#[cfg(test)]
-#[path = "settings_tests.rs"]
-mod tests;

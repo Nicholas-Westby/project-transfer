@@ -71,6 +71,11 @@ Open **Help** and type in **Search help** to search the project guide,
 keyboard shortcuts and Control API instructions. Search for `rollback`
 to open file recovery on the computer that received a transfer.
 
+**Search settings** in **Settings** (Ctrl+F or ⌘F) finds settings on all
+three tabs, also by what other apps call them: `dark mode` finds the theme,
+`undo` finds file recovery and `gitignore` the ignore list. Enter goes to
+the first one found. Choose a tab to see everything on it again.
+
 ### Choose what to ignore
 
 - Use **Settings → Ignore list** for rules that apply to every project.

@@ -449,12 +449,17 @@
 1343f
 13b-settings-patterns
 13c-conditional-defaults
+13c-settings-search
 13d-project-ignores
+13d-settings-search-parts
 13e-ignore-condition
+13e-settings-search-ignores
 13f-advanced
 13g-recovery
 13h-clear-recovery
 13i-explain
+13j-settings-search-nothing
+13k-settings-search-450x300
 14-new-project
 14-point
 14112f
@@ -1199,6 +1204,7 @@ allow-empty
 allowance
 allowed
 allowing
+allowlist
 allows
 almost
 alone
@@ -1442,6 +1448,7 @@ authorship
 auto
 auto-answer
 automata
+automate
 automatic
 automatically
 automation
@@ -1521,6 +1528,7 @@ bang
 bank
 banki
 banks
+banner
 bans
 bar
 bar's
@@ -1625,12 +1633,14 @@ bit
 bitrate
 bits
 black
+blacklist
 blake3
 blake3's
 blamed
 blank
 blanks
 blend
+blend1
 blending
 blends
 blink
@@ -1640,6 +1650,7 @@ blobs
 block
 blocked
 blocking
+blocklist
 blocks
 blog
 blue
@@ -1755,7 +1766,6 @@ builds
 built
 built-in
 built-ins
-builtin
 builtins
 bulk
 bullets
@@ -2466,6 +2476,7 @@ darken
 darkening
 darkens
 darker
+darkmode
 darwin
 dash
 dashed
@@ -2659,6 +2670,7 @@ df
 dfecd6
 dg
 dh
+diagnostics
 diagonal
 diagram
 dial
@@ -2768,6 +2780,7 @@ distribute
 distributed
 distribution
 dists
+disturb
 ditto
 div
 django
@@ -2777,6 +2790,7 @@ dll
 dlopen
 dlsym
 dm
+dnd
 dnf
 dns
 do
@@ -2827,6 +2841,7 @@ downloaded
 downloading
 downloads
 dozen
+dpi
 dr
 draft
 draft-2
@@ -3024,6 +3039,7 @@ ending
 endings
 endless
 endorse
+endpoint
 endpoints
 ends
 energy
@@ -3032,6 +3048,7 @@ enforced
 engine
 engineer
 english
+enlarge
 enormous
 enough
 enqueue
@@ -3053,6 +3070,7 @@ env
 env-dep
 env-filter
 environment
+envrc
 envs
 eof
 eol
@@ -3093,6 +3111,7 @@ estimates
 etc
 etcd
 eth0
+ethernet
 euclid
 ev
 even
@@ -3170,6 +3189,7 @@ expects
 expire
 expired
 expires
+expiry
 explain
 explained
 explaining
@@ -3274,7 +3294,9 @@ fatal
 fate
 fault
 faults
+favorite
 favorites
+favourite
 fb01
 fbfd86e
 fc
@@ -3302,6 +3324,7 @@ fedora
 fee
 feed
 feeds
+feel
 feet
 feff
 fehler
@@ -3443,6 +3466,7 @@ finishes
 finite
 fionread
 fips
+firewall
 first
 first's
 first-tag
@@ -4079,6 +4103,7 @@ ideographic
 idle
 idx
 ie
+ies
 if
 if-addrs
 iface
@@ -4230,6 +4255,7 @@ integers
 integral
 integrated
 integration-test
+integrations
 intel
 intellij
 intentionally
@@ -4683,6 +4709,7 @@ lodash
 log
 log10
 log2
+logfile
 logged
 logging
 logic
@@ -4775,6 +4802,7 @@ made-up
 magenta
 magenta-to-cyan
 magnification
+magnify
 mail
 mailbox
 mailing
@@ -4840,10 +4868,12 @@ maxerrorlength
 maxima
 maximize
 maximized
+maximum
 maxsize
 may
 maybe
 mb
+mcp
 md
 md-5
 md-5-00000000000000b1
@@ -4877,6 +4907,7 @@ mellow
 mem
 member
 members
+memo
 memory
 men
 mended
@@ -4916,6 +4947,7 @@ mid-way
 middle
 might
 mighty
+migrate
 million
 millis
 millisecond
@@ -5064,6 +5096,7 @@ mute
 muted
 mutes
 mutex
+muting
 mv
 my
 my-app
@@ -5172,6 +5205,7 @@ nginx
 nh
 nicholas
 nicholas-westby
+nickname
 night
 nightly
 nightly's
@@ -5375,6 +5409,7 @@ omit
 omits
 omitted
 on
+onboarding
 once
 one
 one's
@@ -5788,6 +5823,7 @@ plot-01
 plot-02
 ploy
 plucky
+plugins
 plum
 plural
 plurals
@@ -5817,6 +5853,7 @@ polite
 poll
 pollfd
 pollin
+polling
 polls
 polygon
 polyline
@@ -5824,6 +5861,8 @@ pond
 pool
 pop
 pop-location
+pop-up
+pop-ups
 popup
 popup's
 port
@@ -5917,6 +5956,7 @@ primitive
 principal
 print
 printed
+printer
 printer's
 printf
 printing
@@ -5924,6 +5964,7 @@ println
 prints
 prior
 priority
+privacy
 private
 private-42
 private-network
@@ -6136,6 +6177,7 @@ quit
 quits
 quitting
 quokka
+quota
 quote
 quoted
 quotes
@@ -6263,6 +6305,7 @@ rects
 recursive
 recursively
 recv
+recycle
 recycled
 red
 redesigned
@@ -6484,6 +6527,7 @@ resuming
 resynchronised
 retain
 retained
+retention
 retina
 retire
 retired
@@ -6586,6 +6630,7 @@ rng
 rngs
 roaming
 robin
+robot
 rocky
 role
 roles
@@ -6712,6 +6757,7 @@ scada
 scale
 scaled
 scales
+scaling
 scallop
 scalloped
 scallops
@@ -6725,6 +6771,7 @@ scanner
 scanning
 scans
 scene
+schedule
 schema
 scheme
 schemes
@@ -6748,6 +6795,7 @@ script
 script's
 script-only
 scripted
+scripting
 scripts
 scroll
 scrollable
@@ -6764,6 +6812,7 @@ search
 searchable
 searched
 searches
+searching
 season
 sec
 sec1
@@ -7049,6 +7098,7 @@ sizing
 sk
 skeleton
 sketches
+skin
 skip
 skip-settings
 skipped
@@ -7109,6 +7159,7 @@ snapping
 snapshot
 snapshots
 snd
+snippets
 snowy
 so
 soap
@@ -7145,6 +7196,7 @@ sort-object
 sorted
 sorting
 sorts
+sought
 sound
 sound's
 sounds
@@ -7521,6 +7573,7 @@ t0
 t1
 ta
 tab
+tab's
 table
 table's
 tables
@@ -7716,6 +7769,7 @@ till
 timbre
 time
 time-only
+time-out
 timed
 timeline
 timeout
@@ -7749,6 +7803,7 @@ tmp
 tmpdir
 tmux
 to
+toast
 today
 today's
 todo
@@ -7855,6 +7910,7 @@ translucent
 transmute
 transparent
 transpose
+trash
 travel
 travelled
 travels
@@ -7887,6 +7943,8 @@ trips
 tris
 tritone
 trouble
+troubleshoot
+troubleshooting
 true
 true-or-false
 truncate
@@ -7916,6 +7974,8 @@ turned-away
 turning
 turns
 turtle
+tutorial
+tutorials
 tw
 twelve
 twentieth
@@ -8004,6 +8064,7 @@ uncompressed
 unconditional
 uncover
 uncovered
+undelete
 under
 underline
 underlined
@@ -8042,6 +8103,7 @@ unicode-normalization
 unicode-properties
 unicode-security
 unified
+unignore
 uninit
 union
 unique
@@ -8103,6 +8165,7 @@ unsafe
 unsaid
 unsaved
 unscanned
+unscrolled
 unseen
 unsent
 unset
@@ -8151,6 +8214,7 @@ updateitem
 updater
 updates
 updating
+upgrade
 uploaded
 uploads
 upon

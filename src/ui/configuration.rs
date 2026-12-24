@@ -45,7 +45,7 @@ impl App {
         settings: &super::settings::Draft,
         saved: bool,
     ) {
-        widgets::next_section(ui, "Backup and restore");
+        super::settings::section(ui, "Backup and restore");
         widgets::small_muted(
             ui,
             "All saved projects, commands, groups and global settings on this computer.",

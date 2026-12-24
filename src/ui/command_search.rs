@@ -19,6 +19,12 @@ pub(super) struct Search {
 
 impl Search {
     pub fn field(&mut self, ui: &mut Ui, scope: Uuid, label: &str) {
+        let wide = (ui.available_width() - 10.).min(widest(ui, label));
+        self.field_as_wide(ui, scope, label, wide);
+    }
+
+    /// `field`, `wide` within its margin.
+    pub fn field_as_wide(&mut self, ui: &mut Ui, scope: Uuid, label: &str, wide: f32) {
         if self.scope.replace(scope) != Some(scope) {
             self.text.clear();
         }
@@ -35,8 +41,6 @@ impl Search {
             self.text.clear();
             ui.memory_mut(|m| m.request_focus(id));
         }
-        // As wide as what it says while it is empty, in a window with room.
-        let most = (widgets::text_width(ui, label) + 24.).max(178.);
         let r = widgets::field(
             ui,
             TextEdit::singleline(&mut self.text)
@@ -44,7 +48,7 @@ impl Search {
                 .hint_text(
                     egui::RichText::new(label).color(super::theme::Palette::of(ui.ctx()).muted()),
                 )
-                .desired_width((ui.available_width() - 10.).clamp(80., most)),
+                .desired_width(wide.max(80.)),
         );
         super::tour::mark(ui, super::tour::Target::Search, &r);
         named(&r, label, &self.text);
@@ -63,9 +67,22 @@ impl Search {
         }
     }
 
+    /// How wide `field_as_wide` can be in `room`, with space beside it for
+    /// Clear. None where it would cut `label` short.
+    pub fn fits(ui: &Ui, label: &str, room: f32) -> Option<f32> {
+        let clear = super::links::gap(ui) + widgets::text_width(ui, "Clear");
+        let wide = room - 10. - clear - super::links::REACH;
+        (wide >= widgets::text_width(ui, label)).then_some(wide.min(widest(ui, label)))
+    }
+
     pub fn query(&self) -> String {
         self.text.trim().to_lowercase()
     }
+}
+
+/// As wide as what the field says while it is empty, in a window with room.
+fn widest(ui: &Ui, label: &str) -> f32 {
+    (widgets::text_width(ui, label) + 24.).max(178.)
 }
 
 pub fn matches(query: &str, fields: &[&str]) -> bool {

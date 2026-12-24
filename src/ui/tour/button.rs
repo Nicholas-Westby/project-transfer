@@ -2,7 +2,8 @@
 //! beside a heading in the window and at the foot of a sheet.
 
 use super::{Frame, Topic, guide, store};
-use crate::ui::{focus, links, said, theme::Palette, tick_mark, tips::Tips as _, widgets};
+use crate::ui::{focus, links, said, theme::Palette, tips::Tips as _, widgets};
+use crate::ui::{settings, tick_mark};
 use egui::{Atom, Button, Id, IdSalt, RichText, Ui, vec2};
 
 const FACE: f32 = 17.0;
@@ -84,7 +85,7 @@ fn button(ui: &mut Ui, topic: Topic, words: bool) {
 
 /// The part of Settings that hides the tours, for whoever knows the window.
 pub(in crate::ui) fn setting(ui: &mut Ui, on: &mut bool) {
-    widgets::next_section(ui, "Tours");
+    settings::section(ui, "Tours");
     tick_mark::explained(
         ui,
         on,

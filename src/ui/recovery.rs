@@ -39,7 +39,7 @@ impl Draft {
 
 impl App {
     pub(super) fn recovery_settings(&self, ui: &mut Ui, s: &UiState, d: &mut Draft) {
-        widgets::section(ui, "File recovery");
+        super::settings::section(ui, "File recovery");
         tick_mark::explained(
             ui,
             &mut d.enabled,

@@ -1,7 +1,7 @@
 //! The parts of Settings about proposed commands and sounds: whether paired
 //! computers may propose commands, and which sounds the app makes, if any.
 
-use super::super::{arrows, marks, tick_mark, widgets};
+use super::super::{arrows, marks, settings, tick_mark, widgets};
 use crate::core::Action;
 use crate::model::{AwaySounds, InstanceSettings, Sounds, TakeProposals};
 use egui::Ui;
@@ -33,9 +33,9 @@ impl Choices {
     }
 }
 
-pub(in crate::ui) fn section(ui: &mut Ui, c: &mut Choices) {
-    widgets::next_section(ui, "Proposed commands");
-    let means = match c.take {
+pub(in crate::ui) fn proposals(ui: &mut Ui, take: &mut bool) {
+    settings::section(ui, "Proposed commands");
+    let means = match *take {
         true => {
             "A program on a paired computer can propose new commands, changes to command groups, \
              or edits and deletions of commands you offer it. Nothing changes until you accept. \
@@ -49,8 +49,11 @@ pub(in crate::ui) fn section(ui: &mut Ui, c: &mut Choices) {
         }
     };
     let propose = "Let paired computers propose commands";
-    tick_mark::explained(ui, &mut c.take, propose, means);
-    widgets::next_section(ui, "Sounds");
+    tick_mark::explained(ui, take, propose, means);
+}
+
+pub(in crate::ui) fn sounds(ui: &mut Ui, c: &mut Choices) {
+    settings::section(ui, "Sounds");
     tick_mark::grouped(ui, |ui| {
         tick_mark::checkbox(ui, &mut c.muted, "Mute all sounds");
         if !c.muted {
