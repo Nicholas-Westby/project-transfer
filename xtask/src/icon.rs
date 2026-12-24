@@ -1,4 +1,4 @@
-//! Renders the app icon: two arrows on a Route-blue rounded square.
+//! Renders the app icon: two ink arrows on a sunlit tile.
 
 use anyhow::Result;
 use image::codecs::ico::{IcoEncoder, IcoFrame};
@@ -7,10 +7,11 @@ use image::{ExtendedColorType, Rgba, RgbaImage};
 use std::path::Path;
 
 pub const SIZE: u32 = 1024;
-const MARGIN: f32 = 100.0;
+const MARGIN: f32 = 74.0;
 const RADIUS: f32 = 0.22 * (SIZE as f32 - 2.0 * MARGIN);
-const TOP: [f32; 3] = [0x4A as f32, 0x89 as f32, 0xC9 as f32];
-const BOTTOM: [f32; 3] = [0x2F as f32, 0x6F as f32, 0xB2 as f32];
+const TOP: [f32; 3] = [255., 237., 93.];
+const BOTTOM: [f32; 3] = [255., 108., 28.];
+const INK: [f32; 3] = [27., 23., 59.];
 /// Samples per axis for edge anti-aliasing.
 const SS: u32 = 4;
 
@@ -23,21 +24,17 @@ fn in_rounded_square(x: f32, y: f32) -> bool {
 
 /// An arrow centered on `cy` spanning `x0..x1`, pointing toward `x1`.
 fn in_arrow(x: f32, y: f32, cy: f32, x0: f32, x1: f32) -> bool {
-    const SHAFT: f32 = 30.0;
-    const HEAD_LEN: f32 = 130.0;
-    const HEAD_HALF: f32 = 105.0;
-    let dir = (x1 - x0).signum();
-    let t = (x - x0) * dir; // distance along the arrow
-    let len = (x1 - x0).abs();
+    let along = (x - x0) * (x1 - x0).signum();
     let dy = (y - cy).abs();
-    let shaft = t >= 0.0 && t <= len - HEAD_LEN + 1.0 && dy <= SHAFT;
-    let into_head = t - (len - HEAD_LEN);
-    let head = into_head >= 0.0 && t <= len && dy <= HEAD_HALF * (1.0 - into_head / HEAD_LEN);
-    shaft || head
+    // Cut the tail at the same angle as the chevron at the front.
+    let head = (x1 - x0).abs() - along;
+    let shaft = along >= 64. - dy && head >= 154. && dy <= 62.;
+    let point = head >= dy && head <= dy + 164. && dy <= 165.;
+    shaft || point
 }
 
 fn in_arrows(x: f32, y: f32) -> bool {
-    in_arrow(x, y, 400.0, 270.0, 754.0) || in_arrow(x, y, 624.0, 754.0, 270.0)
+    in_arrow(x, y, 365., 178., 846.) || in_arrow(x, y, 659., 846., 178.)
 }
 
 pub fn render() -> RgbaImage {
@@ -61,13 +58,12 @@ pub fn render() -> RgbaImage {
             if shape == 0 {
                 continue;
             }
-            let k = (py as f32 - MARGIN) / (SIZE as f32 - 2.0 * MARGIN);
+            let k = (0.24 * px as f32 + 0.76 * py as f32 - MARGIN) / (SIZE as f32 - 2.0 * MARGIN);
             let mut c = [0f32; 3];
             for i in 0..3 {
                 let base = TOP[i] + (BOTTOM[i] - TOP[i]) * k.clamp(0.0, 1.0);
-                // Arrows are white over the gradient, weighted by coverage.
                 let w = arrow as f32 / shape as f32;
-                c[i] = base * (1.0 - w) + 255.0 * w;
+                c[i] = base * (1.0 - w) + INK[i] * w;
             }
             let alpha = shape as f32 / n * 255.0;
             img.put_pixel(
@@ -120,10 +116,10 @@ mod tests {
     #[test]
     fn arrows_point_opposite_ways() {
         // Tip of the upper arrow is at the right, of the lower at the left.
-        assert!(in_arrows(740.0, 400.0));
-        assert!(!in_arrows(285.0, 400.0 - 100.0));
-        assert!(in_arrows(284.0, 624.0));
-        assert!(!in_arrows(740.0, 624.0 - 90.0));
+        assert!(in_arrows(820.0, 365.0));
+        assert!(!in_arrows(185.0, 365.0 - 100.0));
+        assert!(in_arrows(204.0, 659.0));
+        assert!(!in_arrows(839.0, 659.0 - 90.0));
         assert!(!in_arrows(512.0, 512.0));
     }
 }

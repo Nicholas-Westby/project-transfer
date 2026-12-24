@@ -244,7 +244,6 @@
 0x86e07a
 0x883c07
 0x88f5ce
-0x89
 0x894000
 0x8a
 0x8c66ff
@@ -279,7 +278,6 @@
 0xacd8ff
 0xaff0d5
 0xb0
-0xb2
 0xb3283f
 0xb3c1d8
 0xb4
@@ -298,7 +296,6 @@
 0xc2d5c8
 0xc6e5ff
 0xc8
-0xc9
 0xcbf2
 0xcc
 0xcd
@@ -5962,7 +5959,6 @@ rounding
 rounds
 route
 route's
-route-blue
 routed
 router
 routes
@@ -6700,6 +6696,7 @@ summary
 summed
 summer
 sun
+sunlit
 sunned
 sunny
 sunset
@@ -7542,7 +7539,6 @@ week
 weeks
 weighs
 weight
-weighted
 well
 well-behaved
 went
