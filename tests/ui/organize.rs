@@ -9,7 +9,7 @@ use crate::ui_support::{
     ui_harness,
 };
 use egui::accesskit::Role;
-use egui::{Key, Rect, vec2};
+use egui::{Key, Rect, pos2, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::Action;
 use project_transfer::model::groups::{CommandOrder, Group, Row};
@@ -152,6 +152,29 @@ fn an_edited_order_says_that_a_program_changed_it_meanwhile() {
         let kept = order.groups.iter().any(|g| g.name == "Release");
         assert_eq!(kept, discard, "{order:?}");
     }
+}
+
+#[test]
+fn a_click_beside_the_sheet_keeps_an_edited_order() {
+    let beside = pos2(1080.0, 260.0);
+    let open = |h: &H| h.query_by_label("Save order").is_some();
+    let (_fake, mut h) = sheet(2);
+    click_at(&mut h, beside);
+    h.run_ok();
+    assert!(!open(&h), "nothing edited yet");
+    click(&mut h, "Organize");
+    click(&mut h, "Move Fetch dependencies up");
+    click_at(&mut h, beside);
+    h.key_press(Key::Escape);
+    h.run_ok();
+    assert!(open(&h), "the new order stays");
+    click(&mut h, "Cancel");
+    assert!(!open(&h));
+    click(&mut h, "Organize");
+    enter(&mut h, "New group name", "Release");
+    click_at(&mut h, beside);
+    h.run_ok();
+    assert!(open(&h), "the typed name stays");
 }
 
 /// It goes after the others, past what shows of a long list.

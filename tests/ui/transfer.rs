@@ -62,7 +62,7 @@ fn a_transfer_of_folders_alone_says_that_they_went() {
         took_ms: 20,
         ..Default::default()
     });
-    h.get_by_label("Pushed 2 folders to Desktop Swift Heron in 0.0 s.");
+    h.get_by_label("Pushed 2 folders to Desktop Swift Heron in under 0.1 s.");
     assert!(h.query_by_label_contains("bytes sent").is_none());
 }
 

@@ -53,11 +53,16 @@ impl Draft {
         if self.saved.as_ref() == saved {
             return false;
         }
-        let edited = self.order != self.began;
+        let edited = self.edited();
         if !edited {
             self.begin(saved, rows);
         }
         edited
+    }
+
+    /// Whether someone has edited the order here.
+    pub(super) fn edited(&self) -> bool {
+        self.order != self.began
     }
 
     /// Adds the group named in the field, after the others. Returns its

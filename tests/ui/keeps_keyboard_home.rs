@@ -223,10 +223,19 @@ fn lines_that_a_button_brought_get_the_keyboard() {
 
 #[test]
 fn check_now_has_the_keyboard_again_after_the_check() {
-    for meanwhile in [None, Some("New group…")] {
+    let ways = [
+        ("Home", None),
+        ("Home", Some("New group…")),
+        ("garden-planner, rename project", None),
+    ];
+    for (place, meanwhile) in ways {
         let f = waiting();
         let mut h = ui_harness(f.clone());
-        click(&mut h, "Home");
+        // A project's page shows from the start.
+        if place == "Home" {
+            click(&mut h, place);
+        }
+        assert!(there(&h, place));
         on(&mut h, "Check now");
         let first = f.snapshot().projects[0].id;
         after(&f, &mut h, |s| s.changes.checking = Some(first));

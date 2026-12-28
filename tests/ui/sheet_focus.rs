@@ -2,9 +2,11 @@
 //! its title, the keyboard goes into it and back to what opened it, and
 //! what lies under it answers nothing.
 
+use super::compact_reveal::click_at;
 use crate::ui_support::a11y::{dialogs, focus_in_dialog, focused_name};
 use crate::ui_support::{FakeBackend, SIZE, build, sample_preview, with_pair_prompt};
-use egui::Key;
+use egui::accesskit::Role;
+use egui::{Event, Key, Pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::TransferState;
@@ -39,7 +41,6 @@ fn press(h: &mut H, key: Key) {
 /// Opens what `label` opens the way the keyboard does.
 fn open(h: &mut H, label: &str) {
     // A button: the tooltip it shows with the keyboard on it bears its name.
-    use egui::accesskit::Role;
     let opener = h.query_by_role_and_label(Role::Button, label);
     let opener = opener.or_else(|| h.query_by_role_and_label(Role::ComboBox, label));
     opener.unwrap_or_else(|| h.get_by_label(label)).focus();
@@ -98,6 +99,33 @@ fn escape_and_cancel_give_the_keyboard_back_to_what_opened_the_sheet() {
         // where the Enter that opened it is still pressed.
         open(&mut h, opener);
         assert_eq!(dialogs(&h).len(), 1, "{opener}: open the third time");
+    }
+}
+
+/// A script isn't soon written again: only Cancel lets go of one.
+#[test]
+fn a_click_beside_a_command_sheet_keeps_what_was_typed() {
+    let beside = Pos2::new(SIZE[0] - 20.0, SIZE[1] / 2.0);
+    for opener in ["Add command", "Edit Fetch dependencies"] {
+        let mut h = app(FakeBackend::seeded());
+        open(&mut h, opener);
+        click_at(&mut h, beside);
+        h.run_ok();
+        assert!(dialogs(&h).is_empty(), "{opener}: nothing typed yet");
+        for field in ["Label", "Command"] {
+            open(&mut h, opener);
+            let field = h.get_by_role_and_label(Role::TextInput, field);
+            field.focus();
+            h.run_ok();
+            h.event(Event::Text("deno task start".into()));
+            h.run_ok();
+            click_at(&mut h, beside);
+            press(&mut h, Key::Escape);
+            assert_eq!(dialogs(&h).len(), 1, "{opener}: it stays");
+            h.get_by_label("Cancel").click();
+            h.run_ok();
+            assert!(dialogs(&h).is_empty(), "{opener}: Cancel closes it");
+        }
     }
 }
 

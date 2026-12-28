@@ -43,6 +43,19 @@ fn a_warning_and_an_error_in_the_activity_say_what_they_are() {
     }
 }
 
+/// The core marks names with backticks, which stand for a typeface.
+#[test]
+fn a_name_in_the_activity_shows_without_its_backticks() {
+    let fake = FakeBackend::seeded();
+    let text = "Saved command `Start`.";
+    fake.update(|s| s.activity.push(line(text, ActivityKind::Info)));
+    let mut h = ui_harness(fake);
+    h.get_by_label("Saved command Start.");
+    h.state_mut().view.activity_open = true;
+    h.run();
+    h.get_by_label_contains(": Saved command Start.");
+}
+
 /// The left edge of `r`, where no text is: a mark drawn there is the only
 /// thing that can stand out.
 fn edge(r: Rect) -> Rect {

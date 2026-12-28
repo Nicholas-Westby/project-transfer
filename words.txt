@@ -2626,6 +2626,7 @@ denied
 denies
 denim
 denim's
+deno
 dense
 denser
 densities
@@ -8077,6 +8078,7 @@ txt
 type
 type's
 typed
+typeface
 types
 typescript
 typically

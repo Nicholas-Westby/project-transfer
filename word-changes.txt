@@ -28,6 +28,7 @@
 +a-long-folder-name-for-the-allotment
 +a-new-file
 +dashboard
++deno
 +e5
 +flow
 +homeless
@@ -49,6 +50,7 @@
 +sample-005
 +second's
 +sketch
++typeface
 +typo
 +unchecked
 +unchoose

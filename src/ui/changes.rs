@@ -5,8 +5,10 @@
 
 use super::App;
 use super::changes_words::{advice, next_check, summary, told};
+use super::focus;
 use super::links;
 use super::pair_again;
+use super::rows;
 use super::said;
 use super::theme::Palette;
 use super::tips::Tips as _;
@@ -137,7 +139,12 @@ impl App {
             if checking {
                 said::spinner(ui, SPINNER, "Working");
                 ui.add(Label::new(small_muted(CHECKING, &pal)).extend());
-            } else if check_now(ui, peer).clicked() {
+            } else {
+                links::room(ui);
+                rows::room_for(ui, widgets::text_width(ui, CHECK_NOW));
+            }
+            let now = (!checking).then_some(|ui: &mut Ui| check_now(ui, peer));
+            if focus::comes_back(ui, "check now", now).is_some_and(|r| r.clicked()) {
                 self.act(Action::CheckChanges(Some(p.id)));
             }
         });
@@ -200,7 +207,6 @@ fn make_room(ui: &mut Ui, pal: &Palette) {
 }
 
 fn check_now(ui: &mut Ui, peer: &PeerView) -> Response {
-    links::room(ui);
     let pal = Palette::of(ui.ctx());
     let text = RichText::new(CHECK_NOW).color(pal.route);
     let button = Button::new(text).wrap_mode(TextWrapMode::Extend);

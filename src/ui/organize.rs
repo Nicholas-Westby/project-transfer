@@ -120,7 +120,9 @@ impl App {
         let list = List::new(s, p);
         let saved = s.me.command_order.get(&p.id);
         let changed = d.follow(saved, &list.keys);
-        let r = dialogs::sheet(ui, "organize commands", 540.0, true, |ui| {
+        // An edited order goes with Cancel, not with a click beside it.
+        let as_saved = !d.edited() && d.new_name.trim().is_empty();
+        let r = dialogs::sheet(ui, "organize commands", 540.0, as_saved, |ui| {
             dialogs::sheet_title(ui, "Organize commands");
             // Above the list, which scrolls.
             if changed {

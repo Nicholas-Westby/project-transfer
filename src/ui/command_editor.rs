@@ -53,18 +53,18 @@ fn kept_for(c: &Command) -> Option<Vec<InstanceId>> {
 impl App {
     pub(super) fn edit_command_sheet(&mut self, ui: &mut Ui, s: &UiState, mut d: Draft) {
         // Deleted meanwhile, here or by a transfer: nothing is left to edit.
-        let Some((was, linked, kept, gated)) = s
+        let Some(c) = s
             .project(d.project)
             .and_then(|p| p.commands.iter().find(|c| c.id == d.id && !c.deleted))
-            .map(|c| {
-                let gated = crate::remote_commands::gated(c);
-                (Some(c.label.as_str()), c.linked_to, kept_for(c), gated)
-            })
         else {
             self.view.sheet = Sheet::None;
             return;
         };
-        let r = dialogs::sheet(ui, "edit_command", 520.0, true, |ui| {
+        let (was, linked, kept) = (Some(c.label.as_str()), c.linked_to, kept_for(c));
+        let gated = crate::remote_commands::gated(c);
+        // What was typed goes with Cancel, not with a click beside it.
+        let as_saved = d.text.tidied() == c.text().tidied();
+        let r = dialogs::sheet(ui, "edit_command", 520.0, as_saved, |ui| {
             dialogs::sheet_title(ui, "Edit command");
             dialogs::sheet_body(ui, |ui| {
                 if let Some(id) = linked {

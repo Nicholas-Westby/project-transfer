@@ -33,6 +33,10 @@ pub fn size(n: u64) -> String {
 
 /// How long something took: tenths only while they still matter.
 pub fn took(d: Duration) -> String {
+    // Zero is no time that anything takes.
+    if d < Duration::from_millis(50) {
+        return "under 0.1 s".into();
+    }
     // Not up to 10 s: 9.96 s would print as "10.0 s".
     if d < Duration::from_millis(9_950) {
         return format!("{:.1} s", d.as_secs_f64());
@@ -175,6 +179,8 @@ mod tests {
 
     #[test]
     fn short_times_keep_a_tenth_and_long_ones_read_in_minutes() {
+        assert_eq!(took(Duration::from_millis(12)), "under 0.1 s");
+        assert_eq!(took(Duration::from_millis(50)), "0.1 s");
         assert_eq!(took(Duration::from_millis(3_100)), "3.1 s");
         assert_eq!(took(Duration::from_millis(42_400)), "42 s");
         assert_eq!(took(Duration::from_millis(2_409_300)), "40 min 9 s");

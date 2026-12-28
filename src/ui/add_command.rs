@@ -75,6 +75,17 @@ impl Draft {
             editing: None,
         }
     }
+
+    /// Whether nothing typed in it would go with it. A tick is soon made
+    /// again; a script isn't soon written again.
+    fn blank(&self) -> bool {
+        let new = Draft::new(self.project);
+        let typed = |d: &Draft| [d.backup_description.clone(), d.restore_description.clone()];
+        self.chain == new.chain
+            && self.text == new.text
+            && self.editing.is_none()
+            && typed(self) == typed(&new)
+    }
 }
 
 /// What the sheet was asked for this frame.
@@ -102,8 +113,7 @@ impl App {
             d.editing = None;
         }
         d.from_shared &= !list.is_empty();
-        let clean = *d.chain == super::chain_editor::Draft::new(d.project);
-        let r = dialogs::sheet(ui, "add_command", 640.0, clean, |ui| {
+        let r = dialogs::sheet(ui, "add_command", 640.0, d.blank(), |ui| {
             if let Some(e) = &mut d.editing {
                 return edit_shared(ui, s, e);
             }

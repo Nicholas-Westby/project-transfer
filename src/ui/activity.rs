@@ -1,5 +1,6 @@
 //! The strip at the bottom: what the app has done this session.
 
+use super::preview_view::ticks;
 use super::theme::Palette;
 use super::theme::decor::{self, Part};
 use super::widgets::{self, ago};
@@ -77,7 +78,7 @@ impl App {
                             && let Some(last) = s.activity.last()
                         {
                             links::room(ui);
-                            let text = RichText::new(worded(last)).color(color(last.kind));
+                            let text = ticks(&worded(last), color(last.kind));
                             // Only buttons may wrap. Keep the summary on the
                             // remaining part of the line, even at high zoom.
                             let r = ui
@@ -115,11 +116,10 @@ impl App {
                                         egui::FontId::proportional(12.0),
                                         pal.muted(),
                                     );
-                                    let text = RichText::new(worded(line)).color(color(line.kind));
-                                    let r = ui.add(egui::Label::new(text).wrap());
+                                    let text = ticks(&worded(line), color(line.kind));
                                     // The time is painted: the line's name says it.
-                                    let said =
-                                        format!("{}: {}", ago(now, line.at_ms), worded(line));
+                                    let said = format!("{}: {}", ago(now, line.at_ms), text.text);
+                                    let r = ui.add(egui::Label::new(text).wrap());
                                     r.widget_info(|| WidgetInfo::labeled(Role::Label, true, &said));
                                 });
                             }
