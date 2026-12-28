@@ -123,6 +123,7 @@ fn a_status_names_projects_computers_and_commands_plainly() {
         scratchpad: true,
         run_events: true,
         command_groups: true,
+        scratchpad_files: true,
     };
     let Response::Status {
         projects,

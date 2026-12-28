@@ -65,6 +65,7 @@ ActivityLine
 AddByAddress
 AddCommand
 AddCommandFor
+AddFiles
 AddFolder
 AddIgnore
 addItem
@@ -247,6 +248,7 @@ ConvertSecurityDescriptorToStringSecurityDescriptorW
 ConvertSidToStringSidW
 ConvertStringSecurityDescriptorToSecurityDescriptorW
 CoolThings
+CopyFiles
 CopyImage
 CopySharedCommand
 CopyText
@@ -273,6 +275,7 @@ DefaultGuard
 DefaultHasher
 DeleteCommand
 deleteFile
+DeleteGroup
 DeleteProject
 DeleteSharedCommand
 DerivedCoreProperties
@@ -419,7 +422,9 @@ GlobSetBuilder
 GrantKind
 GrantUse
 GreenScreen
+GroupEdit
 GroupKind
+GroupProjects
 GroupsAccepted
 GuiRounding
 GzDecoder
@@ -602,8 +607,10 @@ NorthWest
 NotADirectory
 NotAllowed
 NotApproved
+NoteFiles
 NoteSave
 NoteSend
+NoteSending
 NoteText
 NotFound
 NotMade
@@ -749,6 +756,8 @@ ProgramPanel
 ProgressBar
 ProgressIndicator
 ProgressPreference
+ProjectGroup
+ProjectGroups
 ProjectId
 ProjectIgnores
 ProjectInfo
@@ -863,6 +872,7 @@ SaveChain
 SaveEdit
 SaysOfProjects
 SCDynamicStoreCopyComputerName
+ScratchpadFiles
 ScreenDescriptor
 ScriptBlock
 ScriptLineNumber
@@ -917,6 +927,7 @@ SetMtime
 SetName
 SetNamedSecurityInfoW
 SetNotifications
+SetOpenCommand
 SetParams
 SetPeerFolderPath
 SetPrimary
@@ -946,7 +957,9 @@ SharedCommandId
 SharedEdit
 SHChangeNotify
 SheetResponse
+ShowContextMenu
 ShownChain
+ShowNoteFiles
 ShowRecovery
 SignalKind
 SignatureAlgorithm
@@ -977,6 +990,7 @@ StepInput
 StepRun
 StepValues
 StopCommand
+StopNote
 StopRemote
 StoreOp
 StreamReader
@@ -1034,6 +1048,7 @@ ThemeChoice
 ThemeKeys
 ThemePreference
 ThisComputer
+TickLines
 TidyReminder
 TimedOut
 TimestampOnly

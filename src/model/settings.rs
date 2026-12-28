@@ -134,6 +134,13 @@ pub struct InstanceSettings {
     /// The order the projects were dragged into, for `ProjectSort::Manual`.
     #[serde(default)]
     pub project_order: Vec<ProjectId>,
+    /// The groups of the project list, and the one it shows.
+    #[serde(
+        default,
+        deserialize_with = "forgiving",
+        skip_serializing_if = "super::project_groups::ProjectGroups::is_empty"
+    )]
+    pub project_groups: super::project_groups::ProjectGroups,
     #[serde(
         default,
         deserialize_with = "forgiving",

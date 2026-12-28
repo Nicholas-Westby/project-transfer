@@ -64,6 +64,17 @@ impl Core {
         self.folders.show(&logs, false)
     }
 
+    /// Shows where the files are that came with the note `id`.
+    pub(super) fn show_note_files(&self, id: uuid::Uuid) -> anyhow::Result<()> {
+        let kept = {
+            let s = self.ui.lock();
+            let note = s.scratchpad.iter().find(|e| e.id == id);
+            note.and_then(|e| e.files.iter().find_map(|f| f.kept.clone()))
+        };
+        let kept = kept.context("The note's files are gone.")?;
+        self.folders.show(&std::path::absolute(&kept.path)?, false)
+    }
+
     pub(super) async fn reveal_folder(
         &self,
         project: ProjectId,

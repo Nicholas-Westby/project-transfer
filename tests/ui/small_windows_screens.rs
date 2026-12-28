@@ -75,6 +75,7 @@ fn long_note(s: &mut UiState) {
         from: Some(from.id),
         sender: Some(from.name.clone()),
         at_ms: 0,
+        files: vec![],
         note: Note {
             name: "Garden plan".into(),
             text: "Water the tomatoes every second evening.\n".repeat(80),

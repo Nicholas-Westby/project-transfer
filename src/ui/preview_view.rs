@@ -2,6 +2,7 @@
 
 use super::ignore_sheet::Draft;
 use super::preview::{self, Groups, group, skipped, warnings};
+use super::preview_find;
 use super::preview_folders::folder_lines;
 use super::preview_keys::{self, KEYS};
 use super::preview_line::{List, lines, path_line};
@@ -41,6 +42,12 @@ pub enum Picked {
         rel: String,
         ticked: bool,
     },
+    /// Several lines ticked or unticked at once, each its folder's index and
+    /// the path its box is of.
+    Ticks {
+        lines: Vec<(usize, String)>,
+        ticked: bool,
+    },
 }
 
 impl Picked {
@@ -53,6 +60,16 @@ impl Picked {
             ticked,
         }
     }
+
+    /// `tick` for several lines.
+    pub fn ticks(p: &Preview, lines: Vec<(usize, String)>, ticked: bool) -> Action {
+        let id = |(folder, rel): (usize, String)| (p.folders[folder].folder, rel);
+        Action::TickLines {
+            project: p.request.project,
+            lines: lines.into_iter().map(id).collect(),
+            ticked,
+        }
+    }
 }
 
 /// What `lists` shows them for.
@@ -61,6 +78,10 @@ pub enum Lists<'a> {
     /// One transfer's preview: a line opens its file or ignores it, and
     /// its box ticks or unticks it.
     Preview,
+    /// The same with every list open: its user picks what goes.
+    Choosing,
+    /// The lines of a preview that a search found, all of them in sight.
+    Found,
     /// What a new pattern would leave out: every list open, nothing to pick;
     /// of the project named, when it is one of several.
     Matches(Option<&'a str>),
@@ -71,7 +92,7 @@ pub enum Lists<'a> {
 
 /// Draws the body of a ready preview: folders, warnings, counts, lists.
 /// Returns what was picked in it, if anything.
-pub fn show(ui: &mut Ui, p: &Preview, peer: &str) -> Option<Picked> {
+pub fn show(ui: &mut Ui, p: &Preview, peer: &str, find: &mut String) -> Option<Picked> {
     let pal = Palette::of(ui.ctx());
     folder_lines(ui, p, peer);
     let warnings = warnings(p, peer);
@@ -100,7 +121,16 @@ pub fn show(ui: &mut Ui, p: &Preview, peer: &str) -> Option<Picked> {
     });
     ui.add_space(8.0);
 
-    if let Some(d) = lists(ui, p, &group(p, peer), Lists::Preview) {
+    let mut g = group(p, peer);
+    if let Some(d) = preview_find::row(ui, p, &mut g, find) {
+        picked = Some(d);
+    }
+    let what = match (find.trim().is_empty(), p.request.only_chosen) {
+        (false, _) => Lists::Found,
+        (true, true) => Lists::Choosing,
+        (true, false) => Lists::Preview,
+    };
+    if let Some(d) = lists(ui, p, &g, what) {
         picked = Some(d);
     }
     ui.add_space(4.0);
@@ -108,9 +138,15 @@ pub fn show(ui: &mut Ui, p: &Preview, peer: &str) -> Option<Picked> {
         Direction::Push => format!("on {peer}"),
         Direction::Pull => "here".to_string(),
     };
-    let clicks = format!(
-        "Untick a line to leave it as it is {there} this time. Click a file to see both copies."
-    );
+    let clicks = match p.request.only_chosen {
+        true => "Tick what should go. The rest stays as it is on both computers. Click a file to \
+                 see both copies."
+            .to_string(),
+        false => format!(
+            "Untick a line to leave it as it is {there} this time. Click a file to see both \
+             copies."
+        ),
+    };
     hint(ui, &clicks);
     picked
 }
@@ -128,8 +164,10 @@ pub(super) fn hint(ui: &mut Ui, clicks: &str) {
 pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Picked> {
     let pal = Palette::of(ui.ctx());
     let (c, all) = (p.counts(), p.counts_all_ticked());
-    let (preview, matches) = (what == Lists::Preview, matches!(what, Lists::Matches(_)));
-    let shown = if preview { usize::MAX } else { SHOWN_AT_MOST };
+    let matches = matches!(what, Lists::Matches(_));
+    let whole = matches!(what, Lists::Preview | Lists::Choosing | Lists::Found);
+    let all_open = matches || matches!(what, Lists::Choosing | Lists::Found);
+    let shown = if whole { usize::MAX } else { SHOWN_AT_MOST };
     let mut picked = None;
     let unticked_of = [
         all.removed_files - c.removed_files,
@@ -140,13 +178,13 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Pi
     for ((title, files, items, color, open), unticked) in [
         ("Removed", c.removed_files, &g.removed, pal.removed, true),
         ("Changed", c.changed, &g.changed, pal.changed, true),
-        ("Added", c.added, &g.added, pal.added, matches),
+        ("Added", c.added, &g.added, pal.added, all_open),
         (
             "Timestamp only",
             c.timestamp_only,
             &g.timestamp_only,
             pal.muted(),
-            matches,
+            all_open,
         ),
     ]
     .into_iter()
@@ -157,6 +195,9 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Pi
         }
         let held = preview::held(title, files, items);
         let header = match unticked {
+            _ if what == Lists::Found => {
+                format!("{title} ({} found)", items.len())
+            }
             0 => format!("{title} ({held})"),
             n => format!("{title} ({held}, {n} unticked)"),
         };
@@ -167,7 +208,9 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Pi
             }
             _ => header.clone(),
         };
-        let r = list(ui, title, header, open, |ui| {
+        // One that opens for a search is another one than it is without.
+        let key = (title, all_open && whole);
+        let r = list(ui, key, header, open, |ui| {
             let list = List {
                 title,
                 items,
@@ -183,7 +226,7 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Pi
             .accesskit_node_builder(r.header_response.id, |n| n.set_label(called));
     }
     let skipped = skipped(p);
-    if !matches && !skipped.is_empty() {
+    if !matches && what != Lists::Found && !skipped.is_empty() {
         let header = format!(
             "Skipped ({})",
             plural(skipped.len() as u64, "file", "files")
@@ -244,7 +287,7 @@ pub(super) fn count(ui: &mut Ui, n: u64, what: &str, color: Color32) {
 /// counts files, as the counts row does.
 fn list(
     ui: &mut Ui,
-    title: &str,
+    title: impl std::hash::Hash + std::fmt::Debug,
     header: String,
     open: bool,
     add: impl FnOnce(&mut Ui),

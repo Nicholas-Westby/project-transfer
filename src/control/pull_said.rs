@@ -71,7 +71,18 @@ impl Said {
             &format!("Left {items} in place on {dest}, though {source} doesn't have {them}:"),
             reasons(&plan.left_in_place),
         );
-        cut |= ignored(out, job, plan);
+        match &plan.idle {
+            None => cut |= ignored(out, job, plan),
+            Some(idle) => {
+                let paths = idle.iter().map(|p| format!("  {}", line(p)));
+                let heading = format!(
+                    "Nothing to {} at these paths. Each is the same on both computers, left out by \
+                     the ignore list, or not on {source}:",
+                    job.verb()
+                );
+                cut |= section(out, &heading, paths.collect());
+            }
+        }
         if plan.pulls_no_folder() {
             said.stderr.push_str(&format!(
                 "None of the folders of `{project}` could be {}. The reasons are above.\n",

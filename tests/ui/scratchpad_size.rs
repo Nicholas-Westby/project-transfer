@@ -32,6 +32,7 @@ fn received(text: &str) -> Entry {
         from: Some(uuid::Uuid::from_u128(2)),
         sender: Some("Desktop Swift Heron".into()),
         at_ms: 0,
+        files: vec![],
         note: Note {
             name: "Garden plan".into(),
             text: text.into(),

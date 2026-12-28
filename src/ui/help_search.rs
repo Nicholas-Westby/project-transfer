@@ -29,8 +29,18 @@ const GUIDE: &[(&str, &str, &str)] = &[
     ),
     (
         "Projects and folders",
-        "finder explorer reveal file manager",
-        "Choose New project and pick a folder. Use Add folder for additional folders. Open the … menu on a folder row to show it in the file manager, change its location or make it the primary folder for commands.",
+        "finder explorer reveal file manager right-click context menu",
+        "Choose New project and pick a folder. Use Add folder for additional folders. Right-click a project to show any of its folders in the file manager. Open the … menu on a folder row to show it in the file manager, change its location or make it the primary folder for commands.",
+    ),
+    (
+        "Archive and project groups",
+        "hide projects archive unarchive restore focus screenshots group swap",
+        "Right-click a project to move it to Archive, to a group of your own or back to Main. The title of the project list swaps between them. Tick several with Select and choose Move to group to move them together. Groups only decide what the list shows on this computer: no files, commands or permissions change, and deleting a group moves its projects to Main.",
+    ),
+    (
+        "Send only a few files",
+        "choose files partial selected some single cherry-pick without overwriting",
+        "Tick Choose files before Push, Pull or Sync. The preview starts with nothing ticked, and only the files you tick go. Find files narrows the list, and Tick found ticks all it shows. Everything else stays as it is on both computers, and later transfers still show it.",
     ),
     (
         "Push, pull and sync",
@@ -84,8 +94,8 @@ const GUIDE: &[(&str, &str, &str)] = &[
     ),
     (
         "Scratchpad",
-        "notes text clipboard rename send clear links urls website browser",
-        "Open Scratchpad beside Activity. Name a note, enter text and save it or send a copy to a paired computer. The web addresses in a note are listed under its text, and a click opens one in your browser. Open note lists a note from another computer as From and that computer's name. A note holds only what shows, and Remove hidden characters takes out what would not. Clear note removes the local copy. With several notes, save or discard edits first, then Clear all notes can empty this computer's scratchpad. Notes last until you quit. Programs can use the Control API to work with notes.",
+        "notes text clipboard rename send clear links urls website browser attach files folders drop airdrop",
+        "Open Scratchpad beside Activity. Name a note, enter text and save it or send a copy to a paired computer. Attach files adds files and folders, which are copied as you send. On the other computer, open Files on the note and choose Save all to a folder…, as they go when the note is cleared. The web addresses in a note are listed under its text, and a click opens one in your browser. Open note lists a note from another computer as From and that computer's name. A note holds only what shows, and Remove hidden characters takes out what would not. Clear note removes the local copy. With several notes, save or discard edits first, then Clear all notes can empty this computer's scratchpad. Notes last until you quit. Programs can use the Control API to work with notes.",
     ),
     (
         "Sounds and notifications",

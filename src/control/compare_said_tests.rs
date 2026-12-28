@@ -94,8 +94,9 @@ fn what_each_side_changed_is_listed_with_what_each_transfer_would_do() {
          A pull would bring the changes on Desk here and undo the 1 file changed on this \
          computer.\n\
          A push would send the changes on this computer and undo the 3 files changed on Desk.\n\
-         To keep the changes on both computers, transfer in Project Transfer's window instead, \
-         where each line can be looked over and unticked first.\n"
+         To keep the changes on both computers, name the files that should go with `files` in \
+         /v1/transfer, or transfer in Project Transfer's window, where each line can be looked \
+         over and unticked first.\n"
     );
 }
 

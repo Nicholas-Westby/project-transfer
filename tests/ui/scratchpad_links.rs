@@ -23,6 +23,7 @@ pub fn open(size: [f32; 2], text: &str) -> H {
             from: Some(s.peers[0].peer.id),
             sender: Some(s.peers[0].peer.name.clone()),
             at_ms: 0,
+            files: vec![],
             note: Note {
                 name: "Seeds".into(),
                 text: text.into(),

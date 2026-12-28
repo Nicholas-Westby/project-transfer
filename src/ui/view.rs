@@ -21,6 +21,7 @@ pub enum Sheet {
         name: String,
         folder: PathBuf,
     },
+    ProjectGroup(super::group_sheet::Draft),
     Computers,
     Notifications,
     Scratchpad(super::scratchpad::Draft),
@@ -63,6 +64,11 @@ pub struct View {
     /// The description being typed, until its box loses focus.
     pub description: Option<description::Draft>,
     pub send_everything: bool,
+    /// The next transfer starts with nothing ticked, for its user to choose
+    /// what goes.
+    pub only_chosen: bool,
+    /// What the open preview's lines are searched for.
+    pub(super) preview_find: String,
     pub activity_open: bool,
     pub address: String,
     pub(super) command_search: super::command_search::Search,
@@ -104,6 +110,12 @@ pub struct View {
     /// The project being dragged in the list, and the order last asked for.
     pub drag: Option<project_drag::Drag>,
     pub order: Option<project_order::Asked>,
+    /// The groups of the list as just changed, and in each the project that
+    /// showed when the list last left it (None is Main).
+    pub(super) groups_asked: Option<super::project_groups::Asked>,
+    pub(super) last_in_group: std::collections::HashMap<Option<uuid::Uuid>, ProjectId>,
+    /// The row the keyboard goes to, as the one it was on left the list.
+    pub(super) row_focus: Option<ProjectId>,
     /// A width for the list just asked for, shown until the settings have it.
     pub width_asked: Option<list_width::Asked>,
     /// The list's edge while it is dragged.

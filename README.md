@@ -64,8 +64,31 @@ back to your work. To hide the **Tour** buttons and the list in Help, untick
    would overwrite newer work start unticked.
 
 Star projects to check for changes automatically. Use **Select** to transfer
-several at once. Use the **…** menu on any local folder to reveal it
-in Finder or File Explorer, or open it in your Linux file manager.
+several at once. Right-click a project to reveal any of its folders in Finder
+or File Explorer, or open it in your Linux file manager. The **…** menu on a
+folder does the same.
+
+### Send only a few files
+
+Tick **Choose files** before **Push**, **Pull** or **Sync** when the other copy
+has changes to keep. The preview then starts with nothing ticked: tick the
+files that should go. **Find files** narrows the list, and **Tick found** ticks
+all it shows. Only those files are copied. Everything else stays as it is on
+both computers, the description and the commands too, and a later transfer
+still shows it as changed. Programs name the files with `files` in
+`/v1/transfer`.
+
+### Archive and group projects
+
+Right-click a project and choose **Move to Archive** to take it out of the
+list, or **Move to new group…** for a group of your own. The title of the
+project list swaps between **Main** and your groups, and renames or deletes the
+one that shows. In a group, right-click a project and choose **Move to Main**
+to bring it back. With **Select**, **Move to group** moves all the ticked ones.
+
+Groups only decide what the list shows on this computer. Archived projects
+keep their files, commands and permissions, and paired computers use them as
+before. Deleting a group moves its projects back to **Main**.
 
 Open **Help** and type in **Search help** to search the project guide,
 keyboard shortcuts and Control API instructions. Search for `rollback`
@@ -316,7 +339,7 @@ heard less and less often. Under **Settings → General → Sounds** choose to
 hear only the urgent ones, or none, while you use another window, or mute
 them all.
 
-## Send text between computers
+## Send text and files between computers
 
 Open **Scratchpad** beside Activity. Give a note a name and enter up to
 64 KiB of text. **Save note** keeps it on this computer. Choose a paired
@@ -324,6 +347,15 @@ computer and **Send copy** to put a separate copy in its scratchpad.
 Sending works without saving first. The recipient can turn off delivery
 under **Settings → General → Scratchpad**. The scratchpad fills most of
 the window, so a larger window shows more of a note at once.
+
+**Attach files** adds files or whole folders to a note, and dropping them on
+the open scratchpad does too. A note with files needs no name or text. They are
+copied when you send the note, and **Stop sending** ends that. On the other
+computer, open the note, then **Files**, and choose **Save all to a folder…**.
+Nothing there is replaced: a name that is taken gets a number. A note takes up
+to 10,000 files and folders and 4 GB. Links inside a folder are left out. The
+copies on the receiving computer go with their note, so save what you want to
+keep. Both computers need a version that has this.
 
 **Open note** selects a saved or received note. A received one reads
 **From** and the computer that sent it until you edit and save it, which
@@ -335,8 +367,9 @@ to empty this computer's scratchpad. Copies on other computers stay.
 A note holds only what shows: one
 with a character that would not show, such as a zero-width space, names
 the character and its line, and **Remove hidden characters** takes them
-out. Each computer keeps up to 32 notes in memory. Quitting clears them,
-and unpairing a computer clears the notes it sent. Local programs with the
+out. Each computer keeps up to 32 notes until you quit. Quitting clears them
+and the files that came with them, and unpairing a computer clears the notes
+it sent. Local programs with the
 Control API token can read, edit, clear and send notes using
 `/v1/scratchpad`. A paired computer can only send new notes.
 

@@ -18,6 +18,7 @@ fn a_transfer_names_its_direction_and_project_and_may_name_the_computer() {
             project: "garden".into(),
             computer: None,
             timeout: Duration::from_secs(120),
+            only: None,
         }
     );
     let push = json!({

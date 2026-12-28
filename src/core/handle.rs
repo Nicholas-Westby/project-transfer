@@ -50,6 +50,7 @@ impl Core {
                 .await
                 .map(drop),
             Action::SetProjectOrder(order) => self.set_project_order(order).await,
+            Action::GroupProjects(edit) => self.edit_project_groups(edit).await,
             Action::SetIgnores {
                 extra,
                 conditional,
@@ -158,7 +159,21 @@ impl Core {
                     rel,
                     ticked,
                 };
-                self.choose(c);
+                self.choose(vec![c]);
+                Ok(())
+            }
+            Action::TickLines {
+                project,
+                lines,
+                ticked,
+            } => {
+                let line = |(folder, rel)| super::transfer_slot::Choice {
+                    project,
+                    folder,
+                    rel,
+                    ticked,
+                };
+                self.choose(lines.into_iter().map(line).collect());
                 Ok(())
             }
             Action::OpenFile(ask) => {
@@ -280,6 +295,11 @@ impl Core {
                 self.edit_scratchpad(id, change);
                 Ok(())
             }
+            Action::StopNote(request) => {
+                self.stop_note(request);
+                Ok(())
+            }
+            Action::ShowNoteFiles(id) => self.show_note_files(id),
             Action::SetReceiveNotes(on) => self
                 .update_settings(|s| s.block_scratchpad = !on)
                 .await

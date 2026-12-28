@@ -55,6 +55,7 @@ fn preview(folders: Vec<FolderPreview>) -> Preview {
             project: uuid::Uuid::nil(),
             direction: Direction::Push,
             send_everything: false,
+            only_chosen: false,
         },
         folders,
         left_out: vec![LeftOut {

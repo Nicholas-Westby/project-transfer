@@ -57,6 +57,7 @@ fn both_activity_strips_warn_when_entries_could_not_be_applied() {
         project: a.state().projects[0].id,
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     };
     push_through(&a, &req, || {});
 
@@ -126,6 +127,7 @@ fn a_folder_that_cannot_be_read_says_which_computer_it_is_on() {
         project: app,
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     };
     push_through(&a, &req, || {});
     let b_name = b.state().me.name.clone();

@@ -80,6 +80,7 @@ fn pair_push_and_see_the_files_on_the_other_computer() {
         project,
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     }));
     wait(&a, "the preview", |s| {
         matches!(s.transfer, TransferState::Ready(_))
@@ -133,6 +134,7 @@ fn pair_push_and_see_the_files_on_the_other_computer() {
         project,
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     }));
     wait(
         &a,
@@ -234,6 +236,7 @@ fn a_project_only_on_the_other_computer_is_listed_and_pulled_here() {
         project,
         direction: Direction::Pull,
         send_everything: false,
+        only_chosen: false,
     }));
     wait(&b, "the pull preview", |s| {
         matches!(s.transfer, TransferState::Ready(_))

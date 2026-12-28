@@ -142,6 +142,7 @@ fn a_push_through_the_computer_in_the_middle_arrives() {
         project,
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     }));
     wait(&t.w, "the preview", |s| {
         matches!(s.transfer, TransferState::Ready(_))

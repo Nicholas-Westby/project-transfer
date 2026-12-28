@@ -29,7 +29,8 @@ pub(super) fn paragraphs() -> [(&'static str, String); 7] {
          preview, Up and Down move through the lines, Space ticks or unticks one, Enter opens \
          its file, and Right goes to its Ignore… and Left back.".into()),
         ("Keyboard", format!(
-            "To move a project in the list, press {alt} and Up or Down on its row. When the \
+            "To move a project in the list, press {alt} and Up or Down on its row. The Menu key, or \
+             Shift and F10, opens the row's menu, with its folders and groups. When the \
              project list's width is Resizable in Settings, Tab to its edge and press Left or \
              Right to make it wider or narrower; Home and End make it narrowest or widest.",
             alt = alt()

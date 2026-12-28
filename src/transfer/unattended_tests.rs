@@ -83,6 +83,7 @@ pub(super) fn pull(folders: Vec<FolderPreview>) -> Preview {
             project: uuid::Uuid::nil(),
             direction: Direction::Pull,
             send_everything: false,
+            only_chosen: false,
         },
         folders,
         left_out: Vec::new(),

@@ -82,6 +82,8 @@ mod run_output;
 mod run_state;
 mod runs;
 mod scratchpad;
+mod scratchpad_files;
+mod scratchpad_receive;
 mod search;
 mod settings;
 mod sightings;
@@ -113,6 +115,7 @@ pub use remote_calls::RemoteAsk;
 pub use run_clock::RunClock;
 pub use run_limits::Starts;
 pub use run_output::RunOutput;
+pub use scratchpad_files::Sending as NoteSending;
 pub use state::{
     ACTIVITY_CAP, ActivityKind, ActivityLine, CommandRun, ControlState, OUTPUT_CAP,
     OutgoingPairView, OutputLine, PairPromptView, PairState, PeerView, PromptState, RunStatus,
@@ -133,6 +136,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use tokio::sync::{Notify, mpsc};
+use tokio_util::sync::CancellationToken;
 
 pub struct AppCore {
     runtime: Option<tokio::runtime::Runtime>,
@@ -185,6 +189,10 @@ struct Core {
     watcher: Arc<watch::Watcher>,
     /// Where the files that go with runs here wait.
     run_files: Arc<crate::run_files::Store>,
+    /// The files of notes that other computers sent.
+    shelf: Arc<crate::scratchpad::files::Shelf>,
+    /// What stops each note with files that the window is sending.
+    note_sends: Arc<Mutex<HashMap<uuid::Uuid, CancellationToken>>>,
     proposals: Arc<proposed::Desk>,
     scratchpad_limits: Arc<Mutex<notifications::Limits>>,
     notification_limits: Arc<Mutex<notifications::Limits>>,

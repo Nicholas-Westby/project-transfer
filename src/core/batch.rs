@@ -101,6 +101,7 @@ impl Core {
                 project,
                 direction: way(req.kind),
                 send_everything: req.send_everything,
+                only_chosen: false,
             };
             let result = match req.kind {
                 TransferKind::Sync => transfer::prepare_sync(&mut conn, &self.shared, one.clone())

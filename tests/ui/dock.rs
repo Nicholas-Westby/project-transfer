@@ -35,6 +35,7 @@ fn request(peer: u128, direction: Direction) -> TransferRequest {
         project: id(10),
         direction,
         send_everything: false,
+        only_chosen: false,
     }
 }
 

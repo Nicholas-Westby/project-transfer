@@ -26,6 +26,7 @@ mod details;
 mod folders;
 mod grant_use;
 mod groups;
+pub mod note_files;
 mod peek;
 pub mod proposals;
 mod pull;
@@ -195,6 +196,9 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             folder,
             path,
         } => details::set_path(ctx, project, folder, &path).await,
+        Request::ScratchpadFiles { note, items } => {
+            return note_files::receive(ctx, stream, note, items).await;
+        }
         Request::RunRemote { run, files } => {
             return remote_run::run(ctx, stream, run, files).await;
         }

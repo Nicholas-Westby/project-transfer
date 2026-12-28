@@ -60,6 +60,7 @@ impl Core {
             theirs,
             timeout: ask.timeout,
             by,
+            only: None,
         };
         self.for_program(job, conn, asked).await
     }
@@ -132,6 +133,7 @@ impl Core {
                 Direction::Pull
             },
             send_everything: false,
+            only_chosen: false,
         };
         drop(local);
         Ok((conn, req, theirs))

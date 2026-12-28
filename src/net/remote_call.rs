@@ -178,30 +178,38 @@ impl Connection {
         }
     }
 
-    /// The bytes of each file, in the order they were announced, and just
-    /// as many as were announced: a file that changed since is not sent in
-    /// full, and the run is given up.
     async fn send_files(
         &mut self,
         files: &[Local],
         tell: &mut impl FnMut(RunEvent),
     ) -> anyhow::Result<()> {
-        let total = files.iter().map(|f| f.size).sum();
+        let all: Vec<_> = files.iter().map(|f| (f.path.as_path(), f.size)).collect();
+        let fate = "The command didn't run.";
+        let told = |done, total| tell(RunEvent::Sending { done, total });
+        self.send_bytes(&all, fate, told).await
+    }
+
+    /// The bytes of each file, in the order they were announced, and just
+    /// as many as were announced: a file that changed since is not sent in
+    /// full, and all of it is given up, which `fate` says.
+    pub(super) async fn send_bytes(
+        &mut self,
+        files: &[(&std::path::Path, u64)],
+        fate: &str,
+        mut tell: impl FnMut(u64, u64),
+    ) -> anyhow::Result<()> {
+        let total = files.iter().map(|f| f.1).sum();
         let mut done = 0;
-        tell(RunEvent::Sending { done, total });
+        tell(done, total);
         let mut told = Instant::now();
         let mut buf = vec![0u8; CHUNK];
-        for f in files {
-            let shown = f.path.display();
-            let unread = |e| anyhow!("`{shown}` can't be read: {e}. The command didn't run.");
-            let mut file = tokio::fs::File::open(&f.path).await.map_err(unread)?;
+        for (path, size) in files {
+            let shown = path.display();
+            let unread = |e| anyhow!("`{shown}` can't be read: {e}. {fate}");
+            let mut file = tokio::fs::File::open(path).await.map_err(unread)?;
             let before = file.metadata().await.map_err(unread)?;
-            let changed = || {
-                anyhow!(
-                    "`{shown}` changed while it was sent, so the command didn't run. Run it again."
-                )
-            };
-            let mut left = f.size;
+            let changed = || anyhow!("`{shown}` changed while it was sent. {fate} Try again.");
+            let mut left = *size;
             while left > 0 {
                 let n = left.min(CHUNK as u64) as usize;
                 let got = file.read(&mut buf[..n]).await.map_err(unread)?;
@@ -211,7 +219,7 @@ impl Connection {
                 self.stream.write_all(&buf[..got]).await.map_err(lost)?;
                 (left, done) = (left - got as u64, done + got as u64);
                 if told.elapsed() >= TELL_EVERY {
-                    tell(RunEvent::Sending { done, total });
+                    tell(done, total);
                     told = Instant::now();
                 }
             }
@@ -227,7 +235,7 @@ impl Connection {
         // waits for it, hears only that this one hung up, and runs nothing.
         self.stream.write_all(&[FILES_END]).await.map_err(lost)?;
         self.stream.flush().await.map_err(lost)?;
-        tell(RunEvent::Sending { done, total });
+        tell(done, total);
         Ok(())
     }
 }

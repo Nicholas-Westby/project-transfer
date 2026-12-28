@@ -29,6 +29,7 @@ fn sync_sits_between_pull_and_push_and_asks_for_a_sync() {
         project: id(10),
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     };
     assert_eq!(fake.actions(), vec![Action::PrepareSync(want)]);
 }

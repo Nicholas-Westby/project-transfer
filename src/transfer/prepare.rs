@@ -2,7 +2,7 @@
 
 use super::baseline::KeptBy;
 use super::places::{self, Placing};
-use super::preview::{Preview, TransferRequest};
+use super::preview::{FolderPreview, Preview, TransferRequest};
 use super::projects::check_names_for;
 use super::scans::{Ask, Ctx, Scans};
 use super::sides::Sides;
@@ -286,6 +286,10 @@ pub(super) async fn prepare_with(
     // A push carries the description with the start of each folder it
     // sends, so one with no folder to send can't carry it either.
     let description = description && !(req.direction == Direction::Push && folders.is_empty());
+    let description = description && !req.only_chosen;
+    if req.only_chosen {
+        folders.iter_mut().for_each(FolderPreview::untick_all);
+    }
     Ok(Preview {
         request: req,
         folders,

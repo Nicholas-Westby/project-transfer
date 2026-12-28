@@ -113,6 +113,7 @@ fn push(from: &AppCore, from_dir: &Path, to: &AppCore, to_dir: &Path, file: &str
             project,
             direction: Direction::Push,
             send_everything: false,
+            only_chosen: false,
         }));
         wait(from, "the preview", |s| {
             matches!(

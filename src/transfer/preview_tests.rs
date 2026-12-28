@@ -36,13 +36,14 @@ fn man(mut entries: Vec<Entry>, ignored: &[(&str, u64)]) -> Manifest {
     }
 }
 
-fn preview(plans: Vec<Plan>) -> Preview {
+pub(in crate::transfer) fn preview(plans: Vec<Plan>) -> Preview {
     Preview {
         request: TransferRequest {
             peer: uuid::Uuid::nil(),
             project: uuid::Uuid::nil(),
             direction: Direction::Push,
             send_everything: false,
+            only_chosen: false,
         },
         folders: plans
             .into_iter()

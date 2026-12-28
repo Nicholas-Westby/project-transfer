@@ -151,6 +151,7 @@ pub fn project(
         project: req_project,
         direction: ask.direction,
         send_everything: false,
+        only_chosen: ask.only.is_some(),
     };
     Ok((job, req))
 }

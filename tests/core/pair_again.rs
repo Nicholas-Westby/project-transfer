@@ -28,6 +28,7 @@ fn push(a: &AppCore, peer: InstanceId, project: ProjectId) -> Preview {
         project,
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     }));
     wait(a, "the preview", |s| {
         matches!(s.transfer, TransferState::Ready(_))
@@ -93,6 +94,7 @@ fn it_goes_on_as_it_was_once_paired_again() {
         project,
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     }));
     wait(&a, "the push to be refused", |s| {
         matches!(s.transfer, TransferState::Failed(_))

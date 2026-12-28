@@ -71,6 +71,7 @@ fn a_folder_new_to_the_other_computer_is_recorded_there_with_nothing_to_copy() {
         project: notes,
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     }));
     wait(&pair.sandbox, "the preview", |s| {
         matches!(s.transfer, TransferState::Ready(_))
@@ -271,6 +272,7 @@ fn a_programs_push_holds_the_windows_place_and_cancel_stops_it() {
             project: notes,
             direction: Direction::Push,
             send_everything: false,
+            only_chosen: false,
         }));
         pair.sandbox.settle();
         assert!(pair.sandbox.state().by_program.is_some());

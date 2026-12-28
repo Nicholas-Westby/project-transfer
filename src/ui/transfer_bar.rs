@@ -5,7 +5,7 @@ use super::tick_mark;
 use super::tips::Tips as _;
 use super::tour::{self, Target};
 use super::widgets;
-use super::{App, Confirm, focus, pair_again, pull_offer};
+use super::{App, Confirm, focus, links, pair_again, pull_offer};
 use crate::core::{Action, TransferState, UiState};
 use crate::model::{Direction, Project, ProjectId, TransferKind};
 use crate::transfer::TransferRequest;
@@ -226,7 +226,7 @@ impl App {
         focus::keep(ui, "send everything", |ui| {
             let own = ui.scope_id().with("box");
             let mut everything =
-                |ui: &mut Ui| focus::keep_as(ui, own, |ui| self.send_everything_row(ui));
+                |ui: &mut Ui| focus::keep_as(ui, own, |ui| self.send_everything_row(ui, true));
             if s.me.hide_tours {
                 return everything(ui);
             }
@@ -240,25 +240,63 @@ impl App {
     }
 
     /// The tick that skips the ignore list for the next transfer, which
-    /// asks first.
-    pub(super) fn send_everything_row(&mut self, ui: &mut Ui) {
-        ui.horizontal(|ui| {
-            let mut ticked = self.view.send_everything;
-            let toggle = tick_mark::checkbox(ui, &mut ticked, "Send everything")
-                .tip("Skip global and project ignores for the next transfer only.");
-            tour::mark(ui, Target::Everything, &toggle);
-            if toggle.changed() {
-                if ticked {
-                    self.view.confirm = Some(Confirm::SendEverything);
-                } else {
-                    self.view.send_everything = false;
-                }
+    /// asks first, and for one project the tick that has its preview start
+    /// with nothing ticked, to send a few files of many that differ.
+    pub(super) fn send_everything_row(&mut self, ui: &mut Ui, choose: bool) {
+        // Wraps in a narrow window rather than widening the project.
+        let notes = [
+            "Includes ignored folders such as node_modules, next transfer only.",
+            "Only files you tick in the preview go, next transfer only.",
+        ];
+        let said = notes[usize::from(choose && self.view.only_chosen)];
+        let muted = Palette::of(ui.ctx()).muted();
+        let note = |ui: &mut Ui| {
+            ui.add(egui::Label::new(RichText::new(said).small().color(muted)).wrap());
+        };
+        // Beside both boxes the note needs more than a narrow window has.
+        // Either note goes by the longer one, so that a tick moves nothing.
+        let button = egui::TextStyle::Button.resolve(ui.style());
+        let small = egui::TextStyle::Small.resolve(ui.style());
+        let mark = ui.spacing().icon_width + ui.spacing().icon_spacing + links::gap(ui);
+        let labels = ["Choose files", "Send everything"].map(|l| text_width(ui, l, button.clone()));
+        let need = labels.iter().map(|l| mark + l).sum::<f32>() + text_width(ui, notes[0], small);
+        // The boxes keep the keyboard as the window's width changes.
+        let own = ui.scope_id().with("boxes");
+        if !choose || ui.available_width() >= need {
+            ui.horizontal(|ui| {
+                focus::keep_as(ui, own, |ui| self.transfer_boxes(ui, choose));
+                note(ui);
+            });
+        } else {
+            ui.vertical(|ui| {
+                ui.horizontal_wrapped(|ui| {
+                    focus::keep_as(ui, own, |ui| self.transfer_boxes(ui, choose));
+                });
+                note(ui);
+            });
+        }
+    }
+
+    fn transfer_boxes(&mut self, ui: &mut Ui, choose: bool) {
+        if choose {
+            // What lights each box up stays clear of the other one.
+            ui.spacing_mut().item_spacing.x = links::gap(ui);
+            tick_mark::checkbox(ui, &mut self.view.only_chosen, "Choose files").tip(
+                "Send only the files you tick in the preview. Every other change stays as \
+                 it is on both computers. For the next transfer only.",
+            );
+        }
+        let mut ticked = self.view.send_everything;
+        let toggle = tick_mark::checkbox(ui, &mut ticked, "Send everything")
+            .tip("Skip global and project ignores for the next transfer only.");
+        tour::mark(ui, Target::Everything, &toggle);
+        if toggle.changed() {
+            if ticked {
+                self.view.confirm = Some(Confirm::SendEverything);
+            } else {
+                self.view.send_everything = false;
             }
-            // Wraps in a narrow window rather than widening the project.
-            let note = "Includes ignored folders such as node_modules, next transfer only.";
-            let muted = Palette::of(ui.ctx()).muted();
-            ui.add(egui::Label::new(RichText::new(note).small().color(muted)).wrap());
-        });
+        }
     }
 
     /// Starts what the button for `kind` starts: the preview of a push or
@@ -278,6 +316,7 @@ impl App {
             project,
             direction,
             send_everything: self.view.send_everything,
+            only_chosen: self.view.only_chosen,
         };
         self.view.last_request = Some(req.clone());
         self.act(match kind {
@@ -285,6 +324,8 @@ impl App {
             TransferKind::Push | TransferKind::Pull => Action::Prepare(req),
         });
         self.view.send_everything = false;
+        self.view.only_chosen = false;
+        self.view.preview_find.clear();
     }
 
     /// A plain button below the filled ones: sending details is a smaller

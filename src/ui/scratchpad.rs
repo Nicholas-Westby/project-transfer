@@ -3,12 +3,14 @@
 use super::{App, Sheet, dialogs, focus, said, sheet_room, tour, widgets};
 use crate::core::{Action, UiState};
 use crate::model::InstanceId;
+use crate::scratchpad::files::Attached;
 use crate::scratchpad::links::Link;
 use crate::scratchpad::{Change, Done, Entry, Note};
 use egui::{Button, Ui};
 use std::sync::Arc;
 use uuid::Uuid;
 
+mod files;
 mod links;
 mod parts;
 
@@ -32,9 +34,10 @@ fn roomy(ui: &Ui) -> bool {
 pub struct Draft {
     original: Option<Entry>,
     note: Note,
+    files: Vec<Attached>,
     /// The note that `fault`, `hides` and `links` are of. A long note is
     /// read through when it changes, not on every frame.
-    judged: Option<Note>,
+    judged: Option<(Note, bool)>,
     fault: Option<String>,
     hides: bool,
     links: Arc<[Link]>,
@@ -69,6 +72,7 @@ enum Spot {
     All,
     Keep,
     Send,
+    Files,
 }
 
 impl App {
@@ -106,7 +110,7 @@ impl App {
                 let note = |ui: &mut Ui| {
                     let lined = lined(ui);
                     let gap = if lined { 4. } else { 0. };
-                    d.choose(ui, s);
+                    d.choose(self, ui, s);
                     ui.add_space(gap);
                     ui.push_id(d.fields, |ui| d.fields(ui, tall));
                     ui.add_space(gap);
@@ -134,6 +138,9 @@ impl App {
             };
             let status = |ui: &mut Ui| {
                 tour::offer_beside(ui, tour::Topic::Scratchpad);
+                if d.sending(self, ui, s) {
+                    return;
+                }
                 if let Some(said) = said {
                     let r = widgets::muted(ui, said);
                     said::polite(ui, &r);
@@ -164,12 +171,17 @@ impl Draft {
             ..Default::default()
         };
         draft.open(s.scratchpad.first());
+        // A blank note is there to be written, not for the buttons over it.
+        if s.scratchpad.is_empty() {
+            draft.next = Some(Spot::Name);
+        }
         draft
     }
 
     fn open(&mut self, entry: Option<&Entry>) {
         self.original = entry.cloned();
         self.note = entry.map(|e| e.note.clone()).unwrap_or_default();
+        self.files = entry.map(|e| e.files.clone()).unwrap_or_default();
         self.message = None;
         self.clearing = None;
         // A blank note must not inherit the undo history of a cleared one.
@@ -179,13 +191,16 @@ impl Draft {
     /// What keeps the note as it stands from being saved or sent, and the
     /// links in it.
     fn judge(&mut self) {
-        if self.judged.as_ref() == Some(&self.note) {
+        let files = !self.files.is_empty();
+        let judged = self.judged.as_ref();
+        if judged.is_some_and(|(note, had)| *note == self.note && *had == files) {
             return;
         }
-        self.fault = self.note.clone().checked().err();
+        let named = self.note.clone().named_for(&self.files);
+        self.fault = named.checked_with(files).err();
         self.hides = self.note.hides();
         self.links = crate::scratchpad::links::links(&self.note.text).into();
-        self.judged = Some(self.note.clone());
+        self.judged = Some((self.note.clone(), files));
     }
 
     /// What went wrong with saving or sending the note, or what keeps it
@@ -199,8 +214,11 @@ impl Draft {
 
     fn dirty(&self) -> bool {
         match &self.original {
-            Some(e) => self.note != e.note,
-            None => !self.note.name.is_empty() || !self.note.text.is_empty(),
+            Some(e) => self.note != e.note || self.files != e.files,
+            None => {
+                let n = &self.note;
+                !n.name.is_empty() || !n.text.is_empty() || !self.files.is_empty()
+            }
         }
     }
 
@@ -233,7 +251,7 @@ impl Draft {
             self.next = match result {
                 Ok(Done::Cleared) => Some(Spot::Name),
                 Ok(Done::Saved(_)) => Some(Spot::Copy),
-                Ok(Done::Sent) | Err(_) => self.back.take(),
+                Ok(Done::Sent(_) | Done::Copied(..) | Done::Stopped) | Err(_) => self.back.take(),
             };
             self.message = Some(match result {
                 Ok(Done::Cleared) => {
@@ -250,7 +268,16 @@ impl Draft {
                     self.open(find(*id));
                     Ok("Note saved.".into())
                 }
-                Ok(Done::Sent) => Ok("Copy delivered.".into()),
+                Ok(Done::Sent(0)) => Ok("Copy delivered.".into()),
+                Ok(Done::Sent(1)) => Ok("Copy delivered, without 1 link in its folders.".into()),
+                Ok(Done::Sent(n)) => {
+                    Ok(format!("Copy delivered, without {n} links in its folders."))
+                }
+                Ok(Done::Copied(n, to)) => {
+                    let files = widgets::plural(*n, "file", "files");
+                    Ok(format!("Saved {files} to {}.", widgets::display_path(to)))
+                }
+                Ok(Done::Stopped) => Ok("Stopped. The note was not sent.".into()),
                 Err(why) => Err(why.clone()),
             });
         }

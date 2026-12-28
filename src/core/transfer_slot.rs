@@ -5,6 +5,7 @@ use super::control_pull_words::WhyStopped;
 use crate::model::{FolderId, ProjectId};
 use crate::net::Connection;
 use crate::transfer::{BatchRequest, Preview, TransferRequest};
+use std::collections::HashSet;
 use tokio_util::sync::CancellationToken;
 
 /// The request behind the open preview as the user made it, for comparing
@@ -45,17 +46,36 @@ pub(super) struct Choice {
     pub(super) ticked: bool,
 }
 
+/// Makes `choices` in `p`, those it ticks first of all taken off its
+/// unticked lines: a line ticked before the folder over it would have the
+/// rest of that folder unticked one by one.
+pub(super) fn apply_all(choices: &[Choice], p: &mut Preview) {
+    let project = p.request.project;
+    let ticks = |c: &&Choice| c.ticked && c.project == project;
+    for c in choices.iter().filter(ticks) {
+        if let Some(f) = p.folders.iter_mut().find(|f| f.folder == c.folder) {
+            f.unticked.remove(&c.rel);
+        }
+    }
+    for c in choices {
+        c.apply(p);
+    }
+}
+
 impl Choice {
+    fn line(&self) -> (ProjectId, FolderId, &str) {
+        (self.project, self.folder, &self.rel)
+    }
+
     /// Makes the choice in `p`, if it is about `p`'s project.
     pub(super) fn apply(&self, p: &mut Preview) {
         if p.request.project != self.project {
             return;
         }
         if let Some(f) = p.folders.iter_mut().find(|f| f.folder == self.folder) {
-            if self.ticked {
-                f.unticked.remove(&self.rel);
-            } else {
-                f.unticked.insert(self.rel.clone());
+            match self.ticked {
+                true => f.tick(&self.rel),
+                false => f.untick(&self.rel),
             }
         }
     }
@@ -100,22 +120,22 @@ impl<C> Slot<C> {
         self.choices.clear();
     }
 
-    /// Records a line ticked or unticked, and makes the choice in the
+    /// Records lines ticked or unticked, and makes the choices in the
     /// preview waiting here.
-    pub(super) fn choose(&mut self, c: Choice) {
+    pub(super) fn choose(&mut self, choices: Vec<Choice>) {
         if let Some((_, p)) = &mut self.ready {
-            c.apply(p);
+            apply_all(&choices, p);
         }
         for p in self
             .batch
             .iter_mut()
             .flat_map(|(_, ps)| ps.iter_mut().flatten())
         {
-            c.apply(p);
+            apply_all(&choices, p);
         }
-        let same = |o: &Choice| (o.project, o.folder, &o.rel) == (c.project, c.folder, &c.rel);
-        self.choices.retain(|o| !same(o));
-        self.choices.push(c);
+        let new: HashSet<_> = choices.iter().map(Choice::line).collect();
+        self.choices.retain(|o| !new.contains(&o.line()));
+        self.choices.extend(choices);
     }
 
     /// Makes the choices so far in a new preview of the same request.

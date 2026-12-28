@@ -9,6 +9,7 @@ mod compact;
 mod compare;
 mod file_grants;
 mod files;
+mod groups;
 mod help_search;
 mod ignores;
 mod inputs;
@@ -258,6 +259,8 @@ pub fn all(dir: &Path) {
     file_grants::all(dir);
     compare::all(dir);
     scratchpad::all(dir);
+    scratchpad::files(dir);
+    scratchpad::low(dir);
     approvals::all(dir);
     commands::all(dir);
     organize::all(dir);
@@ -269,6 +272,7 @@ pub fn all(dir: &Path) {
     update::all(dir);
     batch::all(dir);
     menus::all(dir);
+    groups::all(dir);
     remote::all(dir);
     pull::all(dir);
     between::all(dir);

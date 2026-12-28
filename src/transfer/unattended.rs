@@ -54,10 +54,16 @@ pub async fn prepare_unseen(
 /// computer's copy like the sending one's. Returns the lines that take
 /// what only the receiving computer had, for `taken` once it has run.
 pub fn whole(p: &mut Preview) -> Vec<OnlyHere> {
-    let mut all = Vec::new();
     for f in &mut p.folders {
         f.unticked.clear();
-        let f = &*f;
+    }
+    only_here(p)
+}
+
+/// The ticked lines of `p` that take what only the receiving computer had.
+pub fn only_here(p: &Preview) -> Vec<OnlyHere> {
+    let mut all = Vec::new();
+    for f in &p.folders {
         // Each folder that goes for what a line writes, by that line's
         // path: its own or, on a disk that ignores case, another
         // spelling of it.
@@ -66,7 +72,7 @@ pub fn whole(p: &mut Preview) -> Vec<OnlyHere> {
             .filter_map(|r| Some((f.writer_of(r)?, r.rel.as_str())))
             .collect();
         let unproven = |c: &&Change| f.unproven.contains(c.rel());
-        for c in f.plan.changes.iter().filter(unproven) {
+        for c in f.chosen().filter(unproven) {
             let line = c.rel();
             let (rel, is_dir) = match c {
                 Change::RemoveDir { .. } => (line, true),

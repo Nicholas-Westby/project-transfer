@@ -185,8 +185,9 @@ fn advice(out: &mut String, n: &Named, found: &Compared) {
     way(n.push, "push", push, no_push);
     if here > 0 && there > 0 {
         out.push_str(
-            "To keep the changes on both computers, transfer in Project Transfer's window \
-             instead, where each line can be looked over and unticked first.\n",
+            "To keep the changes on both computers, name the files that should go with `files` in \
+             /v1/transfer, or transfer in Project Transfer's window, where each line can be \
+             looked over and unticked first.\n",
         );
     }
 }

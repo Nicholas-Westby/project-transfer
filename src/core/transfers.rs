@@ -7,7 +7,7 @@
 use super::progress;
 use super::state::TransferState;
 pub(super) use super::transfer_slot::Slot;
-use super::transfer_slot::{Asked, Choice};
+use super::transfer_slot::{Asked, Choice, apply_all};
 use super::transfer_words::{done_sentence, verb};
 use super::{BatchStep, Core, Stopped, lock};
 use crate::model::{Direction, LastStarted, ProjectId, TransferKind};
@@ -269,15 +269,15 @@ impl Core {
         });
     }
 
-    /// Unticks a line of the open preview, or ticks it again.
-    pub(super) fn choose(&self, c: Choice) {
+    /// Unticks lines of the open preview, or ticks them again.
+    pub(super) fn choose(&self, choices: Vec<Choice>) {
         let mut slot = lock(&self.transfer);
-        slot.choose(c.clone());
+        slot.choose(choices.clone());
         self.ui.update(|s| match &mut s.transfer {
-            TransferState::Ready(p) => c.apply(p),
+            TransferState::Ready(p) => apply_all(&choices, p),
             TransferState::Batch(b) if b.step == BatchStep::Ready => {
                 for p in b.items.iter_mut().filter_map(|i| i.preview.as_mut()) {
-                    c.apply(std::sync::Arc::make_mut(p));
+                    apply_all(&choices, std::sync::Arc::make_mut(p));
                 }
             }
             _ => {}

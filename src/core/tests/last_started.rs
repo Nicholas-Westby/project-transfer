@@ -24,6 +24,7 @@ fn syncing_details_that_match_a_project_keeps_its_dock_items_and_place() {
         project: p.id,
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     }));
     wait_until(&a.core, "the preview", |s| {
         matches!(s.transfer, TransferState::Ready(_))

@@ -62,7 +62,10 @@ impl App {
         let width = wide.min(520.0);
 
         let action = match &s.transfer {
-            TransferState::Idle => return,
+            TransferState::Idle => {
+                self.view.preview_find.clear();
+                return;
+            }
             TransferState::Batch(b) => self.batch_sheet(ui, s, b, wide),
             TransferState::Preparing => {
                 let asks = req
@@ -91,7 +94,7 @@ impl App {
                     if let Some(choice) = &p.sync {
                         widgets::muted(ui, choice.reason(&peer));
                     }
-                    ready(ui, p, &peer)
+                    ready(ui, p, &peer, &mut self.view.preview_find)
                 });
                 let (answer, picked) = r.inner;
                 match picked {
@@ -109,6 +112,9 @@ impl App {
                         rel,
                         ticked,
                     }) => self.act(Picked::tick(p, folder, rel, ticked)),
+                    Some(Picked::Ticks { lines, ticked }) => {
+                        self.act(Picked::ticks(p, lines, ticked))
+                    }
                     None => {}
                 }
                 self.ignore_sheet(ui, s, &[(None, p)], &peer);
@@ -179,7 +185,12 @@ fn title(ui: &mut Ui, s: &UiState, title: &str) {
 }
 
 /// The preview, and what was picked in it.
-fn ready(ui: &mut Ui, p: &Preview, peer: &str) -> (Option<bool>, Option<Picked>) {
+fn ready(
+    ui: &mut Ui,
+    p: &Preview,
+    peer: &str,
+    find: &mut String,
+) -> (Option<bool>, Option<Picked>) {
     let pal = Palette::of(ui.ctx());
     if p.is_empty() {
         let what = match p.request.direction {
@@ -219,16 +230,25 @@ fn ready(ui: &mut Ui, p: &Preview, peer: &str) -> (Option<bool>, Option<Picked>)
         if p.description {
             widgets::muted(ui, description);
         }
-        let picked = preview_view::show(ui, p, peer);
+        if p.request.only_chosen {
+            widgets::muted(
+                ui,
+                "Only the files you tick go. The description and the commands stay as they are.",
+            );
+        }
+        let picked = preview_view::show(ui, p, peer, find);
         // With every line unticked, only the description can still go.
         if p.all_unticked() && !p.description {
             let what = match p.request.direction {
                 Direction::Push => "push",
                 Direction::Pull => "pull",
             };
-            let note = format!(
-                "Every line is unticked, so there is nothing to {what}. Tick one to {what} it."
-            );
+            let note = match p.request.only_chosen {
+                true => format!("Nothing is ticked yet. Tick a file to {what} it."),
+                false => format!(
+                    "Every line is unticked, so there is nothing to {what}. Tick one to {what} it."
+                ),
+            };
             ui.label(RichText::new(note).color(pal.changed));
         }
         picked

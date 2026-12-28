@@ -5,7 +5,7 @@ use super::watch::how_often;
 use super::{Core, lock};
 use crate::model::{
     ControlApi, ControlTransfers, InstanceSettings, ListWidth, ProjectId, ProjectSort, TextSize,
-    ThemeChoice,
+    ThemeChoice, project_groups::GroupEdit,
 };
 use crate::transfer::link::Link;
 use anyhow::{Context, bail};
@@ -49,6 +49,7 @@ impl Core {
             s.last_started.is_some_and(|t| t.project == old)
                 || s.project_order.contains(&old)
                 || s.command_order.contains_key(&old)
+                || s.project_groups.of(old).is_some()
                 || s.project_ignores.contains_key(&old)
                 || s.watch.starred.contains(&old)
         };
@@ -66,6 +67,7 @@ impl Core {
                 if let Some(order) = s.command_order.remove(&old) {
                     s.command_order.insert(now, order);
                 }
+                s.project_groups.follow(old, now);
                 let ids = s.project_order.iter_mut().chain(&mut s.watch.starred);
                 for id in ids.filter(|id| **id == old) {
                     *id = now;
@@ -191,6 +193,15 @@ impl Core {
         })
         .await?;
         Ok(())
+    }
+
+    /// Makes a change of the project list's groups, which one made
+    /// meanwhile can have left without its group.
+    pub(super) async fn edit_project_groups(&self, edit: GroupEdit) -> anyhow::Result<()> {
+        let mut done = Ok(());
+        self.update_settings(|s| done = s.project_groups.apply(edit))
+            .await?;
+        done.map_err(anyhow::Error::msg)
     }
 
     /// Saves whether the starred projects are checked for changes and how

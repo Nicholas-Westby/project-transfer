@@ -16,6 +16,7 @@ fn entry(n: u128, text: &str) -> Entry {
         from: None,
         sender: None,
         at_ms: 0,
+        files: vec![],
         note: Note {
             name: format!("Bed {n}"),
             text: text.into(),

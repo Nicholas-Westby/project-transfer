@@ -66,7 +66,7 @@ impl App {
             && ui.input(|i| i.pointer.any_released() && !i.key_pressed(Key::Escape));
         let order: Vec<ProjectId> = self.shown(s).iter().map(|p| p.id).collect();
         if let_go && let Some(order) = landed(&order, d.id, d.place) {
-            self.ask_order(order);
+            self.ask_order(s, order);
         }
     }
 

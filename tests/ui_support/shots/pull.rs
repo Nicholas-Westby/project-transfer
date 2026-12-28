@@ -114,6 +114,7 @@ pub fn all(dir: &Path) {
         project: s.projects[0].id,
         direction: Direction::Pull,
         send_everything: false,
+        only_chosen: false,
     };
     let comparing = asking();
     comparing.update(|s| {

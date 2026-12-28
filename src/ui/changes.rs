@@ -124,12 +124,10 @@ impl App {
     /// while any has a star, a spinner while a check runs. Muted, so it
     /// doesn't read as part of the Sort and Select buttons.
     pub(super) fn check_all_button(&mut self, ui: &mut Ui, s: &UiState) {
-        let w = &s.me.watch;
-        let any = w.starred.iter().any(|id| s.project(*id).is_some());
         let Some(peer) = s.selected_peer.and_then(|id| s.peer(id)) else {
             return;
         };
-        if !(w.on && any) {
+        if !checks_show(s) {
             return;
         }
         let pal = Palette::of(ui.ctx());
@@ -221,4 +219,11 @@ const CHECKED_AGAIN: &str =
 
 fn small_muted(text: &str, pal: &Palette) -> RichText {
     RichText::new(text).small().color(pal.muted())
+}
+
+/// Whether the list's heading has the button that checks starred projects.
+pub(super) fn checks_show(s: &UiState) -> bool {
+    let w = &s.me.watch;
+    let peer = s.selected_peer.and_then(|id| s.peer(id));
+    peer.is_some() && w.on && w.starred.iter().any(|id| s.project(*id).is_some())
 }

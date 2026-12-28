@@ -7,6 +7,7 @@ fn preview(tag: u128) -> Preview {
             project: uuid::Uuid::from_u128(tag),
             direction: Direction::Push,
             send_everything: false,
+            only_chosen: false,
         },
         folders: Vec::new(),
         left_out: Vec::new(),
@@ -87,11 +88,11 @@ fn lines_ticked_in_a_preview_stay_ticked_when_it_is_compared_again() {
     let g = slot.reset();
     slot.ask(asked());
     assert!(slot.offer(g, "conn", with_folder(1, 7)));
-    slot.choose(choice(1, 7, "notes.md", true));
-    slot.choose(choice(1, 7, "drafts", false));
+    slot.choose(vec![choice(1, 7, "notes.md", true)]);
+    slot.choose(vec![choice(1, 7, "drafts", false)]);
     // A choice about another project, or another folder, changes nothing.
-    slot.choose(choice(2, 7, "a.md", false));
-    slot.choose(choice(1, 8, "b.md", false));
+    slot.choose(vec![choice(2, 7, "a.md", false)]);
+    slot.choose(vec![choice(1, 8, "b.md", false)]);
     let (_, p) = slot.take_ready().unwrap();
     let want: std::collections::BTreeSet<String> = ["drafts".to_string()].into();
     assert_eq!(p.folders[0].unticked, want);
@@ -103,7 +104,7 @@ fn lines_ticked_in_a_preview_stay_ticked_when_it_is_compared_again() {
         again.folders[0].unticked,
         with_folder(1, 7).folders[0].unticked
     );
-    slot.choose(choice(1, 7, "notes.md", true));
+    slot.choose(vec![choice(1, 7, "notes.md", true)]);
     slot.reset();
     slot.ask(asked());
     let mut again = with_folder(1, 7);
@@ -116,7 +117,7 @@ fn lines_ticked_in_a_preview_stay_ticked_when_it_is_compared_again() {
     slot.apply_choices(&mut other);
     assert_eq!(other.folders[0].unticked.len(), 1);
     slot.ask(asked());
-    slot.choose(choice(1, 7, "notes.md", true));
+    slot.choose(vec![choice(1, 7, "notes.md", true)]);
     slot.close();
     slot.ask(asked());
     let mut reopened = with_folder(1, 7);

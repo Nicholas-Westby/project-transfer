@@ -11,6 +11,7 @@ use crate::control::pull::{
 };
 use crate::net::Busy;
 use crate::transfer::Cancelled;
+use crate::transfer::chosen::Unfit;
 use std::time::Duration;
 
 /// How the request's wait for its transfer ended.
@@ -43,6 +44,7 @@ pub(super) fn reply(
     match (waited.went, waited.plan) {
         (Some(Went::Ended(plan, end)), _) => ended(&plan, &end),
         (Some(Went::Unstarted(e, _)), _) if e.is::<Busy>() => Reply::error(409, format!("{e}")),
+        (Some(Went::Unstarted(e, _)), _) if e.is::<Unfit>() => Reply::error(400, format!("{e}")),
         (Some(Went::Unstarted(e, _)), _) if e.downcast_ref::<Cancelled>().is_none() => {
             Reply::error(502, super::Stopped::of(&e, false).said(&job.computer_name))
         }

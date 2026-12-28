@@ -49,6 +49,9 @@ pub enum Response {
         /// any command a proposal moves in a project both have.
         #[serde(default)]
         command_groups: bool,
+        /// Whether it takes `ScratchpadFiles`.
+        #[serde(default)]
+        scratchpad_files: bool,
     },
     Compared(crate::transfer::inventory::Inventory),
     TransferStatus(Option<crate::model::Direction>),
@@ -82,7 +85,7 @@ pub enum Response {
         commands: Vec<Command>,
         shared: Vec<SharedCommand>,
     },
-    /// Send the files `RunRemote` announced: they fit, and there is room
+    /// Send the files `RunRemote` or `ScratchpadFiles` announced: they fit, and there is room
     /// for them.
     TakeFiles,
     /// The command `RunRemote` asked for started. Until then it may wait

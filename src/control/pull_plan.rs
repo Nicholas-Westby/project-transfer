@@ -72,6 +72,9 @@ pub struct Planned {
     /// The project wasn't on this computer, under its id or matched by
     /// its name: the pull makes it.
     pub new_project: bool,
+    /// Of the paths a program asked for alone, those that bring no change.
+    /// None for a transfer of the whole project.
+    pub idle: Option<Vec<String>>,
 }
 
 /// What a finished pull did with what it had set out to take from this
@@ -175,6 +178,7 @@ impl Planned {
                 .iter()
                 .any(|f| f.dest_will_be_created || f.chosen().next().is_some()),
             new_project: !was_here && p.link.is_none(),
+            idle: None,
         }
     }
 

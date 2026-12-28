@@ -92,6 +92,9 @@ pub fn pull_result(
         "skipped": plan.skipped.len(),
         "left_in_place": plan.left_in_place.len(),
     });
+    if let Some(idle) = &plan.idle {
+        done["unchanged"] = json!(idle);
+    }
     let (said, exit_code, error) = match end {
         PullEnd::Done(s) => {
             let took = plan.took(s);

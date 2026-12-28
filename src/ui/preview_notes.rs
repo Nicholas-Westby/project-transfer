@@ -40,7 +40,8 @@ pub(super) fn newer(p: &Preview, peer: &str) -> Vec<String> {
             files_and_folders(lost)
         ));
     }
-    if left != [0, 0] {
+    // Where nothing is ticked at first, one more line that isn't says nothing.
+    if left != [0, 0] && !p.request.only_chosen {
         let (is, it, stays) = if left[0] + left[1] == 1 {
             ("is", "it", "it stays as it is")
         } else {

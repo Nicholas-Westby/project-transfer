@@ -73,3 +73,11 @@ fn ties_keep_the_order_added() {
     assert_eq!(by(ProjectSort::Name), ["Atlas", "Notes", "notes"]);
     assert_eq!(by(ProjectSort::Transferred), ["notes", "Atlas", "Notes"]);
 }
+
+#[test]
+fn an_order_of_one_group_leaves_the_others_where_they_are() {
+    let ids: Vec<ProjectId> = (0..5).map(uuid::Uuid::from_u128).collect();
+    let part = [ids[4], ids[0], ids[2]];
+    let want = [ids[4], ids[1], ids[0], ids[3], ids[2]];
+    assert_eq!(woven(&ids, &part), want);
+}

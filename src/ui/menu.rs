@@ -15,8 +15,8 @@
 use super::{scroll, widgets};
 use egui::accesskit::{Action, HasPopup, Role};
 use egui::containers::menu::menu_style;
-use egui::{Context, Frame, Id, InnerResponse, Key, LayerId, Margin, Popup, Response, Style, Ui};
-use egui::{ScrollArea, Vec2, vec2};
+use egui::{Context, Frame, Id, InnerResponse, Key, LayerId, Margin, Modifiers, Popup};
+use egui::{Response, ScrollArea, Style, Ui, Vec2, vec2};
 
 /// What a menu leaves free at the window's edge.
 const EDGE: f32 = 8.0;
@@ -26,6 +26,8 @@ pub struct Menu<'a> {
     popup: Popup<'a>,
     button: Response,
     start: usize,
+    /// It belongs to a row, which does something else when pressed.
+    of_row: bool,
 }
 
 /// A menu under `button`, which screen readers hear as `name`. Its items
@@ -49,7 +51,51 @@ pub fn under<'a>(button: &Response, name: &str) -> Menu<'a> {
         popup,
         button: button.clone(),
         start: 0,
+        of_row: false,
     }
+}
+
+/// The menu of the row `row`, for what else can be done with it: under the
+/// pointer on a right-click, a long touch or, on a Mac, a click with Control;
+/// and under the row for the menu key, Shift+F10 or a screen reader.
+pub fn of_row<'a>(row: &Response, name: &str) -> Menu<'a> {
+    let mut menu = under(row, name);
+    let id = menu.popup.get_id();
+    let by_pointer = row.secondary_clicked() || control_clicked(row);
+    let by_key = row.enabled() && asked_by_key(row);
+    let place = id.with("under the pointer");
+    if by_pointer || by_key {
+        row.ctx.data_mut(|d| d.insert_temp(place, by_pointer));
+    }
+    // A press of the row itself does what the row does and shuts its menu.
+    let set = match by_pointer || by_key {
+        true => Some(true),
+        false if row.clicked() => Some(false),
+        false => None,
+    };
+    menu.popup = menu.popup.open_memory(set.map(egui::SetOpenCommand::Bool));
+    if row.ctx.data(|d| d.get_temp(place)).unwrap_or(false) {
+        menu.popup = menu.popup.at_pointer_fixed();
+    }
+    menu.of_row = true;
+    menu
+}
+
+/// Whether `row` was clicked with Control on a Mac, which asks for its menu
+/// there. macOS reports it as a click of the main button.
+pub fn control_clicked(row: &Response) -> bool {
+    let mac = crate::model::Os::current() == crate::model::Os::MacOs;
+    mac && row.clicked() && row.ctx.input(|i| i.modifiers.ctrl && !i.modifiers.command)
+}
+
+fn asked_by_key(row: &Response) -> bool {
+    let has_it = row.has_focus();
+    row.ctx.input_mut(|i| {
+        i.has_accesskit_action_request(row.id, Action::ShowContextMenu)
+            || has_it
+                && (i.consume_key(Modifiers::NONE, Key::Menu)
+                    || i.consume_key(Modifiers::SHIFT, Key::F10))
+    })
 }
 
 /// The most room a menu under `button` can have and still show whole: egui
@@ -126,10 +172,15 @@ impl Menu<'_> {
             popup,
             button,
             start,
+            of_row,
         } = self;
         let (ctx, id) = (button.ctx.clone(), popup.get_id());
         let was_open = Popup::is_id_open(&ctx, id);
-        let shown = super::said::popup(&button, popup).show(|ui| {
+        let popup = match of_row {
+            true => popup,
+            false => super::said::popup(&button, popup),
+        };
+        let shown = popup.show(|ui| {
             let tall = tallest(ui);
             list(ui, tall, content)
         });
@@ -155,8 +206,17 @@ impl Menu<'_> {
         }
         let open = Popup::is_id_open(&ctx, id);
         if ctx.has_accesskit_node(button.id) {
-            ctx.accesskit_node_builder(button.id, |n| n.set_has_popup(HasPopup::Menu));
-            super::said::expanded(&button, open);
+            match of_row {
+                true => {
+                    ctx.accesskit_node_builder(button.id, |n| {
+                        n.add_action(Action::ShowContextMenu);
+                    });
+                }
+                false => {
+                    ctx.accesskit_node_builder(button.id, |n| n.set_has_popup(HasPopup::Menu));
+                    super::said::expanded(&button, open);
+                }
+            }
         }
         if open {
             ctx.data_mut(|d| d.insert_temp(id, kept));

@@ -1,9 +1,12 @@
 //! Scratchpad entries are local session data. A paired computer may only
 //! send a new note, never choose its id, read another note or replace one.
 use crate::model::InstanceId;
+use files::Attached;
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 use uuid::Uuid;
 
+pub mod files;
 pub mod links;
 
 pub const MAX_BYTES: usize = 64 * 1024;
@@ -42,7 +45,13 @@ impl Note {
     /// control API and the computer a copy goes to all hold a note to this:
     /// a note's field draws nothing for a character that shows nothing, so
     /// with one in it Copy text would give more than its user had read.
-    pub fn checked(mut self) -> Result<Self, String> {
+    pub fn checked(self) -> Result<Self, String> {
+        self.checked_with(false)
+    }
+
+    /// The same for a note that may have `files` with it, which can do
+    /// without a text.
+    pub fn checked_with(mut self, files: bool) -> Result<Self, String> {
         // A frame from another computer can be far larger than a note, so
         // bound the work before the text is read through.
         if self.name.len() > 4 * MAX_NAME_CHARS || self.text.len() > 2 * MAX_BYTES {
@@ -75,7 +84,7 @@ impl Note {
         if let Some(why) = fault(&self.name, "The note name", &[]) {
             return Err(why);
         }
-        if self.text.is_empty() {
+        if self.text.is_empty() && !files {
             return Err("Enter the note's text.".into());
         }
         if self.text.len() > MAX_BYTES {
@@ -88,6 +97,17 @@ impl Note {
             Some(why) => Err(why),
             None => Ok(self),
         }
+    }
+
+    /// The note, with the name of the first of its files if it has none.
+    pub fn named_for(mut self, files: &[Attached]) -> Note {
+        if let Some(first) = files.first()
+            && self.name.trim().is_empty()
+        {
+            self.name = first.name.chars().take(MAX_NAME_CHARS).collect();
+            self.name = self.without_hidden().name;
+        }
+        self
     }
 
     /// Whether the note holds a character `without_hidden` takes out.
@@ -119,23 +139,31 @@ pub struct Entry {
     pub at_ms: i64,
     #[serde(flatten)]
     pub note: Note,
+    pub files: Vec<Attached>,
 }
 
 /// Local edits from the window. Sending always sends the displayed text.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {
-    Save(Option<Uuid>, Note),
+    Save(Option<Uuid>, Note, Vec<Attached>),
     Clear(Uuid),
     /// Only the notes shown when the window asked for confirmation.
     ClearAll(std::sync::Arc<Vec<Entry>>),
-    Send(InstanceId, Note),
+    Send(InstanceId, Note, Vec<Attached>),
+    /// Copies of a note's files, for a folder its user chose.
+    CopyFiles(Vec<Attached>, PathBuf),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Done {
     Saved(Uuid),
     Cleared,
-    Sent,
+    /// With how many links in its folders stayed behind.
+    Sent(u64),
+    /// How many files were saved, and in which folder.
+    Copied(u64, PathBuf),
+    /// Its user stopped the sending of the files.
+    Stopped,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -145,6 +173,9 @@ pub enum Delivery {
     Invalid,
     Full,
     Later(u64),
+    /// Why its files can't be kept. Only for a note that came with some, so
+    /// no older version hears it.
+    Refused(String),
 }
 
 #[cfg(test)]

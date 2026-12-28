@@ -87,6 +87,7 @@ impl Core {
             theirs,
             timeout: ask.timeout,
             by,
+            only: ask.only,
         };
         self.for_program(job, conn, asked).await
     }

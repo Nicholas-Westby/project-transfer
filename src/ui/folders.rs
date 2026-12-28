@@ -187,15 +187,9 @@ impl App {
                 if f.local_path.is_some() && ui.button("Change folder here…").clicked() {
                     self.pick_path(p, f);
                 }
-                if f.local_path.is_some() {
-                    let label = match crate::model::Os::current() {
-                        crate::model::Os::MacOs => "Reveal in Finder",
-                        crate::model::Os::Windows => "Reveal in File Explorer",
-                        crate::model::Os::Linux => "Open in file manager",
-                    };
-                    if ui.button(label).clicked() {
-                        self.act(Action::RevealFolder(p.id, f.id));
-                    }
+                let reveal = super::project_menu::reveal_words(None);
+                if f.local_path.is_some() && ui.button(reveal).clicked() {
+                    self.act(Action::RevealFolder(p.id, f.id));
                 }
                 self.peer_folder_entry(ui, s, p, f);
                 if f.id != p.primary && ui.button("Make primary").clicked() {

@@ -6,6 +6,7 @@ pub mod batch;
 mod case;
 pub mod changed;
 pub mod check;
+pub mod chosen;
 pub mod commands;
 pub mod compare;
 mod details;
@@ -41,6 +42,7 @@ mod unholdable;
 mod unlink;
 mod written;
 
+pub(crate) use apply::set_exec;
 pub use apply::{Applier, PendingFile};
 pub use batch::BatchRequest;
 pub use details::{Synced, set_peer_folder_path, sync_details};
@@ -53,7 +55,7 @@ pub use preview::{Counts, FolderPreview, Ignored, LeftOut, Preview, Replaced, Tr
 pub use replaced::replaced_folders;
 pub use sync::prepare_sync;
 pub use theirs::Stage;
-pub use unattended::{OnlyHere, prepare_unseen, taken, whole};
+pub use unattended::{OnlyHere, only_here, prepare_unseen, taken, whole};
 pub use unholdable::drop_unholdable;
 
 use crate::net::Place;

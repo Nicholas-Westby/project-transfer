@@ -130,6 +130,8 @@ impl AppCore {
             run_files: crate::run_files::Store::open(shared.store.root()),
             proposals: Arc::new(super::proposed::Desk::open(shared.store.root())),
             scratchpad_limits: Default::default(),
+            shelf: crate::scratchpad::files::Shelf::open(shared.store.root()),
+            note_sends: Default::default(),
             notification_limits: Default::default(),
             heard: Default::default(),
             speaker: Arc::new(if window {

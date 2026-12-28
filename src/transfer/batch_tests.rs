@@ -10,6 +10,7 @@ fn preview(n: u128, direction: Direction, dests: &[&str]) -> Preview {
             project: uuid::Uuid::from_u128(n),
             direction,
             send_everything: false,
+            only_chosen: false,
         },
         folders: dests
             .iter()

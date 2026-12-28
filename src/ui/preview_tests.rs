@@ -20,6 +20,7 @@ fn preview(direction: Direction, changes: Vec<Change>) -> Preview {
             project: uuid::Uuid::nil(),
             direction,
             send_everything: false,
+            only_chosen: false,
         },
         folders: vec![FolderPreview {
             folder: uuid::Uuid::nil(),
@@ -131,6 +132,10 @@ fn newer_lines_say_whether_they_are_unticked_or_will_be_lost() {
         "2 files and 1 folder newer on Desk are unticked, so they stay as they are. Tick them \
          to include them anyway."
     );
+    let mut few = p.clone();
+    few.request.only_chosen = true;
+    let said = warnings(&few, "Desk");
+    assert!(!said.iter().any(|w| w.contains("unticked")), "{said:?}");
     assert_eq!(
         group(&p, "Desk").removed[0].text,
         "Remove folder notes (2 files, some newer on Desk)"
@@ -259,7 +264,7 @@ fn a_name_left_in_place_is_listed_but_not_counted_as_skipped() {
 
 #[test]
 fn noise_roots_match_whole_names_only() {
-    assert_eq!(noise_root(".git/HEAD"), Some(".git"));
-    assert_eq!(noise_root(".git"), Some(".git"));
-    assert_eq!(noise_root(".github/workflows"), None);
+    assert_eq!(lump(".git/HEAD"), Some(".git"));
+    assert_eq!(lump(".git"), Some(".git"));
+    assert_eq!(lump(".github/workflows"), None);
 }

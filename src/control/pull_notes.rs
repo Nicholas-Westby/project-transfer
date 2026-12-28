@@ -39,6 +39,9 @@ pub(super) fn first_line(job: &Job, plan: &Planned, s: &Summary, took: &Took) ->
 fn nothing_came(job: &Job, plan: &Planned, s: &Summary) -> String {
     let (did, project, with) = (capital(job.done()), &job.project_name, job.with());
     let (verb, to, from) = (job.verb(), job.to(), job.from());
+    if plan.idle.is_some() {
+        return format!("{did} no files of `{project}` {with}.\n");
+    }
     let all_there = plan.left_out.is_empty()
         && plan.skipped.is_empty()
         && plan.left_in_place.is_empty()

@@ -79,6 +79,7 @@ fn a_transfer_says_that_someone_there_has_to_approve_it() {
                     project: s.projects[0].id,
                     direction,
                     send_everything: false,
+                    only_chosen: false,
                 });
                 s.transfer = TransferState::Preparing;
             });

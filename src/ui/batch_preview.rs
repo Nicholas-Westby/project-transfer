@@ -49,6 +49,7 @@ impl Pick {
                 rel,
                 ticked,
             } => Pick::Tick(Picked::tick(p, folder, rel, ticked)),
+            Picked::Ticks { lines, ticked } => Pick::Tick(Picked::ticks(p, lines, ticked)),
         }
     }
 }

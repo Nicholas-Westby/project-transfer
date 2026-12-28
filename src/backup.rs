@@ -5,6 +5,7 @@ pub(crate) use restore::{finish, stage};
 
 use crate::model::{
     InstanceId, InstanceSettings, Peer, Project, ProjectId, SharedCommand, groups::CommandOrder,
+    project_groups::ProjectGroups,
 };
 use crate::store::Store;
 use anyhow::{Context, ensure};
@@ -85,6 +86,10 @@ pub(crate) struct Archive {
     command_order: BTreeMap<ProjectId, CommandOrder>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     project_ignores: BTreeMap<ProjectId, crate::ignore_rules::ProjectIgnores>,
+    /// None in a backup from before there were any: a restore then leaves
+    /// this computer's groups as they are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    project_groups: Option<ProjectGroups>,
     settings: Option<InstanceSettings>,
     fingerprints: BTreeMap<InstanceId, String>,
 }
@@ -104,6 +109,7 @@ impl Archive {
             shared_commands,
             command_order: std::mem::take(&mut settings.command_order),
             project_ignores: std::mem::take(&mut settings.project_ignores),
+            project_groups: Some(std::mem::take(&mut settings.project_groups)),
             settings: include_settings.then_some(settings),
             fingerprints: peers
                 .iter()

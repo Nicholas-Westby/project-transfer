@@ -23,6 +23,7 @@ fn a_confirmed_sync_is_remembered_for_the_dock_menu() {
         // Ignored: the sync picks.
         direction: Direction::Pull,
         send_everything: false,
+        only_chosen: false,
     }));
     wait_until(
         &a.core,
@@ -64,6 +65,7 @@ fn a_sync_that_cannot_be_prepared_says_so() {
         project: p.id,
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     }));
     wait_until(&a.core, "the failure", |s| {
         matches!(s.transfer, TransferState::Failed(_))
@@ -96,6 +98,7 @@ fn a_sync_compared_again_stays_a_sync_and_says_when_it_turns_around() {
         project: p.id,
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     };
     a.act(Action::Prepare(ask.clone()));
     wait_until(&a.core, "the preview", |s| {
@@ -155,6 +158,7 @@ fn pushed_then_changed_there(a: &Fixture, b: &Fixture, changed: &[&str]) -> Tran
         project: p.id,
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     };
     a.act(Action::Prepare(ask.clone()));
     wait_until(&a.core, "the preview", |s| {

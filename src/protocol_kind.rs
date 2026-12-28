@@ -38,6 +38,7 @@ impl Request {
             Request::Propose { .. } => "Propose",
             Request::RunEvents { .. } => "RunEvents",
             Request::Scratchpad(_) => "Scratchpad",
+            Request::ScratchpadFiles { .. } => "ScratchpadFiles",
             Request::Notify(_) => "Notify",
             Request::ProposalState { .. } => "ProposalState",
             Request::WithdrawProposal { .. } => "WithdrawProposal",

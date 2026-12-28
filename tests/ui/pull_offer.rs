@@ -47,6 +47,7 @@ fn pull_of(project: Uuid) -> Action {
         project,
         direction: Direction::Pull,
         send_everything: false,
+        only_chosen: false,
     })
 }
 
@@ -239,6 +240,7 @@ fn a_pull_a_program_asked_for_shows_as_such() {
             project,
             direction: Direction::Pull,
             send_everything: false,
+            only_chosen: false,
         });
     });
     let h = ui_harness(fake.clone());
@@ -271,6 +273,7 @@ fn a_push_offer_opens_a_push_preview_and_leaves_pulls_off() {
             project,
             direction: Direction::Push,
             send_everything: false,
+            only_chosen: false,
         })]
     );
 }

@@ -18,7 +18,7 @@ fn save_send_and_clear_use_the_visible_note() {
         name: "Garden".into(),
         text: "Plant mint".into(),
     };
-    let [Action::Scratchpad(request, Change::Save(None, saved))] = &f.actions()[..] else {
+    let [Action::Scratchpad(request, Change::Save(None, saved, _))] = &f.actions()[..] else {
         panic!("{:?}", f.actions())
     };
     assert_eq!(saved, &note);
@@ -29,6 +29,7 @@ fn save_send_and_clear_use_the_visible_note() {
             from: None,
             sender: None,
             at_ms: 0,
+            files: vec![],
             note: note.clone(),
         }]
         .into();
@@ -36,13 +37,13 @@ fn save_send_and_clear_use_the_visible_note() {
     });
     h.run_ok();
     click(&mut h, "Send copy");
-    let Some(Action::Scratchpad(job, Change::Send(peer, sent))) = f.actions().last().cloned()
+    let Some(Action::Scratchpad(job, Change::Send(peer, sent, _))) = f.actions().last().cloned()
     else {
         panic!("missing send")
     };
     assert_eq!(Some(peer), f.snapshot().selected_peer);
     assert_eq!(sent, note);
-    f.update(|s| s.scratch_result = Some((job, Ok(Done::Sent))));
+    f.update(|s| s.scratch_result = Some((job, Ok(Done::Sent(0)))));
     h.run_ok();
     h.get_by_label("Copy delivered.");
     click(&mut h, "Clear note");
@@ -94,6 +95,7 @@ fn entry(n: u128, sender: Option<&str>, name: &str) -> Entry {
         from: sender.map(|_| uuid::Uuid::from_u128(7)),
         sender: sender.map(str::to_owned),
         at_ms: 0,
+        files: vec![],
         note: Note {
             name: name.into(),
             text: "Plant mint".into(),
@@ -122,7 +124,7 @@ fn a_character_that_does_not_show_is_named_and_one_button_takes_it_out() {
     let save = h.get_by_label("Save note");
     assert!(save.accesskit_node().is_focused(), "the button has gone");
     click(&mut h, "Save note");
-    let [Action::Scratchpad(_, Change::Save(None, saved))] = &f.actions()[..] else {
+    let [Action::Scratchpad(_, Change::Save(None, saved, _))] = &f.actions()[..] else {
         panic!("{:?}", f.actions())
     };
     assert_eq!(saved.text, "Plant mint\npayload");

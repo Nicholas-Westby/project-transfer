@@ -9,6 +9,7 @@ impl Core {
             d.stop();
         }
         self.runs.stop_all();
+        self.shelf.clear();
     }
 
     fn forget_address(&self) {

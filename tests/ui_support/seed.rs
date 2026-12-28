@@ -55,6 +55,7 @@ pub fn seeded_state() -> UiState {
         last_started: None,
         project_sort: Default::default(),
         project_order: Vec::new(),
+        project_groups: Default::default(),
         command_order: Default::default(),
         command_view: Default::default(),
         watch: Default::default(),
@@ -353,6 +354,7 @@ pub fn sample_preview(s: &UiState) -> Preview {
             project: id(10),
             direction: Direction::Push,
             send_everything: false,
+            only_chosen: false,
         },
         folders: vec![app, data],
         left_out: vec![LeftOut {

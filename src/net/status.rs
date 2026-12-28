@@ -46,6 +46,7 @@ pub(super) async fn status(shared: &Shared, allows: Permissions, caller: Instanc
         scratchpad: true,
         run_events: true,
         command_groups: true,
+        scratchpad_files: true,
     }
 }
 

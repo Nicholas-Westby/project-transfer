@@ -58,6 +58,7 @@ pub async fn check(
         // A look counts both ways; nothing reads this.
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     };
     let looked = look(conn, shared, &req, theirs, Some(known), false).await?;
     let t = looked.tally;

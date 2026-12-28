@@ -12,6 +12,9 @@ pub struct TransferRequest {
     pub project: ProjectId,
     pub direction: Direction,
     pub send_everything: bool,
+    /// Only the lines its user ticks go, and none is at first: files alone,
+    /// with no description and no commands.
+    pub only_chosen: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -251,6 +254,11 @@ impl Preview {
         self.files_match() && !self.description
     }
 
+    /// Whether it carries files and nothing else of the project.
+    pub fn no_details(&self) -> bool {
+        self.files_only || self.request.only_chosen
+    }
+
     pub fn files_match(&self) -> bool {
         self.folders.iter().all(|f| f.plan.changes.is_empty())
     }
@@ -269,4 +277,4 @@ impl Preview {
 
 #[cfg(test)]
 #[path = "preview_tests.rs"]
-mod tests;
+pub(super) mod tests;

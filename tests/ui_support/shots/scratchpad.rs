@@ -17,6 +17,7 @@ fn with_notes() -> Arc<FakeBackend> {
             sender: Some(sender.name.clone()),
             from: Some(sender.id),
             at_ms: 0,
+            files: vec![],
             note: Note {
                 name: "Garden plan".into(),
                 text: "Plant mint by the kitchen.\nKeep the south bed for tomatoes.".into(),
@@ -27,6 +28,7 @@ fn with_notes() -> Arc<FakeBackend> {
             sender: None,
             from: None,
             at_ms: 0,
+            files: vec![],
             note: Note {
                 name: "Shopping list ❤️".into(),
                 text: "Seeds\nTwine".into(),
@@ -135,5 +137,45 @@ pub fn all(dir: &Path) {
         with_links(10),
         [733.0, 480.0],
         every,
+    );
+}
+
+/// A note that came with a folder and a file, their list open.
+pub fn files(dir: &Path) {
+    use project_transfer::scratchpad::files::Attached;
+    let f = with_notes();
+    f.update(|s| {
+        let one = |name: &str, folder, files, bytes| Attached {
+            name: name.into(),
+            path: Path::new("/Users/jdoe/Pictures").join(name),
+            folder,
+            bytes: Some(bytes),
+            files: Some(files),
+            kept: None,
+        };
+        let mut notes = s.scratchpad.to_vec();
+        notes[0].files = vec![
+            one("South bed photos", true, 12, 48_000_000),
+            one("planting-plan.pdf", false, 1, 312_000),
+        ];
+        s.scratchpad = notes.into();
+    });
+    shot(dir, "39n-scratchpad-files", f, |h| {
+        h.get_by_label_contains("Scratchpad (").click();
+        h.run_ok();
+        h.get_by_label("Files (2)").click();
+    });
+}
+
+/// The lowest window, where the row over the note has the least room.
+pub fn low(dir: &Path) {
+    super::shot_at(
+        dir,
+        "39m-scratchpad-low",
+        with_long_note(),
+        [600., 400.],
+        |h| {
+            h.get_by_label_contains("Scratchpad (").click();
+        },
     );
 }

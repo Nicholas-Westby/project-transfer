@@ -38,6 +38,8 @@ pub fn all(dir: &Path) {
         "04d-preview-ignore-hover",
         with_drawings(ThemeChoice::Dark),
         |h| {
+            line(h, "exports/2026/plot-01.svg").scroll_to_me();
+            h.run_ok();
             line(h, "exports/2026/plot-01.svg").hover();
         },
     );
@@ -46,6 +48,8 @@ pub fn all(dir: &Path) {
         ("04f-ignore-dialog-light", ThemeChoice::Light),
     ] {
         shot(dir, name, with_drawings(theme), |h| {
+            line(h, "exports/2026/plot-01.svg").scroll_to_me();
+            h.run_ok();
             line(h, "exports/2026/plot-01.svg").hover();
             h.run_ok();
             h.get_by_label("Ignore exports/2026/plot-01.svg in app…")
@@ -62,6 +66,18 @@ pub fn all(dir: &Path) {
             h.get_by_label("Ignore files…").click();
         },
     );
+    let f = FakeBackend::seeded();
+    f.update(|s| {
+        let mut p = sample_preview(s);
+        p.request.only_chosen = true;
+        p.description = false;
+        for f in &mut p.folders {
+            f.untick_all();
+            f.tick("README.md");
+        }
+        s.transfer = TransferState::Ready(p);
+    });
+    shot(dir, "04k-choose-files", f, |_| {});
     let f = FakeBackend::seeded();
     f.update(|s| s.transfer = TransferState::Ready(sample_preview(s)));
     shot(dir, "04h-preview-keyboard-on-a-line", f, |h| {

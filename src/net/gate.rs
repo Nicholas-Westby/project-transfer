@@ -146,6 +146,7 @@ pub fn need(req: &Request) -> Need {
         | R::RunRemote { .. }
         | R::Notify(_)
         | R::Scratchpad(_)
+        | R::ScratchpadFiles { .. }
         | R::RunEvents { .. } => Need::Paired,
         // The handler tells it only of projects that computer has too.
         R::CommandGroups { .. } => Need::Paired,

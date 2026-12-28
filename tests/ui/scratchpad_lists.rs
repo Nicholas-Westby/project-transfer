@@ -125,6 +125,7 @@ fn a_list_is_as_tall_as_the_window_lets_it_be() {
             from: None,
             sender: None,
             at_ms: 0,
+            files: vec![],
             note: Note {
                 name: format!("Bed {n}"),
                 text: "Seeds".into(),

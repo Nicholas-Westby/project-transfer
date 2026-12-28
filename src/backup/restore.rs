@@ -30,6 +30,8 @@ fn write(store: &Store, mut archive: Archive, restoring: bool) -> anyhow::Result
     settings.project_ignores = archive.project_ignores;
     if restoring {
         let here = store.load_or_create_instance()?;
+        // A backup from before the project list had groups says nothing of them.
+        settings.project_groups = archive.project_groups.unwrap_or(here.project_groups);
         // Never clone a machine's identity or trust a new key for a saved grant.
         settings.id = here.id;
         settings.port = here.port;
@@ -58,6 +60,8 @@ fn write(store: &Store, mut archive: Archive, restoring: bool) -> anyhow::Result
             }
         }
         crate::shared_commands::reconcile(&mut archive.projects, &mut archive.shared_commands);
+    } else {
+        settings.project_groups = archive.project_groups.unwrap_or_default();
     }
     store.save_shared_commands(&archive.shared_commands)?;
     store.save_projects(&archive.projects)?;

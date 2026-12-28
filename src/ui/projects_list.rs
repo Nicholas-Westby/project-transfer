@@ -2,19 +2,24 @@
 //! one, and boxes to tick several to transfer together. A starred project
 //! carries a mark once checked for changes (`changes_words`).
 
+use super::changes::checks_show;
 use super::changes_words::{self, Mark};
 use super::links;
 use super::list_width::{INDENT, MARGIN};
 use super::project_rows::{project_row, tick_button};
-use super::selection::{self, Selection};
+use super::selection::Selection;
+use super::theme::Palette;
 use super::theme::decor::{self, Part};
-use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
 use super::widgets;
-use super::{App, focus, list_edge, rows, unasked};
+use super::{App, focus, list_edge, menu, rows, unasked};
 use crate::core::UiState;
+use crate::model::project_groups::GroupEdit;
 use crate::model::{ListWidth, Os, ProjectId};
-use egui::{FontId, Frame, Id, Margin, Panel, Rect, RichText, ScrollArea, Ui, UiBuilder};
+use egui::{Frame, Id, Margin, Panel, Rect, Response, ScrollArea, Ui, UiBuilder};
+
+/// The room the button that checks the starred projects takes.
+const CHECKS: f32 = 24.0;
 
 impl App {
     /// Returns how a resizable list's edge looks, to draw over the project.
@@ -34,7 +39,7 @@ impl App {
                 decor::part(ui, Part::List, Margin::symmetric(MARGIN, 18), |ui| {
                     self.settle_drag(ui, s);
                     let shown = self.shown(s);
-                    let listed = selection::listed(s, &shown);
+                    let listed = self.listed(s, &shown);
                     self.list_header(ui, s, listed.len());
                     ui.add_space(6.0);
                     // What a look draws round the shown row egui cuts at the area's ends.
@@ -59,7 +64,12 @@ impl App {
                             for p in &shown {
                                 let mark = changes_words::mark(s, p.id, &pal);
                                 if self.view.selection.is_some() {
-                                    self.tick_row(ui, p.id, &p.name, mark.as_ref(), &listed);
+                                    let r =
+                                        self.tick_row(ui, p.id, &p.name, mark.as_ref(), &listed);
+                                    if let Some(r) = r {
+                                        self.project_menu(s, p.id, &r);
+                                        self.focus_row(p.id, &r);
+                                    }
                                     continue;
                                 }
                                 if self.held(p.id) {
@@ -77,11 +87,13 @@ impl App {
                                 if selected {
                                     unasked::shown(ui.ctx(), r.inner.id);
                                 }
-                                if r.inner.clicked() {
+                                if r.inner.clicked() && !menu::control_clicked(&r.inner) {
                                     self.clicked(ui, p.id, &listed);
                                 }
                                 self.drag_row(ui, p.id, &r.inner, place);
                                 self.move_keys(ui, s, p.id, &r.inner);
+                                self.project_menu(s, p.id, &r.inner);
+                                self.focus_row(p.id, &r.inner);
                                 place += 1;
                             }
                             self.gap(ui, place);
@@ -89,7 +101,9 @@ impl App {
                                 let rows = Rect::from_min_max(from, ui.min_rect().max);
                                 super::tour::mark_at(ui, super::tour::Target::List, rows);
                             }
-                            self.remote_projects(ui, s, &listed);
+                            if self.groups(s).showing().is_none() {
+                                self.remote_projects(ui, s, &listed);
+                            }
                             self.drag_over(ui, s);
                         },
                     );
@@ -109,17 +123,17 @@ impl App {
         resizable.then(|| self.list_edge(ui, list.response.rect, size))
     }
 
-    /// "Projects", the way to sort them, and the way into ticking several
+    /// The title, which swaps between groups, the way to sort the projects, and the way into ticking several
     /// of them and back out.
     fn list_header(&mut self, ui: &mut Ui, s: &UiState, listed: usize) {
         let pal = Palette::of(ui.ctx());
         ui.horizontal(|ui| {
             ui.add_space(INDENT);
-            ui.label(
-                RichText::new("Projects")
-                    .font(FontId::new(15.0, semibold()))
-                    .color(pal.ink),
-            );
+            // Up to the checks and the links at the row's end.
+            let end = rows::width(ui, "list header").unwrap_or_default() + links::REACH;
+            let checks = if checks_show(s) { CHECKS } else { 0.0 };
+            let room = ui.available_width() - end - checks - ui.spacing().item_spacing.x;
+            self.groups_button(ui, s, room.max(48.0));
             self.check_all_button(ui, s);
             rows::at_end(ui, "list header", links::REACH, |ui| {
                 ui.spacing_mut().item_spacing.x = links::gap(ui);
@@ -137,7 +151,7 @@ impl App {
                     }
                     return;
                 }
-                if s.projects.len() > 1 {
+                if self.shown(s).len() > 1 {
                     self.sort_button(ui, s);
                 }
                 if listed > 1 {
@@ -168,6 +182,7 @@ impl App {
             if self.view.selected == Some(from) {
                 self.view.selected = Some(to);
             }
+            self.follow_groups(s, from, to);
             self.view.follow = None;
         }
         if let Some((name, path, known)) = &self.view.creating
@@ -181,6 +196,11 @@ impl App {
         {
             self.view.selected = Some(p.id);
             self.view.creating = None;
+            // It joins the group that shows.
+            let group = self.groups(s).showing().map(|g| g.id);
+            if group.is_some() {
+                self.edit_groups(s, GroupEdit::Move(vec![p.id], group));
+            }
         }
         if let Some(id) = self.view.select_when_added
             && s.project(id).is_some()
@@ -188,9 +208,17 @@ impl App {
             self.view.selected = Some(id);
             self.view.select_when_added = None;
         }
-        let valid = self.view.selected.is_some_and(|id| s.project(id).is_some());
-        if !valid {
-            self.view.selected = self.shown(s).first().map(|p| p.id);
+        match self.view.selected.filter(|id| s.project(*id).is_some()) {
+            Some(id) => self.show_its_group(s, id),
+            None => self.view.selected = self.shown(s).first().map(|p| p.id),
+        }
+    }
+
+    /// Gives the keyboard to `r`, the row of `id`, if that is where it goes.
+    fn focus_row(&mut self, id: ProjectId, r: &Response) {
+        if self.view.row_focus == Some(id) {
+            self.view.row_focus = None;
+            r.request_focus();
         }
     }
 
@@ -224,17 +252,17 @@ impl App {
         name: &str,
         mark: Option<&Mark>,
         listed: &[ProjectId],
-    ) {
-        let Some(sel) = &mut self.view.selection else {
-            return;
-        };
+    ) -> Option<Response> {
+        let sel = self.view.selection.as_mut()?;
         let ticked = sel.ticked.contains(&id);
-        if tick_button(ui, name, mark, ticked).clicked() {
+        let r = tick_button(ui, name, mark, ticked);
+        if r.clicked() && !menu::control_clicked(&r) {
             if ui.input(|i| i.modifiers.shift) {
                 sel.extend(listed, id);
             } else {
                 sel.toggle(id);
             }
         }
+        Some(r)
     }
 }

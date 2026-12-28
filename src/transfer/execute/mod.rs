@@ -133,12 +133,19 @@ impl Run<'_> {
         let hints = hints_for(&project, &pf, shared.home.as_deref());
         let mut both = HashMap::new();
         for fp in &preview.folders {
+            // Beginning a folder makes it there and records it as the project's.
+            if req.only_chosen && fp.chosen().next().is_none() {
+                both.insert(fp.folder, baseline::settled(fp, &HashSet::new()));
+                continue;
+            }
             let side = match req.direction {
                 Direction::Push => {
                     let mut send = wire_project(&project);
-                    if preview.files_only {
+                    if preview.no_details() {
                         send.commands.clear();
                         send.description = Default::default();
+                    }
+                    if preview.files_only {
                         send.folders.retain(|f| f.id == fp.folder);
                     }
                     let begin = Request::BeginPush {
@@ -188,7 +195,7 @@ impl Run<'_> {
         }
         // General permission may have been withdrawn since the preview.
         // A scoped grant alone never permits exchanging commands.
-        let files_only = preview.files_only
+        let files_only = preview.no_details()
             || theirs::status(self.conn)
                 .await?
                 .files_only(req.project, req.direction);
@@ -255,11 +262,16 @@ impl Run<'_> {
             primary: info.primary,
             commands: Vec::new(),
             last_transfer: None,
-            description: info.description,
+            description: match preview.request.only_chosen {
+                true => Default::default(),
+                false => info.description,
+            },
         };
+        let goes = |f: &&FolderPreview| !preview.request.only_chosen || f.chosen().next().is_some();
         let chosen: HashMap<_, _> = preview
             .folders
             .iter()
+            .filter(goes)
             .map(|f| (f.folder, PathBuf::from(&f.dest_path)))
             .collect();
         let pf = shared.settings.read().await.projects_folder.clone();

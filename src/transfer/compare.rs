@@ -48,6 +48,7 @@ pub async fn compare(
         // A look counts both ways; nothing reads this.
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     };
     // Where that copy can be read only by a file command that needs its
     // user's approval, they are asked first, as for a transfer.

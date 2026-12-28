@@ -62,6 +62,7 @@ fn clear_all_checks_the_whole_list_again_under_the_write_lock() {
                 name: name.into(),
                 text: "Plants".into(),
             },
+            vec![],
         ))
         .unwrap()
     };
@@ -106,12 +107,18 @@ fn a_save_that_is_refused_leaves_clear_all_as_it_was_asked() {
         text: "Mint".into(),
     };
     for n in 0..MAX_NOTES {
-        edit(Change::Save(None, note(n))).unwrap();
+        edit(Change::Save(None, note(n), vec![])).unwrap();
     }
     let shown = f.core.state().scratchpad.clone();
-    assert!(edit(Change::Save(None, note(MAX_NOTES))).is_err(), "full");
+    assert!(
+        edit(Change::Save(None, note(MAX_NOTES), vec![])).is_err(),
+        "full"
+    );
     let gone = Some(Uuid::new_v4());
-    assert!(edit(Change::Save(gone, note(0))).is_err(), "no such note");
+    assert!(
+        edit(Change::Save(gone, note(0), vec![])).is_err(),
+        "no such note"
+    );
     assert_eq!(edit(Change::ClearAll(shown)), Ok(Done::Cleared));
     assert!(f.core.state().scratchpad.is_empty());
 }

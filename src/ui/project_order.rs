@@ -60,9 +60,20 @@ pub fn sorted<'a>(
     list
 }
 
+/// `all` with the projects of `part`, each in it, in the order `part` has
+/// them, in the places they have among them.
+fn woven(all: &[ProjectId], part: &[ProjectId]) -> Vec<ProjectId> {
+    let mut next = part.iter().copied();
+    let place = |id: &ProjectId| match part.contains(id) {
+        true => next.next().unwrap_or(*id),
+        false => *id,
+    };
+    all.iter().map(place).collect()
+}
+
 impl App {
-    /// This computer's projects in the list's order.
-    pub(super) fn shown<'a>(&self, s: &'a UiState) -> Vec<&'a Project> {
+    /// This computer's projects of every group, in the list's order.
+    pub(super) fn all_in_order<'a>(&self, s: &'a UiState) -> Vec<&'a Project> {
         match &self.view.order {
             Some(a) => sorted(&s.projects, a.sort, &a.manual),
             None => sorted(&s.projects, s.me.project_sort, &s.me.project_order),
@@ -80,8 +91,11 @@ impl App {
         }
     }
 
-    /// Puts the list in manual order, as `order` has it.
-    pub(super) fn ask_order(&mut self, order: Vec<ProjectId>) {
+    /// Puts the list in manual order, with the group it shows as `shown`
+    /// has it. Projects of other groups keep their places in between.
+    pub(super) fn ask_order(&mut self, s: &UiState, shown: Vec<ProjectId>) {
+        let all: Vec<ProjectId> = self.all_in_order(s).iter().map(|p| p.id).collect();
+        let order = woven(&all, &shown);
         self.act(Action::SetProjectOrder(order.clone()));
         self.view.order = Some(Asked {
             sort: ProjectSort::Manual,
@@ -122,7 +136,7 @@ impl App {
 
     fn move_project(&mut self, s: &UiState, id: ProjectId, step: isize) {
         if let Some(order) = self.moved(s, id, step) {
-            self.ask_order(order);
+            self.ask_order(s, order);
         }
     }
 

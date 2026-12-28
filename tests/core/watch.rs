@@ -37,6 +37,7 @@ fn push(a: &AppCore, b: &AppCore, project: ProjectId) {
         project,
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     }));
     wait(a, "the preview", |s| {
         matches!(s.transfer, TransferState::Ready(_))
@@ -236,6 +237,7 @@ fn a_pull_by_the_other_computer_checks_again() {
         project: web,
         direction: Direction::Pull,
         send_everything: false,
+        only_chosen: false,
     }));
     wait(&b, "the pull's preview", |s| {
         matches!(s.transfer, TransferState::Ready(_))

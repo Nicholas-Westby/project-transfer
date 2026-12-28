@@ -67,6 +67,7 @@ fn a_pull_reads_this_computers_copy_in_the_destination() {
             project: id(10),
             direction: Direction::Pull,
             send_everything: false,
+            only_chosen: false,
         },
         folders: vec![crate::transfer::FolderPreview {
             folder: id(20),

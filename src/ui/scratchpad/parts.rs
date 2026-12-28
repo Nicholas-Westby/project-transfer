@@ -44,7 +44,7 @@ fn room_for(ui: &mut Ui, wide: f32) -> bool {
 }
 
 impl Draft {
-    pub(super) fn choose(&mut self, ui: &mut Ui, s: &UiState) {
+    pub(super) fn choose(&mut self, app: &App, ui: &mut Ui, s: &UiState) {
         ui.horizontal_wrapped(|ui| {
             let dirty = self.dirty();
             if !s.scratchpad.is_empty() {
@@ -94,16 +94,21 @@ impl Draft {
                 self.open(self.original.clone().as_ref());
                 self.next = Some(Spot::Name);
             }
-            // An edit makes it this computer's own, and in a low window its
-            // text needs the line that Discard edits leaves no room on.
-            let as_sent = self.original.as_ref().filter(|_| lined(ui) || !dirty);
-            if let Some(sender) = as_sent.and_then(|e| e.sender.as_ref()) {
-                let from = format!("Received from {sender}");
+            self.files_row(app, ui);
+            if lined(ui)
+                && let Some(from) = self.sender()
+            {
                 let wide = text_width(ui, &from, &TextStyle::Body);
                 room_for(ui, wide);
                 widgets::muted(ui, from);
             }
         });
+    }
+
+    /// Who sent the note, if another computer did.
+    fn sender(&self) -> Option<String> {
+        let sender = self.original.as_ref()?.sender.as_ref()?;
+        Some(format!("Received from {sender}"))
     }
 
     /// The note's name, and its text in a field `tall` points tall.
@@ -122,7 +127,17 @@ impl Draft {
         self.land(Spot::Name, &name);
         match self.trouble().filter(|_| !lined(ui)) {
             None => {
-                widgets::muted(ui, "Note text");
+                ui.horizontal(|ui| {
+                    widgets::muted(ui, "Note text");
+                    // The row over the note has no room for it there. An edit
+                    // makes the note this computer's own.
+                    if !lined(ui)
+                        && !self.dirty()
+                        && let Some(from) = self.sender()
+                    {
+                        widgets::muted(ui, from);
+                    }
+                });
             }
             // Beside what is there anyway: a line of its own would push a
             // button out of sight.
@@ -173,7 +188,11 @@ impl Draft {
             let save = ui.add_enabled(fine && self.dirty(), Button::new("Save note"));
             self.land(Spot::Save, &save);
             if save.clicked() {
-                self.ask(app, Change::Save(id, self.note.clone()), Spot::Save);
+                self.ask(
+                    app,
+                    Change::Save(id, self.note.clone(), self.files.clone()),
+                    Spot::Save,
+                );
             }
             let copy = ui.add_enabled(!self.note.text.is_empty(), Button::new("Copy text"));
             self.land(Spot::Copy, &copy);
@@ -302,7 +321,8 @@ impl Draft {
         if send.clicked()
             && let Some(to) = peer
         {
-            self.ask(app, Change::Send(to.peer.id, self.note.clone()), Spot::Send);
+            let change = Change::Send(to.peer.id, self.note.clone(), self.files.clone());
+            self.ask(app, change, Spot::Send);
         }
     }
 }

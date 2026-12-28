@@ -41,6 +41,7 @@ fn preview(s: &UiState, project: u128, direction: Direction, f: FolderPreview) -
             project: id(project),
             direction,
             send_everything: false,
+            only_chosen: false,
         },
         folders: vec![f],
         left_out: vec![],

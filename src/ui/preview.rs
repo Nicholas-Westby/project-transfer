@@ -3,11 +3,9 @@
 use super::widgets::plural;
 use crate::manifest::Change;
 use crate::model::Direction;
+use crate::transfer::chosen::lump;
 use crate::transfer::{FolderPreview, Preview};
 use crate::viewer::Copies;
-
-/// Paths under these folders collapse to one line with a count.
-const NOISE: &[&str] = &[".git"];
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Groups {
@@ -73,7 +71,7 @@ pub fn file_count(p: &Preview) -> u64 {
 /// the folders among its `lines`. A folder that goes is told of by its
 /// files, unless it has none.
 pub fn held(title: &str, files: u64, lines: &[Line]) -> String {
-    let folder = |l: &&Line| l.is_dir && l.tick == Tick::On && noise_root(&l.rel).is_none();
+    let folder = |l: &&Line| l.is_dir && l.tick == Tick::On && lump(&l.rel).is_none();
     let folders = lines.iter().filter(folder).count() as u64;
     let named = plural(folders, "folder", "folders");
     let files_named = plural(files, "file", "files");
@@ -103,13 +101,6 @@ pub fn confirm_label(p: &Preview, peer: &str) -> String {
 /// The path a change is about, and whether it is a folder.
 pub fn path_of(c: &Change) -> (&str, bool) {
     (c.rel(), c.is_dir())
-}
-
-fn noise_root(rel: &str) -> Option<&'static str> {
-    NOISE
-        .iter()
-        .find(|n| rel == **n || rel.strip_prefix(**n).is_some_and(|r| r.starts_with('/')))
-        .copied()
 }
 
 /// Sorts every change into its list. Each line keeps its folder and path,
@@ -152,7 +143,7 @@ pub fn group(p: &Preview, peer: &str) -> Groups {
                 Change::RemoveFile(_) | Change::RemoveDir { .. } => 3,
             };
             let (rel, is_dir) = path_of(c);
-            if let Some(root) = noise_root(rel) {
+            if let Some(root) = lump(rel) {
                 bump(list, root, is_dir);
                 continue;
             }

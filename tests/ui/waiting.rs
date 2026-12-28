@@ -23,6 +23,7 @@ fn comparing(s: &mut UiState, name: &str) {
         project: s.projects[0].id,
         direction: Direction::Pull,
         send_everything: false,
+        only_chosen: false,
     });
     s.transfer = TransferState::Preparing;
 }

@@ -7,6 +7,7 @@ use super::deleted_row::Deleted;
 use super::{App, dialogs};
 use crate::core::{Action, UiState};
 use crate::model::groups::Row;
+use crate::model::project_groups::GroupEdit;
 use crate::model::{CommandId, FolderId, InstanceId, Permissions, ProjectId, SharedCommandId};
 use egui::Ui;
 
@@ -14,6 +15,8 @@ use egui::Ui;
 pub enum Confirm {
     DeleteProject(ProjectId),
     RemoveFolder(ProjectId, FolderId),
+    /// Of the project list. Its projects stay.
+    DeleteGroup(uuid::Uuid),
     Unpair(InstanceId),
     DeleteCommand(ProjectId, CommandId),
     DeleteSharedCommand(SharedCommandId),
@@ -75,6 +78,20 @@ impl App {
                     "Its files stay on disk. Only the setup goes: the folder stops moving with \
                      this project.",
                     "Remove folder",
+                    true,
+                )
+            }
+            Confirm::DeleteGroup(id) => {
+                let Some(g) = self.groups(s).get(*id).cloned() else {
+                    self.view.confirm = None;
+                    return;
+                };
+                dialogs::confirm(
+                    ui,
+                    "confirm",
+                    &format!("Delete the group {}?", g.name),
+                    "Only the group goes. Its projects move to Main, and nothing on disk changes.",
+                    "Delete group",
                     true,
                 )
             }
@@ -226,15 +243,16 @@ impl App {
                 if let Confirm::DeleteCommand(_, id) = c {
                     self.view.deleted = Deleted::by_key(ui, Row::Here(id));
                 }
-                self.confirmed(c);
+                self.confirmed(s, c);
             }
         }
     }
 
-    fn confirmed(&mut self, c: Confirm) {
+    fn confirmed(&mut self, s: &UiState, c: Confirm) {
         match c {
             Confirm::DeleteProject(id) => self.act(Action::DeleteProject(id)),
             Confirm::RemoveFolder(p, f) => self.act(Action::RemoveFolder(p, f)),
+            Confirm::DeleteGroup(id) => self.edit_groups(s, GroupEdit::Delete(id)),
             Confirm::Unpair(id) => self.act(Action::Unpair(id)),
             Confirm::DeleteCommand(p, c) => self.act(Action::DeleteCommand(p, c)),
             Confirm::DeleteSharedCommand(id) => self.act(Action::DeleteSharedCommand(id)),

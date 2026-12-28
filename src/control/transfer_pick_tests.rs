@@ -49,6 +49,7 @@ fn ask(direction: Direction, project: &str) -> TransferBody {
         project: project.into(),
         computer: None,
         timeout: Duration::from_secs(120),
+        only: None,
     }
 }
 

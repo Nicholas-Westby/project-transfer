@@ -16,6 +16,7 @@ mod fault;
 mod gate;
 mod handlers;
 mod handshake;
+mod note_files;
 mod offer;
 mod older;
 mod pair_client;
@@ -57,6 +58,7 @@ mod through_tests;
 pub use client::{Connection, NotThePairedComputer};
 pub use fault::{Disconnected, OnPeer, Place, lost, on_peer};
 pub use gate::{NotApproved, Refusal, UNPAIRED, may_ask, refused, why_not};
+pub use handlers::note_files::NoteFiles;
 pub use handlers::proposals::{Ask, Asked};
 pub use handlers::remote_run::{RemoteRun, RemoteRunRequest, RunFilesRequest};
 pub use older::OlderVersion;
@@ -184,6 +186,7 @@ pub enum NetEvent {
         note: crate::scratchpad::Note,
         reply: tokio::sync::oneshot::Sender<crate::protocol::Response>,
     },
+    ScratchpadFiles(crate::net::NoteFiles),
     Notification {
         peer: InstanceId,
         fingerprint: String,

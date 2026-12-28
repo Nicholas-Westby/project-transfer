@@ -101,6 +101,7 @@ fn a_transfer_open_in_the_window_is_not_pushed_aside() {
         project: garden,
         direction: Direction::Pull,
         send_everything: false,
+        only_chosen: false,
     }));
     wait(&pair.sandbox, "the preview", |s| {
         matches!(s.transfer, TransferState::Ready(_))

@@ -15,6 +15,7 @@ use crate::control::pull::{Planned, PullEnd};
 use crate::model::Direction;
 use crate::net::{Busy, Connection};
 use crate::protocol::ProjectSummary;
+use crate::transfer::chosen::{self, Paths};
 use crate::transfer::{self, Cancelled, FolderPreview, Summary, TransferRequest, whole};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
@@ -55,6 +56,7 @@ impl Core {
             theirs,
             timeout,
             by,
+            only,
         } = asked;
         let clock = RunClock::default();
         let why = WhyStopped::default();
@@ -87,6 +89,7 @@ impl Core {
                 why: &why,
                 tell: &tx,
                 clock: &clock,
+                only,
             };
             let record = super::PastRun::transfer(&job, &core.ui, &clock);
             let went = core.unattended(&job, conn, req, &theirs, run).await;
@@ -151,6 +154,8 @@ pub(super) struct Asked {
     pub(super) timeout: Duration,
     /// When its time runs out.
     pub(super) by: tokio::time::Instant,
+    /// The paths it asks for, where that isn't all of the project.
+    pub(super) only: Option<Paths>,
 }
 
 /// How the transfer's task reaches the rest: the window's place it holds,
@@ -162,6 +167,7 @@ struct Run<'a> {
     tell: &'a mpsc::UnboundedSender<Step>,
     /// Counts from when nobody's approval is waited for any more.
     clock: &'a RunClock,
+    only: Option<Paths>,
 }
 
 /// Gives the window's place for a transfer back when dropped.
@@ -192,6 +198,7 @@ impl Core {
             why,
             tell,
             clock,
+            only,
         } = run;
         let started = Instant::now();
         let (name, direction) = (self.peer_name(req.peer), req.direction);
@@ -209,7 +216,16 @@ impl Core {
                 return Went::Unstarted(e, why.get());
             }
         };
-        let only_here = whole(&mut preview);
+        let (only_here, idle) = match &only {
+            None => (whole(&mut preview), None),
+            Some(paths) => match chosen::choose(&mut preview, paths) {
+                Ok(idle) => (transfer::only_here(&preview), Some(idle)),
+                Err(unfit) => {
+                    self.release_transfer(generation);
+                    return Went::Unstarted(unfit.into(), why.get());
+                }
+            },
+        };
         let id = preview.request.project;
         let here = {
             let all = self.shared.projects.read().await;
@@ -226,6 +242,10 @@ impl Core {
         // no project there.
         let no_folder = direction == Direction::Push && preview.folders.is_empty();
         plan.new_project &= !no_folder;
+        // Neither do paths that bring nothing: they leave all as it was.
+        let idle_all = idle.is_some() && !preview.does_something();
+        plan.new_project &= !idle_all;
+        plan.idle = idle;
         // Running is what makes a folder, and what records one as the
         // project's: the answer names every folder as that.
         let placed = |f: &FolderPreview| {
@@ -244,7 +264,7 @@ impl Core {
         };
         // Nothing to write, in a project that both computers have with
         // all its folders: each would only note a transfer of no files.
-        if no_folder || (!preview.does_something() && !new_there) {
+        if no_folder || idle_all || (!preview.does_something() && !new_there) {
             conn.close().await;
             self.release_transfer(generation);
             let none = Summary {

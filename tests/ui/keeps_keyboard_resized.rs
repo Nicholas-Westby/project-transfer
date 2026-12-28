@@ -100,6 +100,7 @@ fn in_the_scratchpad() {
             from: None,
             sender: None,
             at_ms: 0,
+            files: vec![],
             note: Note {
                 name: format!("Bed {n}"),
                 text: text.into(),

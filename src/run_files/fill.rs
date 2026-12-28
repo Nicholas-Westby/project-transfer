@@ -7,7 +7,7 @@ use crate::protocol::FILES_END;
 use crate::units;
 use std::fs::{self, OpenOptions};
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 
@@ -35,69 +35,18 @@ pub enum Copied {
 }
 
 impl RunFolder {
-    /// Takes the bytes of each file announced from `stream`, in order, and
-    /// then `FILES_END`. One that this computer can't keep doesn't stop the
-    /// rest from being read, so that the two computers stay in step to say
-    /// why.
+    /// Takes the bytes of each file announced from `stream`, as `take` does.
     pub async fn receive<S: AsyncRead + Unpin>(
         &self,
         stream: &mut S,
         idle: Duration,
     ) -> Result<(), Unkept> {
-        let total: u64 = self.sent.iter().map(|f| f.size).sum();
-        let mut taking = Taking::new(idle, total);
-        let mut buf = vec![0u8; CHUNK];
-        let mut refused: Option<String> = None;
-        for f in &self.sent {
-            let mut out = match (&refused, self.place_of(f)) {
-                (None, Some(at)) => match new_file(&at, &self.me) {
-                    Ok(file) => Some(file),
-                    Err(why) => {
-                        refused = Some(why);
-                        None
-                    }
-                },
-                _ => None,
-            };
-            let mut left = f.size;
-            while left > 0 {
-                let n = left.min(CHUNK as u64) as usize;
-                let got = match taking.read(stream, &mut buf[..n]).await {
-                    Ok(got) => got,
-                    Err(lost) => {
-                        // Closed before its folder goes: Windows keeps a
-                        // folder with a file still open in it.
-                        if let Some(mut file) = out.take() {
-                            let _ = file.flush().await;
-                        }
-                        return Err(lost);
-                    }
-                };
-                left -= got as u64;
-                if let Some(file) = &mut out
-                    && let Err(e) = file.write_all(&buf[..got]).await
-                {
-                    refused = Some(unkept(&self.me, &f.name, &e));
-                    out = None;
-                }
-            }
-            if let Some(file) = &mut out
-                && let Err(e) = file.flush().await
-            {
-                refused = Some(unkept(&self.me, &f.name, &e));
-            }
-        }
-        // Without it, the sender found a file changed and gave up the run.
-        taking.read(stream, &mut buf[..1]).await?;
-        if buf[0] != FILES_END {
-            return Err(Unkept::Lost(
-                "the files didn't end as the other computer said they would".into(),
-            ));
-        }
-        match refused {
-            Some(why) => Err(Unkept::Refused(why)),
-            None => Ok(()),
-        }
+        let wanted = self.sent.iter().map(|f| Wanted {
+            name: &f.name,
+            size: f.size,
+            at: self.place_of(f),
+        });
+        take(stream, &wanted.collect::<Vec<_>>(), &self.me, idle).await
     }
 
     /// Copies in files from this computer, for a run here. `locals` are
@@ -134,6 +83,79 @@ impl RunFolder {
             done += copied;
         }
         Ok(Copied::All)
+    }
+}
+
+/// A file on its way here.
+pub(crate) struct Wanted<'a> {
+    pub name: &'a str,
+    pub size: u64,
+    /// Where it goes. None for one that has no place.
+    pub at: Option<PathBuf>,
+}
+
+/// Takes the bytes of each of `wanted` from `stream`, in order, and then
+/// `FILES_END`. One that this computer, `me`, can't keep doesn't stop the
+/// rest from being read, so that the two computers stay in step to say why.
+pub(crate) async fn take<S: AsyncRead + Unpin>(
+    stream: &mut S,
+    wanted: &[Wanted<'_>],
+    me: &str,
+    idle: Duration,
+) -> Result<(), Unkept> {
+    let total: u64 = wanted.iter().map(|f| f.size).sum();
+    let mut taking = Taking::new(idle, total);
+    let mut buf = vec![0u8; CHUNK];
+    let mut refused: Option<String> = None;
+    for f in wanted {
+        let mut out = match (&refused, &f.at) {
+            (None, Some(at)) => match new_file(at, me) {
+                Ok(file) => Some(file),
+                Err(why) => {
+                    refused = Some(why);
+                    None
+                }
+            },
+            _ => None,
+        };
+        let mut left = f.size;
+        while left > 0 {
+            let n = left.min(CHUNK as u64) as usize;
+            let got = match taking.read(stream, &mut buf[..n]).await {
+                Ok(got) => got,
+                Err(lost) => {
+                    // Closed before its folder goes: Windows keeps a
+                    // folder with a file still open in it.
+                    if let Some(mut file) = out.take() {
+                        let _ = file.flush().await;
+                    }
+                    return Err(lost);
+                }
+            };
+            left -= got as u64;
+            if let Some(file) = &mut out
+                && let Err(e) = file.write_all(&buf[..got]).await
+            {
+                refused = Some(unkept(me, f.name, &e));
+                out = None;
+            }
+        }
+        if let Some(file) = &mut out
+            && let Err(e) = file.flush().await
+        {
+            refused = Some(unkept(me, f.name, &e));
+        }
+    }
+    // Without it, the sender found a file changed and gave up the run.
+    taking.read(stream, &mut buf[..1]).await?;
+    if buf[0] != FILES_END {
+        return Err(Unkept::Lost(
+            "the files didn't end as the other computer said they would".into(),
+        ));
+    }
+    match refused {
+        Some(why) => Err(Unkept::Refused(why)),
+        None => Ok(()),
     }
 }
 

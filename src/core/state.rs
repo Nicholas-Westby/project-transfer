@@ -81,6 +81,8 @@ pub struct UiState {
     pub notifications: Arc<Vec<crate::notifications::Received>>,
     pub scratchpad: Arc<Vec<crate::scratchpad::Entry>>,
     pub scratch_result: Option<(uuid::Uuid, Result<crate::scratchpad::Done, String>)>,
+    /// How far a note's files are that the window sends.
+    pub note_sending: Option<super::NoteSending>,
     /// How the last few that waited stopped waiting (`proposals::ended`).
     pub proposals_ended: Vec<crate::proposals::ended::Ended>,
 }
@@ -140,6 +142,7 @@ impl UiState {
             proposals: Vec::new(),
             notifications: Default::default(),
             scratchpad: Default::default(),
+            note_sending: None,
             scratch_result: None,
             proposals_ended: Vec::new(),
         }

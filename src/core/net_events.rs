@@ -90,6 +90,7 @@ impl Core {
             } => {
                 let _ = reply.send(self.receive_note(peer, &fingerprint, note).await);
             }
+            NetEvent::ScratchpadFiles(ask) => self.note_files_for_peer(ask),
             NetEvent::Notification {
                 peer,
                 fingerprint,

@@ -55,7 +55,11 @@ impl App {
                                     let area = scroll::in_margin(area);
                                     scroll::show(ui, area, |ui| self.project_body(ui, s, p));
                                 }
-                                None => self.no_projects(ui),
+                                None => match self.groups(s).showing().map(|g| g.name.clone()) {
+                                    Some(group) => self.empty_group(ui, s, &group),
+                                    None if !s.projects.is_empty() => self.empty_main(ui),
+                                    None => self.no_projects(ui),
+                                },
                             }
                         })
                     });
@@ -72,6 +76,35 @@ impl App {
             if widgets::primary(ui, "Add a project").clicked() {
                 self.start_new_project();
             }
+        });
+    }
+
+    /// In place of a project while the group the list shows has none.
+    fn empty_group(&mut self, ui: &mut Ui, s: &UiState, group: &str) {
+        ui.vertical_centered(|ui| {
+            ui.add_space(ui.available_height() * 0.32);
+            widgets::heading(ui, format!("No projects in {group}"));
+            ui.add_space(4.0);
+            widgets::muted(
+                ui,
+                format!("Show Main, right-click a project and choose Move to {group}."),
+            );
+            ui.add_space(14.0);
+            if widgets::primary(ui, "Show Main").clicked() {
+                self.show_group(s, None);
+            }
+        });
+    }
+
+    fn empty_main(&mut self, ui: &mut Ui) {
+        ui.vertical_centered(|ui| {
+            ui.add_space(ui.available_height() * 0.32);
+            widgets::heading(ui, "No projects in Main");
+            ui.add_space(4.0);
+            widgets::muted(
+                ui,
+                "Your projects are in other groups. Choose one with the title of the list.",
+            );
         });
     }
 

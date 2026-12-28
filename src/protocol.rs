@@ -256,6 +256,14 @@ pub enum Request {
     /// Sent only to a peer advertising notifications in its Status.
     Notify(crate::notifications::Notification),
     Scratchpad(crate::scratchpad::Note),
+    /// A note with files, sent only to a peer whose Status has
+    /// `scratchpad_files`. It answers `TakeFiles`, and then the bytes of each
+    /// file follow, in order, and `FILES_END`, or it answers as it does once
+    /// all of it came: with `Scratchpad`.
+    ScratchpadFiles {
+        note: crate::scratchpad::Note,
+        items: Vec<crate::manifest::Entry>,
+    },
     RunEvents {
         after: Option<uuid::Uuid>,
         wait: u32,

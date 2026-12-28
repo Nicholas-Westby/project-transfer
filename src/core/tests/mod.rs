@@ -14,6 +14,7 @@ mod control;
 mod described;
 mod found;
 mod general;
+mod groups;
 mod ignore;
 mod inputs;
 mod last_started;

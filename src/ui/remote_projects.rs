@@ -148,6 +148,7 @@ impl App {
                 project,
                 direction: Direction::Pull,
                 send_everything: false,
+                only_chosen: false,
             };
             self.view.last_request = Some(req.clone());
             self.act(Action::Prepare(req));

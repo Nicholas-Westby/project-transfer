@@ -40,6 +40,7 @@ fn push(a: &Fixture, b: &Fixture, project: ProjectId) {
         project,
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     }));
 }
 
@@ -205,6 +206,7 @@ fn the_first_pull_can_set_its_own_ignores_before_the_project_exists_here() {
         project: p.id,
         direction: Direction::Pull,
         send_everything: false,
+        only_chosen: false,
     }));
     wait_until(&b.core, "first pull", |s| shows_exports(s) == Some(true));
     assert!(b.core.state().project(p.id).is_none());

@@ -55,6 +55,7 @@ fn a_pull_that_is_denied_says_who_denied_it_and_is_listed() {
         project: p,
         direction: Direction::Pull,
         send_everything: false,
+        only_chosen: false,
     }));
     let ask = pending(&pair, None);
     pair.host.act(Action::AnswerRun(ask, false));

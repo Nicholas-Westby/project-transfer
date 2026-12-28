@@ -49,6 +49,7 @@ mod first_result;
 mod focus;
 mod folder_columns;
 mod folders;
+mod group_sheet;
 mod held;
 pub mod help;
 mod help_keys;
@@ -83,6 +84,7 @@ mod peer_folder;
 mod peer_picker;
 mod picker;
 mod preview;
+mod preview_find;
 mod preview_folders;
 mod preview_keys;
 mod preview_line;
@@ -90,7 +92,9 @@ mod preview_notes;
 mod preview_row;
 mod preview_view;
 mod project_drag;
+mod project_groups;
 mod project_ignores;
+mod project_menu;
 pub mod project_order;
 mod project_rows;
 mod project_view;
@@ -285,6 +289,7 @@ impl App {
             }
         }
         self.settle_order(&s);
+        self.settle_groups(&s);
         self.settle_width(&s);
         self.keep_selection(&s);
         self.dock_menu(ui, &s);
@@ -335,6 +340,7 @@ impl App {
         match self.view.sheet.clone() {
             Sheet::None => {}
             Sheet::NewProject { name, folder } => self.new_project_sheet(ui, s, name, folder),
+            Sheet::ProjectGroup(draft) => self.group_sheet(ui, s, draft),
             Sheet::Computers => self.computers_sheet(ui, s),
             Sheet::Notifications => self.notifications_sheet(ui, s),
             Sheet::PairSetup {

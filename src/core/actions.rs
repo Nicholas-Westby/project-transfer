@@ -55,6 +55,8 @@ pub enum Action {
     /// The project list as dragged into a new order, which also sorts it
     /// that way.
     SetProjectOrder(Vec<ProjectId>),
+    /// A change of the project list's groups, or of the one it shows.
+    GroupProjects(crate::model::project_groups::GroupEdit),
     OrderCommands(ProjectId, crate::model::groups::CommandOrder),
     /// Whether the lists of commands show them in full or by name.
     SetCommandView(crate::model::CommandView),
@@ -162,6 +164,12 @@ pub enum Action {
         rel: String,
         ticked: bool,
     },
+    /// `Tick` for several lines of a project, each its folder and path.
+    TickLines {
+        project: ProjectId,
+        lines: Vec<(FolderId, String)>,
+        ticked: bool,
+    },
     /// Shows a file of the open preview, reading both computers' copies.
     OpenFile(FileAsk),
     /// Closes the file the viewer shows.
@@ -246,6 +254,10 @@ pub enum Action {
     /// Which sounds it makes while its user works in another window.
     SetAwaySounds(crate::model::AwaySounds),
     Scratchpad(uuid::Uuid, crate::scratchpad::Change),
+    /// Stops sending the files of the note that was asked for by this id.
+    StopNote(uuid::Uuid),
+    /// Shows the folder with what came with a note.
+    ShowNoteFiles(uuid::Uuid),
     SetReceiveNotes(bool),
     /// Whether the window offers its tours.
     SetTours(bool),

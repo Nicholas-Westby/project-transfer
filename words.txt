@@ -39,6 +39,7 @@
 04g-ignore-dialog-blank
 04h-preview-keyboard-on-a-line
 04i-not-approved
+04k-choose-files
 04x
 05-running
 06-finished
@@ -557,6 +558,10 @@
 192c49
 19332f
 19b-sort-menu
+19c-project-menu
+19d-group-menu
+19e-new-group
+19f-empty-group
 1a
 1a2
 1a2332
@@ -752,6 +757,8 @@
 39j-remote-rows-text-150
 39k-compact-ended
 39l-compact-ended-light-150
+39m-scratchpad-low
+39n-scratchpad-files
 3bf
 3c
 3c2
@@ -1171,6 +1178,7 @@ aioqw
 aiow
 air
 airbnb
+airdrop
 al
 alert
 alerted
@@ -1337,7 +1345,9 @@ arch-pc-windows-msvc
 architecture
 archive
 archive's
+archived
 archives
+archiving
 arcs
 are
 area
@@ -2196,6 +2206,7 @@ compiled
 compiler
 compiles
 compiling
+complain
 complains
 complaint
 complete
@@ -2796,6 +2807,7 @@ dns
 do
 doc
 dock
+dock's
 docker
 docker's
 dockerenv
@@ -3225,6 +3237,7 @@ f0000
 f0f5ff
 f0fbf9
 f1
+f10
 f16
 f1f5fc
 f2048
@@ -4779,6 +4792,8 @@ lts
 lucky
 lufs
 luminance
+lump
+lumped
 ly
 lying
 lynx
@@ -5614,6 +5629,7 @@ param
 parameter
 parameters
 params
+parcel
 parent
 parents
 park
@@ -5735,6 +5751,7 @@ phases
 phoneme
 phonemes
 phosphor
+photo
 photos
 phrase
 phrase-changes
@@ -5801,6 +5818,7 @@ plans
 plant
 plant-data
 planted
+planting-plan
 plants
 platform
 platform's
@@ -6601,6 +6619,7 @@ ride
 ridges
 riff
 right
+right-click
 right-hand
 right-to-left
 rightly
@@ -6785,6 +6804,7 @@ scraps
 scratch
 scratchpad
 scratchpad's
+scratchpad-files
 screen
 screen's
 screens
@@ -7167,6 +7187,7 @@ sock
 sockaddr
 socket
 socket2
+sockets
 soft
 softer
 softly
@@ -7298,6 +7319,7 @@ stake
 stale
 stalk
 stall
+stalled
 stamp
 stamped
 stamps
@@ -7554,6 +7576,7 @@ system's
 system-configuration-sys
 systemd
 systems
+süd
 sˈidəɹ
 sˈimˌak
 sˈipˌi
@@ -8047,6 +8070,7 @@ unambiguous
 uname
 unanswered
 unapproved
+unarchive
 unasked
 unassigned
 unattended
@@ -8120,6 +8144,7 @@ unlinking
 unlinks
 unloaded
 unlock
+unmade
 unmarked
 unmatched
 unmatchedx
@@ -8538,6 +8563,7 @@ wipe
 wipes
 wire
 wired
+wish
 with
 withdraw
 withdrawal
@@ -8586,6 +8612,7 @@ worldwide
 worth
 would
 wouldn't
+woven
 wr
 wrap
 wrapped

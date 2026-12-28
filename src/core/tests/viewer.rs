@@ -26,6 +26,7 @@ fn pushed_then_changed() -> (Fixture, Fixture, Project) {
         project: p.id,
         direction: Direction::Push,
         send_everything: false,
+        only_chosen: false,
     }));
     wait_until(&a.core, "the preview", |s| {
         matches!(s.transfer, TransferState::Ready(_))
