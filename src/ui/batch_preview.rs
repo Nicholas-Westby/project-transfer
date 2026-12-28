@@ -58,6 +58,7 @@ impl Pick {
 /// picked in it.
 pub(super) fn show(ui: &mut Ui, b: &Batch, peer: &str) -> (Option<bool>, Option<Pick>) {
     dialogs::sheet_title(ui, &title(b, peer));
+    super::batch_sheet::flow(ui, b, peer);
     let runs: Vec<&Preview> = b.to_run().map(|(_, p)| p).collect();
     // However long, the buttons stay in the window and the rest scrolls.
     let picked = dialogs::sheet_text(ui, "Previews", |ui| {
@@ -211,7 +212,12 @@ fn project(ui: &mut Ui, item: &BatchItem, kind: TransferKind, peer: &str) -> Opt
                 }
                 (_, Some(p)) => {
                     if kind == TransferKind::Sync {
-                        widgets::badge(ui, way(p.request.direction));
+                        let whose = match p.request.direction {
+                            Direction::Push => super::side_marks::Whose::Here,
+                            Direction::Pull => super::side_marks::Whose::There,
+                        };
+                        super::side_marks::show(ui, whose);
+                        widgets::badge(ui, &way(p.request.direction, peer));
                     }
                     changes(ui, p);
                 }
@@ -293,10 +299,10 @@ fn changes(ui: &mut Ui, p: &Preview) {
     }
 }
 
-fn way(d: Direction) -> &'static str {
+fn way(d: Direction, peer: &str) -> String {
     match d {
-        Direction::Push => "Push",
-        Direction::Pull => "Pull",
+        Direction::Push => format!("Push to {peer}"),
+        Direction::Pull => format!("Pull from {peer}"),
     }
 }
 

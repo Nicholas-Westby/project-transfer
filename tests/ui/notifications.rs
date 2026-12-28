@@ -41,7 +41,7 @@ fn no_interruption_then_review_in_order_and_dismiss_only_what_was_visible() {
     assert!(matches!(h.state().view.sheet, Sheet::Settings(_)));
     h.key_press(egui::Key::Escape);
     h.run_ok();
-    h.get_by_label("Notifications (1) · Urgent").click();
+    h.get_by_label("Inbox. 1 · Urgent").click();
     h.run_ok();
     h.get_by_label("Needs review");
     h.get_by_label("First line\nSecond line");
@@ -63,8 +63,9 @@ fn no_interruption_then_review_in_order_and_dismiss_only_what_was_visible() {
     );
     fake.update(|s| s.notifications = Default::default());
     h.run_ok();
-    assert_eq!(h.state().view.sheet, Sheet::None);
-    assert!(h.query_by_label_contains("Notifications (").is_none());
+    // Open, it says so; the count in the bar goes.
+    h.get_by_label("Nothing waits for you.");
+    assert!(h.query_by_label_contains("Inbox. ").is_none());
 }
 
 /// It stays with the message, which the new one gives another number, and
@@ -109,11 +110,11 @@ fn no_message_is_dismissed_unread_by_a_key_pressed_twice() {
     let fake = FakeBackend::seeded();
     arrive(&fake, Kind::Urgent, "Disk full");
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("Notifications (1) · Urgent").focus();
+    h.get_by_label("Inbox. 1 · Urgent").focus();
     h.run_ok();
     h.key_press(egui::Key::Enter);
     h.run_ok();
-    assert_eq!(focused_name(&h), "Notifications");
+    assert_eq!(focused_name(&h), "Inbox");
     h.key_press(egui::Key::Enter);
     h.run_ok();
     assert!(fake.actions().is_empty(), "{:?}", fake.actions());
@@ -122,13 +123,13 @@ fn no_message_is_dismissed_unread_by_a_key_pressed_twice() {
     assert_eq!(focused_name(&h), "Dismiss notification 1 from Desk");
 }
 
-/// The button that opened the sheet goes with the last message.
+/// Its button goes with the message.
 #[test]
-fn dismissing_the_last_message_by_key_goes_on_from_the_project_shown() {
+fn dismissing_the_last_message_by_key_goes_back_to_the_inbox() {
     let fake = FakeBackend::seeded();
     arrive(&fake, Kind::Info, "Build");
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("Notifications (1)").focus();
+    h.get_by_label("Inbox. 1 waiting").focus();
     h.run_ok();
     h.key_press(egui::Key::Enter);
     h.run_ok();
@@ -139,7 +140,7 @@ fn dismissing_the_last_message_by_key_goes_on_from_the_project_shown() {
     fake.update(|s| s.notifications = Default::default());
     h.run_ok();
     let now = focused_name(&h);
-    assert!(now.starts_with("garden-planner"), "{now:?}");
+    assert_eq!(now, "Inbox");
 }
 
 /// The sheet with `count` messages.
@@ -148,7 +149,7 @@ fn opened(fake: &std::sync::Arc<FakeBackend>, count: usize) -> Harness<'static, 
         arrive(fake, Kind::Info, &format!("Message {n}"));
     }
     let mut h = ui_harness(fake.clone());
-    h.get_by_label(&format!("Notifications ({count})")).click();
+    h.get_by_label(&format!("Inbox. {count} waiting")).click();
     h.run_ok();
     h
 }

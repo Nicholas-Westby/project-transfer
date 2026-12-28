@@ -34,6 +34,8 @@ pub(super) struct Slot<C = Connection> {
     pub(super) cancel: Option<CancellationToken>,
     /// What stopped a transfer a program asked for, which `cancel` stops.
     pub(super) why: Option<WhyStopped>,
+    /// It runs without a preview, as its user had all of this in sight.
+    pub(super) listed: Option<crate::transfer::seen::Seen>,
     /// Lines ticked or unticked in the open preview, oldest first, so that
     /// comparing it again doesn't undo them.
     choices: Vec<(Choice, Option<Seen>)>,
@@ -112,6 +114,7 @@ impl<C> Default for Slot<C> {
             batch: None,
             cancel: None,
             why: None,
+            listed: None,
             choices: Vec::new(),
         }
     }
@@ -123,7 +126,13 @@ impl<C> Slot<C> {
         self.generation += 1;
         self.ready = None;
         self.batch = None;
+        self.listed = None;
         self.generation
+    }
+
+    /// Forgets the choices that `gone` is true of.
+    pub(super) fn unchoose(&mut self, gone: impl Fn(&Choice) -> bool) {
+        self.choices.retain(|(c, _)| !gone(c));
     }
 
     /// Notes the request behind the next preview. Lines ticked or unticked

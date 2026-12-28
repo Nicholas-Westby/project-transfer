@@ -22,8 +22,10 @@ pub enum Sheet {
         folder: PathBuf,
     },
     ProjectGroup(super::group_sheet::Draft),
+    ProjectGroups(super::groups_sheet::Draft),
     Computers,
-    Notifications,
+    Inbox,
+    Find(super::find_sheet::Draft),
     Scratchpad(super::scratchpad::Draft),
     PairSetup {
         target: Discovered,
@@ -69,6 +71,11 @@ pub struct View {
     pub only_chosen: bool,
     /// What the open preview's lines are searched for.
     pub(super) preview_find: String,
+    pub(super) cards: super::card_parts::Cards,
+    /// A file whose two copies show as soon as its preview is there.
+    pub(super) compare: Option<super::listed_run::Compare>,
+    /// Notes that were there when the scratchpad was opened last.
+    pub(super) notes_seen: HashSet<uuid::Uuid>,
     pub activity_open: bool,
     pub address: String,
     pub(super) command_search: super::command_search::Search,

@@ -1,6 +1,9 @@
 {
   "pronunciations": {},
   "clips": {
+    "home": {
+      "script": "Home shows which projects differ from the other computer. Find and your inbox are right below it."
+    },
     "new": {
       "script": "New project starts with a folder on this computer. Give the project a name you'll recognize on both computers."
     },
@@ -14,10 +17,10 @@
       "script": "In Settings, choose which files to ignore. You can skip temporary files across all your projects."
     },
     "pull": {
-      "script": "Pull brings files here. Check the preview for files that would be replaced or deleted on this computer."
+      "script": "Pull brings files here. Look at the list first, for files that would be replaced or deleted on this computer."
     },
     "push": {
-      "script": "Push sends your copy to the other computer. In the preview, untick any file you want to leave alone."
+      "script": "Push sends your copy to the other computer. Untick any file you want to leave alone."
     },
     "sync": {
       "script": "Sync picks one direction for the whole transfer. Check which way it goes before you continue."
@@ -47,7 +50,7 @@
       "script": "Choose the project's name to change it. Add a description underneath to remind yourself what it's for."
     },
     "folders-star": {
-      "script": "Give a project a star to have the app check it for changes. The project list then shows which computer has newer files."
+      "script": "Give a project a star to have the app check it for changes, even while its group is out of sight."
     },
     "folders-table": {
       "script": "Each row matches a folder here with its copy on the other computer. The two can live in different places."
@@ -107,7 +110,7 @@
       "script": "Pick the theme and text size that suit you. These changes show right away."
     },
     "settings-checks": {
-      "script": "The app can look for changes in your starred projects. Choose how often it checks."
+      "script": "The app can look for changes in the projects you see. Choose how often it checks."
     },
     "settings-save": {
       "script": "Choose Save settings to keep your other changes. Cancel closes this window without saving them."

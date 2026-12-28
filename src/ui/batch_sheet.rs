@@ -45,6 +45,7 @@ impl App {
             BatchStep::Running(u) => {
                 let r = dialogs::sheet(ui, "batch_running", width, false, |ui| {
                     dialogs::sheet_title(ui, &running_title(b, &peer));
+                    flow(ui, b, &peer);
                     now_line(ui, b);
                     ui.add_space(4.0);
                     let (done, total, files) = (u.done, u.total, u.files);
@@ -275,7 +276,7 @@ fn result(ui: &mut Ui, item: &BatchItem, peer: &str) {
     ui.add_space(8.0);
 }
 
-/// "Pushed 42 files in 3.1 s. Removed 2 files or folders."
+/// "Pushed 42 files to Desktop in 3.1 s. Removed 2 files or folders on Desktop."
 fn done_text(sum: &Summary, d: Direction, peer: &str) -> String {
     let went = written(sum.files, sum.folders);
     let mut text = match d {
@@ -288,11 +289,26 @@ fn done_text(sum: &Summary, d: Direction, peer: &str) -> String {
     ));
     if sum.removed > 0 {
         let removed = plural(sum.removed, "file or folder", "files or folders");
-        text.push_str(&format!(" Removed {removed}."));
+        let at = match d {
+            Direction::Push => peer,
+            Direction::Pull => widgets::this_computer(),
+        };
+        text.push_str(&format!(" Removed {removed} on {at}."));
     }
     if let Some(left) = left_unticked(sum.unticked) {
         text.push(' ');
         text.push_str(&left);
     }
     text
+}
+
+/// From which computer to which. In a sync each project goes its own way,
+/// which its part of the preview says.
+pub(super) fn flow(ui: &mut Ui, b: &Batch, peer: &str) {
+    let way = match b.kind {
+        TransferKind::Push => crate::model::Direction::Push,
+        TransferKind::Pull => crate::model::Direction::Pull,
+        TransferKind::Sync => return,
+    };
+    super::side_marks::flow(ui, way, peer);
 }

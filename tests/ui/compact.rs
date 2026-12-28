@@ -37,7 +37,7 @@ pub(super) fn listed(h: &H) -> Vec<String> {
     let over = all.iter().rposition(|(_, n)| n == "Compact").unwrap();
     all[over + 1..]
         .iter()
-        .take_while(|(_, n)| !n.starts_with("Last pushed"))
+        .take_while(|(_, n)| n != "Folders")
         .filter(|(role, n)| *role != Role::TextRun && !n.is_empty())
         .map(|(_, n)| n.clone())
         .collect()

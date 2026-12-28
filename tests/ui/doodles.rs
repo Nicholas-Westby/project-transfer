@@ -32,7 +32,14 @@ fn bare_board_takes_a_stroke_and_right_click_erases_it() {
         let fake = FakeBackend::seeded();
         fake.update(|s| s.me.theme = theme);
         let mut h = ui_harness(fake.clone());
-        for mid in [pos2(115., 440.), pos2(955., 286.)] {
+        // Beside the line about the folder without a place, which ends
+        // well before it.
+        let bare = h
+            .get_by_label_contains("has no folder on")
+            .rect()
+            .center()
+            .y;
+        for mid in [pos2(115., 560.), pos2(955., bare)] {
             assert!(!marks(&h, mid));
             let to = mid + vec2(50., 10.);
             drag(&mut h, mid - vec2(50., 10.), to);
@@ -65,7 +72,7 @@ fn dragging_off_a_button_or_over_a_modal_leaves_no_chalk() {
     assert!(!marks(&h, at));
     h.get_by_label("Add command").click();
     h.run_ok();
-    let mid = pos2(115., 440.);
+    let mid = pos2(115., 560.);
     drag(&mut h, mid, mid + vec2(30., 0.));
     assert!(!marks(&h, mid));
     assert!(fake.actions().is_empty());

@@ -3,11 +3,12 @@
 //! (`sync_count::count`). A compare through the control API lists them.
 
 use super::check::Side;
+use super::listed::Listing;
 use std::collections::BTreeSet;
 
 /// What a side did to a file since the last transfer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Edit {
+pub enum Edit {
     Added,
     Changed,
     Removed,
@@ -26,6 +27,8 @@ pub struct Paths {
     /// Each is also listed for the side whose copy is later, as Sync counts
     /// it, and a transfer either way replaces the other side's copy.
     pub on_both: Vec<String>,
+    /// For a check, which lists the files here and nowhere else.
+    pub(crate) listing: Option<Listing>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -63,6 +66,9 @@ impl Edits {
 impl Paths {
     /// Lists a file of the folder for the side that changed it.
     pub(super) fn note(&mut self, side: Side, edit: Edit, rel: &str) {
+        if let Some(l) = &mut self.listing {
+            return l.push(side, edit, rel);
+        }
         let path = self.path(rel);
         match side {
             Side::Here => self.here.push(edit, path),
@@ -72,6 +78,9 @@ impl Paths {
 
     /// Lists a file of the folder that both sides changed.
     pub(super) fn both_changed(&mut self, rel: &str) {
+        if let Some(l) = &mut self.listing {
+            return l.push_both(rel);
+        }
         let path = self.path(rel);
         self.on_both.push(path);
     }
@@ -86,8 +95,27 @@ impl Paths {
 
     /// Takes in what `repo` listed of the folder's repository files: one
     /// change of each `.git` folder a side changed something in, as the
-    /// count and the preview take a repository's own files as one.
-    pub(super) fn repo(&mut self, repo: Paths) {
+    /// count and the preview take a repository's own files as one. `there`
+    /// says whether a side has any file of the one at a path in the folder.
+    pub(super) fn repo(&mut self, repo: Paths, there: impl Fn(Side, &str) -> bool) {
+        if let Some(l) = &mut self.listing {
+            let inside = format!("{}/", self.folder);
+            let rel = |root: &String| root.strip_prefix(&inside).unwrap_or(root).to_owned();
+            for root in roots(repo.on_both.iter()) {
+                l.push_both(&rel(&root));
+            }
+            for (side, edits) in [(Side::Here, &repo.here), (Side::There, &repo.there)] {
+                for root in roots(edits.all()) {
+                    let root = rel(&root);
+                    let edit = match there(side, &root) {
+                        true => Edit::Changed,
+                        false => Edit::Removed,
+                    };
+                    l.push(side, edit, &root);
+                }
+            }
+            return;
+        }
         self.here.changed.extend(roots(repo.here.all()));
         self.there.changed.extend(roots(repo.there.all()));
         self.on_both.extend(roots(repo.on_both.iter()));

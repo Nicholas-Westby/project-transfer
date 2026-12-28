@@ -174,7 +174,8 @@ fn lifted(ui: &Ui, name: &str, mark: Option<&Mark>, row: Rect, top: f32) {
     let pad = ui.spacing().button_padding.x;
     let mut right = rect.right() - pad;
     if let Some(m) = mark {
-        let text = WidgetText::from(RichText::new(&m.text).small().color(m.color));
+        let color = m.parts.first().map_or(pal.muted(), |(_, c)| *c);
+        let text = WidgetText::from(RichText::new(&m.text).small().color(color));
         let galley = text.into_galley(
             ui,
             Some(TextWrapMode::Extend),
@@ -183,7 +184,7 @@ fn lifted(ui: &Ui, name: &str, mark: Option<&Mark>, row: Rect, top: f32) {
         );
         right -= galley.size().x;
         let at = pos2(right, rect.center().y - galley.size().y / 2.0);
-        painter.galley(at, galley, m.color);
+        painter.galley(at, galley, color);
         right -= ui.spacing().item_spacing.x;
     }
     let text = WidgetText::from(RichText::new(name).color(pal.ink));

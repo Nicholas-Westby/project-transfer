@@ -8,11 +8,13 @@
 use super::watch_plan::{Now, Plan, Round, decide};
 use super::{AppCore, Core, UiState, lock};
 use crate::model::{InstanceId, ProjectId};
-use crate::transfer::check::{Found, Known};
+use crate::transfer::check::{Found, Known, Newer, Side};
+use crate::transfer::listed::Listing;
 use crate::transfer::projects::now_ms;
+use crate::transfer::seen::Seen;
 use std::collections::HashMap;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::Notify;
 
@@ -40,6 +42,53 @@ pub struct Checked {
     pub at_ms: i64,
     /// What it found, or why it couldn't compare the two copies.
     pub found: Result<Found, String>,
+    /// The files it counted. Shared, as the window copies it every frame.
+    pub list: Arc<Listing>,
+}
+
+/// How many files changed on this computer alone, on the other alone and
+/// on both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Counts {
+    pub here: u64,
+    pub there: u64,
+    pub both: u64,
+}
+
+impl Checked {
+    /// What it counted; None where the two copies couldn't be compared.
+    pub fn counts(&self) -> Option<Counts> {
+        let (here, there) = match self.found.as_ref().ok()? {
+            Found::Same => (0, 0),
+            Found::Newer(n) => (n.here, n.there),
+            Found::NotThere { files } => (*files, 0),
+        };
+        Some(Counts {
+            here: here.saturating_sub(self.list.counted_twice(Side::Here)),
+            there: there.saturating_sub(self.list.counted_twice(Side::There)),
+            both: self.list.both.len() as u64,
+        })
+    }
+}
+
+impl Changes {
+    /// Takes what just went from `project`'s list off it, so that the
+    /// window doesn't offer it again until the next check has looked.
+    pub(super) fn went(&mut self, project: ProjectId, seen: &Seen) {
+        let Some(c) = self.checked.get_mut(&project) else {
+            return;
+        };
+        let Ok(Found::Newer(n)) = &mut c.found else {
+            return;
+        };
+        let (here, there) = Arc::make_mut(&mut c.list).take_off(&seen.files);
+        n.here = n.here.saturating_sub(here);
+        n.there = n.there.saturating_sub(there);
+        n.description = n.description.filter(|_| !seen.description);
+        if *n == Newer::default() && c.list.is_empty() {
+            c.found = Ok(Found::Same);
+        }
+    }
 }
 
 /// What the rest of the app asks of the checks.
@@ -51,7 +100,11 @@ pub(super) struct Watcher {
     pub(super) stop: Notify,
     pub(super) asks: Mutex<Asks>,
     focused: AtomicBool,
+    showing: Mutex<Option<ProjectId>>,
 }
+
+/// The project that comes to show is checked again after this long.
+const FRESH_MS: i64 = 30_000;
 
 #[derive(Debug, Default)]
 pub(super) struct Asks {
@@ -79,10 +132,54 @@ impl AppCore {
             w.ask(|a| a.fresh = true);
         }
     }
+
+    /// Which project the window shows, told every frame. One that comes to
+    /// show is checked again, unless its last check is fresh: its list of
+    /// files is what its user goes by.
+    pub fn showing(&self, project: Option<ProjectId>) {
+        let before = std::mem::replace(&mut *lock(&self.core.watcher.showing), project);
+        let Some(id) = project.filter(|_| project != before) else {
+            return;
+        };
+        let old = {
+            let s = self.core.ui.lock();
+            let at = s.changes.checked.get(&id).map(|c| c.at_ms);
+            s.me.checks(id) && at.is_none_or(|at| now_ms().saturating_sub(at) > FRESH_MS)
+        };
+        if old {
+            self.core.check_soon(id);
+        }
+    }
 }
 
 impl Core {
-    /// Checks `project` before the rest, if it is starred.
+    /// Checks those that checks cover now and that have no result yet.
+    pub(super) fn check_new_ones(&self) {
+        let new: Vec<ProjectId> = {
+            let s = self.ui.lock();
+            let ids = s.projects.iter().map(|p| p.id);
+            ids.filter(|id| s.me.checks(*id) && !s.changes.checked.contains_key(id))
+                .collect()
+        };
+        for id in new.into_iter().rev() {
+            self.check_soon(id);
+        }
+    }
+
+    /// Forgets what was found in projects that checks no longer cover and
+    /// that no group keeps for later.
+    pub(super) fn forget_uncovered(&self) {
+        self.ui.update(|s| {
+            let me = &s.me;
+            let kept = |id: &ProjectId| {
+                me.checks(*id)
+                    || (me.watch.on && me.watch.shown_group && !me.project_groups.lists(*id))
+            };
+            s.changes.checked.retain(|id, _| kept(id));
+        });
+    }
+
+    /// Checks `project` before the rest, if checks cover it.
     pub(super) fn check_soon(&self, project: ProjectId) {
         self.watcher.ask(|a| {
             a.projects.retain(|p| *p != project);
@@ -177,18 +274,14 @@ impl Core {
         let s = self.ui.lock();
         let w = &s.me.watch;
         let online = s.selected_peer.and_then(|id| s.peer(id));
+        let here = s.projects.iter().map(|p| p.id);
         Now {
             on: w.on,
             every: every(w.every_min),
             peer: s.selected_peer,
             online: online.is_some_and(|p| p.online),
             busy: s.transfer.busy(),
-            starred: w
-                .starred
-                .iter()
-                .copied()
-                .filter(|id| s.project(*id).is_some())
-                .collect(),
+            covered: here.filter(|id| s.me.checks(*id)).collect(),
             at_ms: now_ms(),
         }
     }

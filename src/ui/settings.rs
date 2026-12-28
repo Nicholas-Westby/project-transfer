@@ -13,7 +13,7 @@ mod draft;
 mod search;
 mod tabs;
 pub use draft::Draft;
-pub(super) use search::Item;
+pub(super) use search::{Item, titles};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Section {

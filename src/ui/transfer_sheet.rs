@@ -5,6 +5,7 @@ use super::preview_folders::folder_lines;
 use super::preview_keys;
 use super::preview_view::Picked;
 use super::said;
+use super::side_marks;
 use super::theme::Palette;
 use super::widgets;
 use super::{
@@ -85,12 +86,14 @@ impl App {
                 (r.inner || r.dismissed).then_some(Action::CancelTransfer)
             }
             TransferState::Ready(p) => {
+                self.compare_first(p);
                 let title = match dir {
                     Direction::Push => format!("Push {project} to {peer}"),
                     Direction::Pull => format!("Pull {project} from {peer}"),
                 };
                 let r = dialogs::sheet(ui, "transfer_ready", wide, true, |ui| {
                     dialogs::sheet_title(ui, &title);
+                    side_marks::flow(ui, dir, &peer);
                     if let Some(choice) = &p.sync {
                         widgets::muted(ui, choice.reason(&peer));
                     }
@@ -147,6 +150,7 @@ impl App {
                 };
                 let r = dialogs::sheet(ui, "transfer_running", width, false, |ui| {
                     self::title(ui, s, &title);
+                    side_marks::flow(ui, dir, &peer);
                     pull_offer::by_program(ui, s, 0.0, 8.0);
                     transfer_running::body(ui, *done, *total, *files, current, *started, *left)
                 });
@@ -179,7 +183,9 @@ impl App {
 /// program can start a pull.
 fn title(ui: &mut Ui, s: &UiState, title: &str) {
     match s.by_program {
-        Some(_) => dialogs::sheet_title_unasked(ui, title),
+        Some(_) => {
+            dialogs::sheet_title_unasked(ui, title);
+        }
         None => dialogs::sheet_title(ui, title),
     }
 }

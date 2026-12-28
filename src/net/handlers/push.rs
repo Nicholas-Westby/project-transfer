@@ -29,6 +29,7 @@ pub struct PushState {
     pub(super) writing: Writing,
     /// Files written in this push, across its folders.
     pub(super) files: u64,
+    removed: u64,
     /// Folders made in it.
     folders: u64,
     /// Their content bytes, for the log.
@@ -86,6 +87,7 @@ pub async fn handle(ctx: &Ctx<'_>, state: &mut SessionState, req: Request) -> Re
 
 fn apply(ctx: &Ctx<'_>, state: &mut SessionState, rel: &str, op: Op<'_>) -> Response {
     let folder = matches!(op, Op::MakeDir);
+    let gone = matches!(op, Op::Remove(_));
     let done = match (validate_rel(rel), &mut state.push) {
         (Err(reason), _) => Err(reason),
         (Ok(()), None) => Err(NO_PUSH.to_string()),
@@ -95,6 +97,7 @@ fn apply(ctx: &Ctx<'_>, state: &mut SessionState, rel: &str, op: Op<'_>) -> Resp
             .map_err(|e| e.why)
             .inspect(|()| {
                 push.folders += u64::from(folder);
+                push.removed += u64::from(gone);
             }),
     };
     match done {
@@ -155,7 +158,13 @@ async fn begin(
     let (writing, counts) = match kept {
         Some(p) => (
             p.writing,
-            Some((p.files, p.folders, p.bytes, p.failed, p.started, p.used)),
+            Some((
+                (p.files, p.folders, p.removed),
+                p.bytes,
+                p.failed,
+                p.started,
+                p.used,
+            )),
         ),
         None => {
             let (by, name) = (&ctx.peer.name, &project.name);
@@ -262,12 +271,12 @@ async fn begin(
             root.display()
         ),
     }
-    let (files, folders, bytes, failed, started, used) = match counts {
+    let ((files, folders, removed), bytes, failed, started, used) = match counts {
         Some(counts) => counts,
         None => {
             let started = Instant::now();
             let used = GrantUse::of(ctx, state, project.id, PUSH_FILES, Some(started)).await;
-            (0, 0, 0, 0, started, used)
+            ((0, 0, 0), 0, 0, started, used)
         }
     };
     info!(
@@ -283,6 +292,7 @@ async fn begin(
         writing,
         files,
         folders,
+        removed,
         bytes,
         failed,
         started,
@@ -304,7 +314,8 @@ async fn end(ctx: &Ctx<'_>, state: &mut SessionState) -> Response {
     }
     let peer = ctx.peer.id;
     let (project, files, failed) = (push.project, push.files, push.failed);
-    let folders = push.folders;
+    let (folders, removed) = (push.folders, push.removed);
+    let kept = push.applier.kept();
     let mb = push.bytes as f64 / 1e6;
     let secs = push.started.elapsed().as_secs_f64();
     if let Err(e) = record_transfer(
@@ -338,6 +349,8 @@ async fn end(ctx: &Ctx<'_>, state: &mut SessionState) -> Response {
         peer,
         files,
         folders,
+        removed,
+        kept,
         failed,
     });
     Response::Ok

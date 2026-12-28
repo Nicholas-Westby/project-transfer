@@ -59,7 +59,9 @@ fn accept_takes_no_click_or_key_until_what_it_accepts_has_shown_a_second() {
     let mut h = Harness::builder()
         .with_size(crate::ui_support::TEST_SIZE)
         .with_step_dt(0.05)
-        .build_eframe(move |_cc| App::new(backend, Box::new(crate::ui_support::NoPicker)));
+        .build_eframe(move |_cc| {
+            crate::ui_support::on_first(backend, Box::new(crate::ui_support::NoPicker))
+        });
     h.run_steps(6);
     fake.update(proposals::new_one);
     h.run_ok();

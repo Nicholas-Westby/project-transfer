@@ -21,12 +21,12 @@ fn now(at_ms: i64) -> Now {
         peer: Some(id(1)),
         online: true,
         busy: false,
-        starred: vec![id(10), id(11)],
+        covered: vec![id(10), id(11)],
         at_ms,
     }
 }
 
-/// After two rounds of every starred project that took `took` each, the
+/// After two rounds of every one covered that took `took` each, the
 /// last of them started at `at_ms`.
 fn after(at_ms: i64, took: Duration) -> Round {
     let mut r = Round::default();
@@ -164,7 +164,7 @@ fn asks_wait_while_offline_or_busy_and_lapse_while_off() {
     assert!(asks.projects.is_empty() && !asks.all);
     // No star, or no computer: nothing to wait for but being asked.
     let none = Now {
-        starred: vec![],
+        covered: vec![],
         ..now(T0)
     };
     assert_eq!(

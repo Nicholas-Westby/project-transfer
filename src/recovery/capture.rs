@@ -4,6 +4,7 @@ use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Why no copy was kept: the file that is there couldn't be read, as
@@ -25,6 +26,7 @@ pub(crate) struct Capture {
     history: History,
     root: PathBuf,
     project: String,
+    saved: Arc<AtomicU64>,
 }
 
 impl Capture {
@@ -33,7 +35,14 @@ impl Capture {
             history,
             root: root.to_owned(),
             project: project.to_owned(),
+            saved: Arc::default(),
         }
+    }
+
+    /// How many copies it saved, which is none where nothing was replaced
+    /// or the history is off.
+    pub(crate) fn saved(&self) -> u64 {
+        self.saved.load(Ordering::Relaxed)
     }
 
     /// A push shows this on the computer that sent the file, so it says
@@ -117,6 +126,7 @@ impl Capture {
         index.last = id;
         index.entries.push_back((Arc::new(v), charge));
         index.used += charge;
+        self.saved.fetch_add(1, Ordering::Relaxed);
         Ok(())
     }
 }

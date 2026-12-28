@@ -25,12 +25,12 @@ fn a_mark_counts_the_files_on_each_side_pull_first() {
             description,
         })
     };
-    assert_eq!(mark(0, 4, None), "↓4");
-    assert_eq!(mark(2, 0, None), "↑2");
-    assert_eq!(mark(1, 4, None), "↓4 ↑1");
+    assert_eq!(mark(0, 4, None), ["", "←4"]);
+    assert_eq!(mark(2, 0, None), ["→2", ""]);
+    assert_eq!(mark(1, 4, None), ["→1", "←4"]);
     // Only the description: the way, with no count.
-    assert_eq!(mark(0, 0, Some(Side::There)), "↓");
-    assert_eq!(mark(3, 0, Some(Side::Here)), "↑3");
+    assert_eq!(mark(0, 0, Some(Side::There)), ["", "←"]);
+    assert_eq!(mark(3, 0, Some(Side::Here)), ["→3", ""]);
 }
 
 #[test]

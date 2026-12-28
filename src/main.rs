@@ -72,7 +72,7 @@ fn main() -> anyhow::Result<()> {
             .with_title_shown(false)
             .with_app_id(APP_ID)
             .with_icon(icon)
-            .with_inner_size([1100.0, 720.0])
+            .with_inner_size([1240.0, 800.0])
             .with_min_inner_size([900.0, 600.0]),
         // Text the app's own fonts lack, such as a name in another script,
         // is drawn with a font the system has.

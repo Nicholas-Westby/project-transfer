@@ -206,7 +206,33 @@ pub fn work_out(b: &Base, [sheet, menu]: &[Shadow; 2], drawn: &[Color32]) -> Pal
         band_changed: fill(b.surface, b.changed, 0.22, &[b.ink, muted]),
         part_changed: fill(b.surface, b.changed, 0.45, &[b.ink]),
         gap: fill(b.surface, b.ink, 0.06, &[b.ink, muted]),
+        here: b.ink,
+        there: b.ink,
     };
+    // Text like any other, so each reads on every fill text is drawn on.
+    let mut under = plain.clone();
+    under.extend([hover, press, open, bar, list, strip]);
+    under.extend([clear_hover, clear_press, p.field, p.row.fill, p.shown.fill]);
+    // Each with another for the looks whose links or buttons have its hue.
+    let [violet, cyan] = match b.dark {
+        true => [[0xB9A5FF, 0xF0A3E0], [0x5CD3E6, 0x8FB8FF]],
+        false => [[0x6A3FC4, 0xA0288C], [0x00697F, 0x1C5BB8]],
+    };
+    let apart = |hue: u32| {
+        let hue = super::hex(hue);
+        let from = |c: Color32| {
+            let by = |i: usize| i32::from(hue[i]).abs_diff(i32::from(c[i]));
+            by(0) + by(1) + by(2)
+        };
+        from(p.route).min(from(p.primary.fill))
+    };
+    let of = |[usual, other]: [u32; 2]| match apart(usual) < 60 && apart(other) > apart(usual) {
+        true => other,
+        false => usual,
+    };
+    let (violet, cyan) = (of(violet), of(cyan));
+    p.here = toward(super::hex(violet), b.ink, 0.0, TEXT, &under);
+    p.there = toward(super::hex(cyan), b.ink, 0.0, TEXT, &under);
     // A sheet's edge lies over the window dimmed, the drawing too; a
     // menu's over it as it is.
     let edge = |beside: Vec<(String, Color32)>, shadow: &Shadow, dim: Color32| {

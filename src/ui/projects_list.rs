@@ -2,7 +2,6 @@
 //! one, and boxes to tick several to transfer together. A starred project
 //! carries a mark once checked for changes (`changes_words`).
 
-use super::changes::checks_show;
 use super::changes_words::{self, Mark};
 use super::links;
 use super::list_width::{INDENT, MARGIN};
@@ -18,30 +17,48 @@ use crate::model::project_groups::GroupEdit;
 use crate::model::{ListWidth, Os, ProjectId};
 use egui::{Frame, Id, Margin, Panel, Rect, Response, ScrollArea, Ui, UiBuilder};
 
-/// The room the button that checks the starred projects takes.
-const CHECKS: f32 = 24.0;
+/// A list lower than this scrolls the way to Home along with its projects.
+const LOW: f32 = 380.0;
+/// One lower than this gives up most of its margins, so that a project shows
+/// between its heading and New project.
+const TIGHT: f32 = 220.0;
 
 impl App {
     /// Returns how a resizable list's edge looks, to draw over the project.
     pub(super) fn projects_list(&mut self, ui: &mut Ui, s: &UiState) -> Option<list_edge::Look> {
         let pal = Palette::of(ui.ctx());
         let size = self.list_size(ui, s);
+        let tight = ui.available_height() < TIGHT;
+        let margin = Margin::symmetric(MARGIN, if tight { 8 } else { 18 });
+        // Under the heading, over the buttons, and all that these take.
+        let (over, under, foot) = if tight {
+            (0.0, 4.0, 40.0)
+        } else {
+            (6.0, 8.0, 48.0)
+        };
         let list = Panel::left("projects")
             .resizable(false)
             .exact_size(size.width)
             .show_separator_line(false)
-            .frame(
-                Frame::new()
-                    .fill(pal.list)
-                    .inner_margin(Margin::symmetric(MARGIN, 18)),
-            )
+            .frame(Frame::new().fill(pal.list).inner_margin(margin))
             .show(ui, |ui| {
-                decor::part(ui, Part::List, Margin::symmetric(MARGIN, 18), |ui| {
+                decor::part(ui, Part::List, margin, |ui| {
                     self.settle_drag(ui, s);
                     let shown = self.shown(s);
                     let listed = self.listed(s, &shown);
-                    self.list_header(ui, s, listed.len());
-                    ui.add_space(6.0);
+                    // A low window has no room for it over the list, where
+                    // it would push New project out of sight.
+                    let low = ui.available_height() < LOW;
+                    match low {
+                        false => self.home_row(ui, s),
+                        // What follows keeps its ids, and so the keyboard.
+                        true => ui.skip_ahead_auto_ids(1),
+                    }
+                    // With Home over it or not, its controls keep the keyboard.
+                    focus::keep(ui, "list header", |ui| {
+                        self.list_header(ui, s, listed.len());
+                    });
+                    ui.add_space(over);
                     // What a look draws round the shown row egui cuts at the area's ends.
                     let room = super::theme::form(ui.ctx()).row_room;
                     // A low window keeps New project in view, with a row and
@@ -54,9 +71,13 @@ impl App {
                     super::scroll::show(
                         ui,
                         list.auto_shrink([false, true])
-                            .max_height(ui.available_height() - 48.0)
+                            .max_height(ui.available_height() - foot)
                             .content_margin(Margin::symmetric(0, room)),
                         |ui| {
+                            match low {
+                                true => self.home_line(ui, s),
+                                false => ui.skip_ahead_auto_ids(1),
+                            }
                             self.find_place(ui, shown.len().saturating_sub(1));
                             let from = ui.cursor().min;
                             // How many rows are drawn, the dragged one left out.
@@ -107,7 +128,7 @@ impl App {
                             self.drag_over(ui, s);
                         },
                     );
-                    ui.add_space(8.0);
+                    ui.add_space(under);
                     ui.horizontal(|ui| {
                         let add = ui.button("New project");
                         super::tour::mark(ui, super::tour::Target::New, &add);
@@ -131,10 +152,8 @@ impl App {
             ui.add_space(INDENT);
             // Up to the checks and the links at the row's end.
             let end = rows::width(ui, "list header").unwrap_or_default() + links::REACH;
-            let checks = if checks_show(s) { CHECKS } else { 0.0 };
-            let room = ui.available_width() - end - checks - ui.spacing().item_spacing.x;
+            let room = ui.available_width() - end - ui.spacing().item_spacing.x;
             self.groups_button(ui, s, room.max(48.0));
-            self.check_all_button(ui, s);
             rows::at_end(ui, "list header", links::REACH, |ui| {
                 ui.spacing_mut().item_spacing.x = links::gap(ui);
                 // One takes the place of the other, and its keyboard.
@@ -210,7 +229,8 @@ impl App {
         }
         match self.view.selected.filter(|id| s.project(*id).is_some()) {
             Some(id) => self.show_its_group(s, id),
-            None => self.view.selected = self.shown(s).first().map(|p| p.id),
+            // Home shows.
+            None => self.view.selected = None,
         }
     }
 

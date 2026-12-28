@@ -76,11 +76,7 @@ fn scratchpad_and_pending_requests_fit_together_at_high_zoom() {
     let mut h = build(f, Box::new(NoPicker), [450., 300.], 1., false);
     h.get_by_label("Decide later").click_accesskit();
     h.run_ok();
-    for name in [
-        "Scratchpad",
-        "Review proposed commands",
-        "Notifications (1) · Urgent",
-    ] {
+    for name in ["Scratchpad", "Inbox. 2 · Urgent"] {
         let rect = h.get_by_label(name).rect();
         assert!(
             rect.right() <= 450. && rect.bottom() <= 300.,

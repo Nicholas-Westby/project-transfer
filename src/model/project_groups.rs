@@ -43,6 +43,8 @@ pub enum GroupEdit {
     Rename(Uuid, String),
     /// Its projects go back to Main.
     Delete(Uuid),
+    /// One place up among the groups, or down. Main stays first.
+    Shift(Uuid, bool),
     /// To a group, or to Main.
     Move(Vec<ProjectId>, Option<Uuid>),
     /// Has the list show a group, or Main.
@@ -125,6 +127,13 @@ impl ProjectGroups {
                 self.groups.retain(|g| g.id != id);
                 if self.shown == Some(id) {
                     self.shown = None;
+                }
+            }
+            GroupEdit::Shift(id, up) => {
+                let at = self.groups.iter().position(|g| g.id == id).ok_or(GONE)?;
+                let to = if up { at.checked_sub(1) } else { Some(at + 1) };
+                if let Some(to) = to.filter(|to| *to < self.groups.len()) {
+                    self.groups.swap(at, to);
                 }
             }
             GroupEdit::Move(projects, to) => {

@@ -10,7 +10,7 @@ use std::sync::Arc;
 /// Every tour by its name, with how many steps it has in the usual window
 /// over the seeded state.
 pub const ALL: [(&str, usize); 9] = [
-    ("Projects", 5),
+    ("Projects", 6),
     ("Computers", 3),
     ("Folders", 4),
     ("Transfers", 5),

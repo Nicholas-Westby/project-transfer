@@ -6,6 +6,7 @@ use super::small_windows::{H, SMALLEST_ZOOMED, shown};
 use super::small_windows_screens::{self, Screen, at, none};
 use super::small_windows_sheets;
 use crate::ui_support::a11y::name;
+use egui_kittest::kittest::Queryable;
 
 const fn tab(name: &'static str, open: &'static [&'static str]) -> Screen {
     Screen {
@@ -32,6 +33,77 @@ fn too_wide(h: &H, screen: &str) -> Vec<String> {
     let wide = shown(h).into_iter().filter(|(at, _)| at.right() > edge);
     wide.map(|(at, n)| format!("{screen}: {} at {at:?}", name(&n)))
         .collect()
+}
+
+/// A computer's name can be long, and the page beside the list has less than
+/// half of such a window.
+#[test]
+fn a_project_page_with_changed_files_fits_the_smallest_window_zoomed() {
+    let fake = crate::ui_support::shots::home::listed(0);
+    fake.update(|s| {
+        for p in &mut s.peers {
+            p.peer.name = "Nicole's old laptop in the workshop".into();
+        }
+    });
+    // The table of folders is wider, and with it the line under it.
+    let table = |n: &str| n.starts_with("More for ") || n.starts_with("Last pushed");
+    for height in [480.0, 300.0] {
+        let mut h = crate::ui_support::ui_harness(fake.clone());
+        h.set_size([450.0, height].into());
+        h.run_ok();
+        let wide = shown(&h)
+            .into_iter()
+            .filter(|(at, n)| at.right() > 450.5 && !table(&name(n)));
+        let wide: Vec<_> = wide
+            .map(|(at, n)| format!("{} at {at:?}", name(&n)))
+            .collect();
+        assert!(wide.is_empty(), "{height}:\n{}", wide.join("\n"));
+    }
+}
+
+/// Home, Find and Inbox leave room for one below them.
+#[test]
+fn a_project_shows_in_the_list_of_the_smallest_window_zoomed() {
+    let mut h = crate::ui_support::ui_harness(crate::ui_support::FakeBackend::seeded());
+    h.set_size(SMALLEST_ZOOMED.into());
+    h.run_ok();
+    let add = h.get_by_label("New project").rect();
+    let row = h
+        .get_all_by_label_contains("garden-planner")
+        .next()
+        .unwrap();
+    assert!(row.rect().bottom() <= add.top(), "{:?} {add:?}", row.rect());
+}
+
+/// Side by side with a long path its title would have no room. Found by the
+/// path, as each system has words of its own for showing a folder.
+#[test]
+fn what_is_found_shows_its_title_in_one_line_over_a_long_path() {
+    let fake = crate::ui_support::FakeBackend::seeded();
+    fake.update(|s| {
+        for f in &mut s.projects[0].folders {
+            f.local_path = Some(
+                "C:/Users/somebody/Documents/everything for the garden/plans/this year".into(),
+            );
+        }
+    });
+    let mut h = crate::ui_support::ui_harness(fake);
+    h.set_size(SMALLEST_ZOOMED.into());
+    h.run_ok();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run_ok();
+    assert_eq!(too_wide(&h, "find"), Vec::<String>::new());
+    h.get_by_label("What to find").type_text("everything");
+    h.run_ok();
+    assert_eq!(too_wide(&h, "find"), Vec::<String>::new());
+    let hits = shown(&h)
+        .into_iter()
+        .filter(|(_, n)| name(n).contains("everything for"));
+    let high: Vec<f32> = hits.map(|(at, _)| at.height()).collect();
+    assert!(
+        !high.is_empty() && high.iter().all(|h| *h < 100.0),
+        "{high:?}"
+    );
 }
 
 #[test]

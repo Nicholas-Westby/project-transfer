@@ -3,7 +3,7 @@
 
 use super::command_fields::named;
 use super::selection::name_of;
-use super::{App, Sheet, dialogs, said, widgets};
+use super::{App, Sheet, dialogs, groups_sheet, said, widgets};
 use crate::core::UiState;
 use crate::model::ProjectId;
 use crate::model::project_groups::{GroupEdit, MAX_NAME};
@@ -19,15 +19,25 @@ pub struct Draft {
     projects: Vec<ProjectId>,
     /// The button was pressed, so that an empty name is said to be one.
     tried: bool,
+    /// The sheet of all groups it was opened from, which it goes back to.
+    back: Option<groups_sheet::Draft>,
 }
 
 impl Draft {
+    pub fn back_to(self, all: &groups_sheet::Draft) -> Draft {
+        Draft {
+            back: Some(all.clone()),
+            ..self
+        }
+    }
+
     pub fn new(projects: Vec<ProjectId>) -> Draft {
         Draft {
             of: None,
             name: String::new(),
             projects,
             tried: false,
+            back: None,
         }
     }
 
@@ -77,11 +87,16 @@ impl App {
             let answer = dialogs::button_row(ui, save, false, true);
             answer.or(enter.then_some(true))
         });
+        let after = |back: Option<groups_sheet::Draft>| match back {
+            Some(all) => Sheet::ProjectGroups(all),
+            None => Sheet::None,
+        };
         match (r.dismissed, r.inner) {
-            (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
+            (true, _) | (_, Some(false)) => self.view.sheet = after(draft.back),
             (_, Some(true)) if problem.is_none() => {
-                self.view.sheet = Sheet::None;
-                self.save_group(s, draft);
+                let back = draft.back.take().map(|all| all.without(&draft.projects));
+                self.save_group(s, draft, back.is_none());
+                self.view.sheet = after(back);
             }
             (_, Some(true)) => {
                 draft.tried = true;
@@ -91,7 +106,9 @@ impl App {
         }
     }
 
-    fn save_group(&mut self, s: &UiState, draft: Draft) {
+    /// `show`: a new group with nothing in it shows in the project list, or
+    /// nothing in sight would say that it is there.
+    fn save_group(&mut self, s: &UiState, draft: Draft, show: bool) {
         let Draft { name, projects, .. } = draft;
         if let Some(id) = draft.of {
             return self.edit_groups(s, GroupEdit::Rename(id, name));
@@ -104,8 +121,9 @@ impl App {
         };
         if projects.is_empty() {
             self.edit_groups(s, made);
-            // Or nothing in sight would say that it is there.
-            self.show_group(s, Some(id));
+            if show {
+                self.show_group(s, Some(id));
+            }
         } else {
             self.move_out(s, made, &projects, false);
         }

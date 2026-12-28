@@ -35,6 +35,7 @@ use project_transfer::discovery::Discovered;
 use project_transfer::manifest::{Change, Entry, Kind};
 use project_transfer::protocol::PROTOCOL_VERSION;
 use project_transfer::store::Store;
+use project_transfer::ui::project_order::sorted;
 use project_transfer::ui::{App, Backend, FolderPicker};
 use project_transfer::update::Updates;
 use std::net::{IpAddr, Ipv4Addr};
@@ -84,7 +85,7 @@ pub fn build(
         b = b.renderer(renderer);
         kept = Some(state);
     }
-    let mut h = b.build_eframe(move |_cc| App::new(backend, picker));
+    let mut h = b.build_eframe(move |_cc| on_first(backend, picker));
     if let Some(state) = kept {
         parts::keep(&h, state);
     }
@@ -92,6 +93,33 @@ pub fn build(
     // a few more; clicks go by position, so let the layout come to rest.
     h.run_steps(6);
     h
+}
+
+/// The app on the first project of its list. The app itself opens on Home,
+/// but most tests are about a project's page; `home` goes back.
+pub fn on_first(backend: Arc<dyn Backend>, picker: Box<dyn FolderPicker>) -> App {
+    let first = first_listed(&backend.snapshot());
+    let mut app = App::new(backend, picker);
+    app.view.selected = first;
+    app
+}
+
+fn first_listed(s: &UiState) -> Option<project_transfer::model::ProjectId> {
+    let mut listed = sorted(&s.projects, s.me.project_sort, &s.me.project_order);
+    listed.retain(|p| s.me.project_groups.lists(p.id));
+    listed.first().map(|p| p.id)
+}
+
+/// Shows the first project the core has by now.
+pub fn show_first(core: &AppCore, h: &mut Harness<'static, App>) {
+    h.state_mut().view.selected = first_listed(&core.state());
+    h.run();
+}
+
+/// Shows Home, where the app itself opens.
+pub fn home(h: &mut Harness<'static, App>) {
+    h.state_mut().view.selected = None;
+    h.run_steps(4);
 }
 
 pub fn live(dir: &Path) -> (Arc<AppCore>, Harness<'static, App>) {

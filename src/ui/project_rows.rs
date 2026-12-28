@@ -31,7 +31,9 @@ pub(super) fn tick_button(
         egui::Atom::grow(),
     ));
     if let Some(m) = mark {
-        atoms.push_right(RichText::new(&m.text).small().color(m.color));
+        for (text, color) in &m.parts {
+            atoms.push_right(RichText::new(text).small().color(*color));
+        }
     }
     let radius = super::theme::form(ui.ctx()).radius;
     let laid = widgets::with_fill(ui, paint, |ui| {
@@ -94,7 +96,9 @@ pub(super) fn project_row(
     // on the right; a long name gives way to the mark.
     let mut atoms = Atoms::new((RichText::new(name).color(color), egui::Atom::grow()));
     if let Some(m) = mark {
-        atoms.push_right(RichText::new(&m.text).small().color(m.color));
+        for (text, color) in &m.parts {
+            atoms.push_right(RichText::new(text).small().color(*color));
+        }
     }
     // The look may draw under the shown row: a place for it, kept first.
     let under = selected.then(|| decor::reserve(ui)).flatten();

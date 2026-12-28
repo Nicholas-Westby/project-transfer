@@ -63,7 +63,15 @@ pub async fn compare(
     // As a check for changes does: it won't read a folder gone from here as
     // one emptied, and the other computer logs it as a check.
     let mut known = Known::default();
-    let looked = look(conn, shared, &req, theirs, Some(&mut known), true).await?;
+    let looked = look(
+        conn,
+        shared,
+        &req,
+        theirs,
+        Some(&mut known),
+        Some(Paths::default()),
+    )
+    .await?;
     let mine = looked.local.as_ref().map(|p| p.description.clone());
     let description = looked
         .info

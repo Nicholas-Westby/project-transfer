@@ -83,6 +83,8 @@ pub struct UiState {
     pub scratch_result: Option<(uuid::Uuid, Result<crate::scratchpad::Done, String>)>,
     /// How far a note's files are that the window sends.
     pub note_sending: Option<super::NoteSending>,
+    /// Transfers that brought files here since the app started, newest first.
+    pub arrivals: Vec<super::Arrival>,
     /// How the last few that waited stopped waiting (`proposals::ended`).
     pub proposals_ended: Vec<crate::proposals::ended::Ended>,
 }
@@ -144,6 +146,7 @@ impl UiState {
             scratchpad: Default::default(),
             note_sending: None,
             scratch_result: None,
+            arrivals: Vec::new(),
             proposals_ended: Vec::new(),
         }
     }

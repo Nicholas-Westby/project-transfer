@@ -77,7 +77,11 @@ impl Core {
                 self.install_update();
                 Ok(())
             }
-            Action::SetWatch { on, every_min } => self.set_watch(on, every_min).await,
+            Action::SetWatch {
+                on,
+                every_min,
+                shown_group,
+            } => self.set_watch(on, every_min, shown_group).await,
             Action::Star(id, on) => self.star(id, on).await,
             Action::CheckChanges(Some(id)) => {
                 self.check_soon(id);
@@ -135,8 +139,14 @@ impl Core {
             Action::SyncDetails(id) => self.sync_details(id),
             Action::SetPeerFolderPath(id, f, path) => self.set_peer_folder(id, f, path),
 
-            Action::Prepare(req) => self.prepare(req, false),
-            Action::PrepareSync(req) => self.prepare(req, true),
+            Action::Prepare(req) => self.prepare(req, false, None),
+            Action::PrepareSync(req) => self.prepare(req, true, None),
+            Action::Transfer(req, seen) => self.prepare(req, false, Some(seen)),
+            Action::DismissArrivals(ids) => {
+                let kept = |a: &super::Arrival| !ids.contains(&a.id);
+                self.ui.update(|s| s.arrivals.retain(kept));
+                Ok(())
+            }
             Action::PrepareBatch(req) => self.prepare_batch(req),
             Action::Execute => self.execute(),
             Action::CancelTransfer => {

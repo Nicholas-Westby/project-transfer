@@ -55,18 +55,18 @@ impl App {
                                     let area = scroll::in_margin(area);
                                     scroll::show(ui, area, |ui| self.project_body(ui, s, p));
                                 }
-                                None => match self.groups(s).showing().map(|g| g.name.clone()) {
-                                    Some(group) => self.empty_group(ui, s, &group),
-                                    None if !s.projects.is_empty() => self.empty_main(ui),
-                                    None => self.no_projects(ui),
-                                },
+                                None => {
+                                    let area = ScrollArea::vertical().auto_shrink([false, false]);
+                                    let area = scroll::in_margin(area.id_salt("home"));
+                                    scroll::show(ui, area, |ui| self.home(ui, s));
+                                }
                             }
                         })
                     });
             });
     }
 
-    fn no_projects(&mut self, ui: &mut Ui) {
+    pub(super) fn no_projects(&mut self, ui: &mut Ui, alone: bool) {
         ui.vertical_centered(|ui| {
             ui.add_space(ui.available_height() * 0.32);
             widgets::heading(ui, "No projects yet");
@@ -76,35 +76,14 @@ impl App {
             if widgets::primary(ui, "Add a project").clicked() {
                 self.start_new_project();
             }
-        });
-    }
-
-    /// In place of a project while the group the list shows has none.
-    fn empty_group(&mut self, ui: &mut Ui, s: &UiState, group: &str) {
-        ui.vertical_centered(|ui| {
-            ui.add_space(ui.available_height() * 0.32);
-            widgets::heading(ui, format!("No projects in {group}"));
-            ui.add_space(4.0);
-            widgets::muted(
-                ui,
-                format!("Show Main, right-click a project and choose Move to {group}."),
-            );
-            ui.add_space(14.0);
-            if widgets::primary(ui, "Show Main").clicked() {
-                self.show_group(s, None);
+            // With both computers new to it, either step can come first.
+            if alone {
+                ui.add_space(6.0);
+                let route = Palette::of(ui.ctx()).route;
+                if widgets::quiet(ui, "Or pair another computer first", Some(route)).clicked() {
+                    self.view.sheet = super::Sheet::Computers;
+                }
             }
-        });
-    }
-
-    fn empty_main(&mut self, ui: &mut Ui) {
-        ui.vertical_centered(|ui| {
-            ui.add_space(ui.available_height() * 0.32);
-            widgets::heading(ui, "No projects in Main");
-            ui.add_space(4.0);
-            widgets::muted(
-                ui,
-                "Your projects are in other groups. Choose one with the title of the list.",
-            );
         });
     }
 
@@ -114,13 +93,34 @@ impl App {
         ui.add_space(6.0);
         self.description(ui, p);
         ui.add_space(12.0);
-        focus::keep(ui, "folders", |ui| self.folders(ui, s, p));
-        // Links on both sides of this have room of their own round them.
-        ui.add_space(10.0);
+        // The folders come last: they are set up once. One that still needs
+        // a place says so here, as its files stay out until then.
+        let homeless: Vec<&str> = p
+            .folders
+            .iter()
+            .filter(|f| f.local_path.is_none())
+            .map(|f| f.name.as_str())
+            .collect();
+        if !homeless.is_empty() {
+            let verb = if homeless.len() == 1 { "has" } else { "have" };
+            let text = format!(
+                "`{}` {verb} no folder on this computer yet. Choose one under Folders below.",
+                homeless.join("`, `")
+            );
+            widgets::caution(ui, &text);
+            ui.add_space(6.0);
+        }
         if self.changes_line(ui, s, p) {
             ui.add_space(6.0);
         }
-        focus::keep(ui, "transfer", |ui| self.transfer_bar(ui, s, p));
+        focus::keep(ui, "transfer", |ui| {
+            if let Some(lost) = self.file_cards(ui, s, p) {
+                ui.add_space(6.0);
+                self.more_ways(ui, s, p, lost);
+            } else {
+                self.transfer_bar(ui, s, p);
+            }
+        });
         ui.add_space(16.0);
         // A wide path or transfer above can stretch the scrolling area.
         // Keep search and the row actions inside the visible panel.
@@ -128,6 +128,8 @@ impl App {
             ui.set_max_width(width);
             self.commands_section(ui, s, p);
         });
+        ui.add_space(16.0);
+        focus::keep(ui, "folders", |ui| self.folders(ui, s, p));
         ui.add_space(16.0);
         last_transfer(ui, s, p);
     }
@@ -199,9 +201,13 @@ impl App {
 }
 
 fn last_transfer(ui: &mut Ui, s: &UiState, p: &Project) {
+    widgets::small_muted(ui, last_words(s, p));
+}
+
+/// "Last pushed to Desktop yesterday, 5 files."
+pub(super) fn last_words(s: &UiState, p: &Project) -> String {
     let Some(t) = &p.last_transfer else {
-        widgets::small_muted(ui, "Not transferred yet.");
-        return;
+        return "Not transferred yet.".into();
     };
     let who = s
         .peer(t.peer)
@@ -220,5 +226,5 @@ fn last_transfer(ui: &mut Ui, s: &UiState, p: &Project) {
         n => format!(", {}", plural(n, "file", "files")),
     };
     let when = ago(now_ms(), t.at_ms);
-    widgets::small_muted(ui, format!("{verb} {when}{files}."));
+    format!("{verb} {when}{files}.")
 }

@@ -3,7 +3,7 @@
 
 use super::theme::{Palette, semibold};
 use super::tips::Tips as _;
-use super::{App, Confirm, Sheet, marks, menu, said, widgets};
+use super::{App, Sheet, marks, menu, said, widgets};
 use crate::core::UiState;
 use crate::model::project_groups::MAIN;
 use egui::{FontId, RichText, Ui};
@@ -73,19 +73,9 @@ impl App {
                 if several && ui.button("Move several projects…").clicked() {
                     self.view.selection.get_or_insert_default();
                 }
-                if let Some(g) = showing
-                    && ui.button("Rename group…").clicked()
-                {
-                    let draft = super::group_sheet::Draft::renaming(g.id, &g.name);
-                    self.view.sheet = Sheet::ProjectGroup(draft);
-                }
-                // Each of them, also one that doesn't show. Main always stays.
-                for g in &groups.groups {
-                    let delete =
-                        RichText::new(format!("Delete group {}…", g.name)).color(pal.removed);
-                    if ui.button(delete).clicked() {
-                        self.view.confirm = Some(Confirm::DeleteGroup(g.id));
-                    }
+                if ui.button("Manage groups…").clicked() {
+                    let draft = super::groups_sheet::Draft::new(&groups);
+                    self.view.sheet = Sheet::ProjectGroups(draft);
                 }
                 ui.separator();
                 menu::note(ui, "Right-click a project to move it to another group.");

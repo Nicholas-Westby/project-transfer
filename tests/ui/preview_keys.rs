@@ -21,7 +21,7 @@ fn a_list_is_one_stop_and_the_ignore_of_its_current_line_another() {
         "Find files",
         "Tick all",
         "Untick all",
-        "Removed (313 files)",
+        "Removed there (313 files)",
         "todo.txt, in app",
         "Ignore todo.txt in app…",
         "Changed (1 file, 1 unticked)",

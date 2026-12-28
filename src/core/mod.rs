@@ -6,6 +6,7 @@
 mod actions;
 mod alerts;
 mod approval;
+mod arrivals;
 pub use approval::{Approval, Given, Supplied};
 mod backup;
 mod batch;
@@ -104,6 +105,7 @@ mod watch_round;
 mod tests;
 
 pub use actions::Action;
+pub use arrivals::Arrival;
 pub use batch_state::{Batch, BatchItem, BatchStep, ItemState, Underway};
 pub use chain_save::ChainEdit;
 pub use control::ControlPort;
@@ -124,7 +126,7 @@ pub use state::{
 pub use stopped::{Stopped, happened, placed};
 pub use transfer_words::{left_unticked, name_list};
 pub use update::{UpdateState, UpdateStep};
-pub use watch::{Changes, Checked, every, how_often};
+pub use watch::{Changes, Checked, Counts, every, how_often};
 
 use crate::discovery::{Discovery, DiscoveryEvent};
 use crate::model::InstanceId;

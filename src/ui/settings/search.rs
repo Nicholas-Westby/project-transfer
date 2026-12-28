@@ -86,7 +86,8 @@ const ITEMS: [(Item, Section, &str, &str); 23] = [
     (
         Item::Checks,
         General,
-        "Checks for changes: Check starred projects for changes. Every 5 min 15 min 30 min 1 hour",
+        "Checks for changes: Check projects for changes. Every project in the group you show. \
+         Starred projects only. Every 5 min 15 min 30 min 1 hour",
         "watch monitor poll polling refresh scan sync compare status interval frequency schedule \
          often minutes automatic background favorite favourite",
     ),
@@ -237,6 +238,20 @@ impl Item {
             _ => Vec::new(),
         }
     }
+}
+
+/// Each setting for the search of the whole app: its first label, the
+/// heading it stands under and every word that finds it.
+pub(in crate::ui) fn titles() -> impl Iterator<Item = (&'static str, &'static str, String)> {
+    ITEMS.iter().map(|(_, _, shown, others)| {
+        let (heading, labels) = shown.split_once(": ").unwrap_or((shown, ""));
+        let ends = |c: char| c == '.' || c == ':' || c.is_ascii_digit();
+        let first = labels.split(ends).next().unwrap_or_default().trim();
+        // "alongside" and the like are part of a row, not its label.
+        let own = first.starts_with(char::is_uppercase);
+        let title = if own { first } else { heading };
+        (title, heading, format!("{shown} {others}").to_lowercase())
+    })
 }
 
 /// All that `tab` shows.

@@ -58,7 +58,7 @@ fn a_low_window_shows_both_ends_of_what_a_step_in_a_sheet_tells_of() {
     let steps = [
         ("Settings", "Choose where projects go", ["Projects folder", "Choose folder"]),
         ("Settings", "Make it comfortable", ["Text size", "200%"]),
-        ("Settings", "Check for changes", ["Check starred projects for changes", "1 hour"]),
+        ("Settings", "Check for changes", ["Check projects for changes", "1 hour"]),
         ("Computers", "Pair a computer", ["On this network", "Pair"]),
         ("Computers", "Choose what it may do", [
             "Can push to this computer (overwrites files here)",

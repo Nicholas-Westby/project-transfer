@@ -3,6 +3,7 @@
 use super::folder_columns::{GAP, MORE, cell, column_widths, widest};
 use super::path_cut::path_cut;
 use super::said;
+use super::side_marks::{self, Whose};
 use super::theme::Palette;
 use super::tips::Tips as _;
 use super::widgets::{self, display_path};
@@ -69,9 +70,10 @@ impl App {
         let badge = widgets::text_width(ui, RichText::new("Primary").small())
             + 2.0 * f32::from(widgets::BADGE_PAD)
             + ui.spacing().item_spacing.x;
+        let marked = side_marks::SIZE + ui.spacing().item_spacing.x;
         let natural = [
             widest(
-                widgets::text_width(ui, head("Here")),
+                marked + widgets::text_width(ui, head("Here")),
                 p.folders.iter().zip(&here).map(|(f, t)| {
                     let room = if f.id == p.primary { badge } else { 0.0 };
                     room + match t {
@@ -82,7 +84,7 @@ impl App {
                 }),
             ),
             widest(
-                widgets::text_width(ui, head(&there_head)),
+                marked + widgets::text_width(ui, head(&there_head)),
                 there.iter().map(|t| match t {
                     Ok(path) => widgets::text_width(ui, widgets::mono(path)),
                     Err((note, _)) => widgets::text_width(ui, muted(note)),
@@ -99,8 +101,18 @@ impl App {
             .min_col_width(MORE)
             .max_col_width(here_w.max(there_w))
             .show(ui, |ui| {
-                cell(ui, here_w, |ui| ui.label(head("Here")));
-                cell(ui, there_w, |ui| ui.label(head(&there_head)));
+                cell(ui, here_w, |ui| {
+                    ui.horizontal(|ui| {
+                        side_marks::show(ui, Whose::Here);
+                        ui.label(head("Here"));
+                    });
+                });
+                cell(ui, there_w, |ui| {
+                    ui.horizontal(|ui| {
+                        side_marks::show(ui, Whose::There);
+                        ui.add(egui::Label::new(head(&there_head)).truncate());
+                    });
+                });
                 // The last column's head is empty: a label would be heard.
                 ui.allocate_space(egui::Vec2::ZERO);
                 ui.end_row();

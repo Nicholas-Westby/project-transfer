@@ -4,7 +4,7 @@
 //! found; Settings has the rest.
 
 use super::App;
-use super::changes_words::{advice, next_check, summary};
+use super::changes_words::{advice, next_check, summary, told};
 use super::links;
 use super::pair_again;
 use super::said;
@@ -15,7 +15,7 @@ use crate::core::{Action, Checked, PeerView, UiState, how_often};
 use crate::model::Project;
 use crate::transfer::check::Found;
 use crate::transfer::projects::now_ms;
-use egui::{Button, Label, Response, RichText, Role, Spinner, TextWrapMode, Ui, WidgetInfo};
+use egui::{Button, Label, Response, RichText, Role, TextWrapMode, Ui, WidgetInfo};
 use std::time::Duration;
 
 /// The star at the top of a project, while checks are on. Returns whether
@@ -28,22 +28,35 @@ pub(super) fn star(ui: &mut Ui, s: &UiState, p: &Project) -> bool {
     let pal = Palette::of(ui.ctx());
     let starred = w.starred.contains(&p.id);
     let often = how_often(w.every_min);
+    let group = w.shown_group;
     let (icon, color, tip) = if starred {
         (
             "★",
             pal.changed,
-            format!(
-                "Starred: checked for changes {often}. Click or press Enter to stop checking it."
-            ),
+            match group {
+                true => format!(
+                    "Starred: checked for changes {often}, also while another group shows. \
+                     Click or press Enter to take the star away."
+                ),
+                false => format!(
+                    "Starred: checked for changes {often}. Click or press Enter to stop checking it."
+                ),
+            },
         )
     } else {
         (
             "☆",
             pal.muted(),
-            format!(
-                "Star to check this project for changes {often}. The list marks it when either \
-                 computer has changes."
-            ),
+            match group {
+                true => format!(
+                    "Star to have this project checked for changes {often} while another group \
+                     shows too."
+                ),
+                false => format!(
+                    "Star to check this project for changes {often}. The list marks it when \
+                     either computer has changes."
+                ),
+            },
         )
     };
     let text = RichText::new(icon).size(17.0).color(color);
@@ -66,7 +79,7 @@ impl App {
         };
         let (name, online) = (peer.peer.name.as_str(), peer.online);
         let pal = Palette::of(ui.ctx());
-        if !w.starred.contains(&p.id) {
+        if !s.me.checks(p.id) {
             if !w.starred.is_empty() {
                 return false;
             }
@@ -93,9 +106,20 @@ impl App {
                 }
                 Some(Ok(found)) => {
                     widgets::dot(ui, pal.changed);
-                    let way = advice(found, name, peer.peer.granted).map(|a| format!(" {a}"));
-                    let text = summary(found, name) + &way.unwrap_or_default();
-                    ui.add(Label::new(RichText::new(text).color(pal.ink)).wrap());
+                    // The cards under this say what can go which way.
+                    let cards = checked.is_some_and(|c| c.list.recorded);
+                    let way = advice(found, name, peer.peer.granted).filter(|_| !cards);
+                    let way = way.map(|a| format!(" {a}"));
+                    let said = checked.map(|c| told(c, found, name)).unwrap_or_default();
+                    let text = said + &way.unwrap_or_default();
+                    let text = RichText::new(text).color(pal.ink);
+                    let wraps = widgets::text_width(ui, text.clone()) > ui.available_width();
+                    ui.add(Label::new(text).wrap());
+                    // On its last line, what lights Check now up would
+                    // touch the line over it.
+                    if wraps {
+                        ui.end_row();
+                    }
                 }
                 Some(Err(why)) => {
                     widgets::dot(ui, pal.removed);
@@ -119,44 +143,9 @@ impl App {
         });
         true
     }
-
-    /// Checks every starred project now: a button by the list's heading
-    /// while any has a star, a spinner while a check runs. Muted, so it
-    /// doesn't read as part of the Sort and Select buttons.
-    pub(super) fn check_all_button(&mut self, ui: &mut Ui, s: &UiState) {
-        let Some(peer) = s.selected_peer.and_then(|id| s.peer(id)) else {
-            return;
-        };
-        if !checks_show(s) {
-            return;
-        }
-        let pal = Palette::of(ui.ctx());
-        let name = &peer.peer.name;
-        if let Some(id) = s.changes.checking {
-            let what = s.project(id).map_or("a project", |p| p.name.as_str());
-            let r = ui
-                .add(Spinner::new().size(13.0))
-                .tip(format!("Checking {what} for changes with {name}…"));
-            r.widget_info(|| {
-                WidgetInfo::labeled(Role::ProgressIndicator, true, "Checking for changes")
-            });
-            return;
-        }
-        let icon = RichText::new("↻").size(15.0).color(pal.muted());
-        let r = links::frameless_icon_if(ui, peer.online, Button::new(icon))
-            .tip(format!(
-                "Check the starred projects for changes with {name} now."
-            ))
-            .off(pair_again::out_of_reach(peer, CHECKED_AGAIN));
-        let online = peer.online;
-        r.widget_info(|| WidgetInfo::labeled(Role::Button, online, "Check starred projects now"));
-        if r.clicked() {
-            self.act(Action::CheckChanges(None));
-        }
-    }
 }
 
-const CHECK_NOW: &str = "Check now";
+pub(super) const CHECK_NOW: &str = "Check now";
 const CHECKING: &str = "Checking…";
 const SPINNER: f32 = 12.0;
 /// The time at its widest. Checks are at most a day apart, so the age
@@ -178,12 +167,17 @@ fn when(ui: &mut Ui, c: &Checked, next_ms: Option<i64>, every_min: u32) {
         text = format!("{text}, {}", next_check(now, next));
     }
     make_room(ui, &pal);
-    ui.add(Label::new(small_muted(&text, &pal)).extend())
-        .tip(format!(
-            "Starred projects are checked {}, when this window comes forward and after each \
-             transfer. Settings changes how often.",
-            how_often(every_min)
-        ));
+    let label = Label::new(small_muted(&text, &pal));
+    let fits = widgets::text_width(ui, small_muted(&text, &pal)) <= ui.max_rect().width();
+    let label = match fits {
+        true => label.extend(),
+        false => label.wrap(),
+    };
+    ui.add(label).tip(format!(
+        "Projects are checked {}, when this window comes forward and after each transfer. \
+             Settings changes how often and which.",
+        how_often(every_min)
+    ));
 }
 
 /// Starts the next line unless the time and the button after it fit on
@@ -214,16 +208,8 @@ fn check_now(ui: &mut Ui, peer: &PeerView) -> Response {
     widgets::frameless_if(ui, peer.online, button).off(why)
 }
 
-const CHECKED_AGAIN: &str =
-    "Once Project Transfer is open there, starred projects are checked again.";
+const CHECKED_AGAIN: &str = "Once Project Transfer is open there, projects are checked again.";
 
 fn small_muted(text: &str, pal: &Palette) -> RichText {
     RichText::new(text).small().color(pal.muted())
-}
-
-/// Whether the list's heading has the button that checks starred projects.
-pub(super) fn checks_show(s: &UiState) -> bool {
-    let w = &s.me.watch;
-    let peer = s.selected_peer.and_then(|id| s.peer(id));
-    peer.is_some() && w.on && w.starred.iter().any(|id| s.project(*id).is_some())
 }

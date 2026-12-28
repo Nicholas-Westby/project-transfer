@@ -109,7 +109,14 @@ pub fn tally_folder(
         t.there_changed(repo.newest_there);
     }
     if let (Some(p), Some(r)) = (paths, repo_paths) {
-        p.repo(r);
+        p.repo(r, |side, root| {
+            let files = match side {
+                Side::Here => &my_repo,
+                Side::There => &their_repo,
+            };
+            let inside = format!("{root}/");
+            files.keys().any(|f| *f == root || f.starts_with(&inside))
+        });
     }
 }
 

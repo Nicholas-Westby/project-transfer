@@ -21,6 +21,14 @@ pub fn filled(ui: &mut Ui, enabled: bool, text: &str, paint: Paint, tall: bool) 
     add_filled(ui, enabled, button, paint, least)
 }
 
+/// A filled button that keeps the keyboard while it is off for what it
+/// started.
+pub fn held(ui: &mut Ui, on: bool, text: &str, paint: Paint) -> Response {
+    let radius = theme::form(ui.ctx()).radius;
+    let b = Button::new(words(text, paint)).corner_radius(CornerRadius::same(radius));
+    glowing(ui, paint, |ui| super::super::held::button(ui, on, b))
+}
+
 /// `filled` in `room` points: a longer text is cut short, and a tip has all
 /// of it.
 pub fn filled_in(ui: &mut Ui, room: f32, enabled: bool, text: &str, paint: Paint) -> Response {
@@ -61,7 +69,7 @@ pub fn glowing(ui: &mut Ui, paint: Paint, add: impl FnOnce(&mut Ui) -> Response)
         }
         add(ui)
     });
-    if r.enabled() {
+    if r.enabled() && !super::super::held::holds(&r) {
         decor::under_button(ui, under, &r);
     }
     if r.has_focus() && ring.width > 0.0 {

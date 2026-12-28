@@ -329,6 +329,9 @@ pub(super) fn end(ctx: &Context) {
     let to = here.or_else(|| unasked::next(ctx, layer, used));
     if let Some(to) = to.or(opener) {
         ctx.memory_mut(|m| m.request_focus(to));
+        // In the next frame one that is gone or off hands it on to something
+        // near (`focus::watch`).
+        ctx.request_repaint();
     }
 }
 

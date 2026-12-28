@@ -17,7 +17,7 @@ mod fields;
 #[path = "fills.rs"]
 mod fills;
 pub use fields::{entered, field, hint, in_place};
-pub use fills::{danger, filled, filled_in, glowing, primary, with_fill};
+pub use fills::{danger, filled, filled_in, glowing, held, primary, with_fill};
 
 /// A quiet "more" button for a row's menu, drawn as three dots.
 pub fn more_button(ui: &mut Ui, label: &str) -> Response {
@@ -259,14 +259,9 @@ pub fn display_path(p: &Path) -> String {
     p.display().to_string()
 }
 
-/// What people call the computer they sit at; Linux computers have no
-/// such name of their own.
+/// The computer this runs on, by the one name it has in the whole window.
 pub fn this_computer() -> &'static str {
-    match crate::model::Os::current() {
-        crate::model::Os::Windows => "this PC",
-        crate::model::Os::MacOs => "this Mac",
-        crate::model::Os::Linux => "this computer",
-    }
+    "this computer"
 }
 
 /// A button that opens a menu, with the mark of one at its end.

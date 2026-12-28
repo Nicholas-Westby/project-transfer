@@ -3,7 +3,8 @@
 //! on a Mac) can reach the same file, and removing that spelling must not
 //! delete what was just written.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
+use std::ffi::OsString;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -55,32 +56,44 @@ fn identity_at(path: &Path) -> Option<(u64, u128)> {
     (ok != 0 && id != 0).then_some((told.VolumeSerialNumber, id))
 }
 
+/// The name each entry was written by, which the disk may hold under another
+/// spelling.
+type Names = HashMap<(u64, u128), OsString>;
+
 /// Shared by an `Applier` and the files it is receiving.
 #[derive(Clone, Default)]
-pub(super) struct Written(Arc<Mutex<HashSet<(u64, u128)>>>);
+pub(super) struct Written(Arc<Mutex<Names>>);
 
 impl Written {
     /// A lock poisoned by a panic elsewhere must not stop a removal.
-    fn lock(&self) -> MutexGuard<'_, HashSet<(u64, u128)>> {
+    fn lock(&self) -> MutexGuard<'_, Names> {
         self.0.lock().unwrap_or_else(|p| p.into_inner())
     }
 
     /// Notes what is at `path` as written, once it is in place.
     pub(super) fn note(&self, path: &Path) {
-        if let Some(id) = identity_at(path) {
-            self.lock().insert(id);
+        if let (Some(id), Some(name)) = (identity_at(path), path.file_name()) {
+            self.lock().insert(id, name.to_owned());
         }
     }
 
-    /// Whether this transfer wrote what is at `path`, under any spelling.
-    pub(super) fn holds(&self, path: &Path) -> bool {
-        identity_at(path).is_some_and(|id| self.lock().contains(&id))
+    /// The name this transfer wrote what is at `path` by, if it did, under
+    /// any spelling.
+    pub(super) fn name_of(&self, path: &Path) -> Option<OsString> {
+        let id = identity_at(path)?;
+        self.lock().get(&id).cloned()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl Written {
+        fn holds(&self, path: &Path) -> bool {
+            self.name_of(path).is_some()
+        }
+    }
 
     /// One name for the same file under another spelling, where the disk
     /// has one; where it has none, the two are two files and nothing here

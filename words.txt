@@ -1,6 +1,7 @@
 0-garden
 0-nightly
 0-rc
+00-home
 00000000-0000-0000-0000-00000000000a
 00000000-0000-0000-0000-00000000000b
 00000000-0000-0000-0000-00000000000c
@@ -14,8 +15,22 @@
 00a0
 00a5
 00ad
+00b-home-light
+00c-home-small
+00d-home-unchecked
 00data
+00e-home-offline
+00f-cards
 00fa
+00g-cards-many
+00h-cards-small
+00i-find
+00j-find-nothing
+00k-find-small
+00l-inbox
+00m-inbox-empty
+00n-inbox-small
+00o-home-no-projects
 01-main-dark
 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 016x
@@ -94,6 +109,7 @@
 0x0000ff
 0x005f59
 0x00634f
+0x00697f
 0x01
 0x02
 0x020d0b
@@ -150,6 +166,7 @@
 0x19332f
 0x1a2332
 0x1c232b
+0x1c5bb8
 0x1d
 0x1d2443
 0x1f
@@ -216,10 +233,12 @@
 0x583320
 0x59
 0x5a
+0x5cd3e6
 0x5e
 0x5f
 0x60
 0x61dfab
+0x6a3fc4
 0x6a6a6a
 0x6f
 0x6f1c2a9e
@@ -252,6 +271,7 @@
 0x8a
 0x8c66ff
 0x8f
+0x8fb8ff
 0x8fbaff
 0x8fe8f4
 0x90f4db
@@ -268,6 +288,7 @@
 0x9f37
 0x9fe4c6
 0xa0
+0xa0288c
 0xa1
 0xa2
 0xa4edc2
@@ -288,6 +309,7 @@
 0xb4
 0xb5
 0xb8
+0xb9a5ff
 0xb9fff1
 0xba
 0xbed4f5
@@ -336,6 +358,7 @@
 0xef
 0xeff4df
 0xf0
+0xf0a3e0
 0xf0f5ff
 0xf0fbf9
 0xf1f5fc
@@ -562,6 +585,9 @@
 19d-group-menu
 19e-new-group
 19f-empty-group
+19g-manage-groups
+19h-manage-groups-small
+19i-home-groups
 1a
 1a2
 1a2332
@@ -724,6 +750,7 @@
 3-clause
 30-select
 303f
+30a
 30b-select-two
 30c-select-two-light
 30e
@@ -1008,9 +1035,11 @@ a
 a's
 a-b
 a-folder-of-many
+a-long-folder-name-for-the-allotment
 a-name-far-too-long-for-a-list-of-medium-width
 a-name-so-long-that-no-window-could-give-the-list-room-for-all-of-it
 a-name-too-long-for-a-medium-list
+a-new-file
 a-project-whose-name-is-far-too-long-for-the-list
 a-z
 a0
@@ -2491,6 +2520,7 @@ darker
 darkmode
 darwin
 dash
+dashboard
 dashed
 dashes
 data
@@ -2942,6 +2972,7 @@ e1c0
 e3eedc
 e4e6ff
 e4ecf8
+e5
 e5b9
 e6dfff
 e820629b96334db28227df37f280e4836d46fadb
@@ -3519,6 +3550,7 @@ floating
 flood
 floor
 floor's
+flow
 flowing
 flush
 flushes
@@ -4022,6 +4054,7 @@ home's
 home-root
 homebrew
 homebrew's
+homeless
 homes
 hook
 hooks
@@ -4053,6 +4086,7 @@ https
 hub
 hub's
 hue
+hues
 huge
 huggingface
 human-readable
@@ -4161,6 +4195,7 @@ inability
 inactive
 inbound
 inbox
+inbox's
 incidental
 include
 included
@@ -4391,6 +4426,7 @@ junction
 jungseong
 junk
 just
+justified
 jxxx
 jˈuzəɹ
 jˈæmᵊl
@@ -4795,6 +4831,7 @@ lufs
 luminance
 lump
 lumped
+lumps
 ly
 lying
 lynx
@@ -4824,6 +4861,7 @@ mailbox
 mailing
 mailto
 main
+main's
 mainly
 major
 make
@@ -4858,6 +4896,7 @@ marcus
 margin
 margins
 mark
+mark's
 markdown
 marked
 marker
@@ -5222,6 +5261,7 @@ nh
 nicholas
 nicholas-westby
 nickname
+nicole's
 night
 nightly
 nightly's
@@ -5292,6 +5332,7 @@ normalizing
 normally
 norsrc
 north
+north-bed
 nosniff
 nosql
 not
@@ -5413,6 +5454,7 @@ ok
 okgnp
 old
 old-notes
+old-sketch
 old-sketches
 olddir
 older
@@ -5552,6 +5594,7 @@ override
 oversize
 oversized
 overtake
+overview
 overwrite
 overwrites
 overwriting
@@ -5797,6 +5840,7 @@ pkcs8
 pkg
 pki
 pkill
+pla
 place
 placed
 placeholder
@@ -6194,7 +6238,9 @@ quicker
 quickly
 quiet
 quieter
+quietly
 quit
+quite
 quits
 quitting
 quokka
@@ -6433,6 +6479,7 @@ rendered
 renderer
 rendering
 renders
+renew
 reopen
 reopened
 reopening
@@ -6657,6 +6704,7 @@ rocky
 role
 roles
 roll
+rolled
 rolling
 rolls
 room
@@ -6758,6 +6806,7 @@ same
 same-named
 saml
 sample
+sample-005
 samples
 sandbox
 sandbox's
@@ -6840,6 +6889,7 @@ season
 sec
 sec1
 second
+second's
 second-tag
 secondary
 seconds
@@ -7120,6 +7170,7 @@ sizes
 sizing
 sk
 skeleton
+sketch
 sketches
 skin
 skip
@@ -8030,6 +8081,7 @@ types
 typescript
 typically
 typing
+typo
 typographic
 tésté1
 tə
@@ -8083,6 +8135,8 @@ unbound
 unbounded
 unbroken
 unchanged
+unchecked
+unchoose
 unclaimed
 unclamped
 unclear
@@ -8557,7 +8611,6 @@ window
 window's
 windows
 windows-sys
-wing
 winit
 winit's
 winning

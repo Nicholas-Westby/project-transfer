@@ -11,12 +11,25 @@ use egui::Color32;
 
 /// What a starred project's row in the list carries once it was checked.
 pub struct Mark {
-    /// "↓4 ↑1": files changed on the other computer and on this one; "✓"
+    /// "←4 →1": files changed on the other computer and on this one; "✓"
     /// when the copies match, "!" when they couldn't be compared.
     pub text: String,
-    pub color: Color32,
+    /// `text` by whose change each part is, in that computer's colour.
+    pub parts: Vec<(String, Color32)>,
     /// The same as a sentence, for the tooltip and screen readers.
     pub said: String,
+}
+
+impl Mark {
+    /// One of a single colour.
+    pub fn plain(text: impl Into<String>, color: Color32, said: impl Into<String>) -> Mark {
+        let text = text.into();
+        Mark {
+            parts: vec![(text.clone(), color)],
+            text,
+            said: said.into(),
+        }
+    }
 }
 
 /// `project`'s mark in the list, when it has one.
@@ -24,40 +37,90 @@ pub fn mark(s: &UiState, project: ProjectId, pal: &Palette) -> Option<Mark> {
     let checked = shown(s, project)?;
     let peer = s.selected_peer.and_then(|id| s.peer(id))?;
     let name = &peer.peer.name;
-    let (text, color) = match &checked.found {
-        Ok(Found::Same) => ("✓".to_string(), pal.muted()),
-        Ok(Found::Newer(n)) => (arrows(n), pal.changed),
-        Ok(Found::NotThere { files }) => (count("↑", *files, true), pal.changed),
-        Err(_) => ("!".to_string(), pal.muted()),
+    let own = apart(checked);
+    let both = checked.list.both.len();
+    let one = |text: &str, color| vec![(text.to_string(), color)];
+    let mut parts = match &checked.found {
+        Ok(Found::Same) => one("✓", pal.muted()),
+        Ok(Found::Newer(n)) => {
+            let n = match &own {
+                Some(Found::Newer(own)) => own,
+                _ => n,
+            };
+            let [here, there] = arrows(n);
+            let mut parts = vec![(here, pal.here), (there, pal.there)];
+            parts.retain(|(t, _)| !t.is_empty());
+            // With changes on a side too, the sentence alone has it: a
+            // longer mark would cut the project's name.
+            if both > 0 && parts.is_empty() {
+                parts = one(&format!("{both} both"), pal.changed);
+            }
+            parts
+        }
+        Ok(Found::NotThere { files }) => one(&count("→", *files, true), pal.here),
+        Err(_) => one("!", pal.muted()),
     };
     let said = match &checked.found {
-        Ok(found) => summary(found, name),
+        Ok(found) => told(checked, found, name),
         Err(_) => format!("Couldn't check for changes with {name}."),
     };
     // Offline, the mark is what the last check found, which may be old.
-    let color = if peer.online { color } else { pal.muted() };
-    Some(Mark { text, color, said })
+    if !peer.online {
+        parts.iter_mut().for_each(|(_, c)| *c = pal.muted());
+    }
+    let words: Vec<&str> = parts.iter().map(|(t, _)| t.as_str()).collect();
+    Some(Mark {
+        text: words.join(" "),
+        parts,
+        said,
+    })
+}
+
+/// What `c` found, without the files both computers changed, which it
+/// counts for the side whose copy is later. None where there are none.
+fn apart(c: &Checked) -> Option<Found> {
+    let (Ok(Found::Newer(n)), counts) = (&c.found, c.counts()?) else {
+        return None;
+    };
+    (counts.both > 0).then_some(Found::Newer(Newer {
+        here: counts.here,
+        there: counts.there,
+        description: n.description,
+    }))
+}
+
+/// " 1 file changed on both.", after `summary` of `apart`.
+fn on_both(c: &Checked) -> String {
+    match c.list.both.len() as u64 {
+        0 => String::new(),
+        n => format!(" {} changed on both.", plural(n, "file", "files")),
+    }
+}
+
+/// `summary` with what both changed apart.
+pub fn told(c: &Checked, found: &Found, peer: &str) -> String {
+    let Some(own) = apart(c) else {
+        return summary(found, peer);
+    };
+    match sides(&own) {
+        (false, false) => on_both(c).trim_start().to_string(),
+        _ => summary(&own, peer) + &on_both(c),
+    }
 }
 
 /// The latest check of `project`, while checks are on and it is starred.
 fn shown(s: &UiState, project: ProjectId) -> Option<&Checked> {
-    let w = &s.me.watch;
-    if !(w.on && w.starred.contains(&project)) {
-        return None;
-    }
-    s.changes.checked.get(&project)
+    let covered = s.me.checks(project);
+    s.changes.checked.get(&project).filter(|_| covered)
 }
 
-/// "↓4 ↑1": changed on the other computer, then here, as the Pull button
-/// comes before Push.
-fn arrows(n: &Newer) -> String {
-    let there = count("↓", n.there, n.description == Some(Side::There));
-    let here = count("↑", n.here, n.description == Some(Side::Here));
-    let both: Vec<String> = [there, here]
-        .into_iter()
-        .filter(|t| !t.is_empty())
-        .collect();
-    both.join(" ")
+/// "→1" and "←4": changed here, then on the other computer, as push comes
+/// before pull everywhere.
+fn arrows(n: &Newer) -> [String; 2] {
+    [
+        count("→", n.here, n.description == Some(Side::Here)),
+        count("←", n.there, n.description == Some(Side::There)),
+    ]
 }
 
 /// `arrow` and how many files, or the arrow alone when only the

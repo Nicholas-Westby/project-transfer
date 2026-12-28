@@ -86,7 +86,14 @@ fn fit_content_leaves_room_for_a_mark_and_the_scroll_bar() {
             description: None,
         }));
         let at_ms = now_ms() - 60_000;
-        s.changes.checked.insert(tide, Checked { at_ms, found });
+        s.changes.checked.insert(
+            tide,
+            Checked {
+                at_ms,
+                found,
+                list: Default::default(),
+            },
+        );
         // Enough to scroll.
         let first = s.projects[0].clone();
         for n in 0..30 {

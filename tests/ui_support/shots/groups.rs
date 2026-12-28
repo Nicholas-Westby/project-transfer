@@ -41,6 +41,21 @@ pub fn all(dir: &Path) {
         h.run_ok();
         h.get_by_label("Name of the group").type_text("Archive");
     });
+    let manage = |h: &mut egui_kittest::Harness<'static, project_transfer::ui::App>| {
+        h.get_by_label("Main, project group").click();
+        h.run_ok();
+        h.get_by_label("Manage groups…").click();
+        h.run_ok();
+    };
+    shot(dir, "19g-manage-groups", archived(), manage);
+    super::shot_at(
+        dir,
+        "19h-manage-groups-small",
+        archived(),
+        super::super::SMALLEST,
+        manage,
+    );
+    shot(dir, "19i-home-groups", archived(), super::super::home);
     let f = archived();
     f.update(|s| {
         let edits = [

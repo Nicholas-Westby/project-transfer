@@ -167,7 +167,7 @@ const EVERY: [(u32, &str); 4] = [(5, "5 min"), (15, "15 min"), (30, "30 min"), (
 /// The part of Settings about checks for changes.
 fn checks_section(ui: &mut Ui, d: &mut Draft) {
     section(ui, "Checks for changes");
-    let on = tick_mark::checkbox(ui, &mut d.watch_on, "Check starred projects for changes");
+    let on = tick_mark::checkbox(ui, &mut d.watch_on, "Check projects for changes");
     let often = ui.add_enabled_ui(d.watch_on, |ui| {
         arrows::row(ui, |ui| {
             widgets::muted(ui, "Every");
@@ -180,11 +180,23 @@ fn checks_section(ui: &mut Ui, d: &mut Draft) {
         })
     });
     tour::mark_at(ui, Target::Checks, on.rect.union(often.inner));
+    ui.add_enabled_ui(d.watch_on, |ui| {
+        arrows::row(ui, |ui| {
+            for (group, label) in [
+                (true, "Every project in the group you show"),
+                (false, "Starred projects only"),
+            ] {
+                if marks::choice(ui, d.watch_group == group, label).clicked() {
+                    d.watch_group = group;
+                }
+            }
+        })
+    });
     widgets::small_muted(
         ui,
-        "Star a project with ☆ at its top. Starred projects are compared with the computer \
-         chosen at the top of the window, and the list marks each: ↓ for changes on that \
-         computer, ↑ for changes on this one, ✓ when the two match. They are also checked when \
-         this window comes forward and after each transfer.",
+        "Projects are compared with the computer chosen at the top of the window: → means \
+         changes to push from this computer, ← changes to pull from that one, ✓ that the two \
+         match. They are also checked when this window comes forward and after each transfer. A \
+         project with a star (☆ at its top) is checked whichever group you show.",
     );
 }

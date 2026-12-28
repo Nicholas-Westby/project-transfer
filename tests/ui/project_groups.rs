@@ -15,25 +15,25 @@ use project_transfer::ui::{App, Backend};
 use std::sync::Arc;
 use uuid::Uuid;
 
-type H = Harness<'static, App>;
+pub(super) type H = Harness<'static, App>;
 
-fn id(n: u128) -> Uuid {
+pub(super) fn id(n: u128) -> Uuid {
     Uuid::from_u128(n)
 }
 
-const FIRST: &str = "garden-planner";
-const SECOND: &str = "tide-tables";
+pub(super) const FIRST: &str = "garden-planner";
+pub(super) const SECOND: &str = "tide-tables";
 
-fn open(f: &Arc<FakeBackend>) -> H {
+pub(super) fn open(f: &Arc<FakeBackend>) -> H {
     ui_harness(f.clone())
 }
 
-fn click(h: &mut H, label: &str) {
+pub(super) fn click(h: &mut H, label: &str) {
     h.get_by_label(label).click();
     h.run_ok();
 }
 
-fn in_list(h: &H, name: &str) -> bool {
+pub(super) fn in_list(h: &H, name: &str) -> bool {
     let mut rows = h.query_all_by_role_and_label(Role::Button, name);
     rows.any(|n| n.rect().right() < 260.)
 }
@@ -49,7 +49,7 @@ fn row_menu(h: &mut H, name: &str) {
 }
 
 /// Has the settings take what the window asked of them, as the core does.
-fn save(f: &FakeBackend, h: &mut H) {
+pub(super) fn save(f: &FakeBackend, h: &mut H) {
     for a in f.actions() {
         if let Action::GroupProjects(edit) = a {
             f.update(|s| drop(s.me.project_groups.apply(edit)));
@@ -59,7 +59,7 @@ fn save(f: &FakeBackend, h: &mut H) {
 }
 
 /// The seed with its second project in a group called Archive.
-fn archived() -> Arc<FakeBackend> {
+pub(super) fn archived() -> Arc<FakeBackend> {
     let f = FakeBackend::seeded();
     f.update(|s| {
         let edit = GroupEdit::Create {
@@ -147,7 +147,8 @@ fn a_new_group_takes_a_name_and_shows() {
     h.get_by_label("Garden, project group");
     assert!(!in_list(&h, FIRST));
     // What is in it was never there to transfer, and Main is a click away.
-    click(&mut h, "Garden, project group");
+    // Home shows it, with the groups side by side.
+    h.get_by_label("Garden is empty");
     click(&mut h, "Main (2)");
     assert!(in_list(&h, FIRST));
 }
@@ -173,11 +174,12 @@ fn deleting_a_group_asks_first_and_deletes_no_project() {
     click(&mut h, "Archive (1)");
     save(&f, &mut h);
     click(&mut h, "Archive, project group");
+    click(&mut h, "Manage groups…");
     assert!(
-        h.query_by_label("Delete group Main…").is_none(),
+        h.query_by_label("Delete Main").is_none(),
         "Main always stays"
     );
-    click(&mut h, "Delete group Archive…");
+    click(&mut h, "Delete Archive");
     click(&mut h, "Delete group");
     assert_eq!(
         f.actions().last(),
@@ -243,19 +245,6 @@ fn the_keyboard_stays_in_the_panel_once_the_projects_moved() {
     save(&f, &mut h);
     assert!(h.query_by_label("Move to group").is_none());
     assert_eq!(focused_name(&h), "Select all");
-}
-
-#[test]
-fn a_group_is_deleted_without_showing_it() {
-    let f = archived();
-    let mut h = open(&f);
-    click(&mut h, "Main, project group");
-    assert!(h.query_by_label("Delete group Main…").is_none());
-    click(&mut h, "Delete group Archive…");
-    h.get_by_label("Delete the group Archive?");
-    click(&mut h, "Delete group");
-    save(&f, &mut h);
-    assert!(in_list(&h, FIRST) && in_list(&h, SECOND));
 }
 
 #[test]

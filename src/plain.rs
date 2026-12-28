@@ -6,6 +6,7 @@
 //! This computer's own names stay as its user typed them.
 
 use crate::proposals::{MAX_LABEL_CHARS, long_label, tidy};
+use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 
 /// The most characters kept of a name another computer chose: as many as
@@ -105,6 +106,12 @@ pub fn line(text: &str) -> String {
         }
     }
     shown
+}
+
+/// `s` with what a Mac's disk makes nothing of in a name taken out: its
+/// case, and whether an accent is a part of its letter or follows it.
+pub fn fold(s: &str) -> String {
+    s.nfc().collect::<String>().to_lowercase()
 }
 
 /// Whether two names read the same: case, spaces at either end and what

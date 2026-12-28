@@ -193,21 +193,6 @@ impl App {
     fn put_off(&mut self, id: ProposalId) {
         self.view.proposals.later.insert(id);
     }
-
-    /// In the strip at the bottom while proposals were put off: shows them
-    /// again.
-    pub(in crate::ui) fn proposals_button(&mut self, ui: &mut Ui, s: &UiState) {
-        let later = &self.view.proposals.later;
-        let text = match s.proposals.iter().filter(|p| later.contains(&p.id)).count() {
-            // What comes after it keeps its id, and with it the keyboard.
-            0 => return ui.skip_ahead_auto_ids(1),
-            1 => "Review proposed commands".to_string(),
-            n => format!("Review proposed commands ({n} proposals)"),
-        };
-        if ui.button(text).clicked() {
-            self.view.proposals.later.clear();
-        }
-    }
 }
 
 /// The button that accepts all there is.

@@ -19,15 +19,15 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 /// What can happen while someone is on a control, and whether it has.
-type Happens = (&'static str, fn(&mut UiState, bool));
+pub(super) type Happens = (&'static str, fn(&mut UiState, bool));
 
-const LEAVES: Happens = ("the other computer leaves", |s, on| {
+pub(super) const LEAVES: Happens = ("the other computer leaves", |s, on| {
     s.peers[0].online = !on;
 });
 const TAKES_BACK: Happens = ("it takes back its leave to push", |s, on| {
     s.peers[0].peer.granted.may_push_to_me = !on;
 });
-const RUNS: Happens = ("it runs a command here", |s, on| {
+pub(super) const RUNS: Happens = ("it runs a command here", |s, on| {
     hooks_run(s, on.then_some(RunStatus::Exited(Some(0))));
 });
 /// Stop is in the row of a command while it runs.
@@ -48,7 +48,7 @@ const ANOTHER_RUN: Happens = ("a run joins the history", |s, _| {
     s.history.start(run);
     s.history.print(id, &OutputLine::new(false, "done"), false);
 });
-const MESSAGE: Happens = ("a message arrives", |s, _| {
+pub(super) const MESSAGE: Happens = ("a message arrives", |s, _| {
     let item = Received {
         id: Uuid::new_v4(),
         from: DESKTOP,
@@ -75,7 +75,7 @@ const FOUND: Happens = ("a computer is found on the network", |s, on| {
         s.discovered.insert(0, first);
     }
 });
-const PAIRS: Happens = ("another computer is paired", |s, on| {
+pub(super) const PAIRS: Happens = ("another computer is paired", |s, on| {
     s.peers.retain(|p| p.peer.id != Uuid::from_u128(5));
     if on {
         let mut p = s.peers[0].clone();
@@ -96,7 +96,7 @@ const ACTIVITY: Happens = ("something is logged", |s, _| {
         kind: ActivityKind::Info,
     });
 });
-const PROJECT: Happens = ("a project comes with a transfer", |s, on| {
+pub(super) const PROJECT: Happens = ("a project comes with a transfer", |s, on| {
     s.projects.retain(|p| p.id != Uuid::from_u128(6));
     if on {
         let mut first = s.projects[0].clone();
@@ -199,7 +199,7 @@ fn lost(
     out
 }
 
-fn sweep(events: &[Happens], set: fn(&mut UiState), open: fn(&mut H), least: usize) {
+pub(super) fn sweep(events: &[Happens], set: fn(&mut UiState), open: fn(&mut H), least: usize) {
     let mut all = HashSet::new();
     let lost: Vec<_> = { events.iter() }
         .flat_map(|e| lost(*e, set, open, &mut all))

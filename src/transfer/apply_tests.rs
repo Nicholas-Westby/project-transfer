@@ -157,7 +157,8 @@ fn removing_another_spelling_of_a_file_just_written_keeps_it() {
     p.write(b"new").unwrap();
     p.finish(0, Some(false)).unwrap();
     a.remove("soldu\u{301}.jpg", false).unwrap();
-    assert_eq!(names(t.path()).len(), 1, "{:?}", names(t.path()));
+    // By the new spelling, or the next check would find the two to differ.
+    assert_eq!(names(t.path()), ["sold\u{fa}.jpg"]);
     let kept = std::fs::read_to_string(t.path().join("sold\u{fa}.jpg"));
     assert_eq!(kept.unwrap(), "new");
 }

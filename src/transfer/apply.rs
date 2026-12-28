@@ -1,6 +1,6 @@
 //! Writes a mirror to disk without ever leaving a half-written file.
 
-use super::case::match_case;
+use super::case::{match_accents, match_case};
 use super::mtime;
 use super::part_gone::mark;
 use super::paths::{invalid, safe_join};
@@ -114,6 +114,11 @@ impl Applier {
 
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// How many files the recovery history has from this transfer.
+    pub(crate) fn kept(&self) -> u64 {
+        self.recovery.as_ref().map_or(0, |r| r.saved())
     }
 
     pub fn begin_file(&self, rel: &str) -> io::Result<PendingFile> {
@@ -232,7 +237,8 @@ impl Applier {
     pub fn remove(&self, rel: &str, is_dir: bool) -> io::Result<()> {
         let _ = is_dir;
         let path = safe_join(&self.root, rel)?;
-        if self.written.holds(&path) {
+        if let Some(name) = self.written.name_of(&path) {
+            match_accents(&path, &name);
             info!(
                 "kept {rel:?} in {}: this transfer just wrote it under another spelling",
                 self.root.display()

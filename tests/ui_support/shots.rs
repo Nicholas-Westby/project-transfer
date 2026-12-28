@@ -11,6 +11,7 @@ mod file_grants;
 mod files;
 mod groups;
 mod help_search;
+pub mod home;
 mod ignores;
 mod inputs;
 mod menus;
@@ -134,6 +135,11 @@ fn window(fake: Arc<FakeBackend>, size: [f32; 2]) -> Harness<'static, App> {
 /// `window` at `ppp` pixels per point.
 fn window_at(fake: Arc<FakeBackend>, size: [f32; 2], ppp: f32) -> Harness<'static, App> {
     let at = CHECK.with(|c| c.borrow().as_ref().and_then(|c| c.at));
+    if let Ok(tag) = std::env::var("UI_SHOTS_THEME") {
+        let mut all = super::pixels::themes();
+        let (_, theme) = all.find(|(t, _)| *t == tag).expect("a theme's tag");
+        fake.update(|s| s.me.theme = theme);
+    }
     if let Some((theme, _)) = at {
         fake.update(|s| s.me.theme = theme);
     }
@@ -273,6 +279,7 @@ pub fn all(dir: &Path) {
     batch::all(dir);
     menus::all(dir);
     groups::all(dir);
+    home::all(dir);
     remote::all(dir);
     pull::all(dir);
     between::all(dir);

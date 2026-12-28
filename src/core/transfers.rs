@@ -8,11 +8,13 @@ use super::progress;
 use super::state::TransferState;
 pub(super) use super::transfer_slot::Slot;
 use super::transfer_slot::{Asked, Choice, apply_all};
-use super::transfer_words::{done_sentence, verb};
+use super::transfer_words::{done_sentence, listed_sentence, verb};
 use super::{BatchStep, Core, Stopped, lock};
 use crate::model::{Direction, LastStarted, ProjectId, TransferKind};
 use crate::net::lost;
 use crate::transfer::link::Link;
+use crate::transfer::listed::Listed;
+use crate::transfer::seen::{DIFFERS, Seen};
 use crate::transfer::{self, Preview, TransferRequest};
 use anyhow::bail;
 use std::time::Instant;
@@ -28,8 +30,14 @@ impl Core {
     }
 
     /// A sync looks at both sides first and previews whichever direction
-    /// it picks; `req.direction` is then ignored.
-    pub(super) fn prepare(&self, req: TransferRequest, sync: bool) -> anyhow::Result<()> {
+    /// it picks; `req.direction` is then ignored. With what its user had in
+    /// front of them, `seen`, it runs at once if it does just that.
+    pub(super) fn prepare(
+        &self,
+        req: TransferRequest,
+        sync: bool,
+        seen: Option<Seen>,
+    ) -> anyhow::Result<()> {
         if self.busy() {
             bail!(BUSY);
         }
@@ -48,6 +56,15 @@ impl Core {
             }
             let g = slot.reset();
             slot.ask(Asked::One(req.clone(), sync));
+            if let Some(seen) = seen.as_ref().filter(|_| req.only_chosen) {
+                let tick = |l: &Listed| Choice {
+                    project: req.project,
+                    folder: l.folder,
+                    rel: l.rel.clone(),
+                    ticked: true,
+                };
+                slot.choose(seen.files.iter().map(tick).collect());
+            }
             self.stop_viewer();
             self.ui.update(|s| {
                 s.transfer = TransferState::Preparing;
@@ -86,7 +103,25 @@ impl Core {
             }
             match result {
                 Ok((conn, mut preview)) => {
+                    if let Some(seen) = seen.as_ref().filter(|_| req.only_chosen) {
+                        let held = seen.held_back(&preview);
+                        slot.unchoose(|c| {
+                            held.iter().any(|(f, rel)| *f == c.folder && *rel == c.rel)
+                        });
+                    }
                     slot.apply_choices(&mut preview);
+                    if seen.as_ref().is_some_and(|s| s.covers(&preview)) {
+                        slot.offer(generation, conn, preview);
+                        slot.listed = seen;
+                        drop(slot);
+                        if let Err(e) = core.execute() {
+                            core.ui.error(format!("{e:#}"));
+                        }
+                        return;
+                    }
+                    if seen.is_some_and(|s| !s.review) && !preview.is_empty() {
+                        preview.warnings.insert(0, DIFFERS.into());
+                    }
                     let shown = preview.clone();
                     slot.offer(generation, conn, preview);
                     core.ui.update(|s| s.transfer = TransferState::Ready(shown));
@@ -126,7 +161,7 @@ impl Core {
         }
         let asked = lock(&self.transfer).asked.clone();
         match asked {
-            Some(Asked::One(req, sync)) => self.prepare(req, sync),
+            Some(Asked::One(req, sync)) => self.prepare(req, sync, None),
             Some(Asked::Batch(req)) => self.prepare_batch(req),
             None => Ok(()),
         }
@@ -177,9 +212,13 @@ impl Core {
             let record = core.track_files(&req);
             let result = transfer::execute(&mut conn, &core.shared, preview, tx, cancel).await;
             let outcome = (&result).into();
+            let words = match lock(&core.transfer).listed {
+                Some(_) => listed_sentence,
+                None => done_sentence,
+            };
             let (text, state) = match result {
                 Ok(summary) => (
-                    done_sentence(req.direction, &peer, &summary),
+                    words(req.direction, &peer, &summary),
                     TransferState::Finished(summary),
                 ),
                 Err(e) => {
@@ -196,6 +235,14 @@ impl Core {
                 record.said(outcome, text.as_str());
             }
             core.after_transfer(req.project, link.as_ref()).await;
+            if let (Direction::Pull, TransferState::Finished(sum)) = (req.direction, &state) {
+                core.arrived(
+                    req.project,
+                    req.peer,
+                    [sum.files, 0, 0, sum.failures.len() as u64],
+                    true,
+                );
+            }
             match &state {
                 TransferState::Failed(_) => core.ui.error(text),
                 // A warning stands out in the strip and in the log.
@@ -204,8 +251,20 @@ impl Core {
             }
             let mut slot = lock(&core.transfer);
             slot.cancel = None;
-            if slot.generation == generation {
-                core.ui.update(|s| s.transfer = state);
+            if slot.generation != generation {
+                return;
+            }
+            match slot.listed.take().filter(|_| whole) {
+                // All its user had in sight went: the strip says so, and
+                // the list without it. A sheet would only want closing.
+                Some(seen) => {
+                    slot.close();
+                    core.ui.update(|s| {
+                        s.changes.went(req.project, &seen);
+                        s.transfer = TransferState::Idle;
+                    });
+                }
+                None => core.ui.update(|s| s.transfer = state),
             }
         });
         Ok(())

@@ -33,9 +33,19 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Choose New project and pick a folder. Use Add folder for additional folders. Right-click a project to show any of its folders in the file manager. Open the … menu on a folder row to show it in the file manager, change its location or make it the primary folder for commands.",
     ),
     (
+        "Home and what differs",
+        "overview dashboard status changed files cards out of date check star violet cyan square circle",
+        "Home shows how each project of the group you show stands with the other computer. A project's page lists the files that changed on each: a violet square is this computer, a cyan circle the other one. Untick what should stay and push or pull right there. That runs without a preview while the list is up to date and shows every file, and the bottom of the window says what it did. Otherwise the preview opens first. For a file that changed on both, you see the two copies side by side before one replaces the other. More ways to transfer has Sync and the other choices. A star has a project checked while another group shows too.",
+    ),
+    (
+        "Find and Inbox",
+        "search palette quick open jump command k messages arrivals",
+        "Press Ctrl+K or ⌘K, or choose Find, to go to a project, command, folder, group or setting. It opens the place and starts nothing itself. Inbox keeps messages, notes, proposed commands you put off and pushes that arrived, from which you can go to Recovery history.",
+    ),
+    (
         "Archive and project groups",
-        "hide projects archive unarchive restore focus screenshots group swap delete remove several multiple",
-        "Right-click a project to move it to Archive, to a group of your own or back to Main. The title of the project list swaps between them, and deletes any group but Main. To move several at once, choose Move several projects… there or Select beside it, tick them, then choose Move to group. Groups only decide what the list shows on this computer: no files, commands or permissions change, and deleting a group moves its projects to Main.",
+        "hide projects archive unarchive restore focus screenshots group swap delete remove several multiple rename order manage",
+        "Right-click a project to move it to Archive, to a group of your own or back to Main. The title of the project list and Home swap between them. Manage groups… renames, orders and deletes them, and moves ticked projects. To move several at once, choose Move several projects… there or Select beside it, tick them, then choose Move to group. Groups only decide what the list shows on this computer: no files, commands or permissions change, and deleting a group moves its projects to Main.",
     ),
     (
         "Send only a few files",

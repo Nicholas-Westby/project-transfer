@@ -24,6 +24,7 @@ fn readme_screenshot() {
         let (garden, tides) = (s.projects[0].id, s.projects[1].id);
         s.me.watch.starred = vec![garden, tides];
         let checked = |found| Checked {
+            list: Default::default(),
             at_ms: now_ms() - 3 * 60_000,
             found: Ok(found),
         };

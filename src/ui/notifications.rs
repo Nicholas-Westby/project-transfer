@@ -2,7 +2,7 @@
 //! focus or adds the sender's text to the activity log.
 use super::proposal::pressed;
 use super::theme::Palette;
-use super::{App, Sheet, arrows, dialogs, focus, links, marks, rows, said, theme};
+use super::{App, arrows, focus, links, marks, rows, said, theme};
 use super::{tick_mark, widgets};
 use crate::core::{Action, UiState};
 use crate::model::Sounds;
@@ -10,20 +10,25 @@ use crate::notifications::{Kind, Preferences, Received, Sound};
 use crate::transfer::projects::now_ms;
 use egui::{Frame, Label, Margin, Response, RichText, Ui};
 
+/// Which of `buttons`, one to an entry, was pressed to dismiss its entry.
+/// The next one takes the keyboard, or the one before the last.
+pub(super) fn dismissed(buttons: &[Response]) -> Option<usize> {
+    // The next entry comes under a second click, unread.
+    let at = buttons.iter().position(pressed)?;
+    let beside = buttons.get(at + 1).or(buttons[..at].last());
+    if let Some(next) = beside.filter(|_| buttons[at].has_focus()) {
+        next.request_focus();
+    }
+    Some(at)
+}
+
 impl App {
     /// Returns whether the latest notification occupies the activity line.
-    pub(super) fn notification_button(&mut self, ui: &mut Ui, s: &UiState) -> bool {
+    /// The inbox has them all.
+    pub(super) fn latest_notification(&mut self, ui: &mut Ui, s: &UiState) -> bool {
         let Some(latest) = s.notifications.first() else {
             return false;
         };
-        let pal = Palette::of(ui.ctx());
-        let urgent = s.notifications.iter().any(|n| n.note.kind == Kind::Urgent);
-        let suffix = if urgent { " · Urgent" } else { "" };
-        let title = format!("Notifications ({}){suffix}", s.notifications.len());
-        let color = if urgent { pal.changed } else { pal.route };
-        if ui.button(RichText::new(title).color(color)).clicked() {
-            self.view.sheet = Sheet::Notifications;
-        }
         if self.view.activity_open || s.activity.last().is_some_and(|l| l.at_ms > latest.at_ms) {
             return false;
         }
@@ -41,54 +46,19 @@ impl App {
         true
     }
 
-    pub(super) fn notifications_sheet(&mut self, ui: &Ui, s: &UiState) {
-        if s.notifications.is_empty() {
-            self.view.sheet = Sheet::None;
-            return;
+    /// The messages, newest first, each with a way to dismiss it.
+    pub(super) fn notification_list(&mut self, ui: &mut Ui, s: &UiState) {
+        let now = now_ms();
+        let mut buttons = Vec::new();
+        for (index, n) in s.notifications.iter().enumerate() {
+            if index > 0 {
+                ui.add_space(8.);
+            }
+            // A new message comes above the one that is being read.
+            buttons.push(focus::keep(ui, n.id, |ui| card(ui, n, index, now)));
         }
-        let r = dialogs::sheet(ui, "notifications", 540., true, |ui| {
-            // With the keyboard on it: Enter pressed twice on the button that
-            // opens this must not dismiss a message unread. That button goes
-            // with the last message, and the keyboard from here to the
-            // project shown.
-            dialogs::sheet_title_unasked(ui, "Notifications");
-            widgets::small_muted(
-                ui,
-                "The latest 50 messages from paired computers stay here until you dismiss them or quit.",
-            );
-            ui.add_space(10.);
-            let now = now_ms();
-            dialogs::sheet_body(ui, |ui| {
-                let mut buttons = Vec::new();
-                for (index, n) in s.notifications.iter().enumerate() {
-                    if index > 0 {
-                        ui.add_space(8.);
-                    }
-                    // A new message comes above the one that is being read.
-                    buttons.push(focus::keep(ui, n.id, |ui| card(ui, n, index, now)));
-                }
-                // The next message comes under a second click, unread.
-                if let Some(at) = buttons.iter().position(pressed) {
-                    self.act(Action::DismissNotifications(vec![s.notifications[at].id]));
-                    let beside = buttons.get(at + 1).or(buttons[..at].last());
-                    if let Some(next) = beside.filter(|_| buttons[at].has_focus()) {
-                        next.request_focus();
-                    }
-                }
-            });
-            ui.add_space(12.);
-            dialogs::right_row(ui, |ui| {
-                if s.notifications.len() > 1 && ui.button("Dismiss all").clicked() {
-                    self.act(Action::DismissNotifications(
-                        s.notifications.iter().map(|n| n.id).collect(),
-                    ));
-                }
-                widgets::primary(ui, "Close").clicked()
-            })
-            .inner
-        });
-        if r.dismissed || r.inner {
-            self.view.sheet = Sheet::None;
+        if let Some(at) = dismissed(&buttons) {
+            self.act(Action::DismissNotifications(vec![s.notifications[at].id]));
         }
     }
 
@@ -102,9 +72,9 @@ impl App {
         super::settings::section(ui, "Notifications");
         let means = match prefs.enabled {
             true => {
-                "Programs on paired computers can send messages here through the Control API. Open them beside Activity."
+                "Programs on paired computers can send messages here through the Control API. They come to the Inbox."
             }
-            false => "New messages are turned away. Earlier messages stay in Notifications.",
+            false => "New messages are turned away. Earlier messages stay in the Inbox.",
         };
         let send = "Let paired computers send notifications";
         tick_mark::explained(ui, &mut prefs.enabled, send, means);

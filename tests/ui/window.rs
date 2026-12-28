@@ -3,7 +3,7 @@
 
 use crate::ui_support::a11y::line;
 use crate::ui_support::seed::elsewhere;
-use crate::ui_support::{FakeBackend, live, sample_preview, ui_harness};
+use crate::ui_support::{FakeBackend, live, sample_preview, show_first, ui_harness};
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::{Action, TransferState};
 use project_transfer::model::Os;
@@ -30,8 +30,8 @@ fn a_created_project_shows_its_folders() {
         folder: garden.clone(),
     });
     core.settle();
-    h.run();
-    // The first project opens by itself. Its path starts with `~` when the
+    show_first(&core, &mut h);
+    // Its path starts with `~` when the
     // temp folder is inside the home folder, as on Windows.
     h.get_by_label(&display_path(&garden));
     h.get_by_label("Primary");
@@ -72,7 +72,7 @@ fn deleting_a_project_asks_first_and_cancel_keeps_it() {
         folder: garden,
     });
     core.settle();
-    h.run();
+    show_first(&core, &mut h);
 
     h.get_by_label("Delete project").click();
     h.run();
@@ -103,7 +103,7 @@ fn escape_closes_a_confirmation_without_acting() {
         folder: garden,
     });
     core.settle();
-    h.run();
+    show_first(&core, &mut h);
     h.get_by_label("Delete project").click();
     h.run();
     h.key_press(egui::Key::Escape);
@@ -121,7 +121,7 @@ fn the_preview_shows_counts_and_names_the_push() {
     h.get_by_label("Push 319 file changes to Desktop Swift Heron");
     // One unit everywhere: the counts row, the list headers and the button count files.
     h.get_by_label("4 added");
-    h.get_by_label("Removed (313 files)");
+    h.get_by_label("Removed there (313 files)");
     // README.md is newer there, so it starts unticked.
     h.get_by_label("Changed (1 file, 1 unticked)");
     h.get_by_label("Skipped (1 file)");

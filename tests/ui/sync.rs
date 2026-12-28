@@ -12,7 +12,7 @@ fn id(n: u128) -> uuid::Uuid {
 }
 
 #[test]
-fn sync_sits_between_pull_and_push_and_asks_for_a_sync() {
+fn sync_sits_between_push_and_pull_and_asks_for_a_sync() {
     let fake = FakeBackend::seeded();
     let mut h = ui_harness(fake.clone());
     let left = |label: &str| h.get_by_label(label).rect().left();
@@ -21,7 +21,7 @@ fn sync_sits_between_pull_and_push_and_asks_for_a_sync() {
         left("Sync with Desktop Swift Heron"),
         left("Push to Desktop Swift Heron"),
     );
-    assert!(pull < sync && sync < push, "{pull} {sync} {push}");
+    assert!(push < sync && sync < pull, "{pull} {sync} {push}");
     h.get_by_label("Sync with Desktop Swift Heron").click();
     h.run();
     let want = TransferRequest {

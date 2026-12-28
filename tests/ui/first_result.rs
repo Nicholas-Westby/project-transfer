@@ -56,7 +56,7 @@ fn enter_leads_from_the_search_to_the_first_command_found() {
         // next in the row, or past the list where its one name is all.
         press(&mut h, Key::Tab);
         let next = focused_name(&h);
-        assert!(next.ends_with(DEPS) || next == "Activity", "{next}");
+        assert!(next.ends_with(DEPS) || next == "Tour · Folders", "{next}");
         assert!(fake.actions().is_empty() && dialogs(&h).is_empty());
         h.get_by_label("Showing 1 of 6 commands");
     }

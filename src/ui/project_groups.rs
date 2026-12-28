@@ -112,14 +112,15 @@ impl App {
         if from == to {
             return;
         }
+        self.edit_groups(s, GroupEdit::Show(to));
+        // Home stays, and shows the other group.
         if let Some(id) = self.view.selected {
             self.view.last_in_group.insert(from, id);
+            let last = self.view.last_in_group.get(&to).copied();
+            let shown = self.shown(s);
+            let last = last.filter(|id| shown.iter().any(|p| p.id == *id));
+            self.view.selected = last.or(shown.first().map(|p| p.id));
         }
-        self.edit_groups(s, GroupEdit::Show(to));
-        let last = self.view.last_in_group.get(&to).copied();
-        let shown = self.shown(s);
-        let last = last.filter(|id| shown.iter().any(|p| p.id == *id));
-        self.view.selected = last.or(shown.first().map(|p| p.id));
         self.view.rename_project = None;
         // Ticks in a list that is out of sight would be transferred unseen.
         self.view.selection = None;

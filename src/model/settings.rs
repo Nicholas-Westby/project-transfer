@@ -259,8 +259,8 @@ pub enum ListWidth {
     Resizable(f32),
 }
 
-/// The starred projects are compared with the selected computer every so
-/// often, so the list can show which have changes waiting on either side.
+/// Projects are compared with the selected computer every so often, so the
+/// window can show which have changes waiting on either side.
 /// Kept on this computer only.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -269,7 +269,20 @@ pub struct Watch {
     pub on: bool,
     /// Minutes between checks.
     pub every_min: u32,
+    /// Checked whichever group of projects the list shows.
     pub starred: Vec<ProjectId>,
+    /// Every project of the group the list shows is checked too.
+    pub shown_group: bool,
+}
+
+impl InstanceSettings {
+    /// Whether checks for changes cover `project`: it is starred, or in the
+    /// group of projects the list shows.
+    pub fn checks(&self, project: ProjectId) -> bool {
+        let w = &self.watch;
+        let shown = w.shown_group && self.project_groups.lists(project);
+        w.on && (shown || w.starred.contains(&project))
+    }
 }
 
 impl Default for Watch {
@@ -278,6 +291,7 @@ impl Default for Watch {
             on: true,
             every_min: 15,
             starred: Vec::new(),
+            shown_group: true,
         }
     }
 }

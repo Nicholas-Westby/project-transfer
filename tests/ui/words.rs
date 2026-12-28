@@ -45,5 +45,5 @@ fn a_star_reads_right_for_a_key() {
     let mut h = ui_harness(fake);
     h.get_by_role_and_label(Role::Button, "Star").focus();
     h.run();
-    h.get_by_label_contains("Click or press Enter to stop checking it.");
+    h.get_by_label_contains("Click or press Enter to take the star away.");
 }

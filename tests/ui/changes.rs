@@ -3,7 +3,7 @@
 //! the part of Settings that turns them off.
 
 use crate::ui_support::seed::now_ms;
-use crate::ui_support::{FakeBackend, NoPicker, SIZE, build, ui_harness};
+use crate::ui_support::{FakeBackend, NoPicker, SIZE, build, home, ui_harness};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -27,11 +27,13 @@ fn garden() -> Uuid {
 fn starred(found: Result<Found, String>) -> Arc<FakeBackend> {
     let fake = FakeBackend::seeded();
     let ago = |found| Checked {
+        list: Default::default(),
         at_ms: now_ms() - 3 * 60_000,
         found,
     };
     fake.update(|s| {
         s.me.watch.starred = vec![garden()];
+        s.me.watch.shown_group = false;
         s.changes.checked.insert(garden(), ago(found));
         s.changes
             .checked
@@ -67,6 +69,18 @@ fn a_starred_project_with_changes_is_marked_in_the_list() {
     h.run();
     h.get_by_role_and_label(Role::CheckBox, &said);
     h.get_by_role_and_label(Role::CheckBox, "tide-tables");
+}
+
+#[test]
+fn every_project_of_the_group_that_shows_is_marked() {
+    let fake = starred(newer(1, 4));
+    fake.update(|s| {
+        s.me.watch.starred.clear();
+        s.me.watch.shown_group = true;
+    });
+    let h = ui_harness(fake);
+    let said = format!("tide-tables. 2 files changed on {}.", this_computer());
+    h.get_by_role_and_label(Role::Button, &said);
 }
 
 #[test]
@@ -191,9 +205,6 @@ fn while_checking_the_line_says_so() {
     let h = ui_harness(fake);
     h.get_by_label("Checking…");
     assert!(h.query_by_label("Check now").is_none());
-    // By the list's heading, in place of the button that checks them all.
-    h.get_by_label("Checking for changes");
-    assert!(h.query_by_label("Check starred projects now").is_none());
 }
 
 #[test]
@@ -202,16 +213,16 @@ fn an_offline_computer_cant_be_checked() {
     fake.update(|s| s.peers[0].online = false);
     let mut h = ui_harness(fake.clone());
     h.get_by_label("Check now").click();
-    h.get_by_label("Check starred projects now").click();
     h.run();
     assert!(fake.actions().is_empty());
 }
 
 #[test]
-fn the_list_heading_checks_every_starred_project() {
+fn home_checks_every_project() {
     let fake = starred(Ok(Found::Same));
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("Check starred projects now").click();
+    home(&mut h);
+    h.get_by_label("Check now").click();
     h.run();
     assert_eq!(fake.actions(), vec![Action::CheckChanges(None)]);
 }
@@ -219,9 +230,9 @@ fn the_list_heading_checks_every_starred_project() {
 #[test]
 fn the_star_stars_and_unstars() {
     let fake = FakeBackend::seeded();
+    fake.update(|s| s.me.watch.shown_group = false);
     let mut h = ui_harness(fake.clone());
     // No project has a star yet: the line offers one and says what it does.
-    assert!(h.query_by_label("Check starred projects now").is_none());
     h.get_by_label(&format!(
         "Star to check this project for changes with {PEER}"
     ))
@@ -250,7 +261,7 @@ fn with_checks_off_nothing_about_them_shows() {
     fake.update(|s| s.me.watch.on = false);
     let h = ui_harness(fake);
     h.get_by_role_and_label(Role::Button, "garden-planner");
-    for gone in ["Star", "Check now", "Check starred projects now"] {
+    for gone in ["Star", "Check now", "Check projects now"] {
         assert!(h.query_by_label(gone).is_none(), "{gone}");
     }
     assert!(h.query_by_label_contains("changed on").is_none());
@@ -262,7 +273,7 @@ fn settings_turn_checks_off_and_change_how_often() {
     let mut h = ui_harness(fake.clone());
     h.get_by_label("Settings").click();
     h.run();
-    h.get_by_label_contains("Starred projects are compared with the computer");
+    h.get_by_label_contains("Projects are compared with the computer");
     // Cancel keeps things as they were.
     h.get_by_label("1 hour").click();
     h.run();
@@ -272,6 +283,8 @@ fn settings_turn_checks_off_and_change_how_often() {
 
     h.get_by_label("Settings").click();
     h.run();
+    h.get_by_label("30 min").scroll_to_me();
+    h.run();
     h.get_by_label("30 min").click();
     h.run();
     h.get_by_label("Save settings").click();
@@ -280,13 +293,16 @@ fn settings_turn_checks_off_and_change_how_often() {
         fake.actions(),
         vec![Action::SetWatch {
             on: true,
-            every_min: 30
+            every_min: 30,
+            shown_group: true,
         }]
     );
 
     h.get_by_label("Settings").click();
     h.run();
-    h.get_by_label("Check starred projects for changes").click();
+    h.get_by_label("Check projects for changes").scroll_to_me();
+    h.run();
+    h.get_by_label("Check projects for changes").click();
     h.run();
     h.get_by_label("Save settings").click();
     h.run();
@@ -294,7 +310,8 @@ fn settings_turn_checks_off_and_change_how_often() {
         fake.actions()[1],
         Action::SetWatch {
             on: false,
-            every_min: 15
+            every_min: 15,
+            shown_group: true,
         }
     );
 }

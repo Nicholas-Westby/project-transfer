@@ -201,12 +201,18 @@ impl Core {
         let mut done = Ok(());
         self.update_settings(|s| done = s.project_groups.apply(edit))
             .await?;
+        self.check_new_ones();
         done.map_err(anyhow::Error::msg)
     }
 
-    /// Saves whether the starred projects are checked for changes and how
-    /// often; turned on, it checks them at once.
-    pub(super) async fn set_watch(&self, on: bool, every_min: u32) -> anyhow::Result<()> {
+    /// Saves whether projects are checked for changes, how often and which;
+    /// turned on, it checks them at once.
+    pub(super) async fn set_watch(
+        &self,
+        on: bool,
+        every_min: u32,
+        shown_group: bool,
+    ) -> anyhow::Result<()> {
         let (was, was_every) = {
             let w = &self.shared.settings.read().await.watch;
             (w.on, w.every_min)
@@ -215,6 +221,7 @@ impl Core {
         self.update_settings(|s| {
             s.watch.on = on;
             s.watch.every_min = every_min;
+            s.watch.shown_group = shown_group;
         })
         .await?;
         if !on {
@@ -225,16 +232,19 @@ impl Core {
             // one once a transfer or an offline computer lets it.
             self.ui.update(|s| s.changes.next_ms = None);
         }
+        self.forget_uncovered();
         match on && !was {
             true => self.check_all(),
             false => self.reschedule(),
         }
+        self.check_new_ones();
+        let which = match shown_group {
+            true => "Projects in the group you show",
+            false => "Starred projects",
+        };
         self.ui.info(match on {
-            true => format!(
-                "Starred projects are checked for changes {}.",
-                how_often(every_min)
-            ),
-            false => "Starred projects are no longer checked for changes.".into(),
+            true => format!("{which} are checked for changes {}.", how_often(every_min)),
+            false => "Projects are no longer checked for changes.".into(),
         });
         Ok(())
     }
@@ -260,9 +270,7 @@ impl Core {
         .await?;
         match on {
             true => self.check_soon(project),
-            false => self.ui.update(|s| {
-                s.changes.checked.remove(&project);
-            }),
+            false => self.forget_uncovered(),
         }
         Ok(())
     }

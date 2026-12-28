@@ -11,6 +11,7 @@ mod batch_panel;
 pub mod batch_preview;
 mod batch_sheet;
 mod between;
+mod card_parts;
 mod chain_choices;
 pub mod chain_editor;
 mod chain_moves;
@@ -35,6 +36,7 @@ mod description;
 pub mod dialogs;
 mod dock_menu;
 mod explain;
+mod file_cards;
 mod file_copies;
 mod file_diffs;
 mod file_header;
@@ -45,28 +47,36 @@ mod file_panes;
 mod file_place;
 mod file_strip;
 mod file_view;
+mod find_hits;
+mod find_sheet;
 mod first_result;
 mod focus;
 mod folder_columns;
 mod folders;
 mod group_sheet;
 mod group_title;
+mod groups_sheet;
 mod held;
 pub mod help;
 mod help_keys;
 mod help_search;
 pub mod history;
 mod history_output;
+mod home;
+mod home_rows;
+mod home_words;
 mod ignore_effect;
 mod ignore_settings;
 mod ignore_sheet;
 mod ignoring;
+mod inbox;
 mod input_files;
 mod input_picker;
 pub mod input_values;
 mod links;
 mod list_edge;
 mod list_width;
+mod listed_run;
 mod marks;
 mod menu;
 mod new_project;
@@ -127,6 +137,7 @@ mod settings_name;
 mod shared_list;
 mod sheet_room;
 mod sheets;
+mod side_marks;
 mod text_size;
 pub mod theme;
 pub mod theme_picker;
@@ -171,6 +182,9 @@ pub trait Backend: Send + Sync {
     /// Whether the window has the focus, told every frame; coming forward
     /// checks the starred projects for changes again.
     fn focused(&self, _focused: bool) {}
+    /// Which project shows, told every frame; its files are looked at again
+    /// as it comes to show.
+    fn showing(&self, _project: Option<crate::model::ProjectId>) {}
 }
 
 impl Backend for AppCore {
@@ -189,6 +203,10 @@ impl Backend for AppCore {
 
     fn focused(&self, focused: bool) {
         AppCore::focused(self, focused);
+    }
+
+    fn showing(&self, project: Option<crate::model::ProjectId>) {
+        AppCore::showing(self, project);
     }
 }
 
@@ -247,11 +265,12 @@ impl App {
             ui.ctx().request_repaint();
             return;
         }
-        let s = self.backend.snapshot();
+        let mut s = self.backend.snapshot();
         if s.restore_on_restart {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
+        self.start_quietly(ui, &mut s);
         self.view.follow_output(ui);
         let runs = || s.command_runs.values().chain(s.remote_runs.values());
         let hidden = &mut self.view.hidden_output;
@@ -293,8 +312,10 @@ impl App {
         self.settle_groups(&s);
         self.settle_width(&s);
         self.keep_selection(&s);
+        self.backend.showing(self.view.selected);
         self.dock_menu(ui, &s);
 
+        self.find_keys(ui, &s);
         sheets::begin(ui.ctx());
         self.tour.begin(ui, s.me.hide_tours);
         if self.tour.show_bar(ui) {
@@ -342,8 +363,10 @@ impl App {
             Sheet::None => {}
             Sheet::NewProject { name, folder } => self.new_project_sheet(ui, s, name, folder),
             Sheet::ProjectGroup(draft) => self.group_sheet(ui, s, draft),
+            Sheet::ProjectGroups(draft) => self.groups_sheet(ui, s, draft),
             Sheet::Computers => self.computers_sheet(ui, s),
-            Sheet::Notifications => self.notifications_sheet(ui, s),
+            Sheet::Inbox => self.inbox_sheet(ui, s),
+            Sheet::Find(draft) => self.find_sheet(ui, s, draft),
             Sheet::PairSetup {
                 target,
                 requested,

@@ -33,6 +33,21 @@ pub fn left_unticked(n: u64) -> Option<String> {
 
 /// "Pushed 42 files to Desktop Swift Heron in 3.1 s."
 pub(super) fn done_sentence(d: Direction, peer: &str, s: &Summary) -> String {
+    done(d, peer, s, left_unticked(s.unticked))
+}
+
+/// `done_sentence` for a transfer from the list on a project's page. What
+/// it left may be what the other computer changed, which nobody unticked.
+pub(super) fn listed_sentence(d: Direction, peer: &str, s: &Summary) -> String {
+    let left = match s.unticked {
+        0 => None,
+        1 => Some("Left 1 other file as it was.".into()),
+        n => Some(format!("Left {n} other files as they were.")),
+    };
+    done(d, peer, s, left)
+}
+
+fn done(d: Direction, peer: &str, s: &Summary, left: Option<String>) -> String {
     let dir = match d {
         Direction::Push => "to",
         Direction::Pull => "from",
@@ -52,7 +67,7 @@ pub(super) fn done_sentence(d: Direction, peer: &str, s: &Summary) -> String {
             }
         ));
     }
-    if let Some(left) = left_unticked(s.unticked) {
+    if let Some(left) = left {
         text.push(' ');
         text.push_str(&left);
     }

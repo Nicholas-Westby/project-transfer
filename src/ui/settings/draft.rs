@@ -25,10 +25,11 @@ pub struct Draft {
     pub always_include: Vec<String>,
     pub removed_defaults: Vec<String>,
     pub new_include: String,
-    /// Whether starred projects are checked for changes, and how many
-    /// minutes apart.
+    /// Whether projects are checked for changes, how many minutes apart,
+    /// and whether that is every one of the group the list shows.
     pub watch_on: bool,
     pub every_min: u32,
+    pub watch_group: bool,
     /// Whether other programs on this computer can use the control API.
     pub control_api: bool,
     /// Whether the control API pushes and pulls projects for them.
@@ -67,6 +68,7 @@ impl From<&InstanceSettings> for Draft {
             new_include: String::new(),
             watch_on: s.watch.on,
             every_min: s.watch.every_min,
+            watch_group: s.watch.shown_group,
             control_api: s.control_api == ControlApi::On,
             control_transfers: s.control_transfers == ControlTransfers::On,
             remote_minutes: s.remote_timeout.minutes().to_string(),
@@ -81,6 +83,14 @@ impl From<&InstanceSettings> for Draft {
 }
 
 impl Draft {
+    /// Settings with `text` in its search.
+    pub fn searching(me: &InstanceSettings, text: &str) -> Draft {
+        let mut draft = Draft::from(me);
+        // No project is behind this search: its field has the nil id.
+        draft.search.show(uuid::Uuid::nil(), text.to_string());
+        draft
+    }
+
     /// The actions that turn `me` into this draft; nothing for unchanged parts.
     pub fn actions(&self, me: &InstanceSettings) -> Vec<Action> {
         let mut out = Vec::new();
@@ -108,10 +118,12 @@ impl Draft {
                 removed_defaults: self.removed_defaults.clone(),
             });
         }
-        if self.watch_on != me.watch.on || self.every_min != me.watch.every_min {
+        let w = &me.watch;
+        if (self.watch_on, self.every_min, self.watch_group) != (w.on, w.every_min, w.shown_group) {
             out.push(Action::SetWatch {
                 on: self.watch_on,
                 every_min: self.every_min,
+                shown_group: self.watch_group,
             });
         }
         if self.control_api != (me.control_api == ControlApi::On) {

@@ -1,4 +1,4 @@
-//! Pull, Sync and Push, each with the one-line reason when it cannot run.
+//! Push, Sync and Pull, each with the one-line reason when it cannot run.
 
 use super::theme::Palette;
 use super::tick_mark;
@@ -121,9 +121,9 @@ fn text_width(ui: &Ui, text: &str, font: egui::FontId) -> f32 {
 
 /// The order of the three transfer buttons, left to right.
 pub(super) const KINDS: [TransferKind; 3] =
-    [TransferKind::Pull, TransferKind::Sync, TransferKind::Push];
+    [TransferKind::Push, TransferKind::Sync, TransferKind::Pull];
 
-/// Pull, Sync and Push side by side, in the order of `KINDS`. Each takes
+/// Push, Sync and Pull side by side, in the order of `KINDS`. Each takes
 /// (why it can't start, a note) and shows whichever it has under it; a
 /// reason all three share reads once, below them. Returns the one clicked.
 pub(super) fn transfer_buttons(
@@ -319,6 +319,7 @@ impl App {
             only_chosen: self.view.only_chosen,
         };
         self.view.last_request = Some(req.clone());
+        self.view.compare = None;
         self.act(match kind {
             TransferKind::Sync => Action::PrepareSync(req),
             TransferKind::Push | TransferKind::Pull => Action::Prepare(req),

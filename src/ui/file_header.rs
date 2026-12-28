@@ -1,6 +1,7 @@
 //! The viewer's title, and its header over each copy: whose it is, its size
 //! and age, and what the transfer does to it.
 
+use super::side_marks::{self, Whose};
 use super::theme::Palette;
 use super::tips::Tips as _;
 use super::transfer_running::fit;
@@ -65,9 +66,14 @@ pub(super) fn header(
         Side::Here => "Here".to_string(),
         Side::There => format!("On {peer}"),
     };
+    let whose = match side {
+        Side::Here => Whose::Here,
+        Side::There => Whose::There,
+    };
     let (role, color) = role(view.ask.copies, side, direction, unticked, &pal);
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(name).strong().color(pal.ink));
+        side_marks::show(ui, whose);
+        ui.label(RichText::new(name).strong().color(whose.color(&pal)));
         if let Ok(p) = pane {
             let when = ago(now_ms(), p.mtime_ms);
             widgets::small_muted(ui, format!("{}, modified {when}", size(p.size)));

@@ -44,8 +44,7 @@ pub fn all(dir: &Path) {
     });
     shot(dir, "52-notification", fake.clone(), |_| {});
     shot(dir, "52-notifications-inbox", fake, |h| {
-        h.get_by_label("Notifications (3) · Urgent")
-            .click_accesskit();
+        h.get_by_label("Inbox. 3 · Urgent").click_accesskit();
     });
     shot(
         dir,

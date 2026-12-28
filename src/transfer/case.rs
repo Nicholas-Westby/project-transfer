@@ -3,6 +3,8 @@
 //! changes the file but not its name. A name changed only in case on the
 //! other computer would never arrive, and every transfer would show it again.
 
+use crate::plain::fold;
+use std::ffi::OsStr;
 use std::path::Path;
 use tracing::{info, warn};
 
@@ -31,6 +33,28 @@ pub(super) fn match_case(path: &Path) {
         ),
         // The content arrived; only the case is off, so the transfer goes on.
         Err(e) => warn!("could not rename {} to {asked:?}: {e}", from.display()),
+    }
+}
+
+/// Gives what the disk holds at `path` the name `now`, where that is the same
+/// name with its accents spelled another way. The other computer has it under
+/// `now` alone and says that the old spelling goes, or every check would list
+/// the two as a file that is new and one that was removed.
+pub(super) fn match_accents(path: &Path, now: &OsStr) {
+    let (Some(old), Some(dir)) = (path.file_name(), path.parent()) else {
+        return;
+    };
+    let same = fold(&old.to_string_lossy()) == fold(&now.to_string_lossy());
+    let held = |name: &OsStr| {
+        let listed = std::fs::read_dir(dir).into_iter().flatten().flatten();
+        listed.map(|e| e.file_name()).any(|n| n == name)
+    };
+    if old == now || !same || !held(old) || held(now) {
+        return;
+    }
+    match std::fs::rename(path, dir.join(now)) {
+        Ok(()) => info!("renamed {} to {now:?}, as sent", path.display()),
+        Err(e) => warn!("could not rename {} to {now:?}: {e}", path.display()),
     }
 }
 

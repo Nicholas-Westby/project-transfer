@@ -17,7 +17,7 @@ fn running(current: &str, left: Option<Duration>) -> TransferState {
 }
 
 #[test]
-fn pull_comes_before_push() {
+fn push_comes_before_pull() {
     let h = build(
         FakeBackend::seeded(),
         Box::new(NoPicker),
@@ -26,14 +26,15 @@ fn pull_comes_before_push() {
         false,
     );
     // Side by side, or, where the names wouldn't show whole, one under the
-    // other: either way Pull is met first.
+    // other: either way Push is met first,
+    // as this computer's card stands left of the other one's.
     let at = |label: &str| h.get_by_label(label).rect();
     let (pull, push) = (
         at("Pull from Desktop Swift Heron"),
         at("Push to Desktop Swift Heron"),
     );
     assert!(
-        pull.left() < push.left() || pull.bottom() <= push.top(),
+        push.left() < pull.left() || push.bottom() <= pull.top(),
         "{pull:?} {push:?}"
     );
 }

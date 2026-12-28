@@ -151,6 +151,10 @@ pub enum NetEvent {
         files: u64,
         /// Folders it made, which are none of those.
         folders: u64,
+        /// Files and folders it removed, a folder as one.
+        removed: u64,
+        /// Files it replaced or removed that the recovery history has.
+        kept: u64,
         /// Entries this computer refused; the log says why for each.
         failed: u64,
     },

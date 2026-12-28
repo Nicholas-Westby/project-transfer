@@ -51,7 +51,7 @@ fn parts(h: &H) -> Vec<Part> {
         part && !name(n).is_empty()
     };
     // The sheet's own button is over the rows that are scrolled out of it.
-    let more = |n: &Node<'_>| !name(n).starts_with("Last pushed") && name(n) != "Close";
+    let more = |n: &Node<'_>| name(n) != "Folders" && name(n) != "Close";
     rows.take_while(more)
         // What only holds others has no place of its own.
         .filter(shown)

@@ -18,6 +18,26 @@ fn with(name: &str, group: u128, projects: &[u128]) -> ProjectGroups {
 }
 
 #[test]
+fn a_group_goes_one_place_up_or_down_and_no_further() {
+    let mut g = with(ARCHIVE, 1, &[10]);
+    g.apply(GroupEdit::Create {
+        id: id(2),
+        name: "Work".into(),
+        projects: vec![],
+    })
+    .unwrap();
+    let mut after = |n, up| {
+        g.apply(GroupEdit::Shift(id(n), up)).unwrap();
+        g.groups.iter().map(|g| g.id).collect::<Vec<_>>()
+    };
+    assert_eq!(after(2, true), [id(2), id(1)]);
+    assert_eq!(after(2, true), [id(2), id(1)]);
+    assert_eq!(after(1, false), [id(2), id(1)]);
+    assert_eq!(after(2, false), [id(1), id(2)]);
+    assert_eq!(g.of(id(10)), Some(id(1)));
+}
+
+#[test]
 fn a_project_is_in_one_group_at_a_time_and_main_is_none_of_them() {
     let mut g = with(ARCHIVE, 1, &[10, 11]);
     g.apply(GroupEdit::Create {

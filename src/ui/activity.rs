@@ -70,9 +70,8 @@ impl App {
                         super::said::expanded(&r, self.view.activity_open);
                         links::room(ui);
                         self.scratchpad_button(ui, s);
-                        links::room(ui);
-                        self.proposals_button(ui, s);
-                        let showing_note = self.notification_button(ui, s);
+
+                        let showing_note = self.latest_notification(ui, s);
                         if !self.view.activity_open
                             && !showing_note
                             && let Some(last) = s.activity.last()

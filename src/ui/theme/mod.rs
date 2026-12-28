@@ -113,6 +113,10 @@ pub struct Palette {
     pub band_changed: Color32,
     pub part_changed: Color32,
     pub gap: Color32,
+    /// What is this computer's and what is the other one's. Never the only
+    /// sign: a mark's shape says it too. What both changed is `changed`.
+    pub here: Color32,
+    pub there: Color32,
 }
 
 pub(crate) fn hex(rgb: u32) -> Color32 {

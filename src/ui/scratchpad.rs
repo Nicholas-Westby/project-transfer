@@ -83,7 +83,7 @@ impl App {
             n => format!("Scratchpad ({n})"),
         };
         if widgets::quiet(ui, &label, None).clicked() {
-            self.view.sheet = Sheet::Scratchpad(Draft::opened(s));
+            self.open_scratchpad(s);
         }
     }
 
@@ -175,6 +175,15 @@ impl Draft {
         // A blank note is there to be written, not for the buttons over it.
         if s.scratchpad.is_empty() {
             draft.next = Some(Spot::Name);
+        }
+        draft
+    }
+
+    /// The scratchpad as it opens on the note `id`.
+    pub(super) fn at(s: &UiState, id: Uuid) -> Draft {
+        let mut draft = Draft::opened(s);
+        if let Some(e) = s.scratchpad.iter().find(|e| e.id == id) {
+            draft.open(Some(e));
         }
         draft
     }

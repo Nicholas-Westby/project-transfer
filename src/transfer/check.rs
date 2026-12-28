@@ -3,6 +3,8 @@
 //! checks the starred projects every few minutes (`core::watch`), so what
 //! earlier checks learned by hashing is kept (`Known`).
 
+use super::changed::Paths;
+use super::listed::Listing;
 use super::look::look;
 use super::preview::TransferRequest;
 use super::scans::Hashes;
@@ -52,6 +54,18 @@ pub async fn check(
     theirs: &[ProjectSummary],
     known: &mut Known,
 ) -> anyhow::Result<Found> {
+    let checked = check_listed(conn, shared, project, theirs, known).await?;
+    Ok(checked.0)
+}
+
+/// `check`, and which files it counted.
+pub async fn check_listed(
+    conn: &mut Connection,
+    shared: &Shared,
+    project: ProjectId,
+    theirs: &[ProjectSummary],
+    known: &mut Known,
+) -> anyhow::Result<(Found, Listing)> {
     let req = TransferRequest {
         peer: conn.peer_id(),
         project,
@@ -60,22 +74,31 @@ pub async fn check(
         send_everything: false,
         only_chosen: false,
     };
-    let looked = look(conn, shared, &req, theirs, Some(known), false).await?;
+    let list = Paths {
+        listing: Some(Listing::default()),
+        ..Default::default()
+    };
+    let looked = look(conn, shared, &req, theirs, Some(known), Some(list)).await?;
+    let mut listing = looked.paths.and_then(|p| p.listing).unwrap_or_default();
+    let twice = listing.finish();
+    listing.recorded = looked.compared > 0;
     let t = looked.tally;
     let Some(info) = looked.info else {
-        return Ok(Found::NotThere { files: t.here });
+        return Ok((Found::NotThere { files: t.here }, listing));
     };
     let mine = looked.local.map(|p| p.description).unwrap_or_default();
     let description = edited_later(&mine, &info.description);
     let newer = Newer {
         here: t.here,
-        there: t.there,
+        there: t.there.saturating_sub(twice),
         description,
     };
-    Ok(match newer == Newer::default() {
+    // Two edits of the same time have no later side, and differ all the same.
+    let found = match newer == Newer::default() && listing.both.is_empty() {
         true => Found::Same,
         false => Found::Newer(newer),
-    })
+    };
+    Ok((found, listing))
 }
 
 /// Where the description was edited later, when the two copies differ.

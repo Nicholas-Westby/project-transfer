@@ -24,6 +24,77 @@ pub fn keep_as<R>(ui: &mut Ui, id: Id, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.scope_builder(UiBuilder::new().scope_id(id), add).inner
 }
 
+/// Whether something that `ui` has drawn in this frame has the keyboard. By
+/// where it was in the last one, it could be in what moved there since.
+pub fn inside(ui: &Ui) -> bool {
+    let Some(id) = ui.memory(|m| m.focused()) else {
+        return false;
+    };
+    let drawn = ui.ctx().viewport(|v| v.this_pass.widgets.get(id).copied());
+    drawn.is_some_and(|w| w.layer_id == ui.layer_id() && ui.min_rect().contains(w.rect.center()))
+}
+
+/// `keep`, for controls that go or turn off with what they did. Returns also
+/// whether the keyboard was on one of them, or came back to it from a sheet
+/// it opened, and so is nowhere now: then something near it takes it.
+pub fn watch<R>(ui: &mut Ui, name: impl Hash + Debug, add: impl FnOnce(&mut Ui) -> R) -> (R, bool) {
+    keep(ui, name, |ui| {
+        let r = add(ui);
+        let key = ui.scope_id().with("had the keyboard");
+        let pass = ui.ctx().cumulative_pass_nr();
+        let kept = ui.data(|d| d.get_temp::<(u64, Option<Id>)>(key));
+        // Out of sight for a while, it lost nothing by it.
+        let had = kept.and_then(|(at, id)| id.filter(|_| at + 1 >= pass));
+        let works = |id| {
+            let drawn = ui.ctx().viewport(|v| v.this_pass.widgets.get(id).copied());
+            drawn.is_some_and(|w| w.enabled)
+        };
+        let (has, top) = ui.memory(|m| (m.focused(), m.top_modal_layer()));
+        let covered = top.is_some_and(|l| l != ui.layer_id());
+        let gone = had.is_some_and(|id| !works(id) && has.is_none_or(|now| now == id));
+        let lost = gone && !covered;
+        let has = match has {
+            _ if lost => None,
+            Some(id) if works(id) && inside(ui) => Some(id),
+            // From one sheet to the next, nothing has it for a moment.
+            _ if covered => had,
+            _ => None,
+        };
+        ui.data_mut(|d| d.insert_temp(key, (pass, has)));
+        (r, lost)
+    })
+}
+
+/// `keep`, for a control that makes room while what it started runs: `add`
+/// is None then. The keyboard that went with it comes back with it, unless
+/// something else has it by now.
+pub fn comes_back(
+    ui: &mut Ui,
+    name: impl Hash + Debug,
+    add: Option<impl FnOnce(&mut Ui) -> Response>,
+) -> Option<Response> {
+    let id = ui.scope_id().with(name);
+    let key = id.with("had the keyboard");
+    let had = ui.data(|d| d.get_temp::<Option<Id>>(key)).flatten();
+    let r = add.map(|add| keep_as(ui, id, add));
+    let has = ui.memory(|m| m.focused());
+    let has = match &r {
+        Some(r) if has == Some(r.id) => has,
+        // Not where its user let go of it: it is new in this frame.
+        Some(r) => had.filter(|id| {
+            let stood = ui.ctx().viewport(|v| v.prev_pass.widgets.contains(*id));
+            let back = *id == r.id && has.is_none() && !stood;
+            if back {
+                r.request_focus();
+            }
+            back
+        }),
+        None => had.filter(|id| has.is_none_or(|now| now == *id)),
+    };
+    ui.data_mut(|d| d.insert_temp(key, has));
+    r
+}
+
 /// Where a control draws its box while it is lit: under the pointer,
 /// pressed or with the keyboard.
 #[derive(Clone, Copy, Debug, PartialEq)]

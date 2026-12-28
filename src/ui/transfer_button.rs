@@ -41,16 +41,15 @@ pub(super) fn show(
                     path(&[(-6.0, -3.0), (6.0, -3.0), (2.5, -6.5)]);
                     path(&[(6.0, 3.0), (-6.0, 3.0), (-2.5, 6.5)]);
                 }
+                // The arrows of the project list: out to the right, in
+                // from there to the left.
                 TransferKind::Push | TransferKind::Pull => {
-                    let tip = if kind == TransferKind::Push {
-                        -6.5
-                    } else {
-                        2.5
+                    let way = match kind {
+                        TransferKind::Push => 1.0,
+                        _ => -1.0,
                     };
-                    let wing = -2.0;
-                    path(&[(0.0, -6.5), (0.0, 2.5)]);
-                    path(&[(-4.5, wing), (0.0, tip), (4.5, wing)]);
-                    path(&[(-6.5, 3.0), (-6.5, 6.0), (6.5, 6.0), (6.5, 3.0)]);
+                    path(&[(-6.0 * way, 0.0), (6.0 * way, 0.0)]);
+                    path(&[(1.5 * way, -4.5), (6.0 * way, 0.0), (1.5 * way, 4.5)]);
                 }
             }
         }

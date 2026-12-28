@@ -15,7 +15,7 @@ fn command() -> &'static str {
     }
 }
 
-pub(super) fn paragraphs() -> [(&'static str, String); 7] {
+pub(super) fn paragraphs() -> [(&'static str, String); 8] {
     [
         ("Keyboard", "Tab moves to the next control and Shift and Tab to the one before, in the order \
          they read. Space or Enter presses a button, ticks a box or opens a menu; in a menu, \
@@ -34,6 +34,10 @@ pub(super) fn paragraphs() -> [(&'static str, String); 7] {
              project list's width is Resizable in Settings, Tab to its edge and press Left or \
              Right to make it wider or narrower; Home and End make it narrowest or widest.",
             alt = alt()
+        )),
+        ("Keyboard", format!(
+            "Press {} and K to find a project, command, folder or setting. Up and Down choose a result, Enter goes to it.",
+            command()
         )),
         ("Screen readers", "Every control has a name and says what it is: a button, a box to tick, a list, a \
          heading. A sheet is a dialog named by its title. Buttons that repeat on every row \

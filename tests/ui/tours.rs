@@ -74,7 +74,9 @@ fn a_tour_leaves_out_what_does_not_show() {
     let mut h = build(FakeBackend::empty(), Box::new(NoPicker), SIZE, 1., false);
     start(&mut h, "Projects");
     // There is no list to arrange without a project.
-    h.get_by_label_contains("Projects  ·  1 of 4");
+    h.get_by_label_contains("Projects  ·  1 of 5");
+    click(&mut h, "Next");
+    h.get_by_label("Start with a folder");
     click(&mut h, "Next");
     h.get_by_label("Pair the computers");
 }
@@ -171,11 +173,11 @@ fn the_keyboard_can_watch_silently_at_its_own_pace_then_return_to_the_opener() {
     click(&mut h, "1.5× speed");
     click(&mut h, "Mute");
     click(&mut h, "Start tour");
-    h.run_steps(115);
+    h.run_steps(150);
     h.get_by_label("Play next");
-    h.get_by_label_contains("New project starts with");
+    h.get_by_label_contains("Home shows which");
     click(&mut h, "Next");
-    h.get_by_label("Pair the computers");
+    h.get_by_label("Start with a folder");
     click(&mut h, "Resume");
     h.input_mut().focused = false;
     h.run_steps(3);
@@ -223,10 +225,10 @@ fn the_spotlight_blocks_repeated_pointer_clicks_and_the_last_step_stops() {
         h.run_steps(3);
         h.get_by_label("Pause");
     }
-    h.run_steps(900);
-    h.get_by_label_contains("Projects  ·  5 of 5");
+    h.run_steps(1100);
+    h.get_by_label_contains("Projects  ·  6 of 6");
     click(&mut h, "Restart tour");
-    h.get_by_label_contains("Projects  ·  1 of 5");
+    h.get_by_label_contains("Projects  ·  1 of 6");
     click(&mut h, "End tour");
     assert!(h.query_by_label("Pause").is_none());
     assert!(fake.actions().is_empty());
@@ -251,11 +253,11 @@ fn a_tour_can_be_worked_in_a_window_that_counts_as_behind_another_one() {
     ] {
         click(&mut h, press);
         h.get_by_label(then);
-        h.get_by_label_contains(&format!("Projects  ·  {step} of 5"));
+        h.get_by_label_contains(&format!("Projects  ·  {step} of 6"));
     }
-    h.run_steps(600);
+    h.run_steps(800);
     h.get_by_label("Restart tour");
-    h.get_by_label_contains("Projects  ·  5 of 5");
+    h.get_by_label_contains("Projects  ·  6 of 6");
     assert!(fake.actions().is_empty());
 }
 

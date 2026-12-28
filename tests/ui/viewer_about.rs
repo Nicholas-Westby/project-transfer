@@ -79,7 +79,8 @@ fn whose_a_copy_is_stands_over_it_whatever_was_open_before() {
     file.both();
     h.run_ok();
     let beside = |h: &H, copy: f32| {
-        let theirs = over(h, "On Desktop Swift Heron").left();
+        // After its mark, which stands over the copy.
+        let theirs = over(h, "On Desktop Swift Heron").left() - 20.0;
         assert!((theirs - copy).abs() < 1.0, "{theirs} over {copy}");
     };
     beside(&h, pane(&h, THERE).left());

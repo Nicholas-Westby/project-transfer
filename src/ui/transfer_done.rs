@@ -13,6 +13,7 @@ use std::time::Duration;
 
 pub(super) fn finished(ui: &mut Ui, sum: &Summary, dir: Direction, peer: &str) {
     let pal = Palette::of(ui.ctx());
+    super::side_marks::flow(ui, dir, peer);
     let went = written(sum.files, sum.folders);
     let verb = match dir {
         Direction::Push => format!("Pushed {went} to {peer}"),
@@ -24,8 +25,12 @@ pub(super) fn finished(ui: &mut Ui, sum: &Summary, dir: Direction, peer: &str) {
         widgets::muted(
             ui,
             format!(
-                "Removed {}.",
-                plural(sum.removed, "file or folder", "files or folders")
+                "Removed {} on {}.",
+                plural(sum.removed, "file or folder", "files or folders"),
+                match dir {
+                    Direction::Push => peer,
+                    Direction::Pull => widgets::this_computer(),
+                }
             ),
         );
     }

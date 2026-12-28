@@ -108,6 +108,7 @@ impl Instance {
                         files,
                         folders,
                         failed,
+                        ..
                     } => {
                         let came = (project, peer, [files, folders], failed);
                         r.lock().unwrap().push(came);

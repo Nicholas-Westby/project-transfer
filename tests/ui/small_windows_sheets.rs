@@ -111,9 +111,9 @@ pub(super) const SCREENS: &[Screen] = &[
         open: &["Edit Install git hooks"],
     },
     Screen {
-        name: "Notifications",
+        name: "Inbox",
         set: messages,
-        open: &["Notifications (5)"],
+        open: &["Inbox. 5 waiting"],
     },
     Screen {
         name: "New project",

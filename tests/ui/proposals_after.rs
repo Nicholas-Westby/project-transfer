@@ -71,27 +71,28 @@ fn notify(s: &mut UiState) {
     std::sync::Arc::make_mut(&mut s.notifications).insert(0, item);
 }
 
-/// The strip at the bottom has a button for proposals put off, before the
-/// one for notifications. It comes and goes, and that one stays.
+/// The inbox counts a proposal put off with the messages, and its button
+/// keeps the keyboard as the count changes.
 #[test]
-fn a_button_that_comes_or_goes_in_the_strip_takes_no_keyboard() {
+fn the_inbox_keeps_the_keyboard_as_its_count_changes() {
     let fake = with(notify);
     let mut h = ui_harness(fake.clone());
-    h.get_by_label("Notifications (1)").focus();
+    h.get_by_label("Inbox. 1 waiting").focus();
     h.run_ok();
     fake.update(proposals::new_one);
     settle(&mut h);
     h.key_press(Key::Escape);
     h.run_ok();
-    assert_eq!(focused_name(&h), "Notifications (1)");
-    // Opened again from its own button, which then has nothing to show.
+    assert_eq!(focused_name(&h), "Inbox. 2 waiting");
+    // Opened again from there, where it then has nothing to show.
+    press(&mut h, "Inbox. 2 waiting", Key::Enter);
+    settle(&mut h);
     press(&mut h, "Review proposed commands", Key::Enter);
     settle(&mut h);
     press(&mut h, "Accept", Key::Enter);
     decided(&fake);
     h.run_ok();
-    let now = focused_name(&h);
-    assert!(now.starts_with(SHOWN), "{now:?}");
+    assert_eq!(focused_name(&h), "Inbox. 1 waiting");
 }
 
 #[test]

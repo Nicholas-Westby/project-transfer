@@ -28,7 +28,9 @@ pub(super) fn timed_at(fake: &Arc<FakeBackend>, size: [f32; 2]) -> H {
     Harness::builder()
         .with_size(size)
         .with_step_dt(0.05)
-        .build_eframe(move |_cc| App::new(backend, Box::new(crate::ui_support::NoPicker)))
+        .build_eframe(move |_cc| {
+            crate::ui_support::on_first(backend, Box::new(crate::ui_support::NoPicker))
+        })
 }
 
 fn off(h: &H, name: &str) -> bool {

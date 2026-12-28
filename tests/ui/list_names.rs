@@ -55,7 +55,14 @@ fn a_cut_off_name_with_a_mark_shows_both_on_hover_and_with_the_keyboard() {
         s.me.watch.starred = vec![tide];
         let found = Ok(Found::Same);
         let at_ms = now_ms() - 60_000;
-        s.changes.checked.insert(tide, Checked { at_ms, found });
+        s.changes.checked.insert(
+            tide,
+            Checked {
+                at_ms,
+                found,
+                list: Default::default(),
+            },
+        );
     });
     for keyboard in [false, true] {
         let mut h = build(fake.clone(), Box::new(NoPicker), SIZE, 1.0, false);

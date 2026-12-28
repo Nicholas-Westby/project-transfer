@@ -120,9 +120,10 @@ fn tab_goes_through_the_main_window_in_reading_order() {
         &bar[..],
         &list,
         &top,
-        &folders,
         &commands,
-        &["Delete Fetch dependencies", "Activity"],
+        &["Delete Fetch dependencies"],
+        &folders,
+        &["Activity"],
     ]
     .concat();
     in_order(&stops, &all);

@@ -149,7 +149,7 @@ fn menu_items_show_focus_chosen_or_not() {
 fn list_headers_show_focus() {
     let (fake, mut h) = window(with_drawings);
     each_look(&fake, &mut h, |tag, _, h| {
-        shows_focus(tag, h, &["Removed (", "Changed ("]);
+        shows_focus(tag, h, &["Removed there (", "Changed ("]);
     });
     let (fake, mut h) = window(|_| {});
     click(&mut h, "Settings");

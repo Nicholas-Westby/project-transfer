@@ -77,9 +77,9 @@ impl Topic {
     pub fn steps(self) -> &'static [Target] {
         use Target::*;
         match self {
-            Self::Projects => &[New, List, Peer, Settings, Help],
+            Self::Projects => &[Home, New, List, Peer, Settings, Help],
             Self::Folders => &[ProjectName, Star, FolderTable, AddFolder],
-            Self::Transfers => &[Pull, Push, Sync, Everything, Details],
+            Self::Transfers => &[Push, Pull, Sync, Everything, Details],
             Self::Preview => &[Counts, Lines, Ignore, Go],
             Self::Commands => &[Add, Run, History, Organize, Search, Compact],
             Self::Editor => &[Kinds, Script, Inputs, Share, Remote],
@@ -126,6 +126,7 @@ macro_rules! targets {
 }
 
 targets! {
+    Home = "home", "See what differs";
     New = "new", "Start with a folder";
     List = "list", "Arrange your projects";
     Peer = "peer", "Pair the computers";

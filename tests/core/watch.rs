@@ -50,6 +50,11 @@ fn a_starred_project_is_checked_when_starred_after_a_transfer_and_when_asked() {
     let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (a, b) = paired(da.path(), db.path());
     let web = project(&a, da.path(), "web", &[("index.html", "<p>hi</p>")]);
+    a.act(Action::SetWatch {
+        on: true,
+        every_min: 15,
+        shown_group: false,
+    });
 
     a.act(Action::Star(web, true));
     wait(&a, "the check a star asks for", |s| {
@@ -95,6 +100,7 @@ fn turned_off_nothing_is_checked_until_it_is_on_again() {
     a.act(Action::SetWatch {
         on: false,
         every_min: 15,
+        shown_group: false,
     });
     a.settle();
     assert!(a.state().changes.checked.is_empty());
@@ -109,6 +115,7 @@ fn turned_off_nothing_is_checked_until_it_is_on_again() {
     a.act(Action::SetWatch {
         on: true,
         every_min: 30,
+        shown_group: false,
     });
     wait(&a, "the check turning on asks for", |s| {
         s.changes.checked.contains_key(&web)
@@ -130,6 +137,7 @@ fn the_window_learns_when_the_next_round_is_due() {
     a.act(Action::SetWatch {
         on: true,
         every_min: 30,
+        shown_group: false,
     });
     wait(&a, "the next round, 30 minutes after it", |s| {
         next_in(s, 30, before)
@@ -138,6 +146,7 @@ fn the_window_learns_when_the_next_round_is_due() {
     a.act(Action::SetWatch {
         on: false,
         every_min: 30,
+        shown_group: false,
     });
     a.settle();
     assert_eq!(a.state().changes.next_ms, None);
@@ -163,6 +172,7 @@ fn a_new_interval_takes_away_the_time_worked_out_for_the_old_one() {
     a.act(Action::SetWatch {
         on: true,
         every_min: 30,
+        shown_group: false,
     });
     a.settle();
     assert_eq!(a.state().changes.next_ms, None);

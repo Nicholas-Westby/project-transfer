@@ -217,7 +217,8 @@ installs and updates do not build the tool or fetch models.
 
 `UI_SHOTS_DIR=<folder> cargo test --test ui screenshots` draws every screen
 of the UI tests to PNG files in that folder, and `UI_SHOTS_ONLY=<start>`
-keeps those whose names start so. The `t-` ones show each theme on the main
+keeps those whose names start so. `UI_SHOTS_THEME=<theme>` draws all of them
+in one theme. The `t-` ones show each theme on the main
 window, a transfer preview, Settings and a sheet
 at 1x and 2x (`t-<theme>-<screen>-<density>`). The illustrated themes
 also have captures at other densities and text sizes. Compare each theme's

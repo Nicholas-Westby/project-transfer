@@ -104,14 +104,14 @@ fn scrolling_away_while_a_command_runs_stops_following_it() {
     h.hover_at(showing.center());
     h.event(Event::MouseWheel {
         unit: MouseWheelUnit::Point,
-        delta: vec2(0.0, 300.0),
+        delta: vec2(0.0, -120.0),
         phase: TouchPhase::Move,
         source: MouseWheelSource::Unknown,
         modifiers: Modifiers::NONE,
     });
     h.run_ok();
     let away = h.get_by_label(BUTTON).rect().top();
-    assert!(away > showing.top());
+    assert!(away < showing.top());
     fake.update(|s| s.command_runs.get_mut(&HOOKS).unwrap().lines = lines(24));
     h.run_ok();
     assert_eq!(h.get_by_label(BUTTON).rect().top(), away);

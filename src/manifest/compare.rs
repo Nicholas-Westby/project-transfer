@@ -106,7 +106,8 @@ pub fn compare(src: &Manifest, dst: &Manifest) -> Plan {
                 let files = dst
                     .entries
                     .iter()
-                    .filter(|e| e.rel.starts_with(&prefix) && matches!(e.kind, Kind::File { .. }))
+                    // Links too: they go with the folder as its files do.
+                    .filter(|e| e.rel.starts_with(&prefix) && e.kind != Kind::Dir)
                     .count() as u64;
                 Change::RemoveDir {
                     rel: d.rel.clone(),

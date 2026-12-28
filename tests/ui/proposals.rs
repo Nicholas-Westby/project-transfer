@@ -308,6 +308,8 @@ fn deciding_later_puts_it_off_until_asked_for_again() {
     h.get_by_label("Decide later").click();
     h.run_ok();
     assert!(dialogs(&h).is_empty());
+    h.get_by_label("Inbox. 1 waiting").click();
+    h.run_ok();
     h.get_by_label("Review proposed commands").click();
     h.run_ok();
     h.get_by_label("Desktop Swift Heron proposes a new command: Tag release");
@@ -315,6 +317,6 @@ fn deciding_later_puts_it_off_until_asked_for_again() {
     h.key_press(egui::Key::Escape);
     h.run_ok();
     assert!(dialogs(&h).is_empty());
-    h.get_by_label("Review proposed commands");
+    h.get_by_label("Inbox. 1 waiting");
     assert!(fake.actions().is_empty(), "{:?}", fake.actions());
 }

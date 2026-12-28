@@ -75,6 +75,12 @@ impl Search {
         (wide >= widgets::text_width(ui, label)).then_some(wide.min(widest(ui, label)))
     }
 
+    /// Has the field of `scope` look for `text` once it shows.
+    pub fn show(&mut self, scope: Uuid, text: String) {
+        self.scope = Some(scope);
+        self.text = text;
+    }
+
     pub fn query(&self) -> String {
         self.text.trim().to_lowercase()
     }

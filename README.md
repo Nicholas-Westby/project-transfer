@@ -63,8 +63,28 @@ back to your work. To hide the **Tour** buttons and the list in Help, untick
    there. **A mirror can replace or delete destination files.** Changes that
    would overwrite newer work start unticked.
 
-Star projects to check for changes automatically. Use **Select** to transfer
-several at once. Right-click a project to reveal any of its folders in Finder
+### See what differs
+
+**Home** lists the projects of the group you show, and for each whether there
+is something to push or pull. The app checks them by itself; **Settings →
+General → Checks for changes** says how often, and can check starred projects
+only. Star a project to have it checked while another group shows too.
+
+Once a project has been transferred, its page lists the files that changed on
+each computer. This computer's have a square, the other one's a circle. Untick
+what should stay, then push or pull right there: that runs without a preview,
+as the list has shown every file. The button is red and says how many files it
+deletes, and where. Once all of it went, the bottom of the window says so and
+the files are off the list. If anything has changed since, the preview opens
+instead. It also opens for long lists, for a repository that was deleted and
+for a file that changed on both, with its two copies side by side. **More ways
+to transfer** has **Sync** and the other choices.
+
+**Find** (Ctrl+K or ⌘K) goes to any project, command, folder, group or
+setting. **Inbox** keeps what came from other computers: messages, notes,
+proposed commands you put off and files that were pushed here.
+
+Use **Select** to transfer several projects at once. Right-click a project to reveal any of its folders in Finder
 or File Explorer, or open it in your Linux file manager. The **…** menu on a
 folder does the same.
 
@@ -82,9 +102,10 @@ still shows it as changed. Programs name the files with `files` in
 
 Right-click a project and choose **Move to Archive** to take it out of the
 list, or **Move to new group…** for a group of your own. The title of the
-project list swaps between **Main** and your groups, renames the one that shows
-and deletes any of them but **Main**. In a group, right-click a project and
-choose **Move to Main** to bring it back.
+project list swaps between **Main** and your groups, as do the names at the top
+of **Home**. In a group, right-click a project and choose **Move to Main** to
+bring it back. **Manage groups…** shows all of them at once: rename, reorder
+and delete them there, or tick projects and move them.
 
 To move several at once, choose **Move several projects…** in that menu, or
 **Select** beside it. Tick them, then choose **Move to group**.

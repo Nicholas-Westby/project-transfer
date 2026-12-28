@@ -37,7 +37,7 @@ pub(super) struct Looked {
 }
 
 /// Scans both copies of `req.project` and counts each side's newer files,
-/// and with `list` lists them too. `theirs` is the other computer's list of
+/// and lists them in `list`, if given. `theirs` is the other computer's list of
 /// projects. With `known`, the look is a check for changes, which hashes
 /// only what `known` can't answer.
 pub(super) async fn look(
@@ -46,7 +46,7 @@ pub(super) async fn look(
     req: &TransferRequest,
     theirs: &[ProjectSummary],
     known: Option<&mut Known>,
-    list: bool,
+    list: Option<Paths>,
 ) -> anyhow::Result<Looked> {
     // Scanned under the ids the preview uses, as `prepare` does.
     let mut projects = shared.projects.read().await.clone();
@@ -87,7 +87,7 @@ pub(super) async fn look(
         home: shared.home.as_deref(),
         kept_by,
         known,
-        paths: list.then(Paths::default),
+        paths: list,
     };
     let mut compared = 0;
     for f in folders(local.as_ref(), info.as_ref()) {
@@ -168,6 +168,9 @@ impl Look<'_> {
         }
         if let Some(p) = self.paths.as_mut() {
             p.folder = f.name.clone();
+            if let Some(l) = &mut p.listing {
+                l.start(f.id, &f.name);
+            }
         }
         if check && !f.there {
             return only_here(ctx, f, tally, self.paths.as_mut()).await;

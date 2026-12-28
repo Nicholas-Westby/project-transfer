@@ -194,12 +194,18 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Pi
             continue;
         }
         let held = preview::held(title, files, items);
+        // Which computer loses them, right where they are listed.
+        let named = match (title, p.request.direction) {
+            ("Removed", Direction::Push) => "Removed there",
+            ("Removed", Direction::Pull) => "Removed here",
+            _ => title,
+        };
         let header = match unticked {
             _ if what == Lists::Found => {
-                format!("{title} ({} found)", items.len())
+                format!("{named} ({} found)", items.len())
             }
-            0 => format!("{title} ({held})"),
-            n => format!("{title} ({held}, {n} unticked)"),
+            0 => format!("{named} ({held})"),
+            n => format!("{named} ({held}, {n} unticked)"),
         };
         // A batch has a list of each kind for every project.
         let called = match what {

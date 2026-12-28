@@ -8,8 +8,10 @@ use crate::model::{InstanceId, ProjectId};
 use crate::net::{Connection, Disconnected, lost, on_peer};
 use crate::protocol::{ProjectSummary, Request, Response};
 use crate::transfer::check::{self, Found, Known};
+use crate::transfer::listed::Listing;
 use crate::transfer::projects::now_ms;
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tracing::{debug, info};
 
@@ -37,7 +39,7 @@ impl Core {
         let (mut checked, mut retried) = (0, None);
         if let Some((mut conn, mut theirs)) = self.open_round(peer, &name, &list).await {
             while let Some(p) = self.next(&mut list) {
-                let (watching, starred) = self.watching(peer, p);
+                let (watching, covered) = self.watching(peer, p);
                 if !watching {
                     break;
                 }
@@ -45,11 +47,11 @@ impl Core {
                     self.later(p, &mut list);
                     break;
                 }
-                if !starred {
+                if !covered {
                     continue;
                 }
                 self.ui.update(|s| s.changes.checking = Some(p));
-                let looked = check::check(&mut conn, &self.shared, p, &theirs, known);
+                let looked = check::check_listed(&mut conn, &self.shared, p, &theirs, known);
                 let result = tokio::select! {
                     r = tokio::time::timeout(LIMIT, looked) => r,
                     _ = self.watcher.stop.notified() => {
@@ -96,7 +98,7 @@ impl Core {
         }
         self.ui.update(|s| s.changes.checking = None);
         let took = started.elapsed().as_secs_f64();
-        debug!("changes: checked {checked} starred projects with {name} in {took:.1} s");
+        debug!("changes: checked {checked} projects with {name} in {took:.1} s");
     }
 
     /// A connection for the round. Unreachable, the status poll says so;
@@ -140,12 +142,11 @@ impl Core {
         list.pop_front()
     }
 
-    /// Whether checks with `peer` still go on, and `project` is starred.
+    /// Whether checks with `peer` still go on, and cover `project`.
     fn watching(&self, peer: InstanceId, project: ProjectId) -> (bool, bool) {
         let s = self.ui.lock();
-        let w = &s.me.watch;
-        let starred = w.starred.contains(&project) && s.project(project).is_some();
-        (s.selected_peer == Some(peer) && w.on, starred)
+        let covered = s.me.checks(project) && s.project(project).is_some();
+        (s.selected_peer == Some(peer) && s.me.watch.on, covered)
     }
 
     /// A connection for checks, and the other computer's projects. Its
@@ -169,16 +170,25 @@ impl Core {
     }
 
     /// Shows what a check of `project` found, unless the window moved on to
-    /// another computer, checks were turned off or the star taken away.
-    fn record(&self, peer: InstanceId, project: ProjectId, found: Result<Found, String>) {
+    /// another computer, or checks no longer cover it.
+    fn record(
+        &self,
+        peer: InstanceId,
+        project: ProjectId,
+        found: Result<(Found, Listing), String>,
+    ) {
+        let (found, list) = match found {
+            Ok((found, list)) => (Ok(found), list),
+            Err(why) => (Err(why), Listing::default()),
+        };
         let now = Checked {
             at_ms: now_ms(),
             found,
+            list: Arc::new(list),
         };
         let said = now.found.clone();
         let (before, project_name) = self.ui.update(|s| {
-            let w = &s.me.watch;
-            let shown = s.selected_peer == Some(peer) && w.on && w.starred.contains(&project);
+            let shown = s.selected_peer == Some(peer) && s.me.checks(project);
             let name = s
                 .project(project)
                 .map(|p| p.name.clone())

@@ -1,15 +1,2 @@
-+AddFiles
-+CopyFiles
-+DeleteGroup
-+GroupEdit
-+GroupProjects
-+NoteFiles
-+NoteSending
-+ProjectGroup
-+ProjectGroups
-+ScratchpadFiles
-+SetOpenCommand
-+ShowContextMenu
-+ShowNoteFiles
-+StopNote
-+TickLines
++DismissArrivals
++ManageGroups

@@ -9,6 +9,7 @@ use crate::model::{
     SharedCommandId, TextSize, ThemeChoice,
 };
 use crate::protocol::RunOf;
+use crate::transfer::seen::Seen;
 use crate::transfer::{BatchRequest, TransferRequest};
 use crate::viewer::FileAsk;
 use std::path::PathBuf;
@@ -84,15 +85,19 @@ pub enum Action {
     /// Downloads and installs the newer version on offer. The installer
     /// closes this copy once it has built it and opens the new one.
     InstallUpdate,
-    /// Whether the starred projects are checked for changes, and how many
-    /// minutes apart.
+    /// Whether projects are checked for changes, how many minutes apart,
+    /// and whether that is every one of the group the list shows or the
+    /// starred ones alone.
     SetWatch {
         on: bool,
         every_min: u32,
+        shown_group: bool,
     },
-    /// Stars a project, so it is checked for changes, or takes the star away.
+    /// Stars a project, so it is checked for changes whichever group the
+    /// list shows, or takes the star away.
     Star(ProjectId, bool),
-    /// Checks a starred project for changes now, or with None every one.
+    /// Checks a project for changes now, or with None every one that checks
+    /// cover (`InstanceSettings::checks`).
     CheckChanges(Option<ProjectId>),
 
     SelectPeer(InstanceId),
@@ -144,6 +149,10 @@ pub enum Action {
     SetPeerFolderPath(ProjectId, FolderId, String),
 
     Prepare(TransferRequest),
+    /// Starts a push or pull from a list of files its user had in front of
+    /// them. It runs without a preview only if it would do just that;
+    /// otherwise the preview shows (`transfer::seen`).
+    Transfer(TransferRequest, Seen),
     /// Like `Prepare`, but the direction is whichever side has more files
     /// with newer changes; the request's own is ignored.
     PrepareSync(TransferRequest),
@@ -263,6 +272,8 @@ pub enum Action {
     SetTours(bool),
     SetNotifications(crate::notifications::Preferences),
     PreviewNotification(crate::notifications::Sound, crate::notifications::Kind),
+    /// Takes transfers that arrived off the inbox.
+    DismissArrivals(Vec<uuid::Uuid>),
     /// Dismiss only items seen in the snapshot the user acted on.
     DismissNotifications(Vec<uuid::Uuid>),
 }

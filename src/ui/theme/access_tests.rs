@@ -33,7 +33,7 @@ fn pair(v: &mut Vec<Pair>, what: impl Into<String>, fg: Color32, bg: Color32, ne
 }
 
 /// The colours text is drawn in, everywhere but in an empty field.
-fn texts(p: &Palette) -> [(&'static str, Color32); 6] {
+fn texts(p: &Palette) -> [(&'static str, Color32); 8] {
     [
         ("ink", p.ink),
         ("secondary text", p.muted()),
@@ -41,6 +41,8 @@ fn texts(p: &Palette) -> [(&'static str, Color32); 6] {
         ("added", p.added),
         ("changed", p.changed),
         ("removed", p.removed),
+        ("this computer", p.here),
+        ("the other computer", p.there),
     ]
 }
 

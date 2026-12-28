@@ -60,9 +60,9 @@ fn more_projects(s: &mut UiState, more: u128) {
     }
 }
 
-/// Eight more projects: the list grows and still ends in the window.
+/// Four more projects: the list grows and still ends in the window.
 fn more_rows(s: &mut UiState) {
-    more_projects(s, 8);
+    more_projects(s, 4);
 }
 
 /// Sixty more projects: the list runs far past the window.
