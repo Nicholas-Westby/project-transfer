@@ -1,21 +1,16 @@
-//! The groups of the project list, such as an archive: the list's title,
-//! which swaps between them, and what moves projects from one to another.
+//! The groups of the project list, such as an archive: swapping
+//! between them, and what moves projects from one to another.
 //! The window makes each change on its own copy too and shows that until
 //! the settings have it, as it does for the list's order.
 
 use super::project_order::SAVE_WAIT;
-use super::theme::{Palette, semibold};
-use super::tips::Tips as _;
-use super::{App, Confirm, Sheet, marks, menu, said, selection, tips, widgets};
+use super::{App, Sheet, selection, tips};
 use crate::core::{Action, UiState};
 use crate::model::project_groups::{ARCHIVE, GroupEdit, MAIN, ProjectGroups};
 use crate::model::{Project, ProjectId};
-use egui::{FontId, RichText, Ui};
+use egui::Ui;
 use std::time::Instant;
 use uuid::Uuid;
-
-/// What the mark beside the title takes, with the gap before it.
-const MARK: f32 = 16.0;
 
 /// Groups as just changed, until the settings have them.
 #[derive(Clone, Debug, PartialEq)]
@@ -199,77 +194,6 @@ impl App {
             to = Some(To::New);
         }
         to
-    }
-
-    /// The list's title, a menu of the groups. Up to `room` points wide.
-    pub(super) fn groups_button(&mut self, ui: &mut Ui, s: &UiState, room: f32) {
-        let pal = Palette::of(ui.ctx());
-        let groups = self.groups(s).clone();
-        let showing = groups.showing();
-        let title = match showing {
-            Some(g) => g.name.as_str(),
-            None if groups.is_empty() => "Projects",
-            None => MAIN,
-        };
-        // Beside all that the heading can hold, a small list has room for the
-        // title in smaller letters only.
-        let wide = |size: f32| {
-            let font = FontId::new(size, semibold());
-            let text = ui.painter().layout_no_wrap(title.into(), font, pal.ink);
-            text.size().x + MARK
-        };
-        let sizes = [15.0, 14.0, 13.0, 12.0];
-        let size = sizes.into_iter().find(|size| wide(*size) <= room);
-        let font = FontId::new(size.unwrap_or(15.0), semibold());
-        let text = RichText::new(title).font(font).color(pal.ink);
-        let button = ui.scope(|ui| {
-            ui.set_max_width(room);
-            widgets::dropdown(ui, text, false)
-        });
-        let button = button
-            .inner
-            .tip("Show another group of projects, or make one.");
-        let button = match groups.is_empty() {
-            true => button,
-            false => said::named(button, &format!("{title}, project group")),
-        };
-        let count = |id: Option<Uuid>| {
-            let all = s.projects.iter();
-            all.filter(|p| groups.of(p.id) == id).count()
-        };
-        let now = showing.map(|g| g.id);
-        let at = groups.groups.iter().position(|g| Some(g.id) == now);
-        let menu = menu::under(&button, "Project groups").width(220.0);
-        let mut show = None;
-        menu.start(at.map_or(0, |i| i + 1)).show(|ui| {
-            let main = std::iter::once((None, MAIN));
-            let named = groups.groups.iter().map(|g| (Some(g.id), g.name.as_str()));
-            for (id, name) in main.chain(named) {
-                let text = format!("{name} ({})", count(id));
-                if marks::choice(ui, id == now, text).clicked() {
-                    show = Some(id);
-                }
-            }
-            ui.separator();
-            if ui.button("New group…").clicked() {
-                self.view.sheet = Sheet::ProjectGroup(super::group_sheet::Draft::new(vec![]));
-            }
-            if let Some(g) = showing {
-                if ui.button("Rename group…").clicked() {
-                    let draft = super::group_sheet::Draft::renaming(g.id, &g.name);
-                    self.view.sheet = Sheet::ProjectGroup(draft);
-                }
-                let delete = RichText::new("Delete group…").color(pal.removed);
-                if ui.button(delete).clicked() {
-                    self.view.confirm = Some(Confirm::DeleteGroup(g.id));
-                }
-            }
-            ui.separator();
-            menu::note(ui, "Right-click a project to move it to another group.");
-        });
-        if let Some(to) = show {
-            self.show_group(s, to);
-        }
     }
 }
 

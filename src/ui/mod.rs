@@ -50,6 +50,7 @@ mod focus;
 mod folder_columns;
 mod folders;
 mod group_sheet;
+mod group_title;
 mod held;
 pub mod help;
 mod help_keys;

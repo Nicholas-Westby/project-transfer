@@ -96,9 +96,16 @@ impl Core {
                 Change::Send(peer, Note { name, text }, files)
             }
         };
+        let going = match &change {
+            Change::Clear(id) => self.going(*id),
+            _ => None,
+        };
         match self.change_note(change, None).await {
             Ok(Done::Saved(id)) => Reply::json(200, &json!({"id":id, "saved":true})),
-            Ok(Done::Cleared) => Reply::json(200, &json!({"cleared":true})),
+            Ok(Done::Cleared) => {
+                super::scratchpad_files::gone(going).await;
+                Reply::json(200, &json!({"cleared":true}))
+            }
             Ok(Done::Sent(links)) => {
                 let mut said = json!({"delivered":true});
                 if links > 0 {

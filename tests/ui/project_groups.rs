@@ -173,7 +173,11 @@ fn deleting_a_group_asks_first_and_deletes_no_project() {
     click(&mut h, "Archive (1)");
     save(&f, &mut h);
     click(&mut h, "Archive, project group");
-    click(&mut h, "Delete group…");
+    assert!(
+        h.query_by_label("Delete group Main…").is_none(),
+        "Main always stays"
+    );
+    click(&mut h, "Delete group Archive…");
     click(&mut h, "Delete group");
     assert_eq!(
         f.actions().last(),
@@ -211,4 +215,43 @@ fn ticked_projects_move_together_from_the_panel_and_from_a_row() {
         };
         assert_eq!(*projects, [s.projects[0].id, s.projects[1].id]);
     }
+}
+
+#[test]
+fn a_group_is_deleted_without_showing_it() {
+    let f = archived();
+    let mut h = open(&f);
+    click(&mut h, "Main, project group");
+    assert!(h.query_by_label("Delete group Main…").is_none());
+    click(&mut h, "Delete group Archive…");
+    h.get_by_label("Delete the group Archive?");
+    click(&mut h, "Delete group");
+    save(&f, &mut h);
+    assert!(in_list(&h, FIRST) && in_list(&h, SECOND));
+}
+
+#[test]
+fn the_title_starts_moving_several_projects_out_of_a_group() {
+    let f = archived();
+    let both: Vec<_> = f.snapshot().projects.iter().map(|p| p.id).collect();
+    f.update(|s| {
+        let groups = &mut s.me.project_groups;
+        let edits = [
+            GroupEdit::Move(both.clone(), Some(id(90))),
+            GroupEdit::Show(Some(id(90))),
+        ];
+        for edit in edits {
+            groups.apply(edit).unwrap();
+        }
+    });
+    let mut h = open(&f);
+    click(&mut h, "Archive, project group");
+    click(&mut h, "Move several projects…");
+    for name in [FIRST, SECOND] {
+        click(&mut h, name);
+    }
+    click(&mut h, "Move to group");
+    click(&mut h, "Move to Main");
+    let want = GroupEdit::Move(both, None);
+    assert_eq!(f.actions().last(), Some(&Action::GroupProjects(want)));
 }

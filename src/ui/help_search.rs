@@ -34,8 +34,8 @@ const GUIDE: &[(&str, &str, &str)] = &[
     ),
     (
         "Archive and project groups",
-        "hide projects archive unarchive restore focus screenshots group swap",
-        "Right-click a project to move it to Archive, to a group of your own or back to Main. The title of the project list swaps between them. Tick several with Select and choose Move to group to move them together. Groups only decide what the list shows on this computer: no files, commands or permissions change, and deleting a group moves its projects to Main.",
+        "hide projects archive unarchive restore focus screenshots group swap delete remove several multiple",
+        "Right-click a project to move it to Archive, to a group of your own or back to Main. The title of the project list swaps between them, and deletes any group but Main. To move several at once, choose Move several projects… there or Select beside it, tick them, then choose Move to group. Groups only decide what the list shows on this computer: no files, commands or permissions change, and deleting a group moves its projects to Main.",
     ),
     (
         "Send only a few files",

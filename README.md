@@ -82,9 +82,12 @@ still shows it as changed. Programs name the files with `files` in
 
 Right-click a project and choose **Move to Archive** to take it out of the
 list, or **Move to new group…** for a group of your own. The title of the
-project list swaps between **Main** and your groups, and renames or deletes the
-one that shows. In a group, right-click a project and choose **Move to Main**
-to bring it back. With **Select**, **Move to group** moves all the ticked ones.
+project list swaps between **Main** and your groups, renames the one that shows
+and deletes any of them but **Main**. In a group, right-click a project and
+choose **Move to Main** to bring it back.
+
+To move several at once, choose **Move several projects…** in that menu, or
+**Select** beside it. Tick them, then choose **Move to group**.
 
 Groups only decide what the list shows on this computer. Archived projects
 keep their files, commands and permissions, and paired computers use them as

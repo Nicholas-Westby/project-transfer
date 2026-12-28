@@ -1,11 +1,13 @@
 //! Only local, configured folders can be opened from the window.
 use super::Core;
+use super::state::StateHandle;
 use crate::model::{FolderId, Os, ProjectId};
 use anyhow::{Context, ensure};
 use std::ffi::OsString;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 /// What shows a folder: the system's file manager, or nothing for a copy
 /// of the app without a window, such as one a test starts. Such a copy
@@ -32,7 +34,7 @@ impl Shower {
         }
     }
 
-    fn show(&self, dir: &Path, reveal: bool) -> anyhow::Result<()> {
+    fn show(&self, dir: &Path, reveal: bool, ui: &StateHandle) -> anyhow::Result<()> {
         ensure!(
             dir.is_absolute() && dir.is_dir(),
             "Cannot find the folder {}. Check its location and try again.",
@@ -40,7 +42,7 @@ impl Shower {
         );
         let mut cmd = opener(Os::current(), dir, reveal);
         let told = match self {
-            Shower::System => return start(&mut cmd, dir),
+            Shower::System => return start(&mut cmd, dir, ui),
             Shower::Told(told) => told,
         };
         let mut line = vec![cmd.get_program().to_string_lossy()];
@@ -61,7 +63,7 @@ impl super::AppCore {
 impl Core {
     pub(super) fn open_log_folder(&self) -> anyhow::Result<()> {
         let logs = std::path::absolute(self.shared.store.logs_dir())?;
-        self.folders.show(&logs, false)
+        self.folders.show(&logs, false, &self.ui)
     }
 
     /// Shows where the files are that came with the note `id`.
@@ -72,7 +74,8 @@ impl Core {
             note.and_then(|e| e.files.iter().find_map(|f| f.kept.clone()))
         };
         let kept = kept.context("The note's files are gone.")?;
-        self.folders.show(&std::path::absolute(&kept.path)?, false)
+        let dir = std::path::absolute(&kept.path)?;
+        self.folders.show(&dir, false, &self.ui)
     }
 
     pub(super) async fn reveal_folder(
@@ -90,8 +93,8 @@ impl Core {
             .and_then(|p| p.folders.iter().find(|f| f.id == folder))
             .and_then(|f| f.local_path.clone())
             .context("Choose a folder on this computer first.")?;
-        let folders = self.folders.clone();
-        tokio::task::spawn_blocking(move || folders.show(&dir, true)).await?
+        let (folders, ui) = (self.folders.clone(), self.ui.clone());
+        tokio::task::spawn_blocking(move || folders.show(&dir, true, &ui)).await?
     }
 }
 
@@ -137,21 +140,46 @@ fn opener(os: Os, dir: &Path, reveal: bool) -> Command {
     cmd
 }
 
-fn start(cmd: &mut Command, dir: &Path) -> anyhow::Result<()> {
+fn start(cmd: &mut Command, dir: &Path, ui: &StateHandle) -> anyhow::Result<()> {
     let mut child = cmd
         .spawn()
         .with_context(|| format!("Could not open {}. Check your file manager.", dir.display()))?;
+    let (ui, dir, from) = (ui.clone(), dir.to_owned(), Instant::now());
     // Reaped off the runtime so the opener never lingers as a zombie.
     std::thread::spawn(move || {
-        let _ = child.wait();
+        let ended = child.wait();
+        let failed = ended.is_ok_and(|status| !status.success());
+        if failed && told_by_exit(Os::current(), from.elapsed()) {
+            ui.warn(format!(
+                "No file manager opened {}. Check your file manager.",
+                dir.display()
+            ));
+        }
     });
     Ok(())
+}
+
+/// Whether an opener that failed after `ran` says that nothing opened.
+/// Explorer fails also when it opened the folder, and on Linux the opener can
+/// be the file manager itself, which ends whenever its user closes it.
+fn told_by_exit(os: Os, ran: Duration) -> bool {
+    os != Os::Windows && ran < Duration::from_secs(5)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::ffi::OsStr;
+
+    fn window() -> StateHandle {
+        let me = serde_json::from_value(serde_json::json!({
+            "id": uuid::Uuid::nil(),
+            "name": "Desk",
+            "projects_folder": "/",
+        }))
+        .unwrap();
+        StateHandle::new(crate::core::UiState::new(me, 0), None)
+    }
 
     #[test]
     fn selection_is_only_for_projects_and_only_where_supported() {
@@ -184,11 +212,34 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_opener_is_told_unless_its_exit_means_nothing() {
+        let (soon, late) = (Duration::from_millis(80), Duration::from_secs(60));
+        assert!(told_by_exit(Os::Linux, soon) && told_by_exit(Os::MacOs, soon));
+        assert!(!told_by_exit(Os::Linux, late), "closed by its user");
+        assert!(!told_by_exit(Os::Windows, soon));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_activity_says_that_no_file_manager_opened() {
+        let ui = window();
+        start(&mut Command::new("false"), Path::new("/srv/beds"), &ui).unwrap();
+        let by = Instant::now() + Duration::from_secs(5);
+        while ui.lock().activity.is_empty() {
+            assert!(Instant::now() < by, "nothing was said");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let said = ui.lock().activity.last().unwrap().text.clone();
+        assert!(said.contains("/srv/beds"), "{said}");
+    }
+
+    #[test]
     fn a_copy_without_a_window_starts_nothing_and_keeps_the_command() {
         let dir = tempfile::tempdir().unwrap();
         let kept = Shower::new(false);
-        kept.show(dir.path(), true).unwrap();
-        kept.show(dir.path(), false).unwrap();
+        let ui = window();
+        kept.show(dir.path(), true, &ui).unwrap();
+        kept.show(dir.path(), false, &ui).unwrap();
         let told = kept.take();
         let program = opener(Os::current(), dir.path(), true);
         let program = program.get_program().to_string_lossy();
@@ -199,7 +250,7 @@ mod tests {
         }
         assert!(kept.take().is_empty(), "each is told once");
         // A folder that is gone is still an error, and no command.
-        assert!(kept.show(&dir.path().join("gone"), true).is_err());
+        assert!(kept.show(&dir.path().join("gone"), true, &ui).is_err());
         assert!(kept.take().is_empty());
         assert!(Shower::new(true).take().is_empty());
     }

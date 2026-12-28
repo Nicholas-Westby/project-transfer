@@ -19,7 +19,7 @@ pub fn validate_rel(rel: &str) -> Result<(), String> {
     }
     let b = rel.as_bytes();
     if b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' {
-        return bad("it starts with a drive letter");
+        return bad("it starts with a letter and a colon, which Windows reads as a drive");
     }
     // Backslash separates on Windows, so it could hide a ".." or a link
     // from the checks below; such a name cannot exist there anyway.

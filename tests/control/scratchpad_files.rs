@@ -121,3 +121,22 @@ fn what_cannot_be_sent_is_named() {
     let empty = json!({"action":"save","name":"x","files":[]});
     assert_eq!(api.post(PATH, empty).0, 400);
 }
+
+#[test]
+fn a_program_hears_that_a_note_is_cleared_once_its_files_are_gone() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let from = tempfile::tempdir().unwrap();
+    for n in 0..200 {
+        std::fs::write(from.path().join(format!("{n}.txt")), "mint").unwrap();
+    }
+    let pair = paired_cores(start_with_api(dh.path()), start_with_api(ds.path()));
+    let (caller, host) = (api(&pair.sandbox), api(&pair.host));
+    let ask = json!({"action":"send","computer":pair.host_id,"files":[from.path()]});
+    assert_eq!(caller.post(PATH, ask).0, 200);
+    let note = host.json(PATH).1["notes"][0].clone();
+    let there = Path::new(note["files"][0]["path"].as_str().unwrap()).to_owned();
+    assert!(there.exists());
+    let answer = host.post(PATH, json!({"action":"clear","id":note["id"]}));
+    assert_eq!(answer, (200, json!({"cleared":true})));
+    assert!(!there.parent().unwrap().exists());
+}

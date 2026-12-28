@@ -123,8 +123,8 @@ impl App {
         resizable.then(|| self.list_edge(ui, list.response.rect, size))
     }
 
-    /// The title, which swaps between groups, the way to sort the projects, and the way into ticking several
-    /// of them and back out.
+    /// The title, which swaps between groups, the way to sort the projects,
+    /// and the way into ticking several of them and back out.
     fn list_header(&mut self, ui: &mut Ui, s: &UiState, listed: usize) {
         let pal = Palette::of(ui.ctx());
         ui.horizontal(|ui| {
@@ -160,7 +160,7 @@ impl App {
                         Os::Windows | Os::Linux => "Ctrl",
                     };
                     let select = ticking(ui, "Select").tip(format!(
-                        "Tick several projects to push, pull or sync them together. \
+                        "Tick several projects to push, pull, sync or move them together. \
                              {key}-click or Shift-click a project to start ticking too."
                     ));
                     if select.clicked() {

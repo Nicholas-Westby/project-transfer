@@ -5,11 +5,11 @@ use super::{Core, lock};
 use crate::model::InstanceId;
 use crate::net::{Connection, NoteFiles};
 use crate::protocol::Response;
-use crate::scratchpad::files::{Attached, copy_into, gather};
+use crate::scratchpad::files::{Attached, Kept, copy_into, gather};
 use crate::scratchpad::{Delivery, Done, Note};
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -35,7 +35,28 @@ async fn on_disk<T: Send + 'static>(
     done.map_err(|why| (400, why))
 }
 
+/// Waits until the files of a cleared note are off the disk, unless something
+/// still has them, such as the note open in the window.
+pub(super) async fn gone(files: Option<(Weak<Kept>, PathBuf)>) {
+    let Some((kept, path)) = files else {
+        return;
+    };
+    // A large folder may take longer, and is no reason to keep a program.
+    let by = tokio::time::Instant::now() + Duration::from_secs(5);
+    while kept.strong_count() == 0 && path.exists() && tokio::time::Instant::now() < by {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
 impl Core {
+    /// What keeps the files that came with the note `id`, and where.
+    pub(super) fn going(&self, id: Uuid) -> Option<(Weak<Kept>, PathBuf)> {
+        let s = self.ui.lock();
+        let note = s.scratchpad.iter().find(|e| e.id == id)?;
+        let kept = note.files.iter().find_map(|f| f.kept.as_ref())?;
+        Some((Arc::downgrade(kept), kept.path.clone()))
+    }
+
     /// Sends `note` with `files`. `request` is what the window asked by;
     /// None for a program.
     pub(super) async fn send_with_files(

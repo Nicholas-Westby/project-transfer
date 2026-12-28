@@ -28,8 +28,8 @@ impl App {
             ui,
             match chosen.len() {
                 0 => {
-                    "Tick projects in the list to push, pull or sync them together. Shift-click \
-                     ticks every project between two."
+                    "Tick projects in the list to push, pull or sync them together, or to move \
+                     them to another group. Shift-click ticks every project between two."
                 }
                 _ => {
                     "Each is compared first. One preview shows them all before anything is written."
