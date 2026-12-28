@@ -62,6 +62,7 @@ async fn paired_without_push_is_refused_for_begin_push() {
         project: p,
         expected_path: "/tmp/app".into(),
         home_hints: Default::default(),
+        only: false,
     };
     let reason = refusal(conn.request(&begin).await.unwrap());
     assert!(reason.contains("push"), "{reason}");

@@ -137,6 +137,7 @@ async fn a_push_that_writes_one_spelling_and_removes_another_keeps_the_file() {
         folder: p.primary,
         expected_path: dest.display().to_string(),
         home_hints: Default::default(),
+        only: false,
     };
     assert_eq!(conn.request(&begin).await.unwrap(), Response::Ok);
     let put = Request::PutFile {

@@ -2,10 +2,12 @@
 //! built it, and where the UI moving on is noticed.
 
 use super::control_pull_words::WhyStopped;
-use crate::model::{FolderId, ProjectId};
+use crate::manifest::Change;
+use crate::model::{Direction, FolderId, ProjectId};
 use crate::net::Connection;
 use crate::transfer::{BatchRequest, Preview, TransferRequest};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::mem::{Discriminant, discriminant};
 use tokio_util::sync::CancellationToken;
 
 /// The request behind the open preview as the user made it, for comparing
@@ -34,7 +36,27 @@ pub(super) struct Slot<C = Connection> {
     pub(super) why: Option<WhyStopped>,
     /// Lines ticked or unticked in the open preview, oldest first, so that
     /// comparing it again doesn't undo them.
-    choices: Vec<Choice>,
+    choices: Vec<(Choice, Option<Seen>)>,
+}
+
+/// What a line was as it was ticked: which way the preview went, and what
+/// kind of change it showed there, if the line has one of its own.
+type Seen = (Direction, Option<Discriminant<Change>>);
+
+/// What each line of `p` that `choices` are about is.
+fn seen<'p>(p: &'p Preview) -> impl Fn(&Choice) -> Option<Seen> + 'p {
+    let kinds: HashMap<(FolderId, &str), _> = p
+        .folders
+        .iter()
+        .flat_map(|f| {
+            let changes = f.plan.changes.iter();
+            changes.map(|c| ((f.folder, c.rel()), discriminant(c)))
+        })
+        .collect();
+    move |c| {
+        let kind = kinds.get(&(c.folder, c.rel.as_str())).copied();
+        (p.request.project == c.project).then_some((p.request.direction, kind))
+    }
 }
 
 /// A line of a preview ticked or unticked: its project, folder and path.
@@ -123,24 +145,33 @@ impl<C> Slot<C> {
     /// Records lines ticked or unticked, and makes the choices in the
     /// preview waiting here.
     pub(super) fn choose(&mut self, choices: Vec<Choice>) {
-        if let Some((_, p)) = &mut self.ready {
-            apply_all(&choices, p);
-        }
-        for p in self
-            .batch
-            .iter_mut()
-            .flat_map(|(_, ps)| ps.iter_mut().flatten())
-        {
+        let one = self.ready.iter_mut().map(|(_, p)| p);
+        let several = self.batch.iter_mut().flat_map(|(_, ps)| ps);
+        let mut was = vec![None; choices.len()];
+        for p in one.chain(several.flatten()) {
+            let seen = seen(p);
+            for (was, c) in was.iter_mut().zip(&choices) {
+                *was = was.or_else(|| seen(c));
+            }
+            drop(seen);
             apply_all(&choices, p);
         }
         let new: HashSet<_> = choices.iter().map(Choice::line).collect();
-        self.choices.retain(|o| !new.contains(&o.line()));
-        self.choices.extend(choices);
+        self.choices.retain(|(o, _)| !new.contains(&o.line()));
+        self.choices.extend(choices.into_iter().zip(was));
     }
 
-    /// Makes the choices so far in a new preview of the same request.
+    /// Makes the choices so far in a new preview of the same request. A line
+    /// ticked as one thing isn't ticked as another: a file that was to be
+    /// sent could by now be one to remove, as the sync turned around.
     pub(super) fn apply_choices(&self, p: &mut Preview) {
-        for c in &self.choices {
+        let holds: Vec<bool> = {
+            let seen = seen(p);
+            let same =
+                |(c, was): &(Choice, Option<Seen>)| !c.ticked || was.is_none() || *was == seen(c);
+            self.choices.iter().map(same).collect()
+        };
+        for ((c, _), _) in self.choices.iter().zip(holds).filter(|(_, holds)| *holds) {
             c.apply(p);
         }
     }

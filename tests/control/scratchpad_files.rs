@@ -67,7 +67,14 @@ fn files_and_folders_arrive_whole_and_go_with_their_note() {
     // A change of its text keeps its files, and an empty list drops them.
     let edit = json!({"action":"save","id":note["id"],"name":"Beds","text":"seen"});
     assert_eq!(host.post(PATH, edit).0, 200);
+    // So does one of its name alone, which keeps the text as well.
+    let named = json!({"action":"save","id":note["id"],"name":"Plots"});
+    assert_eq!(host.post(PATH, named).0, 200);
     let now = host.json(PATH).1["notes"][0].clone();
+    assert_eq!(
+        (&now["name"], &now["text"]),
+        (&json!("Plots"), &json!("seen"))
+    );
     assert_eq!(
         (&now["files"], &now["from"]),
         (&note["files"], &json!(null))

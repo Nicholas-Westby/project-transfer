@@ -180,6 +180,10 @@ pub enum Request {
         /// As `Manifest::home_hint`, for each folder that has one.
         #[serde(default)]
         home_hints: HashMap<FolderId, String>,
+        /// Chosen files alone are on their way, so none of the project's
+        /// other folders gets a place by this.
+        #[serde(default)]
+        only: bool,
     },
     /// Followed by `size` raw bytes.
     PutFile {

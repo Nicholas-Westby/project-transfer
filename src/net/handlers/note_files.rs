@@ -71,7 +71,13 @@ pub(super) async fn receive<S: AsyncRead + AsyncWrite + Unpin + Send>(
             _ => None,
         })
         .collect();
-    match take(stream, &wanted, "that computer", IDLE).await {
+    let mut answer = answer;
+    let taken = tokio::select! {
+        taken = take(stream, &wanted, "that computer", IDLE) => taken,
+        // None comes before the files, so the core lets it add no note now.
+        _ = &mut answer => bail!("{who} may no longer add a note here"),
+    };
+    match taken {
         Ok(()) => {}
         Err(Unkept::Lost(why)) => bail!("{who} didn't send all the files of a note: {why}"),
         Err(Unkept::Refused(why)) => {

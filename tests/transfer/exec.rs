@@ -52,6 +52,7 @@ async fn a_push_from_windows_keeps_the_bit_here() {
             folder: p.primary,
             expected_path: dest.display().to_string(),
             home_hints: Default::default(),
+            only: false,
         };
         assert_eq!(conn.request(&begin).await.unwrap(), Response::Ok);
         for rel in ["install", new.as_str()] {

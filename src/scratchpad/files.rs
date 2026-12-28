@@ -19,6 +19,9 @@ pub use shelf::{Kept, Shelf};
 
 /// The most files and folders one note has, all that is in a folder counted.
 pub const MAX_ITEMS: usize = 10_000;
+/// How deep a folder may go. Removing one holds a folder open for each level,
+/// and a system lets an app hold only so many.
+const MAX_DEPTH: usize = 64;
 /// The most bytes they come to.
 pub const MAX_BYTES: u64 = 4_000_000_000;
 
@@ -182,6 +185,11 @@ pub fn check(items: &[Entry], os: Os) -> Result<u64, String> {
         if name.len() > 255 || rel.len() > 4096 {
             return Err(format!("`{shown}` has too long a name. Shorten it."));
         }
+        if rel.split('/').count() > MAX_DEPTH {
+            return Err(format!(
+                "`{shown}` is in more than {MAX_DEPTH} folders. Move it out of some of them."
+            ));
+        }
         if os == Os::Windows && windows_problem(name).is_some() {
             return Err(format!(
                 "`{shown}` has a name that Windows can't keep. Rename it, then try again."
@@ -219,8 +227,26 @@ pub fn check(items: &[Entry], os: Os) -> Result<u64, String> {
 }
 
 /// Copies `all` into the folder `to`, and replaces nothing there: a name
-/// that is taken gets a number. Returns how many files that were.
+/// that is taken gets a number. Returns how many files that were. If one
+/// can't be saved, none stay: a cut-off file would look like a whole one.
 pub fn copy_into(all: &[Attached], to: &Path) -> Result<u64, String> {
+    let mut made = Vec::new();
+    let copied = copy_all(all, to, &mut made);
+    if copied.is_err() {
+        // Only what was made here. A folder that has got something else in it
+        // since isn't empty, and stays.
+        for (at, folder) in made.iter().rev() {
+            let _ = match folder {
+                true => std::fs::remove_dir(at),
+                false => std::fs::remove_file(at),
+            };
+        }
+    }
+    copied
+}
+
+/// Copies them, adding each file and folder it makes to `made`.
+fn copy_all(all: &[Attached], to: &Path, made: &mut Vec<(PathBuf, bool)>) -> Result<u64, String> {
     let mut count = 0;
     for a in all {
         let parcel = gather(std::slice::from_ref(a))?;
@@ -234,10 +260,12 @@ pub fn copy_into(all: &[Attached], to: &Path) -> Result<u64, String> {
             let unkept = |e: std::io::Error| format!("`{}` couldn't be saved: {e}.", at.display());
             let Kind::File { mtime_ms, exec, .. } = item.kind else {
                 std::fs::create_dir(&at).map_err(unkept)?;
+                made.push((at, true));
                 continue;
             };
             let mut source = std::fs::File::open(from).map_err(|e| unread(from, &e))?;
             let mut file = std::fs::File::create_new(&at).map_err(unkept)?;
+            made.push((at.clone(), false));
             std::io::copy(&mut source, &mut file).map_err(unkept)?;
             settle(&file, mtime_ms, exec).map_err(unkept)?;
             count += 1;

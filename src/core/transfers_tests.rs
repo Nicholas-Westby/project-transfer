@@ -82,6 +82,40 @@ fn choice(tag: u128, folder: u128, rel: &str, ticked: bool) -> Choice {
 }
 
 #[test]
+fn a_tick_is_not_made_again_on_a_line_that_became_something_else() {
+    use crate::manifest::{Change, Entry, Kind};
+    let line = |change: Change, direction| {
+        let mut p = with_folder(1, 7);
+        p.request.direction = direction;
+        p.folders[0].plan.changes = vec![change];
+        p
+    };
+    let add = || {
+        Change::Add(Entry {
+            rel: "notes.md".into(),
+            kind: Kind::Dir,
+        })
+    };
+    let gone = || Change::RemoveFile("notes.md".into());
+    let (push, pull) = (Direction::Push, Direction::Pull);
+    for (again, ticked) in [
+        (line(add(), push), true),
+        (line(gone(), push), false),
+        (line(add(), pull), false),
+        (line(gone(), pull), false),
+    ] {
+        let mut slot: Slot<&str> = Slot::default();
+        let g = slot.reset();
+        assert!(slot.offer(g, "conn", line(add(), push)));
+        slot.choose(vec![choice(1, 7, "notes.md", true)]);
+        slot.reset();
+        let mut again = again;
+        slot.apply_choices(&mut again);
+        assert_eq!(again.folders[0].unticked.is_empty(), ticked);
+    }
+}
+
+#[test]
 fn lines_ticked_in_a_preview_stay_ticked_when_it_is_compared_again() {
     let mut slot: Slot<&str> = Slot::default();
     let asked = || Asked::One(preview(1).request, false);

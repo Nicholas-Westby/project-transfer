@@ -9,7 +9,10 @@ use super::{App, Sheet, focus, links, menu, pull_offer, rows};
 use crate::core::{Action, Batch, TransferState, UiState};
 use crate::model::{Direction, ProjectId, TransferKind};
 use crate::transfer::BatchRequest;
-use egui::{Grid, Key, RichText, Ui};
+use egui::{Grid, Id, Key, RichText, Ui};
+
+/// Where the id of the button that moves projects is kept.
+const MOVE: &str = "move ticked projects";
 
 impl App {
     pub(super) fn batch_panel(&mut self, ui: &mut Ui, s: &UiState) {
@@ -81,6 +84,7 @@ impl App {
         let label = "Move to group";
         let r = widgets::dropdown(ui, RichText::new(label), true);
         let mut to = None;
+        ui.data_mut(|d| d.insert_temp(Id::unique(MOVE), r.id));
         menu::under(&r, label).show(|ui| to = self.move_items(ui, s, &mine));
         if let Some(to) = to {
             self.send_to(s, mine, to, false);
@@ -117,6 +121,12 @@ impl App {
                 let none = links.link(ticked > 0, none, none, None);
                 if let Some(all) = &all {
                     links.or(all.id);
+                    // The projects moved out of sight took the button that
+                    // moved them along, with the keyboard on it.
+                    let gone = ui.data(|d| d.get_temp::<Id>(Id::unique(MOVE)));
+                    if ticked == 0 && gone.is_some_and(|id| ui.memory(|m| m.has_focus(id))) {
+                        all.request_focus();
+                    }
                 }
                 [all, none].map(|r| r.is_some_and(|r| r.clicked())).into()
             },
@@ -180,6 +190,8 @@ impl App {
             send_everything: self.view.send_everything,
         }));
         self.view.send_everything = false;
+        // It is for one project, and not kept for a later one either.
+        self.view.only_chosen = false;
     }
 }
 

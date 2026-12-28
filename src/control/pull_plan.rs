@@ -98,6 +98,9 @@ impl Planned {
     /// `was_here`: the project was on this computer before this pull.
     pub fn of(p: &Preview, only_here: Vec<OnlyHere>, was_here: bool) -> Planned {
         let placed = |f: &FolderPreview| (f.name.clone(), f.dest_path.clone());
+        // One that no chosen file goes to is left alone.
+        let some = |f: &&FolderPreview| f.chosen().next().is_some();
+        let goes = |f: &&FolderPreview| !p.request.only_chosen || some(f);
         let ignored = p.folders.iter().flat_map(|f| {
             let within = |dir: &String| format!("{}/{dir}", f.name);
             f.ignored.dirs.iter().map(within)
@@ -156,7 +159,7 @@ impl Planned {
             })
         });
         Planned {
-            folders: p.folders.iter().map(placed).collect(),
+            folders: p.folders.iter().filter(goes).map(placed).collect(),
             only_here,
             left_out: p.left_out.clone(),
             ignored: ignored.collect(),
@@ -170,13 +173,13 @@ impl Planned {
             claimed: p
                 .folders
                 .iter()
-                .filter(|f| f.unclaimed)
+                .filter(|f| f.unclaimed && goes(f))
                 .map(placed)
                 .collect(),
             differs: p
                 .folders
                 .iter()
-                .any(|f| f.dest_will_be_created || f.chosen().next().is_some()),
+                .any(|f| (f.dest_will_be_created && goes(&f)) || some(&f)),
             new_project: !was_here && p.link.is_none(),
             idle: None,
         }
@@ -184,7 +187,7 @@ impl Planned {
 
     /// Whether it has no folder to pull at all, each for a reason.
     pub(super) fn pulls_no_folder(&self) -> bool {
-        self.folders.is_empty() && !self.left_out.is_empty()
+        self.idle.is_none() && self.folders.is_empty() && !self.left_out.is_empty()
     }
 
     /// What a pull that ended with `s` took. A line that failed is told

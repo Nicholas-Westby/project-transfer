@@ -94,6 +94,33 @@ fn a_repository_goes_or_stays_as_one() {
     assert_eq!(goes(&f), [".git/HEAD", ".git/objects/1"]);
 }
 
+#[test]
+fn a_folder_in_a_files_place_goes_out_with_the_last_file_in_it() {
+    let place = Entry {
+        rel: "x".into(),
+        kind: Kind::Dir,
+    };
+    let mut f = folder();
+    f.plan.changes = vec![
+        Change::Replace { entry: place },
+        dir("x/deep"),
+        Change::Add(file("x/deep/a")),
+        Change::Add(file("x/b")),
+    ];
+    f.untick_all();
+    f.tick("x/deep/a");
+    f.tick("x/b");
+    f.untick("x/b");
+    assert_eq!(goes(&f), ["x", "x/deep", "x/deep/a"]);
+    f.untick("x/deep/a");
+    assert!(goes(&f).is_empty(), "{:?}", goes(&f));
+
+    // No program's paths take that file away either.
+    let mut p = preview(vec![f]);
+    let why = choose(&mut p, &asked(None, &["x/b"])).unwrap_err();
+    assert!(why.0.starts_with("`x` is of one kind"), "{why}");
+}
+
 fn preview(folders: Vec<FolderPreview>) -> Preview {
     let mut p = crate::transfer::preview::tests::preview(Vec::new());
     p.folders = folders;

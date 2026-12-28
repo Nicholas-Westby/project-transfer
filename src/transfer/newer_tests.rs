@@ -205,3 +205,24 @@ fn what_both_held_is_kept_for_every_file_a_change_touches() {
     let fp = |rel: &str| (rel.to_string(), fingerprint(rel, 1, 100));
     assert_eq!(before, [fp("a.md"), fp("old/b.md")]);
 }
+
+/// A name spelled in another case is an added one where the disk has one
+/// name for both, with no line for the old spelling.
+#[test]
+fn what_both_held_is_kept_under_the_line_that_spells_it_anew() {
+    let was = [file("Docs/a.md", 1, 100)];
+    let src = man(vec![dir("docs"), file("docs/a.md", 1, 100)]);
+    let dst = man(vec![dir("Docs"), file("Docs/a.md", 1, 100)]);
+    let mut plan = compare(&src, &dst);
+    plan.changes.retain(|c| matches!(c, Change::Add(_)));
+    let both = held(&was);
+    let read = Read {
+        dst: &dst,
+        both: Some(&both),
+        own: None,
+        usual: None,
+        one_name_per_case: true,
+    };
+    let old = fingerprint("Docs/a.md", 1, 100);
+    assert_eq!(find(&plan, &read).before, [("docs/a.md".to_string(), old)]);
+}

@@ -17,6 +17,7 @@
 +parcel
 +photo
 +planting-plan
++plots
 +pt-update-notes
 +right-click
 +scratchpad-files

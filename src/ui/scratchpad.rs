@@ -37,7 +37,8 @@ pub struct Draft {
     files: Vec<Attached>,
     /// The note that `fault`, `hides` and `links` are of. A long note is
     /// read through when it changes, not on every frame.
-    judged: Option<(Note, bool)>,
+    /// Its first file's name goes with it, which names a note without one.
+    judged: Option<(Note, Option<String>)>,
     fault: Option<String>,
     hides: bool,
     links: Arc<[Link]>,
@@ -191,16 +192,16 @@ impl Draft {
     /// What keeps the note as it stands from being saved or sent, and the
     /// links in it.
     fn judge(&mut self) {
-        let files = !self.files.is_empty();
+        let first = self.files.first().map(|a| a.name.as_str());
         let judged = self.judged.as_ref();
-        if judged.is_some_and(|(note, had)| *note == self.note && *had == files) {
+        if judged.is_some_and(|(note, had)| *note == self.note && had.as_deref() == first) {
             return;
         }
         let named = self.note.clone().named_for(&self.files);
-        self.fault = named.checked_with(files).err();
+        self.fault = named.checked_with(first.is_some()).err();
         self.hides = self.note.hides();
         self.links = crate::scratchpad::links::links(&self.note.text).into();
-        self.judged = Some((self.note.clone(), files));
+        self.judged = Some((self.note.clone(), first.map(String::from)));
     }
 
     /// What went wrong with saving or sending the note, or what keeps it

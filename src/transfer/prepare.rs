@@ -163,7 +163,8 @@ pub(super) async fn prepare_with(
                 check_names_for(&names, remote.os, &peer)?;
                 let claims = !remote.set_up && remote.exists && !remote.manifest.entries.is_empty();
                 if claims {
-                    ctx.warnings.push(unclaimed(&remote.path, &peer));
+                    ctx.warnings
+                        .push(unclaimed(&remote.path, &peer, req.only_chosen));
                 }
                 let mine = ctx
                     .local_scan(root.clone(), remote.os, remote.manifest.conditions.as_ref())
@@ -246,8 +247,9 @@ pub(super) async fn prepare_with(
                     .await?;
                 let claims = placed.new && dest.is_dir() && !mine.entries.is_empty();
                 if claims {
+                    let at = dest.display().to_string();
                     ctx.warnings
-                        .push(unclaimed(&dest.display().to_string(), &settings.name));
+                        .push(unclaimed(&at, &settings.name, req.only_chosen));
                 }
                 let side = Sides {
                     before: kept_by.folder(rf.id, &remote),
@@ -305,9 +307,10 @@ pub(super) async fn prepare_with(
 
 /// A default path can be a folder that already exists and belongs to no
 /// project; the mirror would remove what is there.
-fn unclaimed(path: &str, computer: &str) -> String {
-    format!(
-        "`{path}` already exists on {computer} and isn't part of this project yet. Files there \
-         that aren't in the source will be removed."
-    )
+fn unclaimed(path: &str, computer: &str, only_chosen: bool) -> String {
+    let then = match only_chosen {
+        true => "It becomes the project's folder if you tick a file for it.",
+        false => "Files there that aren't in the source will be removed.",
+    };
+    format!("`{path}` already exists on {computer} and isn't part of this project yet. {then}")
 }

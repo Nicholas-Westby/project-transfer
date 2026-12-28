@@ -112,6 +112,7 @@ async fn a_push_that_breaks_off_is_noted_too() {
         folder: APP,
         expected_path: d.dir.path().join("app").display().to_string(),
         home_hints: Default::default(),
+        only: false,
     };
     assert_eq!(d.ask(begin).await, Response::Ok);
     let noted = d.noted().await;

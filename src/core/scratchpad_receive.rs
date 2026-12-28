@@ -36,6 +36,12 @@ impl Core {
         Ok(note)
     }
 
+    /// Whether `from` is paired and its notes are let in.
+    pub(super) async fn takes_notes(&self, from: InstanceId, fingerprint: &str) -> bool {
+        self.note_sender(from, fingerprint).await.is_ok()
+            && !self.shared.settings.read().await.block_scratchpad
+    }
+
     /// The name of the paired computer `from`, or the answer for one that
     /// isn't paired.
     async fn note_sender(

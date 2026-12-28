@@ -242,6 +242,7 @@ fn a_scan_and_a_pushed_project_name_their_project_and_folders_alike() {
         folder: p.primary,
         expected_path: "/Users/jo/Dev/a\u{200B}pp".into(),
         home_hints: HashMap::new(),
+        only: false,
     };
     let Request::BeginPush {
         project,

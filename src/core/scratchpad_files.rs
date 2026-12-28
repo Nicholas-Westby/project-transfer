@@ -8,7 +8,7 @@ use crate::protocol::Response;
 use crate::scratchpad::files::{Attached, Kept, copy_into, gather};
 use crate::scratchpad::{Delivery, Done, Note};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
@@ -80,14 +80,19 @@ impl Core {
             });
         }
         let moved = Arc::new(AtomicU64::new(0));
+        // The other computer has all of it, or is about to.
+        let whole = AtomicBool::new(false);
         let sent = async {
             // The copies that came with a note stay while they are read.
             let all = files.clone();
             let parcel = on_disk(move || gather(&all)).await?;
             let opened = tokio::time::timeout(Duration::from_secs(15), self.note_line(peer, true));
             let mut conn = opened.await.map_err(|_| late())??;
+            // From here on it is the other computer that is waited for.
+            moved.fetch_add(1, Ordering::Relaxed);
             let tell = |done, total| {
                 moved.fetch_add(1, Ordering::Relaxed);
+                whole.store(done >= total, Ordering::Relaxed);
                 if let Some(request) = request {
                     let sending = Sending {
                         request,
@@ -102,7 +107,10 @@ impl Core {
         };
         let result = tokio::select! {
             r = sent => r,
-            () = stop.cancelled() => Ok(Done::Stopped),
+            () = stop.cancelled() => match whole.load(Ordering::Relaxed) {
+                true => Err(problem(502, super::scratchpad::UNSURE)),
+                false => Ok(Done::Stopped),
+            },
             () = stalled(&moved) => Err(late()),
         };
         if let Some(id) = request {
@@ -161,14 +169,28 @@ impl Core {
                     return drop(room.send(Err(no)));
                 }
             };
-            if room.send(Ok(kept.clone())).is_err() || came.await.is_err() {
+            if room.send(Ok(kept.clone())).is_err() {
                 return;
+            }
+            // Dropping `reply` tells the one that takes them in to hang up.
+            tokio::select! {
+                came = came => if came.is_err() { return },
+                () = core.note_refused(peer, &fingerprint) => return,
             }
             let Ok(files) = on_disk(move || Ok(kept.attached(&items))).await else {
                 return;
             };
             let _ = reply.send(core.keep_note(peer, &fingerprint, note, files).await);
         });
+    }
+}
+
+impl Core {
+    /// Ends once `peer` may no longer add a note: its files can take hours.
+    async fn note_refused(&self, peer: InstanceId, fingerprint: &str) {
+        while self.takes_notes(peer, fingerprint).await {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
     }
 }
 

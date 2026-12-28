@@ -4,7 +4,7 @@
 //! that a later transfer still tells which of them changed it.
 
 use super::preview::{FolderPreview, Preview, under_any};
-use crate::manifest::Change;
+use crate::manifest::{Change, Kind};
 use std::collections::BTreeSet;
 
 /// Folders whose changes a preview shows as one line: a repository's files
@@ -31,8 +31,22 @@ fn holds(folder: &str, rel: &str) -> bool {
 }
 
 impl FolderPreview {
+    /// Unticks the line at `rel`. A folder that takes a file's place goes
+    /// out with the last file ticked in it: ticking one ticked the folder.
     pub fn untick(&mut self, rel: &str) {
         self.unticked.insert(rel.to_owned());
+        let replaces = |c: &&Change| matches!(c, Change::Replace { .. }) && holds(c.rel(), rel);
+        let over = self.plan.changes.iter().filter(replaces);
+        let over: Vec<String> = over.map(|c| c.rel().to_owned()).collect();
+        for folder in over {
+            let is_folder = |c: &Change| matches!(c, Change::Add(e) if matches!(e.kind, Kind::Dir));
+            if !self
+                .chosen()
+                .any(|c| holds(&folder, c.rel()) && !is_folder(c))
+            {
+                self.unticked.insert(folder);
+            }
+        }
     }
 
     /// Unticks every line.
@@ -147,6 +161,19 @@ pub fn choose(p: &mut Preview, asked: &Paths) -> Result<Vec<String>, Unfit> {
         let left = f.plan.changes.iter().filter(|c| !taken(c));
         f.unticked = left.map(|c| c.rel().to_owned()).collect();
         if i == at {
+            let blocked = f.replaced.iter().find(|r| {
+                let writer = f.writer_of(r);
+                writer.is_some_and(|w| !f.is_unticked(w))
+            });
+            let mut kinds = f.chosen().filter(|c| matches!(c, Change::Replace { .. }));
+            let in_the_way = blocked.map(|r| r.rel.as_str());
+            if let Some(rel) = in_the_way.or_else(|| kinds.next().map(Change::rel)) {
+                return Err(Unfit(format!(
+                    "`{rel}` is of one kind on one computer and of another on the other, such as \
+                     a file and a folder. A transfer with \"files\" removes nothing, so it can't \
+                     take its place. Leave out what needs it, or transfer the whole project."
+                )));
+            }
             let same = wanted.iter().filter(|p| !met.contains(*p));
             idle.extend(same.map(|p| p.to_string()));
         }

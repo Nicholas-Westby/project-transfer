@@ -46,6 +46,8 @@ struct Landing<'a> {
     folder: FolderId,
     expected_path: &'a str,
     hints: &'a HashMap<FolderId, PathBuf>,
+    /// No other folder gets a place.
+    only: bool,
 }
 
 pub struct Incoming<'a> {
@@ -62,12 +64,14 @@ pub async fn handle(ctx: &Ctx<'_>, state: &mut SessionState, req: Request) -> Re
             folder,
             expected_path,
             home_hints,
+            only,
         } => {
             let hints = resolve_all(&home_hints, ctx.shared.home.as_deref());
             let landing = Landing {
                 folder,
                 expected_path: &expected_path,
                 hints: &hints,
+                only,
             };
             begin(ctx, state, project, landing).await
         }
@@ -130,6 +134,7 @@ async fn begin(
         folder,
         expected_path,
         hints,
+        only,
     } = landing;
     // Folder names become folder names here; the project's name is a label.
     for f in &project.folders {
@@ -189,11 +194,25 @@ async fn begin(
         if let Some(why) = super::folders::placed_here_only(all, &project, &me) {
             return Err(why);
         }
+        let known = all.iter().find(|p| p.id == project.id);
+        let known = known.into_iter().flat_map(|p| &p.folders);
+        let placed: Vec<_> = known
+            .filter(|f| f.local_path.is_some())
+            .map(|f| f.id)
+            .collect();
         adopt(all, &project, &pf, &HashMap::new(), Some(hints))?;
         let p = all
-            .iter()
+            .iter_mut()
             .find(|p| p.id == project.id)
             .expect("just adopted");
+        if only {
+            // Worked out for all the same, as `folder`'s own place goes by
+            // how many there are, and the preview showed that one.
+            let others = p.folders.iter_mut().filter(|f| f.id != folder);
+            for f in others.filter(|f| !placed.contains(&f.id)) {
+                f.local_path = None;
+            }
+        }
         let f = p
             .folders
             .iter()

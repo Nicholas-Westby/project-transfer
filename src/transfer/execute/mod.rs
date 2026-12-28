@@ -157,6 +157,7 @@ impl Run<'_> {
                         } else {
                             hints.clone()
                         },
+                        only: req.only_chosen,
                     };
                     self.expect_ok(&begin, "the start of the push").await?;
                     Side::Push(PathBuf::from(&fp.source_path))
@@ -275,8 +276,10 @@ impl Run<'_> {
             .map(|f| (f.folder, PathBuf::from(&f.dest_path)))
             .collect();
         let pf = shared.settings.read().await.projects_folder.clone();
-        // Where the other computer keeps a folder places none here unseen.
-        let hints = (!preview.unseen).then_some(&hints);
+        // Where the other computer keeps a folder places none here unseen,
+        // nor one that nothing was ticked in.
+        let place = !preview.unseen && !preview.request.only_chosen;
+        let hints = place.then_some(&hints);
         update_projects(shared, |all| adopt(all, &incoming, &pf, &chosen, hints)).await?;
         local_project(shared, id)
             .await

@@ -5840,6 +5840,7 @@ plist
 plot
 plot-01
 plot-02
+plots
 ploy
 plucky
 plugins

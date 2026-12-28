@@ -109,6 +109,13 @@ pub(super) fn find(plan: &Plan, read: &Read) -> Found {
                 Kind::Dir => within(read.dst, &e.rel).collect(),
                 _ => vec![e],
             };
+            // By the line that writes over them, which says whether they
+            // stay: no line has the name as it is spelled there.
+            for &g in &goes {
+                if let Was::Held(fp) = was(read, g, &mut seen) {
+                    found.before.push((rel.to_string(), fp));
+                }
+            }
             let mut takes = |g: &&Entry| {
                 let was = was(read, g, &mut seen);
                 lost(read, g, was, &mut seen)

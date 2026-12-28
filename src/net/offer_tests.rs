@@ -241,6 +241,7 @@ async fn nothing_is_written_or_changed_through_it() {
             folder: APP,
             expected_path: String::new(),
             home_hints: Default::default(),
+            only: false,
         },
     ] {
         d.refused(req).await;

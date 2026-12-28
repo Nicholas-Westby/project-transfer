@@ -24,9 +24,11 @@ async fn replacing_a_folder_warns_about_its_ignored_files() {
     )
     .await
     .unwrap();
+    // Told with the line it goes by, and not once more among the others.
+    assert!(preview.warnings.is_empty(), "{:?}", preview.warnings);
     assert_eq!(
-        preview.warnings,
-        ["Replacing folder `x` with a file removes 2 files inside it (1 of them ignored)."]
+        preview.folders[0].replaced[0].warning(),
+        "Replacing folder `x` with a file removes 2 files inside it (1 of them ignored)."
     );
     assert_eq!(preview.counts().removed_files, 2);
 }
@@ -43,8 +45,8 @@ async fn replacing_a_folder_of_tracked_files_shows_them_as_removed() {
     write(&src, "x", "now a file");
     let (preview, _) = push(&a, &b, p.id, false).await;
     assert_eq!(
-        preview.warnings,
-        ["Replacing folder `x` with a file removes 2 files inside it."]
+        preview.folders[0].replaced[0].warning(),
+        "Replacing folder `x` with a file removes 2 files inside it."
     );
     let c = preview.counts();
     assert_eq!((c.changed, c.removed_files), (1, 2));

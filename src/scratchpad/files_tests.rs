@@ -166,6 +166,45 @@ fn received_files_go_with_the_last_note_that_has_them() {
 }
 
 #[test]
+fn a_folder_goes_only_so_deep() {
+    let deep = |levels: usize| {
+        let names = vec!["a"; levels];
+        let all = (1..=levels).map(|n| dir(&names[..n].join("/")));
+        check(&all.collect::<Vec<_>>(), Os::Linux)
+    };
+    assert!(deep(MAX_DEPTH).is_ok());
+    assert!(deep(MAX_DEPTH + 1).is_err());
+}
+
+#[test]
+fn a_shelf_that_is_cleared_lets_no_more_in() {
+    let home = tempfile::tempdir().unwrap();
+    let shelf = Shelf::open(home.path());
+    let kept = shelf.room(&[file("a", 1)]).unwrap();
+    fs::write(kept.path.join("a"), "a").unwrap();
+    shelf.clear();
+    assert!(!home.path().join("scratchpad-files").exists());
+    assert!(shelf.room(&[file("a", 1)]).is_err());
+    assert!(!home.path().join("scratchpad-files").exists());
+}
+
+#[test]
+fn a_copy_that_fails_leaves_nothing_behind() {
+    let t = tempfile::tempdir().unwrap();
+    let good = Attached::look(&write(t.path(), "from/good.txt", "good")).unwrap();
+    let gone = write(t.path(), "from/gone.txt", "gone");
+    let bad = Attached::look(&gone).unwrap();
+    fs::remove_file(gone).unwrap();
+    let to = t.path().join("to");
+    fs::create_dir(&to).unwrap();
+    let mine = write(&to, "mine.txt", "mine");
+    assert!(copy_into(&[good.clone(), bad], &to).is_err());
+    assert_eq!(fs::read_dir(&to).unwrap().count(), 1);
+    assert!(mine.exists());
+    assert_eq!(copy_into(&[good], &to), Ok(1));
+}
+
+#[test]
 fn notes_can_only_take_so_much_of_the_disk() {
     let home = tempfile::tempdir().unwrap();
     let shelf = Shelf::open(home.path());

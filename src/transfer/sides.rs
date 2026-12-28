@@ -4,7 +4,7 @@
 
 use super::baseline::{self, Baseline};
 use super::newer;
-use super::preview::{FolderPreview, Ignored, Replaced};
+use super::preview::{FolderPreview, Ignored};
 use super::replaced::replaced_folders;
 use super::scans::Ctx;
 use super::unholdable::drop_unholdable;
@@ -65,7 +65,7 @@ impl Ctx<'_> {
         let held = drop_unholdable(plan, src, dst, s.src_os, s.dest_os, &ignore);
         let mut replaced = replaced_folders(&held.plan, dst);
         replaced.extend(held.replaced);
-        self.warnings.extend(replaced.iter().map(Replaced::warning));
+
         let usual = ignore.usual();
         let baseline = baseline::expected(src, usual.as_ref(), &held.skipped);
         let read = newer::Read {

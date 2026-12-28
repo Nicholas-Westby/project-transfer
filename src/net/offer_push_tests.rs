@@ -32,6 +32,7 @@ async fn a_push_offer_binds_every_write_to_one_existing_folder_until_revoked() {
         folder,
         expected_path: root.display().to_string(),
         home_hints: [(DATA, "other".to_string())].into(),
+        only: false,
     };
     d.refused(begin(DATA, &base)).await;
     d.refused(begin(APP, &d.dir.path().join("other"))).await;

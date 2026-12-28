@@ -122,3 +122,45 @@ fn a_save_that_is_refused_leaves_clear_all_as_it_was_asked() {
     assert_eq!(edit(Change::ClearAll(shown)), Ok(Done::Cleared));
     assert!(f.core.state().scratchpad.is_empty());
 }
+
+/// Its files can take hours to come, so what lets a note in is asked for
+/// as long as they do.
+#[test]
+fn files_on_their_way_stop_once_their_sender_may_add_no_note() {
+    use crate::manifest::{Entry, Kind};
+    use tokio::sync::oneshot;
+    let (f, sender) = (Fixture::new(), Fixture::new());
+    paired::pair(&f, &sender, None, None);
+    let ((room, has_room), (_all, came), (reply, answer)) =
+        (oneshot::channel(), oneshot::channel(), oneshot::channel());
+    let kind = Kind::File {
+        size: 1,
+        mtime_ms: 0,
+        exec: false,
+    };
+    let core = f.core.core.clone();
+    f.core.runtime.as_ref().unwrap().block_on(async {
+        core.note_files_for_peer(crate::net::NoteFiles {
+            peer: paired::id(&sender),
+            fingerprint: sender.core.core.shared.identity.fingerprint(),
+            note: Note {
+                name: "Beds".into(),
+                text: String::new(),
+            },
+            items: vec![Entry {
+                rel: "plan.txt".into(),
+                kind,
+            }],
+            room,
+            came,
+            reply,
+        });
+        let kept = has_room.await.unwrap().unwrap();
+        assert!(kept.path.exists());
+        core.shared.settings.write().await.block_scratchpad = true;
+        let within = std::time::Duration::from_secs(20);
+        let end = tokio::time::timeout(within, answer).await;
+        assert!(end.expect("it was still taken in").is_err());
+    });
+    assert!(f.core.state().scratchpad.is_empty());
+}

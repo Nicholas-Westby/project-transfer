@@ -201,6 +201,7 @@ fn all_requests() -> Vec<(Request, Need)> {
                 folder: u(),
                 expected_path: "/x".into(),
                 home_hints: Default::default(),
+                only: false,
             },
             Need::Push,
         ),

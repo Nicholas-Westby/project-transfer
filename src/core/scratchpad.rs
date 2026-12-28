@@ -17,7 +17,8 @@ use uuid::Uuid;
 
 const FULL: &str = "The scratchpad is full. Clear a note first.";
 const FULL_THERE: &str = "The other computer's scratchpad is full. Clear a note there first.";
-const UNSURE: &str = "Delivery was not confirmed. Check the other scratchpad before retrying.";
+pub(super) const UNSURE: &str =
+    "Delivery was not confirmed. Check the other scratchpad before retrying.";
 const MISSING: &str = "That note is gone. Refresh the scratchpad.";
 pub(super) type Problem = (u16, String);
 
@@ -31,8 +32,7 @@ enum Body {
     Save {
         id: Option<Uuid>,
         name: String,
-        #[serde(default)]
-        text: String,
+        text: Option<String>,
         files: Option<Vec<PathBuf>>,
     },
     Clear {
@@ -75,6 +75,8 @@ impl Core {
                     Ok(files) => files.unwrap_or(old),
                     Err(why) => return Reply::error(400, why),
                 };
+                // Left out, it stays, or a new name would cost the text.
+                let text = text.unwrap_or_else(|| self.note_text(id));
                 Change::Save(id, Note { name, text }, files)
             }
             Body::Clear { id } => Change::Clear(id),
@@ -259,6 +261,13 @@ impl Core {
         let answer = conn.request(&Request::Scratchpad(note)).await;
         let answer = answer.map_err(|_| problem(502, UNSURE))?;
         delivered(answer).map(|()| Done::Sent(0))
+    }
+
+    /// The text of the note `id` here, if there is one.
+    fn note_text(&self, id: Option<Uuid>) -> String {
+        let s = self.ui.lock();
+        let note = s.scratchpad.iter().find(|e| Some(e.id) == id);
+        note.map(|e| e.note.text.clone()).unwrap_or_default()
     }
 
     /// The files of the note `id` here.

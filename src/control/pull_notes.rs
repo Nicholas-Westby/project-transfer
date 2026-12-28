@@ -124,6 +124,10 @@ pub(super) fn notes(to: &mut String, job: &Job, plan: &Planned, failed: Option<&
         let was = format!("Note: {path} was on {dest} already, with files in it, and");
         to.push_str(&match failed {
             None => format!("{was} may be the project's folder `{folder}` now.\n"),
+            Some(_) if plan.idle.is_some() => format!(
+                "{was} is the project's folder `{folder}` now. Only the files asked for were \
+                 written there.\n"
+            ),
             Some(failed) => {
                 // What a failure kept was neither replaced nor removed.
                 let except = match failed.in_folder(folder) {

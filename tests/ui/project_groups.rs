@@ -218,6 +218,34 @@ fn ticked_projects_move_together_from_the_panel_and_from_a_row() {
 }
 
 #[test]
+fn the_keyboard_stays_in_the_panel_once_the_projects_moved() {
+    let f = FakeBackend::seeded();
+    f.update(|s| {
+        let edit = GroupEdit::Create {
+            id: id(90),
+            name: ARCHIVE.into(),
+            projects: Vec::new(),
+        };
+        s.me.project_groups.apply(edit).unwrap();
+    });
+    let mut h = open(&f);
+    click(&mut h, "Main, project group");
+    click(&mut h, "Move several projects…");
+    click(&mut h, FIRST);
+    h.get_by_label("Move to group").focus();
+    h.run_ok();
+    h.key_press(Key::Enter);
+    h.run_ok();
+    h.get_by_label("Move to Archive").focus();
+    h.run_ok();
+    h.key_press(Key::Enter);
+    h.run_ok();
+    save(&f, &mut h);
+    assert!(h.query_by_label("Move to group").is_none());
+    assert_eq!(focused_name(&h), "Select all");
+}
+
+#[test]
 fn a_group_is_deleted_without_showing_it() {
     let f = archived();
     let mut h = open(&f);
