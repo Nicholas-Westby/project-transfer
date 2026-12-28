@@ -10,7 +10,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
-use tracing::warn;
+use tracing::{info, warn};
 
 /// Every download folder's name starts with this, and nothing else is ever
 /// removed as one. Short, as Windows paths under it get long in a build.
@@ -20,6 +20,9 @@ const MARKER: &str = "update.json";
 /// The longest a build plausibly takes. After it, a pid still alive is
 /// more likely another program's than the installer's.
 pub(crate) const LONGEST_RUN: Duration = Duration::from_secs(2 * 60 * 60);
+/// After this no update uses its folder any more, in another copy of the app
+/// either: well past the longest run.
+pub(crate) const ABANDONED: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// An update under way, saved before its installer may close this copy.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -205,13 +208,41 @@ pub fn overdue(m: &Marker, now_ms: i64) -> bool {
     now_ms.saturating_sub(m.started_ms) >= LONGEST_RUN.as_millis() as i64
 }
 
+/// Whether `folder` has a name that `new_folder` gives.
+fn named_by_us(folder: &Path) -> bool {
+    let name = folder.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    let random = name.strip_prefix(PREFIX).unwrap_or("");
+    random.len() == RANDOM && random.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Removes the download folders in `scratch` that no update can be using any
+/// more, those last changed `age` ago or earlier. Each is up to a gigabyte, and
+/// nothing else finds one that was left when the app was quit during a download
+/// or while it removed the folder, or when another program held a file in it.
+pub fn sweep(scratch: &Path, age: Duration) {
+    let Ok(entries) = std::fs::read_dir(scratch) else {
+        return;
+    };
+    for path in entries.flatten().map(|e| e.path()) {
+        // A link isn't one, whatever its name.
+        let old = std::fs::symlink_metadata(&path).is_ok_and(|m| {
+            let changed = m.modified().ok().and_then(|t| t.elapsed().ok());
+            m.is_dir() && changed.is_some_and(|ago| ago >= age)
+        });
+        if named_by_us(&path) && old && remove_folder(&path, None, Duration::ZERO) {
+            info!(
+                "updates: removed {}, left by an earlier one",
+                path.display()
+            );
+        }
+    }
+}
+
 /// Removes an update's download folder once its installer, `pid`, has
 /// exited, waiting up to `wait` for that. Only folders `new_folder` names
 /// are removed, whatever a marker says.
 pub fn remove_folder(folder: &Path, pid: Option<u32>, wait: Duration) -> bool {
-    let name = folder.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    let random = name.strip_prefix(PREFIX).unwrap_or("");
-    if random.len() != RANDOM || !random.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if !named_by_us(folder) {
         warn!(
             "left {} alone: it isn't an update's download folder",
             folder.display()

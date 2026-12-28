@@ -1042,6 +1042,7 @@ ab-12345
 ab-1234x
 ab1234
 ab2545
+abandoned
 abc
 abc-1234
 abcd
@@ -6100,6 +6101,7 @@ pt-update
 pt-update-0123456789ab
 pt-update-0123456789zz
 pt-update-ba9876543210
+pt-update-notes
 ptr
 pts
 ptv
@@ -8233,6 +8235,7 @@ update
 update's
 update-cleanup
 update-ref
+update-sweep
 update-watch
 updated
 updateitem

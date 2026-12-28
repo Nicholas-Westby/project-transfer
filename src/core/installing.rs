@@ -24,6 +24,8 @@ const TAIL: u64 = 16 * 1024;
 
 impl Core {
     pub(super) fn run_update(&self, u: &Updater, installer: &Installer, offered: &str) {
+        // First, as what an earlier one left may be the room this one needs.
+        run::sweep(&u.opts.scratch, run::ABANDONED);
         let folder = match run::new_folder(&u.opts.scratch) {
             Ok(f) => f,
             Err(e) => {
@@ -165,6 +167,8 @@ impl Core {
 
     /// Reads `update.json`, left by the update that closed the last copy.
     pub(super) fn resume_update(&self, u: &Updater) {
+        let scratch = u.opts.scratch.clone();
+        spawn("update-sweep", move || run::sweep(&scratch, run::ABANDONED));
         let Some(m) = run::read_marker(&u.home) else {
             return;
         };

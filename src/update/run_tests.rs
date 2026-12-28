@@ -155,6 +155,23 @@ fn remove_folder_refuses_other_names() {
 }
 
 #[test]
+fn a_sweep_takes_only_old_download_folders() {
+    let t = tempfile::tempdir().unwrap();
+    let left = new_folder(t.path()).unwrap();
+    let other = t.path().join("pt-update-notes");
+    std::fs::create_dir(&other).unwrap();
+    std::fs::create_dir_all(left.join("target/release")).unwrap();
+    std::fs::write(left.join("target/release/x"), "built").unwrap();
+    sweep(t.path(), ABANDONED);
+    assert!(left.exists(), "another copy may be building in it");
+    std::thread::sleep(Duration::from_millis(50));
+    sweep(t.path(), Duration::from_millis(20));
+    assert!(!left.exists());
+    assert!(other.exists(), "not one of ours");
+    sweep(&t.path().join("gone"), ABANDONED);
+}
+
+#[test]
 fn alive_knows_this_process_and_a_finished_one() {
     assert!(alive(std::process::id()));
     let t = tempfile::tempdir().unwrap();
