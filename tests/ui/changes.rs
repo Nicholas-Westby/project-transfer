@@ -149,6 +149,22 @@ fn the_time_and_check_now_go_to_the_next_line_together() {
     assert!(time.top() >= rect(&said).bottom());
 }
 
+/// On a page too narrow for the time and the button at their widest, they
+/// still follow the sentence at once.
+#[test]
+fn a_narrow_page_has_no_empty_line_over_the_time() {
+    let fake = starred(newer(0, 3));
+    let h = build(fake, Box::new(NoPicker), [480.0, 700.0], 1.0, false);
+    let rect = |label: &str| h.get_by_label(label).rect();
+    let said = rect(&format!(
+        "3 files changed on {PEER}. Pull to bring the changes here."
+    ));
+    let time = rect("Checked 3 min ago");
+    assert!(said.width() < 330.0, "not narrow: {said:?}");
+    let between = time.top() - said.bottom();
+    assert!((0.0..16.0).contains(&between), "{said:?} {time:?}");
+}
+
 #[test]
 fn the_transfer_buttons_stay_put_while_the_next_check_comes_and_goes() {
     let fake = starred(newer(0, 3));

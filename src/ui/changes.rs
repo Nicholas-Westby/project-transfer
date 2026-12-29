@@ -120,7 +120,7 @@ impl App {
                     // On its last line, what lights Check now up would
                     // touch the line over it.
                     if wraps {
-                        ui.end_row();
+                        rows::next_line(ui);
                     }
                 }
                 Some(Err(why)) => {
@@ -198,12 +198,7 @@ fn make_room(ui: &mut Ui, pal: &Palette) {
     // Frameless, so no padding, but room for its backdrop.
     let button = links::gap(ui) + widgets::text_width(ui, CHECK_NOW);
     let needs = widgets::text_width(ui, small_muted(WIDEST, pal)) + button.max(spinner);
-    if ui.available_size_before_wrap().x < needs {
-        // As high as this row, as wrapping makes it, so the two line up.
-        let height = ui.cursor().height();
-        ui.end_row();
-        ui.set_row_height(height);
-    }
+    rows::room_for(ui, needs);
 }
 
 fn check_now(ui: &mut Ui, peer: &PeerView) -> Response {

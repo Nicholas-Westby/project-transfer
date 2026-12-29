@@ -136,17 +136,27 @@ pub fn text<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 /// room for `wide`. egui does that by itself for a widget, but a part of a
 /// row gets what is left of the line, however little.
 pub fn room_for(ui: &mut Ui, wide: f32) {
-    let begun = ui.cursor().left() > ui.max_rect().left() + 0.5;
-    if begun && ui.layout().main_wrap() && ui.available_size_before_wrap().x < wide {
-        ui.end_row();
-        // As tall as the first line, and part of the row before anything is
-        // on it: egui puts a part of a line without a height half a gap too
-        // high.
-        let tall = ui.spacing().interact_size.y;
-        ui.set_row_height(tall);
-        let line = Rect::from_min_size(ui.cursor().min, egui::vec2(0.0, tall));
-        ui.expand_to_include_rect(line);
+    if begun(ui) && ui.layout().main_wrap() && ui.available_size_before_wrap().x < wide {
+        next_line(ui);
     }
+}
+
+/// Whether the line that is drawn just now has something on it.
+fn begun(ui: &Ui) -> bool {
+    ui.cursor().left() > ui.max_rect().left() + 0.5
+}
+
+/// Goes on to the next line of a row that wraps, which is as tall as the
+/// first one.
+pub fn next_line(ui: &mut Ui) {
+    ui.end_row();
+    // Part of the row before anything is on it: egui puts a part of a line
+    // without a height half a gap too high, and a text above the middle of
+    // the button after it.
+    let tall = ui.spacing().interact_size.y;
+    ui.set_row_height(tall);
+    let line = Rect::from_min_size(ui.cursor().min, egui::vec2(0.0, tall));
+    ui.expand_to_include_rect(line);
 }
 
 /// A row with something at each end. What is on the left gives way to
