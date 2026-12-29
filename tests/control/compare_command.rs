@@ -133,6 +133,7 @@ fn a_copy_that_cannot_be_compared_says_whose_it_is_and_what_to_change() {
     );
     let extra = pair.sandbox.state().project(mine).unwrap().folders[2].id;
     pair.sandbox.act(Action::RemoveFolder(mine, extra));
+    pair.sandbox.settle();
     twins(&pair.host, dh.path(), garden);
     let (code, report) = run();
     assert_eq!(code, 502, "{report}");
