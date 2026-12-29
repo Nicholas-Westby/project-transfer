@@ -7,6 +7,7 @@ use crate::plain::fold;
 use std::ffi::OsStr;
 use std::path::Path;
 use tracing::{info, warn};
+use unicode_normalization::UnicodeNormalization;
 
 /// Renames what is at `path` to the case `path` spells it in, when the disk
 /// holds it under a name differing only by case. `path` must not be a link,
@@ -19,10 +20,11 @@ pub(super) fn match_case(path: &Path) {
         return;
     };
     // Only case: a Mac also opens a name by another Unicode spelling, and
-    // the spelling it holds is kept on purpose.
-    let same_letters =
-        held.to_string_lossy().to_lowercase() == asked.to_string_lossy().to_lowercase();
-    if held == asked || !same_letters {
+    // the spelling it holds is kept on purpose. It lists the name composed to
+    // a computer that isn't a Mac, so case is told by that.
+    let composed = |name: &OsStr| name.to_string_lossy().nfc().collect::<String>();
+    let (is, asks) = (composed(held), composed(asked));
+    if is == asks || is.to_lowercase() != asks.to_lowercase() {
         return;
     }
     let from = path.with_file_name(held);
@@ -91,5 +93,23 @@ mod tests {
             .map(|e| e.unwrap().file_name())
             .collect();
         assert_eq!(names, [decomposed]);
+    }
+
+    /// The other computer is told the name composed, and that its case
+    /// changed, so the old name has no line of its own to go by.
+    #[test]
+    fn a_name_takes_another_case_however_its_accents_are_stored() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("E\u{301}te\u{301}.txt"), "s").unwrap();
+        let asked = "\u{e9}t\u{e9}.txt";
+        if !dir.path().join(asked).exists() {
+            return; // Only a Mac's disk takes the two for one.
+        }
+        match_case(&dir.path().join(asked));
+        let names: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(names, [asked]);
     }
 }

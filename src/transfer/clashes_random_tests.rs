@@ -70,8 +70,13 @@ impl Disk {
     fn write(&mut self, e: &Entry) {
         let (key, new) = (self.key(&e.rel), last(&e.rel));
         let old = self.held.get(&key).cloned();
+        let composed = |name: &str| name.nfc().collect::<String>();
+        let recased = |old: &str| {
+            let (old, new) = (composed(old), composed(new));
+            old != new && old.to_lowercase() == new.to_lowercase()
+        };
         let name = match &old {
-            Some((old, _)) if old.to_lowercase() != new.to_lowercase() => old,
+            Some((old, _)) if !recased(old) => old,
             _ => new,
         };
         let dirs = (&Kind::Dir, &Kind::Dir);
@@ -131,9 +136,12 @@ fn earlier(rng: &mut Rng, src: &Manifest, os: Os) -> Disk {
         if !room || disk.held.contains_key(&disk.key(&e.rel)) || !rng.chance(50) {
             continue;
         }
-        // Composed, as a Mac would list it.
         let mut e = e.clone();
-        e.rel = e.rel.nfc().collect();
+        // A Mac may hold it in either spelling, and lists it composed.
+        e.rel = match os == Os::MacOs && rng.chance(50) {
+            true => e.rel.nfd().collect(),
+            false => e.rel.nfc().collect(),
+        };
         let upper = e.rel.to_uppercase();
         if rng.chance(20) && upper.to_lowercase() == e.rel.to_lowercase() {
             e.rel = upper;
