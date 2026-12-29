@@ -89,6 +89,23 @@ fn the_left_end_gives_way_to_the_right_end() {
     assert!(name.rect.right() < delete.rect.left(), "{:?}", name.rect);
 }
 
+/// A sheet goes by how wide what is in it came out the pass before.
+#[test]
+fn a_right_end_that_grew_makes_nothing_round_it_wider() {
+    let ctx = Context::default();
+    let widest = |right: fn(&mut Ui) -> (Response, Response)| {
+        let mut widest: f32 = 0.0;
+        let _ = frames(&ctx, 2, |ui| {
+            let row = |ui: &mut Ui| Ends::new(ui, "ends").show(ui, |_| (), right);
+            let edge = ui.max_rect().right();
+            widest = widest.max(ui.scope(row).response.rect.right() - edge);
+        });
+        widest
+    };
+    assert!(widest(two) <= 0.01);
+    assert!(widest(three) <= 0.01);
+}
+
 #[test]
 fn the_left_end_is_centred_beside_a_taller_right_end() {
     let ctx = Context::default();

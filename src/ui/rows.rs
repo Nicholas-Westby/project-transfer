@@ -54,8 +54,8 @@ pub fn again(ctx: &Context, why: &'static str) {
 }
 
 /// Remembers the room the part `id` took, and has the pass that laid it
-/// out by another size drawn again.
-fn learn(ui: &Ui, id: Id, known: Option<Vec2>, size: Vec2) {
+/// out by another size drawn again. Returns whether it was another.
+fn learn(ui: &Ui, id: Id, known: Option<Vec2>, size: Vec2) -> bool {
     if cfg!(debug_assertions) {
         let pass = ui.ctx().cumulative_pass_nr();
         let last: Option<u64> = ui.data(|d| d.get_temp(id.with("pass")));
@@ -63,13 +63,14 @@ fn learn(ui: &Ui, id: Id, known: Option<Vec2>, size: Vec2) {
         debug_assert!(last != Some(pass), "two rows drawn at once share a salt");
     }
     if known.is_some_and(|k| (k - size).abs().max_elem() <= 0.01) {
-        return;
+        return false;
     }
     ui.data_mut(|d| d.insert_temp(id, size));
     // A sheet is laid out unseen in the frame it opens, and drawn again.
     if ui.is_visible() {
         again(ui.ctx(), "the right side of a row changed size");
     }
+    true
 }
 
 /// Lays `add` out left to right inside `rect`, ending at its right edge.
@@ -255,10 +256,11 @@ impl Ends {
         }
         let r = add_right(&mut right);
         let right_rect = right.min_rect();
-        learn(ui, self.id, known, right_rect.size());
         let mut all = left.min_rect() | right_rect;
-        if known.is_none() {
-            // Laid out past the edge to be measured; it takes no room there.
+        if learn(ui, self.id, known, right_rect.size()) {
+            // Laid out past the edge to be measured, or as it grew. It takes
+            // no room there: a sheet would be that much wider, and stand
+            // off its middle for a frame.
             all.max.x = all.max.x.min(top.max.x);
         }
         ui.advance_cursor_after_rect(all);
