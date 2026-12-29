@@ -3,7 +3,7 @@
 use super::sync_count::SyncChoice;
 use crate::manifest::{Change, Kind, Plan};
 use crate::model::{Direction, FolderId, InstanceId, ProjectId};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -97,6 +97,12 @@ pub struct FolderPreview {
     /// `newer`. A transfer nobody looks over names these in its answer
     /// (`unattended`). Shared, as it grows with the folder.
     pub unproven: Arc<BTreeSet<String>>,
+    /// The added files that take the place of one the receiving computer
+    /// has under another spelling, as its disk holds one of the two names:
+    /// each by its path, with that of the file it replaces. Not among them:
+    /// what goes by a line of its own. Shared, as the window copies the
+    /// preview every frame.
+    pub over: Arc<BTreeMap<String, String>>,
     /// Each file a change touches, on either computer, as both held it
     /// after their last transfer: (path, fingerprint). A file left as it
     /// was keeps its fingerprint in the next baseline.

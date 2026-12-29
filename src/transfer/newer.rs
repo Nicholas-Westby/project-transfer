@@ -6,7 +6,11 @@
 use super::baseline::Baseline;
 use crate::ignore_rules::Matcher;
 use crate::manifest::{Change, Entry, Kind, Manifest, Plan};
-use std::collections::{BTreeSet, HashMap};
+use crate::model::Os;
+use over::Names;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+mod over;
 
 /// What the comparison read, as `find` needs it.
 pub(super) struct Read<'a> {
@@ -24,9 +28,9 @@ pub(super) struct Read<'a> {
     /// With "Send everything", the usual ignore list: what it leaves out
     /// never moved between them, so nothing records it.
     pub(super) usual: Option<&'a Matcher>,
-    /// Whether the receiving computer's disk holds one name per spelling
-    /// in any case, so that writing `Plan.txt` writes over `plan.txt`.
-    pub(super) one_name_per_case: bool,
+    /// The receiving computer's system, by which writing `Plan.txt` writes
+    /// over `plan.txt` or not.
+    pub(super) dest_os: Os,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -37,6 +41,8 @@ pub(super) struct Found {
     pub(super) before: Vec<(String, u64)>,
     /// See `FolderPreview::unproven`.
     pub(super) unproven: BTreeSet<String>,
+    /// See `FolderPreview::over`.
+    pub(super) over: BTreeMap<String, String>,
 }
 
 /// What the record of the last transfer says of one copy of a file or
@@ -52,32 +58,37 @@ enum Was {
     Changed,
 }
 
+impl Was {
+    fn held(self) -> Option<u64> {
+        match self {
+            Was::Held(print) => Some(print),
+            Was::Unknown | Was::Changed => None,
+        }
+    }
+}
+
 /// A change counts as newer on the receiving computer when its copy there
 /// changed since the last transfer while the sending computer's didn't,
 /// or when both did, or nothing records either, and the receiving copy's
 /// time is later. Only that time is known without a record, so a removal
-/// then never counts. Adding a file, or fixing a time, loses nothing.
-/// Neither do a repository's own files under `.git`, which change with
-/// every commit and only make sense together.
+/// then never counts. Fixing a time loses nothing, and neither does adding
+/// a file, unless its name is another spelling of one that the disk there
+/// has: then the same goes for it as for a change of that one. A
+/// repository's own files under `.git`, which change with every commit and
+/// only make sense together, don't count.
 ///
 /// A change is unproven when it writes over or removes a file or link on
 /// the receiving computer that no record shows as both held it: that one
 /// may be work nobody else has, whatever the times say and under `.git`
 /// too. A folder is only what is in it, and what the ignore list leaves
-/// out is in it too, which no record ever holds. Adding a name does that
-/// too where the disk has one of that name in other case: a file or link
-/// is written over, and a folder goes with all that is in it unless what
-/// is added is a folder, which only renames it.
+/// out is in it too, which no record ever holds. Adding another spelling
+/// of a name does that too: a file or link is written over, and a folder
+/// goes with all that is in it unless what is added is a folder, which only
+/// renames it.
 pub(super) fn find(plan: &Plan, read: &Read) -> Found {
     let mut seen = HashMap::new();
     let mut found = Found::default();
-    let adds = |c: &Change| matches!(c, Change::Add(_));
-    let mut spelled: HashMap<String, Vec<&Entry>> = HashMap::new();
-    if read.one_name_per_case && plan.changes.iter().any(adds) {
-        for e in &read.dst.entries {
-            spelled.entry(e.rel.to_lowercase()).or_default().push(e);
-        }
-    }
+    let mut names = Names::of(plan, read);
     for c in &plan.changes {
         let rel = c.rel();
         let mine = match c {
@@ -98,55 +109,62 @@ pub(super) fn find(plan: &Plan, read: &Read) -> Found {
         let mut taken = theirs.iter().zip(&theirs_was);
         let mut unproven = loses
             && (taken.any(|(e, w)| lost(read, e, *w, &mut seen)) || holds_ignored(read.dst, rel));
-        // An added name is not on the receiving computer as spelled, so
-        // any it has in this case-blind sense is the one written over.
-        let same = spelled.get(&rel.to_lowercase()).filter(|_| adds(c));
-        let adds_folder = mine.is_some_and(|e| e.kind == Kind::Dir);
-        for &e in same.into_iter().flatten() {
-            let goes: Vec<&Entry> = match e.kind {
-                // Renamed, with all that is in it.
-                Kind::Dir if adds_folder => continue,
-                Kind::Dir => within(read.dst, &e.rel).collect(),
-                _ => vec![e],
-            };
-            // By the line that writes over them, which says whether they
-            // stay: no line has the name as it is spelled there.
-            for &g in &goes {
-                if let Was::Held(fp) = was(read, g, &mut seen) {
-                    found.before.push((rel.to_string(), fp));
-                }
-            }
-            let mut takes = |g: &&Entry| {
-                let was = was(read, g, &mut seen);
-                lost(read, g, was, &mut seen)
-            };
-            unproven = unproven || goes.iter().any(&mut takes) || holds_ignored(read.dst, &e.rel);
-        }
-        if unproven {
-            found.unproven.insert(rel.to_string());
-        }
-        let touched = mine.into_iter().zip([mine_was]);
-        for (e, w) in touched.chain(theirs.into_iter().zip(theirs_was.iter().copied())) {
-            if let Was::Held(fp) = w {
-                found.before.push((e.rel.clone(), fp));
-            }
-        }
-        let newer = match c {
+        let mut newer = match c {
             Change::Add(_) | Change::TimestampOnly(_) => false,
-            Change::Update { dest_newer, .. } => match (mine_was, theirs_was.first()) {
-                (_, Some(Was::Held(_))) => false,
-                (Was::Held(_), Some(Was::Changed)) => true,
-                _ => *dest_newer,
-            },
+            Change::Update { dest_newer, .. } => {
+                let theirs = theirs_was.first().copied().unwrap_or(Was::Unknown);
+                later(mine_was, theirs, *dest_newer)
+            }
             Change::Replace { .. } | Change::RemoveFile(_) | Change::RemoveDir { .. } => {
                 theirs_was.contains(&Was::Changed)
             }
         };
-        if newer && !rel.split('/').any(|part| part == ".git") {
+        let touched = mine.into_iter().zip([mine_was]);
+        for (e, w) in touched.chain(theirs.into_iter().zip(theirs_was.iter().copied())) {
+            found.before.extend(w.held().map(|fp| (e.rel.clone(), fp)));
+        }
+        let in_repository = rel.split('/').any(|part| part == ".git");
+        if let Change::Add(e) = c
+            && let Some(over) = names.under(e, read, &mut seen)
+        {
+            (newer, unproven) = (over.newer, over.unproven);
+            // By this line, which says whether they stay: none has the name
+            // as it is spelled there.
+            let rest = over
+                .before
+                .iter()
+                .filter(|fp| mine_was.held() != Some(**fp));
+            found.before.extend(rest.map(|fp| (rel.to_string(), *fp)));
+            let old = over.old.filter(|_| !in_repository);
+            found.over.extend(old.map(|old| (rel.to_string(), old)));
+        }
+        // An old spelling with a line of its own is one file with the new
+        // one: the two go together, or both stay.
+        if let Change::RemoveFile(old) = c
+            && let Some(new) = names.writer(old)
+        {
+            newer = found.newer.contains(new);
+            unproven = found.unproven.contains(new);
+            found.over.remove(new);
+        }
+        if unproven {
+            found.unproven.insert(rel.to_string());
+        }
+        if newer && !in_repository {
             found.newer.insert(rel.to_string());
         }
     }
     found
+}
+
+/// Whether the receiving computer's copy of a file is the newer one, by what
+/// the record says of the two and, where that doesn't tell, by their times.
+fn later(mine: Was, theirs: Was, dest_newer: bool) -> bool {
+    match (mine, theirs) {
+        (_, Was::Held(_)) => false,
+        (Was::Held(_), Was::Changed) => true,
+        _ => dest_newer,
+    }
 }
 
 /// What the record both computers share says of `e`.

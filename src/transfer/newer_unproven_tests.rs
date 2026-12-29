@@ -27,7 +27,7 @@ pub(super) fn found(
         both,
         own,
         usual: None,
-        one_name_per_case: true,
+        dest_os: Os::Windows,
     };
     find(&compare(src, dst), &read)
 }
@@ -115,24 +115,24 @@ fn a_name_added_in_other_case_writes_over_the_one_there() {
     };
     let dst = man(vec![file("plan.txt", 9, 900)]);
     let both = held(&[file("plan.txt", 1, 100)]);
-    let found = |both: Option<&Baseline>, one_name_per_case| {
+    let found = |both: Option<&Baseline>, dest_os| {
         let read = Read {
             dst: &dst,
             both,
             own: None,
             usual: None,
-            one_name_per_case,
+            dest_os,
         };
         find(&plan, &read).unproven.into_iter().collect::<Vec<_>>()
     };
     // Changed here since, or never transferred.
-    assert_eq!(found(Some(&both), true), ["Plan.txt"]);
-    assert_eq!(found(None, true), ["Plan.txt"]);
+    assert_eq!(found(Some(&both), Os::Windows), ["Plan.txt"]);
+    assert_eq!(found(None, Os::MacOs), ["Plan.txt"]);
     // A disk that tells them apart keeps both.
-    assert!(found(Some(&both), false).is_empty());
+    assert!(found(Some(&both), Os::Linux).is_empty());
     // As the last transfer left it, nothing is lost.
     let same = held(&[file("plan.txt", 9, 900)]);
-    assert!(found(Some(&same), true).is_empty());
+    assert!(found(Some(&same), Os::Windows).is_empty());
 }
 
 /// The other computer moved the project with a third one since, so the
@@ -231,35 +231,38 @@ fn a_folder_goes_whole_for_a_file_added_in_other_case() {
         dir("kit/sub"),
         file("kit/sub/more.txt", 1, 100),
     ]);
-    let found = |plan: &Plan, dst: &Manifest, both: Option<&Baseline>, one_name_per_case| {
+    let found = |plan: &Plan, dst: &Manifest, both: Option<&Baseline>, dest_os| {
         let read = Read {
             dst,
             both,
             own: None,
             usual: None,
-            one_name_per_case,
+            dest_os,
         };
         find(plan, &read).unproven.into_iter().collect::<Vec<_>>()
     };
     let a_file = add(file("Kit", 1, 100));
     // Never transferred, or with something in it changed here since.
-    assert_eq!(found(&a_file, &dst, None, true), ["Kit"]);
+    assert_eq!(found(&a_file, &dst, None, Os::Windows), ["Kit"]);
     let part = held(&[file("kit/mine.txt", 1, 100)]);
-    assert_eq!(found(&a_file, &dst, Some(&part), true), ["Kit"]);
+    assert_eq!(found(&a_file, &dst, Some(&part), Os::Windows), ["Kit"]);
     // A link takes the folder's place just so.
-    assert_eq!(found(&add(link("Kit", "x")), &dst, None, true), ["Kit"]);
+    assert_eq!(
+        found(&add(link("Kit", "x")), &dst, None, Os::Windows),
+        ["Kit"]
+    );
     // A disk that tells the names apart keeps both.
-    assert!(found(&a_file, &dst, None, false).is_empty());
+    assert!(found(&a_file, &dst, None, Os::Linux).is_empty());
     // A folder of that name only renames the one here, with all in it.
-    assert!(found(&add(dir("Kit")), &dst, None, true).is_empty());
+    assert!(found(&add(dir("Kit")), &dst, None, Os::Windows).is_empty());
     // All of it as the last transfer left it: nothing is lost,
     let whole = held(&[
         file("kit/mine.txt", 1, 100),
         file("kit/sub/more.txt", 1, 100),
     ]);
-    assert!(found(&a_file, &dst, Some(&whole), true).is_empty());
+    assert!(found(&a_file, &dst, Some(&whole), Os::Windows).is_empty());
     // unless the ignore list leaves something in it out.
     dst.ignored_in_dir = [("kit".to_string(), 1)].into();
-    assert_eq!(found(&a_file, &dst, Some(&whole), true), ["Kit"]);
-    assert!(found(&add(dir("Kit")), &dst, None, true).is_empty());
+    assert_eq!(found(&a_file, &dst, Some(&whole), Os::Windows), ["Kit"]);
+    assert!(found(&add(dir("Kit")), &dst, None, Os::Windows).is_empty());
 }

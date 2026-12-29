@@ -122,6 +122,32 @@ pub(super) fn newer(p: &Preview, peer: &str) -> Vec<String> {
     notes
 }
 
+/// What added files take the place of, where nothing shows that the sending
+/// computer had it: a file under a new name looks as if it cost nothing.
+/// What is newer there, `newer` tells.
+pub(super) fn written_over(p: &Preview, peer: &str) -> Option<String> {
+    let place = match p.request.direction {
+        Direction::Push => format!("on {peer}"),
+        Direction::Pull => "on this computer".to_string(),
+    };
+    let lost = |f: &FolderPreview| {
+        let known = |rel: &&String| f.newer.contains(*rel) || !f.unproven.contains(*rel);
+        let goes = f
+            .over
+            .keys()
+            .filter(|rel| !known(rel) && !f.is_unticked(rel));
+        goes.count()
+    };
+    let (files, replace, whose) = match p.folders.iter().map(lost).sum() {
+        0 => return None,
+        1 => ("1 added file".to_string(), "replaces one", "name differs"),
+        n => (format!("{n} added files"), "replace ones", "names differ"),
+    };
+    Some(format!(
+        "{files} {replace} {place} whose {whose} only by case. Check before you continue."
+    ))
+}
+
 /// "2 files", "1 folder", "2 files and 1 folder".
 fn files_and_folders([files, folders]: [u64; 2]) -> String {
     match (files, folders) {

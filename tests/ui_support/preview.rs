@@ -2,12 +2,14 @@
 //! in a list, and what a screen reader is told of its lines.
 
 use super::a11y::focused_name;
+use super::seed::file;
 use super::{FakeBackend, sample_preview, ui_harness};
 use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 use egui_kittest::{Harness, Node};
 use project_transfer::core::{Action, TransferState};
+use project_transfer::manifest::Change;
 use project_transfer::model::Direction;
 use project_transfer::transfer::Preview;
 use project_transfer::ui::App;
@@ -103,4 +105,21 @@ pub fn open(rel: &str, copies: Copies) -> Action {
 
 pub fn button<'a>(h: &'a H, name: &'a str) -> Node<'a> {
     h.get_by_role_and_label(Role::Button, name)
+}
+
+/// Has `p` add two files over ones that the other computer has in other
+/// case, the second of them newer there.
+pub fn in_other_case(p: &mut Preview) {
+    let both = [
+        ("docs/Beds.md", "docs/beds.md"),
+        ("docs/Soil.md", "docs/soil.md"),
+    ];
+    let f = &mut p.folders[0];
+    let adds = both.map(|(new, _)| Change::Add(file(new)));
+    f.plan.changes.splice(0..0, adds);
+    f.over = Arc::new(both.map(|(new, old)| (new.into(), old.into())).into());
+    f.unproven = Arc::new(both.map(|(new, _)| new.into()).into());
+    for marked in [&mut f.newer, &mut f.unticked] {
+        marked.insert(both[1].0.into());
+    }
 }

@@ -2,7 +2,7 @@
 //! line, and the dialog that ignores files.
 
 use super::super::a11y::line;
-use super::super::preview::only_skipped;
+use super::super::preview::{in_other_case, only_skipped};
 use super::super::sample_preview;
 use super::{FakeBackend, shot};
 use egui::accesskit::Role;
@@ -41,6 +41,15 @@ pub fn all(dir: &Path) {
         s.transfer = TransferState::Ready(p);
     });
     shot(dir, "04l-preview-only-skipped", f, none);
+    let f = FakeBackend::seeded();
+    f.update(|s| {
+        let mut p = sample_preview(s);
+        in_other_case(&mut p);
+        s.transfer = TransferState::Ready(p);
+    });
+    shot(dir, "04m-preview-other-case", f, |h| {
+        line(h, "docs/Soil.md").scroll_to_me();
+    });
     shot(
         dir,
         "04d-preview-ignore-hover",

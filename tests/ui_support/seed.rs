@@ -278,7 +278,7 @@ pub fn seeded_state() -> UiState {
     s
 }
 
-fn file(rel: &str) -> Entry {
+pub fn file(rel: &str) -> Entry {
     Entry {
         rel: rel.into(),
         kind: Kind::File {

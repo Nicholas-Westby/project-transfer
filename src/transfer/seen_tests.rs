@@ -217,6 +217,11 @@ fn a_name_in_another_case_is_what_was_listed() {
     assert!(list.covers(&plan(vec![Change::Add(file("Read.md"))])));
     let more = seen(&[("Read.md", Edit::Added), ("other.md", Edit::Removed)]);
     assert!(!more.covers(&plan(vec![Change::Add(file("Read.md"))])));
+    // The old name is the other computer's, and nobody chose to replace it.
+    let mut p = plan(vec![Change::Add(file("Read.md"))]);
+    p.folders[0].over = std::sync::Arc::new([("Read.md".into(), "read.md".into())].into());
+    assert!(list.covers(&p));
+    assert!(!seen(&[("Read.md", Edit::Added)]).covers(&p));
 }
 
 /// Nothing differs from the list there, so nothing says that it does.

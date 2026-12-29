@@ -95,6 +95,7 @@ mod patterns;
 mod preview_ignore_keys;
 mod preview_keys;
 mod preview_names;
+mod preview_other_case;
 mod preview_skipped;
 mod preview_start;
 mod project_groups;

@@ -171,15 +171,17 @@ pub(super) fn hint(ui: &mut Ui, clicks: &str) {
     widgets::small_muted(ui, if keys { KEYS } else { clicks });
 }
 
-/// The preview's lists. Deletions and rewrites open by default: they are
-/// what can lose work. For `Lists::Matches` they list what a new pattern
-/// would leave out instead: all open, and nothing to open, ignore or skip.
+/// The preview's lists. Deletions and rewrites open by default, also ones
+/// by a new name: they are what can lose work. For `Lists::Matches` they
+/// list what a new pattern would leave out instead: all open, and nothing
+/// to open, ignore or skip.
 pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Picked> {
     let pal = Palette::of(ui.ctx());
     let (c, all) = (p.counts(), p.counts_all_ticked());
     let matches = matches!(what, Lists::Matches(_));
     let whole = matches!(what, Lists::Preview | Lists::Choosing | Lists::Found);
     let all_open = matches || matches!(what, Lists::Choosing | Lists::Found);
+    let rewrites = g.added.iter().any(|l| l.copies == Some(Copies::Both));
     let shown = if whole { usize::MAX } else { SHOWN_AT_MOST };
     let mut picked = None;
     let unticked_of = [
@@ -191,7 +193,7 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Pi
     for ((title, files, items, color, open), unticked) in [
         ("Removed", c.removed_files, &g.removed, pal.removed, true),
         ("Changed", c.changed, &g.changed, pal.changed, true),
-        ("Added", c.added, &g.added, pal.added, all_open),
+        ("Added", c.added, &g.added, pal.added, all_open || rewrites),
         (
             "Timestamp only",
             c.timestamp_only,
@@ -221,8 +223,9 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Pi
             n => format!("{named} ({held}, {n} unticked)"),
         };
         let called = what.called(&header);
-        // One that opens for a search is another one than it is without.
-        let key = (title, all_open && whole);
+        // One that opens for a search is another one than it is without, and
+        // one that opens for what it holds than the last preview's.
+        let key = (title, all_open && whole, open);
         let r = list(ui, key, header, open, |ui| {
             let list = List {
                 title,

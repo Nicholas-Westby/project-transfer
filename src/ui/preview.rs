@@ -148,6 +148,8 @@ pub fn group(p: &Preview, peer: &str) -> Groups {
                 continue;
             }
             let newer = f.newer.contains(rel);
+            // The file it is written over, under another spelling there.
+            let old = f.over.get(rel);
             let text = match c {
                 Change::Replace { .. } if newer => {
                     format!("{rel} (replaces a different kind of entry, {newer_where})")
@@ -169,10 +171,17 @@ pub fn group(p: &Preview, peer: &str) -> Groups {
                         plural(total, "file", "files")
                     )
                 }
-                _ if newer => format!("{rel} ({newer_where})"),
-                _ => rel.to_string(),
+                _ => match (old.map(|old| beside(rel, old)), newer) {
+                    (Some(old), true) => format!("{rel} (replaces {old}, {newer_where})"),
+                    (Some(old), false) => format!("{rel} (replaces {old})"),
+                    (None, true) => format!("{rel} ({newer_where})"),
+                    (None, false) => rel.to_string(),
+                },
             };
-            let copies = Copies::of(c, p.request.direction);
+            let copies = match old {
+                Some(_) => Some(Copies::Both),
+                None => Copies::of(c, p.request.direction),
+            };
             g.list(list).push(line(rel, is_dir, text, copies));
         }
         for (list, root, [files, folders]) in noise {
@@ -208,6 +217,14 @@ pub fn group(p: &Preview, peer: &str) -> Groups {
     g
 }
 
+/// `old` on the line of `rel`: its name alone where they are in one folder.
+fn beside<'a>(rel: &str, old: &'a str) -> &'a str {
+    match (rel.rsplit_once('/'), old.rsplit_once('/')) {
+        (Some((folder, _)), Some((its, name))) if folder == its => name,
+        _ => old,
+    }
+}
+
 /// Names the transfer skips, each with its reason: those the destination
 /// cannot hold, then those it leaves in place there.
 pub fn skipped(p: &Preview) -> Vec<String> {
@@ -239,6 +256,7 @@ impl Groups {
 /// Warnings for the top of the preview, most serious first.
 pub fn warnings(p: &Preview, peer: &str) -> Vec<String> {
     let mut w = super::preview_notes::newer(p, peer);
+    w.extend(super::preview_notes::written_over(p, peer));
     w.extend(
         p.folders
             .iter()

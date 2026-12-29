@@ -248,9 +248,13 @@ fn project(ui: &mut Ui, item: &BatchItem, kind: TransferKind, peer: &str) -> Opt
                 } else {
                     // Open where work can be lost, as a single preview's
                     // removals and rewrites are; closed, a batch stays short.
-                    let c = p.counts();
+                    // By every line, so that a tick opens or closes nothing.
+                    let c = p.counts_all_ticked();
+                    let rewrites = p.folders.iter().any(|f| !f.over.is_empty());
+                    let open = c.removed_files > 0 || c.dest_newer > 0 || rewrites;
                     let header = CollapsingHeader::new(RichText::new("Changes").color(pal.ink))
-                        .default_open(c.removed_files > 0 || c.dest_newer > 0 || c.unticked > 0);
+                        .id_salt(("Changes", open))
+                        .default_open(open);
                     let called = format!("Changes in {}", item.name);
                     let r = focus::collapsing(ui, header, |ui| {
                         folder_lines(ui, p, peer);

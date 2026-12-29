@@ -110,7 +110,10 @@ impl Seen {
                 // Its content isn't in the list, so neither is a link.
                 Change::Update { entry, .. } => one(rel, file(entry) && was(rel, Edit::Changed)),
                 Change::Add(e) => {
-                    let fits = one(rel, file(e) && was(rel, Edit::Added));
+                    // The name it is written over was to go too.
+                    let over = f.over.get(rel);
+                    let renamed = over.is_none_or(|old| was(old, Edit::Removed));
+                    let fits = one(rel, renamed && file(e) && was(rel, Edit::Added));
                     met.names.insert((f.folder, fold(rel)));
                     fits
                 }

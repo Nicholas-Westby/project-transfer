@@ -46,7 +46,7 @@ pub(super) fn newer(src: &Manifest, dst: &Manifest, both: Option<&Baseline>) -> 
         both,
         own: None,
         usual: None,
-        one_name_per_case: true,
+        dest_os: Os::Windows,
     };
     find(&compare(src, dst), &read).newer.into_iter().collect()
 }
@@ -57,7 +57,7 @@ pub(super) fn unproven(src: &Manifest, dst: &Manifest, both: Option<&Baseline>) 
         both,
         own: None,
         usual: None,
-        one_name_per_case: true,
+        dest_os: Os::Windows,
     };
     let found = find(&compare(src, dst), &read);
     found.unproven.into_iter().collect()
@@ -136,7 +136,7 @@ fn adding_a_file_or_fixing_a_time_loses_nothing() {
         both: Some(&both),
         own: None,
         usual: None,
-        one_name_per_case: true,
+        dest_os: Os::Windows,
     };
     assert!(find(&plan, &read).newer.is_empty());
 }
@@ -172,7 +172,7 @@ fn what_the_usual_list_leaves_out_has_no_record() {
         both: Some(&both),
         own: None,
         usual: Some(&usual),
-        one_name_per_case: true,
+        dest_os: Os::Windows,
     };
     assert!(find(&compare(&src, &dst), &read).newer.is_empty());
 }
@@ -197,7 +197,7 @@ fn what_both_held_is_kept_for_every_file_a_change_touches() {
         both: Some(&both),
         own: None,
         usual: None,
-        one_name_per_case: true,
+        dest_os: Os::Windows,
     };
     let mut before = find(&compare(&src, &dst), &read).before;
     before.sort();
@@ -221,7 +221,7 @@ fn what_both_held_is_kept_under_the_line_that_spells_it_anew() {
         both: Some(&both),
         own: None,
         usual: None,
-        one_name_per_case: true,
+        dest_os: Os::Windows,
     };
     let old = fingerprint("Docs/a.md", 1, 100);
     assert_eq!(find(&plan, &read).before, [("docs/a.md".to_string(), old)]);

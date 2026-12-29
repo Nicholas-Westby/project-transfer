@@ -73,7 +73,7 @@ impl Ctx<'_> {
             both: s.before.as_ref(),
             own: s.own.as_ref(),
             usual: usual.as_ref(),
-            one_name_per_case: s.dest_os.ignores_case(),
+            dest_os: s.dest_os,
         };
         let found = newer::find(&held.plan, &read);
         Ok(FolderPreview {
@@ -95,6 +95,7 @@ impl Ctx<'_> {
             held: Default::default(),
             newer: found.newer,
             unproven: found.unproven.into(),
+            over: found.over.into(),
             before: found.before.into(),
             ignored: Ignored {
                 dirs: src.ignored_dirs.as_slice().into(),
