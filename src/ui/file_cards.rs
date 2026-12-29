@@ -142,9 +142,11 @@ impl App {
             }
             let whole = self.view.cards.whole[at] || files.len() <= FEW;
             let lines = if whole { files.len() } else { FEW };
-            let list = self.view.cards.list.clone();
+            let by = [Side::Here, Side::There][at];
             for l in &files[..lines] {
-                self.line(ui, &list, l);
+                if self.line(ui, p, l, by) {
+                    self.open_listed(s, p, l, Some(by));
+                }
             }
             if !whole {
                 let all = match changed.counted {

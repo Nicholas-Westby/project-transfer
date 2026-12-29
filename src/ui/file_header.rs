@@ -1,27 +1,45 @@
 //! The viewer's title, and its header over each copy: whose it is, its size
-//! and age, and what the transfer does to it.
+//! and age, and what the transfer does to it, or whether it is the one that
+//! was changed.
 
+use super::file_steps::{Steps, has_words};
 use super::side_marks::{self, Whose};
 use super::theme::Palette;
 use super::tips::Tips as _;
 use super::transfer_running::fit;
 use super::widgets::{self, ago};
-use super::{dialogs, said};
+use super::{dialogs, rows, said};
 use crate::model::Direction;
+use crate::transfer::check;
 use crate::transfer::projects::now_ms;
 use crate::units::size;
-use crate::viewer::{Copies, FileView, Pane};
+use crate::viewer::{Copies, FileAsk, FileView, Opener, Pane};
 use egui::text::TextWrapping;
-use egui::{Align, Color32, FontSelection, Label, RichText, Ui, WidgetText};
+use egui::{Align, Color32, FontSelection, Label, Response, RichText, Ui, WidgetText};
 use std::sync::Arc;
 
 /// A window lower than this has room for one line of a title.
 const LOW: f32 = 340.0;
 
-/// The viewer's title, `text`, in two lines at most: a long path would push
-/// the buttons off a small window. Its middle goes, as its end is the file.
-/// All of it shows on hover, and a screen reader says it.
-pub(super) fn title(ui: &mut Ui, text: &str) {
+/// The viewer's title, `text`, with what goes to the files beside it.
+/// Returns the one asked for.
+pub(super) fn title<'a>(ui: &mut Ui, text: &str, steps: &'a Steps) -> Option<&'a FileAsk> {
+    let (r, go) = match steps.any() {
+        false => (name(ui, text), None),
+        true => {
+            let words = has_words(ui);
+            let row = rows::Ends::new(ui, "the files beside this one").spacing(16.0);
+            row.show(ui, |ui| name(ui, text), |ui| steps.show(ui, words))
+        }
+    };
+    dialogs::titled(ui, &r);
+    go
+}
+
+/// The title's words, in two lines at most: a long path would push the
+/// buttons off a small window. Its middle goes, as its end is the file. All
+/// of it shows on hover, and a screen reader says it.
+fn name(ui: &mut Ui, text: &str) -> Response {
     let max_width = ui.available_width();
     let low = ui.ctx().content_rect().height() < LOW;
     let galley = fit(text, |text| {
@@ -38,9 +56,9 @@ pub(super) fn title(ui: &mut Ui, text: &str) {
     let cut = galley.text() != text;
     let r = ui.add(Label::new(galley));
     said::heading(ui, &r, text, 1);
-    dialogs::titled(ui, &r);
-    if cut {
-        r.tip(text);
+    match cut {
+        true => r.tip(text),
+        false => r,
     }
 }
 
@@ -51,13 +69,13 @@ pub(super) enum Side {
     There,
 }
 
-/// One copy's name, size, age and what the transfer does to it.
+/// One copy's name, size and age, and what the transfer does to it or
+/// whether it is the one that was changed.
 pub(super) fn header(
     ui: &mut Ui,
     side: Side,
     pane: &Result<Pane, String>,
     view: &FileView,
-    direction: Direction,
     peer: &str,
     unticked: bool,
 ) {
@@ -70,7 +88,10 @@ pub(super) fn header(
         Side::Here => Whose::Here,
         Side::There => Whose::There,
     };
-    let (role, color) = role(view.ask.copies, side, direction, unticked, &pal);
+    let role = match view.ask.opener {
+        Opener::Preview(way) => Some(role(view.ask.copies, side, way, unticked, &pal)),
+        Opener::Page(by) => edited(view.ask.copies, side, by, &pal),
+    };
     ui.horizontal_wrapped(|ui| {
         side_marks::show(ui, whose);
         ui.label(RichText::new(name).strong().color(whose.color(&pal)));
@@ -78,7 +99,9 @@ pub(super) fn header(
             let when = ago(now_ms(), p.mtime_ms);
             widgets::small_muted(ui, format!("{}, modified {when}", size(p.size)));
         }
-        ui.label(RichText::new(role).small().strong().color(color));
+        if let Some((role, color)) = role {
+            ui.label(RichText::new(role).small().strong().color(color));
+        }
     });
     if let Ok(p) = pane
         && p.cut
@@ -89,6 +112,25 @@ pub(super) fn header(
             format!("Showing the first {first} of {}.", size(p.size)),
         );
     }
+}
+
+/// What `by`, or both computers, did to the copy on `side` since the last
+/// transfer. Nothing for the copy of a file that was removed on the other
+/// one.
+fn edited(
+    copies: Copies,
+    side: Side,
+    by: Option<check::Side>,
+    pal: &Palette,
+) -> Option<(&'static str, Color32)> {
+    let its = by.is_none_or(|by| match by {
+        check::Side::Here => side == Side::Here,
+        check::Side::There => side == Side::There,
+    });
+    its.then_some(match copies {
+        Copies::Here | Copies::There => ("New", pal.added),
+        Copies::Both | Copies::SameContent => ("Changed", pal.changed),
+    })
 }
 
 /// What the transfer does to the copy on `side`; nothing when the file is

@@ -17,6 +17,7 @@ mod inputs;
 mod menus;
 mod notifications;
 mod organize;
+pub mod page_viewer;
 mod pairing;
 mod preview;
 mod proposals;
@@ -180,6 +181,7 @@ pub fn all(dir: &Path) {
 
     preview::all(dir);
     viewer::all(dir);
+    page_viewer::all(dir);
     let f = FakeBackend::seeded();
     f.update(|s| {
         let p = sample_preview(s);

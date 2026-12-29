@@ -85,6 +85,7 @@ mod output_keyboard;
 mod output_line;
 mod output_room;
 mod page_keys;
+mod page_viewer;
 mod pair_again;
 mod pair_time;
 mod pairing;

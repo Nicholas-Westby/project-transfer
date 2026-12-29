@@ -5,7 +5,9 @@ use super::dialogs::{right_row, status_row};
 use super::preview::Tick;
 use super::tips::Tips as _;
 use super::{focus, tick_mark, widgets};
+use crate::core::Action;
 use crate::model::Direction;
+use crate::viewer::FileAsk;
 use egui::{Id, Ui};
 
 const WRAP: &str = "Wrap lines";
@@ -22,13 +24,32 @@ pub struct Foot {
     pub wrap: Option<bool>,
 }
 
-/// What its user asks for there.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// What its user asks for in the viewer.
+#[derive(Clone, Debug, PartialEq)]
 pub enum Asks {
     /// To tick the file, or to untick it.
     Include(bool),
     Wrap(bool),
+    /// To show another file of the same list.
+    Go(FileAsk),
     Close,
+}
+
+impl Asks {
+    /// What that asks of the core over the preview that has the file `of`.
+    pub fn action(self, of: &FileAsk) -> Action {
+        match self {
+            Asks::Include(ticked) => Action::Tick {
+                project: of.project,
+                folder: of.folder,
+                rel: of.rel.clone(),
+                ticked,
+            },
+            Asks::Wrap(on) => Action::WrapLines(on),
+            Asks::Go(ask) => Action::OpenFile(ask),
+            Asks::Close => Action::CloseFile,
+        }
+    }
 }
 
 fn include_words(direction: Direction) -> &'static str {

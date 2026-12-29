@@ -107,14 +107,14 @@ impl App {
         });
         if let Some((v, p)) = open {
             let over = Over {
-                direction: p.request.direction,
                 peer,
                 folder: folder_of(p, v),
                 tick: viewed_tick(p, v),
                 wrap: !s.me.unwrapped,
+                ..Default::default()
             };
-            if let Some(a) = file_view::sheet(ui, v, &over) {
-                self.act(a);
+            if let Some(asks) = file_view::sheet(ui, v, &over) {
+                self.act(asks.action(&v.ask));
             }
         }
         match (r.dismissed, answer) {

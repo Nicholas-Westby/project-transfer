@@ -7,10 +7,11 @@ use crate::ui_support::{FakeBackend, sample_preview, ui_harness};
 use egui::accesskit::Toggled;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use project_transfer::core::TransferState;
+use project_transfer::core::{Action, TransferState};
 use project_transfer::transfer::changed::Edit;
 use project_transfer::transfer::listed::{Listed, Listing};
 use project_transfer::ui::{App, Backend};
+use project_transfer::viewer::Copies;
 use std::sync::Arc;
 
 type H = Harness<'static, App>;
@@ -122,4 +123,30 @@ fn another_computer_has_a_list_of_its_own() {
     assert_eq!(Some(req.peer), fake.snapshot().selected_peer);
     let seen = seen.unwrap();
     assert!(names(&seen) == ["src/beds/layout.rs"] && seen.left.is_empty());
+}
+
+/// The other computer added a folder, which has no place here yet.
+#[test]
+fn a_file_in_a_folder_that_is_only_there_has_a_link_that_works() {
+    let fake = listed(0);
+    fake.update(|s| {
+        s.projects[0].folders[0].local_path = None;
+    });
+    let mut h = ui_harness(fake.clone());
+    found(&fake, &mut h, |l| {
+        l.there[0].edit = Edit::Added;
+        l.there[0].rel = "seeds/list.txt".into();
+    });
+    click(&mut h, "View seeds/list.txt");
+    let Some(Action::OpenFile(ask)) = fake.actions().pop() else {
+        panic!("{:?}", fake.actions())
+    };
+    assert_eq!(
+        (&ask.rel[..], ask.copies),
+        ("seeds/list.txt", Copies::There)
+    );
+    // A copy here can't be read, so nothing offers to show one.
+    assert!(shows(&h, "src/beds/rotation.rs, new"));
+    assert!(!shows(&h, "View src/beds/rotation.rs"));
+    assert!(!shows(&h, "Diff src/beds/layout.rs"));
 }

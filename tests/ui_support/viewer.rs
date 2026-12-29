@@ -6,9 +6,10 @@ use egui::{Event, Modifiers, MouseWheelUnit, Pos2, Rect, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::{Action, TransferState};
+use project_transfer::model::Direction;
 use project_transfer::net::FilePart;
 use project_transfer::ui::App;
-use project_transfer::viewer::{Copies, FileAsk, FileView, Shown};
+use project_transfer::viewer::{Copies, FileAsk, FileView, Opener, Shown};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -64,6 +65,7 @@ fn view(here: &str, there: &str) -> FileView {
             local_root: PathBuf::from("/Users/jdoe/Dev/garden-planner/app"),
             rel: "README.md".into(),
             copies: Copies::Both,
+            opener: Opener::Preview(Direction::Push),
         },
         opened: 1,
         shown: Some(Arc::new(Shown::build(part(here), part(there)))),

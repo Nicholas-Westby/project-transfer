@@ -8,18 +8,17 @@ use super::file_pair::Two;
 use super::file_panes::{One, single};
 use super::theme::Palette;
 use super::{file_both, file_diffs, said, widgets};
-use crate::model::Direction;
 use crate::units::size;
 use crate::viewer::text::{Body, Text};
 use crate::viewer::{FileView, Pane, Shown};
 use egui::{RichText, Ui};
 
-/// The copies the sheet shows, and what the transfer does to them.
+/// The copies the sheet shows, and what is said of them.
 pub struct Copied<'a> {
     view: &'a FileView,
     shown: &'a Shown,
-    direction: Direction,
     peer: &'a str,
+    /// The file's line is unticked.
     unticked: bool,
     /// Long lines go on in the next row.
     wrap: bool,
@@ -30,28 +29,27 @@ pub struct Copied<'a> {
 }
 
 impl<'a> Copied<'a> {
-    /// `way` is where the transfer goes, and whether the file's line is
-    /// unticked. Long lines go on in the next row if they `wrap`.
+    /// What `view` shows, if its copies were read. Long lines go on in the
+    /// next row if they `wrap`.
     pub fn new(
         ui: &Ui,
         view: &'a FileView,
-        shown: &'a Shown,
-        way: (Direction, bool),
         peer: &'a str,
+        unticked: bool,
         wrap: bool,
-    ) -> Copied<'a> {
+    ) -> Option<Copied<'a>> {
+        let shown = view.shown.as_deref()?;
         let all = &shown.differences;
         let differs = file_diffs::summary(shown, peer, wrap);
-        Copied {
+        Some(Copied {
             view,
             shown,
-            direction: way.0,
             peer,
-            unticked: way.1,
+            unticked,
             wrap,
             beside: file_diffs::fits(ui, &differs, all.len()),
             differs: (!all.is_empty()).then_some(differs),
-        }
+        })
     }
 
     /// Whether any lines show, which take all the room there is.
@@ -64,9 +62,9 @@ impl<'a> Copied<'a> {
     /// their lines don't show, and whose each copy is.
     pub fn about(&self, ui: &mut Ui) {
         let (shown, peer) = (self.shown, self.peer);
-        let note = note(self.view.ask.copies, self.direction, peer, self.unticked);
+        let note = note(&self.view.ask, peer, self.unticked);
         let endings = endings_note(shown, peer);
-        let alike = alike_note(shown, endings.is_some());
+        let alike = alike_note(shown, self.view.ask.opener, endings.is_some());
         let muted = Palette::of(ui.ctx()).muted();
         let differs = self.differs.clone().filter(|_| !self.beside);
         for line in [note, endings, alike, differs].into_iter().flatten() {
@@ -97,8 +95,7 @@ impl<'a> Copied<'a> {
     }
 
     fn header(&self, ui: &mut Ui, side: Side, pane: &Result<Pane, String>) {
-        let (view, peer) = (self.view, self.peer);
-        header(ui, side, pane, view, self.direction, peer, self.unticked);
+        header(ui, side, pane, self.view, self.peer, self.unticked);
     }
 
     /// The copies' lines, `tall` points of them, with the buttons that go

@@ -7,10 +7,10 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::TransferState;
-use project_transfer::model::ThemeChoice;
+use project_transfer::model::{Direction, ThemeChoice};
 use project_transfer::net::FilePart;
 use project_transfer::ui::App;
-use project_transfer::viewer::{Copies, FileAsk, FileView, Shown};
+use project_transfer::viewer::{Copies, FileAsk, FileView, Opener, Shown};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -58,6 +58,7 @@ fn viewing_in(theme: ThemeChoice) -> H {
                 local_root: PathBuf::from("/Users/jdoe/Dev/garden-planner/app"),
                 rel: "notes.txt".into(),
                 copies: Copies::Both,
+                opener: Opener::Preview(Direction::Push),
             },
             opened: 1,
             shown: Some(Arc::new(shown)),

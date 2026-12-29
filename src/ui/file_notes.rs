@@ -1,9 +1,12 @@
 //! The notes above the viewer's panes: what the transfer does to a file
-//! only one computer has, and why copies that look alike are listed.
+//! only one computer has, who changed one since the last transfer, and why
+//! copies that look alike are listed.
 
+use super::widgets::this_computer;
 use crate::model::Direction;
+use crate::transfer::check::Side;
 use crate::viewer::text::{Body, Endings, Text};
-use crate::viewer::{Alike, Copies, Pane, Shown};
+use crate::viewer::{Alike, Copies, FileAsk, Opener, Pane, Shown};
 
 pub(super) fn text_of(pane: &Result<Pane, String>) -> Option<&Text> {
     match pane {
@@ -15,9 +18,44 @@ pub(super) fn text_of(pane: &Result<Pane, String>) -> Option<&Text> {
     }
 }
 
+/// What there is to say of a file before its copies, whose line in its list
+/// is `unticked` or not.
+pub(super) fn note(file: &FileAsk, peer: &str, unticked: bool) -> Option<String> {
+    match file.opener {
+        Opener::Preview(way) => preview_note(file.copies, way, peer, unticked),
+        Opener::Page(by) => Some(page_note(file.copies, by, peer, unticked)),
+    }
+}
+
+/// Who changed the file since the last transfer, and what the button of its
+/// card does with one that only one computer has.
+fn page_note(copies: Copies, by: Option<Side>, peer: &str, unticked: bool) -> String {
+    let (who, other, verb) = match by {
+        Some(Side::Here) => (this_computer(), peer, "push"),
+        Some(Side::There) => (peer, this_computer(), "pull"),
+        None => {
+            return "Changed on both computers since the last transfer. One copy can replace \
+                    the other."
+                .into();
+        }
+    };
+    let (what, goes) = match (copies, by) {
+        (Copies::Both | Copies::SameContent, _) => ("Changed", String::new()),
+        (Copies::Here, Some(Side::Here)) | (Copies::There, Some(Side::There)) => {
+            ("New", format!(" The {verb} copies it to {other}."))
+        }
+        _ => ("Removed", format!(" The {verb} removes it on {other} too.")),
+    };
+    let goes = match unticked {
+        true => format!(" It is unticked, so the {verb} leaves it out."),
+        false => goes,
+    };
+    format!("{what} on {who} since the last transfer.{goes}")
+}
+
 /// What a single pane, or the same content, means for this transfer, or
 /// that it leaves the file as it is.
-pub(super) fn note(
+fn preview_note(
     copies: Copies,
     direction: Direction,
     peer: &str,
@@ -86,9 +124,9 @@ pub(super) fn endings_note(shown: &Shown, peer: &str) -> Option<String> {
 }
 
 /// Said when every line matches, so two panes that look the same still
-/// say why the file is listed. `endings_said` is whether `endings_note` is
-/// over it.
-pub(super) fn alike_note(shown: &Shown, endings_said: bool) -> Option<String> {
+/// say why the file is listed where it was opened. `endings_said` is whether
+/// `endings_note` is over it.
+pub(super) fn alike_note(shown: &Shown, opener: Opener, endings_said: bool) -> Option<String> {
     let unseen = match shown.alike? {
         // A cut hides the final line break but never the initial mark or
         // the line endings already read, even in two mixed files.
@@ -111,11 +149,17 @@ pub(super) fn alike_note(shown: &Shown, endings_said: bool) -> Option<String> {
             );
         }
         Alike::Bytes => {
-            return Some(
-                "Both copies have the same content. The transfer rewrites this file for another \
-                 reason, most likely whether it can be run as a program."
-                    .into(),
-            );
+            let why = match opener {
+                Opener::Preview(_) => {
+                    "The transfer rewrites this file for another reason, most likely whether it \
+                     can be run as a program."
+                }
+                Opener::Page(_) => {
+                    "Either one was changed again since the last check, or they differ in \
+                     whether the file can be run as a program."
+                }
+            };
+            return Some(format!("Both copies have the same content. {why}"));
         }
         Alike::Lines(unseen) => unseen,
     };

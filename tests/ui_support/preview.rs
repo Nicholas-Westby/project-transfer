@@ -8,9 +8,10 @@ use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 use egui_kittest::{Harness, Node};
 use project_transfer::core::{Action, TransferState};
+use project_transfer::model::Direction;
 use project_transfer::transfer::Preview;
 use project_transfer::ui::App;
-use project_transfer::viewer::{Copies, FileAsk};
+use project_transfer::viewer::{Copies, FileAsk, Opener};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -79,6 +80,7 @@ pub fn open(rel: &str, copies: Copies) -> Action {
         local_root: PathBuf::from("/Users/jdoe/Dev/garden-planner/app"),
         rel: rel.into(),
         copies,
+        opener: Opener::Preview(Direction::Push),
     })
 }
 

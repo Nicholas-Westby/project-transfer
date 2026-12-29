@@ -12,10 +12,11 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::{
     Action, CommandRun, PastRun, RunStatus, TransferState, UiState, UpdateState,
 };
+use project_transfer::model::Direction;
 use project_transfer::model::groups::Row;
 use project_transfer::net::FilePart;
 use project_transfer::ui::App;
-use project_transfer::viewer::{Copies, FileAsk, FileView, Shown};
+use project_transfer::viewer::{Copies, FileAsk, FileView, Opener, Shown};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -68,6 +69,7 @@ fn viewing() -> H {
                 local_root: PathBuf::from("/Users/jdoe/Dev/garden-planner/app"),
                 rel: "notes.txt".into(),
                 copies: Copies::Both,
+                opener: Opener::Preview(Direction::Push),
             },
             opened: 1,
             shown: Some(Arc::new(shown)),

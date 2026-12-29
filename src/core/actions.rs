@@ -181,7 +181,8 @@ pub enum Action {
         lines: Vec<(FolderId, String)>,
         ticked: bool,
     },
-    /// Shows a file of the open preview, reading both computers' copies.
+    /// Shows a file of the open preview or of a project's page, reading both
+    /// computers' copies.
     OpenFile(FileAsk),
     /// Closes the file the viewer shows.
     CloseFile,

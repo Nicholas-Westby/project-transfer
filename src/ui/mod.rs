@@ -53,6 +53,7 @@ mod file_pair;
 mod file_panes;
 mod file_place;
 mod file_room;
+mod file_steps;
 mod file_strip;
 mod file_view;
 mod file_wrap;
@@ -93,6 +94,7 @@ mod notifications;
 pub mod organize;
 mod output_keyboard;
 mod output_reveal;
+mod page_viewer;
 mod pair_again;
 mod pair_prompt;
 mod pair_time;
@@ -346,6 +348,10 @@ impl App {
         // Later modals draw on top: sheets, then the transfer, then
         // confirmations, then anything another computer started.
         self.sheets(ui, &s);
+        if s.file_view.is_none() {
+            self.view.viewed.follow(ui.ctx(), None);
+        }
+        self.page_viewer(ui, &s);
         self.transfer_sheet(ui, &s);
         self.confirmations(ui, &s);
         self.pairing(ui, &s);

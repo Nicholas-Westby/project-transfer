@@ -4,12 +4,15 @@
 
 use super::command_fields::named;
 use super::command_search::matches;
-use super::preview::{Groups, Line, Tick};
+use super::file_steps::Steps;
+use super::preview::{Groups, Line, Tick, group};
 use super::preview_view::Picked;
 use super::theme::Palette;
 use super::{links, rows, said, widgets};
 use crate::transfer::Preview;
+use crate::viewer::{FileAsk, FileView};
 use egui::{Key, Modifiers, RichText, TextEdit, Ui};
+use std::cmp::Ordering;
 
 /// With no more lines than this all of them are in sight.
 const FEW: usize = 3;
@@ -39,6 +42,24 @@ impl Groups {
             list.retain(fits);
         }
     }
+}
+
+/// The files beside the one that shows, as the lists of `p` have them, less
+/// what `text` doesn't find.
+pub(super) fn steps(p: &Preview, peer: &str, text: &str, shows: &FileView) -> Steps {
+    let mut g = group(p, peer);
+    g.find(p, &text.trim().to_lowercase());
+    let files: Vec<&Line> = g.all().filter(|l| l.copies.is_some()).collect();
+    let ask = &shows.ask;
+    let is = |l: &&Line| p.folders[l.folder].folder == ask.folder && l.rel == ask.rel;
+    Steps::among(
+        &files,
+        |l| match is(l) {
+            true => Ordering::Equal,
+            false => Ordering::Less,
+        },
+        |l| Some(FileAsk::new(p, l.folder, &l.rel, l.copies?)),
+    )
 }
 
 /// The row over the lists of `p`, which leaves in `g` the lines that

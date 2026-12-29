@@ -61,6 +61,8 @@ struct Sheets {
     node: Option<Id>,
     /// The sheet being drawn, or the next one, is still being filled.
     fills: bool,
+    /// The keyboard goes to the next control the sheet being drawn has.
+    pulls: bool,
     /// What had the keyboard as the frame began. A button that starts
     /// something is often off, and so without the keyboard, by the time
     /// the sheet it opened is drawn.
@@ -167,6 +169,7 @@ pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
     let clicked = ctx.input(|i| i.pointer.any_click());
     let held = pressing(ctx);
     let (pull, start, back, waited) = state(ctx, |s| {
+        s.pulls = false;
         s.drawn.push(id);
         if !s.open.iter().any(|o| o.id == id) {
             s.fresh.push(id);
@@ -222,6 +225,7 @@ pub(super) fn enter(ctx: &Context, id: Id, layer: LayerId) {
             None => m.move_focus(FocusDirection::Next),
         }
     });
+    state(ctx, |s| s.pulls = start.is_none());
 }
 
 /// Has the keyboard start on `control` when the sheet being drawn opens,
@@ -234,6 +238,21 @@ pub(super) fn starts_at(ctx: &Context, control: Id) {
             o.start = Some(control);
         }
     });
+}
+
+/// Draws `add`, the first controls of a sheet, which lead away from what it
+/// was opened for: the keyboard starts on the one after them.
+pub(super) fn starts_past<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let pulls = state(ui.ctx(), |s| s.pulls);
+    if !pulls {
+        return add(ui);
+    }
+    let ctx = ui.ctx().clone();
+    let goes = |way| ctx.memory_mut(|m| m.move_focus(way));
+    goes(FocusDirection::None);
+    let r = add(ui);
+    goes(FocusDirection::Next);
+    r
 }
 
 /// Whether the sheet being drawn opens this frame. One that comes back
@@ -272,6 +291,7 @@ pub(super) fn leave(ctx: &Context, id: Id, layer: LayerId) {
         .filter(|f| layer_of(ctx, *f) == Some(layer));
     state(ctx, |s| {
         s.node = None;
+        s.pulls = false;
         let fills = std::mem::take(&mut s.fills);
         if let (Some(f), Some(o)) = (inside, s.open.iter_mut().find(|o| o.id == id)) {
             match &mut o.waits {

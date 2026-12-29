@@ -72,6 +72,8 @@ pub struct View {
     /// What the open preview's lines are searched for.
     pub(super) preview_find: String,
     pub(super) cards: super::card_parts::Cards,
+    /// The file the viewer showed last.
+    pub(super) viewed: super::file_steps::Viewed,
     /// A file whose two copies show as soon as its preview is there.
     pub(super) compare: Option<super::listed_run::Compare>,
     /// Notes that were there when the scratchpad was opened last.

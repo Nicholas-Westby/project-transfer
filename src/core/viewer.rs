@@ -2,12 +2,12 @@
 //! the background and handing the window what to draw.
 
 use super::peers::NOT_PAIRED;
-use super::{Core, lock};
+use super::{Core, TransferState, lock};
 use crate::net::FilePart;
 use crate::net::may_ask;
 use crate::protocol::{MAX_PART, Request};
 use crate::remote_commands::pull_offers;
-use crate::viewer::{Copies, FileAsk, FileView, Shown, read_local};
+use crate::viewer::{Copies, FileAsk, FileView, Opener, Shown, read_local};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -20,7 +20,18 @@ impl Core {
             opened,
             shown: None,
         };
-        self.ui.update(|s| s.file_view = Some(view));
+        let opens = self.ui.update(|s| {
+            // A preview came over the page just as something on it was clicked.
+            let page = matches!(ask.opener, Opener::Page(_));
+            let under = page && matches!(s.transfer, TransferState::Ready(_));
+            if !under {
+                s.file_view = Some(view);
+            }
+            !under
+        });
+        if !opens {
+            return;
+        }
         let core = self.clone();
         let read = tokio::spawn(async move {
             let shown = core.read_both(&ask, opened).await;
@@ -71,8 +82,13 @@ impl Core {
             if !ask.copies.here() {
                 return None;
             }
-            let (root, rel) = (ask.local_root.clone(), ask.rel.clone());
-            let read = tokio::task::spawn_blocking(move || read_local(&root, &rel)).await;
+            let FileAsk {
+                local_root: root,
+                rel,
+                opener,
+                ..
+            } = ask.clone();
+            let read = tokio::task::spawn_blocking(move || read_local(&root, &rel, opener)).await;
             let read = Some(read.unwrap_or_else(|e| {
                 Err(format!(
                     "Reading the copy here stopped unexpectedly ({e}). Close this and try again."

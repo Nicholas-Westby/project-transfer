@@ -9,9 +9,10 @@ use crate::ui_support::{
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::{OutgoingPairView, PairState, TransferState, UiState};
+use project_transfer::model::Direction;
 use project_transfer::scratchpad::{Entry, Note};
 use project_transfer::transfer::projects::now_ms;
-use project_transfer::viewer::{Copies, FileAsk, FileView, Shown};
+use project_transfer::viewer::{Copies, FileAsk, FileView, Opener, Shown};
 use std::sync::Arc;
 
 /// A screen: how the state is set, and what is clicked to reach it.
@@ -61,6 +62,7 @@ fn viewer(s: &mut UiState) {
             local_root: "/Users/jdoe/Dev/garden-planner/app".into(),
             rel: "README.md".into(),
             copies: Copies::Both,
+            opener: Opener::Preview(Direction::Push),
         },
         opened: 1,
         shown: Some(Arc::new(Shown::build(part(), part()))),

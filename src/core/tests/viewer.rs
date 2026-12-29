@@ -3,10 +3,12 @@
 
 use super::paired::*;
 use super::*;
+use crate::core::control_pull_words::WhyStopped;
 use crate::model::{Direction, Project};
 use crate::transfer::TransferRequest;
+use crate::transfer::check::Side;
 use crate::viewer::text::Body;
-use crate::viewer::{Copies, FileAsk, Pane, Shown};
+use crate::viewer::{Copies, FileAsk, Opener, Pane, Shown};
 
 /// A and B paired, A's `garden-planner` pushed to B, and `main.rs` changed
 /// on A since.
@@ -48,6 +50,7 @@ fn ask(b: &Fixture, p: &Project) -> FileAsk {
         local_root: p.folders[0].local_path.clone().unwrap(),
         rel: "main.rs".into(),
         copies: Copies::Both,
+        opener: Opener::Preview(Direction::Push),
     }
 }
 
@@ -113,6 +116,54 @@ fn the_file_opened_last_is_the_one_shown() {
     let view = a.core.state().file_view.clone().unwrap();
     assert_eq!((view.ask.rel.as_str(), view.opened), ("other.rs", 2));
     assert_eq!(lines(&s.here), ["fn other() {}"]);
+}
+
+/// Someone reads it, and the transfer waits for that.
+#[test]
+fn a_file_opened_on_a_projects_page_stays_open_when_a_program_starts_a_transfer() {
+    let (a, b, p) = pushed_then_changed();
+    let mut here = ask(&b, &p);
+    (here.copies, here.opener) = (Copies::Here, Opener::Page(Some(Side::Here)));
+    a.act(Action::OpenFile(here));
+    let req = TransferRequest {
+        peer: id(&b),
+        project: p.id,
+        direction: Direction::Push,
+        send_everything: false,
+        only_chosen: false,
+    };
+    let claimed = a.core.core.claim_transfer(&req, &WhyStopped::default());
+    assert!(claimed.is_ok());
+    assert!(matches!(a.core.state().transfer, TransferState::Preparing));
+    let s = shown(&a);
+    assert_eq!(lines(&s.here), ["fn main() { grow(); }"]);
+}
+
+/// The page still shows for the first moment of a transfer from it, which
+/// may need a preview after all.
+#[test]
+fn a_file_opened_on_a_projects_page_does_not_lie_over_a_preview() {
+    let (a, b, p) = pushed_then_changed();
+    let mut page = ask(&b, &p);
+    page.opener = Opener::Page(Some(Side::Here));
+    a.core.act(Action::Prepare(TransferRequest {
+        peer: id(&b),
+        project: p.id,
+        direction: Direction::Push,
+        send_everything: false,
+        only_chosen: false,
+    }));
+    a.core.act(Action::OpenFile(page.clone()));
+    a.core.settle();
+    wait_until(&a.core, "the preview", |s| {
+        matches!(s.transfer, TransferState::Ready(_))
+    });
+    assert!(a.core.state().file_view.is_none());
+    // Nor does one that was clicked just as the preview came.
+    a.act(Action::OpenFile(page));
+    assert!(a.core.state().file_view.is_none());
+    a.act(Action::OpenFile(ask(&b, &p)));
+    assert!(a.core.state().file_view.is_some());
 }
 
 /// A computer that takes a connection and never answers; the receiver

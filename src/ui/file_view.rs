@@ -1,14 +1,13 @@
-//! The viewer over a transfer's preview: one file, as each computer has
-//! it.
+//! The viewer over a transfer's preview or a project's page: one file, as
+//! each computer has it.
 
 use super::file_copies::Copied;
 use super::file_foot::{Asks, Foot};
 use super::file_header;
 use super::file_line::ROW;
+use super::file_steps::Steps;
 use super::preview::Tick;
 use super::{dialogs, said, sheet_room, sheets};
-use crate::core::Action;
-use crate::model::Direction;
 use crate::viewer::{Copies, FileView};
 use egui::Ui;
 
@@ -17,9 +16,8 @@ use egui::Ui;
 const LEAST: f32 = 4.0 * ROW + 54.0;
 
 /// What the viewer is over, and what that says of its file.
+#[derive(Default)]
 pub struct Over<'a> {
-    /// Where the transfer goes.
-    pub direction: Direction,
     pub peer: &'a str,
     /// The file's folder, when the project has several.
     pub folder: Option<&'a str>,
@@ -27,18 +25,18 @@ pub struct Over<'a> {
     pub tick: Option<Tick>,
     /// Long lines go on in the next row.
     pub wrap: bool,
+    /// The files beside it in its list.
+    pub steps: Steps,
+    /// The file before it, which stays in sight for the moment this one is
+    /// read.
+    pub still: Option<FileView>,
 }
 
-/// Draws the viewer for `view`. Returns what it asks of the core: to close,
-/// on Close, Escape or a click beside it, to tick or untick the file, or to
-/// have long lines another way.
-pub fn sheet(ui: &mut Ui, view: &FileView, over: &Over<'_>) -> Option<Action> {
+/// Draws the viewer for `view`. Returns what its user asks for: to close it,
+/// on Close, Escape or a click beside it, or what its controls do.
+pub fn sheet(ui: &mut Ui, view: &FileView, over: &Over<'_>) -> Option<Asks> {
     let Over {
-        direction,
-        peer,
-        tick,
-        wrap,
-        ..
+        peer, tick, wrap, ..
     } = *over;
     let title = match over.folder {
         Some(folder) => format!("{} in {folder}", view.ask.rel),
@@ -48,11 +46,11 @@ pub fn sheet(ui: &mut Ui, view: &FileView, over: &Over<'_>) -> Option<Action> {
     let reading = view.shown.as_ref().is_none_or(|s| s.waiting);
     sheets::fills(ui.ctx(), reading);
     let r = dialogs::sheet(ui, "file_view", dialogs::wide(ui), true, |ui| {
-        file_header::title(ui, &title);
-        let of = |shown| Copied::new(ui, view, shown, (direction, unticked), peer, wrap);
-        let copied = view.shown.as_deref().map(of);
+        let go = file_header::title(ui, &title, &over.steps).cloned();
+        let shows = over.still.as_ref().unwrap_or(view);
+        let copied = Copied::new(ui, shows, peer, unticked, wrap);
         let foot = Foot {
-            include: tick.map(|t| (t, direction)),
+            include: tick.zip(view.ask.opener.way()),
             wrap: copied
                 .as_ref()
                 .is_none_or(Copied::has_lines)
@@ -66,7 +64,7 @@ pub fn sheet(ui: &mut Ui, view: &FileView, over: &Over<'_>) -> Option<Action> {
                 let name = "About these copies";
                 let (about, copies) = (|ui: &mut Ui| c.about(ui), |ui: &mut Ui, h| c.copies(ui, h));
                 // Each opening starts anew, what is over the lines too.
-                ui.push_id(view.opened, |ui| {
+                ui.push_id(shows.opened, |ui| {
                     sheet_room::split(ui, name, (LEAST, more), about, copies)
                 });
             }
@@ -76,19 +74,9 @@ pub fn sheet(ui: &mut Ui, view: &FileView, over: &Over<'_>) -> Option<Action> {
             }),
         }
         ui.add_space(12.0);
-        foot.show(ui)
+        foot.show(ui).or(go.map(Asks::Go))
     });
-    match r.inner {
-        Some(Asks::Include(ticked)) => Some(Action::Tick {
-            project: view.ask.project,
-            folder: view.ask.folder,
-            rel: view.ask.rel.clone(),
-            ticked,
-        }),
-        Some(Asks::Wrap(on)) => Some(Action::WrapLines(on)),
-        Some(Asks::Close) => Some(Action::CloseFile),
-        None => r.dismissed.then_some(Action::CloseFile),
-    }
+    r.inner.or(r.dismissed.then_some(Asks::Close))
 }
 
 fn loading(ui: &mut Ui, copies: Copies, peer: &str) {

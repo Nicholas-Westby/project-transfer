@@ -6,9 +6,10 @@ use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::{Action, TransferState};
+use project_transfer::model::Direction;
 use project_transfer::net::FilePart;
 use project_transfer::ui::App;
-use project_transfer::viewer::{Copies, FileAsk, FileView, Shown};
+use project_transfer::viewer::{Copies, FileAsk, FileView, Opener, Shown};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -33,6 +34,7 @@ fn ask(rel: &str, copies: Copies) -> FileAsk {
         local_root: PathBuf::from("/Users/jdoe/Dev/garden-planner/app"),
         rel: rel.into(),
         copies,
+        opener: Opener::Preview(Direction::Push),
     }
 }
 

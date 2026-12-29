@@ -2,10 +2,10 @@
 //! they show with its ticks, the box and title of one, and the card for
 //! files that changed on both computers.
 
-use super::card_line::full;
+use super::card_line::{full, link};
 use super::side_marks::{self, Whose};
 use super::theme::{self, Palette, semibold};
-use super::{App, focus, held, said, transfer_bar, widgets};
+use super::{App, focus, held, page_viewer, rows, said, transfer_bar, widgets};
 use crate::core::UiState;
 use crate::model::{Direction, FolderId, InstanceId, Project, ProjectId};
 use crate::transfer::check::Side;
@@ -113,6 +113,14 @@ impl Cards {
         false
     }
 
+    /// The list that shows for `project`, or an empty one.
+    pub(super) fn of(&self, project: ProjectId, peer: InstanceId) -> Arc<Listing> {
+        match self.of == Some((project, peer)) {
+            true => self.list.clone(),
+            false => Arc::default(),
+        }
+    }
+
     pub(super) fn renew(&mut self, list: &Arc<Listing>) {
         self.list = list.clone();
         self.since = Some(Instant::now());
@@ -202,7 +210,17 @@ impl App {
             for (l, _) in list.both.iter().take(FEW) {
                 let path = full(list, l);
                 ui.add_space(4.0);
-                ui.add(Label::new(widgets::small_mono(&path)).wrap());
+                let words = page_viewer::words(l, None);
+                let show = page_viewer::shows(p, l, None).then_some((words, &path[..]));
+                let opened = focus::keep(ui, ("path", l.folder, &l.rel), |ui| {
+                    let row = rows::Ends::new(ui, ("path", l.folder, &l.rel)).spacing(16.0);
+                    let name = Label::new(widgets::small_mono(&path));
+                    row.show(ui, |ui| ui.add(name.wrap()), |ui| link(ui, show))
+                        .1
+                });
+                if opened {
+                    self.open_listed(s, p, l, None);
+                }
                 focus::keep(ui, ("both", l.folder, &l.rel), |ui| {
                     ui.horizontal_wrapped(|ui| {
                         for (dir, words) in [

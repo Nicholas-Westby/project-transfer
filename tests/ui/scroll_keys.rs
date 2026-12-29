@@ -11,9 +11,10 @@ use egui::{Key, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::{ActivityKind, ActivityLine, OutputLine, TransferState, UiState};
+use project_transfer::model::Direction;
 use project_transfer::net::FilePart;
 use project_transfer::ui::App;
-use project_transfer::viewer::{Copies, FileAsk, FileView, Shown};
+use project_transfer::viewer::{Copies, FileAsk, FileView, Opener, Shown};
 use std::sync::Arc;
 
 type H = Harness<'static, App>;
@@ -192,6 +193,7 @@ fn viewing() -> H {
         local_root: "/Users/jdoe/Dev/garden-planner/app".into(),
         rel: "README.md".into(),
         copies: Copies::Both,
+        opener: Opener::Preview(Direction::Push),
     };
     app(|s| {
         s.transfer = TransferState::Ready(sample_preview(s));

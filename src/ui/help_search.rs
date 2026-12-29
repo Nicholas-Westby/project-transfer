@@ -34,8 +34,8 @@ const GUIDE: &[(&str, &str, &str)] = &[
     ),
     (
         "Home and what differs",
-        "overview dashboard status changed files cards out of date check star violet cyan square circle",
-        "Home shows how each project of the group you show stands with the other computer. A project's page lists the files that changed on each: a violet square is this computer, a cyan circle the other one. Untick what should stay and push or pull right there. That runs without a preview while the list is up to date and shows every file, and the bottom of the window says what it did. Otherwise the preview opens first. For a file that changed on both, you see the two copies side by side before one replaces the other. More ways to transfer has Sync and the other choices. A star has a project checked while another group shows too.",
+        "overview dashboard status changed files cards out of date check star violet cyan square circle diff compare view",
+        "Home shows how each project of the group you show stands with the other computer. A project's page lists the files that changed on each: a violet square is this computer, a cyan circle the other one. Choose Diff beside a file to see what changed in it, or View for one that is new or was removed, and Next file to go through the list. Untick what should stay and push or pull right there. That runs without a preview while the list is up to date and shows every file, and the bottom of the window says what it did. Otherwise the preview opens first. For a file that changed on both, you see the two copies side by side before one replaces the other. More ways to transfer has Sync and the other choices. A star has a project checked while another group shows too.",
     ),
     (
         "Find and Inbox",

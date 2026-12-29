@@ -5,10 +5,10 @@ use super::super::{SIZE, sample_preview};
 use super::{FakeBackend, shot, shot_at};
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::TransferState;
-use project_transfer::model::ThemeChoice;
+use project_transfer::model::{Direction, ThemeChoice};
 use project_transfer::net::FilePart;
 use project_transfer::transfer::projects::now_ms;
-use project_transfer::viewer::{Copies, FileAsk, FileView, Shown};
+use project_transfer::viewer::{Copies, FileAsk, FileView, Opener, Shown};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -148,6 +148,7 @@ fn viewing(theme: ThemeChoice, texts: [String; 2]) -> Arc<FakeBackend> {
                 local_root: PathBuf::from("/Users/jdoe/Dev/garden-planner/app"),
                 rel: "notes.md".into(),
                 copies: Copies::Both,
+                opener: Opener::Preview(Direction::Push),
             },
             opened: 1,
             shown: Some(Arc::new(shown)),

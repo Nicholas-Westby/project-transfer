@@ -1,8 +1,9 @@
 use super::*;
+use crate::model::Direction;
 use crate::net::FilePart;
 use crate::protocol::MAX_PART;
 use crate::transfer::projects::now_ms;
-use crate::viewer::{Alike, FileAsk, Shown};
+use crate::viewer::{Alike, FileAsk, Opener, Shown};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use std::path::PathBuf;
@@ -25,6 +26,7 @@ pub fn view(copies: Copies, shown: Option<Shown>) -> FileView {
             local_root: PathBuf::from("/work/app"),
             rel: "src/main.rs".into(),
             copies,
+            opener: Opener::Preview(Direction::Push),
         },
         opened: 1,
         shown: shown.map(Arc::new),
@@ -34,11 +36,9 @@ pub fn view(copies: Copies, shown: Option<Shown>) -> FileView {
 /// The viewer is over a push to Desk.
 pub fn push() -> Over<'static> {
     Over {
-        direction: Direction::Push,
         peer: "Desk",
-        folder: None,
-        tick: None,
         wrap: true,
+        ..Default::default()
     }
 }
 
@@ -49,7 +49,7 @@ fn harness(v: FileView) -> Harness<'static, bool> {
         .with_size(egui::vec2(1200.0, 800.0))
         .build_ui_state(
             move |ui, closed: &mut bool| {
-                if sheet(ui, &v, &push()) == Some(Action::CloseFile) {
+                if sheet(ui, &v, &push()) == Some(Asks::Close) {
                     *closed = true;
                 }
             },

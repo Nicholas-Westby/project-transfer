@@ -16,6 +16,14 @@
 +47m-viewer-unfolded
 +47n-viewer-unwrapped
 +47o-viewer-prose-unwrapped
++47p-viewer-page
++47q-viewer-page-new
++47r-viewer-page-removed
++47s-viewer-page-there
++47t-viewer-page-both
++47u-viewer-page-short
++47v-viewer-page-shortest
++47w-viewer-page-long-name
 +47x-viewer-cut
 +47x-viewer-cut-450x300
 +9f86d081884c7d659a2feaa0c55ad015
@@ -58,7 +66,10 @@
 -pane's
 +prose
 +relaid
++sample-018
++sample-019
 +september
++sown
 +spade
 +spots
 +stretches

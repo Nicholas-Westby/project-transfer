@@ -39,10 +39,10 @@ impl Core {
         let stop = CancellationToken::new();
         slot.cancel = Some(stop.clone());
         slot.why = Some(why.clone());
-        self.stop_viewer();
+        // No preview is open, so a file that shows was opened on a project's
+        // page: it stays with whoever reads it.
         self.ui.update(|s| {
             s.transfer = TransferState::Preparing;
-            s.file_view = None;
             s.by_program = Some(req.clone());
         });
         // As for a transfer its user starts: the check under way follows it.

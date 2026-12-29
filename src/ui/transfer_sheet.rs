@@ -10,8 +10,8 @@ use super::side_marks;
 use super::theme::Palette;
 use super::widgets;
 use super::{
-    App, Sheet, dialogs, file_view, preview, preview_view, pull_offer, transfer_failed,
-    transfer_running,
+    App, Sheet, dialogs, file_view, page_viewer, preview, preview_find, preview_view, pull_offer,
+    transfer_failed, transfer_running,
 };
 use crate::core::{Action, BatchStep, TransferState, UiState};
 use crate::model::Direction;
@@ -35,7 +35,9 @@ impl App {
         }
         // A pull a program asked for doesn't come between this computer's
         // user and a sheet they have open: it shows once that is closed.
-        let busy_here = self.view.sheet != Sheet::None || self.view.confirm.is_some();
+        let busy_here = self.view.sheet != Sheet::None
+            || self.view.confirm.is_some()
+            || page_viewer::open(s).is_some();
         if s.by_program.is_some() && busy_here {
             return;
         }
@@ -124,14 +126,15 @@ impl App {
                 self.ignore_sheet(ui, s, &[(None, p)], &peer);
                 if let Some(v) = &s.file_view {
                     let over = Over {
-                        direction: p.request.direction,
                         peer: &peer,
                         folder: folder_of(p, v),
                         tick: viewed_tick(p, v),
                         wrap: !s.me.unwrapped,
+                        steps: preview_find::steps(p, &peer, &self.view.preview_find, v),
+                        still: self.view.viewed.follow(ui.ctx(), Some(v)),
                     };
-                    if let Some(a) = file_view::sheet(ui, v, &over) {
-                        self.act(a);
+                    if let Some(asks) = file_view::sheet(ui, v, &over) {
+                        self.act(asks.action(&v.ask));
                     }
                 }
                 match (r.dismissed, answer) {

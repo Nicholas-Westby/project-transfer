@@ -1,21 +1,22 @@
-//! Showing one file of a transfer's preview: each computer's copy read
-//! as text, lined up side by side when both have it.
+//! Showing one file of a transfer's preview or of a project's page: each
+//! computer's copy read as text, lined up side by side when both have it.
 
+mod ask;
 pub mod differences;
 mod pairs;
 pub mod rows;
 pub mod text;
 pub mod within;
 
-use crate::manifest::{Change, Entry, Kind, mtime_ms};
-use crate::model::{Direction, FolderId, InstanceId, ProjectId};
+use crate::manifest::mtime_ms;
 use crate::net::FilePart;
 use crate::protocol::MAX_PART;
-use crate::transfer::{Preview, safe_join};
+use crate::transfer::safe_join;
+pub use ask::{Copies, FileAsk, Opener};
 use differences::{Difference, differences};
 use rows::{Row, align};
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use text::{Body, Text, Unseen, decode};
@@ -26,83 +27,8 @@ use within::{Stretch, Words, stretches};
 const ALIGN_BUDGET: Duration = Duration::from_secs(2);
 const WITHIN_BUDGET: Duration = Duration::from_millis(500);
 
-/// Which copies of a file a line of the preview is about.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Copies {
-    /// Only this computer has it.
-    Here,
-    /// Only the other computer has it.
-    There,
-    /// Both have it, with different content.
-    Both,
-    /// Both have it with the same content; only the modified time differs.
-    SameContent,
-}
-
-impl Copies {
-    /// Which copies the preview change `c` is about, or None when it is not
-    /// about one file on each side: a folder, a link, or an entry another
-    /// kind of entry replaces.
-    pub fn of(c: &Change, direction: Direction) -> Option<Copies> {
-        let (source, dest) = match direction {
-            Direction::Push => (Copies::Here, Copies::There),
-            Direction::Pull => (Copies::There, Copies::Here),
-        };
-        let file = |e: &Entry| matches!(e.kind, Kind::File { .. });
-        match c {
-            Change::Add(e) if file(e) => Some(source),
-            Change::Update { entry, .. } if file(entry) => Some(Copies::Both),
-            Change::TimestampOnly(e) if file(e) => Some(Copies::SameContent),
-            Change::RemoveFile(_) => Some(dest),
-            _ => None,
-        }
-    }
-
-    /// Whether this computer's copy is read.
-    pub fn here(self) -> bool {
-        self != Copies::There
-    }
-
-    /// Whether the other computer's copy is read. Same content needs only
-    /// the one here.
-    pub fn there(self) -> bool {
-        matches!(self, Copies::There | Copies::Both)
-    }
-}
-
-/// One file of the open preview, to show.
-#[derive(Clone, Debug, PartialEq)]
-pub struct FileAsk {
-    pub peer: InstanceId,
-    pub project: ProjectId,
-    pub folder: FolderId,
-    /// The folder on this computer, as the preview names it.
-    pub local_root: PathBuf,
-    /// The file's path inside the folder, '/' separated.
-    pub rel: String,
-    pub copies: Copies,
-}
-
-impl FileAsk {
-    /// The file at `rel` in folder `folder`, an index into `p.folders`.
-    pub fn new(p: &Preview, folder: usize, rel: &str, copies: Copies) -> FileAsk {
-        let f = &p.folders[folder];
-        let here = match p.request.direction {
-            Direction::Push => &f.source_path,
-            Direction::Pull => &f.dest_path,
-        };
-        FileAsk {
-            peer: p.request.peer,
-            project: p.request.project,
-            folder: f.folder,
-            local_root: PathBuf::from(here),
-            rel: rel.to_string(),
-            copies,
-        }
-    }
-}
-
-/// A file of the open preview, as the viewer shows it.
+/// A file of the open preview or of a project's page, as the viewer shows
+/// it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FileView {
     pub ask: FileAsk,
@@ -269,12 +195,13 @@ fn pane(f: FilePart) -> Pane {
 /// Reads the start of this computer's copy of `rel` in the folder at
 /// `root`, as the other computer reads its own: never through a link and
 /// never outside the folder. Blocks; call it off the UI thread.
-pub fn read_local(root: &Path, rel: &str) -> Result<FilePart, String> {
+pub fn read_local(root: &Path, rel: &str, opener: Opener) -> Result<FilePart, String> {
     let gone = || {
-        format!(
-            "\"{rel}\" is no longer a file here. Cancel the preview and start it again to see \
-             what changed."
-        )
+        let again = match opener {
+            Opener::Preview(_) => "Cancel the preview and start it again",
+            Opener::Page(_) => "Close this and choose Check now",
+        };
+        format!("\"{rel}\" is no longer a file here. {again} to see what changed.")
     };
     let path = safe_join(root, rel).map_err(|e| e.to_string())?;
     let meta = std::fs::symlink_metadata(&path).map_err(|_| gone())?;

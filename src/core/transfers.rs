@@ -110,7 +110,12 @@ impl Core {
                     }
                     let shown = preview.clone();
                     slot.offer(generation, conn, preview);
-                    core.ui.update(|s| s.transfer = TransferState::Ready(shown));
+                    core.stop_viewer();
+                    core.ui.update(|s| {
+                        // One opened on the page meanwhile would lie over it.
+                        s.file_view = None;
+                        s.transfer = TransferState::Ready(shown);
+                    });
                 }
                 Err(e) => {
                     core.list_unapproved(&req, &e);
