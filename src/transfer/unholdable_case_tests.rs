@@ -2,7 +2,7 @@
 //! whatever its case: it stays one folder, so what it no longer holds on
 //! the other computer needs removal lines of its own.
 
-use super::tests::{d, f, holdable, holdable_with, man, names, rels};
+use super::tests::{d, f, holdable, holdable_with, link, man, names, rels};
 use super::*;
 
 fn removals(h: &Holdable) -> Vec<String> {
@@ -130,6 +130,27 @@ fn a_file_that_became_a_folder_in_a_renamed_folder_is_told_as_replaced() {
         }]
     );
     assert_eq!(removals(&h), ["-data/gone"]);
+}
+
+/// Windows gets no link, so what it has in other case stays, as it does by the
+/// same name. Told as replaced, it would seem to go.
+#[test]
+fn a_link_that_windows_skips_takes_nothing_s_place() {
+    let src = man(vec![d("Data"), link("Data/Latest"), link("Docs")], &[]);
+    let dst = man(
+        vec![
+            d("data"),
+            d("data/latest"),
+            f("data/latest/a"),
+            d("docs"),
+            f("docs/a"),
+        ],
+        &[],
+    );
+    let h = holdable(&src, &dst, Os::MacOs, Os::Windows);
+    assert_eq!(rels(&h.plan), ["Data"]);
+    assert_eq!(names(&h.skipped), ["Data/Latest", "Docs"]);
+    assert_eq!(h.replaced, [] as [Replaced; 0]);
 }
 
 /// The ignore list names paths as the source spells them. Under the old

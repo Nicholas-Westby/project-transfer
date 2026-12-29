@@ -166,6 +166,8 @@ pub fn drop_unholdable(
             }
             match new.over(rel) {
                 None => kept.push(change),
+                // Skipped, it takes nothing's place.
+                Some(s) if own_reason(s, dest_os).is_some() => {}
                 Some(s) if (s.kind == Kind::Dir) != is_dir => {
                     let r = if is_dir {
                         folder_replaced(rel, dst, by(&s.kind))
