@@ -1,10 +1,64 @@
-//! The notes at the top of a preview about what is newer on the receiving
-//! computer: what the preview unticked itself, and what still loses work.
+//! What a preview says besides what goes: that nothing does, which names it
+//! skips, and what is newer on the receiving computer, which it unticked
+//! itself or which would still lose work.
 
+use super::preview_line::path_line;
+use super::preview_view::{Lists, list};
+use super::theme::Palette;
 use super::widgets::plural;
+use super::{preview, said};
 use crate::manifest::Change;
-use crate::model::Direction;
-use crate::transfer::Preview;
+use crate::model::{Direction, TransferKind};
+use crate::transfer::{FolderPreview, Preview};
+use egui::Ui;
+
+/// What previews in which nothing goes say of the two computers.
+pub(super) fn nothing<'a>(
+    kind: TransferKind,
+    all: impl IntoIterator<Item = &'a Preview>,
+    peer: &str,
+) -> String {
+    let but = but_skipped(all);
+    match kind {
+        TransferKind::Push => {
+            format!("Nothing to push. {peer} already matches this computer{but}.")
+        }
+        TransferKind::Pull => {
+            format!("Nothing to pull. This computer already matches {peer}{but}.")
+        }
+        TransferKind::Sync => format!("Nothing to sync. Both computers already match{but}."),
+    }
+}
+
+/// Ends the words that the two copies match, as what is skipped still
+/// differs. The list of it says why.
+pub(super) fn but_skipped<'a>(all: impl IntoIterator<Item = &'a Preview>) -> &'static str {
+    let skips = |f: &FolderPreview| !f.skipped.is_empty() || !f.left_in_place.is_empty();
+    match all.into_iter().any(|p| p.folders.iter().any(skips)) {
+        true => ", apart from what is skipped",
+        false => "",
+    }
+}
+
+/// The names that `p` skips, each with why, if there are any.
+pub(super) fn skipped(ui: &mut Ui, p: &Preview, what: Lists<'_>) {
+    let pal = Palette::of(ui.ctx());
+    let skipped = preview::skipped(p);
+    if skipped.is_empty() {
+        return;
+    }
+    let files = plural(skipped.len() as u64, "file", "files");
+    let header = format!("Skipped ({files})");
+    let called = what.called(&header);
+    let r = list(ui, "Skipped", header, true, |ui| {
+        for s in &skipped {
+            let r = ui.label(path_line(s, pal.changed, pal.ink));
+            said::label(&r, s);
+        }
+    });
+    ui.ctx()
+        .accesskit_node_builder(r.header_response.id, |n| n.set_label(called));
+}
 
 /// What happens to the changes that would overwrite or remove something
 /// newer on the receiving computer: those still ticked first, as they

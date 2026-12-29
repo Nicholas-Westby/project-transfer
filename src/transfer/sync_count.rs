@@ -5,8 +5,11 @@
 use super::baseline::Baseline;
 use super::changed::{Edit, Paths};
 use super::check::Side;
+use super::clashes::beside;
+use super::replaced::above;
 use super::unholdable::windows_holds;
 use crate::manifest::{Kind, Manifest};
+use crate::model::Os;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
@@ -68,17 +71,18 @@ fn files(m: &Manifest, windows: bool) -> (Files<'_>, Files<'_>) {
 /// each computer, None where it is missing; `same` holds the paths whose
 /// content matches although their times differ; `both` is what both held
 /// when their last transfer ended, if the project last moved between them
-/// and one of them kept it; `windows` says either computer runs Windows.
+/// and one of them kept it; `os` is the system here and the one there.
 pub fn tally_folder(
     t: &mut Tally,
     here: Option<&Manifest>,
     there: Option<&Manifest>,
     same: &HashSet<String>,
     both: Option<&Baseline>,
-    windows: bool,
+    os: (Os, Os),
     mut paths: Option<&mut Paths>,
 ) {
     let empty = Manifest::default();
+    let windows = os.0 == Os::Windows || os.1 == Os::Windows;
     // A name Windows can't hold moves neither way: a push to it skips the
     // file and a pull from it leaves the file in place.
     let (mine, my_repo) = files(here.unwrap_or(&empty), windows);
@@ -88,6 +92,13 @@ pub fn tally_folder(
         // A copy with no files outside .git is far likelier new than
         // emptied on purpose; reading it as removals would empty the other.
         removals: !mine.is_empty() && !theirs.is_empty(),
+        never: match (both, here, there) {
+            (Some(_), Some(h), Some(t)) => {
+                let (mine, theirs) = (beside(t, h, os.1), beside(h, t, os.0));
+                mine.into_keys().chain(theirs.into_keys()).collect()
+            }
+            _ => HashSet::new(),
+        },
     };
     count(t, &mine, &theirs, same, &held, paths.as_deref_mut());
     // One commit rewrites a dozen files in .git, which the preview shows as
@@ -125,6 +136,10 @@ struct Held<'a> {
     both: Option<&'a Baseline>,
     /// Whether a file one side lacks can count as removed there.
     removals: bool,
+    /// What one side has and the other never had, as its disk can't hold it
+    /// beside a name that is there. An older version sent both, and has both
+    /// in its record.
+    never: HashSet<&'a str>,
 }
 
 impl Held<'_> {
@@ -137,7 +152,8 @@ impl Held<'_> {
     /// the copy the other side still has. A file both never held is new,
     /// however old its time.
     fn removed(&self, rel: &str, file: (u64, i64, bool)) -> bool {
-        self.removals && self.kept(rel, file)
+        let never = |r| self.never.contains(r);
+        self.removals && self.kept(rel, file) && !above(rel).chain([rel]).any(never)
     }
 
     /// Whether a file one side lacks counts as new only because nothing

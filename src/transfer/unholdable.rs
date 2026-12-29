@@ -1,7 +1,8 @@
 //! Names one computer's disk can't hold, and what a plan does about them.
 
+use super::clashes;
 use super::preview::Replaced;
-use super::replaced::{by, folder_replaced, gone_within};
+use super::replaced::{above, by, folder_replaced, gone_within};
 use crate::ignore_rules::Matcher;
 use crate::manifest::{Change, Entry, Kind, Manifest, Plan};
 use crate::model::Os;
@@ -39,6 +40,19 @@ fn windows_reason(rel: &str, kind: &Kind) -> Option<String> {
     })
 }
 
+/// Why a disk of `os` can't hold `e`, whatever else is on it.
+pub(super) fn own_reason(e: &Entry, os: Os) -> Option<String> {
+    if e.rel.contains('\\') {
+        return Some(
+            "Its name contains a backslash, which Windows reads as a folder separator.".into(),
+        );
+    }
+    match os {
+        Os::Windows => windows_reason(&e.rel, &e.kind),
+        Os::MacOs | Os::Linux => None,
+    }
+}
+
 /// Whether Windows allows every part of the path `rel` as a name.
 pub(super) fn windows_holds(rel: &str) -> bool {
     rel.split('/')
@@ -67,20 +81,22 @@ pub struct Holdable {
 
 /// Takes out of `plan` what the destination can't hold: names with a
 /// backslash always, names Windows forbids and symlinks when it is Windows,
-/// later paths differing only by case when its disks ignore case, and names
-/// that aren't valid UTF-8, which can't travel.
+/// all but one of the names its disk takes for one (`clashes::behind`), and
+/// names that aren't valid UTF-8, which can't travel.
 ///
 /// Some removals are left in place: names with a backslash, which can't be
-/// addressed safely, and names a copy on Windows can't hold, which it never
-/// has. A removal differing only by case from a source path is kept back,
-/// as on a case-insensitive disk it would delete what was just written; for
-/// a folder, what the source no longer has in it is removed instead, but
-/// for what `ignore` leaves out under the folder's new spelling.
+/// addressed safely, and names the source's own disk can't hold, which it
+/// never has: those Windows forbids, and others `clashes::beside` tells.
+///
+/// A removal differing only by case from a path the plan writes is kept
+/// back, as on a disk that ignores case it would delete what was just
+/// written; for a folder, what the source no longer has in it is removed
+/// instead, but for what `ignore` leaves out under the folder's new spelling.
 /// When the two differ in kind (file against folder), writing the source
 /// still removes the destination entry on such a disk, so it is returned
-/// as `Replaced` for the preview to show. A Linux disk keeps such names
-/// apart, so there the removal goes ahead, unless the source ignores case
-/// and so could never hold every name the destination has.
+/// as `Replaced` for the preview to show. Where the two are one name to a
+/// Mac's disk alone, the removal goes along: `Applier::remove` keeps what was
+/// just written and gives it the new spelling (`case::match_accents`).
 pub fn drop_unholdable(
     plan: Plan,
     src: &Manifest,
@@ -89,22 +105,17 @@ pub fn drop_unholdable(
     dest_os: Os,
     ignore: &Matcher,
 ) -> Holdable {
-    let one_name_per_case = dest_os.ignores_case();
-    let collisions: HashMap<String, String> = match one_name_per_case {
-        true => crate::naming::case_collisions(src.entries.iter().map(|e| e.rel.as_str()))
-            .into_iter()
-            .map(|(kept, skipped)| (skipped, kept))
-            .collect(),
-        false => HashMap::new(),
+    let behind = clashes::behind(src, dst, dest_os);
+    let beside = clashes::beside(src, dst, src_os);
+    let stays_behind = |rel: &str| {
+        let mut all = above(rel).chain([rel]);
+        !behind.is_empty() && all.any(|r| behind.contains_key(r))
     };
-    let src_lower: HashMap<String, &Entry> = src
-        .entries
-        .iter()
-        .map(|e| (e.rel.to_lowercase(), e))
-        .collect();
-    let mut spellings: HashMap<String, usize> = HashMap::new();
-    for e in &dst.entries {
-        *spellings.entry(e.rel.to_lowercase()).or_default() += 1;
+    // What the plan writes, by what a disk that ignores case makes of it.
+    let mut src_lower: HashMap<String, &Entry> = HashMap::new();
+    if dest_os.ignores_case() {
+        let goes = src.entries.iter().filter(|e| !stays_behind(&e.rel));
+        src_lower.extend(goes.map(|e| (e.rel.to_lowercase(), e)));
     }
     // What each destination path is, which a removal from a copy on
     // Windows checks below.
@@ -153,18 +164,12 @@ pub fn drop_unholdable(
                 ));
                 continue;
             }
-            let lower = rel.to_lowercase();
-            match src_lower.get(&lower) {
+            if let Some(why) = beside.get(rel.as_str()) {
+                left_in_place.push((rel.clone(), why.clone()));
+                continue;
+            }
+            match src_lower.get(&rel.to_lowercase()) {
                 None => kept.push(change),
-                // Both names are separate files here. A source that ignores
-                // case holds one at most, so it can't say this one should go
-                // while the other stays; with no other, the name changed case.
-                Some(s) if !one_name_per_case => match src_os.ignores_case() {
-                    true if spellings.get(&lower).is_some_and(|n| *n > 1) => {
-                        left_in_place.push((rel.clone(), case_reason(&s.rel, src_os)));
-                    }
-                    _ => kept.push(change),
-                },
                 Some(s) if (s.kind == Kind::Dir) != is_dir => {
                     let r = if is_dir {
                         folder_replaced(rel, dst, by(&s.kind))
@@ -196,16 +201,8 @@ pub fn drop_unholdable(
         let rel = entry.rel.clone();
         let reason = if let Some(top) = skipped_tops.iter().find(|t| within(&rel, t)) {
             Some(format!("It is inside `{top}`, which was skipped."))
-        } else if rel.contains('\\') {
-            Some("Its name contains a backslash, which Windows reads as a folder separator.".into())
-        } else if let Some(other) = collisions.get(&rel) {
-            Some(format!(
-                "It differs only by case from `{other}`, which is copied instead."
-            ))
-        } else if dest_os == Os::Windows {
-            windows_reason(&rel, &entry.kind)
         } else {
-            None
+            own_reason(entry, dest_os).or_else(|| behind.get(rel.as_str()).cloned())
         };
         match reason {
             Some(why) => {
@@ -269,23 +266,15 @@ fn not_utf8_kept(dst: &Manifest, kept: &[Change]) -> Vec<String> {
         .collect()
 }
 
-/// Why a destination name differing only by case from the source's `name`
-/// stays, when the source, on `src_os`, can't hold both.
-fn case_reason(name: &str, src_os: Os) -> String {
-    let copy = match src_os {
-        Os::MacOs => "the Mac",
-        Os::Windows => "Windows",
-        Os::Linux => "Linux",
-    };
-    format!(
-        "It differs only by case from `{name}`. The copy on {copy} can't hold both, so it is left \
-         in place."
-    )
-}
-
 #[cfg(test)]
 #[path = "unholdable_case_tests.rs"]
 mod case_tests;
+#[cfg(test)]
+#[path = "clashes_random_tests.rs"]
+mod clash_random_tests;
+#[cfg(test)]
+#[path = "clashes_tests.rs"]
+mod clash_tests;
 #[cfg(test)]
 #[path = "unholdable_random_tests.rs"]
 mod random_tests;

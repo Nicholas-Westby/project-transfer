@@ -8,7 +8,7 @@ use crate::manifest::compare;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The same numbers on every run, so a failure can be run again.
-struct Rng(u64);
+pub(super) struct Rng(pub(super) u64);
 
 impl Rng {
     fn below(&mut self, n: u64) -> u64 {
@@ -18,7 +18,7 @@ impl Rng {
         self.0 % n
     }
 
-    fn chance(&mut self, pct: u64) -> bool {
+    pub(super) fn chance(&mut self, pct: u64) -> bool {
         self.below(100) < pct
     }
 
@@ -46,15 +46,15 @@ impl Rng {
     }
 }
 
-fn parent(p: &str) -> &str {
+pub(super) fn parent(p: &str) -> &str {
     p.rfind('/').map_or("", |i| &p[..i])
 }
 
-fn last(p: &str) -> &str {
+pub(super) fn last(p: &str) -> &str {
     p.rfind('/').map_or(p, |i| &p[i + 1..])
 }
 
-fn join(parent: &str, name: &str) -> String {
+pub(super) fn join(parent: &str, name: &str) -> String {
     match parent {
         "" => name.to_string(),
         _ => format!("{parent}/{name}"),

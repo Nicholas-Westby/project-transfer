@@ -7,6 +7,7 @@ mod case;
 pub mod changed;
 pub mod check;
 pub mod chosen;
+mod clashes;
 pub mod commands;
 pub mod compare;
 mod details;

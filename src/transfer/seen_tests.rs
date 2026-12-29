@@ -276,3 +276,15 @@ fn whatever_a_preview_warns_of_is_looked_at() {
     p.description = true;
     assert!(said.covers(&p));
 }
+
+/// Its user ticked it, so they have to hear why it didn't go.
+#[test]
+fn a_ticked_file_that_is_skipped_is_looked_at() {
+    let ticked = seen(&[("a.rs", Edit::Changed), ("A.rs", Edit::Added)]);
+    let mut p = plan(vec![update("a.rs")]);
+    p.request.only_chosen = true;
+    p.folders[0].skipped.push(("A.rs".into(), "why".into()));
+    assert!(!ticked.covers(&p));
+    p.folders[0].plan.changes.clear();
+    assert!(!seen(&[("A.rs", Edit::Added)]).covers(&p));
+}

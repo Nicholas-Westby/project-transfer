@@ -4,17 +4,17 @@
 use super::file_view::Over;
 use super::preview_folders::folder_lines;
 use super::preview_keys;
-use super::preview_view::Picked;
+use super::preview_view::{Lists, Picked};
 use super::said;
 use super::side_marks;
 use super::theme::Palette;
 use super::widgets;
 use super::{
-    App, Sheet, dialogs, file_view, page_viewer, preview, preview_find, preview_view, pull_offer,
-    transfer_failed, transfer_running,
+    App, Sheet, dialogs, file_view, page_viewer, preview, preview_find, preview_notes,
+    preview_view, pull_offer, transfer_failed, transfer_running,
 };
 use crate::core::{Action, BatchStep, TransferState, UiState};
-use crate::model::Direction;
+use crate::model::{Direction, TransferKind};
 use crate::transfer::Preview;
 use crate::viewer::{FileAsk, FileView};
 use egui::{RichText, Ui};
@@ -206,37 +206,39 @@ fn ready(
     find: &mut String,
 ) -> (Option<bool>, Option<Picked>) {
     let pal = Palette::of(ui.ctx());
-    if p.is_empty() {
-        let what = match p.request.direction {
-            Direction::Push => format!("Nothing to push. {peer} already matches this computer."),
-            Direction::Pull => format!("Nothing to pull. This computer already matches {peer}."),
-        };
-        widgets::muted(ui, what);
-        folder_lines(ui, p, peer);
-        for w in preview::warnings(p, peer) {
-            ui.label(preview_view::ticks(&w, pal.changed));
-        }
-        let explain = preview_view::explain(ui);
-        return (done_row(ui).then_some(true), explain);
-    }
-    let description = match p.request.direction {
-        Direction::Push => format!("The description on {peer} is replaced with this one."),
-        Direction::Pull => format!("The description here is replaced with the one on {peer}."),
-    };
-    let description_only = match p.request.direction {
-        Direction::Push => format!("Push the description to {peer}"),
-        Direction::Pull => format!("Pull the description from {peer}"),
+    let (kind, description, description_only) = match p.request.direction {
+        Direction::Push => (
+            TransferKind::Push,
+            format!("The description on {peer} is replaced with this one."),
+            format!("Push the description to {peer}"),
+        ),
+        Direction::Pull => (
+            TransferKind::Pull,
+            format!("The description here is replaced with the one on {peer}."),
+            format!("Pull the description from {peer}"),
+        ),
     };
     if p.files_match() {
-        // Only the description differs; the transfer still carries it.
-        widgets::muted(ui, "The files already match.");
-        widgets::muted(ui, description);
-        folder_lines(ui, p, peer);
-        for w in preview::warnings(p, peer) {
-            ui.label(preview_view::ticks(&w, pal.changed));
-        }
-        let explain = preview_view::explain(ui);
-        let go = preview_keys::start_row(ui, &description_only, false, true);
+        let explain = dialogs::sheet_text(ui, "Preview", |ui| {
+            if p.description {
+                // The transfer still carries it.
+                let but = preview_notes::but_skipped([p]);
+                widgets::muted(ui, format!("The files already match{but}."));
+                widgets::muted(ui, description);
+            } else {
+                widgets::muted(ui, preview_notes::nothing(kind, [p], peer));
+            }
+            folder_lines(ui, p, peer);
+            for w in preview::warnings(p, peer) {
+                ui.label(preview_view::ticks(&w, pal.changed));
+            }
+            preview_notes::skipped(ui, p, Lists::Preview);
+            preview_view::explain(ui)
+        });
+        let go = match p.description {
+            true => preview_keys::start_row(ui, &description_only, false, true),
+            false => done_row(ui).then_some(true),
+        };
         return (go, explain);
     }
     // However long, the buttons stay in the window and the rest scrolls.

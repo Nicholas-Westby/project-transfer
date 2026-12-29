@@ -3,6 +3,7 @@
 
 use super::super::a11y::line;
 use super::super::batch::{finished_batch, push_batch, sync_batch};
+use super::super::preview::only_skipped;
 use super::{FakeBackend, shot};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -11,6 +12,7 @@ use project_transfer::core::{BatchStep, ItemState, TransferState, Underway};
 use project_transfer::model::ThemeChoice;
 use project_transfer::ui::App;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Ticks garden-planner and seed-catalog.
@@ -48,6 +50,15 @@ pub fn all(dir: &Path) {
     let f = FakeBackend::seeded();
     f.update(|s| s.transfer = TransferState::Batch(push_batch(s)));
     shot(dir, "32-preview-push", f, |_| {});
+    let f = FakeBackend::seeded();
+    f.update(|s| {
+        let mut b = push_batch(s);
+        for i in &mut b.items {
+            only_skipped(Arc::make_mut(i.preview.as_mut().expect("compared")));
+        }
+        s.transfer = TransferState::Batch(b);
+    });
+    shot(dir, "32g-preview-only-skipped", f, |_| {});
     let f = FakeBackend::seeded();
     f.update(|s| s.transfer = TransferState::Batch(push_batch(s)));
     shot(dir, "32b-preview-push-folded", f, |h| {

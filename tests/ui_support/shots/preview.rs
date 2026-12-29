@@ -2,6 +2,7 @@
 //! line, and the dialog that ignores files.
 
 use super::super::a11y::line;
+use super::super::preview::only_skipped;
 use super::super::sample_preview;
 use super::{FakeBackend, shot};
 use egui::accesskit::Role;
@@ -33,6 +34,13 @@ pub fn all(dir: &Path) {
         s.transfer = TransferState::Ready(p);
     });
     shot(dir, "04c-preview-description-only", f, none);
+    let f = FakeBackend::seeded();
+    f.update(|s| {
+        let mut p = sample_preview(s);
+        only_skipped(&mut p);
+        s.transfer = TransferState::Ready(p);
+    });
+    shot(dir, "04l-preview-only-skipped", f, none);
     shot(
         dir,
         "04d-preview-ignore-hover",

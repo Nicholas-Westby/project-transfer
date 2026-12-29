@@ -173,23 +173,6 @@ pub fn project_folder_name(name: &str) -> String {
     out.to_string()
 }
 
-/// Windows and default macOS volumes are case-insensitive, so the first path
-/// wins and later ones differing only by case are reported as (kept, skipped).
-pub fn case_collisions<'a>(paths: impl IntoIterator<Item = &'a str>) -> Vec<(String, String)> {
-    let mut seen: std::collections::HashMap<String, &str> = std::collections::HashMap::new();
-    let mut out = Vec::new();
-    for p in paths {
-        match seen.get(&p.to_lowercase()) {
-            Some(kept) if *kept != p => out.push((kept.to_string(), p.to_string())),
-            Some(_) => {}
-            None => {
-                seen.insert(p.to_lowercase(), p);
-            }
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -329,18 +312,5 @@ mod tests {
         }
         let long = project_folder_name(&"x".repeat(300));
         assert_eq!(long.chars().count(), 100);
-    }
-
-    #[test]
-    fn case_collisions_keep_first_and_skip_later() {
-        let got = case_collisions(["a/Readme.md", "b.txt", "a/README.md", "a/readme.md"]);
-        assert_eq!(
-            got,
-            vec![
-                ("a/Readme.md".to_string(), "a/README.md".to_string()),
-                ("a/Readme.md".to_string(), "a/readme.md".to_string()),
-            ]
-        );
-        assert!(case_collisions(["a", "b"]).is_empty());
     }
 }

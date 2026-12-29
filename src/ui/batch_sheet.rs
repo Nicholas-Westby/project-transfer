@@ -7,7 +7,9 @@ use super::said;
 use super::theme::Palette;
 use super::transfer_sheet::{cancel_row, done_row, folder_of, viewed_tick};
 use super::widgets::{self, plural};
-use super::{App, dialogs, file_view, pull_offer, rows, transfer_failed, transfer_running};
+use super::{
+    App, dialogs, file_view, preview_notes, pull_offer, rows, transfer_failed, transfer_running,
+};
 use crate::core::{Action, Batch, BatchItem, BatchStep, ItemState, UiState, left_unticked};
 use crate::model::{Direction, TransferKind};
 use crate::transfer::Summary;
@@ -243,7 +245,10 @@ fn result(ui: &mut Ui, item: &BatchItem, peer: &str) {
         (ItemState::Done(sum), Some(p)) => (done_text(sum, p.request.direction, peer), pal.ink),
         (ItemState::Failed(why), _) => (format!("Stopped: {why}"), pal.removed),
         (ItemState::LeftOut(why), _) => (format!("Left out. {why}"), pal.muted()),
-        (_, Some(p)) if p.is_empty() => ("Already matched.".to_string(), pal.muted()),
+        (_, Some(p)) if p.is_empty() => {
+            let but = preview_notes::but_skipped([p]);
+            (format!("Already matched{but}."), pal.muted())
+        }
         _ => ("Not started.".to_string(), pal.muted()),
     };
     rows::text(ui, |ui| {

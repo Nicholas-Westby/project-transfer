@@ -37,7 +37,8 @@ fn tally(
 ) -> Tally {
     let same: HashSet<String> = same.iter().map(|s| s.to_string()).collect();
     let mut t = Tally::default();
-    tally_folder(&mut t, here, there, &same, both, false, None);
+    let macs = (Os::MacOs, Os::MacOs);
+    tally_folder(&mut t, here, there, &same, both, macs, None);
     t
 }
 
@@ -248,11 +249,57 @@ fn names_windows_cant_hold_count_for_neither_side_next_to_windows() {
         Some(&there),
         &none,
         Some(&both),
-        true,
+        (Os::MacOs, Os::Windows),
         None,
     );
     assert_eq!((t.here, t.there), (0, 0));
     // Between two Macs, CON.txt was removed there and b?.txt is new here.
     let t = tally(Some(&here), Some(&there), &[], Some(&both));
+    assert_eq!((t.here, t.there, t.removed_there), (1, 1, 1));
+}
+
+/// An older version sent both to a Mac or to Windows, where the one it wrote
+/// last is left, and wrote both down as held by both.
+#[test]
+fn a_name_the_other_disk_cant_hold_beside_another_wasnt_removed_there() {
+    let two = folder(vec![file("README.md", 3, 100), file("readme.md", 5, 100)]);
+    let one = folder(vec![file("README.md", 3, 100)]);
+    let both = held(&[("README.md", 3, 100), ("readme.md", 5, 100)]);
+    let count = |here, there, os| {
+        let mut t = Tally::default();
+        tally_folder(
+            &mut t,
+            Some(here),
+            Some(there),
+            &HashSet::new(),
+            Some(&both),
+            os,
+            None,
+        );
+        (t.here, t.there, t.removed_here + t.removed_there)
+    };
+    for os in [Os::MacOs, Os::Windows] {
+        assert_eq!(count(&two, &one, (Os::Linux, os)), (1, 0, 0), "{os:?}");
+        assert_eq!(count(&one, &two, (os, Os::Linux)), (0, 1, 0), "{os:?}");
+    }
+    // A disk that has room for both lost one.
+    let linux = (Os::Linux, Os::Linux);
+    assert_eq!(count(&two, &one, linux), (0, 1, 1));
+    assert_eq!(count(&one, &two, linux), (1, 0, 1));
+}
+
+#[test]
+fn what_went_from_a_folder_with_a_like_one_beside_it_was_removed() {
+    let paths = ["src/a.rs", "src/b.rs", "SRC/c.rs"];
+    let both = held(&paths.map(|p| (p, 3, 100)));
+    let dir = |rel: &str| Entry {
+        rel: rel.into(),
+        kind: Kind::Dir,
+    };
+    let mut here = paths.map(|p| file(p, 3, 100)).to_vec();
+    here.extend([dir("src"), dir("SRC")]);
+    let there = folder(vec![dir("src"), file("src/a.rs", 3, 100)]);
+    let t = tally(Some(&folder(here)), Some(&there), &[], Some(&both));
+    // b.rs went, and c.rs never was there.
     assert_eq!((t.here, t.there, t.removed_there), (1, 1, 1));
 }

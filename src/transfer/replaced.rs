@@ -36,7 +36,7 @@ pub(super) fn folder_replaced(rel: &str, dst: &Manifest, by: String) -> Replaced
 }
 
 /// The folders above `rel`, the nearest first.
-fn above(rel: &str) -> impl Iterator<Item = &str> {
+pub(super) fn above(rel: &str) -> impl Iterator<Item = &str> {
     rel.rmatch_indices('/').map(|(i, _)| &rel[..i])
 }
 

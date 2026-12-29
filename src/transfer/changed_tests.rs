@@ -1,5 +1,6 @@
 use super::*;
 use crate::manifest::{Entry, Kind, Manifest};
+use crate::model::Os;
 use crate::transfer::baseline::{Baseline, fingerprint};
 use crate::transfer::sync_count::{Tally, tally_folder};
 use std::collections::HashSet;
@@ -46,7 +47,7 @@ fn listed(
         there,
         &HashSet::new(),
         both,
-        false,
+        (Os::MacOs, Os::MacOs),
         Some(&mut paths),
     );
     paths.sort();
@@ -165,7 +166,7 @@ fn counting_without_a_list_lists_nothing_and_counts_the_same() {
         Some(&there),
         &HashSet::new(),
         None,
-        false,
+        (Os::MacOs, Os::MacOs),
         None,
     );
     let (_, listed_t) = listed(Some(&here), Some(&there), None);

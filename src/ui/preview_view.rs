@@ -1,15 +1,15 @@
 //! Drawing the preview body: folders, warnings, counts and the lists.
 
 use super::ignore_sheet::Draft;
-use super::preview::{self, Groups, group, skipped, warnings};
+use super::preview::{self, Groups, group, warnings};
 use super::preview_find;
 use super::preview_folders::folder_lines;
 use super::preview_keys::{self, KEYS};
-use super::preview_line::{List, lines, path_line};
-use super::said;
+use super::preview_line::{List, lines};
+use super::preview_notes;
 use super::theme::Palette;
 use super::tour::{self, Target};
-use super::widgets::{self, plural};
+use super::widgets;
 use super::{focus, rows};
 use crate::core::Action;
 use crate::model::Direction;
@@ -88,6 +88,19 @@ pub enum Lists<'a> {
     /// A project in a batch's preview, by name: as `Preview`, with each
     /// list cut short, as many show at once.
     Batch(&'a str),
+}
+
+impl Lists<'_> {
+    /// What the list with this header is called: a batch has one of each
+    /// kind for every project.
+    pub(super) fn called(self, header: &str) -> String {
+        match self {
+            Lists::Batch(project) | Lists::Matches(Some(project)) => {
+                format!("{header} in {project}")
+            }
+            _ => header.to_owned(),
+        }
+    }
 }
 
 /// Draws the body of a ready preview: folders, warnings, counts, lists.
@@ -207,13 +220,7 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Pi
             0 => format!("{named} ({held})"),
             n => format!("{named} ({held}, {n} unticked)"),
         };
-        // A batch has a list of each kind for every project.
-        let called = match what {
-            Lists::Batch(project) | Lists::Matches(Some(project)) => {
-                format!("{header} in {project}")
-            }
-            _ => header.clone(),
-        };
+        let called = what.called(&header);
         // One that opens for a search is another one than it is without.
         let key = (title, all_open && whole);
         let r = list(ui, key, header, open, |ui| {
@@ -231,18 +238,8 @@ pub fn lists(ui: &mut Ui, p: &Preview, g: &Groups, what: Lists<'_>) -> Option<Pi
         ui.ctx()
             .accesskit_node_builder(r.header_response.id, |n| n.set_label(called));
     }
-    let skipped = skipped(p);
-    if !matches && what != Lists::Found && !skipped.is_empty() {
-        let header = format!(
-            "Skipped ({})",
-            plural(skipped.len() as u64, "file", "files")
-        );
-        list(ui, "Skipped", header, true, |ui| {
-            for s in &skipped {
-                let r = ui.label(path_line(s, pal.changed, pal.ink));
-                said::label(&r, s);
-            }
-        });
+    if !matches && what != Lists::Found {
+        preview_notes::skipped(ui, p, what);
     }
     picked
 }
@@ -291,7 +288,7 @@ pub(super) fn count(ui: &mut Ui, n: u64, what: &str, color: Color32) {
 
 /// One collapsible list, which keeps its state by `title`; its header
 /// counts files, as the counts row does.
-fn list(
+pub(super) fn list(
     ui: &mut Ui,
     title: impl std::hash::Hash + std::fmt::Debug,
     header: String,

@@ -115,9 +115,22 @@ pub fn line(text: &str) -> String {
 }
 
 /// `s` with what a Mac's disk makes nothing of in a name taken out: its
-/// case, and whether an accent is a part of its letter or follows it.
+/// case, whether an accent is a part of its letter or follows it, and what
+/// else is gone in capitals, as "ß" and "ss" are one there.
 pub fn fold(s: &str) -> String {
-    s.nfc().collect::<String>().to_lowercase()
+    if s.is_ascii() {
+        return s.to_ascii_lowercase();
+    }
+    let mut folded = String::with_capacity(s.len());
+    for c in s.nfd() {
+        let there_and_back = c.to_lowercase().flat_map(char::to_uppercase);
+        match c {
+            // An "I" in capitals, and yet no "i" to such a disk.
+            '\u{131}' => folded.push(c),
+            _ => folded.extend(there_and_back.flat_map(char::to_lowercase)),
+        }
+    }
+    folded.nfc().collect()
 }
 
 /// Whether two names read the same: case, spaces at either end and what

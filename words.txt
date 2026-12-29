@@ -56,6 +56,7 @@
 04h-preview-keyboard-on-a-line
 04i-not-approved
 04k-choose-files
+04l-preview-only-skipped
 04x
 05-running
 06-finished
@@ -776,6 +777,7 @@
 32d-preview-sync-light
 32e-ignore-dialog
 32f-ignore-typed
+32g-preview-only-skipped
 33-running
 3328ab
 34-finished
@@ -788,6 +790,7 @@
 39c-compact-open-light
 39d-compact-narrow
 39e-compact-text-150
+39f
 39f-compact-remote-list
 39g-compact-remote-list-narrow
 39h-rows-text-125
@@ -797,6 +800,9 @@
 39l-compact-ended-light-150
 39m-scratchpad-low
 39n-scratchpad-files
+3a3
+3b4
+3bc
 3bf
 3c
 3c2
@@ -1572,6 +1578,7 @@ b3
 b3283f
 b3c1d8
 b3x
+b5
 ba
 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 babe
@@ -1905,6 +1912,7 @@ c3
 c41d7e08
 c5
 c6e5ff
+c9
 ca
 cache
 cache-control
@@ -5451,6 +5459,7 @@ nrtux0
 ns
 nsecond
 nt
+ntfs
 nth
 ntwo
 nudge
@@ -7559,6 +7568,7 @@ streaking
 stream
 streaming
 streams
+street
 strength
 stress
 stretch
@@ -8628,6 +8638,7 @@ was-file
 wash
 wasm
 wasn't
+wasnt
 watch
 watched
 watcher

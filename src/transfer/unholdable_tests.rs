@@ -20,7 +20,7 @@ pub(super) fn d(rel: &str) -> Entry {
     }
 }
 
-fn link(rel: &str) -> Entry {
+pub(super) fn link(rel: &str) -> Entry {
     Entry {
         rel: rel.into(),
         kind: Kind::Symlink { target: "x".into() },

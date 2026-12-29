@@ -25,6 +25,23 @@ pub fn id(n: u128) -> uuid::Uuid {
     uuid::Uuid::from_u128(n)
 }
 
+/// Why `only_skipped` leaves its file out, as its line says it.
+pub const SKIPPED: &str = "README.md: It differs only by case from readme.md, which the copy on \
+                           Windows already has.";
+
+/// Leaves nothing to go in `p` but a file that is skipped.
+pub fn only_skipped(p: &mut Preview) {
+    for f in &mut p.folders {
+        f.plan.changes.clear();
+        f.skipped.clear();
+        f.unticked.clear();
+        f.newer.clear();
+    }
+    p.left_out.clear();
+    let why = "It differs only by case from `readme.md`, which the copy on Windows already has.";
+    p.folders[0].skipped = vec![("README.md".into(), why.into())];
+}
+
 /// The sample push preview, open, after `change`.
 pub fn preview(change: impl FnOnce(&mut Preview)) -> (Arc<FakeBackend>, H) {
     let fake = FakeBackend::seeded();

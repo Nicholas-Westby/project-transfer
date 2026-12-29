@@ -36,10 +36,11 @@ pub(super) fn match_case(path: &Path) {
     }
 }
 
-/// Gives what the disk holds at `path` the name `now`, where that is the same
-/// name with its accents spelled another way. The other computer has it under
-/// `now` alone and says that the old spelling goes, or every check would list
-/// the two as a file that is new and one that was removed.
+/// Gives what the disk holds at `path` the name `now`, where a Mac's disk
+/// takes the two for one: with accents spelled another way, or "ss" for "ß".
+/// The other computer has it under `now` alone and says that the old spelling
+/// goes, or every check would list the two as a file that is new and one that
+/// was removed.
 pub(super) fn match_accents(path: &Path, now: &OsStr) {
     let (Some(old), Some(dir)) = (path.file_name(), path.parent()) else {
         return;

@@ -232,7 +232,7 @@ impl Look<'_> {
                 ctx.scans.hashes.insert(f.id, hashes);
             }
         }
-        let windows = Os::current() == Os::Windows || remote.os == Os::Windows;
+        let os = (Os::current(), remote.os);
         let both: Option<Baseline> = self.kept_by.folder(f.id, &remote);
         let both = both.as_ref();
         match &paired.usual() {
@@ -240,19 +240,11 @@ impl Look<'_> {
                 let mine = here.as_ref().map(|m| kept(m, u));
                 let theirs = there.map(|m| kept(m, u));
                 let (mine, theirs) = (mine.as_ref(), theirs.as_ref());
-                tally_folder(
-                    tally,
-                    mine,
-                    theirs,
-                    &same,
-                    both,
-                    windows,
-                    self.paths.as_mut(),
-                );
+                tally_folder(tally, mine, theirs, &same, both, os, self.paths.as_mut());
             }
             None => {
                 let paths = self.paths.as_mut();
-                tally_folder(tally, here.as_ref(), there, &same, both, windows, paths);
+                tally_folder(tally, here.as_ref(), there, &same, both, os, paths);
             }
         }
         if let (Some(root), Some(m)) = (&f.here, here) {
@@ -276,14 +268,13 @@ async fn only_here(
         // Known once a folder of the project has been scanned there.
         let os = ctx.conn.peer_os().unwrap_or(Os::current());
         let mine = ctx.local_scan(root.clone(), os, None).await?;
-        let windows = Os::current() == Os::Windows || os == Os::Windows;
         tally_folder(
             tally,
             Some(&mine),
             None,
             &HashSet::new(),
             None,
-            windows,
+            (Os::current(), os),
             paths,
         );
     }

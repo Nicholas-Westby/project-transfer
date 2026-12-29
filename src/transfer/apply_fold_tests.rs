@@ -3,6 +3,7 @@
 //! preview, which then plans to write one and remove the other. What tells
 //! them to be one file is the disk, by what it calls the file.
 
+use super::tests::names;
 use super::*;
 
 /// Final and medial sigma, which `to_lowercase` keeps apart.
@@ -36,6 +37,8 @@ fn removing_a_name_the_disk_folds_onto_a_file_just_written_keeps_it() {
     a.remove(&old, false).unwrap();
     let kept = std::fs::read_to_string(t.path().join(&new));
     assert_eq!(kept.unwrap(), "new");
+    // Under the old one, every check would list the two as changes.
+    assert_eq!(names(t.path()), [new]);
 }
 
 #[test]
@@ -53,6 +56,7 @@ fn removing_a_name_the_disk_folds_onto_a_folder_just_made_keeps_its_files() {
     a.remove(SIGMAS.0, true).unwrap();
     let kept = std::fs::read_to_string(t.path().join(SIGMAS.1).join("menu.md"));
     assert_eq!(kept.unwrap(), "soup");
+    assert_eq!(names(t.path()), [SIGMAS.1]);
 }
 
 /// Case alone is a fold every such disk knows, and one the preview keeps

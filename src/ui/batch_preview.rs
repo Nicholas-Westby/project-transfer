@@ -7,6 +7,7 @@ use super::ignore_sheet::Draft;
 use super::preview::{self, file_count, group};
 use super::preview_folders::folder_lines;
 use super::preview_keys;
+use super::preview_notes;
 use super::preview_view::{self, Lists, Picked, count, small_ticks};
 use super::theme::Palette;
 use super::transfer_sheet::done_row;
@@ -160,11 +161,8 @@ fn nothing(b: &Batch, peer: &str) -> String {
         };
         return format!("None of these projects can be {done}. Each says why below.");
     }
-    match b.kind {
-        TransferKind::Push => format!("Nothing to push. {peer} already matches this computer."),
-        TransferKind::Pull => format!("Nothing to pull. This computer already matches {peer}."),
-        TransferKind::Sync => "Nothing to sync. Both computers already match.".into(),
-    }
+    let all = b.items.iter().filter_map(|i| i.preview.as_deref());
+    preview_notes::nothing(b.kind, all, peer)
 }
 
 /// What every project to run changes together, as one preview's counts,
@@ -245,7 +243,9 @@ fn project(ui: &mut Ui, item: &BatchItem, kind: TransferKind, peer: &str) -> Opt
                 if p.description {
                     small(ui, &description(p.request.direction, peer), pal.muted());
                 }
-                if !p.files_match() {
+                if p.files_match() {
+                    preview_notes::skipped(ui, p, Lists::Batch(&item.name));
+                } else {
                     // Open where work can be lost, as a single preview's
                     // removals and rewrites are; closed, a batch stays short.
                     let c = p.counts();
@@ -275,7 +275,8 @@ fn project(ui: &mut Ui, item: &BatchItem, kind: TransferKind, peer: &str) -> Opt
 fn changes(ui: &mut Ui, p: &Preview) {
     let pal = Palette::of(ui.ctx());
     if p.is_empty() {
-        widgets::muted(ui, "Already matches");
+        let but = preview_notes::but_skipped([p]);
+        widgets::muted(ui, format!("Already matches{but}"));
         return;
     }
     if p.files_match() {

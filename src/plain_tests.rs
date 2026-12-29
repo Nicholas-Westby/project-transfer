@@ -144,3 +144,24 @@ fn a_computers_name_is_no_longer_than_others_keep_of_it() {
     let long = refused(&"n".repeat(MAX_NAME_CHARS + 1)).unwrap();
     assert!(long.contains("over 100 characters"), "{long}");
 }
+
+/// Each of the first is one name on a Mac's disk, and none of the others.
+#[test]
+fn what_a_macs_disk_takes_for_one_name_folds_alike() {
+    for (a, b) in [
+        ("README.md", "readme.md"),
+        ("Caf\u{e9}", "CAFE\u{301}"),
+        ("Stra\u{df}e", "STRASSE"),
+        (
+            "\u{3bf}\u{3b4}\u{3bf}\u{3c2}",
+            "\u{39f}\u{394}\u{39f}\u{3a3}",
+        ),
+        ("\u{fb01}le", "File"),
+        ("\u{b5}m", "\u{3bc}m"),
+    ] {
+        assert_eq!(fold(a), fold(b), "{a} and {b}");
+    }
+    for (a, b) in [("caf\u{e9}", "cafe"), ("\u{131}", "i"), ("a b", "ab")] {
+        assert_ne!(fold(a), fold(b), "{a} and {b}");
+    }
+}
