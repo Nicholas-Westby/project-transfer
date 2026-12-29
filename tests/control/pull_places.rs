@@ -197,3 +197,19 @@ fn a_folder_that_is_alike_already_becomes_the_project_s_all_the_same() {
         ]
     );
 }
+
+/// The folder a pull makes by the project's name may be one there is, to a
+/// disk that ignores case: another project's, which it must not mirror into.
+#[test]
+fn a_pull_stays_out_of_another_projects_folder_that_differs_only_by_case() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired_with_api(dh.path(), ds.path());
+    let own = ds.path().join("Dev").join("Garden");
+    own_project(&pair, "Allotment", &own);
+    let (_, theirs) = garden(&pair, dh.path());
+    let (said, answer) = list_then_pull(&api(&pair.sandbox));
+    let at = &said[0].1;
+    assert_eq!(tree(at), tree(&theirs), "{answer}");
+    let mine = std::collections::BTreeMap::from([("notes.txt".into(), "mine".into())]);
+    assert_eq!(tree(&own), mine, "{answer}");
+}

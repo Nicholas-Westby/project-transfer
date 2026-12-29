@@ -4,6 +4,7 @@
 
 use super::preview::Preview;
 use crate::model::{Direction, InstanceId, ProjectId, TransferKind};
+use crate::plain::fold;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BatchRequest {
@@ -61,9 +62,9 @@ fn clash(p: &Preview, q: &Preview, other: &str) -> Option<String> {
     ))
 }
 
-/// Whether two folders are the same or one holds the other. Case is set
-/// aside, as Macs and Windows PCs read names: leaving a project out by
-/// mistake costs a second transfer, not files.
+/// Whether two folders are the same or one holds the other. Case and what
+/// else a Mac makes nothing of is set aside, whichever computers these are:
+/// leaving a project out by mistake costs a second transfer, not files.
 fn overlap(a: &str, b: &str) -> bool {
     let (a, b) = (normal(a), normal(b));
     let inside = |outer: &str, inner: &str| {
@@ -76,7 +77,7 @@ fn overlap(a: &str, b: &str) -> bool {
 
 /// One spelling for comparing paths from any system.
 fn normal(path: &str) -> String {
-    let unified = path.replace('\\', "/").to_lowercase();
+    let unified = fold(&path.replace('\\', "/"));
     match unified.trim_end_matches('/') {
         // A root such as `/` keeps its slash.
         "" => unified,

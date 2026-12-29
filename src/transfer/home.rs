@@ -4,8 +4,9 @@
 //! rather than in its Projects folder. Also the checks every folder path
 //! must pass, wherever it was chosen.
 
+use super::clashes::on_disk;
 use super::validate_rel;
-use crate::model::{FolderId, Project, ProjectId};
+use crate::model::{FolderId, Os, Project, ProjectId};
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 
@@ -132,6 +133,21 @@ pub fn too_broad(path: &Path, home: Option<&Path>) -> Option<String> {
     None
 }
 
+/// Whether `path` is `folder` or lies in it, by what a disk of `os` takes
+/// for one name: `garden` is the folder `Garden` on Windows and on a Mac.
+pub(super) fn lies_in(path: &Path, folder: &Path, os: Os) -> bool {
+    if !os.ignores_case() {
+        return path.starts_with(folder);
+    }
+    let names = |p: &Path| -> Vec<String> {
+        let parts = p.components();
+        parts
+            .map(|c| on_disk(&c.as_os_str().to_string_lossy(), os))
+            .collect()
+    };
+    names(path).starts_with(&names(folder))
+}
+
 /// Exact reuse across projects is a local choice. A remote path change
 /// must never silently give one project access to another's files.
 pub fn check_overlap(
@@ -145,10 +161,12 @@ pub fn check_overlap(
         let same = Some(p.id) == project;
         for f in &p.folders {
             let Some(other) = &f.local_path else { continue };
-            if (same && Some(f.id) == except) || (local && !same && path == other) {
+            let inside = lies_in(path, other, Os::current());
+            let holds = lies_in(other, path, Os::current());
+            if (same && Some(f.id) == except) || (local && !same && inside && holds) {
                 continue;
             }
-            if path.starts_with(other) || other.starts_with(path) {
+            if inside || holds {
                 return Err(format!(
                     "{} overlaps {}, folder `{}` of project `{}`. Choose a separate folder.",
                     path.display(),

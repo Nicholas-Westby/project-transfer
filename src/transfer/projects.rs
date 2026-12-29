@@ -3,9 +3,10 @@
 //! on record is in `recorded`.
 
 use super::commands::wire_commands;
+use super::home::lies_in;
 pub use super::recorded::{StartedBy, record_transfer};
 use super::validate_name;
-use crate::model::{Folder, FolderId, Project, ProjectId};
+use crate::model::{Folder, FolderId, Os, Project, ProjectId};
 use crate::net::Shared;
 use crate::remote_commands::placed_by_user;
 use anyhow::anyhow;
@@ -21,13 +22,9 @@ pub fn now_ms() -> i64 {
 /// Fails with a sentence for the preview when the computer that receives the
 /// files could not hold a folder's name. The project's own name is a label;
 /// `default_path` makes a folder name from it when it needs one.
-pub fn check_names_for(
-    folders: &[&str],
-    dest: crate::model::Os,
-    computer: &str,
-) -> anyhow::Result<()> {
+pub fn check_names_for(folders: &[&str], dest: Os, computer: &str) -> anyhow::Result<()> {
     let unusable = |kind: &str, name: &str| match dest {
-        crate::model::Os::Windows => crate::naming::name_problem(kind, name),
+        Os::Windows => crate::naming::name_problem(kind, name),
         _ if validate_name(name).is_err() => {
             crate::naming::name_problem(kind, name).or_else(|| {
                 Some(format!(
@@ -57,7 +54,8 @@ const MAX_SUFFIX: u32 = 100;
 ///
 /// The part directly under the Projects folder gets a " 2", " 3"... suffix
 /// while the path equals, contains or lies inside another project's folder,
-/// so a new folder never mirrors over someone else's files. `hint`, the
+/// also one the disk takes for it as only its case differs, so a new folder
+/// never mirrors over someone else's files. `hint`, the
 /// same place under home as on the other computer (see `home`), wins when
 /// it is free by those rules and holds neither a disk top nor the Projects
 /// folder. Every side uses this one function, so the preview shows the path
@@ -104,12 +102,13 @@ pub fn default_path(
     let free = |path: &Path| holder_of(all, project, folder, path).is_none();
     if let Some(h) = hint
         && h.parent().is_some()
-        && !projects_folder.starts_with(h)
+        && !lies_in(projects_folder, h, Os::current())
         && free(h)
     {
         return Ok(h.to_path_buf());
     }
-    if let Some((name, path)) = taken.iter().find(|(_, t)| projects_folder.starts_with(t)) {
+    let mut taken = taken.iter();
+    if let Some((name, path)) = taken.find(|(_, t)| lies_in(projects_folder, t, Os::current())) {
         return Err(format!(
             "The Projects folder {} is inside {}, a folder of project `{name}`. Choose another \
              Projects folder in Settings, then try again.",
@@ -151,7 +150,7 @@ fn holder_of<'a>(
             .iter()
             .filter(|f| !(p.id == project && f.id == folder))
             .filter_map(|f| f.local_path.as_deref())
-            .any(|t| path.starts_with(t) || t.starts_with(path));
+            .any(|t| lies_in(path, t, Os::current()) || lies_in(t, path, Os::current()));
         overlaps.then_some(p.name.as_str())
     })
 }

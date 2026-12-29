@@ -101,6 +101,7 @@
 +sown
 +spade
 +spots
++straße
 +street
 +stretches
 +sugar

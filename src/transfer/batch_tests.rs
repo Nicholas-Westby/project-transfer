@@ -118,4 +118,6 @@ fn a_disk_top_holds_everything_on_it() {
     assert!(overlap("C:\\", "c:\\Users\\me"));
     assert!(!overlap("/home/me/app", "/home/me/app2"));
     assert!(overlap("/home/me/app/", "/home/me/app"));
+    // One folder to a Mac.
+    assert!(overlap("/dev/Straße", "/dev/Strasse/app"));
 }

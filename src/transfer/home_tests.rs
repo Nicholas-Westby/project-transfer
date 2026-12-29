@@ -100,3 +100,50 @@ fn a_tilde_stands_for_home_when_typed_and_when_shown() {
         elsewhere.display().to_string()
     );
 }
+
+#[test]
+fn a_folder_is_another_where_the_disk_takes_their_names_for_one() {
+    let lies = |path, folder, os| lies_in(Path::new(path), Path::new(folder), os);
+    for os in [Os::Windows, Os::MacOs, Os::Linux] {
+        let one = os.ignores_case();
+        assert_eq!(lies("/dev/garden", "/dev/Garden", os), one, "{os:?}");
+        assert_eq!(lies("/dev/garden/beds", "/Dev/Garden", os), one, "{os:?}");
+        assert!(lies("/dev/garden/beds", "/dev/garden", os), "{os:?}");
+        assert!(!lies("/dev/gardens", "/dev/garden", os), "{os:?}");
+        assert!(!lies("/dev", "/dev/garden", os), "{os:?}");
+        let mac = os == Os::MacOs;
+        assert_eq!(lies("/dev/Strasse", "/dev/Straße", os), mac, "{os:?}");
+    }
+}
+
+/// Or a computer that may push to one project could reach another's files
+/// by asking for their folder in another case.
+#[test]
+fn only_a_choice_made_here_shares_a_folder_however_it_is_spelled() {
+    let id = uuid::Uuid::from_u128(1);
+    let garden = Project {
+        id,
+        name: "Garden".into(),
+        folders: vec![Folder {
+            id,
+            name: "Garden".into(),
+            local_path: Some("/dev/Garden".into()),
+        }],
+        primary: id,
+        commands: vec![],
+        last_transfer: None,
+        description: Default::default(),
+    };
+    let all = [garden];
+    let refused = |path, local| check_overlap(&all, Path::new(path), None, None, local).is_err();
+    let one = Os::current().ignores_case();
+    assert_eq!(
+        (refused("/dev/Garden", false), refused("/dev/garden", false)),
+        (true, one)
+    );
+    assert_eq!(
+        (refused("/dev/Garden", true), refused("/dev/garden", true)),
+        (false, false)
+    );
+    assert_eq!(refused("/dev/garden/beds", true), one);
+}

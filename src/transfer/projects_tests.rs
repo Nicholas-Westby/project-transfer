@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::Command;
+use crate::model::{Command, Os};
 use uuid::Uuid;
 
 pub(super) fn folder(name: &str, path: Option<&str>) -> Folder {
@@ -67,6 +67,29 @@ fn default_path_avoids_other_projects_folders() {
     let x = nested.folders[0].id;
     let itself = default_path(pf, &[nested], pid, "Garden", x, "x", true, None).unwrap();
     assert_eq!(itself, Path::new("/dev/Garden/x"));
+}
+
+#[test]
+fn default_path_avoids_a_folder_that_differs_only_by_case() {
+    let all = [project(vec![folder("Garden", Some("/dev/Garden"))])];
+    let (pid, id) = (Uuid::new_v4(), Uuid::new_v4());
+    let at = |projects_folder: &str, hint: Option<&str>| {
+        let (pf, hint) = (Path::new(projects_folder), hint.map(Path::new));
+        default_path(pf, &all, pid, "beds", id, "garden", false, hint)
+    };
+    let went = |pf, hint| at(pf, hint).unwrap();
+    if !Os::current().ignores_case() {
+        assert_eq!(went("/dev", None), Path::new("/dev/garden"));
+        return;
+    }
+    assert_eq!(went("/dev", None), Path::new("/dev/garden 2"));
+    // Nor where the other computer has it, inside that folder or around it,
+    // nor around the Projects folder.
+    for hint in ["/dev/garden/beds", "/Dev", "/U"] {
+        assert_eq!(went("/u/dev", Some(hint)), Path::new("/u/dev/garden"));
+    }
+    let why = at("/dev/garden/new", None).unwrap_err();
+    assert!(why.contains("is inside /dev/Garden"), "{why}");
 }
 
 #[test]
