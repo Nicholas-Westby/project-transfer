@@ -366,6 +366,7 @@ pub fn sample_preview(s: &UiState) -> Preview {
         warnings: vec![],
         link: None,
         description: false,
+        description_left: false,
         sync: None,
         files_only: false,
         unseen: false,

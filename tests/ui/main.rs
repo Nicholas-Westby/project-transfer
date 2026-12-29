@@ -17,6 +17,8 @@ mod batch_ignore;
 mod between;
 mod between_sheets;
 mod cards;
+mod cards_list;
+mod cards_sides;
 mod chain_editor;
 mod chains;
 mod chains_keys;

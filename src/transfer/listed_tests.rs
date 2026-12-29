@@ -79,9 +79,11 @@ fn a_list_ends_somewhere_and_says_so() {
     for n in 0..MOST {
         l.push(Side::Here, Edit::Added, &n.to_string());
     }
-    assert!(!l.cut);
+    assert!(!l.cut_here);
     l.push(Side::Here, Edit::Added, "one more");
+    l.push(Side::There, Edit::Added, "theirs");
     l.finish();
-    assert_eq!((l.here.len(), l.cut), (MOST, true));
+    assert_eq!((l.here.len(), l.cut_here), (MOST, true));
+    assert_eq!((l.there.len(), l.cut_there), (1, false));
     assert_eq!(l.place(Uuid::from_u128(1)), None, "the only folder");
 }

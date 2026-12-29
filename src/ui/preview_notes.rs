@@ -8,25 +8,33 @@ use crate::transfer::Preview;
 
 /// What happens to the changes that would overwrite or remove something
 /// newer on the receiving computer: those still ticked first, as they
-/// lose work, then those left unticked, which the preview unticked itself.
+/// lose work, then those left unticked, which the preview unticked itself,
+/// and what else it unticked as that computer changed it too.
 pub(super) fn newer(p: &Preview, peer: &str) -> Vec<String> {
-    let place = match p.request.direction {
-        Direction::Push => format!("on {peer}"),
-        Direction::Pull => "on this computer".to_string(),
+    let (place, whose) = match p.request.direction {
+        Direction::Push => (format!("on {peer}"), peer),
+        Direction::Pull => ("on this computer".to_string(), "this computer"),
     };
-    // Files and folders: unticked, then replaced, then removed.
-    let mut n = [[0u64; 2]; 3];
+    // Files and folders: unticked, then replaced, then removed, then those
+    // unticked that aren't newer.
+    let mut n = [[0u64; 2]; 4];
     for f in &p.folders {
-        for c in f.plan.changes.iter().filter(|c| f.newer.contains(c.rel())) {
-            let fate = match c {
-                _ if f.is_unticked(c.rel()) => 0,
-                Change::RemoveFile(_) | Change::RemoveDir { .. } => 2,
+        // Where nothing is ticked at first, one more line that isn't says
+        // nothing, unless its user had asked for it.
+        let told = |rel: &str| !p.request.only_chosen || f.held.contains(rel);
+        for c in &f.plan.changes {
+            let rel = c.rel();
+            let fate = match (f.newer.contains(rel), f.is_unticked(rel)) {
+                (true, true) if told(rel) => 0,
+                (false, true) if f.held.contains(rel) => 3,
+                (_, true) | (false, _) => continue,
+                _ if matches!(c, Change::RemoveFile(_) | Change::RemoveDir { .. }) => 2,
                 _ => 1,
             };
             n[fate][usize::from(c.is_dir())] += 1;
         }
     }
-    let [left, replaced, removed] = n;
+    let [left, replaced, removed, changed] = n;
     let mut notes = Vec::new();
     let lost = [replaced[0] + removed[0], replaced[1] + removed[1]];
     if lost != [0, 0] {
@@ -40,15 +48,20 @@ pub(super) fn newer(p: &Preview, peer: &str) -> Vec<String> {
             files_and_folders(lost)
         ));
     }
-    // Where nothing is ticked at first, one more line that isn't says nothing.
-    if left != [0, 0] && !p.request.only_chosen {
-        let (is, it, stays) = if left[0] + left[1] == 1 {
-            ("is", "it", "it stays as it is")
-        } else {
-            ("are", "them", "they stay as they are")
+    for (left, which) in [
+        (left, format!("newer {place}")),
+        (
+            changed,
+            format!("that {whose} may have changed or removed since"),
+        ),
+    ] {
+        let (is, it, stays) = match left {
+            [0, 0] => continue,
+            [0, 1] | [1, 0] => ("is", "it", "it stays as it is"),
+            _ => ("are", "them", "they stay as they are"),
         };
         notes.push(format!(
-            "{} newer {place} {is} unticked, so {stays}. Tick {it} to include {it} anyway.",
+            "{} {which} {is} unticked, so {stays}. Tick {it} to include {it} anyway.",
             files_and_folders(left)
         ));
     }

@@ -39,6 +39,33 @@ pub struct Newer {
     pub description: Option<Side>,
 }
 
+impl Newer {
+    /// What a check found, where these are all that differs besides the files
+    /// in `list` that both changed.
+    fn found(self, list: &Listing) -> Found {
+        // Two edits of the same time have no later side, and differ all the
+        // same.
+        match self == Newer::default() && list.both.is_empty() {
+            true => Found::Same,
+            false => Found::Newer(self),
+        }
+    }
+}
+
+impl Found {
+    /// The same for a computer that takes files alone from this one: an edit
+    /// of the description here is nothing to push then.
+    pub(crate) fn of_files_alone(self, list: &Listing) -> Found {
+        match self {
+            Found::Newer(n) if n.description == Some(Side::Here) => {
+                let description = None;
+                Newer { description, ..n }.found(list)
+            }
+            found => found,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
     Here,
@@ -93,12 +120,7 @@ pub async fn check_listed(
         there: t.there.saturating_sub(twice),
         description,
     };
-    // Two edits of the same time have no later side, and differ all the same.
-    let found = match newer == Newer::default() && listing.both.is_empty() {
-        true => Found::Same,
-        false => Found::Newer(newer),
-    };
-    Ok((found, listing))
+    Ok((newer.found(&listing), listing))
 }
 
 /// Where the description was edited later, when the two copies differ.

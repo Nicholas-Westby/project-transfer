@@ -33,29 +33,36 @@ pub fn left_unticked(n: u64) -> Option<String> {
 
 /// "Pushed 42 files to Desktop Swift Heron in 3.1 s."
 pub(super) fn done_sentence(d: Direction, peer: &str, s: &Summary) -> String {
-    done(d, peer, s, left_unticked(s.unticked))
+    let wrote = crate::units::written(s.files, s.folders);
+    said(d, peer, s, &wrote, left_unticked(s.unticked))
 }
 
 /// `done_sentence` for a transfer from the list on a project's page. What
 /// it left may be what the other computer changed, which nobody unticked.
-pub(super) fn listed_sentence(d: Direction, peer: &str, s: &Summary) -> String {
+/// The list had the description as a line of its own: whether that went.
+pub(super) fn listed_sentence(d: Direction, peer: &str, s: &Summary, described: bool) -> String {
     let left = match s.unticked {
         0 => None,
         1 => Some("Left 1 other file as it was.".into()),
         n => Some(format!("Left {n} other files as they were.")),
     };
-    done(d, peer, s, left)
+    let wrote = crate::units::written(s.files, s.folders);
+    let wrote = match (described, s.files + s.folders) {
+        (false, _) => wrote,
+        (true, 0) => "the description".into(),
+        (true, _) => format!("{wrote} and the description"),
+    };
+    said(d, peer, s, &wrote, left)
 }
 
-fn done(d: Direction, peer: &str, s: &Summary, left: Option<String>) -> String {
+fn said(d: Direction, peer: &str, s: &Summary, wrote: &str, left: Option<String>) -> String {
     let dir = match d {
         Direction::Push => "to",
         Direction::Pull => "from",
     };
     let mut text = format!(
-        "{} {} {dir} {peer} in {}.",
+        "{} {wrote} {dir} {peer} in {}.",
         verb(d, true),
-        crate::units::written(s.files, s.folders),
         crate::units::took(std::time::Duration::from_millis(s.took_ms))
     );
     if s.removed > 0 {

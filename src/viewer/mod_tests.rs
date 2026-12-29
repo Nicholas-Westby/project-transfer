@@ -87,6 +87,7 @@ fn a_pull_reads_this_computers_copy_in_the_destination() {
         warnings: vec![],
         link: None,
         description: false,
+        description_left: false,
         sync: None,
         files_only: false,
         unseen: false,

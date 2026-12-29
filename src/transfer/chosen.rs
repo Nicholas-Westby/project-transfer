@@ -20,8 +20,23 @@ pub fn lump(rel: &str) -> Option<&'static str> {
         .copied()
 }
 
+/// The path up to its `.git`, wherever that is: what is in a repository
+/// only makes sense together.
+pub(super) fn repository(rel: &str) -> Option<&str> {
+    let mut end = 0;
+    for part in rel.split('/') {
+        let from = end;
+        end = from + part.len();
+        if part == ".git" {
+            return Some(&rel[..end]);
+        }
+        end += 1;
+    }
+    None
+}
+
 /// The path of the line a preview has for the change at `rel`.
-fn line_of(rel: &str) -> &str {
+pub(super) fn line_of(rel: &str) -> &str {
     lump(rel).unwrap_or(rel)
 }
 

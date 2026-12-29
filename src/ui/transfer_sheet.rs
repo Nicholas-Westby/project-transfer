@@ -237,10 +237,13 @@ fn ready(
             widgets::muted(ui, description);
         }
         if p.request.only_chosen {
-            widgets::muted(
-                ui,
-                "Only the files you tick go. The description and the commands stay as they are.",
-            );
+            let note = match p.description {
+                true => "Only the files you tick go with it. The commands stay as they are.",
+                false => {
+                    "Only the files you tick go. The description and the commands stay as they are."
+                }
+            };
+            widgets::muted(ui, note);
         }
         let picked = preview_view::show(ui, p, peer, find);
         // With every line unticked, only the description can still go.

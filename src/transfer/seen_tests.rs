@@ -46,9 +46,14 @@ fn seen(files: &[(&str, Edit)]) -> Seen {
     });
     Seen {
         files: listed.collect(),
-        description: false,
-        review: false,
+        ..Default::default()
     }
+}
+
+/// `p`, of which both held `files` after their last transfer.
+fn held(mut p: Preview, files: &[&str]) -> Preview {
+    p.folders[0].before = files.iter().map(|rel| (rel.to_string(), 1)).collect();
+    p
 }
 
 #[test]
@@ -141,19 +146,22 @@ fn another_spelling_of_an_accent_that_stays_is_shown() {
     assert!(!seen(&[(old, Edit::Removed)]).covers(&p));
 }
 
+/// What a folder that nothing goes to has in it is no news: it stays.
 #[test]
-fn a_folder_is_not_ticked_for_some_of_its_files() {
-    let gone = || {
-        plan(vec![Change::RemoveDir {
-            rel: "old".into(),
-            files: 2,
-            ignored: 0,
-        }])
-    };
-    let one = seen(&[("old/a", Edit::Removed)]);
-    assert_eq!(one.held_back(&gone()), [(Uuid::nil(), "old/a".into())]);
-    let all = seen(&[("old/a", Edit::Removed), ("old/b", Edit::Removed)]);
-    assert!(all.held_back(&gone()).is_empty());
+fn of_chosen_files_only_their_own_folder_counts() {
+    let list = seen(&[("a.rs", Edit::Changed)]);
+    let mut p = plan(vec![update("a.rs")]);
+    let mut other = p.folders[0].clone();
+    other.folder = Uuid::from_u128(7);
+    other.dest_set_up = false;
+    other.untick_all();
+    p.folders.push(other);
+    p.folders[0].skipped.push(("aux".into(), "why".into()));
+    assert!(!list.covers(&p), "all of the project would go");
+    p.request.only_chosen = true;
+    assert!(list.covers(&p));
+    p.folders[1].tick("a.rs");
+    assert!(!list.covers(&p));
 }
 
 #[test]
@@ -170,17 +178,55 @@ fn what_is_unticked_needs_no_look() {
 
 #[test]
 fn a_folder_that_goes_goes_with_what_was_listed_alone() {
-    let gone = |files, ignored| {
-        plan(vec![Change::RemoveDir {
+    let gone = |files: &[&str], unknown, ignored| {
+        let p = plan(vec![Change::RemoveDir {
             rel: "old".into(),
-            files,
+            files: files.len() as u64 + unknown,
             ignored,
-        }])
+        }]);
+        held(p, files)
     };
     let list = seen(&[("old/a", Edit::Removed), ("old/b/c", Edit::Removed)]);
-    assert!(list.covers(&gone(2, 0)));
-    assert!(!list.covers(&gone(3, 0)));
-    assert!(!list.covers(&gone(2, 1)), "ignored files go with it");
+    assert!(list.covers(&gone(&["old/a", "old/b/c"], 0, 0)));
+    assert!(!list.covers(&gone(&["old/a", "old/b/c"], 1, 0)));
+    assert!(
+        !list.covers(&gone(&["old/a", "old/d"], 0, 0)),
+        "another one"
+    );
+    assert!(!list.covers(&gone(&["old/a"], 0, 0)), "it said two");
+    let ignored = gone(&["old/a", "old/b/c"], 0, 1);
+    assert!(!list.covers(&ignored), "ignored files go with it");
+}
+
+/// An empty one is no file, and no reason to ask.
+#[test]
+fn an_empty_folder_goes_without_a_word() {
+    let empty = Change::RemoveDir {
+        rel: "bare".into(),
+        files: 0,
+        ignored: 0,
+    };
+    let list = seen(&[("a.rs", Edit::Changed)]);
+    assert!(list.covers(&plan(vec![update("a.rs"), empty])));
+}
+
+/// Where the disk holds both names for one, no line is about the old one.
+#[test]
+fn a_name_in_another_case_is_what_was_listed() {
+    let list = seen(&[("Read.md", Edit::Added), ("read.md", Edit::Removed)]);
+    assert!(list.covers(&plan(vec![Change::Add(file("Read.md"))])));
+    let more = seen(&[("Read.md", Edit::Added), ("other.md", Edit::Removed)]);
+    assert!(!more.covers(&plan(vec![Change::Add(file("Read.md"))])));
+}
+
+/// Nothing differs from the list there, so nothing says that it does.
+#[test]
+fn a_first_place_for_a_folder_is_no_other_list() {
+    let list = seen(&[("a.rs", Edit::Changed)]);
+    let mut p = plan(vec![update("a.rs")]);
+    p.folders[0].dest_set_up = false;
+    assert!(list.matches(&p) && !list.covers(&p));
+    assert!(!list.matches(&plan(vec![update("b.rs")])));
 }
 
 #[test]

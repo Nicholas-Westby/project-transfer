@@ -22,12 +22,30 @@ impl App {
             s.transfer,
             TransferState::Preparing | TransferState::Running { .. }
         ) && s.by_program.is_none();
+        self.follow_run(s);
         let left = self.view.cards.starting().filter(|_| under_way);
         self.view.cards.quiet = left.is_some();
         if let Some(left) = left {
             s.transfer = TransferState::Idle;
             ui.ctx().request_repaint_after(left);
         }
+    }
+
+    /// Tells the list on the page whether its user's own transfer is why the
+    /// next check finds another one. A preview that was only looked at isn't,
+    /// nor is what a program asked for.
+    fn follow_run(&mut self, s: &UiState) {
+        let asked = self.view.last_request.as_ref();
+        let Some(asked) = asked.filter(|_| s.by_program.is_none()) else {
+            return;
+        };
+        let (of, wrote) = match &s.transfer {
+            TransferState::Ready(p) => (p.local_id(), false),
+            TransferState::Failed(why) => (asked.project, why.writing),
+            TransferState::Running { .. } | TransferState::Finished(_) => (asked.project, true),
+            _ => return,
+        };
+        self.view.cards.wrote(of, wrote);
     }
 
     /// Opens both copies over the preview `p` that asks which one stays.

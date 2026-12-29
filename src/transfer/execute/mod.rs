@@ -132,17 +132,21 @@ impl Run<'_> {
         let pf = shared.settings.read().await.projects_folder.clone();
         let hints = hints_for(&project, &pf, shared.home.as_deref());
         let mut both = HashMap::new();
+        let carrier = preview.description_folder();
         for fp in &preview.folders {
             // Beginning a folder makes it there and records it as the project's.
-            if req.only_chosen && fp.chosen().next().is_none() {
+            let idle = req.only_chosen && fp.chosen().next().is_none();
+            if idle && carrier != Some(fp.folder) {
                 both.insert(fp.folder, baseline::settled(fp, &HashSet::new()));
                 continue;
             }
             let side = match req.direction {
                 Direction::Push => {
                     let mut send = wire_project(&project);
-                    if preview.no_details() {
+                    if preview.no_commands() {
                         send.commands.clear();
+                    }
+                    if preview.no_description() {
                         send.description = Default::default();
                     }
                     if preview.files_only {
@@ -196,7 +200,7 @@ impl Run<'_> {
         }
         // General permission may have been withdrawn since the preview.
         // A scoped grant alone never permits exchanging commands.
-        let files_only = preview.no_details()
+        let files_only = preview.no_commands()
             || theirs::status(self.conn)
                 .await?
                 .files_only(req.project, req.direction);
@@ -263,7 +267,7 @@ impl Run<'_> {
             primary: info.primary,
             commands: Vec::new(),
             last_transfer: None,
-            description: match preview.request.only_chosen {
+            description: match preview.request.only_chosen && !preview.description {
                 true => Default::default(),
                 false => info.description,
             },

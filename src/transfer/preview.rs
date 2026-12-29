@@ -13,7 +13,7 @@ pub struct TransferRequest {
     pub direction: Direction,
     pub send_everything: bool,
     /// Only the lines its user ticks go, and none is at first: files alone,
-    /// with no description and no commands.
+    /// with no commands, and the description only where they chose it too.
     pub only_chosen: bool,
 }
 
@@ -30,6 +30,8 @@ pub struct Preview {
     pub link: Option<super::link::Link>,
     /// The transfer changes the description on the receiving computer.
     pub description: bool,
+    /// It would, and leaves it as it is, as only what was chosen goes.
+    pub description_left: bool,
     /// Why a sync chose this direction; None for a push or pull asked for
     /// as such.
     pub sync: Option<SyncChoice>,
@@ -85,6 +87,10 @@ pub struct FolderPreview {
     /// Paths whose change would overwrite or remove what the receiving
     /// computer changed since the last transfer, or has newer: see `newer`.
     pub newer: BTreeSet<String>,
+    /// Paths that start unticked although the list they were started from
+    /// had them ticked, or all of the project was to go: the receiving
+    /// computer changed them too by now (`Seen::tick`).
+    pub held: BTreeSet<String>,
     /// Paths whose change would overwrite or remove a file or link on the
     /// receiving computer that no record shows as left there by the last
     /// transfer, so that the other computer may never have had it: see
@@ -118,6 +124,11 @@ impl Preview {
 }
 
 impl FolderPreview {
+    /// Whether the computer written to has it already, as the project's.
+    pub fn is_there(&self) -> bool {
+        self.dest_set_up && !self.dest_will_be_created
+    }
+
     /// Whether this transfer leaves `rel` as it is: its line, or the line
     /// of a folder above it, is unticked.
     pub fn is_unticked(&self, rel: &str) -> bool {
@@ -254,9 +265,28 @@ impl Preview {
         self.files_match() && !self.description
     }
 
-    /// Whether it carries files and nothing else of the project.
-    pub fn no_details(&self) -> bool {
+    /// Whether the commands stay as they are on both computers.
+    pub fn no_commands(&self) -> bool {
         self.files_only || self.request.only_chosen
+    }
+
+    /// Whether what it sends says nothing of the description.
+    pub fn no_description(&self) -> bool {
+        self.no_commands() && !self.description
+    }
+
+    /// Takes the description along with the chosen files, where it differs.
+    pub fn choose_description(&mut self) {
+        self.description |= std::mem::take(&mut self.description_left);
+    }
+
+    /// The folder a push begins although nothing in it goes: the
+    /// description only travels with the start of a folder.
+    pub fn description_folder(&self) -> Option<FolderId> {
+        let bare = |f: &FolderPreview| f.chosen().next().is_none();
+        let alone = self.description && self.folders.iter().all(bare);
+        let mut there = self.folders.iter().filter(|f| f.is_there());
+        there.next().filter(|_| alone).map(|f| f.folder)
     }
 
     pub fn files_match(&self) -> bool {

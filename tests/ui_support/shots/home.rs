@@ -76,9 +76,9 @@ pub fn listed(many: u32) -> Arc<FakeBackend> {
             folders: vec![(folder, name)],
             both: vec![(of("Cargo.toml", Edit::Changed), Some(Side::Here))],
             recorded: true,
-            cut: false,
             here,
             there,
+            ..Default::default()
         };
         let c = s.changes.checked.get_mut(&id).unwrap();
         c.found = Ok(Found::Newer(Newer {
@@ -87,6 +87,30 @@ pub fn listed(many: u32) -> Arc<FakeBackend> {
             description: None,
         }));
         c.list = Arc::new(list);
+    });
+    f
+}
+
+/// One file and the description changed here, and hundreds of files there.
+fn uneven() -> Arc<FakeBackend> {
+    let f = listed(0);
+    f.update(|s| {
+        let c = s.changes.checked.get_mut(&s.projects[0].id).unwrap();
+        c.found = Ok(Found::Newer(Newer {
+            here: 1,
+            there: 640,
+            description: Some(Side::Here),
+        }));
+        let list = Arc::make_mut(&mut c.list);
+        list.both.clear();
+        list.here.truncate(1);
+        let one = list.there[0].clone();
+        let more = (0..498).map(|n| Listed {
+            rel: format!("data/samples/sample-{n:03}.csv"),
+            ..one.clone()
+        });
+        list.there.extend(more);
+        list.cut_there = true;
     });
     f
 }
@@ -152,6 +176,7 @@ pub fn all(dir: &Path) {
     shot(dir, "00f-cards", listed(0), |_| {});
     shot(dir, "00g-cards-many", listed(45), |_| {});
     shot_at(dir, "00h-cards-small", listed(0), SMALLEST, |_| {});
+    shot(dir, "00p-cards-uneven", uneven(), |_| {});
     shot(dir, "00-home", checked(), home);
     let light = checked();
     light.update(|s| s.me.theme = ThemeChoice::Light);

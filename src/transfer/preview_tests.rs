@@ -66,6 +66,7 @@ pub(in crate::transfer) fn preview(plans: Vec<Plan>) -> Preview {
         warnings: vec![],
         link: None,
         description: false,
+        description_left: false,
         sync: None,
         files_only: false,
         unseen: false,

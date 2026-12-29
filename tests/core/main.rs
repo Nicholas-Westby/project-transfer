@@ -10,6 +10,8 @@ mod actions;
 mod agent_start;
 mod failures;
 mod listed;
+mod listed_sides;
+mod listed_stale;
 mod pair_again;
 mod relay;
 mod watch;

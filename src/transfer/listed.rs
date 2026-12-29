@@ -32,8 +32,11 @@ pub struct Listing {
     /// Files both changed, each with the side whose copy is later, if
     /// either is.
     pub both: Vec<(Listed, Option<Side>)>,
-    /// Some were left out of a list, as there were more than `MOST`.
-    pub cut: bool,
+    /// Some that this computer changed were left out, as there were more
+    /// than `MOST`.
+    pub cut_here: bool,
+    /// The same, of what the other one changed.
+    pub cut_there: bool,
     /// Whether a record of the last transfer said which computer changed
     /// what. Without one, a file counts for the side whose copy is later.
     pub recorded: bool,
@@ -56,13 +59,13 @@ impl Listing {
 
     pub(super) fn push(&mut self, side: Side, edit: Edit, rel: &str) {
         let entry = self.entry(rel, edit);
-        let list = match side {
-            Side::Here => &mut self.here,
-            Side::There => &mut self.there,
+        let (list, cut) = match side {
+            Side::Here => (&mut self.here, &mut self.cut_here),
+            Side::There => (&mut self.there, &mut self.cut_there),
         };
         match entry.filter(|_| list.len() < MOST) {
             Some(e) => list.push(e),
-            None => self.cut = true,
+            None => *cut = true,
         }
     }
 
@@ -72,7 +75,9 @@ impl Listing {
             .filter(|_| self.both.len() < MOST)
         {
             Some(e) => self.both.push((e, None)),
-            None => self.cut = true,
+            // It stays in the list of a side, as if only that one had
+            // changed it.
+            None => (self.cut_here, self.cut_there) = (true, true),
         }
     }
 
@@ -136,7 +141,8 @@ impl Listing {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.here.is_empty() && self.there.is_empty() && self.both.is_empty() && !self.cut
+        let cut = self.cut_here || self.cut_there;
+        self.here.is_empty() && self.there.is_empty() && self.both.is_empty() && !cut
     }
 
     /// Of a count that has a file both changed for the side whose copy is

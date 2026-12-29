@@ -5,6 +5,7 @@ use super::control_pull_words::WhyStopped;
 use crate::manifest::Change;
 use crate::model::{Direction, FolderId, ProjectId};
 use crate::net::Connection;
+use crate::transfer::seen::Seen;
 use crate::transfer::{BatchRequest, Preview, TransferRequest};
 use std::collections::{HashMap, HashSet};
 use std::mem::{Discriminant, discriminant};
@@ -34,30 +35,37 @@ pub(super) struct Slot<C = Connection> {
     pub(super) cancel: Option<CancellationToken>,
     /// What stopped a transfer a program asked for, which `cancel` stops.
     pub(super) why: Option<WhyStopped>,
-    /// It runs without a preview, as its user had all of this in sight.
-    pub(super) listed: Option<crate::transfer::seen::Seen>,
+    /// What its user had in front of them as they started it from a list,
+    /// which says what is ticked before they choose in the preview.
+    pub(super) seen: Option<Seen>,
+    /// It does just that, so it runs without one.
+    pub(super) at_once: bool,
     /// Lines ticked or unticked in the open preview, oldest first, so that
     /// comparing it again doesn't undo them.
-    choices: Vec<(Choice, Option<Seen>)>,
+    choices: Vec<(Choice, Option<Was>)>,
 }
 
-/// What a line was as it was ticked: which way the preview went, and what
-/// kind of change it showed there, if the line has one of its own.
-type Seen = (Direction, Option<Discriminant<Change>>);
+/// What a line was as it was ticked: which way the preview went, what kind
+/// of change it showed there, if the line has one of its own, and whether it
+/// replaces something newer.
+type Was = (Direction, Option<Discriminant<Change>>, bool);
 
 /// What each line of `p` that `choices` are about is.
-fn seen<'p>(p: &'p Preview) -> impl Fn(&Choice) -> Option<Seen> + 'p {
+fn lines<'p>(p: &'p Preview) -> impl Fn(&Choice) -> Option<Was> + 'p {
     let kinds: HashMap<(FolderId, &str), _> = p
         .folders
         .iter()
         .flat_map(|f| {
             let changes = f.plan.changes.iter();
-            changes.map(|c| ((f.folder, c.rel()), discriminant(c)))
+            let kind = |c: &'p Change| (discriminant(c), f.newer.contains(c.rel()));
+            changes.map(move |c| ((f.folder, c.rel()), kind(c)))
         })
         .collect();
     move |c| {
-        let kind = kinds.get(&(c.folder, c.rel.as_str())).copied();
-        (p.request.project == c.project).then_some((p.request.direction, kind))
+        let known = kinds.get(&(c.folder, c.rel.as_str())).copied();
+        let (kind, newer) = known.unzip();
+        let was = (p.request.direction, kind, newer.unwrap_or_default());
+        (p.request.project == c.project).then_some(was)
     }
 }
 
@@ -114,7 +122,8 @@ impl<C> Default for Slot<C> {
             batch: None,
             cancel: None,
             why: None,
-            listed: None,
+            seen: None,
+            at_once: false,
             choices: Vec::new(),
         }
     }
@@ -126,13 +135,8 @@ impl<C> Slot<C> {
         self.generation += 1;
         self.ready = None;
         self.batch = None;
-        self.listed = None;
+        self.at_once = false;
         self.generation
-    }
-
-    /// Forgets the choices that `gone` is true of.
-    pub(super) fn unchoose(&mut self, gone: impl Fn(&Choice) -> bool) {
-        self.choices.retain(|(c, _)| !gone(c));
     }
 
     /// Notes the request behind the next preview. Lines ticked or unticked
@@ -140,6 +144,7 @@ impl<C> Slot<C> {
     pub(super) fn ask(&mut self, asked: Asked) {
         if self.asked.as_ref() != Some(&asked) {
             self.choices.clear();
+            self.seen = None;
         }
         self.asked = Some(asked);
     }
@@ -149,6 +154,7 @@ impl<C> Slot<C> {
         self.reset();
         self.asked = None;
         self.choices.clear();
+        self.seen = None;
     }
 
     /// Records lines ticked or unticked, and makes the choices in the
@@ -158,11 +164,11 @@ impl<C> Slot<C> {
         let several = self.batch.iter_mut().flat_map(|(_, ps)| ps);
         let mut was = vec![None; choices.len()];
         for p in one.chain(several.flatten()) {
-            let seen = seen(p);
+            let line = lines(p);
             for (was, c) in was.iter_mut().zip(&choices) {
-                *was = was.or_else(|| seen(c));
+                *was = was.or_else(|| line(c));
             }
-            drop(seen);
+            drop(line);
             apply_all(&choices, p);
         }
         let new: HashSet<_> = choices.iter().map(Choice::line).collect();
@@ -172,12 +178,16 @@ impl<C> Slot<C> {
 
     /// Makes the choices so far in a new preview of the same request. A line
     /// ticked as one thing isn't ticked as another: a file that was to be
-    /// sent could by now be one to remove, as the sync turned around.
+    /// sent could by now be one to remove, as the sync turned around, or one
+    /// that the other computer changed.
     pub(super) fn apply_choices(&self, p: &mut Preview) {
+        if let Some(seen) = &self.seen {
+            seen.tick(p);
+        }
         let holds: Vec<bool> = {
-            let seen = seen(p);
+            let line = lines(p);
             let same =
-                |(c, was): &(Choice, Option<Seen>)| !c.ticked || was.is_none() || *was == seen(c);
+                |(c, was): &(Choice, Option<Was>)| !c.ticked || was.is_none() || *was == line(c);
             self.choices.iter().map(same).collect()
         };
         for ((c, _), _) in self.choices.iter().zip(holds).filter(|(_, holds)| *holds) {

@@ -13,9 +13,8 @@ use super::{BatchStep, Core, Stopped, lock};
 use crate::model::{Direction, LastStarted, ProjectId, TransferKind};
 use crate::net::lost;
 use crate::transfer::link::Link;
-use crate::transfer::listed::Listed;
 use crate::transfer::seen::{DIFFERS, Seen};
-use crate::transfer::{self, Preview, TransferRequest};
+use crate::transfer::{self, Preview, Summary, TransferRequest};
 use anyhow::bail;
 use std::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -56,15 +55,7 @@ impl Core {
             }
             let g = slot.reset();
             slot.ask(Asked::One(req.clone(), sync));
-            if let Some(seen) = seen.as_ref().filter(|_| req.only_chosen) {
-                let tick = |l: &Listed| Choice {
-                    project: req.project,
-                    folder: l.folder,
-                    rel: l.rel.clone(),
-                    ticked: true,
-                };
-                slot.choose(seen.files.iter().map(tick).collect());
-            }
+            slot.seen = seen.clone().or(slot.seen.take());
             self.stop_viewer();
             self.ui.update(|s| {
                 s.transfer = TransferState::Preparing;
@@ -103,23 +94,18 @@ impl Core {
             }
             match result {
                 Ok((conn, mut preview)) => {
-                    if let Some(seen) = seen.as_ref().filter(|_| req.only_chosen) {
-                        let held = seen.held_back(&preview);
-                        slot.unchoose(|c| {
-                            held.iter().any(|(f, rel)| *f == c.folder && *rel == c.rel)
-                        });
-                    }
                     slot.apply_choices(&mut preview);
                     if seen.as_ref().is_some_and(|s| s.covers(&preview)) {
                         slot.offer(generation, conn, preview);
-                        slot.listed = seen;
+                        slot.at_once = true;
                         drop(slot);
                         if let Err(e) = core.execute() {
                             core.ui.error(format!("{e:#}"));
                         }
                         return;
                     }
-                    if seen.is_some_and(|s| !s.review) && !preview.is_empty() {
+                    let differs = |s: Seen| !s.review && !s.matches(&preview);
+                    if seen.is_some_and(differs) && !preview.is_empty() {
                         preview.warnings.insert(0, DIFFERS.into());
                     }
                     let shown = preview.clone();
@@ -208,19 +194,18 @@ impl Core {
             }
             let req = preview.request.clone();
             let link = preview.link.clone();
+            let described = preview.description;
             let peer = core.peer_name(req.peer);
             let record = core.track_files(&req);
             let result = transfer::execute(&mut conn, &core.shared, preview, tx, cancel).await;
             let outcome = (&result).into();
-            let words = match lock(&core.transfer).listed {
-                Some(_) => listed_sentence,
-                None => done_sentence,
+            let listed = lock(&core.transfer).at_once;
+            let words = |summary: &Summary| match listed {
+                true => listed_sentence(req.direction, &peer, summary, described),
+                false => done_sentence(req.direction, &peer, summary),
             };
             let (text, state) = match result {
-                Ok(summary) => (
-                    words(req.direction, &peer, &summary),
-                    TransferState::Finished(summary),
-                ),
+                Ok(summary) => (words(&summary), TransferState::Finished(summary)),
                 Err(e) => {
                     let stopped = Stopped::of(&e, true);
                     let (verb, said) = (verb(req.direction, false), stopped.said(&peer));
@@ -254,7 +239,7 @@ impl Core {
             if slot.generation != generation {
                 return;
             }
-            match slot.listed.take().filter(|_| whole) {
+            match slot.seen.take().filter(|_| whole && listed) {
                 // All its user had in sight went: the strip says so, and
                 // the list without it. A sheet would only want closing.
                 Some(seen) => {

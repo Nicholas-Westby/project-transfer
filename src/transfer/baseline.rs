@@ -7,7 +7,7 @@
 
 use super::preview::{FolderPreview, under_any};
 use crate::ignore_rules::Matcher;
-use crate::manifest::{Change, Kind, Manifest};
+use crate::manifest::{Change, Entry, Kind, Manifest};
 use crate::model::{FolderId, InstanceId, Project, ProjectId};
 use crate::net::Shared;
 use crate::protocol::FolderScan;
@@ -74,6 +74,15 @@ pub fn link_fingerprint(rel: &str, target: &str) -> u64 {
     u64::from_le_bytes(first)
 }
 
+/// The fingerprint of `e`, if it is a file or a link.
+pub(super) fn print_of(e: &Entry) -> Option<u64> {
+    match &e.kind {
+        Kind::File { size, mtime_ms, .. } => Some(fingerprint(&e.rel, *size, *mtime_ms)),
+        Kind::Symlink { target } => Some(link_fingerprint(&e.rel, target)),
+        Kind::Dir => None,
+    }
+}
+
 /// The fingerprints of the files and links a transfer from `src` leaves
 /// alike on both computers, unless writing one fails. Not among them:
 /// what `usual` leaves out, which only "Send everything" moves and a sync
@@ -90,13 +99,8 @@ pub(super) fn expected(
     let mut arrives = |rel: &str| !skipped.contains(rel) && usual_keeps(rel);
     src.entries
         .iter()
-        .filter_map(|e| match &e.kind {
-            Kind::File { size, mtime_ms, .. } if arrives(&e.rel) => {
-                Some(fingerprint(&e.rel, *size, *mtime_ms))
-            }
-            Kind::Symlink { target } if arrives(&e.rel) => Some(link_fingerprint(&e.rel, target)),
-            _ => None,
-        })
+        .filter(|e| e.kind != Kind::Dir && arrives(&e.rel))
+        .filter_map(print_of)
         .collect()
 }
 
@@ -121,11 +125,7 @@ pub(super) fn settled(f: &FolderPreview, failed: &HashSet<&str>) -> Vec<u64> {
             Change::RemoveFile(_) | Change::RemoveDir { .. } => None,
         })
         .filter(|e| left(&e.rel))
-        .filter_map(|e| match &e.kind {
-            Kind::File { size, mtime_ms, .. } => Some(fingerprint(&e.rel, *size, *mtime_ms)),
-            Kind::Symlink { target } => Some(link_fingerprint(&e.rel, target)),
-            Kind::Dir => None,
-        })
+        .filter_map(print_of)
         .collect();
     let kept = f.before.iter().filter(|(rel, _)| left(rel));
     f.baseline

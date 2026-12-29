@@ -177,7 +177,9 @@ impl Core {
         project: ProjectId,
         found: Result<(Found, Listing), String>,
     ) {
+        let files_alone = self.ui.lock().takes_files_alone(peer, project);
         let (found, list) = match found {
+            Ok((found, list)) if files_alone => (Ok(found.of_files_alone(&list)), list),
             Ok((found, list)) => (Ok(found), list),
             Err(why) => (Err(why), Listing::default()),
         };

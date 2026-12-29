@@ -288,17 +288,20 @@ pub(super) async fn prepare_with(
     // A push carries the description with the start of each folder it
     // sends, so one with no folder to send can't carry it either.
     let description = description && !(req.direction == Direction::Push && folders.is_empty());
-    let description = description && !req.only_chosen;
     if req.only_chosen {
         folders.iter_mut().for_each(FolderPreview::untick_all);
     }
+    let only_chosen = req.only_chosen;
+    // With nothing ticked, a push still needs a folder to begin for it.
+    let carried = req.direction == Direction::Pull || folders.iter().any(FolderPreview::is_there);
     Ok(Preview {
         request: req,
         folders,
         left_out: ctx.left_out,
         warnings: ctx.warnings,
         link,
-        description,
+        description: description && !only_chosen,
+        description_left: description && only_chosen && carried,
         sync: None,
         files_only,
         unseen: !hinted,

@@ -1,14 +1,13 @@
 //! What the cards on a project's page are made of (`file_cards`): the list
-//! they show with its ticks, the box, title and lines of one, and the card
-//! for files that changed on both computers.
+//! they show with its ticks, the box and title of one, and the card for
+//! files that changed on both computers.
 
-use super::path_cut::path_cut;
+use super::card_line::full;
 use super::side_marks::{self, Whose};
 use super::theme::{self, Palette, semibold};
-use super::{App, focus, held, rows, said, tick_mark, transfer_bar, widgets};
+use super::{App, focus, held, said, transfer_bar, widgets};
 use crate::core::UiState;
-use crate::model::{Direction, FolderId, Project, ProjectId};
-use crate::transfer::changed::Edit;
+use crate::model::{Direction, FolderId, InstanceId, Project, ProjectId};
 use crate::transfer::check::Side;
 use crate::transfer::listed::{Listed, Listing};
 use crate::transfer::seen::Seen;
@@ -29,21 +28,24 @@ const QUIET: Duration = Duration::from_millis(500);
 /// What a card's button does.
 pub(super) struct Go {
     pub(super) dir: Direction,
-    /// Everything it takes was in sight. Without it, the preview opens.
-    pub(super) seen: Option<Seen>,
+    pub(super) seen: Seen,
     pub(super) chosen: bool,
 }
 
 /// The list a project's page shows, and what its user did with it.
 #[derive(Clone, Debug, Default)]
 pub struct Cards {
-    project: Option<ProjectId>,
+    /// The project, and the computer it is compared with.
+    of: Option<(ProjectId, InstanceId)>,
     pub(super) list: Arc<Listing>,
     /// Where the description was edited later.
     description: Option<Side>,
     since: Option<Instant>,
     pub(super) unticked: HashSet<(FolderId, String)>,
-    /// A transfer was started from this list.
+    /// The description's line is unticked.
+    pub(super) no_description: bool,
+    /// A transfer from this list goes, or went. Not one that its user only
+    /// looked at in the preview.
     sent: bool,
     /// Which way it went, and when, if no preview comes first.
     went: Option<(Direction, Instant)>,
@@ -68,26 +70,31 @@ impl Cards {
     /// is out of date.
     pub(super) fn follow(
         &mut self,
-        project: ProjectId,
+        of: (ProjectId, InstanceId),
         list: &Arc<Listing>,
         description: Option<Side>,
     ) -> bool {
-        if self.project != Some(project) {
+        if self.of != Some(of) {
             *self = Cards {
-                project: Some(project),
+                of: Some(of),
                 list: list.clone(),
                 description,
+                // What it leaves to do is the same with any computer.
+                more: self.more && self.of.is_some_and(|(p, _)| p == of.0),
                 ..Default::default()
             };
         }
         if std::mem::replace(&mut self.description, description) != description {
             self.since = Some(Instant::now());
+            self.no_description = false;
         }
         if Arc::ptr_eq(&self.list, list) || self.list == *list {
             return false;
         }
         if self.unticked.is_empty() {
+            let no_description = self.no_description;
             self.renew(list);
+            self.no_description = no_description;
             return false;
         }
         if !self.sent {
@@ -96,7 +103,9 @@ impl Cards {
         // What its user sent from this list is why it changed. What they
         // left out stays unticked in the new one.
         let mut left = std::mem::take(&mut self.unticked);
+        let no_description = self.no_description;
         self.renew(list);
+        self.no_description = no_description;
         let all = list.here.iter().chain(&list.there);
         let there: HashSet<_> = all.map(key).collect();
         left.retain(|k| there.contains(k));
@@ -108,6 +117,7 @@ impl Cards {
         self.list = list.clone();
         self.since = Some(Instant::now());
         self.unticked.clear();
+        self.no_description = false;
         self.sent = false;
         self.whole = [false; 2];
         self.next = None;
@@ -119,11 +129,18 @@ impl Cards {
 
     /// A transfer starts from this list, `at_once` or with a preview first.
     pub(super) fn start(&mut self, dir: Direction, at_once: bool) {
-        self.sent = true;
+        self.sent = at_once;
         self.went = at_once.then(|| (dir, Instant::now()));
         if at_once {
             // A second click would find the first one still at work.
             self.since = Some(Instant::now());
+        }
+    }
+
+    /// Takes in whether a transfer of `project` wrote anything so far.
+    pub(super) fn wrote(&mut self, project: ProjectId, any: bool) {
+        if self.of.is_some_and(|(p, _)| p == project) {
+            self.sent = any;
         }
     }
 
@@ -135,15 +152,6 @@ impl Cards {
     /// Whether it is this way that a transfer runs with no sheet yet.
     pub(super) fn going(&self, dir: Direction) -> bool {
         self.quiet && self.went.is_some_and(|(way, _)| way == dir)
-    }
-}
-
-/// A file's path, after its folder's name where the project has several.
-pub(super) fn full(list: &Listing, l: &Listed) -> String {
-    let rel = crate::plain::line(&l.rel);
-    match list.place(l.folder) {
-        Some(place) => format!("{place}/{rel}"),
-        None => rel.to_string(),
     }
 }
 
@@ -174,43 +182,6 @@ pub(super) fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 }
 
 impl App {
-    /// A file with a box to tick, and what happened to it.
-    pub(super) fn line(&mut self, ui: &mut Ui, list: &Listing, l: &Listed) {
-        let pal = Palette::of(ui.ctx());
-        let (word, color) = match l.edit {
-            Edit::Added => ("new", pal.added),
-            Edit::Changed => ("changed", pal.changed),
-            Edit::Removed => ("removed", pal.removed),
-        };
-        let path = full(list, l);
-        let mut on = !self.view.cards.unticked.contains(&key(l));
-        // The next check may find a file that goes above it.
-        let r = focus::keep(ui, ("file", l.folder, &l.rel), |ui| {
-            let ends = rows::Ends::new(ui, ("file line", l.folder, &l.rel)).truncate();
-            let line = |ui: &mut Ui| {
-                let mark = ui.spacing().icon_width + ui.spacing().icon_spacing;
-                let room = ui.available_width() - mark;
-                let fits = |t: &str| widgets::text_width(ui, widgets::small_mono(t)) <= room;
-                let cut = path_cut(&path, fits);
-                tick_mark::checkbox(ui, &mut on, widgets::small_mono(cut))
-            };
-            ends.show(ui, line, |ui| {
-                ui.label(RichText::new(word).small().color(color))
-            })
-            .0
-        });
-        if self.view.cards.next.take_if(|k| *k == key(l)).is_some() {
-            r.request_focus();
-        }
-        said::checkbox(&r, on, &format!("{path}, {word}"));
-        if r.changed() {
-            match on {
-                true => self.view.cards.unticked.remove(&key(l)),
-                false => self.view.cards.unticked.insert(key(l)),
-            };
-        }
-    }
-
     /// The files both computers changed: one copy replaces the other, so
     /// each goes by itself and always through the preview.
     pub(super) fn both_card(
@@ -244,14 +215,12 @@ impl App {
                             if said::named(r, &format!("{words} {path}")).clicked() {
                                 let seen = Seen {
                                     files: vec![l.clone()],
-                                    description: false,
                                     review: true,
+                                    over: true,
+                                    ..Default::default()
                                 };
-                                go = Some(Go {
-                                    dir,
-                                    seen: Some(seen),
-                                    chosen: true,
-                                });
+                                let chosen = true;
+                                go = Some(Go { dir, seen, chosen });
                             }
                         }
                     })
@@ -259,7 +228,8 @@ impl App {
             }
             let more = list.both.len().saturating_sub(FEW);
             if more > 0 {
-                widgets::muted(ui, format!("And {more} more. Push or pull shows them all."));
+                let all = "A preview from More ways to transfer shows them all.";
+                widgets::muted(ui, format!("And {more} more. {all}"));
             }
         });
         go

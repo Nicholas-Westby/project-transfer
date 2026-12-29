@@ -48,6 +48,7 @@ fn preview(s: &UiState, project: u128, direction: Direction, f: FolderPreview) -
         warnings: vec![],
         link: None,
         description: false,
+        description_left: false,
         sync: None,
         files_only: false,
         unseen: false,

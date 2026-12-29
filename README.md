@@ -61,7 +61,8 @@ back to your work. To hide the **Tour** buttons and the list in Help, untick
    changed in each line underlined. **Next difference** goes on to the
    others, and marks beside the copies show where they are: click one to go
    there. **A mirror can replace or delete destination files.** Changes that
-   would overwrite newer work start unticked.
+   would overwrite newer work start unticked, and so does what you left
+   unticked on the project's page.
 
 ### See what differs
 
@@ -72,13 +73,15 @@ only. Star a project to have it checked while another group shows too.
 
 Once a project has been transferred, its page lists the files that changed on
 each computer. This computer's have a square, the other one's a circle. Untick
-what should stay, then push or pull right there: that runs without a preview,
-as the list has shown every file. The button is red and says how many files it
-deletes, and where. Once all of it went, the bottom of the window says so and
-the files are off the list. If anything has changed since, the preview opens
-instead. It also opens for long lists, for a repository that was deleted and
-for a file that changed on both, with its two copies side by side. **More ways
-to transfer** has **Sync** and the other choices.
+what should stay, then push or pull right there. Only what that list shows
+goes: a push of one file leaves alone what changed on the other computer. It
+runs without a preview, as you have seen every file. The button is red and
+says how many files it deletes, and where. Once all of it went, the bottom of
+the window says so and the files are off the list. If anything has changed
+since, the preview opens instead. It also opens for long lists, for a
+repository that was deleted and for a file that changed on both, with its two
+copies side by side. **More ways to transfer** has **Sync** and the other
+choices.
 
 **Find** (Ctrl+K or ⌘K) goes to any project, command, folder, group or
 setting. **Inbox** keeps what came from other computers: messages, notes,

@@ -1,24 +1,39 @@
 //! A transfer that its user started from a list of files they had in front
-//! of them (`listed`), with no preview after it. The two copies are compared
-//! again before anything is written, and it goes ahead only where all it
-//! would do was on that list. Anything else is shown first, as always.
+//! of them (`listed`). The two copies are compared again before anything is
+//! written, and what they had ticked there is what goes (`ticks`): at once
+//! where that is still all it would do. Anything else is shown first, as
+//! always.
 
 use super::changed::Edit;
+use super::chosen::repository;
 use super::listed::Listed;
-use super::preview::Preview;
-use crate::manifest::{Change, Kind};
+use super::preview::{FolderPreview, Preview};
+use crate::manifest::{Change, Entry, Kind};
 use crate::model::FolderId;
 use crate::plain::fold;
 use std::collections::{HashMap, HashSet};
 
-/// What was in front of its user, all of it ticked.
-#[derive(Clone, Debug, PartialEq)]
+mod ticks;
+
+use ticks::Before;
+
+/// What was in front of its user.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Seen {
+    /// The files that were ticked.
     pub files: Vec<Listed>,
+    /// The ones beside them that weren't, which stay as they are.
+    pub left: Vec<Listed>,
     /// Whether it said that the description goes too.
     pub description: bool,
-    /// It chose one copy over the other, so the preview always shows.
+    /// Not all of it was in sight, so the preview always shows.
     pub review: bool,
+    /// Its computer changed more than the list has room for, and all of
+    /// that goes too.
+    pub cut: bool,
+    /// One copy of a file that both changed was chosen over the other, also
+    /// if that is the newer one. The preview always shows.
+    pub over: bool,
 }
 
 /// Said over the preview of a transfer that would do something else.
@@ -26,104 +41,81 @@ pub const DIFFERS: &str = "This isn't quite the list you had in front of you, so
                            copied. Look it over, then go ahead.";
 
 impl Seen {
+    /// Whether `p` can run without anyone looking at it: it does what this
+    /// shows, and there is nothing more to say of it.
+    pub fn covers(&self, p: &Preview) -> bool {
+        let chosen = p.request.only_chosen;
+        let plain = p.link.is_none() && p.warnings.is_empty() && !p.request.send_everything;
+        // A folder's first place is for its user to see, also where it is
+        // there already. What can't be copied was never listed, so nobody
+        // chose it.
+        let settled = |f: &FolderPreview| {
+            let alone = chosen && f.chosen().next().is_none();
+            alone || f.is_there() && !f.unclaimed && (chosen || f.skipped.is_empty())
+        };
+        !self.review && !self.over && plain && p.folders.iter().all(settled) && self.matches(p)
+    }
+
     /// Whether `p` does what this shows and nothing more: each file as it
     /// was listed, and besides them only empty folders and the times of
     /// files whose content is the same on both computers.
-    pub fn covers(&self, p: &Preview) -> bool {
-        let plain =
-            !self.review && p.link.is_none() && p.warnings.is_empty() && !p.request.send_everything;
-        if !plain || (p.description && !self.description) || p.all_unticked() || p.is_empty() {
+    pub fn matches(&self, p: &Preview) -> bool {
+        if (p.description && !self.description) || !p.does_something() {
             return false;
         }
-        let mut met = 0;
-        for f in &p.folders {
-            // A folder's first place is for its user to see, also where it
-            // is there already.
-            let settled = f.dest_set_up && !f.dest_will_be_created && !f.unclaimed;
-            if !settled || !f.skipped.is_empty() || renames(f) {
-                return false;
-            }
-            if f.replaced.iter().any(|r| !f.keeps(r)) {
-                return false;
-            }
-            let listed = self.of(f.folder);
-            // Lines that stand for more than one change count once.
-            let mut lumps = Vec::new();
-            for c in f.chosen() {
-                let rel = c.rel();
-                // Changed on the other computer meanwhile, or never known
-                // to have been on this one.
-                if f.newer.contains(rel) || f.unproven.contains(rel) {
-                    return false;
-                }
-                let fits = match c {
-                    Change::TimestampOnly(_) => continue,
-                    Change::Add(e) if e.kind == Kind::Dir => continue,
-                    // All of a repository, or what stands in its place.
-                    Change::RemoveDir { .. } | Change::RemoveFile(_) | Change::Replace { .. }
-                        if repository(rel) == Some(rel) =>
-                    {
-                        false
-                    }
-                    _ if repository(rel).is_some() => {
-                        let root = repository(rel).unwrap_or_default();
-                        if listed.contains_key(root) && !lumps.contains(&root) {
-                            lumps.push(root);
-                            met += 1;
-                        }
-                        listed.contains_key(root)
-                    }
-                    Change::RemoveDir { files, ignored, .. } => {
-                        let inside = format!("{rel}/");
-                        let gone = |(r, e): &(&&str, &Edit)| {
-                            r.starts_with(&inside) && **e == Edit::Removed
-                        };
-                        let known = listed.iter().filter(gone).count() as u64;
-                        met += known;
-                        *ignored == 0 && known == *files
-                    }
-                    Change::Replace { .. } => false,
-                    // Its content isn't in the list, so neither is a link.
-                    Change::Add(e) => counted(&mut met, &listed, rel, e, Edit::Added),
-                    Change::Update { entry, .. } => {
-                        counted(&mut met, &listed, rel, entry, Edit::Changed)
-                    }
-                    Change::RemoveFile(_) => {
-                        let fits = listed.get(rel) == Some(&Edit::Removed);
-                        met += u64::from(fits);
-                        fits
-                    }
-                };
-                if !fits {
-                    return false;
-                }
-            }
-        }
-        met == self.files.len() as u64
+        let mut met = Met::default();
+        // A transfer of chosen files leaves such a folder alone.
+        let idle = |f: &FolderPreview| p.request.only_chosen && f.chosen().next().is_none();
+        let mut busy = p.folders.iter().filter(|f| !idle(f));
+        busy.all(|f| self.fits(f, &mut met)) && self.files.iter().all(|l| met.has(l))
     }
 
-    /// The files among these that `p` could only remove with others in
-    /// their folder that aren't: ticked, they would take those along.
-    pub fn held_back(&self, p: &Preview) -> Vec<(FolderId, String)> {
-        let mut held = Vec::new();
-        for f in &p.folders {
-            let listed = self.of(f.folder);
-            for c in &f.plan.changes {
-                let Change::RemoveDir { files, ignored, .. } = c else {
-                    continue;
-                };
-                let inside = format!("{}/", c.rel());
-                let mine: Vec<&str> = listed
-                    .keys()
-                    .filter(|r| r.starts_with(&inside))
-                    .copied()
-                    .collect();
-                if mine.len() as u64 != *files || *ignored > 0 {
-                    held.extend(mine.into_iter().map(|r| (f.folder, r.to_owned())));
+    /// Whether all that goes in `f` was listed. Notes in `met` what did.
+    fn fits<'a>(&self, f: &'a FolderPreview, met: &mut Met<'a>) -> bool {
+        if renames(f) || f.replaced.iter().any(|r| !f.keeps(r)) {
+            return false;
+        }
+        let (listed, before) = (self.of(f.folder), Before::of(f));
+        let file = |e: &Entry| matches!(e.kind, Kind::File { .. });
+        f.chosen().all(|c| {
+            let rel = c.rel();
+            // Changed on the other computer meanwhile, or never known to
+            // have been on this one.
+            if f.newer.contains(rel) || f.unproven.contains(rel) {
+                return false;
+            }
+            let was = |rel: &str, edit| listed.get(rel) == Some(&edit);
+            let mut one = |rel: &'a str, fits: bool| {
+                met.files.insert((f.folder, rel));
+                fits
+            };
+            match c {
+                Change::TimestampOnly(_) => true,
+                Change::Add(e) if e.kind == Kind::Dir => true,
+                // All of a repository, or what stands in its place.
+                Change::RemoveDir { .. } | Change::RemoveFile(_) | Change::Replace { .. }
+                    if repository(rel) == Some(rel) =>
+                {
+                    false
+                }
+                _ if repository(rel).is_some() => {
+                    let root = repository(rel).unwrap_or_default();
+                    one(root, listed.contains_key(root))
+                }
+                Change::RemoveDir { ignored: 0, .. } => before
+                    .taken(c)
+                    .is_some_and(|mut all| all.all(|r| one(r, was(r, Edit::Removed)))),
+                Change::RemoveDir { .. } | Change::Replace { .. } => false,
+                Change::RemoveFile(_) => one(rel, was(rel, Edit::Removed)),
+                // Its content isn't in the list, so neither is a link.
+                Change::Update { entry, .. } => one(rel, file(entry) && was(rel, Edit::Changed)),
+                Change::Add(e) => {
+                    let fits = one(rel, file(e) && was(rel, Edit::Added));
+                    met.names.insert((f.folder, fold(rel)));
+                    fits
                 }
             }
-        }
-        held
+        })
     }
 
     fn of(&self, folder: FolderId) -> HashMap<&str, Edit> {
@@ -132,41 +124,31 @@ impl Seen {
     }
 }
 
+/// What was listed and goes.
+#[derive(Default)]
+struct Met<'a> {
+    files: HashSet<(FolderId, &'a str)>,
+    /// The names that are added, whatever their case.
+    names: HashSet<(FolderId, String)>,
+}
+
+impl Met<'_> {
+    /// Whether `l` is done. An old name has no line of its own where the
+    /// disk holds it for the one that is added: it goes with that.
+    fn has(&self, l: &Listed) -> bool {
+        let renamed = || self.names.contains(&(l.folder, fold(&l.rel)));
+        self.files.contains(&(l.folder, l.rel.as_str())) || l.edit == Edit::Removed && renamed()
+    }
+}
+
 /// Whether a name goes while another that reads the same but for its case or
 /// how its accents are spelled stays unticked. Where the disk holds the two
 /// for one, writing the first would take the second's place, and removing it
 /// would take the only copy.
-fn renames(f: &super::preview::FolderPreview) -> bool {
+fn renames(f: &FolderPreview) -> bool {
     let left: HashSet<String> = f.unticked.iter().map(|r| fold(r)).collect();
     let mut chosen = f.chosen();
     !left.is_empty() && chosen.any(|c| left.contains(&fold(c.rel())))
-}
-
-/// Whether the file `e` at `rel` was listed as `edit`; counts it if so.
-fn counted(
-    met: &mut u64,
-    listed: &HashMap<&str, Edit>,
-    rel: &str,
-    e: &crate::manifest::Entry,
-    edit: Edit,
-) -> bool {
-    let fits = matches!(e.kind, Kind::File { .. }) && listed.get(rel) == Some(&edit);
-    *met += u64::from(fits);
-    fits
-}
-
-/// The path up to its `.git`, which a list has in place of what is in it.
-fn repository(rel: &str) -> Option<&str> {
-    let mut end = 0;
-    for part in rel.split('/') {
-        let from = end;
-        end = from + part.len();
-        if part == ".git" {
-            return Some(&rel[..end]);
-        }
-        end += 1;
-    }
-    None
 }
 
 #[cfg(test)]

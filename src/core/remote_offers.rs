@@ -8,7 +8,7 @@ use crate::control::projects::Computer;
 use crate::control::pull::Theirs;
 use crate::model::{InstanceId, Permissions, ProjectId};
 use crate::protocol::{ProjectSummary, RemoteCommand, RemoteProject, Request, Response};
-use crate::remote_commands::pull_offers;
+use crate::remote_commands::{PUSH_FILES, pull_offers};
 use anyhow::bail;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -259,6 +259,18 @@ impl Core {
 }
 
 impl super::UiState {
+    /// Whether a push of `project` to `peer` goes by Push files alone, which
+    /// takes files and no description.
+    pub(super) fn takes_files_alone(&self, peer: InstanceId, project: ProjectId) -> bool {
+        let may = self.peer(peer).map(|p| p.peer.granted.may_push_to_me);
+        let all = self.project(project).zip(self.remote_commands.get(&peer));
+        let offers = all
+            .map(|(p, all)| self.for_project(p, all))
+            .unwrap_or_default();
+        let push = |c: &&RemoteCommand| c.builtin.as_deref() == Some(PUSH_FILES);
+        may == Some(false) && offers.iter().any(push)
+    }
+
     /// Match the remote rows to a project the same way in Organize and the API.
     pub(crate) fn for_project<'a>(
         &self,

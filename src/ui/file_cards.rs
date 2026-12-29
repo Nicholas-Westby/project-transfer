@@ -1,17 +1,18 @@
 //! The files the last check found, on a project's page: a card for what
 //! this computer changed, one for what the other one did and one for what
-//! both did, each with what moves them. A transfer from here runs without a
-//! preview only while every line it takes is in sight and still true
-//! (`transfer::seen`); anything else opens the preview as always.
+//! both did, each with what moves its own files and nothing that another
+//! card has. A transfer from here runs without a preview only while every
+//! line it takes is in sight and still true (`transfer::seen`); anything
+//! else opens the preview.
 
 use super::card_parts::{FEW, Go, card, key, title_row};
+use super::card_words::Moves;
 use super::side_marks::Whose;
 use super::theme::Palette;
 use super::tour::{self, Target};
-use super::widgets::{self, plural};
-use super::{App, focus, links, rows, transfer_bar};
+use super::{App, focus, links, rows, transfer_bar, widgets};
 use crate::core::{Action, Checked, UiState};
-use crate::model::{Direction, Project, ProjectId};
+use crate::model::{Direction, Peer, Project, ProjectId};
 use crate::transfer::TransferRequest;
 use crate::transfer::changed::Edit;
 use crate::transfer::check::{Found, Side};
@@ -22,6 +23,18 @@ use std::path::Path;
 
 /// The cards stand beside each other from this width on.
 const BESIDE: f32 = 700.0;
+
+/// What one computer changed, for its card.
+struct Changed<'a> {
+    whose: Whose,
+    files: &'a [Listed],
+    /// It edited the project's description later.
+    description: bool,
+    /// How many files it changed, where they are more than `files` has.
+    counted: Option<u64>,
+    /// The other computer changed something too, or both did.
+    apart: bool,
+}
 
 impl App {
     /// The cards for `p`, if its last check can say which computer changed
@@ -36,7 +49,7 @@ impl App {
             _ => return None,
         };
         let peer = s.selected_peer.and_then(|id| s.peer(id))?;
-        let part = |ui: &mut Ui| self.cards(ui, s, p, (&peer.peer.name, c, description));
+        let part = |ui: &mut Ui| self.cards(ui, s, p, (&peer.peer, c, description));
         Some(focus::watch(ui, "cards", part).1)
     }
 
@@ -45,9 +58,11 @@ impl App {
         ui: &mut Ui,
         s: &UiState,
         p: &Project,
-        (name, c, description): (&str, &Checked, Option<Side>),
+        (peer, c, description): (&Peer, &Checked, Option<Side>),
     ) {
-        let old = self.view.cards.follow(p.id, &c.list, description);
+        let name = peer.name.as_str();
+        let of = (p.id, peer.id);
+        let old = self.view.cards.follow(of, &c.list, description);
         let list = self.view.cards.list.clone();
         if old {
             rows::text(ui, |ui| {
@@ -63,16 +78,28 @@ impl App {
             });
             ui.add_space(6.0);
         }
+        let counted = c.counts().unwrap_or_default();
         let sides = [
-            (Whose::Here, &list.here, description == Some(Side::Here)),
-            (Whose::There, &list.there, description == Some(Side::There)),
+            Changed {
+                whose: Whose::Here,
+                files: &list.here,
+                description: description == Some(Side::Here),
+                counted: list.cut_here.then_some(counted.here),
+                apart: !list.there.is_empty() || !list.both.is_empty() || list.cut_there,
+            },
+            Changed {
+                whose: Whose::There,
+                files: &list.there,
+                description: description == Some(Side::There),
+                counted: list.cut_there.then_some(counted.there),
+                apart: !list.here.is_empty() || !list.both.is_empty() || list.cut_here,
+            },
         ];
-        let any = |(_, files, words): &(Whose, &Vec<Listed>, bool)| !files.is_empty() || *words;
+        let any = |c: &Changed| !c.files.is_empty() || c.description;
         let shown: Vec<_> = sides.into_iter().filter(any).collect();
         let mut go = None;
         let mut one = |app: &mut App, ui: &mut Ui, i: usize| {
-            let (whose, files, words) = shown[i];
-            let part = |ui: &mut Ui| app.side_card(ui, s, p, (name, old), (whose, files, words));
+            let part = |ui: &mut Ui| app.side_card(ui, s, p, (name, old), &shown[i]);
             if let Some(g) = focus::keep(ui, ("card", i), part) {
                 go = Some(g);
             }
@@ -97,46 +124,33 @@ impl App {
         s: &UiState,
         p: &Project,
         (peer, old): (&str, bool),
-        (whose, files, description): (Whose, &[Listed], bool),
+        changed: &Changed,
     ) -> Option<Go> {
-        let at = usize::from(whose == Whose::There);
-        // Where what it takes away goes from.
-        let on_it = match whose {
-            Whose::There => format!("on {}", widgets::this_computer()),
-            _ => format!("on {peer}"),
-        };
-        let (dir, title, verb, to) = match whose {
-            Whose::There => (
-                Direction::Pull,
-                format!("Changed on {peer}"),
-                "Pull",
-                format!("from {peer}"),
-            ),
-            _ => (
-                Direction::Push,
-                format!("Changed on {}", widgets::this_computer()),
-                "Push",
-                format!("to {peer}"),
-            ),
+        let files = changed.files;
+        let at = usize::from(changed.whose == Whose::There);
+        let (dir, title) = match changed.whose {
+            Whose::There => (Direction::Pull, format!("Changed on {peer}")),
+            _ => {
+                let title = format!("Changed on {}", widgets::this_computer());
+                (Direction::Push, title)
+            }
         };
         card(ui, |ui| {
-            title_row(ui, whose, &title);
+            title_row(ui, changed.whose, &title);
+            if changed.description {
+                self.description_line(ui);
+            }
             let whole = self.view.cards.whole[at] || files.len() <= FEW;
             let lines = if whole { files.len() } else { FEW };
             let list = self.view.cards.list.clone();
             for l in &files[..lines] {
                 self.line(ui, &list, l);
             }
-            if description {
-                let other = match whose {
-                    Whose::There => format!("the one on {}", widgets::this_computer()),
-                    _ => format!("the one on {peer}"),
-                };
-                let text = format!("The project's description. It replaces {other}.");
-                ui.add(Label::new(text).wrap());
-            }
             if !whole {
-                let all = format!("Show all {}", files.len());
+                let all = match changed.counted {
+                    Some(_) => format!("Show the first {}", files.len()),
+                    None => format!("Show all {}", files.len()),
+                };
                 let route = Palette::of(ui.ctx()).route;
                 let r = focus::keep(ui, "all", |ui| widgets::quiet(ui, &all, Some(route)));
                 if r.clicked() {
@@ -145,46 +159,34 @@ impl App {
                 }
             }
             ui.add_space(6.0);
-            let unticked = &self.view.cards.unticked;
-            let ticked: Vec<Listed> = files
-                .iter()
-                .filter(|l| !unticked.contains(&key(l)))
-                .cloned()
-                .collect();
-            // Files changed on both are chosen one by one, so they stay out.
-            let apart = !files.is_empty() && !list.both.is_empty();
-            let some = ticked.len() < files.len();
-            let chosen = some || apart;
-            let gone = ticked.iter().filter(|l| l.edit == Edit::Removed).count() as u64;
-            let kept = ticked.len() as u64 - gone;
-            let mixed = files.is_empty() && !list.both.is_empty();
+            let cards = &self.view.cards;
+            let off = |l: &Listed| cards.unticked.contains(&key(l));
+            let ticked = || files.iter().filter(|l| !off(l));
+            let (listed, on) = (files.len() as u64, ticked().count() as u64);
+            let gone = ticked().filter(|l| l.edit == Edit::Removed).count() as u64;
+            let unlisted = changed.counted.map_or(0, |n| n.saturating_sub(listed));
+            let description = changed.description && !cards.no_description;
             // A repository goes with all its history, which this can't show.
             let repo = |l: &Listed| l.edit == Edit::Removed && Path::new(&l.rel).ends_with(".git");
-            let sure = whole && !list.cut && !old && !mixed && !ticked.iter().any(repo);
-            let label = match (sure, kept, gone) {
-                (false, 0, 0) if mixed => "Review the description…".into(),
-                (false, 0, 0) => "Nothing ticked".into(),
-                (false, ..) => format!(
-                    "Review {}…",
-                    plural(ticked.len() as u64, "change", "changes")
-                ),
-                (true, 0, 0) if description && !chosen => format!("{verb} description {to}"),
-                (true, 0, 0) => "Nothing ticked".into(),
-                (true, n, 0) => format!("{verb} {} {to}", plural(n, "change", "changes")),
-                (true, 0, n) => format!("Delete {} {on_it}", plural(n, "file", "files")),
-                (true, n, r) => format!(
-                    "{verb} {}, delete {} {on_it}",
-                    plural(n, "change", "changes"),
-                    plural(r, "file", "files")
-                ),
+            let cut = changed.counted.is_some();
+            let moves = Moves {
+                dir,
+                peer,
+                files: [on - gone + unlisted, gone],
+                description,
+                sure: whole && !cut && !old && !ticked().any(repo),
+                some: on < listed || description != changed.description,
+                apart: changed.apart,
+                cut,
             };
-            let deletes = sure && gone > 0;
+            let label = moves.label();
+            let deletes = moves.sure && gone > 0;
             let why = transfer_bar::blocked(s, p, dir);
             let settling = self.view.cards.settling();
             if let Some(left) = settling {
                 ui.ctx().request_repaint_after(left);
             }
-            let something = !ticked.is_empty() || (description && !chosen);
+            let something = moves.files != [0, 0] || description;
             let on = why.is_none() && settling.is_none() && something;
             let pal = Palette::of(ui.ctx());
             let paint = if deletes { pal.danger } else { pal.primary };
@@ -196,33 +198,26 @@ impl App {
                 };
                 tour::mark(ui, target, &r);
             }
-            let note = match (&why, some) {
-                _ if self.view.cards.going(dir) => match dir {
-                    Direction::Push => "Pushing…",
-                    Direction::Pull => "Pulling…",
-                },
+            let note = match (&why, dir) {
+                (_, Direction::Push) if self.view.cards.going(dir) => "Pushing…",
+                (_, Direction::Pull) if self.view.cards.going(dir) => "Pulling…",
                 (Some(why), _) => why.as_str(),
-                (None, true) if list.cut => {
-                    "Only the ticked files go. More changed than fit here: the review has them \
-                     all, those unticked."
-                }
-                (None, true) => "Only the ticked files go. Everything else stays as it is.",
-                (None, false) if apart => {
-                    "Files changed on both stay as they are, and so do the description and \
-                     commands."
-                }
-                (None, false) => "Commands are brought in line on both computers.",
+                (None, _) => moves.note(),
             };
             let muted = Palette::of(ui.ctx()).muted();
             ui.add(Label::new(RichText::new(note).small().color(muted)).wrap());
-            r.clicked().then(|| Go {
-                dir,
-                seen: (sure || chosen).then_some(Seen {
-                    files: ticked,
-                    description: description && !chosen,
-                    review: !sure,
-                }),
-                chosen,
+            r.clicked().then(|| {
+                let left = files.iter().filter(|l| off(l));
+                let seen = Seen {
+                    files: ticked().cloned().collect(),
+                    left: left.cloned().collect(),
+                    description,
+                    review: !moves.sure,
+                    cut,
+                    over: false,
+                };
+                let chosen = moves.chosen();
+                Go { dir, seen, chosen }
             })
         })
     }
@@ -240,19 +235,10 @@ impl App {
         };
         self.view.last_request = Some(req.clone());
         self.view.preview_find.clear();
-        let seen = go.seen.as_ref();
         // Which copy stays is a question only both copies can answer.
-        let both = &self.view.cards.list.both;
-        self.view.compare = seen.and_then(|s| match &s.files[..] {
-            [one] if both.iter().any(|(l, _)| l == one) => Some((req.clone(), one.clone())),
-            _ => None,
-        });
-        self.view
-            .cards
-            .start(go.dir, seen.is_some_and(|s| !s.review));
-        self.act(match go.seen {
-            Some(seen) => Action::Transfer(req, seen),
-            None => Action::Prepare(req),
-        });
+        let one = go.seen.files.first().filter(|_| go.seen.over);
+        self.view.compare = one.map(|l| (req.clone(), l.clone()));
+        self.view.cards.start(go.dir, !go.seen.review);
+        self.act(Action::Transfer(req, go.seen));
     }
 }

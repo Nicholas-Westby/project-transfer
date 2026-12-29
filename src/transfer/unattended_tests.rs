@@ -90,6 +90,7 @@ pub(super) fn pull(folders: Vec<FolderPreview>) -> Preview {
         warnings: Vec::new(),
         link: None,
         description: false,
+        description_left: false,
         sync: None,
         files_only: true,
         unseen: true,

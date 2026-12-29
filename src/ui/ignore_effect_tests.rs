@@ -65,6 +65,7 @@ fn preview(folders: Vec<FolderPreview>) -> Preview {
         warnings: vec!["A warning.".into()],
         link: None,
         description: false,
+        description_left: false,
         sync: None,
         files_only: false,
         unseen: false,

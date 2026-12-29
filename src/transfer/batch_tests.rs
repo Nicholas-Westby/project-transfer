@@ -33,6 +33,7 @@ fn preview(n: u128, direction: Direction, dests: &[&str]) -> Preview {
         warnings: vec![],
         link: None,
         description: false,
+        description_left: false,
         sync: None,
         files_only: false,
         unseen: false,

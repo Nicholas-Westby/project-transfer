@@ -43,7 +43,7 @@ fn what_went_is_not_offered_again_before_the_next_check() {
     let seen = |c: &Changes, id, n: usize, description| Seen {
         files: c.checked[&id].list.here[..n].to_vec(),
         description,
-        review: false,
+        ..Default::default()
     };
     let (id, mut c) = listed(&["a", "b"], 3, None);
     c.went(id, &seen(&c, id, 1, false));

@@ -59,8 +59,7 @@ fn seen(list: &Listing, rel: &str) -> Seen {
     let files = list.here.iter().filter(|l| rel.is_empty() || l.rel == rel);
     Seen {
         files: files.cloned().collect(),
-        description: false,
-        review: false,
+        ..Default::default()
     }
 }
 

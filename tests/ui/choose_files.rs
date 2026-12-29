@@ -50,6 +50,24 @@ fn the_box_holds_for_one_transfer() {
     }
 }
 
+/// The list on the project's page had its line, which this doesn't.
+#[test]
+fn it_says_whether_the_description_goes_too() {
+    let (f, mut h) = choosing();
+    h.get_by_label(
+        "Only the files you tick go. The description and the commands stay as they are.",
+    );
+    f.update(|s| {
+        let TransferState::Ready(p) = &mut s.transfer else {
+            unreachable!()
+        };
+        p.description = true;
+    });
+    h.run_ok();
+    h.get_by_label("Only the files you tick go with it. The commands stay as they are.");
+    h.get_by_label("Push the description to Desktop Swift Heron");
+}
+
 #[test]
 fn nothing_goes_until_a_line_is_ticked() {
     let (_, h) = choosing();

@@ -1,6 +1,7 @@
 //! The files the last check found, on a project's page: what their buttons
 //! ask for, and when they leave it to the preview.
 
+use crate::cards_sides::with_list;
 use crate::ui_support::shots::home::listed;
 use crate::ui_support::{FakeBackend, sample_preview, ui_harness};
 use egui::accesskit::Toggled;
@@ -10,41 +11,40 @@ use project_transfer::core::{Action, TransferState};
 use project_transfer::manifest::Change;
 use project_transfer::model::Direction;
 use project_transfer::transfer::TransferRequest;
+use project_transfer::transfer::changed::Edit;
 use project_transfer::transfer::seen::Seen;
 use project_transfer::ui::App;
 use project_transfer::viewer::Copies;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-type H = Harness<'static, App>;
+pub(crate) type H = Harness<'static, App>;
 
 const PUSH: &str = "Push 2 changes, delete 1 file on Desktop Swift Heron";
 
-fn click(h: &mut H, name: &str) {
+pub(crate) fn click(h: &mut H, name: &str) {
     h.get_by_label(name).click();
     h.run_ok();
 }
 
 /// What the one action asked for.
-fn asked(fake: &FakeBackend) -> (TransferRequest, Option<Seen>) {
+pub(crate) fn asked(fake: &FakeBackend) -> (TransferRequest, Option<Seen>) {
     match &fake.actions()[..] {
         [Action::Transfer(req, seen)] => (req.clone(), Some(seen.clone())),
-        [Action::Prepare(req)] => (req.clone(), None),
         all => panic!("{all:?}"),
     }
 }
 
-fn names(seen: &Seen) -> Vec<&str> {
+pub(crate) fn names(seen: &Seen) -> Vec<&str> {
     seen.files.iter().map(|l| l.rel.as_str()).collect()
 }
 
+/// Only this computer changed something, so nothing there is lost by it.
 #[test]
-fn with_every_line_ticked_it_is_a_push_as_ever() {
-    let fake = listed(0);
-    fake.update(|s| {
-        let id = s.projects[0].id;
-        let c = s.changes.checked.get_mut(&id).unwrap();
-        Arc::make_mut(&mut c.list).both.clear();
+fn with_changes_on_one_side_it_is_a_push_as_ever() {
+    let fake = with_list(|l| {
+        l.both.clear();
+        l.there.clear();
     });
     let mut h = ui_harness(fake.clone());
     click(&mut h, PUSH);
@@ -64,11 +64,9 @@ fn with_every_line_ticked_it_is_a_push_as_ever() {
 /// It would replace or be replaced, which its own buttons are for.
 #[test]
 fn a_file_changed_on_both_stays_out_of_the_others_push() {
-    let fake = listed(0);
+    let fake = with_list(|l| l.there.clear());
     let mut h = ui_harness(fake.clone());
-    h.get_all_by_label_contains("Files changed on both stay as they are")
-        .next()
-        .unwrap();
+    h.get_by_label_contains("The rest stays as it is, and so do the commands.");
     click(&mut h, PUSH);
     let (req, seen) = asked(&fake);
     assert!(req.only_chosen);
@@ -88,6 +86,8 @@ fn what_was_unticked_in_a_folded_list_stays_unticked_in_the_review() {
     let seen = seen.unwrap();
     assert!(req.only_chosen && seen.review);
     assert!(seen.files.len() == 47 && !names(&seen).contains(&"docs/old-sketch.md"));
+    // It says so, as a folder may go that has it in it.
+    assert_eq!(seen.left[0].rel, "docs/old-sketch.md");
 }
 
 #[test]
@@ -97,7 +97,7 @@ fn an_unticked_line_stays_and_the_button_counts_without_it() {
     let removed = h.get_by_label_contains("docs/old-sketch.md, removed");
     removed.click();
     h.run_ok();
-    h.get_by_label("Only the ticked files go. Everything else stays as it is.");
+    h.get_by_label("Only the ticked lines go. Everything else stays as it is.");
     click(&mut h, "Push 2 changes to Desktop Swift Heron");
     let (req, seen) = asked(&fake);
     assert!(req.only_chosen);
@@ -124,7 +124,7 @@ fn a_repository_that_goes_is_reviewed_first() {
         let list = Arc::make_mut(&mut s.changes.checked.get_mut(&id).unwrap().list);
         list.here.truncate(1);
         list.here[0].rel = ".git".into();
-        list.here[0].edit = project_transfer::transfer::changed::Edit::Removed;
+        list.here[0].edit = Edit::Removed;
     });
     let mut h = ui_harness(fake.clone());
     click(&mut h, "Review 1 change…");
@@ -141,7 +141,7 @@ fn a_file_changed_on_both_is_always_reviewed() {
     let (req, seen) = asked(&fake);
     assert_eq!(req.direction, Direction::Pull);
     let seen = seen.unwrap();
-    assert!(seen.review && req.only_chosen);
+    assert!(seen.review && seen.over && req.only_chosen);
     assert_eq!(names(&seen), ["Cargo.toml"]);
 }
 

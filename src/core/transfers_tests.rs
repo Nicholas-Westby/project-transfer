@@ -14,6 +14,7 @@ fn preview(tag: u128) -> Preview {
         warnings: Vec::new(),
         link: None,
         description: false,
+        description_left: false,
         sync: None,
         files_only: false,
         unseen: false,

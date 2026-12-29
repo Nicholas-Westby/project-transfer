@@ -92,6 +92,7 @@ impl Ctx<'_> {
             leftovers,
             baseline: baseline.into(),
             unticked: found.newer.clone(),
+            held: Default::default(),
             newer: found.newer,
             unproven: found.unproven.into(),
             before: found.before.into(),
