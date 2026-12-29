@@ -104,16 +104,12 @@ impl Copies {
     }
 }
 
-/// Whether the disk that holds `dir` takes the two for one name, and spells
-/// it anew when asked to: a Mac's that is set up to tell case apart does no
-/// more than the first for an accent.
+/// Whether the disk that holds `dir` takes the two for one name.
 fn one_name(dir: &Path, (new, old): (&str, &str)) -> bool {
     write(dir, old, "");
     let one = dir.join(new).exists();
-    std::fs::rename(dir.join(old), dir.join(new)).unwrap();
-    let anew = listed(dir).iter().any(|name| name == new);
-    std::fs::remove_file(dir.join(new)).unwrap();
-    one && anew
+    std::fs::remove_file(dir.join(old)).unwrap();
+    one
 }
 
 fn lines(p: &Preview) -> Vec<String> {
@@ -246,7 +242,10 @@ async fn a_new_spelling_that_is_left_out_is_still_whose_change_it_was() {
             };
             write(&c.from, old, "first");
             c.go(tick_all).await;
-            std::fs::rename(c.from.join(old), c.from.join(new)).unwrap();
+            // A Mac's disk that tells case apart leaves the name alone
+            // where only its accents would change.
+            std::fs::rename(c.from.join(old), c.from.join("between")).unwrap();
+            std::fs::rename(c.from.join("between"), c.from.join(new)).unwrap();
             // By the times alone the one that is sent would be the later.
             write(&c.to, old, "edited there");
             set_mtime(&c.to.join(old), 1_000_000);

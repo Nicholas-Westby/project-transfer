@@ -6,6 +6,7 @@
 use super::clashes::Apart;
 use crate::plain::fold;
 use std::ffi::{OsStr, OsString};
+use std::io;
 use std::path::Path;
 use tracing::{info, warn};
 use unicode_normalization::UnicodeNormalization;
@@ -56,18 +57,42 @@ pub(super) fn match_accents(path: &Path, now: &OsStr) {
     if old == now || !same {
         return;
     }
-    let listed = std::fs::read_dir(dir).into_iter().flatten().flatten();
-    let listed: Vec<OsString> = listed.map(|e| e.file_name()).collect();
+    let listed = names(dir);
     let exact = listed.iter().find(|n| *n == old);
     let held = exact.or_else(|| listed.iter().find(|n| composed(n) == composed(old)));
     let Some(held) = held.filter(|_| !listed.iter().any(|n| n == now)) else {
         return;
     };
-    let from = dir.join(held);
-    match std::fs::rename(&from, dir.join(now)) {
+    let (from, to) = (dir.join(held), dir.join(now));
+    let left = || names(dir).iter().all(|n| n != now);
+    let renamed = std::fs::rename(&from, &to).and_then(|()| match left() {
+        true => by_a_third_name(&from, &to),
+        false => Ok(()),
+    });
+    match renamed {
         Ok(()) => info!("renamed {} to {now:?}, as sent", from.display()),
         Err(e) => warn!("could not rename {} to {now:?}: {e}", from.display()),
     }
+}
+
+fn names(dir: &Path) -> Vec<OsString> {
+    let listed = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    listed.map(|e| e.file_name()).collect()
+}
+
+/// Renames `from` to `to` by way of another name. A Mac's disk that is set up
+/// to tell case apart says that it renamed a file and leaves the name as it is
+/// where only the accents would be stored another way.
+fn by_a_third_name(from: &Path, to: &Path) -> io::Result<()> {
+    // Not the name of a temp file, as those are cleared: should the app end
+    // here, this is where all of it is.
+    let mut between = to.file_name().unwrap_or_default().to_owned();
+    between.push(format!(".{}", uuid::Uuid::new_v4().simple()));
+    let between = to.with_file_name(between);
+    std::fs::rename(from, &between)?;
+    std::fs::rename(&between, to).inspect_err(|_| {
+        let _ = std::fs::rename(&between, from);
+    })
 }
 
 #[cfg(test)]
@@ -138,5 +163,27 @@ mod tests {
             .map(|e| e.unwrap().file_name())
             .collect();
         assert_eq!(names, ["ΟΔΟΣ"]);
+    }
+
+    /// What a disk that leaves the name alone needs, tried on one that may
+    /// not: a folder keeps what is in it, and what can't get the new name
+    /// has its old one again.
+    #[test]
+    fn a_name_changes_by_way_of_a_third_one_and_comes_back_if_it_cannot() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = |rel: &str| dir.path().join(rel);
+        std::fs::create_dir(at("Cafe\u{301}")).unwrap();
+        std::fs::write(at("Cafe\u{301}/menu.md"), "soup").unwrap();
+        by_a_third_name(&at("Cafe\u{301}"), &at("Caf\u{e9}")).unwrap();
+        assert_eq!(names(dir.path()), ["Caf\u{e9}"]);
+        assert_eq!(std::fs::read(at("Caf\u{e9}/menu.md")).unwrap(), b"soup");
+
+        // No file takes the place of a folder.
+        std::fs::write(at("plan.md"), "beds").unwrap();
+        by_a_third_name(&at("plan.md"), &at("Caf\u{e9}")).unwrap_err();
+        let mut left = names(dir.path());
+        left.sort();
+        assert_eq!(left, ["Caf\u{e9}", "plan.md"]);
+        assert_eq!(std::fs::read(at("plan.md")).unwrap(), b"beds");
     }
 }
