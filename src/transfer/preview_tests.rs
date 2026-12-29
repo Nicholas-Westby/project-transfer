@@ -265,3 +265,30 @@ fn a_replaced_entry_follows_the_change_that_writes_over_it() {
     p.folders[0].unticked.insert("readme.md".into());
     assert_eq!((p.counts().removed_files, p.counts().unticked), (0, 4));
 }
+
+#[test]
+fn a_replaced_entry_follows_another_spelling_of_its_name_too() {
+    let adds = ["Strasse", "Caf\u{e9}/a.md"].map(|rel| Change::Add(f(rel)));
+    let plan = Plan {
+        changes: adds.into(),
+        needs_hash: vec![],
+    };
+    let mut p = preview(vec![plan]);
+    let was = |rel: &str| Replaced {
+        rel: rel.into(),
+        files: 3,
+        ignored: 0,
+        by: "a file".into(),
+        was_folder: true,
+    };
+    let fp = &mut p.folders[0];
+    assert_eq!(fp.writer_of(&was("Straße")), Some("Strasse"));
+    assert_eq!(
+        fp.writer_of(&was("Cafe\u{301}/a.md")),
+        Some("Caf\u{e9}/a.md")
+    );
+    assert_eq!(fp.writer_of(&was("Stras")), None);
+    fp.replaced = vec![was("Straße")];
+    fp.unticked.insert("Strasse".into());
+    assert!(fp.keeps(&fp.replaced[0]), "nothing takes its place");
+}

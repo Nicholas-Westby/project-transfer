@@ -271,3 +271,45 @@ fn a_folder_the_host_renamed_in_case_is_the_hosts_after_one_pull() {
     ];
     says(&answer, &lines);
 }
+
+/// What a Mac's disk also takes for one name: an accent stored as a sign of
+/// its own, and "ss" for "ß". Each file is told once, by the host's name.
+#[test]
+fn a_name_the_host_spells_another_way_is_one_file_in_the_answer() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired_with_api(dh.path(), ds.path());
+    let (_, theirs) = garden(&pair, dh.path());
+    let api = api(&pair.sandbox);
+    let (_, answer) = api.run(json!({ "command": "Pull files" }));
+    let mine = pulled_to(&answer);
+    let (cafe, was_cafe) = ("Caf\u{e9}.md", "Cafe\u{301}.md");
+    write(mine.join(was_cafe), "made here");
+    if !mine.join(cafe).exists() {
+        eprintln!("this disk tells such names apart, so there is nothing to show");
+        return;
+    }
+    write(mine.join("Straße/plan.md"), "made here");
+    write(mine.join("Straße/mine.md"), "made here");
+    write(theirs.join(cafe), "the host's");
+    write(theirs.join("Strasse/plan.md"), "the host's");
+    let (status, answer) = api.run(json!({ "command": "Pull files" }));
+    assert_eq!((status, &answer["exit_code"]), (200, &json!(0)), "{answer}");
+    assert_eq!(read(mine.join("Strasse/plan.md")), "the host's");
+    let pulled = &answer["pulled"];
+    assert_eq!(
+        (&pulled["files"], &pulled["removed"], &pulled["only_here"]),
+        (&json!(2), &json!(1), &json!(3)),
+        "{answer}"
+    );
+    let host = pair.host.state().me.name.clone();
+    let lines = [
+        "  garden/Straße/mine.md\n".into(),
+        only_here(&host)
+            + &format!("  garden/{cafe}: replaced\n")
+            + "  garden/Strasse/plan.md: replaced\n"
+            + "  garden/Straße/mine.md: removed\n",
+    ];
+    says(&answer, &lines);
+    let out = answer["stdout"].as_str().unwrap();
+    assert!(!out.contains(was_cafe), "{out}");
+}

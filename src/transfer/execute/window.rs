@@ -38,6 +38,8 @@ pub(super) enum Counts {
     File(u64),
     Folder,
     Removal,
+    /// What only sees to a name.
+    Nothing,
 }
 
 impl Run<'_> {
@@ -103,6 +105,7 @@ impl Run<'_> {
             }
             Counts::Folder => self.summary.folders += 1,
             Counts::Removal => self.summary.removed += 1,
+            Counts::Nothing => {}
         }
     }
 }

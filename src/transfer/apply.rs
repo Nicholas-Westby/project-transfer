@@ -116,6 +116,13 @@ impl Applier {
         &self.root
     }
 
+    /// Whether this transfer wrote or made what is at `rel`, under any
+    /// spelling.
+    pub(crate) fn wrote(&self, rel: &str) -> bool {
+        let path = safe_join(&self.root, rel);
+        path.is_ok_and(|p| self.written.name_of(&p).is_some())
+    }
+
     /// How many files the recovery history has from this transfer.
     pub(crate) fn kept(&self) -> u64 {
         self.recovery.as_ref().map_or(0, |r| r.saved())

@@ -3,6 +3,7 @@
 use super::clashes;
 use super::preview::Replaced;
 use super::replaced::{above, by, folder_replaced, gone_within};
+use super::respelled::{New, Renamed, note};
 use crate::ignore_rules::Matcher;
 use crate::manifest::{Change, Entry, Kind, Manifest, Plan};
 use crate::model::Os;
@@ -74,9 +75,11 @@ pub struct Holdable {
     /// (rel, reason) for destination names the plan would remove, which
     /// stay instead.
     pub left_in_place: Vec<(String, String)>,
-    /// Destination entries that writing a path differing only by case
-    /// removes on a case-insensitive disk.
+    /// Destination entries that writing another kind of thing removes, under
+    /// a name that the disk there takes for theirs.
     pub replaced: Vec<Replaced>,
+    /// See `FolderPreview::renamed`.
+    pub renamed: Renamed,
 }
 
 /// Takes out of `plan` what the destination can't hold: names with a
@@ -88,15 +91,13 @@ pub struct Holdable {
 /// addressed safely, and names the source's own disk can't hold, which it
 /// never has: those Windows forbids, and others `clashes::beside` tells.
 ///
-/// A removal differing only by case from a path the plan writes is kept
-/// back, as on a disk that ignores case it would delete what was just
-/// written; for a folder, what the source no longer has in it is removed
-/// instead, but for what `ignore` leaves out under the folder's new spelling.
-/// When the two differ in kind (file against folder), writing the source
-/// still removes the destination entry on such a disk, so it is returned
-/// as `Replaced` for the preview to show. Where the two are one name to a
-/// Mac's disk alone, the removal goes along: `Applier::remove` keeps what was
-/// just written and gives it the new spelling (`case::match_accents`).
+/// A removal of what the plan writes over is no line of its own: the disk
+/// there takes the two names for one (`respelled::New`), so left out or gone
+/// wrong on their own, the two would cost the only copy. For a folder, what
+/// the source no longer has in it is removed instead, but for what `ignore`
+/// leaves out under the folder's new spelling. When the two differ in kind
+/// (file against folder), writing the source still removes the destination
+/// entry, so it is returned as `Replaced` for the preview to show.
 pub fn drop_unholdable(
     plan: Plan,
     src: &Manifest,
@@ -111,12 +112,7 @@ pub fn drop_unholdable(
         let mut all = above(rel).chain([rel]);
         !behind.is_empty() && all.any(|r| behind.contains_key(r))
     };
-    // What the plan writes, by what a disk that ignores case makes of it.
-    let mut src_lower: HashMap<String, &Entry> = HashMap::new();
-    if dest_os.ignores_case() {
-        let goes = src.entries.iter().filter(|e| !stays_behind(&e.rel));
-        src_lower.extend(goes.map(|e| (e.rel.to_lowercase(), e)));
-    }
+    let new = New::of(src, dst, dest_os, |rel| !stays_behind(rel));
     // What each destination path is, which a removal from a copy on
     // Windows checks below.
     let dst_kinds: HashMap<&str, &Kind> = match src_os {
@@ -129,7 +125,7 @@ pub fn drop_unholdable(
     };
     let mut skipped: Vec<(String, String)> = Vec::new();
     let mut left_in_place: Vec<(String, String)> = Vec::new();
-    let mut replaced = Vec::new();
+    let (mut replaced, mut renamed) = (Vec::new(), Renamed::new());
     // Changes come parent first, so a skipped folder is seen before its contents.
     let mut skipped_tops: Vec<String> = Vec::new();
     let mut kept = Vec::with_capacity(plan.changes.len());
@@ -168,7 +164,7 @@ pub fn drop_unholdable(
                 left_in_place.push((rel.clone(), why.clone()));
                 continue;
             }
-            match src_lower.get(&rel.to_lowercase()) {
+            match new.over(rel) {
                 None => kept.push(change),
                 Some(s) if (s.kind == Kind::Dir) != is_dir => {
                     let r = if is_dir {
@@ -190,11 +186,12 @@ pub fn drop_unholdable(
                 // The folder stays, under its new spelling. What the source
                 // no longer has in it would have gone with the folder, so it
                 // goes by lines of its own, each held to the rules above.
-                Some(_) if is_dir => {
-                    let gone = gone_within(rel, dst, &src_lower, ignore);
+                Some(s) if is_dir => {
+                    note(&mut renamed, s, rel);
+                    let gone = gone_within(rel, dst, &new, ignore, &mut renamed);
                     gone.into_iter().rev().for_each(|c| changes.push_front(c));
                 }
-                Some(_) => {}
+                Some(s) => note(&mut renamed, s, rel),
             }
             continue;
         };
@@ -235,6 +232,7 @@ pub fn drop_unholdable(
         skipped,
         left_in_place,
         replaced,
+        renamed,
     }
 }
 
@@ -278,6 +276,9 @@ mod clash_tests;
 #[cfg(test)]
 #[path = "unholdable_random_tests.rs"]
 mod random_tests;
+#[cfg(test)]
+#[path = "respelled_tests.rs"]
+mod respelled_tests;
 #[cfg(test)]
 #[path = "unholdable_tests.rs"]
 mod tests;

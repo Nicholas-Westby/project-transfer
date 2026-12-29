@@ -22,6 +22,31 @@ pub(super) fn on_disk(name: &str, os: Os) -> String {
     }
 }
 
+/// How two names that a disk takes for one differ.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Apart {
+    /// By case alone.
+    Case,
+    /// By how their accents are stored: the two look the same wherever they
+    /// are shown.
+    Accents,
+    /// By more, as a Mac takes "ß" for "ss".
+    Letters,
+}
+
+impl Apart {
+    pub fn of(name: &str, other: &str) -> Apart {
+        let on_windows = |name| on_disk(name, Os::Windows);
+        if name.to_lowercase() == other.to_lowercase() || on_windows(name) == on_windows(other) {
+            Apart::Case
+        } else if name.nfc().eq(other.nfc()) {
+            Apart::Accents
+        } else {
+            Apart::Letters
+        }
+    }
+}
+
 /// The folder `rel` is in, and its name there.
 fn split(rel: &str) -> (&str, &str) {
     rel.rsplit_once('/').unwrap_or(("", rel))
@@ -110,14 +135,10 @@ pub(super) fn beside<'a>(src: &Manifest, dst: &'a Manifest, os: Os) -> HashMap<&
 
 /// How `rel` differs from `other`, to begin a sentence with.
 fn apart(rel: &str, other: &str) -> String {
-    let on_windows = |name| on_disk(name, Os::Windows);
-    if rel.to_lowercase() == other.to_lowercase() || on_windows(rel) == on_windows(other) {
-        format!("It differs only by case from `{other}`")
-    } else if rel.nfc().eq(other.nfc()) {
-        // The two look the same wherever they are shown.
-        format!("Only how its accents are stored sets it apart from `{other}`")
-    } else {
-        format!("A Mac takes it for the same name as `{other}`")
+    match Apart::of(rel, other) {
+        Apart::Case => format!("It differs only by case from `{other}`"),
+        Apart::Accents => format!("Only how its accents are stored sets it apart from `{other}`"),
+        Apart::Letters => format!("A Mac takes it for the same name as `{other}`"),
     }
 }
 

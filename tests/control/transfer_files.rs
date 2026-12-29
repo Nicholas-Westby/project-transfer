@@ -124,3 +124,42 @@ fn paths_out_of_the_project_and_unknown_folders_are_refused() {
     let ask = json!({"direction":"push","project":"notes","folder":"web"});
     assert_eq!(b.api.transfer(ask).0, 400);
 }
+
+/// The two are one file on a Mac's disk. By the name that the other computer
+/// has it under, this one has no such file, and nothing is removed.
+#[test]
+fn a_file_spelled_another_way_there_goes_by_the_senders_name() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let b = apart(dh.path(), ds.path());
+    let (new, old) = ("Caf\u{e9}.md", "Cafe\u{301}.md");
+    fs::write(b.there.join(old), "changed there").unwrap();
+    if !b.there.join(new).exists() {
+        eprintln!("this disk tells such names apart, so there is nothing to show");
+        return;
+    }
+    fs::write(b.here.join(new), "mine").unwrap();
+    let there = || fs::read_to_string(b.there.join(old)).unwrap();
+    let (code, answer) = some(&b, "push", json!([old]));
+    assert_eq!((code, &answer["exit_code"]), (200, &json!(0)), "{answer}");
+    let pushed = &answer["pushed"];
+    assert_eq!(
+        (&pushed["files"], &pushed["unchanged"]),
+        (&json!(0), &json!([old])),
+        "{answer}"
+    );
+    assert_eq!(there(), "changed there");
+
+    let (_, answer) = some(&b, "push", json!([new]));
+    let pushed = &answer["pushed"];
+    assert_eq!(
+        (&pushed["files"], &pushed["removed"], &pushed["only_there"]),
+        (&json!(1), &json!(0), &json!(1)),
+        "{answer}"
+    );
+    assert_eq!(pushed["unchanged"], json!([]), "{answer}");
+    assert_eq!(there(), "mine");
+    for rel in ["src/b.txt", "c.txt", "theirs.txt"] {
+        let kept = fs::read_to_string(b.there.join(rel)).unwrap();
+        assert_eq!(kept, "changed there", "{rel}");
+    }
+}

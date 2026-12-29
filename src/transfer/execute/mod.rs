@@ -23,6 +23,7 @@ use tracing::warn;
 mod ops;
 mod plan;
 mod report;
+mod respell;
 mod stream;
 mod window;
 
@@ -304,9 +305,11 @@ impl Run<'_> {
             }
             Side::Pull(..) => HashSet::new(),
         };
+        let before = self.summary.failures.len();
         // An unticked change leaves its path as it is on both computers.
         for c in fp.chosen().filter(|c| is_dir_change(c)) {
             let rel = written_rel(c);
+            self.hold_old(side, fp, rel).await?;
             self.simple(side, rel, Op::MakeDir, Counts::Folder).await?;
         }
         for e in fp.chosen().filter_map(content) {
@@ -344,6 +347,7 @@ impl Run<'_> {
             let op = Op::Remove(is_dir);
             self.simple(side, rel, op, Counts::Removal).await?;
         }
+        self.respell(side, fp, before).await?;
         // The next request needs its own answer, which comes after these.
         self.settle_all(side).await
     }

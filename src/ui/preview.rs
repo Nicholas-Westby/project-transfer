@@ -4,7 +4,7 @@ use super::widgets::plural;
 use crate::manifest::Change;
 use crate::model::Direction;
 use crate::transfer::chosen::lump;
-use crate::transfer::{FolderPreview, Preview};
+use crate::transfer::{Apart, FolderPreview, Preview};
 use crate::viewer::Copies;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -219,6 +219,10 @@ pub fn group(p: &Preview, peer: &str) -> Groups {
 
 /// `old` on the line of `rel`: its name alone where they are in one folder.
 fn beside<'a>(rel: &str, old: &'a str) -> &'a str {
+    if Apart::of(rel, old) == Apart::Accents {
+        // On the screen it would be the same name again.
+        return "one whose accents are stored another way";
+    }
     match (rel.rsplit_once('/'), old.rsplit_once('/')) {
         (Some((folder, _)), Some((its, name))) if folder == its => name,
         _ => old,
@@ -280,6 +284,9 @@ pub fn warnings(p: &Preview, peer: &str) -> Vec<String> {
     w
 }
 
+#[cfg(test)]
+#[path = "preview_spelling_tests.rs"]
+mod spelling_tests;
 #[cfg(test)]
 #[path = "preview_tests.rs"]
 mod tests;

@@ -106,17 +106,6 @@ fn a_name_that_a_mac_cannot_hold_beside_another_stays_on_the_other_computer() {
     }
 }
 
-/// The Mac writes to the file it has under the old spelling, and this line
-/// is what gives that file the new one (`case::match_accents`).
-#[test]
-fn an_old_spelling_on_a_mac_has_a_line_that_says_it_goes() {
-    for (a, b) in ON_A_MAC {
-        let (src, dst) = (man(vec![f(a)], &[]), man(vec![f(b)], &[]));
-        let h = holdable(&src, &dst, Os::Linux, Os::MacOs);
-        assert_eq!(rels(&h.plan), [a.to_owned(), format!("-{b}")]);
-    }
-}
-
 #[test]
 fn each_reason_names_the_one_that_goes_or_is_there() {
     let why = |here: [&str; 2], there: &[&str], to| {

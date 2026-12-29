@@ -33,12 +33,8 @@ pub fn left_out(p: &Preview, m: &Matcher) -> Effect {
             .collect();
         let replaced = std::mem::take(&mut f.replaced);
         for r in replaced {
-            // What takes its place is written at the same path, or at one
-            // differing only by case on a disk that ignores case.
-            let writer = f.plan.changes.iter().position(|c| {
-                matches!(c, Change::Add(_) | Change::Replace { .. })
-                    && path_of(c).0.to_lowercase() == r.rel.to_lowercase()
-            });
+            let writer = f.writer_of(&r);
+            let writer = f.plan.changes.iter().position(|c| Some(c.rel()) == writer);
             let there_gone = m.leaves_out_with(&r.rel, r.was_folder, &mut seen);
             match (there_gone, writer.is_none_or(|i| gone[i])) {
                 (true, true) => f.replaced.push(r),

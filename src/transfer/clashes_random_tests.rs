@@ -8,13 +8,23 @@ use super::*;
 use crate::plain::fold;
 use crate::transfer::baseline::{Baseline, expected};
 use crate::transfer::changed::{Edits, Paths};
+use crate::transfer::clashes::on_disk;
+use crate::transfer::preview::under_any;
 use crate::transfer::sync_count::{Tally, tally_folder};
 use std::collections::BTreeMap;
 use unicode_normalization::UnicodeNormalization;
 
 /// Some are one name on Windows and on a Mac, and some on a Mac alone.
 const NAMES: [&str; 9] = [
-    "a", "A", "b", "ss", "SS", "\u{df}", "\u{c9}", "\u{e9}", "e\u{301}",
+    "a",
+    "A",
+    "ss",
+    "SS",
+    "\u{df}",
+    "\u{f6}\u{df}",
+    "\u{c9}",
+    "\u{e9}",
+    "e\u{301}",
 ];
 
 /// What the sending computer has, which tells all names apart. Each file
@@ -53,20 +63,50 @@ fn grow(rng: &mut Rng, at: &str, depth: usize, out: &mut Vec<Entry>) {
 /// what it reads them as, each with its own name as it is spelled there.
 struct Disk {
     os: Os,
+    /// Set up to tell case apart, which no scan says of a disk.
+    strict: bool,
     held: BTreeMap<String, (String, Kind)>,
     written: HashMap<String, String>,
 }
 
 impl Disk {
     fn key(&self, rel: &str) -> String {
-        match self.os {
-            Os::MacOs => fold(rel),
-            _ => rel.to_lowercase(),
+        match (self.os, self.strict) {
+            (Os::MacOs, false) => fold(rel),
+            // Such a Mac still opens a name by either form of an accent.
+            (Os::MacOs, true) => rel.nfc().collect(),
+            (_, false) => rel.to_lowercase(),
+            (_, true) => rel.to_owned(),
+        }
+    }
+
+    /// Does what a transfer has its computer do: what is written, then what
+    /// goes, then the names that have to be told. `goes` leaves lines out,
+    /// or has them fail.
+    fn run(&mut self, h: &Holdable, goes: impl Fn(&Change) -> bool) {
+        for c in h.plan.changes.iter().filter(|c| goes(c)) {
+            let Some(e) = written(c) else {
+                self.remove(c.rel());
+                continue;
+            };
+            if let (Some(old), Kind::Dir) = (h.renamed.get(&e.rel), &e.kind) {
+                self.write(&Entry {
+                    rel: old.clone(),
+                    kind: Kind::Dir,
+                });
+            }
+            self.write(e);
+        }
+        for c in h.plan.changes.iter().filter(|c| goes(c)) {
+            if let Some(old) = h.renamed.get(c.rel()) {
+                self.remove(old);
+            }
         }
     }
 
     /// Writes as `Applier` does: a name takes another case, and keeps what
-    /// else is different in how it is spelled.
+    /// else is different in how it is spelled, unless a folder goes for a
+    /// file or a file for a folder.
     fn write(&mut self, e: &Entry) {
         let (key, new) = (self.key(&e.rel), last(&e.rel));
         let old = self.held.get(&key).cloned();
@@ -75,14 +115,14 @@ impl Disk {
             let (old, new) = (composed(old), composed(new));
             old != new && old.to_lowercase() == new.to_lowercase()
         };
+        let folder = |kind: &Kind| *kind == Kind::Dir;
         let name = match &old {
-            Some((old, _)) if !recased(old) => old,
+            Some((old, kind)) if !recased(old) && folder(kind) == folder(&e.kind) => old,
             _ => new,
         };
-        let dirs = (&Kind::Dir, &Kind::Dir);
         if old
             .as_ref()
-            .is_some_and(|(_, kind)| (kind, &e.kind) != dirs)
+            .is_some_and(|(_, kind)| !(folder(kind) && folder(&e.kind)))
         {
             self.clear(&key);
         }
@@ -95,11 +135,13 @@ impl Disk {
         self.held.retain(|k, _| !within(k, key));
     }
 
-    /// Removes it, unless it was just written: then it gets that name.
+    /// Removes it, unless it was just written: then it gets that name, where
+    /// the disk holds it as it is told of it.
     fn remove(&mut self, rel: &str) {
         let key = self.key(rel);
         match (self.written.get(&key), self.held.get_mut(&key)) {
-            (Some(new), Some(held)) => held.0 = new.clone(),
+            (Some(new), Some(held)) if held.0.nfc().eq(last(rel).nfc()) => held.0 = new.clone(),
+            (Some(_), Some(_)) => {}
             _ => self.clear(&key),
         }
     }
@@ -124,9 +166,10 @@ impl Disk {
 
 /// Some of what `src` has, from an earlier transfer: a few files as they
 /// were then, and a few names in another case.
-fn earlier(rng: &mut Rng, src: &Manifest, os: Os) -> Disk {
+fn earlier(rng: &mut Rng, src: &Manifest, os: Os, strict: bool) -> Disk {
     let mut disk = Disk {
         os,
+        strict,
         held: BTreeMap::new(),
         written: HashMap::new(),
     };
@@ -142,8 +185,9 @@ fn earlier(rng: &mut Rng, src: &Manifest, os: Os) -> Disk {
             true => e.rel.nfd().collect(),
             false => e.rel.nfc().collect(),
         };
-        let upper = e.rel.to_uppercase();
-        if rng.chance(20) && upper.to_lowercase() == e.rel.to_lowercase() {
+        let upper = join(parent(&e.rel), &last(&e.rel).to_uppercase());
+        let free = !disk.held.contains_key(&disk.key(&upper)) || !strict;
+        if rng.chance(20) && free && upper.to_lowercase() == e.rel.to_lowercase() {
             e.rel = upper;
         }
         if let (Kind::File { size, .. }, true) = (&mut e.kind, rng.chance(20)) {
@@ -189,15 +233,10 @@ fn nothing_goes_without_a_word_where_names_clash() {
             let mut all = Vec::new();
             grow(&mut rng, "", 0, &mut all);
             let src = man(all, &[]);
-            let mut disk = earlier(&mut rng, &src, os);
+            let mut disk = earlier(&mut rng, &src, os, false);
             let before = disk.listed();
             let h = holdable(&src, &before, Os::Linux, os);
-            for c in &h.plan.changes {
-                match c {
-                    Change::RemoveFile(rel) | Change::RemoveDir { rel, .. } => disk.remove(rel),
-                    c => disk.write(written(c).unwrap()),
-                }
-            }
+            disk.run(&h, |_| true);
             let after = disk.listed();
             let case = || {
                 let all =
@@ -250,4 +289,116 @@ fn nothing_goes_without_a_word_where_names_clash() {
         behind > 1_000 && there_first > 5_000,
         "{behind} {there_first}"
     );
+}
+
+/// A line that is left out or fails leaves the file it is about alone, and a
+/// file that no line is about stays too: also on a disk that tells more names
+/// apart than such a computer's usually does.
+#[test]
+fn a_file_goes_only_where_a_line_about_it_did() {
+    let (mut stayed, mut renamed) = (0, 0);
+    for seed in 1..=1_000u64 {
+        for (os, strict) in [
+            (Os::Windows, false),
+            (Os::Windows, true),
+            (Os::MacOs, false),
+            (Os::MacOs, true),
+        ] {
+            let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+            let mut all = Vec::new();
+            grow(&mut rng, "", 0, &mut all);
+            let old = man(all, &[]);
+            let mut disk = earlier(&mut rng, &old, os, strict);
+            let src = later(&mut rng, &old);
+            let before = disk.listed();
+            let h = holdable(&src, &before, Os::Linux, os);
+            let out: HashSet<&str> = h.plan.changes.iter().map(Change::rel).collect();
+            let out: HashSet<&str> = out.into_iter().filter(|_| rng.chance(30)).collect();
+            let goes = |c: &Change| !under_any(c.rel(), |p| out.contains(p));
+            disk.run(&h, goes);
+
+            let ran = || h.plan.changes.iter().filter(|c| goes(c));
+            for was in before.entries.iter().filter(|e| e.kind != Kind::Dir) {
+                let told = ran().any(|c| match c {
+                    Change::RemoveFile(rel) | Change::RemoveDir { rel, .. } => {
+                        within(&was.rel, rel)
+                    }
+                    c => {
+                        let new = on_disk(c.rel(), os);
+                        let whole = !c.is_dir() && within(&on_disk(&was.rel, os), &new);
+                        whole || on_disk(&was.rel, os) == new
+                    }
+                });
+                if told {
+                    continue;
+                }
+                stayed += 1;
+                let now = disk.held.get(&disk.key(&was.rel)).map(|(_, kind)| kind);
+                assert_eq!(
+                    now,
+                    Some(&was.kind),
+                    "{:?} went, seed {seed} on {os:?} strict {strict}\nhere {:?}\nthere {:?}\n\
+                     plan {:?}\nrenamed {:?}\nleft out {out:?}",
+                    was.rel,
+                    src.entries.iter().map(|e| &e.rel).collect::<Vec<_>>(),
+                    before.entries.iter().map(|e| &e.rel).collect::<Vec<_>>(),
+                    rels(&h.plan),
+                    h.renamed
+                );
+            }
+            renamed += h.renamed.len();
+
+            // With every line in, the next transfer finds nothing to do. A
+            // Mac lists a name composed, whatever it was sent as.
+            if !strict {
+                disk.written.clear();
+                let whole = holdable(&src, &disk.listed(), Os::Linux, os);
+                disk.run(&whole, |_| true);
+                let again = holdable(&src, &disk.listed(), Os::Linux, os);
+                let as_sent = |rel: &&str| os != Os::MacOs || rel.nfc().eq(rel.chars());
+                let left = again.plan.changes.iter().map(Change::rel).filter(as_sent);
+                assert_eq!(
+                    left.collect::<Vec<_>>(),
+                    [""; 0],
+                    "seed {seed} on {os:?}: {:?}",
+                    rels(&whole.plan)
+                );
+            }
+        }
+    }
+    assert!(stayed > 3_000 && renamed > 500, "{stayed} {renamed}");
+}
+
+/// `m` a while later: some names spelled another way, some files changed and
+/// some gone.
+fn later(rng: &mut Rng, m: &Manifest) -> Manifest {
+    let mut now: HashMap<&str, String> = HashMap::new();
+    let mut all: BTreeMap<String, Kind> = BTreeMap::new();
+    for e in &m.entries {
+        let up = now.get(parent(&e.rel)).cloned().unwrap_or_default();
+        let room = parent(&e.rel).is_empty() || all.get(&up) == Some(&Kind::Dir);
+        if !room || rng.chance(10) {
+            continue;
+        }
+        let name = last(&e.rel);
+        let other = match name {
+            "ss" | "SS" => "\u{df}".to_owned(),
+            "\u{df}" => "Ss".to_owned(),
+            "\u{f6}\u{df}" => "\u{f6}ss".to_owned(),
+            _ if rng.chance(50) => name.to_uppercase(),
+            _ => name.nfd().collect(),
+        };
+        let rel = join(&up, if rng.chance(50) { &other } else { name });
+        let mut kind = e.kind.clone();
+        if let (Kind::File { size, .. }, true) = (&mut kind, rng.chance(50)) {
+            *size += 2_000;
+        }
+        // Two may have come to one name.
+        all.entry(rel).or_insert_with_key(|rel| {
+            now.insert(&e.rel, rel.clone());
+            kind
+        });
+    }
+    let entry = |(rel, kind)| Entry { rel, kind };
+    man(all.into_iter().map(entry).collect(), &[])
 }

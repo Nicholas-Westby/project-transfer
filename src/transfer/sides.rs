@@ -96,6 +96,7 @@ impl Ctx<'_> {
             newer: found.newer,
             unproven: found.unproven.into(),
             over: found.over.into(),
+            renamed: held.renamed.into(),
             before: found.before.into(),
             ignored: Ignored {
                 dirs: src.ignored_dirs.as_slice().into(),

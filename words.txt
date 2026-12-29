@@ -58,6 +58,7 @@
 04k-choose-files
 04l-preview-only-skipped
 04m-preview-other-case
+04n-preview-other-spelling
 04x
 05-running
 06-finished
@@ -3349,6 +3350,7 @@ f3f6e7
 f4
 f4595
 f5f2ff
+f6
 f64
 f6e8cb
 f6ebd2
@@ -3749,6 +3751,7 @@ frsize
 fs
 ft
 ftp
+fu
 full
 full-screen
 full-strength
@@ -3765,9 +3768,12 @@ functions
 furnished
 further
 furthest
+fuss
+fusswege
 fut
 future
 fuzzy
+fuß
 fɹˈʌntˌɛnd
 fˈil
 fˈilsˌɪstəm
@@ -3886,6 +3892,7 @@ governing
 gpgsign
 gpj
 gpu
+gr
 grab
 grabbing
 gradient
@@ -3920,6 +3927,7 @@ grey
 greyed
 grid
 grid's
+gro
 grossly
 ground
 grounds
@@ -4442,6 +4450,7 @@ irrevocable
 irtt
 is
 isize
+isn
 isn't
 isnot
 isnt
@@ -6555,7 +6564,6 @@ remote
 remotely
 remotes
 removal
-removal's
 removals
 remove
 remove-item
@@ -6657,6 +6665,7 @@ resolving
 resource
 resources
 resp
+respell
 respelled
 respond
 responder
@@ -7457,6 +7466,7 @@ src
 src2
 srv
 ss
+sse
 ssh
 ssh-2
 st
@@ -7563,6 +7573,7 @@ strange
 stranger
 stranger's
 strangers
+stras
 strasse
 stray
 strayed
@@ -8690,6 +8701,7 @@ week
 weekends
 weekly
 weeks
+wege
 weighs
 weight
 weighted
@@ -8954,6 +8966,7 @@ zz-last
 zzz
 zˈɪp
 ß
+ße
 äpfel
 æ
 ætlˈæsiən
@@ -8961,6 +8974,7 @@ zˈɪp
 è
 é
 é-x
+été
 ð
 ði
 ðə
@@ -9116,6 +9130,8 @@ zˈɪp
 β
 θ
 θˈwzᵊnd
+οδος
+οδοσ
 χ
 а
 а-я

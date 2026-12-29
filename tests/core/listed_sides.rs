@@ -74,11 +74,14 @@ pub(crate) fn all_of(files: &[Listed], description: bool) -> Seen {
 
 /// Runs `seen` from A at once, and returns what the strip says of it.
 pub(crate) fn at_once(a: &AppCore, req: TransferRequest, seen: Seen) -> String {
-    let before = a.state().activity.len();
+    // By when it was said: a line that says the same as the one before it
+    // takes that one's place.
+    let last = |s: &UiState| s.activity.last().map(|l| l.at_ms);
+    let before = last(&a.state());
     a.act(Action::Transfer(req, seen));
     wait(a, "it to go without a preview", |s| {
         assert!(!matches!(s.transfer, TransferState::Ready(_)), "a preview");
-        matches!(s.transfer, TransferState::Idle) && s.activity.len() > before
+        matches!(s.transfer, TransferState::Idle) && last(s) > before
     });
     a.state().activity.last().unwrap().text.clone()
 }

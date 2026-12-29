@@ -2,7 +2,7 @@
 //! line, and the dialog that ignores files.
 
 use super::super::a11y::line;
-use super::super::preview::{in_other_case, only_skipped};
+use super::super::preview::{in_other_case, in_other_spelling, only_skipped};
 use super::super::sample_preview;
 use super::{FakeBackend, shot};
 use egui::accesskit::Role;
@@ -49,6 +49,15 @@ pub fn all(dir: &Path) {
     });
     shot(dir, "04m-preview-other-case", f, |h| {
         line(h, "docs/Soil.md").scroll_to_me();
+    });
+    let f = FakeBackend::seeded();
+    f.update(|s| {
+        let mut p = sample_preview(s);
+        in_other_spelling(&mut p);
+        s.transfer = TransferState::Ready(p);
+    });
+    shot(dir, "04n-preview-other-spelling", f, |h| {
+        line(h, "docs/Caf\u{e9}.md").scroll_to_me();
     });
     shot(
         dir,

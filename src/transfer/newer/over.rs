@@ -1,7 +1,6 @@
 //! What an added name is written over: the receiving computer's disk may
 //! take it for the same as one it has, as Windows does `README.md` for
-//! `readme.md`. The plan has no line for that one, but where only a Mac's
-//! disk takes the two for one (`case::match_accents`).
+//! `readme.md`. The plan has no line for that one.
 
 use super::super::clashes::on_disk;
 use super::{Read, Was, holds_ignored, later, lost, was, within};
@@ -25,8 +24,6 @@ pub(super) struct Over {
 pub(super) struct Names<'a> {
     /// By what its disk makes of them.
     there: HashMap<String, Vec<&'a Entry>>,
-    /// The added name that is written over each of these.
-    writer: HashMap<&'a str, String>,
 }
 
 impl<'a> Names<'a> {
@@ -39,20 +36,13 @@ impl<'a> Names<'a> {
                 there.entry(name).or_default().push(e);
             }
         }
-        let writer = HashMap::new();
-        Names { there, writer }
-    }
-
-    /// The added name that is written over `old`. Additions come first in a
-    /// plan, so by a removal's turn all of them are known.
-    pub(super) fn writer(&self, old: &str) -> Option<&str> {
-        self.writer.get(old).map(String::as_str)
+        Names { there }
     }
 
     /// What adding `mine` is written over. It isn't there as it is spelled,
     /// so any name that the disk takes for it is another spelling.
     pub(super) fn under(
-        &mut self,
+        &self,
         mine: &Entry,
         read: &Read<'a>,
         seen: &mut HashMap<String, bool>,
@@ -66,10 +56,7 @@ impl<'a> Names<'a> {
                 // It only gets the new name, with all that is in it.
                 (Kind::Dir, Kind::Dir) => {}
                 (_, Kind::Dir) => folder(&mut over, there, read, seen),
-                _ => {
-                    file(&mut over, mine, there, read, seen);
-                    self.writer.insert(&there.rel, mine.rel.clone());
-                }
+                _ => file(&mut over, mine, there, read, seen),
             }
         }
         Some(over)

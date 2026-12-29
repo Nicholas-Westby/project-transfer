@@ -2,7 +2,7 @@ use super::*;
 use crate::manifest::{Entry, Kind, Plan};
 use crate::transfer::{FolderPreview, TransferRequest};
 
-fn file(rel: &str) -> Entry {
+pub(super) fn file(rel: &str) -> Entry {
     Entry {
         rel: rel.into(),
         kind: Kind::File {
@@ -13,7 +13,7 @@ fn file(rel: &str) -> Entry {
     }
 }
 
-fn preview(direction: Direction, changes: Vec<Change>) -> Preview {
+pub(super) fn preview(direction: Direction, changes: Vec<Change>) -> Preview {
     Preview {
         request: TransferRequest {
             peer: uuid::Uuid::nil(),

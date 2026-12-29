@@ -54,7 +54,7 @@ async fn first_push_creates_everything_including_empty_dirs() {
         (b.id().await, Direction::Push, 2)
     );
     let received = b.received.lock().unwrap().clone();
-    assert_eq!(received, vec![(p.id, a.id().await, [2, 3], 0)]);
+    assert_eq!(received, vec![(p.id, a.id().await, [2, 3, 0], 0)]);
 }
 
 /// The window and the computer it goes to said that nothing came: 0 files.
@@ -70,7 +70,7 @@ async fn a_folder_that_comes_without_a_file_is_counted_on_both_sides() {
     let (_, pushed) = push(&a, &b, p.id, false).await;
     assert_eq!((pushed.files, pushed.folders), (0, 1));
     let received = b.received.lock().unwrap().clone();
-    assert_eq!(received.last(), Some(&(p.id, a.id().await, [0, 1], 0)));
+    assert_eq!(received.last(), Some(&(p.id, a.id().await, [0, 1, 0], 0)));
 
     std::fs::create_dir_all(b.dev().join("app/beds/shed")).unwrap();
     let (_, pulled) = pull(&a, &b, p.id).await;

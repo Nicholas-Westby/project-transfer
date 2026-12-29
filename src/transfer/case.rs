@@ -3,8 +3,9 @@
 //! changes the file but not its name. A name changed only in case on the
 //! other computer would never arrive, and every transfer would show it again.
 
+use super::clashes::Apart;
 use crate::plain::fold;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::path::Path;
 use tracing::{info, warn};
 use unicode_normalization::UnicodeNormalization;
@@ -20,11 +21,9 @@ pub(super) fn match_case(path: &Path) {
         return;
     };
     // Only case: a Mac also opens a name by another Unicode spelling, and
-    // the spelling it holds is kept on purpose. It lists the name composed to
-    // a computer that isn't a Mac, so case is told by that.
-    let composed = |name: &OsStr| name.to_string_lossy().nfc().collect::<String>();
+    // the spelling it holds is kept on purpose.
     let (is, asks) = (composed(held), composed(asked));
-    if is == asks || is.to_lowercase() != asks.to_lowercase() {
+    if is == asks || Apart::of(&is, &asks) != Apart::Case {
         return;
     }
     let from = path.with_file_name(held);
@@ -38,6 +37,12 @@ pub(super) fn match_case(path: &Path) {
     }
 }
 
+/// `name` as a Mac lists it to a computer that isn't one, however its accents
+/// are stored: what that computer says of a name is told by this.
+fn composed(name: &OsStr) -> String {
+    name.to_string_lossy().nfc().collect()
+}
+
 /// Gives what the disk holds at `path` the name `now`, where a Mac's disk
 /// takes the two for one: with accents spelled another way, or "ss" for "ß".
 /// The other computer has it under `now` alone and says that the old spelling
@@ -48,16 +53,20 @@ pub(super) fn match_accents(path: &Path, now: &OsStr) {
         return;
     };
     let same = fold(&old.to_string_lossy()) == fold(&now.to_string_lossy());
-    let held = |name: &OsStr| {
-        let listed = std::fs::read_dir(dir).into_iter().flatten().flatten();
-        listed.map(|e| e.file_name()).any(|n| n == name)
-    };
-    if old == now || !same || !held(old) || held(now) {
+    if old == now || !same {
         return;
     }
-    match std::fs::rename(path, dir.join(now)) {
-        Ok(()) => info!("renamed {} to {now:?}, as sent", path.display()),
-        Err(e) => warn!("could not rename {} to {now:?}: {e}", path.display()),
+    let listed = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    let listed: Vec<OsString> = listed.map(|e| e.file_name()).collect();
+    let exact = listed.iter().find(|n| *n == old);
+    let held = exact.or_else(|| listed.iter().find(|n| composed(n) == composed(old)));
+    let Some(held) = held.filter(|_| !listed.iter().any(|n| n == now)) else {
+        return;
+    };
+    let from = dir.join(held);
+    match std::fs::rename(&from, dir.join(now)) {
+        Ok(()) => info!("renamed {} to {now:?}, as sent", from.display()),
+        Err(e) => warn!("could not rename {} to {now:?}: {e}", from.display()),
     }
 }
 
@@ -111,5 +120,23 @@ mod tests {
             .map(|e| e.unwrap().file_name())
             .collect();
         assert_eq!(names, [asked]);
+    }
+
+    /// `str::to_lowercase` ends such a word in another sigma, by which the
+    /// two would be two names.
+    #[test]
+    fn a_word_that_ends_in_a_sigma_takes_its_capitals() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("οδοσ")).unwrap();
+        let asked = dir.path().join("ΟΔΟΣ");
+        if !asked.exists() {
+            return; // This disk tells case apart.
+        }
+        match_case(&asked);
+        let names: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(names, ["ΟΔΟΣ"]);
     }
 }

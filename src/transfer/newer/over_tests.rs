@@ -6,6 +6,7 @@ use super::super::{Baseline, Found, Read, find};
 use crate::ignore_rules::{IgnoreSpec, Matcher};
 use crate::manifest::{Entry, Manifest, compare};
 use crate::model::Os;
+use crate::transfer::baseline::fingerprint;
 use crate::transfer::drop_unholdable;
 use std::collections::BTreeSet;
 use std::slice::from_ref;
@@ -176,26 +177,27 @@ fn each_file_of_a_folder_in_other_case_goes_or_stays_by_itself() {
     assert!(!f.over.contains_key("Docs"));
 }
 
-/// Only a Mac's disk takes these for one, and there the old spelling has a
-/// line that says it goes. If that went by itself, the only copy would.
+/// Only a Mac's disk takes these for one: the line of the new spelling says
+/// all there is to say of the file, once.
 #[test]
-fn on_a_mac_a_new_spelling_and_the_old_one_go_or_stay_together() {
+fn on_a_mac_another_spelling_of_an_accent_is_a_change_of_the_same_file() {
     let (new, old) = ("Caf\u{e9}.md", "Cafe\u{301}.md");
     let was = [file(old, 1, 100)];
-    for (here, there, both, together) in [
+    let print = fingerprint(old, 1, 100);
+    for (here, there, both, newer) in [
         (file(new, 1, 100), file(old, 3, 200), Some(&was[..]), true),
-        // Changed on both, later here: neither is left, or the line of the
-        // old one would say that it stays as it is.
+        // Changed on both, later here.
         (file(new, 2, 300), file(old, 3, 200), Some(&was[..]), false),
         (file(new, 2, 300), file(old, 3, 400), None, true),
         (file(new, 2, 300), file(old, 3, 200), None, false),
     ] {
         let f = found(&[here], &[there], both, Os::MacOs);
-        let pair = [new, old];
-        let left = if together { &pair[..] } else { &[] };
-        assert_eq!((f.newer, f.unproven), (set(left), set(&pair)));
-        // That line tells of it.
-        assert!(f.over.is_empty());
+        let left = if newer { &[new][..] } else { &[] };
+        assert_eq!((f.newer, f.unproven), (set(left), set(&[new])));
+        assert_eq!(f.over, [(new.to_string(), old.to_string())].into());
+        // Left out, it stays the other computer's change, by the new name.
+        let kept = both.filter(|_| newer).map(|_| (new.to_string(), print));
+        assert_eq!(f.before, kept.into_iter().collect::<Vec<_>>());
     }
 }
 

@@ -19,7 +19,7 @@ fn identity_at(path: &Path) -> Option<(u64, u128)> {
 }
 
 /// Windows says it only of an open file: its volume and its ID there.
-/// Its own disks fold no two names that `to_lowercase` keeps apart, and
+/// Its own disks fold no two names that `clashes::on_disk` keeps apart, and
 /// the preview takes those for one file, but a share from a Mac also folds
 /// composed against decomposed letters. The 128-bit ID, since the 64-bit
 /// index can repeat on ReFS, a Dev Drive's file system; and a share that

@@ -99,7 +99,7 @@ struct Stays<'a> {
     /// The paths, and the folders over those that the other computer has.
     paths: HashSet<&'a str>,
     /// The names there that no line is about, as they are held for others
-    /// that a line has: ones that only differ in their case.
+    /// that a line has: ones in another case or spelled another way.
     silent: HashSet<String>,
 }
 

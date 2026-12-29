@@ -1,8 +1,9 @@
-//! A preview that adds a file over one the other computer has in other case.
-//! Listed as added, it looks as if it took nothing's place.
+//! A preview that adds a file over one the other computer has in other case or
+//! spelled another way. Listed as added, it looks as if it took nothing's
+//! place.
 
 use crate::ui_support::batch::push_batch;
-use crate::ui_support::preview::{button, in_other_case, open, preview};
+use crate::ui_support::preview::{button, in_other_case, in_other_spelling, open, preview};
 use crate::ui_support::seed::file;
 use crate::ui_support::{FakeBackend, sample_preview, ui_harness};
 use egui::accesskit::Role;
@@ -33,6 +34,23 @@ fn a_new_name_says_which_file_it_replaces_and_shows_the_two() {
     button(&h, "Open docs/Beds.md in app").click();
     h.run();
     assert_eq!(fake.actions(), vec![open("docs/Beds.md", Copies::Both)]);
+}
+
+/// On a Mac, where the old name can look just like the new one.
+#[test]
+fn a_name_spelled_another_way_is_one_line_that_says_so() {
+    let (fake, mut h) = preview(in_other_spelling);
+    h.get_by_label(
+        "1 added file replaces one on Desktop Swift Heron whose name is spelled another way. \
+         Check before you continue.",
+    );
+    h.get_by_label("docs/Fusswege.md (replaces Fu\u{df}wege.md), in app");
+    let cafe = "docs/Caf\u{e9}.md";
+    let says = "replaces one whose accents are stored another way, newer on Desktop Swift Heron";
+    h.get_by_role_and_label(Role::CheckBox, &format!("{cafe} ({says}), in app"));
+    button(&h, &format!("Open {cafe} in app")).click();
+    h.run();
+    assert_eq!(fake.actions(), vec![open(cafe, Copies::Both)]);
 }
 
 #[test]

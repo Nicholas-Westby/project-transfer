@@ -1,8 +1,9 @@
 //! Destination entries that writing the source removes without a removal
 //! line of their own, which the preview warns about, and the ones that
-//! need such a line where a folder only changed the case of its name.
+//! need such a line where a folder only changed how its name is spelled.
 
 use super::preview::Replaced;
+use super::respelled::{New, Renamed, note};
 use crate::ignore_rules::Matcher;
 use crate::manifest::{Change, Entry, Kind, Manifest, Plan};
 use std::collections::{HashMap, HashSet};
@@ -40,21 +41,12 @@ pub(super) fn above(rel: &str) -> impl Iterator<Item = &str> {
     rel.rmatch_indices('/').map(|(i, _)| &rel[..i])
 }
 
-/// `rel` as the destination spells it once the folders above it have
-/// taken the source's spelling.
-fn respelled(rel: &str, src_lower: &HashMap<String, &Entry>) -> String {
-    let renamed = above(rel).find_map(|a| {
-        let theirs = src_lower.get(&a.to_lowercase())?;
-        Some(format!("{}{}", theirs.rel, &rel[a.len()..]))
-    });
-    renamed.unwrap_or_else(|| rel.to_string())
-}
-
 /// The removals for what is under the destination folder `rel` and under
-/// no spelling in the source, whose paths `src_lower` has in lower case: a
-/// folder renamed only in case keeps what is in it on a disk that ignores
-/// case, so removing the old spelling would not do. A folder that goes
-/// stands for all it holds, and the deepest of them come first.
+/// no spelling in the source: a folder that is one with another of the
+/// source's to the disk there keeps what is in it, so removing the old
+/// spelling would not do. A folder that goes stands for all it holds, and
+/// the deepest of them come first. Of what stays, `renamed` hears the names
+/// that need to be told.
 ///
 /// An entry the source has as another kind of thing gets a line too, for
 /// the caller to tell as replaced: writing the source's removes it. What
@@ -63,8 +55,9 @@ fn respelled(rel: &str, src_lower: &HashMap<String, &Entry>) -> String {
 pub(super) fn gone_within(
     rel: &str,
     dst: &Manifest,
-    src_lower: &HashMap<String, &Entry>,
+    new: &New,
     ignore: &Matcher,
+    renamed: &mut Renamed,
 ) -> Vec<Change> {
     // A scan sorts by path: what is under `rel` lies together, and a
     // folder comes before what it holds.
@@ -85,13 +78,15 @@ pub(super) fn gone_within(
             continue;
         }
         let is_dir = e.kind == Kind::Dir;
-        match src_lower.get(&e.rel.to_lowercase()) {
+        match new.over(&e.rel) {
             // It stays, under the source's spelling.
-            Some(theirs) if (theirs.kind == Kind::Dir) == is_dir => continue,
+            Some(theirs) if (theirs.kind == Kind::Dir) == is_dir => {
+                note(renamed, theirs, &e.rel);
+                continue;
+            }
             Some(_) => {}
             None => {
-                let soon = respelled(&e.rel, src_lower);
-                if ignore.leaves_out_with(&soon, is_dir, &mut left_out) {
+                if ignore.leaves_out_with(&new.soon(&e.rel), is_dir, &mut left_out) {
                     continue;
                 }
             }

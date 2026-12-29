@@ -20,5 +20,6 @@ mod paths;
 mod push_pull;
 mod recovery;
 mod safety;
+mod spelling;
 mod sync;
 mod untick;

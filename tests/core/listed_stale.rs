@@ -8,6 +8,7 @@ use crate::listed_sides::{all_of, at_once, listed, request, shared};
 use project_transfer::core::{Action, AppCore, TransferState};
 use project_transfer::model::{Direction, ProjectId};
 use project_transfer::transfer::Preview;
+use project_transfer::transfer::check::Found;
 use project_transfer::transfer::listed::{Listed, Listing};
 use project_transfer::transfer::seen::{DIFFERS, Seen};
 use std::path::Path;
@@ -170,4 +171,42 @@ fn a_new_case_of_a_name_goes_at_once_unless_the_old_one_is_to_stay() {
     let all = all_of(&list.here, false);
     at_once(&a, request(&b, web, Direction::Push, false), all);
     assert_eq!(names(&there), ["One.txt", "old"]);
+}
+
+/// On a Mac also a name whose accents alone are stored another way, or one
+/// with "ss" for "ß". Once it went, there is nothing left to list.
+#[test]
+fn a_new_spelling_of_a_name_goes_at_once_unless_the_old_one_is_to_stay() {
+    let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (a, b) = paired(da.path(), db.path());
+    let (web, here, there) = shared(da.path(), &a, &b);
+    let push = || request(&b, web, Direction::Push, false);
+    for (old, new) in [("Cafe\u{301}.md", "Caf\u{e9}.md"), ("Fuß.md", "Fuss.md")] {
+        std::fs::write(here.join(old), "both have it").unwrap();
+        if !here.join(new).exists() {
+            return; // Only a Mac's disk takes the two for one.
+        }
+        let (list, _) = listed(&a, web, |l| l.here.len() == 1);
+        at_once(&a, push(), all_of(&list.here, false));
+        std::fs::rename(here.join(old), here.join(new)).unwrap();
+        let (list, _) = listed(&a, web, |l| l.here.len() == 2);
+        for half in [new, old] {
+            let p = review(&a, &b, web, true, only(&list, half));
+            assert!(p.folders[0].is_unticked(new), "{half} takes the other");
+            assert_eq!(p.folders[0].chosen().count(), 0, "{half}");
+            shut(&a);
+            assert!(names(&there).iter().any(|n| n == old), "{half}");
+        }
+        at_once(&a, push(), all_of(&list.here, false));
+        assert!(
+            names(&there).iter().any(|n| n == new),
+            "{:?}",
+            names(&there)
+        );
+        a.act(Action::CheckChanges(Some(web)));
+        wait(&a, "the next check to find nothing", |s| {
+            let checked = s.changes.checked.get(&web);
+            checked.is_some_and(|c| c.found == Ok(Found::Same))
+        });
+    }
 }

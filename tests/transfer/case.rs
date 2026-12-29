@@ -9,7 +9,7 @@ use project_transfer::model::{Direction, ProjectId};
 use std::path::Path;
 
 /// The names in `dir`, spelled as the disk holds them.
-fn listed(dir: &Path) -> Vec<String> {
+pub fn listed(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())

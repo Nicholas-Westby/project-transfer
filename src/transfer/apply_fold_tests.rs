@@ -1,7 +1,7 @@
 //! A disk that ignores case folds letters by a table of its own, which is
-//! not `to_lowercase`: the two sigmas are one name on a Mac and two to the
-//! preview, which then plans to write one and remove the other. What tells
-//! them to be one file is the disk, by what it calls the file.
+//! not `to_lowercase`: the two sigmas are one name on a Mac. A transfer
+//! writes the one and then says that the other goes. What tells them to be
+//! one file is the disk, by what it calls the file.
 
 use super::tests::names;
 use super::*;
@@ -74,5 +74,25 @@ fn removing_another_case_of_a_file_just_written_keeps_it() {
     p.finish(0, Some(false)).unwrap();
     a.remove("readme.md", false).unwrap();
     let kept = std::fs::read_to_string(t.path().join("README.md"));
+    assert_eq!(kept.unwrap(), "new");
+}
+
+/// A computer that isn't a Mac is told a name composed, however it is stored
+/// here, and says by that one that it goes.
+#[test]
+fn a_name_stored_with_its_accents_apart_takes_other_letters_too() {
+    let t = tempfile::tempdir().unwrap();
+    let (stored, told, new) = ("Gro\u{308}ße.md", "Gr\u{f6}ße.md", "Gr\u{f6}sse.md");
+    if !one_name(t.path(), stored, new) {
+        return;
+    }
+    let a = Applier::new(t.path().to_path_buf());
+    std::fs::write(t.path().join(stored), "old").unwrap();
+    let mut p = a.begin_file(new).unwrap();
+    p.write(b"new").unwrap();
+    p.finish(0, Some(false)).unwrap();
+    a.remove(told, false).unwrap();
+    assert_eq!(names(t.path()), [new]);
+    let kept = std::fs::read_to_string(t.path().join(new));
     assert_eq!(kept.unwrap(), "new");
 }

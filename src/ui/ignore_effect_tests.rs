@@ -163,6 +163,22 @@ fn a_folder_clashing_by_case_counts_only_when_both_spellings_are_left_out() {
     assert!(found.still_replaced.is_empty());
 }
 
+/// The same where the names are one to a Mac's disk alone.
+#[test]
+fn a_folder_clashing_by_its_spelling_counts_only_when_both_are_left_out() {
+    let p = preview(vec![folder(
+        "app",
+        vec![Change::Add(file("Strasse"))],
+        vec![replaced("Straße", 2)],
+    )]);
+    let found = left_out(&p, &matcher("/Straße/"));
+    assert_eq!(file_count(&found.preview), 0);
+    assert_eq!(found.still_replaced, [replaced("Straße", 2)]);
+    let found = left_out(&p, &matcher("/Stra*"));
+    assert_eq!(file_count(&found.preview), 1 + 2);
+    assert!(found.still_replaced.is_empty());
+}
+
 fn write(root: &Path, rel: &str) {
     let p = root.join(rel);
     std::fs::create_dir_all(p.parent().unwrap()).unwrap();

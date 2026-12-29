@@ -1,8 +1,10 @@
 //! What a transfer will do, and the pure checks that shape it.
 
+use super::clashes::Apart;
 use super::sync_count::SyncChoice;
 use crate::manifest::{Change, Kind, Plan};
 use crate::model::{Direction, FolderId, InstanceId, ProjectId};
+use crate::plain::fold;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -99,10 +101,12 @@ pub struct FolderPreview {
     pub unproven: Arc<BTreeSet<String>>,
     /// The added files that take the place of one the receiving computer
     /// has under another spelling, as its disk holds one of the two names:
-    /// each by its path, with that of the file it replaces. Not among them:
-    /// what goes by a line of its own. Shared, as the window copies the
-    /// preview every frame.
+    /// each by its path, with that of the file it replaces. Shared, as the
+    /// window copies the preview every frame.
     pub over: Arc<BTreeMap<String, String>>,
+    /// The new names that a file, link or folder there only gets once the
+    /// transfer says that the old one goes: see `respelled::Renamed`.
+    pub renamed: Arc<BTreeMap<String, String>>,
     /// Each file a change touches, on either computer, as both held it
     /// after their last transfer: (path, fingerprint). A file left as it
     /// was keeps its fingerprint in the next baseline.
@@ -150,13 +154,16 @@ impl FolderPreview {
     }
 
     /// The path of the change that writes what takes `r`'s place: the same
-    /// path, or on a disk that ignores case, one differing only by case.
+    /// path, or one that the disk there takes for it, which differs by case
+    /// alone wherever that will do.
     pub fn writer_of(&self, r: &Replaced) -> Option<&str> {
         let writes = |c: &&Change| matches!(c, Change::Add(_) | Change::Replace { .. });
-        let mut writers = self.plan.changes.iter().filter(writes).map(Change::rel);
-        let lower = r.rel.to_lowercase();
+        let writers = self.plan.changes.iter().filter(writes).map(Change::rel);
+        let recased = |w: &&str| Apart::of(w, &r.rel) == Apart::Case;
+        let same = fold(&r.rel);
         let exact = writers.clone().find(|w| *w == r.rel);
-        exact.or_else(|| writers.find(|w| w.to_lowercase() == lower))
+        let exact = exact.or_else(|| writers.clone().find(recased));
+        exact.or_else(|| writers.clone().find(|w| fold(w) == same))
     }
 
     /// Whether this transfer leaves `r` as it is, as the line of what

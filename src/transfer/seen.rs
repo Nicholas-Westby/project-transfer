@@ -131,7 +131,7 @@ impl Seen {
 #[derive(Default)]
 struct Met<'a> {
     files: HashSet<(FolderId, &'a str)>,
-    /// The names that are added, whatever their case.
+    /// The names that are added, whatever their case and spelling.
     names: HashSet<(FolderId, String)>,
 }
 

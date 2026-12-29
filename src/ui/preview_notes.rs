@@ -9,7 +9,7 @@ use super::widgets::plural;
 use super::{preview, said};
 use crate::manifest::Change;
 use crate::model::{Direction, TransferKind};
-use crate::transfer::{FolderPreview, Preview};
+use crate::transfer::{Apart, FolderPreview, Preview};
 use egui::Ui;
 
 /// What previews in which nothing goes say of the two computers.
@@ -130,21 +130,26 @@ pub(super) fn written_over(p: &Preview, peer: &str) -> Option<String> {
         Direction::Push => format!("on {peer}"),
         Direction::Pull => "on this computer".to_string(),
     };
-    let lost = |f: &FolderPreview| {
-        let known = |rel: &&String| f.newer.contains(*rel) || !f.unproven.contains(*rel);
-        let goes = f
-            .over
-            .keys()
-            .filter(|rel| !known(rel) && !f.is_unticked(rel));
-        goes.count()
+    let lost = |f: &FolderPreview, rel: &str| {
+        let known = f.newer.contains(rel) || !f.unproven.contains(rel);
+        !known && !f.is_unticked(rel)
     };
-    let (files, replace, whose) = match p.folders.iter().map(lost).sum() {
-        0 => return None,
-        1 => ("1 added file".to_string(), "replaces one", "name differs"),
-        n => (format!("{n} added files"), "replace ones", "names differ"),
+    let all = p.folders.iter();
+    let all = all.flat_map(|f| f.over.iter().filter(move |(rel, _)| lost(f, rel)));
+    let (mut files, mut by_case) = (0, true);
+    for (rel, old) in all {
+        files += 1;
+        by_case &= Apart::of(rel, old) == Apart::Case;
+    }
+    let (replace, whose) = match (files, by_case) {
+        (0, _) => return None,
+        (1, true) => ("file replaces one", "name differs only by case"),
+        (1, false) => ("file replaces one", "name is spelled another way"),
+        (_, true) => ("files replace ones", "names differ only by case"),
+        (_, false) => ("files replace ones", "names are spelled another way"),
     };
     Some(format!(
-        "{files} {replace} {place} whose {whose} only by case. Check before you continue."
+        "{files} added {replace} {place} whose {whose}. Check before you continue."
     ))
 }
 

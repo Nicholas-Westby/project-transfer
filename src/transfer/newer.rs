@@ -88,7 +88,7 @@ impl Was {
 pub(super) fn find(plan: &Plan, read: &Read) -> Found {
     let mut seen = HashMap::new();
     let mut found = Found::default();
-    let mut names = Names::of(plan, read);
+    let names = Names::of(plan, read);
     for c in &plan.changes {
         let rel = c.rel();
         let mine = match c {
@@ -137,15 +137,6 @@ pub(super) fn find(plan: &Plan, read: &Read) -> Found {
             found.before.extend(rest.map(|fp| (rel.to_string(), *fp)));
             let old = over.old.filter(|_| !in_repository);
             found.over.extend(old.map(|old| (rel.to_string(), old)));
-        }
-        // An old spelling with a line of its own is one file with the new
-        // one: the two go together, or both stay.
-        if let Change::RemoveFile(old) = c
-            && let Some(new) = names.writer(old)
-        {
-            newer = found.newer.contains(new);
-            unproven = found.unproven.contains(new);
-            found.over.remove(new);
         }
         if unproven {
             found.unproven.insert(rel.to_string());

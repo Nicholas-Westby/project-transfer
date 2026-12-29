@@ -92,13 +92,18 @@ fn apply(ctx: &Ctx<'_>, state: &mut SessionState, rel: &str, op: Op<'_>) -> Resp
         (Err(reason), _) => Err(reason),
         (Ok(()), None) => Err(NO_PUSH.to_string()),
         (Ok(()), Some(push)) if !push.writing.held() => Err(TAKEN.to_string()),
-        (Ok(()), Some(push)) => op
-            .apply(&push.applier, rel)
-            .map_err(|e| e.why)
-            .inspect(|()| {
-                push.folders += u64::from(folder);
-                push.removed += u64::from(gone);
-            }),
+        (Ok(()), Some(push)) => {
+            // What this push already brought, by another name: a folder that
+            // is spelled anew comes under both of its names, and once the old
+            // name of something goes, nothing is removed.
+            let again = (folder || gone) && push.applier.wrote(rel);
+            op.apply(&push.applier, rel)
+                .map_err(|e| e.why)
+                .inspect(|()| {
+                    push.folders += u64::from(folder && !again);
+                    push.removed += u64::from(gone && !again);
+                })
+        }
     };
     match done {
         Ok(()) => Response::Ok,

@@ -110,10 +110,18 @@ pub fn button<'a>(h: &'a H, name: &'a str) -> Node<'a> {
 /// Has `p` add two files over ones that the other computer has in other
 /// case, the second of them newer there.
 pub fn in_other_case(p: &mut Preview) {
-    let both = [
-        ("docs/Beds.md", "docs/beds.md"),
-        ("docs/Soil.md", "docs/soil.md"),
-    ];
+    let beds = ("docs/Beds.md", "docs/beds.md");
+    over(p, [beds, ("docs/Soil.md", "docs/soil.md")]);
+}
+
+/// The same with names that only a Mac's disk takes for one. The second two
+/// look alike.
+pub fn in_other_spelling(p: &mut Preview) {
+    let paths = ("docs/Fusswege.md", "docs/Fu\u{df}wege.md");
+    over(p, [paths, ("docs/Caf\u{e9}.md", "docs/Cafe\u{301}.md")]);
+}
+
+fn over(p: &mut Preview, both: [(&str, &str); 2]) {
     let f = &mut p.folders[0];
     let adds = both.map(|(new, _)| Change::Add(file(new)));
     f.plan.changes.splice(0..0, adds);
