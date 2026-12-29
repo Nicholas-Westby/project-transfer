@@ -1,2 +1,7 @@
++BringBack
++CCursorRange
 +DiffOp
++DoubleEndedIterator
++SentNote
++TextEditState
 +WrapLines

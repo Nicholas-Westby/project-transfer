@@ -1,10 +1,10 @@
 //! The scratchpad: a received note, the list of notes, the question
 //! before one is cleared and a note that holds what doesn't show.
 use super::{FakeBackend, shot, shot_at};
+use crate::ui_support::notes::note;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 use project_transfer::model::ThemeChoice;
-use project_transfer::scratchpad::{Entry, Note};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -12,28 +12,9 @@ fn with_notes() -> Arc<FakeBackend> {
     let f = FakeBackend::seeded();
     f.update(|s| {
         let sender = &s.peers[0].peer;
-        let received = Entry {
-            id: uuid::Uuid::from_u128(20),
-            sender: Some(sender.name.clone()),
-            from: Some(sender.id),
-            at_ms: 0,
-            files: vec![],
-            note: Note {
-                name: "Garden plan".into(),
-                text: "Plant mint by the kitchen.\nKeep the south bed for tomatoes.".into(),
-            },
-        };
-        let own = Entry {
-            id: uuid::Uuid::from_u128(21),
-            sender: None,
-            from: None,
-            at_ms: 0,
-            files: vec![],
-            note: Note {
-                name: "Shopping list ❤️".into(),
-                text: "Seeds\nTwine".into(),
-            },
-        };
+        let text = "Plant mint by the kitchen.\nKeep the south bed for tomatoes.";
+        let received = note(20, Some((sender.id, &sender.name)), "Garden plan", text);
+        let own = note(21, None, "Shopping list ❤️", "Seeds\nTwine");
         s.scratchpad = vec![received, own].into();
     });
     f
@@ -52,7 +33,7 @@ fn with_long_note() -> Arc<FakeBackend> {
             )
         };
         let weeks: String = (1..=12).map(week).collect();
-        notes[0].note.text = format!("Plan: https://garden.example/south-bed\n\n{weeks}");
+        notes[0].now.note.text = format!("Plan: https://garden.example/south-bed\n\n{weeks}");
         s.scratchpad = notes.into();
     });
     f
@@ -67,7 +48,7 @@ fn with_links(count: usize) -> Arc<FakeBackend> {
         let long = "catalogue/vegetables/tomatoes/heirloom/".repeat(4);
         let more = |n| format!("Bed {n}: https://beds.example/{n}\n");
         let more: String = (1..=count).map(more).collect();
-        notes[0].note.text = format!(
+        notes[0].now.note.text = format!(
             "Seeds: https://seeds.example/{long}?sort=price&in-stock=yes\n\
              Pay at https://p\u{430}y.example/garden (ask Marcus first).\n{more}"
         );
@@ -154,7 +135,7 @@ pub fn files(dir: &Path) {
             kept: None,
         };
         let mut notes = s.scratchpad.to_vec();
-        notes[0].files = vec![
+        notes[0].now.files = vec![
             one("South bed photos", true, 12, 48_000_000),
             one("planting-plan.pdf", false, 1, 312_000),
         ];

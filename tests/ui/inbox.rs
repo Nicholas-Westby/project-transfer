@@ -2,12 +2,12 @@
 //! And what a push that came offers.
 
 use super::chains::click;
-use crate::ui_support::{FakeBackend, ui_harness};
+use crate::ui_support::{FakeBackend, notes, ui_harness};
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::Arrival;
+use project_transfer::scratchpad::Entry;
 use project_transfer::scratchpad::files::Attached;
-use project_transfer::scratchpad::{Entry, Note};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -21,17 +21,10 @@ fn note(n: u128, name: &str, files: &[bool]) -> Entry {
         files: Some(1),
         kept: None,
     };
-    Entry {
-        id: Uuid::from_u128(n),
-        from: Some(Uuid::from_u128(2)),
-        sender: Some("Desktop Swift Heron".into()),
-        at_ms: 0,
-        files: files.iter().map(file).collect(),
-        note: Note {
-            name: name.into(),
-            text: format!("The text of {name}"),
-        },
-    }
+    let from = Some((Uuid::from_u128(2), "Desktop Swift Heron"));
+    let mut note = notes::note(n, from, name, &format!("The text of {name}"));
+    note.now.files = files.iter().map(file).collect();
+    note
 }
 
 /// A push that only brought new files left nothing to restore.

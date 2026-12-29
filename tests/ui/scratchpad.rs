@@ -1,9 +1,10 @@
 //! The scratchpad's sheet: what it saves and sends is what it shows.
 use super::chains::{click, enter};
+use crate::ui_support::notes::{note, texts};
 use crate::ui_support::{FakeBackend, ui_harness, with_older_pairing};
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::Action;
-use project_transfer::scratchpad::{Change, Done, Entry, Note};
+use project_transfer::scratchpad::{Author, Change, Done, Entry, Note};
 use project_transfer::ui::Backend;
 
 #[test]
@@ -22,18 +23,10 @@ fn save_send_and_clear_use_the_visible_note() {
         panic!("{:?}", f.actions())
     };
     assert_eq!(saved, &note);
-    let id = uuid::Uuid::new_v4();
+    let id = uuid::Uuid::from_u128(5);
     f.update(|s| {
-        s.scratchpad = vec![Entry {
-            id,
-            from: None,
-            sender: None,
-            at_ms: 0,
-            files: vec![],
-            note: note.clone(),
-        }]
-        .into();
-        s.scratch_result = Some((*request, Ok(Done::Saved(id))));
+        s.scratchpad = vec![entry(5, None, "Garden")].into();
+        s.scratch_result = Some((*request, Ok(Done::Saved(id, 1))));
     });
     h.run_ok();
     click(&mut h, "Send copy");
@@ -43,13 +36,13 @@ fn save_send_and_clear_use_the_visible_note() {
     };
     assert_eq!(Some(peer), f.snapshot().selected_peer);
     assert_eq!(sent, note);
-    f.update(|s| s.scratch_result = Some((job, Ok(Done::Sent(0)))));
+    f.update(|s| s.scratch_result = Some((job, Ok(Done::Sent(id, 0)))));
     h.run_ok();
     h.get_by_label("Copy delivered.");
     click(&mut h, "Clear note");
     click(&mut h, "Confirm clear");
     assert!(
-        matches!(f.actions().last(), Some(Action::Scratchpad(_, Change::Clear(key))) if *key==id)
+        matches!(f.actions().last(), Some(Action::Scratchpad(_, Change::Clear(key, _))) if *key==id)
     );
 }
 
@@ -86,17 +79,8 @@ fn scratchpad_and_pending_requests_fit_together_at_high_zoom() {
 }
 
 fn entry(n: u128, sender: Option<&str>, name: &str) -> Entry {
-    Entry {
-        id: uuid::Uuid::from_u128(n),
-        from: sender.map(|_| uuid::Uuid::from_u128(7)),
-        sender: sender.map(str::to_owned),
-        at_ms: 0,
-        files: vec![],
-        note: Note {
-            name: name.into(),
-            text: "Plant mint".into(),
-        },
-    }
+    let sender = sender.map(|name| (uuid::Uuid::from_u128(7), name));
+    note(n, sender, name, "Plant mint")
 }
 
 #[test]
@@ -169,7 +153,7 @@ fn the_keyboard_follows_a_button_that_gives_way_to_others() {
     focused(&h, "Clear note");
     click(&mut h, "Clear note");
     click(&mut h, "Confirm clear");
-    let Some(Action::Scratchpad(job, Change::Clear(_))) = f.actions().last().cloned() else {
+    let Some(Action::Scratchpad(job, Change::Clear(..))) = f.actions().last().cloned() else {
         panic!("{:?}", f.actions())
     };
     f.update(|s| {
@@ -223,14 +207,23 @@ fn unpairing_says_that_the_notes_that_computer_sent_are_cleared() {
     click(&mut h, "Cancel");
     click(&mut h, "Close");
     f.update(|s| {
-        let from = s.peers[0].peer.id;
-        let mut sent = entry(1, Some("Desktop Swift Heron"), "Seeds");
-        sent.from = Some(from);
+        let from = Some((s.peers[0].peer.id, "Desktop Swift Heron"));
+        let sent = note(1, from, "Seeds", "Mint");
         s.scratchpad = vec![sent, entry(2, None, "Shopping list")].into();
     });
     h.run();
     unpair(&mut h);
-    h.get_by_label(&format!("{plain} The scratchpad note it sent is cleared."));
+    let cleared = format!("{plain} The scratchpad note it sent is cleared.");
+    h.get_by_label(&cleared);
+    // One that was edited here stays, without what that computer wrote.
+    f.update(|s| {
+        let from = Some((s.peers[0].peer.id, "Desktop Swift Heron"));
+        let mut edited = note(3, from, "Beds", "Mint");
+        edited.write(Author::User, texts("Beds", "Basil"), vec![], 1);
+        std::sync::Arc::make_mut(&mut s.scratchpad).push(edited);
+    });
+    h.run();
+    h.get_by_label(&format!("{cleared} Its versions of 1 other note go too."));
 }
 
 #[test]

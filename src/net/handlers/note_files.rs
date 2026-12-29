@@ -15,21 +15,26 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::oneshot;
+use uuid::Uuid;
 
 /// How long the sender gets for the next piece of a file.
 const IDLE: Duration = Duration::from_secs(60);
 
 const UNANSWERED: &str = "Scratchpad unavailable. Try again.";
 
-/// A paired computer has a note with files to send.
+/// A paired computer has a note with files to send, or one to put in the
+/// place of an earlier one.
 #[derive(Debug)]
 pub struct NoteFiles {
     pub peer: InstanceId,
     pub fingerprint: String,
     pub note: Note,
     pub items: Vec<Entry>,
-    /// Where they go, or the answer that turns the note away.
-    pub room: oneshot::Sender<Result<Arc<Kept>, Box<Response>>>,
+    /// The note it goes in the place of.
+    pub replaces: Option<Uuid>,
+    /// Where they go, if there are any, or the answer that turns the note
+    /// away.
+    pub room: oneshot::Sender<Result<Option<Arc<Kept>>, Box<Response>>>,
     /// Told once all of them came. Closed when they never will.
     pub came: oneshot::Receiver<()>,
     pub reply: oneshot::Sender<Response>,
@@ -40,6 +45,7 @@ pub(super) async fn receive<S: AsyncRead + AsyncWrite + Unpin + Send>(
     stream: &mut S,
     note: Note,
     items: Vec<Entry>,
+    replaces: Option<Uuid>,
 ) -> anyhow::Result<()> {
     let who = &ctx.peer.name;
     let ((room, has_room), (all, came), (reply, answer)) =
@@ -49,6 +55,7 @@ pub(super) async fn receive<S: AsyncRead + AsyncWrite + Unpin + Send>(
         fingerprint: ctx.peer.fingerprint.clone(),
         note,
         items: items.clone(),
+        replaces,
         room,
         came,
         reply,
@@ -66,7 +73,7 @@ pub(super) async fn receive<S: AsyncRead + AsyncWrite + Unpin + Send>(
             Kind::File { size, .. } => Some(Wanted {
                 name: i.rel.rsplit('/').next().unwrap_or(&i.rel),
                 size,
-                at: Some(kept.path.join(&i.rel)),
+                at: kept.as_ref().map(|k| k.path.join(&i.rel)),
             }),
             _ => None,
         })

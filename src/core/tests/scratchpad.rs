@@ -66,7 +66,7 @@ fn clear_all_checks_the_whole_list_again_under_the_write_lock() {
         ))
         .unwrap()
     };
-    let Done::Saved(id) = save(None, "Mint") else {
+    let Done::Saved(id, 1) = save(None, "Mint") else {
         panic!()
     };
     save(None, "Lettuce");
@@ -80,7 +80,8 @@ fn clear_all_checks_the_whole_list_again_under_the_write_lock() {
     save(Some(id), "Basil");
     assert!(edit(Change::ClearAll(shown)).is_err());
     assert_eq!(notes().len(), 3);
-    assert_eq!(notes()[2].note.name, "Basil");
+    assert_eq!(notes()[2].now.note.name, "Basil");
+    assert_eq!(notes()[2].earlier[0].note.name, "Mint");
     assert_eq!(edit(Change::ClearAll(notes())), Ok(Done::Cleared));
     assert!(notes().is_empty());
 }
@@ -151,12 +152,13 @@ fn files_on_their_way_stop_once_their_sender_may_add_no_note() {
                 rel: "plan.txt".into(),
                 kind,
             }],
+            replaces: None,
             room,
             came,
             reply,
         });
         let kept = has_room.await.unwrap().unwrap();
-        assert!(kept.path.exists());
+        assert!(kept.unwrap().path.exists());
         core.shared.settings.write().await.block_scratchpad = true;
         let within = std::time::Duration::from_secs(20);
         let end = tokio::time::timeout(within, answer).await;

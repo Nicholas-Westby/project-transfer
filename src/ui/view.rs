@@ -76,8 +76,9 @@ pub struct View {
     pub(super) viewed: super::file_steps::Viewed,
     /// A file whose two copies show as soon as its preview is there.
     pub(super) compare: Option<super::listed_run::Compare>,
-    /// Notes that were there when the scratchpad was opened last.
-    pub(super) notes_seen: HashSet<uuid::Uuid>,
+    /// Notes that were there when the scratchpad was opened last or that
+    /// showed in it since, each with the number of its version.
+    pub(super) notes_seen: HashSet<(uuid::Uuid, u32)>,
     pub activity_open: bool,
     pub address: String,
     pub(super) command_search: super::command_search::Search,

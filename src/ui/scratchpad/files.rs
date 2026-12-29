@@ -4,8 +4,8 @@
 use super::{Draft, Spot, lined};
 use crate::core::{Action, NoteSending, UiState};
 use crate::plain::name as plain_name;
-use crate::scratchpad::Change;
-use crate::scratchpad::files::Attached;
+use crate::scratchpad::files::{Attached, Known};
+use crate::scratchpad::{Change, Entry};
 use crate::ui::theme::Palette;
 use crate::ui::{App, links, menu, project_menu, rows, said, tips, widgets};
 use crate::units;
@@ -25,8 +25,8 @@ enum Asked {
 
 impl Draft {
     /// The button that lists them.
-    pub(super) fn files_row(&mut self, app: &App, ui: &mut Ui) {
-        self.take_dropped(ui);
+    pub(super) fn files_row(&mut self, app: &App, ui: &mut Ui, s: &UiState) {
+        self.take_dropped(ui, s);
         let label = match self.files.len() {
             // A low window has no second line for the row it is in.
             0 if !lined(ui) => "Files".to_owned(),
@@ -41,7 +41,7 @@ impl Draft {
             menu::list(ui, tall, |ui| asked = self.files_list(ui));
         });
         if let Some(asked) = asked {
-            self.files_asked(app, asked);
+            self.files_asked(app, s, asked);
         }
     }
 
@@ -96,15 +96,15 @@ impl Draft {
         asked
     }
 
-    fn files_asked(&mut self, app: &App, asked: Asked) {
+    fn files_asked(&mut self, app: &App, s: &UiState, asked: Asked) {
         match asked {
             Asked::AddFiles => {
                 let picked = app.picker.pick_files("Choose files for the note", true);
-                self.attach(picked);
+                self.attach(s, picked);
             }
             Asked::AddFolder => {
                 let picked = app.picker.pick_folder("Choose a folder for the note");
-                self.attach(picked.into_iter().collect());
+                self.attach(s, picked.into_iter().collect());
             }
             Asked::Remove(i) => {
                 self.files.remove(i);
@@ -125,12 +125,13 @@ impl Draft {
         self.next.get_or_insert(Spot::Files);
     }
 
-    fn attach(&mut self, paths: Vec<PathBuf>) {
+    fn attach(&mut self, s: &UiState, paths: Vec<PathBuf>) {
+        let known = Known::of(&[], s.scratchpad.iter().flat_map(Entry::files));
         for path in paths {
             if self.files.iter().any(|f| f.path == path) {
                 continue;
             }
-            match Attached::look(&path) {
+            match known.look(&path) {
                 Ok(f) => {
                     self.files.push(f);
                     self.message = None;
@@ -141,13 +142,13 @@ impl Draft {
     }
 
     /// Files dragged onto the window go to the note that is open in it.
-    fn take_dropped(&mut self, ui: &Ui) {
+    fn take_dropped(&mut self, ui: &Ui, s: &UiState) {
         let dropped = ui.input(|i| {
             let files = i.raw.dropped_files.iter();
             files.map(|f| f.path().to_owned()).collect::<Vec<_>>()
         });
         if !dropped.is_empty() {
-            self.attach(dropped);
+            self.attach(s, dropped);
         }
     }
 

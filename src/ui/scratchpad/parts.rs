@@ -4,8 +4,10 @@ use super::{Clear, Draft, Spot, lined, links};
 use crate::core::{PeerView, UiState};
 use crate::scratchpad::{Change, MAX_BYTES, MAX_NAME_CHARS};
 use crate::ui::tour::{self, Target};
-use crate::ui::{App, command_fields::named, marks, menu, said, scroll, widgets};
-use egui::{Button, Color32, RichText, ScrollArea, TextEdit, TextStyle, Ui, vec2};
+use crate::ui::{App, command_fields::named, held, marks, menu, scroll, widgets};
+use egui::text::CCursorRange;
+use egui::text_edit::TextEditState;
+use egui::{Button, Color32, Id, RichText, ScrollArea, TextEdit, TextStyle, Ui, vec2};
 
 /// Between the buttons for the note here and those that send a copy of it.
 const APART: f32 = 16.;
@@ -43,6 +45,17 @@ fn room_for(ui: &mut Ui, wide: f32) -> bool {
     fits
 }
 
+/// Leaves the caret of the field `id` where it is, with nothing selected and
+/// nothing to undo: both were of a text that is gone.
+fn start_afresh(ui: &Ui, id: Id) {
+    if let Some(old) = TextEditState::load(ui.ctx(), id) {
+        let mut new = TextEditState::default();
+        let caret = old.cursor.char_range().map(|r| r.primary);
+        new.cursor.set_char_range(caret.map(CCursorRange::one));
+        new.store(ui.ctx(), id);
+    }
+}
+
 impl Draft {
     pub(super) fn choose(&mut self, app: &App, ui: &mut Ui, s: &UiState) {
         ui.horizontal_wrapped(|ui| {
@@ -62,9 +75,9 @@ impl Draft {
                             // starts with "From", whatever that computer or
                             // its note is called, and it leads the row: the
                             // other computer chose the rest.
-                            let title = match &e.sender {
-                                Some(from) => format!("From {from} · {}", e.note.name),
-                                None => e.note.name.clone(),
+                            let title = match e.now.by.sender() {
+                                Some(from) => format!("From {from} · {}", e.now.note.name),
+                                None => e.now.note.name.clone(),
                             };
                             let selected =
                                 self.original.as_ref().is_some_and(|orig| orig.id == e.id);
@@ -91,10 +104,10 @@ impl Draft {
                 }
             }
             if dirty && ui.button("Discard edits").clicked() {
-                self.open(self.original.clone().as_ref());
+                self.start_from(self.original.clone());
                 self.next = Some(Spot::Name);
             }
-            self.files_row(app, ui);
+            self.files_row(app, ui, s);
             if lined(ui)
                 && let Some(from) = self.sender()
             {
@@ -105,49 +118,50 @@ impl Draft {
         });
     }
 
-    /// Who sent the note, if another computer did.
+    /// Who sent the note, if another computer did. An edit makes it this
+    /// computer's own.
     fn sender(&self) -> Option<String> {
-        let sender = self.original.as_ref()?.sender.as_ref()?;
+        let sent = self.original.as_ref().filter(|_| !self.dirty())?;
+        let sender = sent.now.by.sender()?;
         Some(format!("Received from {sender}"))
     }
 
+    /// What stands over the note's text: in a low window what is wrong with
+    /// it or who sent it too, as the row over the note has no room for that.
+    fn over_text(&self, ui: &mut Ui) {
+        let low = !lined(ui);
+        let from = self.sender().filter(|_| low);
+        // Beside what is there anyway: a line of its own would push a button
+        // out of sight.
+        ui.horizontal_top(|ui| {
+            widgets::muted(ui, "Note text");
+            match (self.trouble().filter(|_| low), from) {
+                (Some(why), _) => _ = widgets::error_text(ui, &why),
+                (None, Some(from)) => _ = widgets::muted(ui, from),
+                (None, None) => {}
+            }
+        });
+    }
+
     /// The note's name, and its text in a field `tall` points tall.
-    pub(super) fn fields(&mut self, ui: &mut Ui, tall: f32) {
-        let name = ui.horizontal(|ui| {
+    pub(super) fn fields(&mut self, ui: &mut Ui, s: &UiState, tall: f32) {
+        let ids = ["name", "text"].map(|field| ui.scope_id().with(field));
+        if std::mem::take(&mut self.anew) {
+            ids.iter().for_each(|id| start_afresh(ui, *id));
+        }
+        let name = self.beside_versions(ui, s, |ui, d| {
             widgets::muted(ui, "Note name");
             widgets::field(
                 ui,
-                TextEdit::singleline(&mut self.note.name)
+                TextEdit::singleline(&mut d.note.name)
+                    .id(ids[0])
                     .desired_width(f32::INFINITY)
                     .char_limit(MAX_NAME_CHARS),
             )
         });
-        let name = name.inner;
         named(&name, "Note name", &self.note.name);
         self.land(Spot::Name, &name);
-        match self.trouble().filter(|_| !lined(ui)) {
-            None => {
-                ui.horizontal(|ui| {
-                    widgets::muted(ui, "Note text");
-                    // The row over the note has no room for it there. An edit
-                    // makes the note this computer's own.
-                    if !lined(ui)
-                        && !self.dirty()
-                        && let Some(from) = self.sender()
-                    {
-                        widgets::muted(ui, from);
-                    }
-                });
-            }
-            // Beside what is there anyway: a line of its own would push a
-            // button out of sight.
-            Some(why) => {
-                ui.horizontal_top(|ui| {
-                    widgets::muted(ui, "Note text");
-                    widgets::error_text(ui, why);
-                });
-            }
-        }
+        self.over_text(ui);
         let area = ScrollArea::vertical()
             .id_salt("note")
             .max_height(tall)
@@ -162,6 +176,7 @@ impl Draft {
             widgets::field(
                 ui,
                 TextEdit::multiline(&mut self.note.text)
+                    .id(ids[1])
                     .desired_width(f32::INFINITY)
                     .desired_rows(1)
                     .min_size(vec2(0., tall))
@@ -180,7 +195,7 @@ impl Draft {
     }
 
     pub(super) fn actions(&mut self, app: &App, ui: &mut Ui, s: &UiState) {
-        let fine = self.fault.is_none();
+        let (fine, settled) = (self.fault.is_none(), self.settled(ui));
         let ready = s.peers.iter().filter(|p| !p.peer.must_pair_again());
         let ready: Vec<&PeerView> = ready.collect();
         ui.horizontal_wrapped(|ui| {
@@ -194,7 +209,8 @@ impl Draft {
                     Spot::Save,
                 );
             }
-            let copy = ui.add_enabled(!self.note.text.is_empty(), Button::new("Copy text"));
+            let some = settled && !self.note.text.is_empty();
+            let copy = held::button(ui, some, Button::new("Copy text"));
             self.land(Spot::Copy, &copy);
             if copy.clicked() {
                 ui.ctx().copy_text(self.note.text.clone());
@@ -223,13 +239,13 @@ impl Draft {
             else if !self.links.is_empty() && !lined(ui) {
                 let wide = button_width(ui, &links::label(&self.links)) + MARK;
                 room_for(ui, wide);
-                links::list(ui, &self.links);
+                links::list(ui, &self.links, settled);
             } else {
                 // What comes after them keeps its id, and so the keyboard.
                 ui.skip_ahead_auto_ids(1);
             }
             if !ready.is_empty() {
-                self.send(app, ui, &ready, fine);
+                self.send(app, ui, &ready, fine && settled);
             }
         });
         if ready.is_empty() {
@@ -243,58 +259,9 @@ impl Draft {
         }
     }
 
-    /// Asks before `which` is cleared. What became of an earlier question
-    /// says nothing of this one.
-    fn question(&mut self, which: Clear) {
-        self.clearing = Some(which);
-        self.next = Some(Spot::Keep);
-        self.message = None;
-    }
-
-    pub(super) fn confirm_clear(&mut self, app: &App, ui: &mut Ui, which: Clear) {
-        let (question, keep, confirm, back, change) = match which {
-            Clear::One => {
-                let Some(entry) = &self.original else { return };
-                (
-                    "Clear this note on this computer? Copies already sent stay on the other computer.".into(),
-                    "Keep note",
-                    "Confirm clear",
-                    Spot::Clear,
-                    Change::Clear(entry.id),
-                )
-            }
-            Clear::All(shown) => (
-                format!(
-                    "Clear all {} notes on this computer? Copies on other computers stay. You can't undo this.",
-                    shown.len()
-                ),
-                "Keep notes",
-                "Confirm clear all",
-                Spot::All,
-                Change::ClearAll(shown),
-            ),
-        };
-        let asked = widgets::caution(ui, &question);
-        said::polite(ui, &asked);
-        ui.horizontal_wrapped(|ui| {
-            let keep = ui.button(keep);
-            self.land(Spot::Keep, &keep);
-            if keep.clicked() {
-                self.clearing = None;
-                self.next = Some(back);
-            }
-            // It comes up where the buttons before it were: the second half
-            // of a double-click on Clear note must not land on it.
-            let clear = ui.button(confirm);
-            if clear.clicked() && !clear.double_clicked() && !clear.triple_clicked() {
-                self.ask(app, change, back);
-            }
-        });
-    }
-
     /// Whom to send a copy to, and the button that does, on the row of the
     /// note's own buttons or, without the room there, on a line under them.
-    fn send(&mut self, app: &App, ui: &mut Ui, ready: &[&PeerView], fine: bool) {
+    fn send(&mut self, app: &App, ui: &mut Ui, ready: &[&PeerView], on: bool) {
         let peer = ready.iter().find(|p| Some(p.peer.id) == self.peer);
         let label = peer.map_or("Choose a computer".to_owned(), |p| {
             format!("To {}", p.peer.name)
@@ -315,7 +282,7 @@ impl Draft {
                 }
             }
         });
-        let send = ui.add_enabled(fine && peer.is_some(), Button::new("Send copy"));
+        let send = held::button(ui, on && peer.is_some(), Button::new("Send copy"));
         self.land(Spot::Send, &send);
         tour::mark_at(ui, Target::NoteSend, list.rect.union(send.rect));
         if send.clicked()

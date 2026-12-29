@@ -19,6 +19,9 @@ pub struct Two<'a> {
     pub names: [&'a str; 2],
     /// Whose each is in a line's words: "here", "on Desktop Swift Heron".
     pub whose: [&'a str; 2],
+    /// The one on the right came after the other: a line that only the left
+    /// one has was removed.
+    pub in_order: bool,
     /// Which opening of the viewer they are in.
     pub opened: u64,
     /// Long lines go on in the next row, instead of out of sight.
@@ -130,10 +133,14 @@ impl<'a> Two<'a> {
         let row = self.lines.rows[piece.pair];
         let both = row.left.is_some() && row.right.is_some();
         let text = self.lines.pair(piece.pair)[i];
+        let mark = match Mark::of(piece.differs, both) {
+            Mark::Only if self.in_order && i == 0 => Mark::Removed,
+            mark => mark,
+        };
         let line = piece.has[i].then(|| Line {
             number: self.number(i, piece),
             goes_on: piece.at[i].start > 0,
-            mark: Mark::of(piece.differs, both),
+            mark,
             text: &text[piece.at[i].clone()],
             parts: marks(text, i, &piece.at, self.lines.within(piece.pair)),
         });

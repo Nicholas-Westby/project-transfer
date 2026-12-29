@@ -90,6 +90,7 @@ fn a_line_on_one_row_shows_to_its_end() {
             lines: lines(&shown),
             names: ["a", "b"],
             whose: ["here", "there"],
+            in_order: false,
             opened: egui::util::hash(line),
             wrap: false,
         };

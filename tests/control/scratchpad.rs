@@ -22,14 +22,18 @@ fn notes_are_local_unless_sent_and_delivery_is_a_copy_even_for_the_same_name() {
     assert_eq!(caller.json(PATH).1["notes"][0]["name"], "Review");
     assert!(list().is_empty());
     let copy = json!({"action":"send","computer":pair.host_id,"name":"Review","text":text});
+    let mut ids = vec![];
     for _ in 0..2 {
         let (code, receipt) = caller.post(PATH, copy.clone());
         assert_eq!(code, 200, "{receipt}");
-        assert_eq!(receipt, json!({"delivered":true}));
+        ids.insert(0, receipt["id"].clone());
+        assert_eq!(receipt, json!({"id":ids[0],"delivered":true}));
     }
     let entries = list();
     assert_eq!(entries.len(), 2);
     assert_ne!(entries[0]["id"], entries[1]["id"]);
+    // Each is known by the id that the sender was told.
+    assert_eq!([&entries[0]["id"], &entries[1]["id"]], [&ids[0], &ids[1]]);
     assert_eq!(entries[0]["from"], json!(pair.sandbox_id));
     assert_eq!(entries[0]["text"], text);
     assert_eq!(

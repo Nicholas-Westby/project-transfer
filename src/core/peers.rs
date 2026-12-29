@@ -98,11 +98,12 @@ impl Core {
         self.ui.update(|s| {
             s.discovered.retain(|d| d.via != Some(id));
             s.remote_commands.remove(&id);
-            std::sync::Arc::make_mut(&mut s.scratchpad).retain(|n| n.from != Some(id));
+            std::sync::Arc::make_mut(&mut s.scratchpad).retain_mut(|n| n.forget(id));
             std::sync::Arc::make_mut(&mut s.notifications).retain(|n| n.from != id);
             s.history.forget(id);
             s.remote_runs.retain(|(peer, _, _), _| *peer != id);
         });
+        super::lock(&self.notes_sent).retain(|n| n.to != id);
         self.remote_calls.unpaired.notify_waiters();
         self.shared.run_events.forget(id);
         self.forget_proposals_of(id).await;

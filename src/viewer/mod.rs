@@ -126,6 +126,19 @@ impl Shown {
         }
     }
 
+    /// Two texts that are no files, such as versions of a note, which is
+    /// short enough to do in the frame that asks for it.
+    pub fn of_texts(left: &str, right: &str) -> Shown {
+        let whole = |text: &str| {
+            Some(Ok(FilePart {
+                size: text.len() as u64,
+                mtime_ms: 0,
+                bytes: text.into(),
+            }))
+        };
+        Shown::build(whole(left), whole(right))
+    }
+
     /// Whether only the start of a copy was read, so that more may differ
     /// than shows.
     pub fn cut(&self) -> bool {

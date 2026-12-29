@@ -83,8 +83,10 @@ mod run_output;
 mod run_state;
 mod runs;
 mod scratchpad;
+mod scratchpad_api;
 mod scratchpad_files;
 mod scratchpad_receive;
+mod scratchpad_send;
 mod search;
 mod settings;
 mod sightings;
@@ -195,6 +197,8 @@ struct Core {
     shelf: Arc<crate::scratchpad::files::Shelf>,
     /// What stops each note with files that the window is sending.
     note_sends: Arc<Mutex<HashMap<uuid::Uuid, CancellationToken>>>,
+    /// The notes that programs here sent, the newest first.
+    notes_sent: Arc<Mutex<Vec<scratchpad_send::SentNote>>>,
     proposals: Arc<proposed::Desk>,
     scratchpad_limits: Arc<Mutex<notifications::Limits>>,
     notification_limits: Arc<Mutex<notifications::Limits>>,

@@ -2,13 +2,13 @@
 
 use super::super::{SMALLEST, home};
 use super::{FakeBackend, shot, shot_at};
+use crate::ui_support::notes::note;
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::{Arrival, Checked};
 use project_transfer::model::ThemeChoice;
 use project_transfer::scratchpad::files::Attached;
-use project_transfer::scratchpad::{Entry, Note};
 use project_transfer::transfer::changed::Edit;
 use project_transfer::transfer::check::{Found, Newer, Side};
 use project_transfer::transfer::listed::{Listed, Listing};
@@ -133,24 +133,18 @@ pub fn waiting() -> Arc<FakeBackend> {
             failed: 1,
             asked: false,
         }];
-        s.scratchpad = Arc::new(vec![Entry {
-            id: Uuid::from_u128(72),
-            from: Some(s.peers[0].peer.id),
-            sender: Some(s.peers[0].peer.name.clone()),
-            at_ms: now_ms(),
-            files: vec![Attached {
-                name: "beds.svg".into(),
-                path: "/tmp/beds.svg".into(),
-                folder: false,
-                bytes: Some(4_000),
-                files: Some(1),
-                kept: None,
-            }],
-            note: Note {
-                name: "Seed list".into(),
-                text: "Mint".into(),
-            },
-        }]);
+        let from = &s.peers[0].peer;
+        let mut sent = note(72, Some((from.id, &from.name)), "Seed list", "Mint");
+        sent.now.at_ms = now_ms();
+        sent.now.files = vec![Attached {
+            name: "beds.svg".into(),
+            path: "/tmp/beds.svg".into(),
+            folder: false,
+            bytes: Some(4_000),
+            files: Some(1),
+            kept: None,
+        }];
+        s.scratchpad = Arc::new(vec![sent]);
     });
     f
 }

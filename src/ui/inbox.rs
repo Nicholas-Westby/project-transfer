@@ -17,10 +17,11 @@ pub(super) fn arrivals(s: &UiState) -> impl Iterator<Item = &Arrival> {
 
 /// " with 1 file", as a note's line ends.
 fn with_files(e: &Entry) -> String {
-    let folders = e.files.iter().filter(|f| f.folder).count() as u64;
-    let files = plural(e.files.len() as u64 - folders, "file", "files");
+    let all = &e.now.files;
+    let folders = all.iter().filter(|f| f.folder).count() as u64;
+    let files = plural(all.len() as u64 - folders, "file", "files");
     let dirs = plural(folders, "folder", "folders");
-    match (e.files.len() as u64 - folders, folders) {
+    match (all.len() as u64 - folders, folders) {
         (0, 0) => String::new(),
         (_, 0) => format!(" with {files}"),
         (0, _) => format!(" with {dirs}"),
@@ -31,7 +32,8 @@ fn with_files(e: &Entry) -> String {
 impl App {
     pub(super) fn new_notes<'a>(&self, s: &'a UiState) -> Vec<&'a Entry> {
         let seen = &self.view.notes_seen;
-        let new = |e: &&Entry| e.from.is_some() && !seen.contains(&e.id);
+        let new =
+            |e: &&Entry| e.now.by.computer().is_some() && !seen.contains(&(e.id, e.now.number));
         s.scratchpad.iter().filter(new).collect()
     }
 
@@ -120,12 +122,13 @@ impl App {
     }
 
     fn new_note(&mut self, ui: &mut Ui, s: &UiState, e: &Entry) {
-        let from = e.sender.as_deref().unwrap_or("Another computer");
-        let name = &e.note.name;
-        let text = format!("{from} sent “{name}”{}", with_files(e));
+        let from = e.now.by.sender().unwrap_or("Another computer");
+        let name = &e.now.note.name;
+        let did = if e.now.number > 1 { "replaced" } else { "sent" };
+        let text = format!("{from} {did} “{name}”{}", with_files(e));
         ui.add(Label::new(text).wrap());
         ui.horizontal_wrapped(|ui| {
-            widgets::small_muted(ui, ago(now_ms(), e.at_ms));
+            widgets::small_muted(ui, ago(now_ms(), e.now.at_ms));
             links::room(ui);
             let route = Palette::of(ui.ctx()).route;
             let open = widgets::quiet(ui, "Open note", Some(route));

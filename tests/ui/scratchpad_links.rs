@@ -4,12 +4,12 @@
 use super::chains::{click, enter};
 use super::scratchpad_size::double_click;
 use crate::ui_support::drawn::lines;
+use crate::ui_support::notes::note;
 use crate::ui_support::{FakeBackend, NoPicker, SIZE, SMALLEST, build};
 use egui::accesskit::Role;
 use egui::{Event, Key, Modifiers, OutputCommand};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use project_transfer::scratchpad::{Entry, Note};
 use project_transfer::ui::App;
 
 pub type H = Harness<'static, App>;
@@ -18,18 +18,9 @@ pub type H = Harness<'static, App>;
 pub fn open(size: [f32; 2], text: &str) -> H {
     let f = FakeBackend::seeded();
     f.update(|s| {
-        s.scratchpad = vec![Entry {
-            id: uuid::Uuid::from_u128(20),
-            from: Some(s.peers[0].peer.id),
-            sender: Some(s.peers[0].peer.name.clone()),
-            at_ms: 0,
-            files: vec![],
-            note: Note {
-                name: "Seeds".into(),
-                text: text.into(),
-            },
-        }]
-        .into();
+        let peer = &s.peers[0].peer;
+        let sent = note(20, Some((peer.id, &peer.name)), "Seeds", text);
+        s.scratchpad = vec![sent].into();
     });
     let mut h = build(f, Box::new(NoPicker), size, 1.0, false);
     h.get_by_label("Scratchpad (1)").click_accesskit();

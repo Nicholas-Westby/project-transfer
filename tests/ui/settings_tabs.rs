@@ -105,7 +105,7 @@ fn a_field_that_holds_up_saving_is_named_from_the_other_tabs() {
 fn a_name_that_reads_as_the_apps_own_words_holds_up_saving_and_its_field_says_why() {
     const ELSEWHERE: &str = "Check this computer's name in General.";
     let refused = |h: &Window| {
-        let mut said = h.query_all_by_label_contains("in its own words");
+        let mut said = h.query_all_by_label_contains("reads as the app's own words");
         said.next().is_some()
     };
     let mut h = settings();

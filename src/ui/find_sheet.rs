@@ -161,13 +161,13 @@ impl App {
     }
 
     pub(super) fn open_scratchpad(&mut self, s: &UiState) {
-        self.view.notes_seen = s.scratchpad.iter().map(|e| e.id).collect();
+        let seen = s.scratchpad.iter().map(|e| (e.id, e.now.number));
+        self.view.notes_seen = seen.collect();
         self.view.sheet = Sheet::Scratchpad(scratchpad::Draft::opened(s));
     }
 
     /// The scratchpad on the note `id`. The others that came stay new.
     pub(super) fn open_note(&mut self, s: &UiState, id: uuid::Uuid) {
-        self.view.notes_seen.insert(id);
         self.view.sheet = Sheet::Scratchpad(scratchpad::Draft::at(s, id));
     }
 }

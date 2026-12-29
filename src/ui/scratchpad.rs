@@ -5,14 +5,18 @@ use crate::core::{Action, UiState};
 use crate::model::InstanceId;
 use crate::scratchpad::files::Attached;
 use crate::scratchpad::links::Link;
-use crate::scratchpad::{Change, Done, Entry, Note};
+use crate::scratchpad::{Change, Entry, Note, Version};
 use egui::{Button, Ui};
 use std::sync::Arc;
+use std::time::Instant;
 use uuid::Uuid;
 
+mod clear;
 mod files;
 mod links;
 mod parts;
+mod refresh;
+mod versions;
 
 /// How tall the window has to be for what comes and goes to have lines of
 /// its own: a note's links, and what is wrong with it. In a lower one it
@@ -30,9 +34,26 @@ fn roomy(ui: &Ui) -> bool {
     window.height() >= if window.width() < 500. { LINED } else { 440. }
 }
 
+/// The note a draft is of, as it was when the two were last in step. Not
+/// what it held before: files of those versions would stay for it.
+#[derive(Clone, Debug, PartialEq)]
+struct Original {
+    id: Uuid,
+    now: Version,
+}
+
+impl Original {
+    fn of(e: &Entry) -> Original {
+        Original {
+            id: e.id,
+            now: e.now.clone(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Draft {
-    original: Option<Entry>,
+    original: Option<Original>,
     note: Note,
     files: Vec<Attached>,
     /// The note that `fault`, `hides` and `links` are of. A long note is
@@ -45,7 +66,18 @@ pub struct Draft {
     peer: Option<InstanceId>,
     waiting: Option<Uuid>,
     message: Option<Result<String, String>>,
+    /// What others did to the note while it was edited here. It is told until
+    /// the edits are saved or discarded.
+    overtaken: Option<String>,
+    /// When the note that shows took the place of another one, and that its
+    /// fields have yet to start afresh with it.
+    since: Option<Instant>,
+    anew: bool,
     clearing: Option<Clear>,
+    /// Two versions of the note, which show over the scratchpad.
+    versions: Option<versions::Compare>,
+    /// The version that was asked for again.
+    bringing_back: Option<u32>,
     fields: Uuid,
     /// Where the keyboard goes in this frame, and in the next one.
     spot: Option<Spot>,
@@ -74,6 +106,7 @@ enum Spot {
     Keep,
     Send,
     Files,
+    Versions,
 }
 
 impl App {
@@ -89,6 +122,10 @@ impl App {
 
     pub(super) fn scratchpad_sheet(&mut self, ui: &Ui, s: &UiState, mut d: Draft) {
         d.refresh(s);
+        if let Some(o) = &d.original {
+            // One that is replaced while it is open is no news in the inbox.
+            self.view.notes_seen.insert((o.id, o.now.number));
+        }
         // A spot asked for holds for one frame: a control that isn't drawn
         // in it must not take the keyboard whenever it next shows.
         d.spot = d.next.take();
@@ -113,19 +150,19 @@ impl App {
                     let gap = if lined { 4. } else { 0. };
                     d.choose(self, ui, s);
                     ui.add_space(gap);
-                    ui.push_id(d.fields, |ui| d.fields(ui, tall));
+                    ui.push_id(d.fields, |ui| d.fields(ui, s, tall));
                     ui.add_space(gap);
                     d.judge();
                     if lined {
-                        links::show(ui, &d.links);
+                        links::show(ui, &d.links, d.settled(ui));
                         // Over the buttons, which stay where they are as it
                         // comes and goes: the text gives way to it.
                         if let Some(why) = d.trouble() {
-                            widgets::error_text(ui, why);
+                            widgets::error_text(ui, &why);
                         }
                     }
                     focus::keep(ui, "buttons", |ui| match d.clearing.clone() {
-                        Some(which) => d.confirm_clear(self, ui, which),
+                        Some(which) => d.confirm_clear(self, ui, s, which),
                         None => d.actions(self, ui, s),
                     });
                 };
@@ -156,6 +193,7 @@ impl App {
                 ui.add_enabled(!busy, Button::new(close)).clicked()
             })
         });
+        self.versions_sheet(ui, s, &mut d);
         self.view.sheet = if r.dismissed || r.inner {
             Sheet::None
         } else {
@@ -189,13 +227,29 @@ impl Draft {
     }
 
     fn open(&mut self, entry: Option<&Entry>) {
-        self.original = entry.cloned();
-        self.note = entry.map(|e| e.note.clone()).unwrap_or_default();
-        self.files = entry.map(|e| e.files.clone()).unwrap_or_default();
-        self.message = None;
-        self.clearing = None;
+        self.start_from(entry.map(Original::of));
+    }
+
+    fn start_from(&mut self, original: Option<Original>) {
+        self.take_in(original);
         // A blank note must not inherit the undo history of a cleared one.
         self.fields = Uuid::new_v4();
+    }
+
+    /// Holds `original` from here on.
+    fn take_in(&mut self, original: Option<Original>) {
+        let now = original.as_ref().map(|o| &o.now);
+        self.note = now.map(|v| v.note.clone()).unwrap_or_default();
+        self.files = now.map(|v| v.files.clone()).unwrap_or_default();
+        // The versions that show stay while it is the same note.
+        let id = |o: &Option<Original>| o.as_ref().map(|o| o.id);
+        if id(&original) != id(&self.original) {
+            self.versions = None;
+        }
+        self.original = original;
+        self.message = None;
+        self.overtaken = None;
+        self.clearing = None;
     }
 
     /// What keeps the note as it stands from being saved or sent, and the
@@ -213,18 +267,9 @@ impl Draft {
         self.judged = Some((self.note.clone(), first.map(String::from)));
     }
 
-    /// What went wrong with saving or sending the note, or what keeps it
-    /// from both.
-    fn trouble(&self) -> Option<&str> {
-        match &self.message {
-            Some(Err(why)) if self.waiting.is_none() => Some(why),
-            _ => self.fault.as_deref().filter(|_| self.dirty()),
-        }
-    }
-
     fn dirty(&self) -> bool {
         match &self.original {
-            Some(e) => self.note != e.note || self.files != e.files,
+            Some(o) => self.note != o.now.note || self.files != o.now.files,
             None => {
                 let n = &self.note;
                 !n.name.is_empty() || !n.text.is_empty() || !self.files.is_empty()
@@ -247,98 +292,5 @@ impl Draft {
             r.request_focus();
             self.spot = None;
         }
-    }
-
-    fn refresh(&mut self, s: &UiState) {
-        let find = |id| s.scratchpad.iter().find(|e| e.id == id);
-        if let Some((id, result)) = &s.scratch_result
-            && self.waiting == Some(*id)
-        {
-            self.waiting = None;
-            self.clearing = None;
-            // Every control was off while this waited, and a control that
-            // is off gives up the keyboard.
-            self.next = match result {
-                Ok(Done::Cleared) => Some(Spot::Name),
-                Ok(Done::Saved(_)) => Some(Spot::Copy),
-                Ok(Done::Sent(_) | Done::Copied(..) | Done::Stopped) | Err(_) => self.back.take(),
-            };
-            self.message = Some(match result {
-                Ok(Done::Cleared) => {
-                    self.open(None);
-                    let all = self.back == Some(Spot::All);
-                    Ok(if all {
-                        "All notes cleared."
-                    } else {
-                        "Note cleared."
-                    }
-                    .into())
-                }
-                Ok(Done::Saved(id)) => {
-                    self.open(find(*id));
-                    Ok("Note saved.".into())
-                }
-                Ok(Done::Sent(0)) => Ok("Copy delivered.".into()),
-                Ok(Done::Sent(1)) => Ok("Copy delivered, without 1 link in its folders.".into()),
-                Ok(Done::Sent(n)) => {
-                    Ok(format!("Copy delivered, without {n} links in its folders."))
-                }
-                Ok(Done::Copied(n, to)) => {
-                    let files = widgets::plural(*n, "file", "files");
-                    Ok(format!("Saved {files} to {}.", widgets::display_path(to)))
-                }
-                Ok(Done::Stopped) => Ok("Stopped. The note was not sent.".into()),
-                Err(why) => Err(why.clone()),
-            });
-        }
-        if let Some(old) = &self.original
-            && self.waiting.is_none()
-            && find(old.id) != Some(old)
-        {
-            if self.dirty() {
-                self.original = None;
-                self.clearing = None;
-                self.message = Some(Err(
-                    "The saved note changed. Save this draft as a new note.".into(),
-                ));
-            } else {
-                let now = find(old.id);
-                let asked = self.clearing.take();
-                self.open(now);
-                // The question was about what the sheet no longer shows, and
-                // the keyboard was on its answers.
-                if let Some(which) = asked {
-                    let (why, spot) = match (which, now) {
-                        (Clear::All(_), _) => (crate::scratchpad::CHANGED, all(s)),
-                        (Clear::One, Some(_)) => (
-                            "The note changed. Review it before clearing it.",
-                            Spot::Clear,
-                        ),
-                        (Clear::One, None) => ("The note is cleared already.", Spot::Name),
-                    };
-                    self.message = Some(Err(why.into()));
-                    self.next = Some(spot);
-                }
-            }
-        }
-        // It names how many notes there were, and any other list of them is
-        // refused once it is answered.
-        if let Some(Clear::All(asked)) = &self.clearing
-            && self.waiting.is_none()
-            && !Arc::ptr_eq(asked, &s.scratchpad)
-        {
-            self.clearing = None;
-            self.message = Some(Err(crate::scratchpad::CHANGED.into()));
-            self.next = Some(all(s));
-        }
-    }
-}
-
-/// Where the keyboard goes from a question about all notes: to the button
-/// that asks it, which only shows while there are several.
-fn all(s: &UiState) -> Spot {
-    match s.scratchpad.len() {
-        0 | 1 => Spot::Name,
-        _ => Spot::All,
     }
 }

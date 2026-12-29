@@ -404,14 +404,27 @@ makes it yours. Edit the name or text and save again to update it.
 any edits first, then choose **Clear all notes** and **Confirm clear all**
 to empty this computer's scratchpad. Copies on other computers stay.
 
+A note keeps what it held before each save. A program on this computer can
+replace a note too, and the computer that sent one can replace it, so an
+agent can keep one note up to date. **Versions** beside the note's name then
+shows two versions side by side, with what changed in each line marked.
+Choose others in the lists over them. **Restore version** makes the older one
+the newest again, with its files. If another version comes while you look,
+**Show new version** at the top leads to it. If a note is replaced while you
+edit it, your draft stays, and **Save note** puts it on top. Each note keeps up
+to 50 earlier versions with 1 MiB of text in all. The oldest go first, and
+yours last. Files that only earlier versions have go when newer ones need the
+room.
+
 A note holds only what shows: one
 with a character that would not show, such as a zero-width space, names
 the character and its line, and **Remove hidden characters** takes them
 out. Each computer keeps up to 32 notes until you quit. Quitting clears them
-and the files that came with them, and unpairing a computer clears the notes
-it sent. Local programs with the
+and the files that came with them. Unpairing a computer clears the notes it
+sent, and its versions of the others. Local programs with the
 Control API token can read, edit, clear and send notes using
-`/v1/scratchpad`. A paired computer can only send new notes.
+`/v1/scratchpad`. A paired computer can only send new notes and replace the
+ones it sent.
 
 The web addresses in a note are listed under its text, or in a low window
 by **All links** beside the buttons. Click one to open it in your browser.

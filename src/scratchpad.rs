@@ -1,5 +1,6 @@
-//! Scratchpad entries are local session data. A paired computer may only
-//! send a new note, never choose its id, read another note or replace one.
+//! Scratchpad entries are local session data. A paired computer may send a
+//! new note and replace one that it sent. It never chooses a note's id,
+//! reads one or replaces any other.
 use crate::model::InstanceId;
 use files::Attached;
 use serde::{Deserialize, Serialize};
@@ -8,12 +9,16 @@ use uuid::Uuid;
 
 pub mod files;
 pub mod links;
+mod versions;
+pub use versions::{Author, Entry, MAX_EARLIER, Version, spare};
 
 pub const MAX_BYTES: usize = 64 * 1024;
 pub const MAX_NOTES: usize = 32;
 /// Why all notes are not cleared: they are not the ones the question was
 /// about.
 pub const CHANGED: &str = "The notes changed. Review them before clearing them all.";
+/// The same of one note.
+pub const NOTE_CHANGED: &str = "The note changed. Review it before clearing it.";
 pub const MAX_NAME_CHARS: usize = 80;
 
 #[derive(Clone, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -131,22 +136,14 @@ impl Note {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Entry {
-    pub id: Uuid,
-    pub from: Option<InstanceId>,
-    pub sender: Option<String>,
-    pub at_ms: i64,
-    #[serde(flatten)]
-    pub note: Note,
-    pub files: Vec<Attached>,
-}
-
 /// Local edits from the window. Sending always sends the displayed text.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {
     Save(Option<Uuid>, Note, Vec<Attached>),
-    Clear(Uuid),
+    /// Has the note hold again what it held in the version of that number.
+    BringBack(Uuid, u32),
+    /// The version is the one that its user read.
+    Clear(Uuid, u32),
     /// Only the notes shown when the window asked for confirmation.
     ClearAll(std::sync::Arc<Vec<Entry>>),
     Send(InstanceId, Note, Vec<Attached>),
@@ -156,10 +153,12 @@ pub enum Change {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Done {
-    Saved(Uuid),
+    /// With the number of the version that is the newest now.
+    Saved(Uuid, u32),
     Cleared,
-    /// With how many links in its folders stayed behind.
-    Sent(u64),
+    /// The note's id on the other computer, and how many links in its
+    /// folders stayed behind.
+    Sent(Uuid, u64),
     /// How many files were saved, and in which folder.
     Copied(u64, PathBuf),
     /// Its user stopped the sending of the files.
@@ -176,6 +175,10 @@ pub enum Delivery {
     /// Why its files can't be kept. Only for a note that came with some, so
     /// no older version hears it.
     Refused(String),
+    /// The note to replace is gone, or is none that the asking computer
+    /// sent: it isn't told which. Only for one that asked to replace a note,
+    /// which no older version does.
+    Missing,
 }
 
 #[cfg(test)]

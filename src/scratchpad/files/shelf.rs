@@ -17,6 +17,9 @@ use uuid::Uuid;
 const FOLDER: &str = "scratchpad-files";
 /// The most those of all notes come to.
 const MAX_KEPT: u64 = 8_000_000_000;
+/// The most files and folders those have. Each takes time to remove, and all
+/// of them go before the app has quit.
+const MAX_FILES: u64 = 40_000;
 /// What stays free on the disk for everything else.
 const KEEP_FREE: u64 = 1_000_000_000;
 
@@ -26,10 +29,44 @@ pub struct Shelf {
     room: Mutex<Room>,
 }
 
-#[derive(Debug, Default)]
+/// What files come to.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Load {
+    pub bytes: u64,
+    /// How many there are, with their folders.
+    pub files: u64,
+}
+
+impl Load {
+    /// What `items` come to, or why no note takes them.
+    pub fn of(items: &[Entry]) -> Result<Load, String> {
+        Ok(Load {
+            bytes: check(items, Os::current())?,
+            files: items.len() as u64,
+        })
+    }
+
+    pub fn and(self, more: Load) -> Load {
+        Load {
+            bytes: self.bytes.saturating_add(more.bytes),
+            files: self.files.saturating_add(more.files),
+        }
+    }
+
+    fn without(self, less: Load) -> Load {
+        Load {
+            bytes: self.bytes.saturating_sub(less.bytes),
+            files: self.files.saturating_sub(less.files),
+        }
+    }
+}
+
+#[derive(Debug)]
 struct Room {
+    /// The most they may come to.
+    most: Load,
     /// What all of them come to, those that couldn't be removed included.
-    taken: u64,
+    taken: Load,
     /// What of it is on its way still, which the disk doesn't show yet.
     coming: u64,
     /// The app is quitting, so no more come.
@@ -40,7 +77,7 @@ struct Room {
 #[derive(Debug)]
 pub struct Kept {
     pub path: PathBuf,
-    bytes: u64,
+    load: Load,
     /// All of them came.
     here: AtomicBool,
     shelf: Arc<Shelf>,
@@ -59,11 +96,11 @@ impl Drop for Kept {
         // The window may be what lets go of it, and a large folder takes a
         // while to remove.
         self.came();
-        let (path, bytes, shelf) = (self.path.clone(), self.bytes, self.shelf.clone());
+        let (path, load, shelf) = (self.path.clone(), self.load, self.shelf.clone());
         std::thread::spawn(move || {
             if removed(&path) {
                 let mut room = lock(&shelf.room);
-                room.taken = room.taken.saturating_sub(bytes);
+                room.taken = room.taken.without(load);
             }
         });
     }
@@ -86,7 +123,15 @@ impl Shelf {
     pub fn open(home: &Path) -> Arc<Shelf> {
         let shelf = Shelf {
             root: home.join(FOLDER),
-            room: Mutex::default(),
+            room: Mutex::new(Room {
+                most: Load {
+                    bytes: MAX_KEPT,
+                    files: MAX_FILES,
+                },
+                taken: Load::default(),
+                coming: 0,
+                closed: false,
+            }),
         };
         removed(&shelf.root);
         Arc::new(shelf)
@@ -108,7 +153,7 @@ impl Shelf {
     /// Room for `items`, with their folders made, or why there is none, in
     /// words for the computer that sends them.
     pub fn room(self: &Arc<Self>, items: &[Entry]) -> Result<Arc<Kept>, String> {
-        let bytes = check(items, Os::current())?;
+        let load = Load::of(items)?;
         let unmade =
             |e: std::io::Error| format!("The other computer couldn't make a folder for them: {e}.");
         {
@@ -117,31 +162,16 @@ impl Shelf {
                 return Err("The other computer is quitting Project Transfer.".into());
             }
             make_dir(&self.root, true).map_err(unmade)?;
-            if room.taken.saturating_add(bytes) > MAX_KEPT {
-                return Err(format!(
-                    "The files of the notes there would come to more than {}. Clear a note with \
-                     files there first.",
-                    units::size(MAX_KEPT)
-                ));
+            if let Some(why) = self.lack(&room, load, Load::default()) {
+                return Err(why);
             }
-            if let Some(free) = free_room(&self.root)
-                && free < room.coming.saturating_add(bytes).saturating_add(KEEP_FREE)
-            {
-                return Err(format!(
-                    "The disk there has {} free, and {} of files would leave less than {} of it. \
-                     Make room on it, then try again.",
-                    units::size(free),
-                    units::size(bytes),
-                    units::size(KEEP_FREE)
-                ));
-            }
-            room.taken += bytes;
-            room.coming += bytes;
+            room.taken = room.taken.and(load);
+            room.coming += load.bytes;
         }
         // From here on it goes again, whatever happens.
         let kept = Arc::new(Kept {
             path: self.root.join(Uuid::new_v4().to_string()),
-            bytes,
+            load,
             here: AtomicBool::new(false),
             shelf: self.clone(),
         });
@@ -151,14 +181,61 @@ impl Shelf {
         }
         Ok(kept)
     }
+
+    /// Why `more` finds no room once `less` of what is there is gone.
+    fn lack(&self, room: &Room, more: Load, less: Load) -> Option<String> {
+        let (then, most) = (room.taken.and(more).without(less), room.most);
+        let past = |what: String| {
+            format!(
+                "The files of the notes there would come to more than {what}. Clear a note with \
+                 files there first."
+            )
+        };
+        if then.bytes > most.bytes {
+            return Some(past(units::size(most.bytes)));
+        }
+        if then.files > most.files {
+            let files = units::count(usize::try_from(most.files).unwrap_or(usize::MAX));
+            return Some(past(format!("{files} files and folders")));
+        }
+        let (bytes, less) = (more.bytes, less.bytes);
+        let free = free_room(&self.root)?;
+        let needed = room.coming.saturating_add(bytes).saturating_add(KEEP_FREE);
+        (free.saturating_add(less) < needed).then(|| {
+            format!(
+                "The disk there has {} free, and {} of files would leave less than {} of it. \
+                 Make room on it, then try again.",
+                units::size(free),
+                units::size(bytes),
+                units::size(KEEP_FREE)
+            )
+        })
+    }
+
+    /// Whether `more` would find room once `less` of what is there is gone. A
+    /// shelf that takes no more has nothing to make room for.
+    pub fn fits(&self, more: Load, less: Load) -> bool {
+        let room = lock(&self.room);
+        room.closed || self.lack(&room, more, less).is_none()
+    }
+
+    /// Lets it hold no more than `bytes`, in no more than `files`.
+    #[cfg(test)]
+    pub fn hold(&self, bytes: u64, files: u64) {
+        lock(&self.room).most = Load { bytes, files };
+    }
 }
 
 impl Kept {
+    pub fn load(&self) -> Load {
+        self.load
+    }
+
     /// They are on the disk now, or never will be.
     fn came(&self) {
         if !self.here.swap(true, Ordering::Relaxed) {
             let mut room = lock(&self.shelf.room);
-            room.coming = room.coming.saturating_sub(self.bytes);
+            room.coming = room.coming.saturating_sub(self.load.bytes);
         }
     }
 

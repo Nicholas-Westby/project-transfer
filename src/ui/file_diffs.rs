@@ -19,18 +19,18 @@ const NAMED: usize = 5;
 /// The most of a change that is said, in characters of each copy.
 const SAID: usize = 80;
 
-/// Where a difference is, by the lines of the copy here, or of the copy on
-/// `peer` for lines only that one has.
-fn place(rows: &[Row], d: &Difference, peer: &str) -> String {
+/// Where a difference is, by the lines of the copy on the left, or of the
+/// other one for lines only that one has, which is `right`: "on Desk".
+fn place(rows: &[Row], d: &Difference, right: &str) -> String {
     let lines = |side: fn(&Row) -> Option<usize>| -> Option<(usize, usize)> {
         let mut nums = rows[d.rows.clone()].iter().filter_map(side);
         let first = nums.next()?;
         Some((first + 1, nums.next_back().unwrap_or(first) + 1))
     };
     let (span, there) = match lines(|r| r.left) {
-        Some(span) => (span, ""),
+        Some(span) => (span, false),
         None => match lines(|r| r.right) {
-            Some(span) => (span, " on "),
+            Some(span) => (span, true),
             None => return String::new(),
         },
     };
@@ -38,17 +38,16 @@ fn place(rows: &[Row], d: &Difference, peer: &str) -> String {
         (a, b) if a == b => format!("line {a}"),
         (a, b) => format!("lines {a} to {b}"),
     };
-    if there.is_empty() {
-        at
-    } else {
-        format!("{at}{there}{peer}")
+    match there {
+        true => format!("{at} {right}"),
+        false => at,
     }
 }
 
-/// What `shown` differs in from the copy on `peer`, where long lines go on
-/// in the next row if they `wrap`.
-pub fn summary(shown: &Shown, peer: &str, wrap: bool) -> String {
-    let all = sentence(&shown.rows, &shown.differences, peer, shown.cut());
+/// What `shown` differs in, where the copy on the right is `right` and long
+/// lines go on in the next row if they `wrap`.
+pub fn summary(shown: &Shown, right: &str, wrap: bool) -> String {
+    let all = sentence(&shown.rows, &shown.differences, right, shown.cut());
     if wrap || !shown.past_cut {
         return all;
     }
@@ -59,9 +58,10 @@ pub fn summary(shown: &Shown, peer: &str, wrap: bool) -> String {
     )
 }
 
-/// "3 differences: line 7 (2 places) and lines 120 to 121." With `part`, the
-/// copies were read only so far, and the rest may differ as well.
-fn sentence(rows: &[Row], all: &[Difference], peer: &str, part: bool) -> String {
+/// "3 differences: line 7 (2 places) and lines 120 to 121 on Desk.", where
+/// the copy on the right is `right`. With `part`, the copies were read only
+/// so far, and the rest may differ as well.
+fn sentence(rows: &[Row], all: &[Difference], right: &str, part: bool) -> String {
     let count = match all.len() {
         1 => "1 difference".to_string(),
         n => format!("{n} differences"),
@@ -76,8 +76,8 @@ fn sentence(rows: &[Row], all: &[Difference], peer: &str, part: bool) -> String 
         let one = |d: &&Difference| d.within.is_some() && d.rows == first.rows;
         let places = rest.iter().take_while(one).count().max(1);
         named.push(match places {
-            1 => place(rows, first, peer),
-            n => format!("{} ({n} places)", place(rows, first, peer)),
+            1 => place(rows, first, right),
+            n => format!("{} ({n} places)", place(rows, first, right)),
         });
         rest = &rest[places..];
     }
@@ -95,7 +95,7 @@ fn sentence(rows: &[Row], all: &[Difference], peer: &str, part: bool) -> String 
 /// A difference as whoever doesn't see it is told it: "Line 7: “second” here,
 /// “fourth” on Desk." `whose` says whose each copy is.
 fn told(lines: &Lines<'_>, d: &Difference, whose: [&str; 2]) -> String {
-    let at = place(lines.rows, d, whose[1].trim_start_matches("on "));
+    let at = place(lines.rows, d, whose[1]);
     let at = format!("{}{}", at[..1].to_uppercase(), &at[1..]);
     let within = lines.within(d.rows.start);
     let within = d.within.clone().map_or(within, |some| &within[some]);

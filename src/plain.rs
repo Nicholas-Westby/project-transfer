@@ -22,6 +22,10 @@ const OWN_WORDS: [&str; 3] = ["This computer", "The other computer", "No compute
 /// that computer's id (`or_unnamed`).
 const UNNAMED: &str = "Unnamed computer";
 
+/// How the app tells of a program on this computer, where a computer's name
+/// could stand as well: "A program replaced this note".
+const PROGRAM: &str = "A program";
+
 /// Whether `name` reads as the app's own words for a computer, so that
 /// one called by it would pass for another computer, or for none. A full
 /// stop after the words, or brackets around them, makes them no other
@@ -34,7 +38,9 @@ pub fn own_words(name: &str) -> bool {
     // Whatever follows these two words: the app puts the start of an id
     // there, and a name with another computer's would pass for that one.
     let start: Vec<&str> = bare.split_whitespace().take(2).collect();
-    OWN_WORDS.iter().any(alike) || crate::proposals::alike(&start.join(" "), UNNAMED)
+    let start = start.join(" ");
+    let starts = |own: &&str| crate::proposals::alike(&start, own);
+    OWN_WORDS.iter().any(alike) || [UNNAMED, PROGRAM].iter().any(starts)
 }
 
 /// Why this computer's user can't call it `name`, or None where they can.
@@ -43,8 +49,8 @@ pub fn own_words(name: &str) -> bool {
 pub fn refused(name: &str) -> Option<String> {
     let own = || {
         format!(
-            "\"{name}\" is what the app calls a computer in its own words, so other \
-             computers could not tell this one by it. Enter another name."
+            "\"{name}\" reads as the app's own words, so other computers could not tell \
+             this one by it. Enter another name."
         )
     };
     long_label(name).or_else(|| own_words(&self::name(name)).then(own))

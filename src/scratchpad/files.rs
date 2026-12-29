@@ -14,8 +14,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use unicode_normalization::UnicodeNormalization;
 
+mod known;
 mod shelf;
-pub use shelf::{Kept, Shelf};
+pub use known::Known;
+pub use shelf::{Kept, Load, Shelf};
 
 /// The most files and folders one note has, all that is in a folder counted.
 pub const MAX_ITEMS: usize = 10_000;

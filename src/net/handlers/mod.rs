@@ -196,8 +196,12 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             folder,
             path,
         } => details::set_path(ctx, project, folder, &path).await,
-        Request::ScratchpadFiles { note, items } => {
-            return note_files::receive(ctx, stream, note, items).await;
+        Request::ScratchpadFiles {
+            note,
+            items,
+            replaces,
+        } => {
+            return note_files::receive(ctx, stream, note, items, replaces).await;
         }
         Request::RunRemote { run, files } => {
             return remote_run::run(ctx, stream, run, files).await;

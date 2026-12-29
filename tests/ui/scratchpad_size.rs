@@ -3,6 +3,7 @@
 
 use super::chains::{click, enter};
 use crate::ui_support::a11y::upright_bars;
+use crate::ui_support::notes::note;
 use crate::ui_support::{FakeBackend, NoPicker, SIZE, SMALLEST, build};
 use egui::accesskit::Role;
 use egui::{Event, Modifiers, PointerButton, Pos2, Rect, pos2};
@@ -10,7 +11,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::Action;
 use project_transfer::model::TextSize;
-use project_transfer::scratchpad::{Done, Entry, MAX_BYTES, Note};
+use project_transfer::scratchpad::{Done, Entry, MAX_BYTES};
 use project_transfer::ui::App;
 use std::sync::Arc;
 
@@ -27,17 +28,8 @@ fn long() -> Entry {
 }
 
 fn received(text: &str) -> Entry {
-    Entry {
-        id: uuid::Uuid::from_u128(20),
-        from: Some(uuid::Uuid::from_u128(2)),
-        sender: Some("Desktop Swift Heron".into()),
-        at_ms: 0,
-        files: vec![],
-        note: Note {
-            name: "Garden plan".into(),
-            text: text.into(),
-        },
-    }
+    let from = Some((uuid::Uuid::from_u128(2), "Desktop Swift Heron"));
+    note(20, from, "Garden plan", text)
 }
 
 /// The scratchpad open on `note` in a window `size` points large.
@@ -193,7 +185,7 @@ fn saving_a_note_moves_nothing_on_the_sheet() {
     let id = uuid::Uuid::from_u128(20);
     f.update(|s| {
         s.scratchpad = vec![received("Seeds and twine")].into();
-        s.scratch_result = Some((job, Ok(Done::Saved(id))));
+        s.scratch_result = Some((job, Ok(Done::Saved(id, 1))));
     });
     h.run_ok();
     h.get_by_label("Note saved.");
@@ -258,6 +250,23 @@ fn no_frame_shows_the_sheet_half_laid_out() {
     frames.retain(|(_, confirm)| confirm.is_some());
     assert!(frames.len() > 3, "{frames:?}");
     assert!(frames.iter().all(|f| *f == frames[0]), "{frames:#?}");
+}
+
+/// An edit makes the note this computer's own, whatever the window's height.
+#[test]
+fn a_note_that_was_edited_names_no_sender() {
+    for size in [LOW, SIZE] {
+        let (_, mut h) = open(size, received("Seeds"));
+        let from = |h: &H| {
+            h.query_by_label("Received from Desktop Swift Heron")
+                .is_some()
+        };
+        assert!(from(&h), "{size:?}");
+        enter(&mut h, "Note text", "Seeds and twine");
+        assert!(!from(&h), "{size:?}: beside its user's own words");
+        click(&mut h, "Discard edits");
+        assert!(from(&h), "{size:?}");
+    }
 }
 
 #[test]

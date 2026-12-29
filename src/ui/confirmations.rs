@@ -9,6 +9,7 @@ use crate::core::{Action, UiState};
 use crate::model::groups::Row;
 use crate::model::project_groups::GroupEdit;
 use crate::model::{CommandId, FolderId, InstanceId, Permissions, ProjectId, SharedCommandId};
+use crate::scratchpad::{Entry, Version};
 use egui::Ui;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -100,14 +101,7 @@ impl App {
                     self.view.confirm = None;
                     return;
                 };
-                // Unpairing drops the notes that computer sent, which is
-                // the one thing here that goes with it.
-                let sent = s.scratchpad.iter().filter(|e| e.from == Some(*id));
-                let notes = match sent.count() {
-                    0 => String::new(),
-                    1 => " The scratchpad note it sent is cleared.".to_owned(),
-                    n => format!(" The {n} scratchpad notes it sent are cleared."),
-                };
+                let notes = notes_lost(s, *id);
                 dialogs::confirm(
                     ui,
                     "confirm",
@@ -261,6 +255,32 @@ impl App {
             Confirm::Update(_) => self.act(Action::InstallUpdate),
         }
     }
+}
+
+/// What goes from the scratchpad with the computer `id`: the notes it sent,
+/// and what it wrote of the ones that have someone else's versions too.
+fn notes_lost(s: &UiState, id: InstanceId) -> String {
+    let its = |v: &Version| v.by.computer() == Some(id);
+    let all = s.scratchpad.iter();
+    let (whole, some): (Vec<&Entry>, Vec<&Entry>) = all
+        .filter(|e| e.versions().any(its))
+        .partition(|e| e.versions().all(its));
+    let cleared = match whole.len() {
+        0 => String::new(),
+        1 => " The scratchpad note it sent is cleared.".to_owned(),
+        n => format!(" The {n} scratchpad notes it sent are cleared."),
+    };
+    let of = if whole.is_empty() {
+        "scratchpad"
+    } else {
+        "other"
+    };
+    let versions = match some.len() {
+        0 => String::new(),
+        1 => format!(" Its versions of 1 {of} note go too."),
+        n => format!(" Its versions of {n} {of} notes go too."),
+    };
+    cleared + &versions
 }
 
 fn command(s: &UiState, p: ProjectId, c: CommandId) -> Option<&crate::model::Command> {

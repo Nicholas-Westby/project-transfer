@@ -1014,6 +1014,14 @@
 74g-scratchpad-links-light
 74h-scratchpad-all-links
 74h-scratchpad-all-links-733x480
+74i-note-versions-link
+74j-note-versions
+74j-note-versions-light
+74k-note-versions-list
+74l-note-versions-files
+74l-note-versions-files-450x300
+74m-note-versions-new
+74m-note-versions-new-450x300
 763a0d
 78420e
 79420b
@@ -1191,6 +1199,7 @@ adjustments
 adjusts
 administrators
 admit
+admitted
 adopt
 adopted
 adoption
@@ -1612,6 +1621,7 @@ bar's
 bare
 barely
 barred
+barrel
 bars
 base
 base64
@@ -2040,6 +2050,7 @@ channels
 char
 character
 characters
+chard
 charge
 chars
 charset
@@ -2795,6 +2806,7 @@ digit
 digital
 digitally
 digits
+dill
 dim
 dimension
 dimmed
@@ -2823,6 +2835,7 @@ disallowed-methods
 disallowed-types
 disc
 discard
+discarded
 discarding
 discards
 disclaimer
@@ -2951,6 +2964,7 @@ drawn
 draws
 drew
 drift
+drip
 drive
 drive's
 driven
@@ -4781,6 +4795,7 @@ lists
 lit
 literal
 literals
+liters
 litigation
 little
 little-endian
@@ -5069,6 +5084,7 @@ mind
 minding
 mine
 mine-started
+minexy
 mini
 miniaturized
 minification
@@ -5656,6 +5672,7 @@ override
 oversize
 oversized
 overtake
+overtaken
 overview
 overwrite
 overwrites
@@ -6119,6 +6136,7 @@ profile's
 program
 program's
 programmer
+programmer's
 programs
 progress
 project
@@ -6395,7 +6413,6 @@ receive
 received
 receiver
 receiver's
-receiver-owned
 receivers
 receives
 receiving
@@ -6564,6 +6581,7 @@ repetition
 replace
 replaced
 replacement
+replacements
 replacen
 replaces
 replacing
@@ -7882,11 +7900,13 @@ three
 three-byte
 threshold
 thresholds
+thrice
 throttle
 through
 throughout
 throw
 thumbs
+thyme
 tick
 ticked
 ticket
@@ -8615,6 +8635,7 @@ watching
 water
 watercolour
 watered
+watering
 waters
 wav
 wave
@@ -8649,6 +8670,7 @@ webstorm
 wedge
 weed
 week
+weekends
 weekly
 weeks
 weighs

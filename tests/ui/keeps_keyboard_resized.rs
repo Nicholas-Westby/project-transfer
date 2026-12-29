@@ -5,11 +5,12 @@
 use super::chains::click;
 use super::keeps_keyboard::{on, once, page, there};
 use crate::ui_support::a11y::{focused_name, name, nodes, takes_focus};
+use crate::ui_support::notes::{note, texts};
 use crate::ui_support::{FakeBackend, NoPicker, SIZE, SMALLEST, build, remote, sample_preview};
 use egui::Key;
 use egui_kittest::Harness;
 use project_transfer::core::{TransferState, UiState, UpdateState};
-use project_transfer::scratchpad::{Entry, Note};
+use project_transfer::scratchpad::Author;
 use project_transfer::ui::App;
 use project_transfer::ui::window::draw_buttons;
 
@@ -95,23 +96,18 @@ fn in_settings() {
 #[test]
 fn in_the_scratchpad() {
     let notes = |s: &mut UiState| {
-        let entry = |n: u128, text: &str| Entry {
-            id: uuid::Uuid::from_u128(n),
-            from: None,
-            sender: None,
-            at_ms: 0,
-            files: vec![],
-            note: Note {
-                name: format!("Bed {n}"),
-                text: text.into(),
-            },
-        };
+        let entry = |n: u128, text: &str| note(n, None, &format!("Bed {n}"), text);
         let links = "https://example.com/mint and https://example.com/basil";
-        s.scratchpad = vec![entry(1, links), entry(2, "Peas")].into();
+        // One that has versions, which its line over the text leads to.
+        let mut first = entry(1, "https://example.com/mint");
+        first.write(Author::User, texts("Bed 1", links), vec![], 1);
+        s.scratchpad = vec![first, entry(2, "Peas")].into();
     };
     let mut h = window(notes, SIZE);
     click(&mut h, "Scratchpad (2)");
     none(&lost(&mut h, [SIZE, LOWEST], 14));
+    click(&mut h, "Versions (2)");
+    none(&lost(&mut h, [SIZE, LOWEST], 6));
 }
 
 #[test]

@@ -15,6 +15,7 @@ pub mod home;
 mod ignores;
 mod inputs;
 mod menus;
+mod note_versions;
 mod notifications;
 mod organize;
 pub mod page_viewer;
@@ -269,6 +270,7 @@ pub fn all(dir: &Path) {
     scratchpad::all(dir);
     scratchpad::files(dir);
     scratchpad::low(dir);
+    note_versions::all(dir);
     approvals::all(dir);
     commands::all(dir);
     organize::all(dir);

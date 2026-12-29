@@ -4,11 +4,11 @@
 use super::chains::click;
 use super::scratchpad_links::{H, listed, open, opened, shown};
 use crate::ui_support::drawn::lines;
+use crate::ui_support::notes::note;
 use crate::ui_support::{FakeBackend, NoPicker, SIZE, SMALLEST, build};
 use egui::accesskit::Role;
 use egui::{Pos2, Rect};
 use egui_kittest::kittest::Queryable;
-use project_transfer::scratchpad::{Entry, Note};
 
 fn twelve() -> String {
     let each = |n| format!("Bed {n}: https://beds.example/{n}\n");
@@ -120,18 +120,8 @@ fn a_list_is_as_tall_as_the_window_lets_it_be() {
     // As many notes as there can be.
     let f = FakeBackend::seeded();
     f.update(|s| {
-        let note = |n| Entry {
-            id: uuid::Uuid::from_u128(n),
-            from: None,
-            sender: None,
-            at_ms: 0,
-            files: vec![],
-            note: Note {
-                name: format!("Bed {n}"),
-                text: "Seeds".into(),
-            },
-        };
-        s.scratchpad = (1..=32).map(note).collect::<Vec<_>>().into();
+        let one = |n| note(n, None, &format!("Bed {n}"), "Seeds");
+        s.scratchpad = (1..=32).map(one).collect::<Vec<_>>().into();
     });
     let mut h = build(f, Box::new(NoPicker), SIZE, 1.0, false);
     click(&mut h, "Scratchpad (32)");

@@ -71,7 +71,7 @@ impl Core {
         let kept = {
             let s = self.ui.lock();
             let note = s.scratchpad.iter().find(|e| e.id == id);
-            note.and_then(|e| e.files.iter().find_map(|f| f.kept.clone()))
+            note.and_then(|e| e.now.files.iter().find_map(|f| f.kept.clone()))
         };
         let kept = kept.context("The note's files are gone.")?;
         let dir = std::path::absolute(&kept.path)?;

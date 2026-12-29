@@ -43,8 +43,8 @@ enum Piece<'a> {
 }
 
 /// The links under a note's text: a few lines of them, and a list of all
-/// where that isn't enough.
-pub(super) fn show(ui: &mut Ui, found: &[Link]) {
+/// where that isn't enough. None is followed before the note `settled`.
+pub(super) fn show(ui: &mut Ui, found: &[Link], settled: bool) {
     // A short window needs its room for the text.
     let most = match ui.ctx().content_rect().height() < 640. {
         true => 1,
@@ -70,14 +70,14 @@ pub(super) fn show(ui: &mut Ui, found: &[Link]) {
         let button = links::frameless(ui, Button::new(laid.text.clone()));
         let r = explained(button, &laid);
         r.widget_info(|| WidgetInfo::labeled(Role::Link, true, &told));
-        follow(ui, link, &r);
+        follow(ui, link, &r, settled);
     }
     ui.spacing_mut().item_spacing.y = gap;
     if shown > 0 {
         ui.add_space(gap - APART);
     }
     if !all {
-        list(ui, found);
+        list(ui, found, settled);
     }
 }
 
@@ -88,7 +88,7 @@ pub(super) fn label(found: &[Link]) -> String {
 
 /// The button for the list of all links, and that list: as wide as the
 /// longest of them, where the window has the room.
-pub(super) fn list(ui: &mut Ui, found: &[Link]) {
+pub(super) fn list(ui: &mut Ui, found: &[Link], settled: bool) {
     let label = label(found);
     let list = widgets::dropdown(ui, RichText::new(&label), true);
     let room = menu::room(ui, &list);
@@ -105,7 +105,7 @@ pub(super) fn list(ui: &mut Ui, found: &[Link]) {
                 let told = laid.told.clone();
                 let r = explained(ui.add(Button::new(laid.text.clone())), &laid);
                 r.widget_info(|| WidgetInfo::labeled(Role::Button, true, &told));
-                if follow(ui, link, &r) {
+                if follow(ui, link, &r, settled) {
                     ui.close();
                 }
             }
@@ -127,10 +127,10 @@ fn explained(r: Response, laid: &Laid) -> Response {
 
 /// Opens `link` in the browser once `r` is clicked. The second half of a
 /// double click would open it twice, and a key held down again and again.
-fn follow(ui: &Ui, link: &Link, r: &Response) -> bool {
+fn follow(ui: &Ui, link: &Link, r: &Response, settled: bool) -> bool {
     let held = |e: &Event| matches!(e, Event::Key { repeat: true, .. });
     let held = ui.input(|i| i.events.iter().any(held));
-    let go = r.clicked() && !r.double_clicked() && !r.triple_clicked() && !held;
+    let go = settled && r.clicked() && !r.double_clicked() && !r.triple_clicked() && !held;
     if go {
         ui.ctx().open_url(OpenUrl::new_tab(&link.address));
     }

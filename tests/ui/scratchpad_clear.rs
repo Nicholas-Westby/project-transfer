@@ -2,26 +2,17 @@
 //! changes meanwhile: it goes with words of why, and the keyboard, which
 //! was on its answers, goes to where it can be asked again.
 
+use crate::ui_support::notes::note;
 use crate::ui_support::{FakeBackend, NoPicker, SIZE, build, ui_harness};
 use egui::accesskit::Live;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::Action;
-use project_transfer::scratchpad::{CHANGED, Entry, Note};
+use project_transfer::scratchpad::{CHANGED, Entry};
 use project_transfer::ui::App;
 
 fn entry(n: u128, text: &str) -> Entry {
-    Entry {
-        id: uuid::Uuid::from_u128(n),
-        from: None,
-        sender: None,
-        at_ms: 0,
-        files: vec![],
-        note: Note {
-            name: format!("Bed {n}"),
-            text: text.into(),
-        },
-    }
+    note(n, None, &format!("Bed {n}"), text)
 }
 
 #[test]

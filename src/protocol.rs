@@ -264,9 +264,15 @@ pub enum Request {
     /// `scratchpad_files`. It answers `TakeFiles`, and then the bytes of each
     /// file follow, in order, and `FILES_END`, or it answers as it does once
     /// all of it came: with `Scratchpad`.
+    ///
+    /// With `replaces`, it goes in the place of that note, which the asker
+    /// sent earlier, and may have no files. Only for a peer whose Status has
+    /// `scratchpad_replace`: an older one would add it as another note.
     ScratchpadFiles {
         note: crate::scratchpad::Note,
         items: Vec<crate::manifest::Entry>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        replaces: Option<uuid::Uuid>,
     },
     RunEvents {
         after: Option<uuid::Uuid>,

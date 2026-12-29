@@ -23,6 +23,9 @@ use crate::protocol::RunOf;
 use serde_json::Value;
 use std::time::Instant;
 
+/// Where each note is, by its id.
+const ONE_NOTE: &str = "/v1/scratchpad/";
+
 impl Core {
     pub(super) async fn answer(&self, access: &Access, req: &Request) -> Reply {
         let help = matches!(req.path.as_str(), "/" | "/v1/help");
@@ -63,6 +66,13 @@ impl Core {
             ("GET", "/v1/scratchpad") => self.notes_reply(),
             ("POST", "/v1/scratchpad") => self.note_reply(&req.body).await,
             (_, "/v1/scratchpad") => Reply::error(405, "Use GET or POST for /v1/scratchpad."),
+            (_, path) if path.starts_with(ONE_NOTE) => match method {
+                "GET" => self.one_note_reply(&path[ONE_NOTE.len()..]),
+                _ => Reply::error(
+                    405,
+                    "Use GET for one note, and POST /v1/scratchpad to change it.",
+                ),
+            },
             ("GET", "/v1/groups") => match only(&req.query, "computer") {
                 Ok(None) => self.groups_reply(None).await,
                 Ok(Some(computer)) => self.groups_there_reply(&computer).await,

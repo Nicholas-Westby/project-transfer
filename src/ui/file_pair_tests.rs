@@ -8,6 +8,7 @@ fn two(shown: &Shown, wrap: bool) -> Two<'_> {
     Two {
         lines: lines(shown),
         names: ["a here", "a there"],
+        in_order: false,
         whose: ["here", "there"],
         opened: 1,
         wrap,

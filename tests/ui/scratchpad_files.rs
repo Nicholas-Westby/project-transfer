@@ -1,12 +1,13 @@
 //! The files of a scratchpad note: adding and removing them, sending them
 //! with a way to stop, and saving the ones that came.
 
+use crate::ui_support::notes::note;
 use crate::ui_support::{FakeBackend, SIZE, build};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::{Action, NoteSending};
 use project_transfer::scratchpad::files::{Attached, Shelf};
-use project_transfer::scratchpad::{Change, Done, Entry, Note};
+use project_transfer::scratchpad::{Change, Done};
 use project_transfer::ui::{App, FolderPicker};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -118,10 +119,9 @@ fn files_alone_make_a_note_that_can_be_sent_and_stopped() {
     h.get_by_label("Stopped. The note was not sent.");
 }
 
-#[test]
-fn received_files_are_saved_to_a_folder_or_shown() {
+/// A note with a file that another computer sent, and that file.
+fn received(home: &std::path::Path) -> (Arc<FakeBackend>, Vec<Attached>) {
     use project_transfer::manifest::{Entry as Item, Kind};
-    let (d, home) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let kind = Kind::File {
         size: 4,
         mtime_ms: 0,
@@ -131,26 +131,48 @@ fn received_files_are_saved_to_a_folder_or_shown() {
         rel: "mint.txt".into(),
         kind,
     }];
-    let kept = Shelf::open(home.path()).room(&items).unwrap();
+    let kept = Shelf::open(home).room(&items).unwrap();
     std::fs::write(kept.path.join("mint.txt"), "mint").unwrap();
     let files: Vec<Attached> = kept.attached(&items);
     let f = FakeBackend::seeded();
-    let id = uuid::Uuid::from_u128(70);
     f.update(|s| {
         let peer = s.peers[0].peer.clone();
-        let entry = Entry {
-            id,
-            from: Some(peer.id),
-            sender: Some(peer.name),
-            at_ms: 0,
-            files: files.clone(),
-            note: Note {
-                name: "Beds".into(),
-                text: String::new(),
-            },
-        };
+        let mut entry = note(70, Some((peer.id, &peer.name)), "Beds", "");
+        entry.now.files = files.clone();
         s.scratchpad = vec![entry].into();
     });
+    (f, files)
+}
+
+/// It is gone from the disk once nothing has it, so a note that its user
+/// adds it to has to keep it.
+#[test]
+fn a_file_that_came_can_go_into_another_note() {
+    let home = tempfile::tempdir().unwrap();
+    let (f, files) = received(home.path());
+    let picks = Picks {
+        folder: home.path().into(),
+        files: vec![files[0].path.clone()],
+    };
+    let mut h = build(f.clone(), Box::new(picks), SIZE, 1., false);
+    h.run_ok();
+    click(&mut h, "Scratchpad (1)");
+    click(&mut h, "New note");
+    click(&mut h, "Attach files");
+    click(&mut h, "Add files…");
+    click(&mut h, "Save note");
+    let actions = f.actions();
+    let Some(Action::Scratchpad(_, Change::Save(None, _, saved))) = actions.last() else {
+        panic!("{actions:?}")
+    };
+    assert_eq!(*saved, files);
+    assert!(saved[0].kept.is_some());
+}
+
+#[test]
+fn received_files_are_saved_to_a_folder_or_shown() {
+    let (d, home) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (f, files) = received(home.path());
     let mut h = open(&f, d.path());
     // It came without a text, which is nothing to complain of.
     let save = h.get_by_label("Send copy");

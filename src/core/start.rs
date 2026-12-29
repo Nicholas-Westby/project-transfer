@@ -132,6 +132,7 @@ impl AppCore {
             scratchpad_limits: Default::default(),
             shelf: crate::scratchpad::files::Shelf::open(shared.store.root()),
             note_sends: Default::default(),
+            notes_sent: Default::default(),
             notification_limits: Default::default(),
             heard: Default::default(),
             speaker: Arc::new(if window {

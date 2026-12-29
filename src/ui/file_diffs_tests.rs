@@ -33,7 +33,7 @@ fn only_there(r: usize) -> Row {
 fn one_difference_is_said_in_the_singular() {
     let rows = [same(0, 0), changed(1, 1)];
     assert_eq!(
-        sentence(&rows, &all(&rows), "Laptop", false),
+        sentence(&rows, &all(&rows), "on Laptop", false),
         "1 difference: line 2."
     );
 }
@@ -42,7 +42,7 @@ fn one_difference_is_said_in_the_singular() {
 fn lines_only_the_other_copy_has_are_placed_by_its_lines() {
     let rows = [same(0, 0), only_there(1), only_there(2)];
     assert_eq!(
-        sentence(&rows, &all(&rows), "Laptop", false),
+        sentence(&rows, &all(&rows), "on Laptop", false),
         "1 difference: lines 2 to 3 on Laptop."
     );
 }
@@ -59,7 +59,7 @@ fn past_five_differences_the_rest_are_counted() {
         })
         .collect();
     assert_eq!(
-        sentence(&rows, &all(&rows), "Laptop", false),
+        sentence(&rows, &all(&rows), "on Laptop", false),
         "7 differences: line 2, line 4, line 6, line 8, line 10 and 2 more."
     );
 }
@@ -81,7 +81,8 @@ fn the_places_of_one_long_line_are_said_at_once() {
         &format!("a\n{}\nz", prose(&["daily", "weekly", "monthly"])),
         &format!("b\n{}\nz", prose(&["hourly", "weekly", "yearly"])),
     );
-    let said = |two: &crate::viewer::Shown| sentence(&two.rows, &two.differences, "Laptop", false);
+    let said =
+        |two: &crate::viewer::Shown| sentence(&two.rows, &two.differences, "on Laptop", false);
     assert_eq!(said(&two), "3 differences: line 1 and line 2 (2 places).");
     let many = shown(
         &format!("{}\nz", prose(&["daily"; 7])),

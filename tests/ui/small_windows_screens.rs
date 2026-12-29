@@ -3,6 +3,7 @@
 use super::small_windows::H;
 use crate::ui_support::batch::{id, push_batch};
 use crate::ui_support::compact::{compact, crowded, every_kind};
+use crate::ui_support::notes::note;
 use crate::ui_support::{
     FakeBackend, NoPicker, build, sample_preview, with_older_pairing, with_pair_again_prompt,
 };
@@ -10,7 +11,6 @@ use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::{OutgoingPairView, PairState, TransferState, UiState};
 use project_transfer::model::Direction;
-use project_transfer::scratchpad::{Entry, Note};
 use project_transfer::transfer::projects::now_ms;
 use project_transfer::viewer::{Copies, FileAsk, FileView, Opener, Shown};
 use std::sync::Arc;
@@ -72,18 +72,9 @@ fn viewer(s: &mut UiState) {
 /// A note that takes more room than any of these windows has.
 fn long_note(s: &mut UiState) {
     let from = &s.peers[0].peer;
-    s.scratchpad = vec![Entry {
-        id: id(20),
-        from: Some(from.id),
-        sender: Some(from.name.clone()),
-        at_ms: 0,
-        files: vec![],
-        note: Note {
-            name: "Garden plan".into(),
-            text: "Water the tomatoes every second evening.\n".repeat(80),
-        },
-    }]
-    .into();
+    let text = "Water the tomatoes every second evening.\n".repeat(80);
+    let sent = note(20, Some((from.id, &from.name)), "Garden plan", &text);
+    s.scratchpad = vec![sent].into();
 }
 
 /// The same with links, one cut short and more than are listed at once.
@@ -92,7 +83,7 @@ fn note_with_links(s: &mut UiState) {
     let mut notes = s.scratchpad.to_vec();
     let long = "tomatoes/".repeat(60);
     let each = |n| format!("https://beds.example/{n}/{long}\n");
-    notes[0].note.text += &(1..=5).map(each).collect::<String>();
+    notes[0].now.note.text += &(1..=5).map(each).collect::<String>();
     s.scratchpad = notes.into();
 }
 

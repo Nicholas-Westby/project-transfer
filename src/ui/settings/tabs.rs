@@ -80,7 +80,7 @@ impl App {
                 ui,
                 &mut d.receive_notes,
                 "Let paired computers send scratchpad notes",
-                "Notes stay in memory until cleared or you quit. Local programs with Control API access can read and edit them.",
+                "Notes stay in memory until cleared or you quit. A computer can replace the notes it sent, and each note keeps its earlier versions. Local programs with Control API access can read and edit them.",
             );
         }
     }

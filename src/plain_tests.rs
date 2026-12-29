@@ -110,6 +110,9 @@ fn a_computer_named_in_the_apps_own_words_for_one_is_told_by_its_id() {
         "Unnamed computer 0a1b2c3d",
         "unnamed-computer (0a1b2c3d)",
         "Unnamed computer",
+        // Beside "A program replaced this note".
+        "A program",
+        "a Program on this computer",
     ] {
         assert_eq!(
             computer(taken, desk),
@@ -124,11 +127,12 @@ fn a_computer_named_in_the_apps_own_words_for_one_is_told_by_its_id() {
     assert!(!own_words("Computer"));
     assert!(!own_words("This computer's"));
     assert!(!own_words("Unnamed computers of the lab"));
+    assert!(!own_words("A programmer's laptop"));
     assert_eq!(refused("Studio Amber Otter"), None);
     assert_eq!(
         refused("This computer.").unwrap(),
-        "\"This computer.\" is what the app calls a computer in its own words, so other \
-         computers could not tell this one by it. Enter another name."
+        "\"This computer.\" reads as the app's own words, so other computers could not tell \
+         this one by it. Enter another name."
     );
     // Only a computer stands where those words do.
     assert_eq!(project("This computer", desk), "This computer");

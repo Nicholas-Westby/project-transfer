@@ -24,16 +24,21 @@ const LOW: f32 = 340.0;
 /// The viewer's title, `text`, with what goes to the files beside it.
 /// Returns the one asked for.
 pub(super) fn title<'a>(ui: &mut Ui, text: &str, steps: &'a Steps) -> Option<&'a FileAsk> {
-    let (r, go) = match steps.any() {
-        false => (name(ui, text), None),
-        true => {
-            let words = has_words(ui);
-            let row = rows::Ends::new(ui, "the files beside this one").spacing(16.0);
-            row.show(ui, |ui| name(ui, text), |ui| steps.show(ui, words))
-        }
-    };
+    if !steps.any() {
+        let r = name(ui, text);
+        dialogs::titled(ui, &r);
+        return None;
+    }
+    let words = has_words(ui);
+    title_beside(ui, text, |ui| steps.show(ui, words))
+}
+
+/// The title `text` of a sheet with two copies, and `add` at its right end.
+pub(super) fn title_beside<R>(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let row = rows::Ends::new(ui, "beside the title").spacing(16.0);
+    let (r, added) = row.show(ui, |ui| name(ui, text), add);
     dialogs::titled(ui, &r);
-    go
+    added
 }
 
 /// The title's words, in two lines at most: a long path would push the

@@ -35,6 +35,8 @@ pub(super) enum Mark {
     Changed,
     /// Only this copy has it.
     Only,
+    /// Only this one has it, and the other copy came after it.
+    Removed,
 }
 
 impl Mark {
@@ -53,6 +55,7 @@ impl Mark {
             Mark::Same => "",
             Mark::Changed => "~",
             Mark::Only => "+",
+            Mark::Removed => "−",
         }
     }
 }
@@ -129,7 +132,7 @@ fn said(line: &Line<'_>, whose: &str, shown: &str) -> String {
     let what = match line.mark {
         Mark::Same => String::new(),
         Mark::Changed => ", changed".to_string(),
-        Mark::Only => format!(", only {whose}"),
+        Mark::Only | Mark::Removed => format!(", only {whose}"),
     };
     format!("Line {}{on}{what}: {shown}", line.number)
 }

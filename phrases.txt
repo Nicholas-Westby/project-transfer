@@ -144,6 +144,7 @@ BeginPush
 BeginResize
 BindCommand
 BoundParameters
+BringBack
 BrokenPipe
 BTreeMap
 BTreeSet
@@ -166,6 +167,7 @@ CaseCollision
 CaseInsensitive
 cbSize
 CCursor
+CCursorRange
 CentralPanel
 CertificateDer
 CertificateError
@@ -296,6 +298,7 @@ DismissTransfer
 DistinguishedName
 DockItem
 dOCS
+DoubleEndedIterator
 DropGuard
 dSYM
 DTDs
@@ -897,6 +900,7 @@ SelectPeer
 SendEverything
 SentFile
 SentItem
+SentNote
 SentOut
 SentRepeat
 SentStep
@@ -1029,6 +1033,7 @@ TexelCopyBufferLayout
 TexelCopyTextureInfo
 TextDiff
 TextEdit
+TextEditState
 TextFormat
 TextInput
 TextRun

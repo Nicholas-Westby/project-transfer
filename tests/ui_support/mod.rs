@@ -13,6 +13,7 @@ pub mod edges;
 pub mod lint;
 pub mod list;
 pub mod lit;
+pub mod notes;
 pub mod parts;
 pub mod pixels;
 pub mod preview;

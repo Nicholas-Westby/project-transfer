@@ -52,6 +52,9 @@ pub enum Response {
         /// Whether it takes `ScratchpadFiles`.
         #[serde(default)]
         scratchpad_files: bool,
+        /// Whether that may replace a note the asker sent.
+        #[serde(default)]
+        scratchpad_replace: bool,
     },
     Compared(crate::transfer::inventory::Inventory),
     TransferStatus(Option<crate::model::Direction>),

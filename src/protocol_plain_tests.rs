@@ -124,6 +124,7 @@ fn a_status_names_projects_computers_and_commands_plainly() {
         run_events: true,
         command_groups: true,
         scratchpad_files: true,
+        scratchpad_replace: true,
     };
     let Response::Status {
         projects,

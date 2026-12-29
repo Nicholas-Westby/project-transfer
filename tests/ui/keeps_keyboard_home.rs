@@ -58,7 +58,7 @@ const NOTE: Happens = ("another note arrives", |s, on| {
     notes.retain(|e| e.id != id);
     if on {
         let mut first = notes[0].clone();
-        (first.id, first.note.name) = (id, "Tap plan".into());
+        (first.id, first.now.note.name) = (id, "Tap plan".into());
         notes.insert(0, first);
     }
 });

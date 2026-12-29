@@ -49,7 +49,9 @@ pub fn beside(ui: &Ui, opened: u64) -> f32 {
 /// difference until someone does.
 pub fn show(ui: &mut Ui, two: &Two<'_>, sentence: Option<&str>, tall: f32) {
     let bottom = ui.cursor().top() + tall;
-    let mut was = last(ui, two.opened).unwrap_or_else(|| {
+    let known = last(ui, two.opened);
+    let first = known.is_none();
+    let mut was = known.unwrap_or_else(|| {
         let open = BTreeSet::new();
         let (room, layout) = Room::new(ui, two, tall, &open);
         let top = file_panes::top_of(ui, two.opened);
@@ -79,10 +81,11 @@ pub fn show(ui: &mut Ui, two: &Two<'_>, sentence: Option<&str>, tall: f32) {
     let anew = room != was.room || !Arc::ptr_eq(&layout, &was.layout);
     if anew {
         was = was.laid_out(ui, two, room, layout);
-        // The frame a sheet opens in goes unseen: the next has it right.
-        if ui.is_visible() {
-            super::rows::again(ui.ctx(), "the copies got other room");
-        }
+    }
+    // What goes over them was drawn without knowing how wide they are. The
+    // frame a sheet opens in goes unseen: the next has it right.
+    if (anew || first) && ui.is_visible() {
+        super::rows::again(ui.ctx(), "the copies got other room");
     }
     let mut place = was.place(ui, two);
     if let Some(n) = to {

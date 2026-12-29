@@ -40,7 +40,8 @@ impl<'a> Copied<'a> {
     ) -> Option<Copied<'a>> {
         let shown = view.shown.as_deref()?;
         let all = &shown.differences;
-        let differs = file_diffs::summary(shown, peer, wrap);
+        let there = format!("on {peer}");
+        let differs = file_diffs::summary(shown, &there, wrap);
         Some(Copied {
             view,
             shown,
@@ -133,6 +134,7 @@ impl<'a> Copied<'a> {
                 differences: &self.shown.differences,
             },
             names: [&names[0], &names[1]],
+            in_order: false,
             whose: ["here", &there],
             opened: self.view.opened,
             wrap: self.wrap,

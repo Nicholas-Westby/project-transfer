@@ -35,6 +35,7 @@ mod remote;
 mod run_files;
 mod run_limits;
 mod scratchpad;
+mod scratchpad_replace;
 mod shared;
 mod sync;
 mod times;
