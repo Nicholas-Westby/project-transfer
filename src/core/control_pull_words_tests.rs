@@ -62,6 +62,23 @@ fn a_pull_with_no_file_to_bring_says_what_it_did_instead() {
         )
     );
     let told = |plan: Planned| said(Went::Ended(plan.into(), PullEnd::Done(none.clone())));
+    // The check goes on showing these as changes.
+    let name = vec![("app/README.md".to_string(), "why".to_string())];
+    let skipped = Planned {
+        skipped: name.clone(),
+        ..Default::default()
+    };
+    let stays = Planned {
+        left_in_place: name,
+        ..Default::default()
+    };
+    for plan in [skipped, stays] {
+        assert_eq!(
+            told(plan).1,
+            "A program on this computer asked to pull `Garden` from Host: nothing to pull, \
+             apart from what is skipped."
+        );
+    }
     let description = Planned {
         description: true,
         ..Default::default()

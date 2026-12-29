@@ -4,6 +4,7 @@
 //! that a later transfer still tells which of them changed it.
 
 use super::preview::{FolderPreview, Preview, under_any};
+use super::replaced::above;
 use crate::manifest::{Change, Kind};
 use std::collections::BTreeSet;
 
@@ -119,10 +120,16 @@ impl std::fmt::Display for Unfit {
 
 impl std::error::Error for Unfit {}
 
+/// Which of `wanted` are `rel` or a folder it is in.
+fn asked_for<'a>(wanted: &BTreeSet<&'a str>, rel: &str) -> Vec<&'a str> {
+    let paths = above(rel).chain([rel]);
+    paths.filter_map(|p| wanted.get(p).copied()).collect()
+}
+
 /// Leaves only the changes at `asked` ticked in `p`, with the folders they
 /// need, and removes nothing by a line of its own: a path that the sending
 /// computer doesn't have is more likely a slip than a wish to delete it.
-/// Returns the paths that bring no change.
+/// Returns the paths that bring no change, but for those that are skipped.
 pub fn choose(p: &mut Preview, asked: &Paths) -> Result<Vec<String>, Unfit> {
     let names: Vec<&str> = p.folders.iter().map(|f| f.name.as_str()).collect();
     let at = match &asked.folder {
@@ -159,17 +166,15 @@ pub fn choose(p: &mut Preview, asked: &Paths) -> Result<Vec<String>, Unfit> {
         // The folders over what is taken, which it can't go without.
         let mut over = BTreeSet::new();
         for c in f.plan.changes.iter().filter(|c| gives(c)) {
-            let rel = c.rel();
-            let folders = || rel.match_indices('/').map(|(i, _)| &rel[..i]);
-            let hits: Vec<&str> = folders()
-                .chain([rel])
-                .filter_map(|path| wanted.get(path).copied())
-                .collect();
+            let hits = asked_for(&wanted, c.rel());
             if !hits.is_empty() {
                 met.extend(hits);
-                over.extend(folders());
+                over.extend(above(c.rel()));
             }
         }
+        // What is skipped is told as that, with why.
+        let skipped = f.skipped.iter();
+        met.extend(skipped.flat_map(|(rel, _)| asked_for(&wanted, rel)));
         let taken = |c: &Change| {
             gives(c) && (over.contains(c.rel()) || under_any(c.rel(), |p| wanted.contains(p)))
         };

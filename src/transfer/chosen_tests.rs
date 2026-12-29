@@ -156,3 +156,14 @@ fn a_project_of_several_folders_needs_the_folder_named() {
     assert!(goes(&p.folders[0]).is_empty());
     assert_eq!(goes(&p.folders[1]), ["notes.md"]);
 }
+
+/// The answer names it under what is skipped, with why.
+#[test]
+fn a_skipped_path_is_not_one_that_is_the_same_on_both() {
+    let mut f = folder();
+    let skipped = ["CON.txt", "logs/aux"].map(|rel| (rel.to_string(), "why".to_string()));
+    f.skipped = skipped.to_vec();
+    let mut p = preview(vec![f]);
+    let idle = choose(&mut p, &asked(None, &["CON.txt", "logs", "same.md"])).unwrap();
+    assert_eq!(idle, ["same.md"]);
+}

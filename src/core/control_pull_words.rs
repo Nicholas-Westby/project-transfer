@@ -225,7 +225,13 @@ fn finished(job: &Job, plan: &Planned, s: &Summary) -> (bool, String) {
             "{asked}: the files matched already, and `{project}`{on} has the description from \
              {from} now."
         ),
-        (0, 0, 0) if quiet => return (false, format!("{asked}: nothing to {verb}.")),
+        (0, 0, 0) if quiet => {
+            let but = match plan.skipped.is_empty() && plan.left_in_place.is_empty() {
+                true => "",
+                false => ", apart from what is skipped",
+            };
+            return (false, format!("{asked}: nothing to {verb}{but}."));
+        }
         (0, 0, 0) => format!("{asked}: nothing was {done}.{new}"),
         // As the answer says it: a transfer that only removed things
         // came with no files.
