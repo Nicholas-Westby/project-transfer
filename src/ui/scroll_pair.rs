@@ -5,8 +5,8 @@
 
 use super::scroll::{Area, EDGE, after, prompt, stop_at, stop_id};
 use super::scroll_bar;
-use super::scroll_reveal::through;
-use egui::{Rect, ScrollArea, Ui, UiBuilder, Vec2, pos2, vec2};
+use super::scroll_reveal::{reveal, through};
+use egui::{Id, Rect, ScrollArea, Ui, UiBuilder, Vec2, pos2, vec2};
 use std::fmt::Debug;
 use std::hash::Hash;
 use std::ops::Range;
@@ -24,9 +24,17 @@ pub struct Pair<'a> {
     pub wide: f32,
 }
 
+/// Two texts, once drawn.
+pub struct Shown {
+    /// Where they are scrolled to now.
+    pub offset: Vec2,
+    /// Each as a stop for the keyboard, while there is more than shows.
+    pub stops: [Id; 2],
+}
+
 /// Shows `pair` in `area`. `add` draws the rows in sight of one of the two,
 /// 0 the left one and 1 the right. `salt` tells the area from the others
-/// of the `Ui` it is in. Returns where they are scrolled to now.
+/// of the `Ui` it is in.
 #[allow(clippy::disallowed_methods)] // Where every scrolling area is made.
 pub fn show(
     ui: &mut Ui,
@@ -34,10 +42,11 @@ pub fn show(
     pair: Pair<'_>,
     area: ScrollArea,
     mut add: impl FnMut(&mut Ui, usize, Range<usize>),
-) -> Vec2 {
+) -> Shown {
     let stops = [0, 1].map(|i| stop_id(ui, (&salt, i)));
     let (row, rows) = pair.rows;
     let area = Area::from(prompt(area).id_salt(&salt));
+    let mut within = None;
     let drawn = scroll_bar::draw(ui, area, |ui, area, inside| {
         area.show_viewport(ui, |ui, view| {
             inside.enter(ui);
@@ -49,7 +58,7 @@ pub fn show(
             let first = ((view.min.y / row).floor() as usize).min(last);
             let origin = ui.max_rect().min;
             let clip = ui.clip_rect();
-            [0, 1].map(|i| {
+            let shows = [0, 1].map(|i| {
                 let left = origin.x + i as f32 * (half + BETWEEN);
                 let shows = Rect::from_min_size(
                     pos2(left + view.min.x, origin.y + view.min.y),
@@ -68,17 +77,23 @@ pub fn show(
                     add(ui, i, first..last);
                 });
                 shows
-            })
+            });
+            // A control among the rows can be cut off at the edge.
+            let has = ui.memory(|m| m.focused());
+            within = reveal(ui, stops.into_iter().find(|s| has == Some(*s)));
+            shows
         })
     });
     let out = drawn.out;
     let more = out.content_size - out.inner_rect.size();
     for (stop, shows) in stops.into_iter().zip(out.inner) {
         after(ui, stop, more, shows.expand(EDGE));
-        let within = ui.memory(|m| m.has_focus(stop)).then_some(stop);
-        through(ui, within, shows);
     }
-    out.state.clamped_offset()
+    through(ui, within, out.inner_rect);
+    Shown {
+        offset: out.state.clamped_offset(),
+        stops,
+    }
 }
 
 /// How wide each of two texts is in `width` points.

@@ -1,13 +1,28 @@
-use super::super::file_diffs::runs;
 use super::super::file_place::showing;
 use super::*;
 
-fn row(left: Option<usize>, right: Option<usize>, differs: bool) -> Row {
-    Row {
-        left,
-        right,
+/// A row on which the copy on the left has something, or the one on the
+/// right does.
+fn row(left: Option<usize>, right: Option<usize>, differs: bool) -> Piece {
+    Piece {
+        pair: left.or(right).unwrap_or_default(),
+        at: [0..1, 0..1],
+        has: [left.is_some(), right.is_some()],
         differs,
+        fold: None,
     }
+}
+
+/// The runs of `rows` that differ.
+fn runs(rows: &[Piece]) -> Vec<Range<usize>> {
+    let mut runs: Vec<Range<usize>> = Vec::new();
+    for i in (0..rows.len()).filter(|&i| rows[i].differs) {
+        match runs.last_mut() {
+            Some(last) if last.end == i => last.end = i + 1,
+            _ => runs.push(only(i)),
+        }
+    }
+    runs
 }
 
 /// The run that is row `n` alone.
@@ -16,14 +31,14 @@ fn only(n: usize) -> Range<usize> {
 }
 
 /// `total` rows of which those `changed` differ in both copies.
-fn rows(total: usize, changed: &[Range<usize>]) -> Vec<Row> {
+fn rows(total: usize, changed: &[Range<usize>]) -> Vec<Piece> {
     let differs = |n: usize| changed.iter().any(|r| r.contains(&n));
     (0..total)
         .map(|n| row(Some(n), Some(n), differs(n)))
         .collect()
 }
 
-fn marks_of(rows: &[Row], tall: f32) -> Vec<Mark> {
+fn marks_of(rows: &[Piece], tall: f32) -> Vec<Mark> {
     marks(rows, &runs(rows), tall)
 }
 
@@ -95,7 +110,7 @@ fn a_mark_says_which_copy_has_the_lines() {
 }
 
 /// Where a press at `y` on a strip as tall as 20 lines goes, in rows.
-fn goes(rows: &[Row], y: f32, dragged: bool) -> f32 {
+fn goes(rows: &[Piece], y: f32, dragged: bool) -> f32 {
     let (view, runs) = (20.0 * ROW, runs(rows));
     match to(&runs, rows.len(), view, view, y, dragged) {
         To::Difference(n) => showing(runs[n].start, view) / ROW,

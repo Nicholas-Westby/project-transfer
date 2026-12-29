@@ -191,6 +191,7 @@ fn spec_from_settings_applies_removals_and_extras() {
         notifications: Default::default(),
         block_scratchpad: false,
         hide_tours: false,
+        unwrapped: false,
         input_types: Vec::new(),
     };
     let spec = IgnoreSpec::from_settings(&s);

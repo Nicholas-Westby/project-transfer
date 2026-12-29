@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 /// Columns a tab moves to the next multiple of.
-const TAB: usize = 4;
+pub const TAB: usize = 4;
 
 /// How a copy's lines end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,9 +70,6 @@ pub struct Text {
     /// Where each line sits in `body`, without its ending.
     lines: Vec<Range<usize>>,
     pub endings: Endings,
-    /// Columns in the longest line once tabs are spaces, which sets how far
-    /// the panes scroll sideways.
-    pub widest: usize,
 }
 
 impl Text {
@@ -151,25 +148,33 @@ fn split(text: &str) -> Text {
         (false, true) => Endings::Crlf,
         (true, true) => Endings::Mixed,
     };
-    let widest = lines
-        .iter()
-        .map(|r| columns(&text[r.clone()]))
-        .max()
-        .unwrap_or(0);
     Text {
         body: text.to_string(),
         lines,
         endings,
-        widest,
     }
 }
 
-/// How wide `line` is once its tabs are spaces.
-pub fn columns(line: &str) -> usize {
-    line.chars().fold(0, |col, c| match c {
+/// Characters of a line drawn at most on one row, a multiple of `TAB`. A
+/// longer line ends in "…".
+pub const LONGEST: usize = 2_000;
+
+/// Where `line` is cut if it has one row, in bytes. None if all of it shows.
+pub fn cut_at(line: &str) -> Option<usize> {
+    let mut col = 0;
+    line.char_indices().find_map(|(i, c)| {
+        let cut = col >= LONGEST;
+        col = column_after(col, c);
+        cut.then_some(i)
+    })
+}
+
+/// The column after `c`, which is at column `col` of its line.
+pub fn column_after(col: usize, c: char) -> usize {
+    match c {
         '\t' => col + TAB - col % TAB,
         _ => col + 1,
-    })
+    }
 }
 
 /// `line` with each tab widened to the next multiple of four columns.

@@ -155,12 +155,19 @@ pub fn sheet_title_unasked(ui: &mut Ui, title: &str) -> egui::Response {
 /// A sheet's content between its title and its buttons. It scrolls once
 /// the window is too short for all of it, so the buttons stay on the window.
 pub fn sheet_body<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    sheet_body_over(ui, 0.0, add)
+}
+
+/// `sheet_body` over buttons that are `foot` taller than one line of them.
+pub(super) fn sheet_body_over<R>(ui: &mut Ui, foot: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
     // Counted by itself, as the buttons are (`foot`): a line that comes to
     // show above it takes the keyboard off none of its fields.
     let id = ui.scope_id().with("a sheet's body");
     ui.scope_builder(UiBuilder::new().scope_id(id), |ui| {
-        let area = scroll::in_margin(body_area(ui).0);
-        paged(ui, area, add)
+        let (area, room) = body_area(ui);
+        let room = (room - foot).max(LEAST_BODY);
+        let area = area.max_height(room).min_scrolled_height(room);
+        paged(ui, scroll::in_margin(area), add)
     })
     .inner
 }

@@ -2,11 +2,11 @@
 //! it.
 
 use super::file_copies::Copied;
+use super::file_foot::{Asks, Foot};
 use super::file_header;
 use super::file_line::ROW;
 use super::preview::Tick;
-use super::tips::Tips as _;
-use super::{dialogs, said, sheet_room, sheets, tick_mark, widgets};
+use super::{dialogs, said, sheet_room, sheets};
 use crate::core::Action;
 use crate::model::Direction;
 use crate::viewer::{Copies, FileView};
@@ -16,83 +16,79 @@ use egui::Ui;
 /// lines, the bar that moves them sideways and the buttons over them.
 const LEAST: f32 = 4.0 * ROW + 54.0;
 
-/// Draws the viewer for `view` over a preview going `direction`; `folder`
-/// names the file's folder when the project has several, and `tick` is
-/// its line's box. Returns what it asks of the core: to close, on Close,
-/// Escape or a click beside it, or to tick or untick the file.
-pub fn sheet(
-    ui: &mut Ui,
-    view: &FileView,
-    direction: Direction,
-    peer: &str,
-    folder: Option<&str>,
-    tick: Option<Tick>,
-) -> Option<Action> {
-    let title = match folder {
+/// What the viewer is over, and what that says of its file.
+pub struct Over<'a> {
+    /// Where the transfer goes.
+    pub direction: Direction,
+    pub peer: &'a str,
+    /// The file's folder, when the project has several.
+    pub folder: Option<&'a str>,
+    /// The box of the file's line.
+    pub tick: Option<Tick>,
+    /// Long lines go on in the next row.
+    pub wrap: bool,
+}
+
+/// Draws the viewer for `view`. Returns what it asks of the core: to close,
+/// on Close, Escape or a click beside it, to tick or untick the file, or to
+/// have long lines another way.
+pub fn sheet(ui: &mut Ui, view: &FileView, over: &Over<'_>) -> Option<Action> {
+    let Over {
+        direction,
+        peer,
+        tick,
+        wrap,
+        ..
+    } = *over;
+    let title = match over.folder {
         Some(folder) => format!("{} in {folder}", view.ask.rel),
         None => view.ask.rel.clone(),
     };
     let unticked = tick.is_some_and(|t| t != Tick::On);
-    let mut ticked = None;
     let reading = view.shown.as_ref().is_none_or(|s| s.waiting);
     sheets::fills(ui.ctx(), reading);
     let r = dialogs::sheet(ui, "file_view", dialogs::wide(ui), true, |ui| {
         file_header::title(ui, &title);
-        let of = |shown| Copied::new(ui, view, shown, (direction, unticked), peer);
+        let of = |shown| Copied::new(ui, view, shown, (direction, unticked), peer, wrap);
         let copied = view.shown.as_deref().map(of);
+        let foot = Foot {
+            include: tick.map(|t| (t, direction)),
+            wrap: copied
+                .as_ref()
+                .is_none_or(Copied::has_lines)
+                .then_some(wrap),
+        };
+        let more = foot.more(ui);
         match copied {
-            None => dialogs::sheet_body(ui, |ui| loading(ui, view.ask.copies, peer)),
+            None => dialogs::sheet_body_over(ui, more, |ui| loading(ui, view.ask.copies, peer)),
             // The lines get the room the rest leaves, and only they scroll.
             Some(c) if c.has_lines() => {
                 let name = "About these copies";
                 let (about, copies) = (|ui: &mut Ui| c.about(ui), |ui: &mut Ui, h| c.copies(ui, h));
                 // Each opening starts anew, what is over the lines too.
                 ui.push_id(view.opened, |ui| {
-                    sheet_room::split(ui, name, LEAST, about, copies)
+                    sheet_room::split(ui, name, (LEAST, more), about, copies)
                 });
             }
-            Some(c) => dialogs::sheet_body(ui, |ui| {
+            Some(c) => dialogs::sheet_body_over(ui, more, |ui| {
                 c.about(ui);
                 c.copies(ui, 0.0);
             }),
         }
         ui.add_space(12.0);
-        let include = |ui: &mut Ui| {
-            if let Some(t) = tick {
-                ticked = include_box(ui, t, direction);
-            }
-        };
-        dialogs::status_row(ui, include, |ui| widgets::primary(ui, "Close").clicked())
+        foot.show(ui)
     });
-    if let Some(on) = ticked {
-        return Some(Action::Tick {
+    match r.inner {
+        Some(Asks::Include(ticked)) => Some(Action::Tick {
             project: view.ask.project,
             folder: view.ask.folder,
             rel: view.ask.rel.clone(),
-            ticked: on,
-        });
+            ticked,
+        }),
+        Some(Asks::Wrap(on)) => Some(Action::WrapLines(on)),
+        Some(Asks::Close) => Some(Action::CloseFile),
+        None => r.dismissed.then_some(Action::CloseFile),
     }
-    (r.inner || r.dismissed).then_some(Action::CloseFile)
-}
-
-/// The file's box, as its line has it. Returns true to tick it or false
-/// to untick it once changed.
-fn include_box(ui: &mut Ui, tick: Tick, direction: Direction) -> Option<bool> {
-    let verb = match direction {
-        Direction::Push => "push",
-        Direction::Pull => "pull",
-    };
-    let mut on = tick == Tick::On;
-    let label = format!("Include this file in the {verb}");
-    let ticked = on;
-    // `tick_mark::checkbox` has no off state; this fills the box as it does.
-    #[allow(clippy::disallowed_methods)]
-    let r = tick_mark::filled_if(ui, ticked, |ui| {
-        ui.add_enabled(tick != Tick::Under, egui::Checkbox::new(&mut on, label))
-    });
-    tick_mark::note(ui, &r);
-    let r = r.off("The folder it is in is unticked.");
-    r.changed().then_some(on)
 }
 
 fn loading(ui: &mut Ui, copies: Copies, peer: &str) {
@@ -106,4 +102,4 @@ fn loading(ui: &mut Ui, copies: Copies, peer: &str) {
 
 #[cfg(test)]
 #[path = "file_view_tests.rs"]
-mod tests;
+pub(super) mod tests;

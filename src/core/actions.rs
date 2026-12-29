@@ -53,6 +53,8 @@ pub enum Action {
     SetListWidth(ListWidth),
     /// The text size, from Settings or as the zoom keys left it.
     SetTextSize(TextSize),
+    /// Whether long lines of two copies go on in the next row.
+    WrapLines(bool),
     /// The project list as dragged into a new order, which also sorts it
     /// that way.
     SetProjectOrder(Vec<ProjectId>),

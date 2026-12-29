@@ -98,6 +98,9 @@ impl Core {
                 ))),
                 there: None,
                 rows: Vec::new(),
+                within: Vec::new(),
+                differences: Vec::new(),
+                past_cut: false,
                 alike: None,
                 waiting: false,
             })

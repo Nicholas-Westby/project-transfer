@@ -43,7 +43,7 @@ pub(super) fn sheet(
             }
             ui.add_space(4.);
         };
-        sheet_room::split(ui, "About this run", LEAST, about, |ui, tall| {
+        sheet_room::split(ui, "About this run", (LEAST, 0.0), about, |ui, tall| {
             Frame::new()
                 .fill(Palette::of(ui.ctx()).field)
                 .inner_margin(PAD)

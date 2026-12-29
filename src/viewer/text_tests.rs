@@ -52,5 +52,15 @@ fn tabs_widen_to_the_next_stop_of_four() {
     assert_eq!(expand_tabs("ab\tc"), "ab  c");
     assert_eq!(expand_tabs("abcd\te"), "abcd    e");
     assert!(matches!(expand_tabs("plain"), Cow::Borrowed(_)));
-    assert_eq!(text(&decode(b"ab\tc\nx", 6)).widest, 5);
+}
+
+#[test]
+fn a_line_is_cut_where_one_row_shows_no_more_of_it() {
+    assert_eq!(cut_at(&"x".repeat(LONGEST)), None);
+    assert_eq!(cut_at(&"x".repeat(LONGEST + 1)), Some(LONGEST));
+    // In bytes, and a tab is as wide as it is drawn.
+    assert_eq!(cut_at(&"é".repeat(LONGEST + 1)), Some(2 * LONGEST));
+    let tabs = "\t".repeat(LONGEST / TAB);
+    assert_eq!(cut_at(&tabs), None);
+    assert_eq!(cut_at(&format!("{tabs}x")), Some(LONGEST / TAB));
 }

@@ -73,6 +73,7 @@ async fn start(answer: Option<Option<Permissions>>) -> Instance {
         notifications: Default::default(),
         block_scratchpad: false,
         hide_tours: false,
+        unwrapped: false,
         input_types: Vec::new(),
     };
     let (tx, mut rx) = mpsc::unbounded_channel();

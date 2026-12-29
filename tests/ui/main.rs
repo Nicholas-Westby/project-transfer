@@ -161,6 +161,7 @@ mod viewer_reading;
 mod viewer_scroll;
 mod viewer_strip;
 mod viewer_within;
+mod viewer_wrap;
 mod waiting;
 mod window;
 mod window_drag;

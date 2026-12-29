@@ -33,6 +33,7 @@ fn me() -> InstanceSettings {
         notifications: Default::default(),
         block_scratchpad: false,
         hide_tours: false,
+        unwrapped: false,
         input_types: Vec::new(),
     }
 }

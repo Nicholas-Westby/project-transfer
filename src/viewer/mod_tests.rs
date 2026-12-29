@@ -258,3 +258,26 @@ fn a_link_here_is_named_as_a_link_and_never_followed() {
     let why = read_local(dir.path(), "up/secret.txt").unwrap_err();
     assert!(why.contains("passes through a symbolic link"), "{why}");
 }
+
+#[test]
+fn a_difference_past_where_a_line_is_cut_is_told() {
+    let line = "word ".repeat(text::LONGEST / 5);
+    let part = |text: String| {
+        Some(Ok(FilePart {
+            size: text.len() as u64,
+            mtime_ms: 5,
+            bytes: text.into_bytes(),
+        }))
+    };
+    let past = |a: String, b: String| {
+        let shown = Shown::build(part(a), part(b));
+        assert!(!shown.differences.is_empty());
+        shown.past_cut
+    };
+    assert!(past(format!("{line}end"), format!("{line}END")));
+    // Also after one that is in sight.
+    assert!(past(format!("old {line}end"), format!("new {line}END")));
+    assert!(!past(format!("old {line}end"), format!("new {line}end")));
+    assert!(!past(format!("{line}end"), format!("{line}end\nmore")));
+    assert!(!past("old".into(), "new".into()));
+}

@@ -53,24 +53,27 @@ pub fn filled<R>(
 
 /// A body whose main part scrolls by itself, such as a file's lines, under
 /// what is said of it, called `name`. `main` is told how tall
-/// to make it: all the room that is left. Neither scrolls inside the other:
-/// in a window that would leave the main part less than `least`, what is
-/// over it scrolls by itself, as text does. Only one without room for half
-/// of that, as with very large text, scrolls the body too.
+/// to make it: all the room that is left, over buttons that are `foot` taller
+/// than one line. Neither scrolls inside the other: in a window that would
+/// leave the main part less than `least`, what is over it scrolls by itself,
+/// as text does. Only one without room for half of that, as with very large
+/// text, scrolls the body too.
 pub fn split<R>(
     ui: &mut Ui,
     name: &str,
-    least: f32,
+    (least, foot): (f32, f32),
     over: impl FnOnce(&mut Ui),
     main: impl FnOnce(&mut Ui, f32) -> R,
 ) -> R {
     let (area, room) = body_area(ui);
+    let room = room - foot;
     let most = (room - least).max(LEAST_OVER);
     if room - most < least / 2.0 {
         let both = |ui: &mut Ui| {
             over(ui);
             main(ui, least)
         };
+        let area = area.max_height(room).min_scrolled_height(room);
         return scroll::show(ui, scroll::in_margin(area), both).inner;
     }
     let bottom = ui.cursor().top() + room;

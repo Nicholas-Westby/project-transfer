@@ -1,9 +1,11 @@
 //! Two copies of a text lined up row by row, so the same lines sit side
 //! by side and a line only one copy has faces a gap.
 
+use super::pairs::pairs;
+use super::within::Words;
 use similar::{Algorithm, DiffTag, capture_diff_slices_deadline};
 use std::ops::Range;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 /// One row of the side-by-side view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,11 +18,15 @@ pub struct Row {
 }
 
 /// Lines `left` and `right` up, the way a line diff matches them, giving
-/// up on a closer match once `budget` has passed. Every line of each side
-/// appears exactly once, in order.
-pub fn align(left: &[&str], right: &[&str], budget: Duration) -> Vec<Row> {
-    let deadline = Some(Instant::now() + budget);
-    let ops = capture_diff_slices_deadline(Algorithm::Myers, left, right, deadline);
+/// up on a closer match at `by`. Every line of each side appears exactly
+/// once, in order.
+pub fn align<'a>(
+    left: &[&'a str],
+    right: &[&'a str],
+    words: &mut Words<'a>,
+    by: Instant,
+) -> Vec<Row> {
+    let ops = capture_diff_slices_deadline(Algorithm::Myers, left, right, Some(by));
     let mut rows = Vec::with_capacity(left.len().max(right.len()));
     for op in ops {
         let (tag, old, new) = op.as_tag_tuple();
@@ -40,46 +46,51 @@ pub fn align(left: &[&str], right: &[&str], budget: Duration) -> Vec<Row> {
                 right: Some(r),
                 differs: true,
             })),
-            // Changed lines face each other; the longer side runs on
-            // against gaps.
+            // Changed lines face each other, and those that are like none
+            // of the other side do as they come.
             DiffTag::Replace => {
-                for k in 0..old.len().max(new.len()) {
-                    rows.push(Row {
-                        left: (k < old.len()).then(|| old.start + k),
-                        right: (k < new.len()).then(|| new.start + k),
-                        differs: true,
-                    });
+                let both = pairs(&left[old.clone()], &right[new.clone()], words, by);
+                let (mut l, mut r) = (old.start, new.start);
+                let mut facing = |old: Range<usize>, new: Range<usize>| {
+                    rows.extend((0..old.len().max(new.len())).map(|k| {
+                        let l = (k < old.len()).then(|| old.start + k);
+                        let r = (k < new.len()).then(|| new.start + k);
+                        // A match that was given up on leaves some that don't.
+                        let differs = l.map(|l| left[l]) != r.map(|r| right[r]);
+                        Row {
+                            left: l,
+                            right: r,
+                            differs,
+                        }
+                    }));
+                };
+                for (i, j) in both {
+                    let (i, j) = (old.start + i, new.start + j);
+                    // Those that are like none of the other side: the longer
+                    // side runs on against gaps.
+                    facing(l..i, r..j);
+                    facing(i..i + 1, j..j + 1);
+                    (l, r) = (i + 1, j + 1);
                 }
+                facing(l..old.end, r..new.end);
             }
         }
     }
     rows
 }
 
-/// What two lines that differ don't have in common, as a range of bytes of
-/// each: all between the start and the end they share. None where they
-/// share neither, as all of both is otherwise.
-pub fn apart(a: &str, b: &str) -> Option<[Range<usize>; 2]> {
-    let same = |(x, y): &(u8, u8)| x == y;
-    let mut start = a.bytes().zip(b.bytes()).take_while(same).count();
-    // Two letters of several bytes may share some of them.
-    while !a.is_char_boundary(start) {
-        start -= 1;
-    }
-    let rest = [&a[start..], &b[start..]].map(|t| t.bytes().rev());
-    let [x, y] = rest;
-    let mut end = x.zip(y).take_while(same).count();
-    while !a.is_char_boundary(a.len() - end) {
-        end -= 1;
-    }
-    (start + end > 0).then(|| [a, b].map(|t| start..t.len() - end))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
-    const BUDGET: Duration = Duration::from_secs(2);
+    fn align(left: &[&str], right: &[&str]) -> Vec<Row> {
+        within(left, right, Duration::from_secs(2))
+    }
+
+    fn within(left: &[&str], right: &[&str], budget: Duration) -> Vec<Row> {
+        super::align(left, right, &mut Words::default(), Instant::now() + budget)
+    }
 
     fn row(left: Option<usize>, right: Option<usize>, differs: bool) -> Row {
         Row {
@@ -101,7 +112,7 @@ mod tests {
             "// more",
         ];
         assert_eq!(
-            align(&here, &there, BUDGET),
+            align(&here, &there),
             vec![
                 row(Some(0), Some(0), false),
                 row(Some(1), Some(1), true),
@@ -113,39 +124,48 @@ mod tests {
         );
     }
 
-    /// What each of two lines has that the other doesn't.
-    fn parts<'a>(a: &'a str, b: &'a str) -> Option<[&'a str; 2]> {
-        apart(a, b).map(|[x, y]| [&a[x], &b[y]])
-    }
-
+    /// One line on top would else have each of the others face a stranger.
     #[test]
-    fn what_two_lines_dont_share_is_between_their_common_start_and_end() {
-        assert_eq!(parts("port = 8080;", "port = 9090;"), Some(["808", "909"]));
-        assert_eq!(parts("seeds and twine", "seeds twine"), Some(["and ", ""]));
-        assert_eq!(apart("seeds twine", "seeds"), Some([5..11, 5..5]));
-        // A letter that comes again is counted once, at the start.
-        assert_eq!(apart("aa", "aaa"), Some([2..2, 2..3]));
-        assert_eq!(parts("blank ", "blank"), Some([" ", ""]));
-        // Nothing in common, or nothing there.
-        assert_eq!(parts("old", "new"), None);
-        assert_eq!(parts("", "new"), None);
-    }
-
-    /// Letters of more than one byte can share some of them.
-    #[test]
-    fn a_letter_is_never_cut_in_two() {
-        // é is C3 A9, è C3 A8 and ĩ C4 A9.
-        assert_eq!(parts("café au", "cafè au"), Some(["é", "è"]));
-        assert_eq!(parts("xé", "xĩ"), Some(["é", "ĩ"]));
-        assert_eq!(parts("é", "è"), None);
-        assert_eq!(parts("é", "ĩ"), None);
-        assert_eq!(parts("🌱 beans", "🌲 beans"), Some(["🌱", "🌲"]));
+    fn a_changed_line_faces_the_one_it_is_most_like() {
+        let here = ["let beds = 4;", "let rows = 12;", "let path = 0.5;"];
+        let there = [
+            "// All in metres.",
+            "let beds = 5;",
+            "let rows = 14;",
+            "let path = 0.6;",
+        ];
+        assert_eq!(
+            align(&here, &there),
+            vec![
+                row(None, Some(0), true),
+                row(Some(0), Some(1), true),
+                row(Some(1), Some(2), true),
+                row(Some(2), Some(3), true),
+            ]
+        );
     }
 
     #[test]
     fn empty_copies_give_no_rows_and_one_empty_side_gives_gaps() {
-        assert!(align(&[], &[], BUDGET).is_empty());
-        assert_eq!(align(&["a"], &[], BUDGET), vec![row(Some(0), None, true)]);
+        assert!(align(&[], &[]).is_empty());
+        assert_eq!(align(&["a"], &[]), vec![row(Some(0), None, true)]);
+    }
+
+    /// Nothing says of a line that is the same that it changed, however soon
+    /// the search for a match ends.
+    #[test]
+    fn lines_that_face_each_other_and_are_the_same_never_differ() {
+        let here: Vec<String> = (0..3_000).map(|i| format!("{}", i * 7 % 10)).collect();
+        let there: Vec<String> = (0..3_000).map(|i| format!("{}", i * 3 % 10)).collect();
+        let here: Vec<&str> = here.iter().map(String::as_str).collect();
+        let there: Vec<&str> = there.iter().map(String::as_str).collect();
+        for r in within(&here, &there, Duration::ZERO) {
+            let same = r
+                .left
+                .zip(r.right)
+                .is_some_and(|(l, r)| here[l] == there[r]);
+            assert_eq!(r.differs, !same, "{r:?}");
+        }
     }
 
     #[test]
@@ -158,7 +178,7 @@ mod tests {
             .collect();
         let here: Vec<&str> = here.iter().map(String::as_str).collect();
         let there: Vec<&str> = there.iter().map(String::as_str).collect();
-        let rows = align(&here, &there, Duration::from_millis(300));
+        let rows = within(&here, &there, Duration::from_millis(300));
         let left: Vec<usize> = rows.iter().filter_map(|r| r.left).collect();
         let right: Vec<usize> = rows.iter().filter_map(|r| r.right).collect();
         assert_eq!(left, (0..20_000).collect::<Vec<_>>());

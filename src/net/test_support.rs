@@ -40,6 +40,7 @@ pub(super) fn shared(
         watch: Default::default(),
         list_width: Default::default(),
         text_size: Default::default(),
+        unwrapped: false,
         control_api: Default::default(),
         control_transfers: Default::default(),
         remote_timeout: Default::default(),

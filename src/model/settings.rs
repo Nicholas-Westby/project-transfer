@@ -192,6 +192,10 @@ pub struct InstanceSettings {
     /// left it.
     #[serde(default, deserialize_with = "forgiving")]
     pub text_size: TextSize,
+    /// Whether two copies side by side have each line on one row, however
+    /// long, as its user last left the box under them.
+    #[serde(default, deserialize_with = "forgiving")]
+    pub unwrapped: bool,
 }
 
 /// How large the window draws everything, in percent of the size it was

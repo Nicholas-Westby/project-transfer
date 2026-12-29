@@ -1,29 +1,31 @@
-//! One line of a copy in the viewer. Lines never wrap. Each has its number,
-//! a sign where it differs from the other copy, and a line under what
-//! differs in it, so none of that rests on colour.
+//! One line of a copy in the viewer, or as much of it as goes on one row.
+//! Each has its number, a sign where it differs from the other copy, and a
+//! line under what differs in it, so none of that rests on colour.
 
+use super::file_marks::shown_line;
+use super::said;
 use super::theme::Palette;
-use crate::viewer::rows::{Row, apart};
-use crate::viewer::text::{Text, columns, expand_tabs};
+use crate::viewer::text::Text;
+use egui::epaint::text::Glyph;
 use egui::text::CCursor;
 use egui::{
-    Align, Align2, Color32, FontId, Galley, Label, Layout, Rangef, Rect, RichText, Role, Sense, Ui,
-    UiBuilder, WidgetInfo, vec2,
+    Align, Align2, Color32, FontId, Galley, Label, Layout, Rangef, Rect, RichText, Role, Sense,
+    Shape, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
-use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::Arc;
 
-/// The height of one line.
+/// The height of one row.
 pub const ROW: f32 = 18.0;
-/// Characters of a line drawn at most; a longer line ends in "…".
-const LONGEST: usize = 2_000;
 const FONT: f32 = 13.0;
 /// Room left of each line.
-const PAD: f32 = 6.0;
+pub(super) const PAD: f32 = 6.0;
 /// The line under what differs in a line, and the one where it lacks what
 /// the other copy has.
 const THIN: f32 = 2.0;
+/// Half the foot of that last one, which a line alone is easily missed
+/// without.
+const FOOT: f32 = 4.0;
 
 /// What a line is beside the other copy.
 #[derive(Clone, Copy, PartialEq)]
@@ -36,8 +38,8 @@ pub(super) enum Mark {
 }
 
 impl Mark {
-    pub(super) fn of(row: Row, other_has: bool) -> Mark {
-        match (row.differs, other_has) {
+    pub(super) fn of(differs: bool, other_has: bool) -> Mark {
+        match (differs, other_has) {
             (false, _) => Mark::Same,
             (true, true) => Mark::Changed,
             (true, false) => Mark::Only,
@@ -55,13 +57,28 @@ impl Mark {
     }
 }
 
-/// One line to draw: its number from 1, what it is, and its text, of which
-/// `part` differs from the line it faces (`parts`).
+/// What to draw on one row: a line, or a part of one.
 pub(super) struct Line<'a> {
+    /// The line's number, from 1.
     pub number: usize,
+    /// It started on a row before this one, which has the number.
+    pub goes_on: bool,
     pub mark: Mark,
     pub text: &'a str,
-    pub part: Option<Range<usize>>,
+    /// What of the text differs from what it faces, in characters as they
+    /// are drawn (`file_marks`).
+    pub parts: Vec<Range<usize>>,
+}
+
+/// One row of a copy.
+#[derive(Default)]
+pub(super) struct Cell<'a> {
+    pub fill: Option<Color32>,
+    /// It is one of several rows of a line that differs somewhere: a rule
+    /// beside the numbers holds them together.
+    pub held: bool,
+    /// None where the copy has nothing to face what the other one has.
+    pub line: Option<Line<'a>>,
 }
 
 /// The gutter before the lines: the widest number, a space and the sign.
@@ -72,7 +89,7 @@ pub(super) struct Gutter {
 
 impl Gutter {
     pub(super) fn for_lines(ui: &Ui, lines: usize) -> Gutter {
-        let glyph = glyph_width(ui);
+        let glyph = glyph_width(ui, '0');
         let digits = lines.max(1).to_string().len() as f32;
         Gutter {
             width: (digits + 3.0) * glyph + PAD,
@@ -86,14 +103,14 @@ impl Gutter {
     }
 }
 
-/// How wide a pane's content is for lines `columns` wide.
-pub(super) fn content_width(ui: &Ui, columns: usize) -> f32 {
-    columns.min(LONGEST + 1) as f32 * glyph_width(ui) + 2.0 * PAD
+/// What lines are written in.
+pub(super) fn font() -> FontId {
+    FontId::monospace(FONT)
 }
 
-fn glyph_width(ui: &Ui) -> f32 {
-    let font = FontId::monospace(FONT);
-    ui.ctx().fonts_mut(|f| f.glyph_width(&font, '0'))
+/// How wide `c` is in a line.
+pub(super) fn glyph_width(ui: &Ui, c: char) -> f32 {
+    ui.ctx().fonts_mut(|f| f.glyph_width(&font(), c))
 }
 
 /// A changed line, or one only this side has, in the change color; the gap
@@ -108,86 +125,156 @@ pub(super) fn tint(pal: &Palette, differs: bool, has_line: bool) -> Option<Color
 
 /// A line as a screen reader says it: "Line 7, changed: …".
 fn said(line: &Line<'_>, whose: &str, shown: &str) -> String {
-    let number = line.number;
-    match line.mark {
-        Mark::Same => format!("Line {number}: {shown}"),
-        Mark::Changed => format!("Line {number}, changed: {shown}"),
-        Mark::Only => format!("Line {number}, only {whose}: {shown}"),
-    }
+    let on = if line.goes_on { " goes on" } else { "" };
+    let what = match line.mark {
+        Mark::Same => String::new(),
+        Mark::Changed => ", changed".to_string(),
+        Mark::Only => format!(", only {whose}"),
+    };
+    format!("Line {}{on}{what}: {shown}", line.number)
 }
 
-pub(super) fn draw_line(
-    ui: &mut Ui,
-    line: Option<Line<'_>>,
-    whose: &str,
-    gutter: &Gutter,
-    width: f32,
-    fill: Option<Color32>,
-) {
+/// Draws one row, `width` wide, of the copy `whose` says.
+pub(super) fn draw_cell(ui: &mut Ui, cell: Cell<'_>, whose: &str, gutter: &Gutter, width: f32) {
     let (rect, _) = ui.allocate_exact_size(vec2(width, ROW), Sense::hover());
-    if let Some(fill) = fill {
-        ui.painter().rect_filled(rect, 0.0, fill);
-    }
-    let Some(line) = line else {
-        return;
-    };
     let pal = Palette::of(ui.ctx());
-    let font = FontId::monospace(FONT);
-    // The number and the sign are painted: the line's words say both. They
-    // stay where they are while the text scrolls sideways under them.
     let shows = ui.clip_rect();
     let left = rect.with_min_x(rect.left().max(shows.left())).left_center();
-    let number_end = left + vec2(gutter.width - 2.0 * gutter.glyph - PAD, 0.0);
     let p = ui.painter();
-    p.text(
-        number_end,
-        Align2::RIGHT_CENTER,
-        line.number.to_string(),
-        font.clone(),
-        pal.muted(),
-    );
+    if let Some(fill) = cell.fill {
+        p.rect_filled(rect, 0.0, fill);
+    }
+    if cell.held {
+        rule(ui, rect, gutter);
+    }
+    let Some(line) = cell.line else {
+        return;
+    };
+    // The number and the sign are painted: the line's words say both. They
+    // stay where they are while the text scrolls sideways under them.
+    let number_end = left + vec2(gutter.width - 2.0 * gutter.glyph - PAD, 0.0);
+    if !line.goes_on {
+        p.text(
+            number_end,
+            Align2::RIGHT_CENTER,
+            line.number.to_string(),
+            font(),
+            pal.muted(),
+        );
+    }
     let sign_at = left + vec2(gutter.width - 1.5 * gutter.glyph - PAD / 2.0, 0.0);
     p.text(
         sign_at,
         Align2::CENTER_CENTER,
         line.mark.sign(),
-        font.clone(),
+        font(),
         pal.ink,
     );
     let shown = shown_line(line.text);
     let inner = UiBuilder::new()
         .max_rect(rect.with_min_x(rect.left() + gutter.width))
         .layout(Layout::left_to_right(Align::Center));
-    let said = said(&line, whose, &shown);
+    let name = said(&line, whose, &shown);
     ui.scope_builder(inner, |ui| {
         ui.set_clip_rect(shows.with_min_x(left.x + gutter.width - PAD / 2.0));
-        if let Some(part) = &line.part {
+        if !line.parts.is_empty() {
             let galley = laid_out(ui, shown.to_string());
-            draw_part(ui, &pal, &galley, part, ui.max_rect());
+            for part in &line.parts {
+                draw_part(ui, &pal, &galley, part, ui.max_rect());
+            }
         }
-        let text = RichText::new(shown.as_ref()).font(font).color(pal.ink);
-        ui.add(Label::new(text).extend())
-            .widget_info(|| WidgetInfo::labeled(Role::Label, true, &said));
+        let text = RichText::new(shown.as_ref()).font(font()).color(pal.ink);
+        let r = ui.add(Label::new(text).extend());
+        r.widget_info(|| WidgetInfo::labeled(Role::Label, true, &name));
+        if let Some(words) = words(&shown, &line.parts) {
+            said::described(&r, &format!("Differs: {words}"));
+        }
     });
+}
+
+/// Draws the rule beside the numbers on the row at `rect`: it is one of
+/// several of a line that differs somewhere.
+pub(super) fn rule(ui: &Ui, rect: Rect, gutter: &Gutter) {
+    let left = rect.left().max(ui.clip_rect().left());
+    let x = left + gutter.width - PAD;
+    let down = Rect::from_x_y_ranges(x - 1.0..=x, rect.y_range());
+    ui.painter()
+        .rect_filled(down, 0.0, Palette::of(ui.ctx()).changed);
+}
+
+/// What the marks are on, for whoever doesn't see them.
+fn words(shown: &str, parts: &[Range<usize>]) -> Option<String> {
+    let part = |r: &Range<usize>| {
+        shown
+            .chars()
+            .skip(r.start)
+            .take(r.len())
+            .collect::<String>()
+    };
+    let some = parts.iter().filter(|r| !r.is_empty()).map(part);
+    let all: Vec<String> = some.collect();
+    (!all.is_empty()).then(|| all.join(", "))
 }
 
 /// `text` as a line shows it, for where its characters are.
 fn laid_out(ui: &Ui, text: String) -> Arc<Galley> {
-    let font = FontId::monospace(FONT);
     ui.painter()
-        .layout_no_wrap(text, font, Color32::PLACEHOLDER)
+        .layout_no_wrap(text, font(), Color32::PLACEHOLDER)
+}
+
+/// Where `part` of `text` is, in points from where that starts. A part with
+/// nothing in it is in the blank beside its place, if there is one: on the
+/// edge of a letter, the sign for it would look like a part of that.
+fn across(ui: &Ui, text: &Galley, part: &Range<usize>) -> Rangef {
+    let glyphs = text.rows.first().map_or(&[][..], |row| &row.glyphs);
+    if glyphs.len() != text.text().chars().count() {
+        // egui has some to spare in a word that is written from right to
+        // left, which puts the places of all that follows out of step.
+        let wide = |n: usize| {
+            let before = text.text().chars().take(n).collect();
+            laid_out(ui, before).size().x
+        };
+        return Rangef::new(wide(part.start), wide(part.end));
+    }
+    let x = |n: usize| text.pos_from_cursor(CCursor::new(n)).left();
+    if !part.is_empty() {
+        return Rangef::new(x(part.start), x(part.end));
+    }
+    let half = |g: Option<&Glyph>| {
+        let blank = g.filter(|g| g.chr.is_whitespace());
+        blank.map(|g| g.advance_width / 2.0)
+    };
+    let before = part.start.checked_sub(1).and_then(|n| glyphs.get(n));
+    let after = glyphs.get(part.start);
+    let aside = match (half(before), half(after)) {
+        (Some(half), _) => -half,
+        (None, Some(half)) => half,
+        // Nothing else is there.
+        (None, None) if after.is_none() => PAD / 2.0,
+        (None, None) if before.is_none() => -THIN,
+        (None, None) => 0.0,
+    };
+    Rangef::point(x(part.start) + aside)
 }
 
 /// Draws what differs in a line, `part` of its text, behind it: tinted more
 /// than the rest, with a line under it, so that it takes no eye for the
 /// tint. `rect` is where the text goes.
 fn draw_part(ui: &Ui, pal: &Palette, text: &Galley, part: &Range<usize>, rect: Rect) {
-    let x = |n: usize| rect.left() + text.pos_from_cursor(CCursor::new(n)).left();
-    let across = Rangef::new(x(part.start), x(part.end));
+    let across = across(ui, text, part);
+    let across = Rangef::new(rect.left() + across.min, rect.left() + across.max);
     let p = ui.painter();
     if across.span() < THIN {
-        let here = Rect::from_x_y_ranges(across.min..=across.min + THIN, rect.y_range());
+        let (middle, foot) = (across.center(), rect.bottom());
+        let here = Rangef::point(middle).expand(THIN / 2.0);
+        let here = Rect::from_x_y_ranges(here, rect.y_range());
         p.rect_filled(here, 0.0, pal.changed);
+        let foot = vec![
+            pos2(middle - FOOT, foot),
+            pos2(middle, foot - FOOT - 1.0),
+            pos2(middle + FOOT, foot),
+        ];
+        p.add(Shape::convex_polygon(foot, pal.changed, egui::Stroke::NONE));
         return;
     }
     let all = Rect::from_x_y_ranges(across, rect.y_range());
@@ -200,45 +287,6 @@ pub(super) fn reach(ui: &Ui, line: &str, n: usize) -> f32 {
     laid_out(ui, shown_line(line).chars().take(n).collect())
         .size()
         .x
-}
-
-/// What two lines that face each other don't have in common, in characters
-/// as they are drawn. The "…" a long line ends in stands for the rest.
-pub(super) fn parts(lines: [&str; 2]) -> Option<[Range<usize>; 2]> {
-    let apart = apart(lines[0], lines[1])?;
-    Some([0, 1].map(|i| {
-        let (line, at) = (lines[i], &apart[i]);
-        let long = column(line, line.len()) > LONGEST;
-        match column(line, at.start) {
-            start if long && start >= LONGEST => LONGEST..LONGEST + 1,
-            start => start..column(line, at.end),
-        }
-    }))
-}
-
-/// How many characters are drawn before `byte` of `line`, with the "…".
-fn column(line: &str, byte: usize) -> usize {
-    columns(head(&line[..byte])).min(LONGEST + 1)
-}
-
-/// What of `text` can matter to how it is drawn: a minified line can be a
-/// megabyte.
-fn head(text: &str) -> &str {
-    let end = text.char_indices().nth(LONGEST + 1);
-    end.map_or(text, |(i, _)| &text[..i])
-}
-
-/// `text` as drawn: tabs as spaces, cut to `LONGEST` characters.
-fn shown_line(text: &str) -> Cow<'_, str> {
-    cut(expand_tabs(head(text)))
-}
-
-/// `line`, cut to `LONGEST` characters for drawing.
-fn cut(line: Cow<'_, str>) -> Cow<'_, str> {
-    match line.char_indices().nth(LONGEST) {
-        Some((i, _)) => Cow::Owned(format!("{}…", &line[..i])),
-        None => line,
-    }
 }
 
 #[cfg(test)]

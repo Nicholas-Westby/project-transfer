@@ -37,9 +37,14 @@ fn preview(size: [f32; 2]) -> (Arc<FakeBackend>, H) {
     (fake, h)
 }
 
-fn open(size: [f32; 2], view: FileView) -> H {
+/// Has long lines go on in the next row, as they do unless its user has said
+/// otherwise, or each line on one.
+fn open(size: [f32; 2], view: FileView, wrap: bool) -> H {
     let (fake, h) = preview(size);
-    fake.update(|s| s.file_view = Some(view));
+    fake.update(|s| {
+        s.me.unwrapped = !wrap;
+        s.file_view = Some(view);
+    });
     h
 }
 
@@ -67,12 +72,18 @@ fn view(here: &str, there: &str) -> FileView {
 
 /// The viewer in a window of `size` over two copies.
 pub fn viewing(size: [f32; 2], here: &str, there: &str) -> H {
-    open(size, view(here, there))
+    open(size, view(here, there), true)
 }
 
-/// The viewer over a file only this computer has.
-pub fn viewing_one(size: [f32; 2], here: &str) -> H {
-    open(size, one(here))
+/// `viewing` with each line on one row, however long.
+pub fn viewing_unwrapped(size: [f32; 2], here: &str, there: &str) -> H {
+    open(size, view(here, there), false)
+}
+
+/// The viewer over a file only this computer has, with each line on one row
+/// or not.
+pub fn viewing_one(size: [f32; 2], here: &str, wrap: bool) -> H {
+    open(size, one(here), wrap)
 }
 
 fn one(here: &str) -> FileView {
@@ -87,6 +98,8 @@ fn half(both: &Shown, waiting: bool) -> Shown {
     Shown {
         there: None,
         rows: Vec::new(),
+        within: Vec::new(),
+        differences: Vec::new(),
         alike: None,
         waiting,
         ..both.clone()
@@ -138,6 +151,11 @@ impl Reading {
         self.view = view(here, there);
         self.view.opened = opened;
         self.view.ask.rel = rel.into();
+    }
+
+    /// Long lines go on in the next row, or each is on one.
+    pub fn wraps(&self, wrap: bool) {
+        self.fake.update(|s| s.me.unwrapped = !wrap);
     }
 
     /// What the window has asked the core for.

@@ -9,9 +9,9 @@
 //! differ in more than colour. The sentence on what differs and the buttons
 //! beside it say and do the same without a pointer.
 
+use super::file_layout::Piece;
 use super::file_line::ROW;
 use super::theme::{self, Palette};
-use crate::viewer::rows::Row;
 use egui::accesskit::Action;
 use egui::emath::GuiRounding as _;
 use egui::{CornerRadius, CursorIcon, Rangef, Rect, Role, Sense, Stroke, StrokeKind, Ui};
@@ -41,10 +41,10 @@ const NEAR: f32 = 5.0;
 /// How far the pointer moves before a press is a drag.
 const STILL: f32 = 3.0;
 
-/// The strip for two copies whose `rows` differ in `runs`.
+/// The strip for two copies whose rows, `pieces`, differ in `runs`.
 #[derive(Clone, Copy)]
 pub struct Strip<'a> {
-    pub rows: &'a [Row],
+    pub pieces: &'a [Piece],
     pub runs: &'a [Range<usize>],
     /// Where it goes: `within`.
     pub at: Rect,
@@ -66,9 +66,9 @@ struct Mark {
     has: [bool; 2],
 }
 
-/// The marks for `runs` of `rows` on a strip `tall` points tall.
-fn marks(rows: &[Row], runs: &[Range<usize>], tall: f32) -> Vec<Mark> {
-    let scale = tall / rows.len().max(1) as f32;
+/// The marks for `runs` of `pieces` on a strip `tall` points tall.
+fn marks(pieces: &[Piece], runs: &[Range<usize>], tall: f32) -> Vec<Mark> {
+    let scale = tall / pieces.len().max(1) as f32;
     let top = |run: &Range<usize>| (run.start as f32 * scale).min(tall - LEAST).max(0.0);
     let mut out: Vec<Mark> = Vec::new();
     // Whether the last one left no room for a gap: the next shares its mark.
@@ -79,11 +79,8 @@ fn marks(rows: &[Row], runs: &[Range<usize>], tall: f32) -> Vec<Mark> {
         let most = runs.get(n + 1).map_or(tall, |next| top(next) - APART);
         let shares = most < from + THIN;
         let at = Rangef::new(from, if shares { end } else { end.min(most) });
-        let lines = &rows[run.clone()];
-        let has = [
-            lines.iter().any(|r| r.left.is_some()),
-            lines.iter().any(|r| r.right.is_some()),
-        ];
+        let some = &pieces[run.clone()];
+        let has = [0, 1].map(|i| some.iter().any(|p| p.has[i]));
         match out.last_mut() {
             Some(last) if shared => {
                 last.at.max = at.max;
@@ -166,12 +163,12 @@ impl Strip<'_> {
             // At the pointer: under the strip is far from it.
             r.on_hover_text_at_pointer(TIP);
             let by = ui.input(|i| i.smooth_scroll_delta().y);
-            let end = self.rows.len() as f32 * ROW - self.at.height();
+            let end = self.pieces.len() as f32 * ROW - self.at.height();
             let down = (offset - by).clamp(0.0, end.max(0.0));
             return (over && by != 0.0).then_some(To::Down(down));
         }
         let (inside, view) = (self.at.shrink(EDGE), self.at.height());
-        let (rows, y) = (self.rows.len(), pos?.y - inside.top());
+        let (rows, y) = (self.pieces.len(), pos?.y - inside.top());
         Some(to(self.runs, rows, view, inside.height(), y, dragged))
     }
 
@@ -186,7 +183,7 @@ impl Strip<'_> {
         let round = CornerRadius::same(theme::form(ui.ctx()).radius.min(3));
         // As a bar's track is.
         ui.painter().rect_filled(self.at, round, pal.ground);
-        for mark in marks(self.rows, self.runs, tall) {
+        for mark in marks(self.pieces, self.runs, tall) {
             let across = match mark.has {
                 [true, false] => Rangef::new(inside.left(), middle - 1.0),
                 [false, true] => Rangef::new(middle + 1.0, inside.right()),
@@ -196,7 +193,7 @@ impl Strip<'_> {
             let mark = mark.round_to_pixels(pixels);
             ui.painter().rect_filled(mark, 0.0, pal.changed);
         }
-        let part = frame(self.rows.len(), self.at.height(), tall, offset);
+        let part = frame(self.pieces.len(), self.at.height(), tall, offset);
         let part = Rect::from_x_y_ranges(inside.x_range(), down(part));
         let frame = part.round_to_pixels(pixels).expand(EDGE);
         // A line of the ground inside it, or it would be lost on a long mark.

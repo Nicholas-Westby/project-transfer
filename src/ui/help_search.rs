@@ -55,7 +55,7 @@ const GUIDE: &[(&str, &str, &str)] = &[
     (
         "Push, pull and sync",
         "mirror transfer preview newer diff changes marks scroll",
-        "Push sends the selected project to the other computer. Pull brings its copy here. Sync suggests one direction. Review the preview before continuing. Click a file to compare copies or untick it to keep the destination version. The copies open at their first difference. The strip beside them marks where they differ: click or drag on it to go there, or use Previous difference and Next difference. A transfer can replace or delete files.",
+        "Push sends the selected project to the other computer. Pull brings its copy here. Sync suggests one direction. Review the preview before continuing. Click a file to compare copies or untick it to keep the destination version. The copies open at their first difference. What changed in a line is underlined. The strip beside them marks where they differ: click or drag on it to go there, or use Previous difference and Next difference. Long lines wrap, and a long part that is the same is folded: click it to open it, or untick Wrap lines to keep each line on one row. A transfer can replace or delete files.",
     ),
     (
         "Ignore rules and Explain a path",

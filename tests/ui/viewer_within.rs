@@ -3,7 +3,7 @@
 //! brings it into view sideways too. Without that the line reads the same
 //! in both copies.
 
-use crate::ui_support::viewer::{HERE, THERE, pane, rect, viewing, wheel};
+use crate::ui_support::viewer::{HERE, THERE, pane, rect, viewing, viewing_unwrapped, wheel};
 use crate::ui_support::{SIZE, SMALLEST};
 use egui::{Rect, Shape, vec2};
 use egui_kittest::Harness;
@@ -30,7 +30,7 @@ fn copies(wide: usize, at: &[(usize, usize)]) -> (String, String) {
 
 fn open(size: [f32; 2], wide: usize, at: &[(usize, usize)]) -> H {
     let (here, there) = copies(wide, at);
-    let mut h = viewing(size, &here, &there);
+    let mut h = viewing_unwrapped(size, &here, &there);
     h.run_ok();
     h
 }
@@ -88,8 +88,8 @@ fn a_change_far_to_the_right_shows_as_the_viewer_opens() {
                 let [part] = parts(&h, pane)[..] else {
                     panic!("{said}: {:?}", parts(&h, pane))
                 };
-                // One character, whole, with some of the line before it.
-                assert!((6.0..10.0).contains(&part.width()), "{said}: {part:?}");
+                // The word it is in, whole, with some of the line before it.
+                assert!((6.0..40.0).contains(&part.width()), "{said}: {part:?}");
                 assert_eq!(part.height(), 18.0, "{said}");
                 let left = rect(&h, pane).left();
                 assert!(part.left() > left + 60.0, "{said}: {part:?} {left}");
@@ -198,12 +198,13 @@ fn what_differs_in_a_line_stands_out_from_the_rest_of_it() {
         );
         assert!((a.width() - 6.0 * char).abs() < 1.0, "{a:?}");
         assert!(a.y_range().contains(l.center().y));
-        // Where words are missing, a thin line says where.
-        let wide = if pane == HERE { 4.0 * char } else { 2.0 };
+        // Where words are missing, a thin line in the blank there says so.
+        let (wide, at) = match pane {
+            HERE => (3.0 * char, 7.5),
+            _ => (2.0, 5.5),
+        };
         assert!((b.width() - wide).abs() < 1.0, "{pane}: {b:?}");
-        assert!(
-            (b.left() - m.left() - 6.0 * char).abs() < 2.0,
-            "{b:?} {m:?}"
-        );
+        let middle = b.center().x - m.left();
+        assert!((middle - at * char).abs() < 1.0, "{b:?} {m:?}");
     }
 }

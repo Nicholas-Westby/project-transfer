@@ -70,6 +70,7 @@ pub fn seeded_state() -> UiState {
         notifications: Default::default(),
         block_scratchpad: false,
         hide_tours: false,
+        unwrapped: false,
         input_types: Vec::new(),
     };
     let mut s = UiState::new(me, 47820);

@@ -44,9 +44,11 @@ fn a_keyboard_that_was_moved_while_the_file_is_read_stays_there() {
     let (file, mut h) = reading(SIZE, &here, &there);
     file.opens();
     h.run_ok();
-    h.key_press(Key::Tab);
-    h.run_ok();
-    assert_eq!(focused_name(&h), "Close");
+    for on in ["Wrap lines", "Close"] {
+        h.key_press(Key::Tab);
+        h.run_ok();
+        assert_eq!(focused_name(&h), on);
+    }
     file.here();
     h.run_ok();
     assert_eq!(focused_name(&h), "Close");

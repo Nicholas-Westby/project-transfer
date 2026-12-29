@@ -4,8 +4,12 @@ use egui::{
     Event, Modifiers, MouseWheelSource, MouseWheelUnit, RawInput, Rect, TouchPhase, pos2, vec2,
 };
 
-pub fn text(lines: usize, word: &str) -> Text {
-    let body: String = (0..lines).map(|i| format!("{word} {i}\n")).collect();
+pub fn body(lines: usize, word: &str) -> String {
+    (0..lines).map(|i| format!("{word} {i}\n")).collect()
+}
+
+fn text(lines: usize, word: &str) -> Text {
+    let body = body(lines, word);
     match decode(body.as_bytes(), body.len() as u64) {
         Body::Text(t) => t,
         Body::Binary => unreachable!(),
@@ -39,14 +43,26 @@ pub fn wheel(x: f32) -> Vec<Event> {
 }
 
 #[test]
-fn one_copy_scrolls_on_its_own() {
-    let only = text(1_000, "only");
+fn one_copy_scrolls_on_its_own_and_stays_there_as_its_lines_are_laid_out_anew() {
+    let only = text(1_000, &"many words ".repeat(20));
     let ctx = egui::Context::default();
-    let mut offset = Vec2::ZERO;
-    for events in [vec![], wheel(300.0)] {
-        frame(&ctx, events, |ui| {
-            offset = single(ui, &only, "a here", offset, 500.0);
-        });
-    }
-    assert!(offset.y > 0.0, "{offset:?}");
+    let top = |events, wrap| {
+        let one = One {
+            text: &only,
+            name: "a here",
+            opened: 7,
+            wrap,
+        };
+        frame(&ctx, events, |ui| single(ui, &one, 500.0));
+        // The wheel goes on for a moment.
+        (0..60).for_each(|_| frame(&ctx, vec![], |ui| single(ui, &one, 500.0)));
+        let mut top = None;
+        frame(&ctx, vec![], |ui| top = top_of(ui, 7));
+        top
+    };
+    assert_eq!(top(vec![], true), None);
+    let wrapped = top(wheel(300.0), true);
+    assert!(wrapped.is_some());
+    assert_eq!(top(vec![], false), wrapped);
+    assert_eq!(top(vec![], true), wrapped);
 }

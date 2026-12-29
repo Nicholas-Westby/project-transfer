@@ -280,6 +280,7 @@ DeleteProject
 DeleteSharedCommand
 DerivedCoreProperties
 DeserializeOwned
+DiffOp
 DiffTag
 DigitallySignedStruct
 DirBuilder
@@ -1145,6 +1146,7 @@ WorkerGuard
 WorkingDirectory
 WorldPeeps
 WouldBlock
+WrapLines
 WriteI
 WriteLine
 WritesTo

@@ -1,6 +1,7 @@
 //! The large sheet over the project view for a transfer: comparing, the
 //! preview, progress, and the result.
 
+use super::file_view::Over;
 use super::preview_folders::folder_lines;
 use super::preview_keys;
 use super::preview_view::Picked;
@@ -122,10 +123,14 @@ impl App {
                 }
                 self.ignore_sheet(ui, s, &[(None, p)], &peer);
                 if let Some(v) = &s.file_view {
-                    let (folder, tick) = (folder_of(p, v), viewed_tick(p, v));
-                    if let Some(a) =
-                        file_view::sheet(ui, v, p.request.direction, &peer, folder, tick)
-                    {
+                    let over = Over {
+                        direction: p.request.direction,
+                        peer: &peer,
+                        folder: folder_of(p, v),
+                        tick: viewed_tick(p, v),
+                        wrap: !s.me.unwrapped,
+                    };
+                    if let Some(a) = file_view::sheet(ui, v, &over) {
                         self.act(a);
                     }
                 }

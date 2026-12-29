@@ -1,24 +1,30 @@
 //! Showing one file of a transfer's preview: each computer's copy read
 //! as text, lined up side by side when both have it.
 
+pub mod differences;
+mod pairs;
 pub mod rows;
 pub mod text;
+pub mod within;
 
 use crate::manifest::{Change, Entry, Kind, mtime_ms};
 use crate::model::{Direction, FolderId, InstanceId, ProjectId};
 use crate::net::FilePart;
 use crate::protocol::MAX_PART;
 use crate::transfer::{Preview, safe_join};
+use differences::{Difference, differences};
 use rows::{Row, align};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use text::{Body, Text, Unseen, decode};
+use within::{Stretch, Words, stretches};
 
 /// How long lining two copies up may take before it settles for a rougher
-/// match.
+/// match, and finding what differs within their lines after that.
 const ALIGN_BUDGET: Duration = Duration::from_secs(2);
+const WITHIN_BUDGET: Duration = Duration::from_millis(500);
 
 /// Which copies of a file a line of the preview is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,6 +143,13 @@ pub struct Shown {
     pub there: Option<Result<Pane, String>>,
     /// The two copies lined up; empty unless both are text.
     pub rows: Vec<Row>,
+    /// For each row, what differs within its two lines. Empty for one that
+    /// is the same, or whose lines have too little in common to say.
+    pub within: Vec<Box<[Stretch]>>,
+    /// What there is to go through, in order.
+    pub differences: Vec<Difference>,
+    /// Some of these are past where a line is cut that has one row.
+    pub past_cut: bool,
     /// Set when both copies are text and every row matches.
     pub alike: Option<Alike>,
     /// Only the copy here so far; the other computer's is still read.
@@ -161,25 +174,27 @@ impl Shown {
         };
         let here = here.map(|r| r.map(pane));
         let there = there.map(|r| r.map(pane));
-        let rows = match (&here, &there) {
+        let texts = match (&here, &there) {
             (Some(Ok(a)), Some(Ok(b))) => match (&a.body, &b.body) {
-                (Body::Text(ta), Body::Text(tb)) => {
-                    let mut rows = align(&ta.lines(), &tb.lines(), ALIGN_BUDGET);
-                    settle_cut_end(&mut rows, (ta, a.cut), (tb, b.cut));
-                    Some(rows)
-                }
+                (Body::Text(ta), Body::Text(tb)) => Some([(ta, a.cut), (tb, b.cut)]),
                 _ => None,
             },
             _ => None,
         };
-        let alike = rows
-            .as_ref()
-            .filter(|rows| !rows.iter().any(|r| r.differs))
-            .map(|_| kind);
+        let (rows, within) = texts.map_or_else(Default::default, |[a, b]| compare(a, b));
+        let differences = differences(&rows, &within);
+        let past_cut = texts.is_some_and(|[(a, _), (b, _)]| {
+            let past = |d: &Difference| d.is_past_cut([a, b], &rows, &within);
+            differences.iter().any(past)
+        });
+        let alike = texts.filter(|_| differences.is_empty()).map(|_| kind);
         Shown {
             here,
             there,
-            rows: rows.unwrap_or_default(),
+            rows,
+            within,
+            differences,
+            past_cut,
             alike,
             waiting: false,
         }
@@ -191,6 +206,22 @@ impl Shown {
         let copies = [&self.here, &self.there].into_iter().flatten().flatten();
         copies.into_iter().any(|p| p.cut)
     }
+}
+
+/// Lines two texts up, and finds what differs within the lines that face
+/// each other. Each is (lines, cut).
+fn compare(left: (&Text, bool), right: (&Text, bool)) -> (Vec<Row>, Vec<Box<[Stretch]>>) {
+    let mut words = Words::default();
+    let (a, b) = (left.0.lines(), right.0.lines());
+    let mut rows = align(&a, &b, &mut words, Instant::now() + ALIGN_BUDGET);
+    settle_cut_end(&mut rows, left, right);
+    let by = Instant::now() + WITHIN_BUDGET;
+    let within = rows.iter().map(|r| match (r.left, r.right) {
+        (Some(l), Some(r2)) if r.differs => stretches(a[l], b[r2], &mut words, by),
+        _ => Box::default(),
+    });
+    let within = within.collect();
+    (rows, within)
 }
 
 /// Past where a cut copy stops, rows at the end aren't known to differ: a

@@ -57,12 +57,22 @@ back to your work. To hide the **Tour** buttons and the list in Help, untick
 3. **Push** sends this copy, **Pull** brings the other copy here, and **Sync**
    suggests a direction based on recent changes. Each transfer goes one way.
 4. Review the preview. Click a file to compare both copies or untick it to
-   leave it alone. The copies open at their first difference, with what
-   changed in each line underlined. **Next difference** goes on to the
-   others, and marks beside the copies show where they are: click one to go
-   there. **A mirror can replace or delete destination files.** Changes that
-   would overwrite newer work start unticked, and so does what you left
-   unticked on the project's page.
+   leave it alone. **A mirror can replace or delete destination files.**
+   Changes that would overwrite newer work start unticked, and so does what
+   you left unticked on the project's page.
+
+### Compare two copies
+
+Both copies of a file open side by side at their first difference, with each
+word that changed underlined and a small mark where a line lacks words that
+the other one has. **Next difference** goes on to the others, also within one
+long line. The marks beside the copies show where they are: click one to go
+there.
+
+Long lines go on in the next row, in both copies at the same place, so that
+what stayed the same stays side by side. A long stretch that is the same is
+folded: click **… characters the same** to open it. Untick **Wrap lines** to
+keep each line on one row, which shows up to 2,000 characters of it.
 
 ### See what differs
 

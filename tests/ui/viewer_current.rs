@@ -56,7 +56,8 @@ fn frames(h: &H, name: &str) -> Vec<Rect> {
 /// differences: in words, and by the line round it in both copies.
 #[track_caller]
 fn is_at(h: &H, n: usize, (at, all): (usize, usize)) {
-    h.get_by_label(&format!("{at} of {all}"));
+    let change = "“line” here, “now” on Desktop Swift Heron.";
+    h.get_by_label(&format!("{at} of {all}. Line {n}: {change}"));
     for (name, word) in [(HERE, "line"), (THERE, "now")] {
         let line = rect(h, &format!("Line {n}, changed: {word} {n}"));
         let [frame] = frames(h, name)[..] else {
@@ -157,12 +158,12 @@ fn a_press_on_the_strip_is_at_the_difference_it_goes_to() {
 #[test]
 fn the_count_is_said_when_it_changes_and_left_out_for_one_difference() {
     let h = open(300, &[8, 100]);
-    let count = h.get_by_label("1 of 2");
+    let count = h.get_by_label("1 of 2. Line 8: “line” here, “now” on Desktop Swift Heron.");
     assert_eq!(count.accesskit_node().data().live(), Some(Live::Polite));
-    let count = rect(&h, "1 of 2");
+    let count = count.rect();
     assert!(count.left() >= rect(&h, NEXT).right(), "{count:?}");
     let h = open(300, &[150]);
     h.get_by_label("1 difference: line 150.");
-    assert!(h.query_by_label("1 of 1").is_none());
+    assert!(h.query_by_label_contains("1 of 1").is_none());
     assert!(off(&h, NEXT) && off(&h, PREVIOUS));
 }

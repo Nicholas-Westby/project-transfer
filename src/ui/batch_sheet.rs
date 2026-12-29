@@ -2,6 +2,7 @@
 //! preview of them all (`batch_preview`), progress, and each one's result.
 
 use super::batch_preview::{self, Pick};
+use super::file_view::Over;
 use super::said;
 use super::theme::Palette;
 use super::transfer_sheet::{cancel_row, done_row, folder_of, viewed_tick};
@@ -104,17 +105,17 @@ impl App {
                 .find(|p| p.request.project == v.ask.project)?;
             Some((v, p))
         });
-        if let Some((v, p)) = open
-            && let Some(a) = file_view::sheet(
-                ui,
-                v,
-                p.request.direction,
+        if let Some((v, p)) = open {
+            let over = Over {
+                direction: p.request.direction,
                 peer,
-                folder_of(p, v),
-                viewed_tick(p, v),
-            )
-        {
-            self.act(a);
+                folder: folder_of(p, v),
+                tick: viewed_tick(p, v),
+                wrap: !s.me.unwrapped,
+            };
+            if let Some(a) = file_view::sheet(ui, v, &over) {
+                self.act(a);
+            }
         }
         match (r.dismissed, answer) {
             (true, _) | (_, Some(false)) => Some(Action::CancelTransfer),

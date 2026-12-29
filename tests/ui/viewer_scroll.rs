@@ -3,7 +3,7 @@
 
 use crate::ui_support::a11y::{dialogs, name, nodes, upright_bars};
 use crate::ui_support::viewer::{
-    HERE, THERE, full, plain, rect, text, viewing, viewing_one, wheel,
+    HERE, THERE, full, plain, rect, text, viewing, viewing_one, viewing_unwrapped, wheel,
 };
 use crate::ui_support::{SIZE, SMALLEST};
 use egui::accesskit::Role;
@@ -43,8 +43,12 @@ fn one_bar_moves_both_copies_and_nothing_around_them_scrolls() {
             ("full", full(300, 0)),
             ("plain", plain(300, 0)),
             ("wide", full(300, 400)),
+            ("wrapped", full(300, 400)),
         ] {
-            let mut h = viewing(size, &here, &there);
+            let mut h = match what {
+                "wrapped" => viewing(size, &here, &there),
+                _ => viewing_unwrapped(size, &here, &there),
+            };
             h.run_ok();
             let said = format!("{what} at {size:?}");
             let mut bars = upright_bars(&h);
@@ -126,7 +130,7 @@ fn turning_the_wheel_over_either_copy_moves_both_each_way() {
     let here = text(200, 400).join("\n");
     // On the first page, or it would not open there.
     let there = here.replacen("line 3 ", "now 3 ", 1);
-    let mut h = viewing(SIZE, &here, &there);
+    let mut h = viewing_unwrapped(SIZE, &here, &there);
     h.run_ok();
     let before = starts(&h, 1);
     assert_eq!(before.len(), 2);
@@ -160,8 +164,8 @@ fn turning_the_wheel_over_either_copy_moves_both_each_way() {
 #[test]
 fn a_copy_scrolled_sideways_stays_where_it_is() {
     let long = text(50, 400).join("\n");
-    let two = viewing(SIZE, &long, &plain(50, 400).1);
-    let one = viewing_one(SIZE, &long);
+    let two = viewing_unwrapped(SIZE, &long, &plain(50, 400).1);
+    let one = viewing_one(SIZE, &long, false);
     for mut h in [two, one] {
         h.run_ok();
         h.get_by_label(HERE).focus();
@@ -247,25 +251,31 @@ fn the_keyboard_starts_on_a_control_that_is_on() {
 #[test]
 fn a_long_line_stops_at_the_edge_of_its_copy() {
     let (here, there) = plain(50, 400);
-    let mut h = viewing(SIZE, &here, &there);
-    h.run_ok();
-    let (a, b) = (rect(&h, HERE), rect(&h, THERE));
-    let mut drawn = 0;
-    for c in &h.output().shapes {
-        if let egui::Shape::Text(t) = &c.shape
-            && t.galley.text().contains("and more")
-            && t.galley.text().starts_with("line ")
-        {
-            let shows = c.clip_rect.intersect(t.visual_bounding_rect());
-            let inside = [a, b].iter().any(|r| r.expand(1.0).contains_rect(shows));
-            assert!(
-                inside || !shows.is_positive(),
-                "{shows:?} in {a:?} or {b:?}"
-            );
-            drawn += 1;
+    let both = [viewing, viewing_unwrapped];
+    for (open, wraps) in both.into_iter().zip([true, false]) {
+        let mut h = open(SIZE, &here, &there);
+        h.run_ok();
+        let (a, b) = (rect(&h, HERE), rect(&h, THERE));
+        let mut drawn = 0;
+        for c in &h.output().shapes {
+            if let egui::Shape::Text(t) = &c.shape
+                && t.galley.text().contains("and more")
+            {
+                let all = t.visual_bounding_rect();
+                let shows = c.clip_rect.intersect(all);
+                let inside = [a, b].iter().any(|r| r.expand(1.0).contains_rect(shows));
+                assert!(
+                    inside || !shows.is_positive(),
+                    "{shows:?} in {a:?} or {b:?}"
+                );
+                // Where lines go on in the next row, none of one is cut off.
+                let cut = all.right() > shows.right() + 1.0;
+                assert_eq!(cut, !wraps, "{all:?} in {a:?} or {b:?}");
+                drawn += 1;
+            }
         }
+        assert!(drawn > 20, "{drawn}");
     }
-    assert!(drawn > 20, "{drawn}");
 }
 
 /// The room for the panes is worked out before anyone sees them.

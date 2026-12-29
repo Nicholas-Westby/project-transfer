@@ -8,7 +8,7 @@ use egui_kittest::kittest::Queryable;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-fn fetched(bytes: &[u8]) -> Option<Result<FilePart, String>> {
+pub fn fetched(bytes: &[u8]) -> Option<Result<FilePart, String>> {
     Some(Ok(FilePart {
         size: bytes.len() as u64,
         mtime_ms: now_ms() - 3 * 60_000,
@@ -16,7 +16,7 @@ fn fetched(bytes: &[u8]) -> Option<Result<FilePart, String>> {
     }))
 }
 
-fn view(copies: Copies, shown: Option<Shown>) -> FileView {
+pub fn view(copies: Copies, shown: Option<Shown>) -> FileView {
     FileView {
         ask: FileAsk {
             peer: uuid::Uuid::from_u128(2),
@@ -31,6 +31,17 @@ fn view(copies: Copies, shown: Option<Shown>) -> FileView {
     }
 }
 
+/// The viewer is over a push to Desk.
+pub fn push() -> Over<'static> {
+    Over {
+        direction: Direction::Push,
+        peer: "Desk",
+        folder: None,
+        tick: None,
+        wrap: true,
+    }
+}
+
 /// The viewer over a push to Desk, and whether it asked to close.
 fn harness(v: FileView) -> Harness<'static, bool> {
     Harness::builder()
@@ -38,7 +49,7 @@ fn harness(v: FileView) -> Harness<'static, bool> {
         .with_size(egui::vec2(1200.0, 800.0))
         .build_ui_state(
             move |ui, closed: &mut bool| {
-                if sheet(ui, &v, Direction::Push, "Desk", None, None) == Some(Action::CloseFile) {
+                if sheet(ui, &v, &push()) == Some(Action::CloseFile) {
                     *closed = true;
                 }
             },
@@ -269,7 +280,7 @@ fn each_opening_starts_at_the_top() {
         .with_size(egui::vec2(1200.0, 800.0))
         .build_ui_state(
             |ui, v: &mut FileView| {
-                sheet(ui, v, Direction::Push, "Desk", None, None);
+                sheet(ui, v, &push());
             },
             v,
         );
