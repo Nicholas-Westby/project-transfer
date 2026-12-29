@@ -7,7 +7,7 @@
 //! the keyboard on nothing, so a ring that leaves a control nearby counts
 //! for nothing, then with the keyboard on the control.
 
-use crate::ui_support::a11y::takes_focus;
+use crate::ui_support::a11y::{focused_name, takes_focus};
 use crate::ui_support::parts::grab_near;
 use crate::ui_support::pixels::{MARK, each_look, marked, marked_at, ratio};
 use crate::ui_support::{FakeBackend, NoPicker, SIZE, build, with_drawings};
@@ -15,7 +15,7 @@ use egui::accesskit::Role;
 use egui::{Rect, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use project_transfer::core::{TransferState, UiState};
+use project_transfer::core::{TransferState, UiState, UpdateState};
 use project_transfer::ui::App;
 use std::sync::Arc;
 
@@ -121,6 +121,30 @@ fn a_main_button_shows_focus_and_keeps_its_size() {
         shows_focus(tag, h, &[label]);
         let apart = ratio(rest, edge(h));
         assert!(apart < MARK, "{tag}: its edge changed by {apart:.1}:1");
+    });
+}
+
+/// One that turned itself off keeps the keyboard, and still shows it.
+#[test]
+fn a_button_that_went_off_under_the_keyboard_shows_focus() {
+    let (fake, mut h) = window(|s| s.update = UpdateState::Checking);
+    click(&mut h, "Settings");
+    let label = "Check for updates";
+    each_look(&fake, &mut h, |tag, _, h| {
+        nothing_focused(h);
+        h.get_by_label(label).scroll_to_me();
+        h.run_ok();
+        let rect = h.get_by_label(label).rect();
+        let before = grab_near(h, rect.expand(ROUND));
+        fake.update(|s| s.update = UpdateState::Ready);
+        h.run_ok();
+        h.get_by_label(label).focus();
+        h.run_ok();
+        fake.update(|s| s.update = UpdateState::Checking);
+        h.run_ok();
+        assert_eq!(focused_name(h), label);
+        let n = marked(&before, &grab_near(h, rect.expand(ROUND)), rect, PPP);
+        assert!(n >= ENOUGH, "{tag}: the keyboard changed {n} pixels");
     });
 }
 

@@ -19,6 +19,8 @@ pub(super) fn button(ui: &mut Ui, on: bool, button: Button<'_>) -> Response {
     ui.multiply_opacity(ui.visuals().disabled_alpha());
     let r = ui.add(button.sense(Sense::focusable_noninteractive()));
     ui.set_opacity(opacity);
+    // egui rings only what can be pressed.
+    super::focus::ring(ui, &r, r.rect);
     ui.ctx().accesskit_node_builder(r.id, |n| n.set_disabled());
     r
 }

@@ -4,7 +4,9 @@
 use super::find_hits::{Goes, Hit, find};
 use super::theme::Palette;
 use super::widgets;
-use super::{App, Sheet, dialogs, focus, groups_sheet, help, marks, said, scratchpad, settings};
+use super::{
+    App, Sheet, dialogs, focus, groups_sheet, help, marks, said, scratchpad, settings, sheets,
+};
 use crate::core::{Action, TransferState, UiState};
 use crate::model::Os;
 use egui::text::LayoutJob;
@@ -28,9 +30,11 @@ pub(super) fn keys() -> &'static str {
 }
 
 impl App {
-    /// Opens it on its keys, unless something is open that asks first.
+    /// Opens it on its keys, unless something is open that asks first, or
+    /// is about to open.
     pub(super) fn find_keys(&mut self, ui: &Ui, s: &UiState) {
-        let free = self.view.sheet == Sheet::None
+        let free = !sheets::any(ui.ctx())
+            && self.view.sheet == Sheet::None
             && self.view.confirm.is_none()
             && matches!(s.transfer, TransferState::Idle)
             && s.pair_prompt.is_none()

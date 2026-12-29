@@ -3,14 +3,17 @@
 //! control that is off says why in words; a badge opens its meaning; a cut
 //! path keeps its whole text.
 
+use super::compact_reveal::click_at;
 use crate::ui_support::a11y::{focused_name, name, nodes, takes_focus};
 use crate::ui_support::remote::offered;
+use crate::ui_support::shots::home::listed;
 use crate::ui_support::typed::{typed, with_release};
 use crate::ui_support::{FakeBackend, NoPicker, SIZE, SMALLEST, build, buttons, ui_harness};
 use egui::accesskit::Role;
 use egui::{Frame, Key, Rect, pos2, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::input_types::InputType;
+use project_transfer::ui::Backend;
 
 #[test]
 fn sync_says_what_it_does_to_a_screen_reader_and_with_the_keyboard_on_it() {
@@ -21,6 +24,26 @@ fn sync_says_what_it_does_to_a_screen_reader_and_with_the_keyboard_on_it() {
     sync.focus();
     h.run();
     h.get_by_label_contains("whichever way has more files with newer changes");
+}
+
+/// It lies over what stands under its control, such as the next project.
+/// egui lets a click through a tip that shows under the pointer.
+#[test]
+fn a_click_goes_through_a_tip_that_shows_for_the_keyboard() {
+    let fake = listed(0);
+    let second = Backend::snapshot(&*fake).projects[1].id;
+    let mut h = ui_harness(fake);
+    h.get_by_label_contains("garden-planner. ").focus();
+    h.run_ok();
+    let next = h.get_by_label_contains("tide-tables. ").rect().center();
+    let mut words = h.query_all_by_role(Role::Label);
+    assert!(words.any(|n| n.rect().contains(next)), "no tip lies there");
+    drop(words);
+    h.hover_at(next);
+    h.run_ok();
+    click_at(&mut h, next);
+    h.run_ok();
+    assert_eq!(h.state().view.selected, Some(second));
 }
 
 #[test]

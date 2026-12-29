@@ -150,6 +150,11 @@ pub(super) fn begin(ctx: &Context) {
     }
 }
 
+/// Whether a sheet shows, as of the frame before.
+pub(super) fn any(ctx: &Context) -> bool {
+    state(ctx, |s| !s.open.is_empty())
+}
+
 /// Says before a sheet is drawn whether what it is for is still to come,
 /// such as a file that is being read. The keyboard waits on what there is
 /// until then, and unless someone moved it, goes where it starts in a sheet

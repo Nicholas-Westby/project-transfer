@@ -1,12 +1,16 @@
 //! "Find anything": what it finds and where each hit leads. It never
 //! starts a transfer or a command itself.
 
-use crate::ui_support::{FakeBackend, ui_harness};
+use crate::ui_support::a11y::dialogs;
+use crate::ui_support::shots::home::listed;
+use crate::ui_support::shots::page_viewer::over_the_page;
+use crate::ui_support::{FakeBackend, proposals, ui_harness};
 use egui::accesskit::{Role, Toggled};
 use egui::{Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, TouchPhase, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::Action;
+use project_transfer::transfer::check::Side;
 use project_transfer::ui::{App, Sheet};
 use std::sync::Arc;
 
@@ -143,13 +147,33 @@ fn the_wheel_can_scroll_the_chosen_row_away() {
     assert_eq!(chosen(&h), Some(under));
 }
 
-/// Something that asks first keeps the keys.
+/// Something that asks first keeps the keys, and so does what another
+/// computer or the page under it opened.
 #[test]
 fn its_keys_do_nothing_over_another_sheet() {
-    let mut h = ui_harness(FakeBackend::seeded());
-    h.get_by_label("Settings").click();
-    h.run_ok();
-    h.key_press_modifiers(Modifiers::COMMAND, Key::K);
-    h.run_ok();
-    assert!(matches!(h.state().view.sheet, Sheet::Settings(_)));
+    let named = |h: &H| -> Vec<_> {
+        let all = dialogs(h);
+        all.iter().map(|d| d.accesskit_node().label()).collect()
+    };
+    let settings = |h: &mut H| h.get_by_label("Settings").click();
+    let none = |_: &mut H| {};
+    let file = listed(0);
+    over_the_page(&file, "src/beds/layout.rs", Some(Side::Here));
+    let proposal = FakeBackend::seeded();
+    proposal.update(proposals::new_one);
+    let sheets: [(_, fn(&mut H)); 3] = [
+        (FakeBackend::seeded(), settings),
+        (file, none),
+        (proposal, none),
+    ];
+    for (fake, open) in sheets {
+        let mut h = ui_harness(fake);
+        open(&mut h);
+        h.run_ok();
+        let sheet = named(&h);
+        assert_eq!(sheet.len(), 1, "{sheet:?}");
+        h.key_press_modifiers(Modifiers::COMMAND, Key::K);
+        h.run_ok();
+        assert_eq!(named(&h), sheet);
+    }
 }

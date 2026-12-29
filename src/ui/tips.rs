@@ -45,6 +45,8 @@ pub fn tip(r: Response, text: impl Into<WidgetText>) -> Response {
         Popup::from_response(&r)
             .kind(PopupKind::Tooltip)
             .id(r.id.with("keyboard tip"))
+            // A click is for what it lies over, as under one of egui's own.
+            .interactable(false)
             .width(r.ctx.global_style().spacing.tooltip_width)
             .show(|ui| ui.label(shown));
     }
