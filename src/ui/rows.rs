@@ -15,7 +15,7 @@ use std::hash::Hash;
 
 mod command;
 mod links;
-pub use command::{command, script, words};
+pub use command::{command, note, script, words};
 pub use links::Links;
 
 fn row() -> Layout {

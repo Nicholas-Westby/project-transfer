@@ -94,6 +94,10 @@ impl<'a> List<'a> {
 /// keeps clear of the bar down the left.
 const PAST_BAR: i8 = 12;
 
+/// How far the right edge of a box that is in no other is from what it
+/// holds: its margin and its line.
+pub(super) const EDGE: f32 = 11.0;
+
 /// The box of a group. One in another's box has only the bar down its
 /// left, as boxes in boxes would leave a narrow window no room. Returns
 /// where it is.

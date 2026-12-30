@@ -24,6 +24,9 @@ const FROM_MENU: [&str; 2] = [
 /// Tall enough to show a project's commands.
 const TALL: [f32; 2] = [1100.0, 1040.0];
 
+/// A window whose list has no room for much.
+const NARROW: [f32; 2] = [560.0, 1040.0];
+
 fn with(set: impl FnOnce(&mut UiState)) -> Arc<FakeBackend> {
     let f = FakeBackend::seeded();
     f.update(|s| {
@@ -56,7 +59,7 @@ pub fn all(dir: &Path) {
         let c = &mut s.projects[0].commands[0];
         c.label = "Install the git hooks and check that each of them runs on this computer".into();
     });
-    shot_at(dir, "39d-compact-narrow", long, [560.0, 1040.0], |h| {
+    shot_at(dir, "39d-compact-narrow", long, NARROW, |h| {
         choose(h, &open[1..]);
         h.get_by_label("Backup").scroll_to_me();
     });
@@ -72,6 +75,10 @@ pub fn all(dir: &Path) {
         s.me.text_size = TextSize(150);
     });
     shot_at(dir, "39l-compact-ended-light-150", light, TALL, |h| {
+        h.get_by_label("Backup").scroll_to_me();
+    });
+    // Signs in place of the words on runs.
+    shot_at(dir, "39o-compact-ended-narrow", with(ended), NARROW, |h| {
         h.get_by_label("Backup").scroll_to_me();
     });
     let sheet = |s: &mut UiState| {

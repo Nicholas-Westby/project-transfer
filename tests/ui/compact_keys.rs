@@ -37,7 +37,7 @@ fn press(h: &mut H, at: Pos2) {
 fn clicking_a_name_twice_or_more_runs_nothing() {
     let (fake, mut h) = window(compact);
     for named in &LISTED[..] {
-        if named.contains("commands") || *named == "Ungrouped" {
+        if named.contains("commands") {
             continue;
         }
         let on = at(&h, named).left_center() + vec2(40.0, 0.0);
@@ -56,7 +56,7 @@ fn the_keyboard_opens_a_name_stays_on_it_and_goes_on_into_the_row() {
     let (fake, mut h) = window(compact);
     h.get_by_label("Compact").focus();
     h.run_ok();
-    for want in &LISTED[1..3] {
+    for want in &LISTED[..3] {
         key(&mut h, Key::Tab);
         assert_eq!(focused_name(&h), *want);
     }

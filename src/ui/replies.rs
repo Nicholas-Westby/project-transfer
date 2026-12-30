@@ -5,6 +5,10 @@ use super::{links, output_keyboard, said, tick_mark, widgets};
 use crate::commands::Replies;
 use egui::{Id, RichText, TextEdit, Ui};
 
+/// The room for what stands behind the field, and the least for the field.
+const REST: f32 = 290.0;
+const LEAST: f32 = 112.0;
+
 #[derive(Default)]
 pub(super) struct Draft {
     text: String,
@@ -14,25 +18,24 @@ pub(super) struct Draft {
 }
 
 impl Draft {
-    /// Draws the field, or that its input has ended, under words that go by
-    /// `id`, and returns which those are.
+    /// Draws the field, or that its input has ended, after words that go by
+    /// `id`, and returns which those are. All of it on one line where that
+    /// has room: few commands ask for anything, and the line's room stays
+    /// under the output of each once the run is over.
     pub(super) fn field(&mut self, ui: &mut Ui, input: &Replies, label: &str, id: Id) -> Id {
         let muted = Palette::of(ui.ctx()).muted();
-        let says = match self.closed {
-            true => "Input ended",
-            false => "Reply to a prompt here. Press Enter to send one line.",
-        };
-        let says = RichText::new(says).small().color(muted);
-        let says = output_keyboard::words(ui, id, says).id;
+        let words = |says: &str| RichText::new(says).small().color(muted);
         if self.closed {
-            return says;
+            let line = |ui: &mut Ui| output_keyboard::words(ui, id, words("Input ended")).id;
+            return ui.horizontal(line).inner;
         }
         ui.push_id(input.id, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                let width = (ui.available_width() - 290.0).max(112.0);
+            let line = ui.horizontal_wrapped(|ui| {
+                let says = output_keyboard::words(ui, id, words("Reply to a prompt")).id;
+                let width = (ui.available_size_before_wrap().x - REST).max(LEAST);
                 let edit = TextEdit::singleline(&mut self.text)
                     .password(!self.show)
-                    .hint_text("Command input")
+                    .hint_text("Press Enter to send")
                     .desired_width(width);
                 let field = widgets::field(ui, edit);
                 ui.ctx().accesskit_node_builder(field.id, |n| {
@@ -67,11 +70,13 @@ impl Draft {
                         field.request_focus();
                     }
                 }
+                says
             });
             if let Some(error) = self.error {
                 widgets::error_text(ui, error);
             }
-        });
-        says
+            line.inner
+        })
+        .inner
     }
 }

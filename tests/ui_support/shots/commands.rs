@@ -2,10 +2,12 @@
 //! and confirmation that edit and delete them.
 
 use super::{FakeBackend, shot};
-use crate::ui_support::remote::LAPTOP;
+use crate::ui_support::remote::{HOOKS, LAPTOP};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use project_transfer::core::PastRun;
 use project_transfer::model::ThemeChoice;
+use project_transfer::model::groups::Row;
 use project_transfer::ui::App;
 use std::path::Path;
 use std::sync::Arc;
@@ -93,6 +95,18 @@ pub fn all(dir: &Path) {
         h.run_ok();
         h.get_by_label_contains("Show inputs for run 2")
             .click_accesskit();
+    });
+    let newer = FakeBackend::seeded();
+    newer.update(crate::ui_support::remote::history);
+    shot(dir, "16-history-newer", newer.clone(), |h| {
+        h.get_by_label("History of Install git hooks")
+            .click_accesskit();
+        h.run_ok();
+        newer.update(|s| {
+            let source = "Requested by Laptop Quiet Finch".into();
+            let of = (s.projects[0].id, Row::Here(HOOKS));
+            s.history.start(PastRun::new(of.0, of.1, source));
+        });
     });
     shot(dir, "16-history-output", history.clone(), |h| {
         h.get_by_label("History of Install git hooks")

@@ -24,8 +24,10 @@ pub mod chain_review;
 mod chain_view;
 mod changes;
 mod changes_words;
+mod collapse;
 pub mod command_editor;
 mod command_fields;
+mod command_groups;
 mod command_output;
 mod command_search;
 mod commands_view;
@@ -98,6 +100,7 @@ mod notifications;
 pub mod organize;
 mod output_keyboard;
 mod output_reveal;
+mod outputs;
 mod page_viewer;
 mod pair_again;
 mod pair_prompt;
@@ -138,6 +141,7 @@ pub mod remote_sheet;
 mod replies;
 mod rows;
 pub mod run_sheet;
+mod run_slot;
 mod run_status;
 mod said;
 pub mod scratchpad;
@@ -289,12 +293,11 @@ impl App {
         }
         self.start_quietly(ui, &mut s);
         self.view.follow_output(ui);
-        let runs = || s.command_runs.values().chain(s.remote_runs.values());
-        let hidden = &mut self.view.hidden_output;
-        hidden.retain(|id| runs().any(|r| r.id == *id));
+
         // Once another app was in front, the clipboard may hold anything.
         if !dialogs::in_front(ui) {
             self.view.copied_output = None;
+            self.view.copied_backup = false;
         }
         self.view.replies.retain(|id, _| {
             s.command_runs

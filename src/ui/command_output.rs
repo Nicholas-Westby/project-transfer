@@ -1,8 +1,9 @@
 //! What a command printed and how its run stands, under the command's row:
 //! one run here, for this computer's user or for another computer, or one
-//! on another computer.
+//! on another computer. Whether it shows goes by `outputs`.
 
 use super::output_reveal::Panel;
+use super::run_slot::Last;
 use super::run_status::{color, status, status_untimed, tick};
 use super::theme::{self, Palette};
 use super::widgets::{self, mono};
@@ -27,33 +28,14 @@ const SHARE: f32 = 1.0 / 3.0;
 const BESIDE: f32 = 360.0;
 const COPIED: &str = "Copied.";
 
-/// Draws `run` of the command `label`, which happens on the computer
-/// named `on` when it isn't this one.
-pub(super) fn output_panel(
-    ui: &mut Ui,
-    view: &mut super::View,
-    panel: Panel,
-    label: &str,
-    run: &CommandRun,
-    on: Option<&str>,
-) {
-    let ids = ui.scope_id().with("output");
-    if view.hidden_output.contains(&run.id) {
-        let row = ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = links::gap(ui);
-            let (show, pressed) = toggle(ui, ids, label, false);
-            if pressed {
-                view.hidden_output.remove(&run.id);
-            }
-            if run.status == RunStatus::Running {
-                let said = widgets::small_muted(ui, status(run, on));
-                tick(ui, &said, &run.clock);
-            }
-            show
-        });
-        view.hand_on(ui, panel, (row.response.rect, true), |_| row.inner);
+/// Draws what the `last` run of the command `label` printed, while its
+/// user has that show.
+pub(super) fn output_panel(ui: &mut Ui, view: &mut super::View, last: Last<'_>, label: &str) {
+    let (panel, on) = (last.panel, last.on);
+    let Some(run) = last.run.filter(|run| view.outputs.shows(panel, run)) else {
         return;
-    }
+    };
+    let ids = ui.scope_id().with("output");
     let output = Frame::new()
         .fill(Palette::of(ui.ctx()).field)
         .corner_radius(theme::form(ui.ctx()).radius)
@@ -63,7 +45,15 @@ pub(super) fn output_panel(
             let printed = run.lines.iter().map(Arc::as_ref);
             let name = format!("Output of {label}");
             let tall = (ui.ctx().content_rect().height() * SHARE).round();
+            let most = tall + ui.spacing().item_spacing.y;
+            let replies = run.input.is_some();
+            let least = view.outputs.least(panel, replies, most);
+            let top = ui.cursor().top();
             lines(ui, ("output", panel), &name, tall, printed);
+            // The next run begins with none, and what is under it all
+            // would come up and go down again.
+            ui.add_space((least - (ui.cursor().top() - top)).max(0.0));
+            let printed = ui.cursor().top() - top;
             ui.add_space(4.0);
             let under = |ui: &mut Ui| {
                 let replies = run.input.as_ref().map(|input| {
@@ -74,24 +64,26 @@ pub(super) fn output_panel(
                 let (stands, hide) = foot(ui, last, (ids, panel), label, run, on);
                 (replies.unwrap_or(stands), hide)
             };
-            Frame::new().inner_margin(GUTTER).show(ui, under).inner
+            let under = Frame::new().inner_margin(GUTTER).show(ui, under).inner;
+            let rest = ui.cursor().top() - top - printed;
+            view.outputs.came_to(panel, replies, printed, rest, most);
+            under
         });
     let at = output.response.rect;
     view.reveal_panel(ui, panel, run, at);
-    let (words, hide) = output.inner;
-    view.hand_on(ui, panel, (at, false), |hidden| match hide {
-        Some((hide, _)) if hidden => hide,
-        _ => words,
-    });
-    if hide.is_some_and(|(_, pressed)| pressed) {
-        view.hidden_output.insert(run.id);
+    let (words, (hide, pressed)) = output.inner;
+    view.hand_on(ui, panel, at, words);
+    if pressed {
+        let keyboard = ui.memory(|m| m.has_focus(hide));
+        view.outputs.put_away(panel, keyboard);
+        ui.ctx().request_repaint();
     }
 }
 
 /// The line under an output: how the run stands, and what can be done with
 /// the output beside that or, where there is no room, under it. `last` is
-/// the run whose output was copied last. Returns the words on the run and,
-/// where it can be hidden, the button for that and whether it was pressed.
+/// the run whose output was copied last. Returns the words on the run, and
+/// the button that hides the output with whether it was pressed.
 fn foot(
     ui: &mut Ui,
     last: &mut Option<uuid::Uuid>,
@@ -99,7 +91,7 @@ fn foot(
     label: &str,
     run: &CommandRun,
     on: Option<&str>,
-) -> (Id, Option<(Id, bool)>) {
+) -> (Id, (Id, bool)) {
     let gap = links::gap(ui);
     let color = color(run, Palette::of(ui.ctx()));
     let words = RichText::new(status(run, on)).small().color(color);
@@ -137,7 +129,7 @@ fn foot(
                 .copy_text(copied(run.lines.iter().map(Arc::as_ref)));
             *last = Some(run.id);
         }
-        let hide = (run.status != RunStatus::Running).then(|| toggle(ui, ids, label, true));
+        let hide = hide(ui, ids, label);
         if copied_now && !beside {
             say_copied(ui);
         }
@@ -205,18 +197,12 @@ pub(super) fn lines<'a>(
     });
 }
 
-/// The button that hides an `open` output or shows a hidden one, and
-/// whether it was pressed.
-fn toggle(ui: &mut Ui, ids: Id, label: &str, open: bool) -> (Id, bool) {
-    let r = button(
-        ui,
-        ids,
-        if open { "Hide output" } else { "Show output" },
-        label,
-    );
-    said::expanded(&r, open);
-    let asked = said::expansion(ui.ctx(), r.id);
-    (r.id, asked.map_or_else(|| r.clicked(), |want| want != open))
+/// The button that hides the output, and whether it was pressed.
+fn hide(ui: &mut Ui, ids: Id, label: &str) -> (Id, bool) {
+    let r = button(ui, ids, "Hide output", label);
+    said::expanded(&r, true);
+    let shut = said::expansion(ui.ctx(), r.id) == Some(false);
+    (r.id, shut || r.clicked())
 }
 
 /// What the clipboard gets of it: the text of both outputs, as it came.

@@ -186,6 +186,7 @@ fn under_way() -> CommandRun {
         status: RunStatus::Running,
         input: None,
         asked_by: None,
+        by_program: false,
         waiting: false,
         gated: false,
         sending: None,

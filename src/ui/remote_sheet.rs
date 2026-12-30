@@ -124,9 +124,8 @@ impl App {
                         .remote_search
                         .field(ui, peer.peer.id, "Search remote commands");
                     let rows = list.iter().map(|c| Item::There(peer, c));
-                    if !compact {
-                        super::command_search::collapse(ui, s, rows, &mut self.view.hidden_output);
-                    }
+                    let rows = super::collapse::Rows::new(s, rows, true, None);
+                    rows.draw(ui, &mut self.view, compact);
                 };
                 let view = super::compact::over_list(ui, s.me.command_view, search);
                 self.set_command_view(view);
@@ -147,6 +146,7 @@ impl App {
                 let found = self.view.remote_search.enter.results(ui);
                 let mut project = None;
                 let mut apart = false;
+                let across = ui.available_rect_before_wrap().x_range();
                 for c in filtered {
                     if project != Some(c.project) {
                         project = Some(c.project);
@@ -156,7 +156,10 @@ impl App {
                     }
                     let row = |app: &mut App, ui: &mut Ui| app.remote_row(ui, s, peer, c, true);
                     apart = match compact {
-                        true => self.compact_row(ui, s, Item::There(peer, c), true, row),
+                        true => {
+                            let there = Item::There(peer, c);
+                            self.compact_row(ui, s, there, (true, across), row)
+                        }
                         false => {
                             super::focus::keep(ui, (c.project, c.id), |ui| row(self, ui));
                             true

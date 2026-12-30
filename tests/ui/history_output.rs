@@ -187,6 +187,7 @@ fn a_run_says_that_it_printed_nothing_or_that_some_of_it_is_gone() {
     });
     h.run_ok();
     assert!(!shows(&h, cut));
+    press(&mut h, "Show 1 newer run");
     press(&mut h, "Show output for run 2");
     assert!(shows(&h, cut) && shows(&h, "line 2000") && !shows(&h, "line 0"));
 

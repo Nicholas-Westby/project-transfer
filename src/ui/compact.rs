@@ -8,10 +8,13 @@ use super::organize::Item;
 use super::output_reveal::Panel;
 use super::theme::Palette;
 use super::tips::Tips as _;
-use super::{App, between, focus, links, rows, run_status, said, tick_mark, widgets};
-use crate::core::{Action, RunStatus, UiState};
+use super::{App, between, focus, links, rows, run_slot, run_status, said, tick_mark, widgets};
+use crate::core::{Action, UiState};
 use crate::model::CommandView;
-use egui::{Atom, Button, Id, IdSalt, Rect, TextFormat, TextStyle, Ui, UiBuilder, Vec2, vec2};
+use egui::text::{LayoutJob, TextWrapping};
+use egui::{
+    Atom, Atoms, Button, Id, IdSalt, Rangef, Rect, TextFormat, TextStyle, Ui, UiBuilder, Vec2, vec2,
+};
 
 mod chosen;
 pub(super) use chosen::Chosen;
@@ -26,9 +29,18 @@ const GAP: f32 = 2.0;
 const PAD: Vec2 = vec2(8.0, 3.0);
 const MARK: f32 = 9.0;
 
-/// How wide a list has to be to set an opened row in under its name. A
-/// narrower one gives the row all of its width.
+/// The most of the list's width that the words on a command's last run
+/// get, which every name leaves to them so that none wraps anew as a run
+/// starts or ends, and how far from the start of the list they begin at
+/// most: past that they would stand too far from the name.
+const WORDS: f32 = 0.36;
+const NAME: f32 = 560.0;
+
+/// How wide a list has to be to do that, and to set an opened row in under
+/// its name. In a narrower one a run has the room of a `run_status::sign`,
+/// and the row has all of the list's width.
 const SPARE: f32 = 300.0;
+const SIGN: f32 = 14.0;
 
 /// The line over a list of commands: what finds one and folds them, which
 /// `search` draws, and at its end the compact view. Returns the view asked
@@ -39,11 +51,7 @@ pub(super) fn over_list(
     search: impl FnOnce(&mut Ui),
 ) -> Option<CommandView> {
     // What `search` can come to, with a query typed, and the box.
-    let whole = match view {
-        CommandView::Compact => 340.0,
-        _ => 430.0,
-    };
-    if ui.available_width() < whole {
+    if ui.available_width() < 470.0 {
         let line = ui.horizontal_wrapped(|ui| {
             search(ui);
             links::room(ui);
@@ -57,6 +65,23 @@ pub(super) fn over_list(
         rows::at_end(ui, "compact view", 0.0, |ui| toggle(ui, view))
     })
     .inner
+}
+
+/// The mark of what folds, at `at` in a button at `within`: beside the
+/// first line, `tall` points high, of words that go on under themselves.
+pub(super) fn mark(ui: &Ui, at: Rect, within: Rect, open: bool, tall: f32) {
+    let more = ((within.height() - 2.0 * PAD.y) / tall).floor() - 1.0;
+    let up = vec2(0.0, more.max(0.0) * tall / 2.0);
+    let muted = Palette::of(ui.ctx()).muted();
+    widgets::chevron(ui, at.center() - up, open, muted);
+}
+
+/// Where the output of `item` shows, in a list as for `remote_row`.
+pub(super) fn panel(item: Item<'_>, in_list: bool) -> Panel {
+    match item {
+        Item::Here(c) => Panel::Here(c.id),
+        Item::There(peer, c) => Panel::There(peer.peer.id, c.project, c.id, in_list),
+    }
 }
 
 /// The box that turns the compact view on and off.
@@ -78,15 +103,6 @@ fn toggle(ui: &mut Ui, view: CommandView) -> Option<CommandView> {
     })
 }
 
-/// The mark of what folds, at `at` in a button at `within`: beside the
-/// first line, `tall` points high, of words that go on under themselves.
-pub(super) fn mark(ui: &Ui, at: Rect, within: Rect, open: bool, tall: f32) {
-    let more = ((within.height() - 2.0 * PAD.y) / tall).floor() - 1.0;
-    let up = vec2(0.0, more.max(0.0) * tall / 2.0);
-    let muted = Palette::of(ui.ctx()).muted();
-    widgets::chevron(ui, at.center() - up, open, muted);
-}
-
 impl App {
     /// Shows the lists as `view`, if one was asked for, with every command
     /// folded.
@@ -100,23 +116,22 @@ impl App {
     /// `item` by its name, and while that is open its row under it, which
     /// `row` draws: then it returns true, and what comes next stands apart
     /// from it. `in_list` is as for `remote_row`: that list is of one
-    /// computer's commands, by project.
+    /// computer's commands, by project. The words on runs stand under each
+    /// other in the whole list, which begins at the left of `list` and has
+    /// room for them up to its right.
     pub(super) fn compact_row(
         &mut self,
         ui: &mut Ui,
         s: &UiState,
         item: Item<'_>,
-        in_list: bool,
+        (in_list, list): (bool, Rangef),
         row: impl FnOnce(&mut App, &mut Ui),
     ) -> bool {
-        let panel = match item {
-            Item::Here(c) => Panel::Here(c.id),
-            Item::There(peer, c) => Panel::There(peer.peer.id, c.project, c.id, in_list),
-        };
+        let panel = panel(item, in_list);
         // Rows open and grow above it: its id stays the same through that,
         // or the keyboard would drop off it.
         let id = ui.scope_id().with(("compact", panel));
-        let Some(name) = self.command_name(ui, s, item, panel, id) else {
+        let Some(name) = self.command_name(ui, s, item, (panel, id), list) else {
             return false;
         };
         // As far from its row as one row is from the next.
@@ -144,8 +159,8 @@ impl App {
         ui: &mut Ui,
         s: &UiState,
         item: Item<'_>,
-        panel: Panel,
-        id: Id,
+        (panel, id): (Panel, Id),
+        list: Rangef,
     ) -> Option<Rect> {
         let pal = Palette::of(ui.ctx());
         let (label, project) = match item {
@@ -160,31 +175,43 @@ impl App {
             Some(_) => item.ends(s),
             None => item.apart(s),
         };
-        let mut text = between::after(ui, TextStyle::Button, label, apart.as_deref());
+        let text = between::after(ui, TextStyle::Button, label, apart.as_deref());
         let mut said = text.text.clone();
         if let Some(project) = project {
             let comma = if apart.is_some() { "," } else { "" };
             said = format!("{said}{comma} in {project}");
         }
-        // How a run ended shows for as long as the open row says it too.
-        let hidden = &self.view.hidden_output;
-        if let Some(run) = item.run(s)
-            && (run.status == RunStatus::Running || !hidden.contains(&run.id))
-        {
+        let width = ui.available_width();
+        let mut tip = None;
+        let went = item.run(s).map(|run| {
             let words = run_status::brief(run, matches!(item, Item::There(..)));
-            let small = TextStyle::Small.resolve(ui.style());
-            let color = run_status::color(run, pal);
-            text.append(&words, 10.0, TextFormat::simple(small, color));
             said = format!("{said}. {words}");
-        }
+            let color = run_status::color(run, pal);
+            if width >= SPARE {
+                return (words, color);
+            }
+            tip = Some(words);
+            (run_status::sign(run).into(), color)
+        });
         let usual = std::mem::replace(&mut ui.spacing_mut().item_spacing.y, GAP);
-        let mark = IdSalt::new("open or folded");
+        let (shut, words) = (IdSalt::new("open or folded"), IdSalt::new("how it ran"));
         let laid = ui
             .scope_builder(UiBuilder::new().scope_id(id), |ui| {
                 ui.spacing_mut().button_padding = PAD;
-                let width = ui.available_width();
+                let shut = Atom::custom(shut, Vec2::splat(MARK));
+                let mut parts = Atoms::new((shut, text, Atom::grow()));
+                if width >= SPARE {
+                    let room = run_slot::WIDE.min((list.span() * WORDS).round());
+                    parts.push_right(Atom::custom(words, vec2(room, MARK)));
+                    let end = (list.min + NAME + room).min(list.max - PAD.x);
+                    let past = ui.max_rect().right() - PAD.x - end;
+                    let past = vec2(past.max(0.0), 0.0);
+                    parts.push_right(Atom::custom(IdSalt::new("past them"), past));
+                } else {
+                    parts.push_right(Atom::custom(words, vec2(SIGN, MARK)));
+                }
                 // A long name goes on under itself: nothing else says it.
-                Button::new((Atom::custom(mark, Vec2::splat(MARK)), text, Atom::grow()))
+                Button::new(parts)
                     .frame_when_inactive(false)
                     .min_size(vec2(width, TALL))
                     .wrap()
@@ -192,18 +219,38 @@ impl App {
             })
             .inner;
         ui.spacing_mut().item_spacing.y = usual;
-        let at = laid.rect(mark);
+        let at = laid.rect(shut);
+        if let (Some((words, color)), Some(room)) = (went, laid.rect(words)) {
+            // A sign is all there is to see of a run, and so is larger.
+            let size = match tip {
+                Some(_) => TextStyle::Button,
+                None => TextStyle::Small,
+            };
+            let look = TextFormat::simple(size.resolve(ui.style()), color);
+            let mut job = LayoutJob::single_section(words, look);
+            job.wrap = TextWrapping::truncate_at_width(room.width());
+            let words = ui.fonts_mut(|f| f.layout_job(job));
+            let up = words.size().y / 2.0;
+            let from = room.left_center() - vec2(0.0, up);
+            ui.painter().galley(from, words, color);
+        }
         let r = said::named(laid.response, &said);
+        let r = match tip {
+            Some(words) => r.tip(words),
+            None => r,
+        };
         focus::note(ui, r.id, r.rect);
         let was = self.view.opened.contains(&panel);
         let open = said::expansion(ui.ctx(), r.id).unwrap_or(was != r.clicked());
         said::expanded(&r, open);
         if let Some(at) = at {
-            // Beside the first line of a name that goes on under itself.
-            let line = ui.text_style_height(&TextStyle::Button);
-            let more = ((r.rect.height() - 2.0 * PAD.y) / line).floor() - 1.0;
-            let up = vec2(0.0, more.max(0.0) * line / 2.0);
-            widgets::chevron(ui, at.center() - up, open, pal.muted());
+            mark(
+                ui,
+                at,
+                r.rect,
+                open,
+                ui.text_style_height(&TextStyle::Button),
+            );
         }
         if !open {
             self.view.opened.remove(&panel);

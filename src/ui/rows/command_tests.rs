@@ -1,6 +1,9 @@
 use super::super::tests::frames;
 use super::*;
-use crate::ui::tips;
+use crate::core::CommandRun;
+use crate::ui::output_reveal::Panel;
+use crate::ui::outputs::Outputs;
+use crate::ui::{run_slot, tips};
 use egui::{Context, Id, Rect};
 
 const SCRIPT: &str = "cargo test --all --release -- --nocapture --test-threads 1";
@@ -70,7 +73,7 @@ fn row(ui: &mut Ui, width: f32, run: &str, badges: &[&str], verbs: &[&str]) -> R
             let note = RichText::new(NOTE).small();
             let behind = widgets::text_width(ui, note.clone()) + ui.spacing().item_spacing.x;
             let look = |t: &str| RichText::new(t).monospace();
-            parts.push(part("script", script(ui, SCRIPT, look, behind + after)));
+            parts.push(part("script", script(ui, SCRIPT, look, behind, after)));
             parts.push(part(NOTE, words(ui, note)));
             parts
         },
@@ -167,7 +170,7 @@ fn verbs_after_words_longer_than_a_line_get_one_of_their_own() {
     let long = "Update Project Transfer on this computer to use it.";
     let ((said, edit), _) = frames(&ctx, 2, |ui| {
         ui.set_max_width(160.0);
-        let say = |ui: &mut Ui, _| words(ui, RichText::new(long)).rect;
+        let say = |ui: &mut Ui, _: &mut Behind| words(ui, RichText::new(long)).rect;
         command(ui, "a row", say, |links| {
             widgets::quiet(links.ui, "Edit", None).rect
         })
@@ -232,4 +235,35 @@ fn a_verb_stays_the_same_one_as_the_badges_change() {
     let before = drawn(&ctx, 400.0, &BADGES, &VERBS).part("Delete").id;
     let after = drawn(&ctx, 400.0, &[], &VERBS).part("Delete").id;
     assert_eq!(before, after, "the keyboard would lose its place");
+}
+
+/// The words on it are cut short in a narrow row, with Stop beside them.
+#[test]
+fn a_run_for_another_computer_makes_no_row_taller() {
+    let ctx = Context::default();
+    let run = CommandRun::started(Some("Laptop Quiet Finch".into()));
+    let tall = |width: f32, run: Option<&CommandRun>| {
+        let panel = Panel::Here(uuid::Uuid::nil());
+        let last = run_slot::Last {
+            run,
+            on: None,
+            panel,
+        };
+        let drawn = frames(&ctx, 2, |ui| {
+            ui.set_max_width(width);
+            let wide = run_slot::width(ui);
+            let run = |ui: &mut Ui, _: &mut Behind| ui.button("Run");
+            command(ui, "a row", run, |links| {
+                run_slot::draw(links, &mut Outputs::default(), last, "Backup", wide);
+                for verb in &MORE[1..] {
+                    links.link(true, verb, verb, None);
+                }
+            });
+            ui.min_rect().height()
+        });
+        drawn.0
+    };
+    let widths = (640..=1600).map(|quarters| quarters as f32 / 4.0);
+    let taller = widths.filter(|&width| tall(width, Some(&run)) > tall(width, None) + 1.0);
+    assert_eq!(taller.collect::<Vec<_>>(), Vec::<f32>::new());
 }

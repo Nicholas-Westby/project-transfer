@@ -172,6 +172,7 @@ pub fn all(dir: &Path) {
             status: RunStatus::Running,
             input: None,
             asked_by: None,
+            by_program: false,
             waiting: true,
             gated: false,
             sending: Some((120_400_000, 310_000_000)),

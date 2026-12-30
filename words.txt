@@ -520,6 +520,7 @@
 16-history-clear
 16-history-filter
 16-history-narrow
+16-history-newer
 16-history-output
 16-history-output-narrow
 16-history-search-narrow
@@ -818,6 +819,7 @@
 39l-compact-ended-light-150
 39m-scratchpad-low
 39n-scratchpad-files
+39o-compact-ended-narrow
 3a3
 3b4
 3bc
@@ -1915,7 +1917,6 @@ built
 built-in
 built-ins
 builtins
-bulk
 bullets
 bump
 bump-version
@@ -6403,6 +6404,7 @@ qualified
 quantized
 quantum
 quarter
+quarters
 query
 query-cache
 queryable

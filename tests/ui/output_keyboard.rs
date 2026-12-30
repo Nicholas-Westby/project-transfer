@@ -17,10 +17,11 @@ use std::sync::Arc;
 
 const COPY: &str = "Copy output of Install git hooks";
 const HIDE: &str = "Hide output of Install git hooks";
-const SHOW: &str = "Show output of Install git hooks";
+/// In the row, which show the output and put it away.
+const WORDS: &str = "Finished. Output of Install git hooks";
 const FIELD: &str = "Command input for Install git hooks";
 const END: &str = "End input for Install git hooks";
-const ASKS: &str = "Reply to a prompt here. Press Enter to send one line.";
+const ASKS: &str = "Reply to a prompt";
 const OVER: &str = "Finished with exit code 0";
 
 /// A run that has printed `n` lines, and reads answers while it goes on.
@@ -87,18 +88,19 @@ fn a_run_that_ends_leaves_the_keyboard_on_its_copy_button() {
     assert_eq!(focused_name(&h), COPY);
 }
 
-/// The one is at the end of the output and the other in its place.
+/// Hide output is at the end of what it hides, and the words over it.
 #[test]
-fn the_keyboard_goes_between_hide_and_show_and_stays_in_sight() {
+fn the_keyboard_goes_from_hide_to_the_words_that_show_it_again() {
     let (_, mut h) = window(run(60, RunStatus::Exited(Some(0))));
     on(&mut h, HIDE);
-    for now in [SHOW, HIDE, SHOW, HIDE] {
+    for shows in [false, true, false, true] {
         press(&mut h, Key::Enter);
-        assert_eq!(focused_name(&h), now);
+        assert_eq!(focused_name(&h), WORDS);
+        assert_eq!(h.query_by_label(HIDE).is_some(), shows);
         let strip = h.get_by_role_and_label(Role::Button, "Activity").rect();
-        let at = h.get_by_label(now).rect();
+        let at = h.get_by_label(WORDS).rect();
         let seen = at.top() > 60.0 && at.bottom() < strip.top() - 8.0;
-        assert!(seen, "{now} at {at:?}, over {strip:?}");
+        assert!(seen, "at {at:?}, over {strip:?}");
     }
 }
 
@@ -145,18 +147,28 @@ fn the_next_step_of_a_chain_does_not_get_the_keyboard_in_its_reply_field() {
     assert_eq!(focused_name(&h), FIELD);
 }
 
-/// A screen reader would read the time out every second.
+/// Another computer can start one at any time.
 #[test]
-fn a_new_run_takes_the_keyboard_from_hide_to_words_without_a_clock() {
+fn a_new_run_leaves_the_keyboard_on_hide() {
     let (fake, mut h) = window(run(3, RunStatus::Exited(Some(0))));
     on(&mut h, HIDE);
+    change(&fake, &mut h, |run| {
+        *run = CommandRun::started(Some("Laptop".into()));
+    });
+    assert_eq!(focused_name(&h), HIDE);
+}
+
+/// A screen reader would read the time out every second.
+#[test]
+fn a_new_run_takes_the_keyboard_from_copy_to_words_without_a_clock() {
+    let (fake, mut h) = window(run(3, RunStatus::Exited(Some(0))));
+    on(&mut h, COPY);
     change(&fake, &mut h, |run| {
         *run = CommandRun::started(Some("Laptop".into()));
         run.clock = RunClock::default();
         run.clock.start();
     });
     assert_eq!(focused_name(&h), "Running for Laptop…");
-    h.get_by_label("Running for Laptop…");
 }
 
 /// A click has the keyboard nowhere in the panel, before and after.
@@ -164,6 +176,6 @@ fn a_new_run_takes_the_keyboard_from_hide_to_words_without_a_clock() {
 fn a_click_on_hide_moves_no_keyboard() {
     let (_, mut h) = window(run(3, RunStatus::Exited(Some(0))));
     click(&mut h, HIDE);
-    h.get_by_label(SHOW);
+    h.get_by_label(WORDS);
     assert_eq!(focused_name(&h), "");
 }

@@ -2,6 +2,7 @@
 //! be done with the output, beside that or under it.
 
 use super::chains::click;
+use crate::ui_support::a11y::{name, nodes};
 use crate::ui_support::remote::HOOKS;
 use crate::ui_support::{FakeBackend, NoPicker, SIZE, build};
 use egui::Rect;
@@ -37,12 +38,20 @@ fn sized(wide: f32) -> [f32; 2] {
 
 fn window(size: [f32; 2], run: CommandRun) -> (Arc<FakeBackend>, Window) {
     let fake = FakeBackend::seeded();
+    let theirs = run.asked_by.is_some();
     fake.update(|s| {
         s.command_runs.clear();
         s.command_runs.insert(HOOKS, run);
     });
     let mut h = build(fake.clone(), Box::new(NoPicker), size, 1.0, false);
     h.run_ok();
+    // Another computer's run opens nothing by itself.
+    if theirs {
+        let words = nodes(&h).into_iter().map(|n| name(&n));
+        let words = words.filter(|n| n.ends_with(". Output of Install git hooks"));
+        let words = words.last().expect("the words on the run");
+        click(&mut h, &words);
+    }
     (fake, h)
 }
 

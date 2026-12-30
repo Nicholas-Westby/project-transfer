@@ -34,7 +34,7 @@ fn search_finds_built_ins_and_restores_the_list_without_changing_it() {
 }
 
 #[test]
-fn bulk_collapse_includes_filtered_and_running_rows_but_leaves_stop_and_future_runs_alone() {
+fn collapse_all_takes_in_filtered_and_running_rows_and_holds_for_the_next_run() {
     let fake = FakeBackend::seeded();
     fake.update(|s| {
         remote::offered(s, "./token");
@@ -46,17 +46,21 @@ fn bulk_collapse_includes_filtered_and_running_rows_but_leaves_stop_and_future_r
     click(&mut h, "Collapse all command output");
     click(&mut h, "Clear search commands");
     h.get_by_label("Stop Install git hooks");
-    h.get_by_label("Show output of Install git hooks");
+    let hide = "Hide output of Install git hooks";
+    assert!(h.query_by_label(hide).is_none());
     assert!(h.query_by_label("remote line").is_none());
     click(&mut h, "Expand all command output");
     h.get_by_label("remote line");
+    h.get_by_label(hide);
     click(&mut h, "Collapse all command output");
     fake.update(|s| {
         remote::token_run(s, &["new output"], RunStatus::Exited(Some(0)));
     });
     h.run_ok();
+    assert!(h.query_by_label("new output").is_none());
+    click(&mut h, "Finished. Output of API token");
     h.get_by_label("new output");
-    h.get_by_label("Show output of Install git hooks");
+    assert!(h.query_by_label(hide).is_none());
     assert!(fake.actions().is_empty());
 }
 

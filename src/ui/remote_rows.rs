@@ -8,13 +8,14 @@ use super::chain_view::outlined;
 use super::command_output::output_panel;
 use super::input_values::Chosen;
 use super::output_reveal::Panel;
+use super::run_slot::{self, Last};
 use super::said;
 use super::theme::Palette;
 use super::tips::Tips as _;
 use super::widgets::{self, mono, plural};
 use super::{App, Sheet, between, links, remote_sheet, rows, update};
 use crate::command_inputs;
-use crate::core::{Action, PeerView, RunStatus, UiState};
+use crate::core::{Action, PeerView, UiState};
 use crate::model::ProjectId;
 use crate::protocol::{RemoteCommand, RunOf};
 use egui::{Button, Label, RichText, Ui};
@@ -72,9 +73,14 @@ impl App {
         }
         let pal = Palette::of(ui.ctx());
         let (name, host) = (&peer.peer.name, peer.peer.id);
-        let run = s.remote_runs.get(&(host, c.project, c.id));
-        let running = run.is_some_and(|r| r.status == RunStatus::Running);
-        let waits = run.filter(|r| r.waiting).map(|r| match r.gated {
+        let last = Last {
+            run: s.remote_runs.get(&(host, c.project, c.id)),
+            on: Some(name),
+            panel: Panel::There(host, c.project, c.id, in_list),
+        };
+        let running = last.running();
+        let wide = run_slot::width(ui);
+        let waits = last.run.filter(|r| r.waiting).map(|r| match r.gated {
             true => "for approval",
             false => "to start",
         });
@@ -128,7 +134,7 @@ impl App {
                     Some(outline) => {
                         super::tips::row_badge(ui, "Chain", &row_of(peer, c, in_list), CHAIN);
                         let look = |t: &str| RichText::new(t).color(pal.muted());
-                        rows::script(ui, &summary(&outline.chain), look, after)
+                        rows::script(ui, &summary(&outline.chain), look, 0.0, after)
                             .tip(outlined(&outline.chain));
                     }
                     None if c.builtin.is_some() => {
@@ -145,8 +151,8 @@ impl App {
                         );
                     }
                     None => {
-                        rows::script(ui, &c.line, |t| mono(t).color(pal.muted()), after)
-                            .tip(mono(&c.line));
+                        let look = |t: &str| mono(t).color(pal.muted());
+                        rows::script(ui, &c.line, look, 0.0, after).tip(mono(&c.line));
                     }
                 }
                 r.clicked()
@@ -154,7 +160,7 @@ impl App {
             |links| {
                 // Before History, as in a row of this computer's own: that
                 // has the keyboard once Stop is gone.
-                let stop = links.pressed(running, "Stop", &row, Some(pal.removed));
+                let stop = run_slot::draw(links, &mut self.view.outputs, last, &row, wide);
                 self.history_button(
                     links,
                     s,
@@ -179,16 +185,7 @@ impl App {
         if stop {
             self.act(Action::StopRemote(host, c.project, c.id));
         }
-        if let Some(run) = run {
-            output_panel(
-                ui,
-                &mut self.view,
-                Panel::There(host, c.project, c.id, in_list),
-                &format!("{row} on {name}"),
-                run,
-                Some(name),
-            );
-        }
+        output_panel(ui, &mut self.view, last, &format!("{row} on {name}"));
     }
 
     /// Runs at once, or asks for the values of its inputs first. Its text

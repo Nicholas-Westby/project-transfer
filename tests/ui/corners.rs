@@ -35,6 +35,7 @@ fn output(s: &mut UiState) {
         status: RunStatus::Exited(Some(0)),
         input: None,
         asked_by: None,
+        by_program: false,
         waiting: false,
         gated: false,
         sending: None,

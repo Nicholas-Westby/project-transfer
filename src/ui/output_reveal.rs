@@ -28,6 +28,7 @@ impl View {
     /// Only Run in this window asks for a scroll. A peer can start a run
     /// of the very same command without moving the page.
     pub(super) fn show_output(&mut self, panel: Panel) {
+        self.outputs.show(panel, true);
         self.reveal_output = Some(Reveal {
             panel,
             asked: Instant::now(),
@@ -65,7 +66,7 @@ impl View {
         let Some(f) = &mut self.reveal_output else {
             return;
         };
-        if !f.ready || f.panel != panel || run.asked_by.is_some() {
+        if !f.ready || f.panel != panel || run.asked_by.is_some() || run.by_program {
             return;
         }
         // Ask only as the panel grows. Once the inner area scrolls, more

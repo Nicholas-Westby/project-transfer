@@ -17,12 +17,12 @@ pub const PULL: &str =
 
 /// Everything the compact view of `every_kind` reads, top to bottom.
 pub const LISTED: [&str; 9] = [
-    "1 · Frequent commands",
+    "1 · Frequent commands, 2 commands, 1 running",
     "Install git hooks. Running…",
     "API token · Desktop Swift Heron",
-    "2 · Bot commands",
+    "2 · Bot commands, 1 command",
     PULL,
-    "Ungrouped",
+    "Ungrouped, 3 commands",
     "Prepare workspace",
     "Fetch dependencies",
     "Backup",

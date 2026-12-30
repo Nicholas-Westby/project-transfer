@@ -2,6 +2,7 @@
 //! its editor says which paired computers may run it here, and its row and
 //! output say who that is.
 
+use super::chains::click;
 use crate::ui_support::remote::{self, DEPS, DESKTOP, LAPTOP};
 use crate::ui_support::{FakeBackend, ui_harness};
 use egui::accesskit::{Role, Toggled};
@@ -294,6 +295,7 @@ fn the_output_says_which_computer_asked_for_a_run() {
         status,
         input: None,
         asked_by: Some("Laptop Quiet Finch".into()),
+        by_program: false,
         waiting: false,
         gated: false,
         sending: None,
@@ -304,13 +306,16 @@ fn the_output_says_which_computer_asked_for_a_run() {
         s.command_runs
             .insert(DEPS, asked(RunStatus::Running, 65_900));
     });
-    let h = ui_harness(fake.clone());
+    let mut h = ui_harness(fake.clone());
+    let row = "Output of Fetch dependencies";
+    click(&mut h, &format!("Running for Laptop Quiet Finch… {row}"));
     h.get_by_label("Running for Laptop Quiet Finch · 1m5s…");
     fake.update(|s| {
         s.command_runs
             .insert(DEPS, asked(RunStatus::Exited(Some(0)), 325_400));
     });
-    let h = ui_harness(fake);
+    h.run_ok();
+    h.get_by_label(&format!("Finished for Laptop Quiet Finch. {row}"));
     h.get_by_label("Finished with exit code 0 in 5m25s400ms · asked by Laptop Quiet Finch");
 }
 

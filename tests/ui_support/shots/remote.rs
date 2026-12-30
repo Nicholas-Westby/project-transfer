@@ -119,6 +119,7 @@ pub fn all(dir: &Path) {
             status: RunStatus::Exited(Some(0)),
             input: None,
             asked_by: Some("Laptop Quiet Finch".into()),
+            by_program: false,
             waiting: false,
             gated: false,
             sending: None,

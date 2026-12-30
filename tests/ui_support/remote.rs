@@ -64,6 +64,7 @@ pub fn token_run(s: &mut UiState, lines: &[&str], status: RunStatus) {
         status,
         input: None,
         asked_by: None,
+        by_program: false,
         waiting: false,
         gated: false,
         sending: None,

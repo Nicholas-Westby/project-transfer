@@ -26,7 +26,10 @@ pub(super) fn status(run: &CommandRun, on: Option<&str>) -> String {
         (RunStatus::Exited(None), None) => "Stopped".into(),
         (RunStatus::Exited(None), Some(took)) => format!("Stopped after {took}"),
     };
-    with_asker(run, ended)
+    match &run.asked_by {
+        Some(name) => format!("{ended} · asked by {name}"),
+        None => ended,
+    }
 }
 
 /// `status` without how long the run has taken so far, for a screen reader
@@ -38,17 +41,11 @@ pub(super) fn status_untimed(run: &CommandRun, on: Option<&str>) -> String {
     }
 }
 
-/// `ended`, how `run` did, with who asked for it if someone did.
-fn with_asker(run: &CommandRun, ended: String) -> String {
-    match &run.asked_by {
-        Some(name) => format!("{ended} · asked by {name}"),
-        None => ended,
-    }
-}
-
 /// The same in few words, `there` for a run on another computer. What a
 /// run is at changes all the time, and the names in a list would move with
-/// it. Why one failed can be long.
+/// it. Why one failed can be long, and with the name of who asked there is
+/// no room for a code either: `status` has them. That name comes last, as
+/// the end is what a row without the room cuts.
 pub(super) fn brief(run: &CommandRun, there: bool) -> String {
     let copies = run.sending.is_some_and(|(done, total)| done < total);
     let ended = match (&run.status, &run.asked_by) {
@@ -61,11 +58,25 @@ pub(super) fn brief(run: &CommandRun, there: bool) -> String {
         (RunStatus::Running, Some(name)) => return format!("Running for {name}…"),
         (RunStatus::Running, None) => return "Running…".into(),
         (RunStatus::Exited(Some(0)), _) => "Finished".into(),
-        (RunStatus::Exited(Some(n)), _) => format!("Failed with exit code {n}"),
+        (RunStatus::Exited(Some(n)), None) => format!("Failed with exit code {n}"),
         (RunStatus::Exited(None), _) => "Stopped".into(),
-        (RunStatus::Failed(_), _) => "Failed".into(),
+        (RunStatus::Exited(Some(_)) | RunStatus::Failed(_), _) => "Failed".into(),
     };
-    with_asker(run, ended)
+    match &run.asked_by {
+        Some(name) => format!("{ended} for {name}"),
+        None => ended,
+    }
+}
+
+/// A sign in place of those words, for a list with no room for them. Each
+/// has a shape of its own, so the colour says nothing more.
+pub(super) fn sign(run: &CommandRun) -> &'static str {
+    match &run.status {
+        RunStatus::Running => "…",
+        RunStatus::Exited(Some(0)) => "✓",
+        RunStatus::Exited(None) => "■",
+        RunStatus::Exited(Some(_)) | RunStatus::Failed(_) => "×",
+    }
 }
 
 /// The colour of those words, which say it all without it.

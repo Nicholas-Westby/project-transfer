@@ -1,7 +1,7 @@
 //! The viewer scrolls in one place: one bar moves both copies, and what is
 //! around them stays where it is.
 
-use crate::ui_support::a11y::{dialogs, name, nodes, upright_bars};
+use crate::ui_support::a11y::{level_bars, name, nodes, upright_bars};
 use crate::ui_support::viewer::{
     HERE, THERE, full, plain, rect, text, viewing, viewing_one, viewing_unwrapped, wheel,
 };
@@ -24,17 +24,6 @@ const SIZES: [[f32; 2]; 6] = [
     [550.0, 360.0],
     [450.0, 300.0],
 ];
-
-/// The bars that scroll the sheet, or a part of it, sideways.
-fn level_bars(h: &H) -> Vec<Rect> {
-    let sheet = dialogs(h).pop().expect("a sheet");
-    let bars = nodes(h).into_iter().filter(|n| {
-        let a = n.accesskit_node();
-        a.role() == Role::ScrollBar && a.is_descendant_of(&sheet.accesskit_node())
-    });
-    let bars = bars.map(|n| n.rect());
-    bars.filter(|r| r.width() > r.height()).collect()
-}
 
 #[test]
 fn one_bar_moves_both_copies_and_nothing_around_them_scrolls() {

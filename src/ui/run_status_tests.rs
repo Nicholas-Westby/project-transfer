@@ -7,6 +7,7 @@ fn run(status: RunStatus, asked_by: Option<&str>) -> CommandRun {
         status,
         input: None,
         asked_by: asked_by.map(str::to_string),
+        by_program: false,
         waiting: false,
         gated: false,
         sending: None,
@@ -66,6 +67,27 @@ fn a_runs_status_says_where_it_runs_and_who_asked() {
     );
     let failed = run(Failed("It could not start.".into()), laptop);
     assert_eq!(status(&failed, None), "It could not start.");
+}
+
+/// The room for them is small, and a name cut short tells nobody apart.
+#[test]
+fn a_row_says_in_few_words_how_it_went_and_for_whom() {
+    use RunStatus::{Exited, Failed, Running};
+    let why = "It could not start.";
+    for (status, own, asked) in [
+        (Running, "Running…", "Running for Laptop…"),
+        (Exited(Some(0)), "Finished", "Finished for Laptop"),
+        (
+            Exited(Some(3)),
+            "Failed with exit code 3",
+            "Failed for Laptop",
+        ),
+        (Exited(None), "Stopped", "Stopped for Laptop"),
+        (Failed(why.into()), "Failed", "Failed for Laptop"),
+    ] {
+        assert_eq!(brief(&run(status.clone(), None), false), own);
+        assert_eq!(brief(&run(status, Some("Laptop")), false), asked);
+    }
 }
 
 /// Its user has to approve it there first, which nothing else here says

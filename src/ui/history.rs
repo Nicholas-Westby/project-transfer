@@ -1,17 +1,16 @@
 //! A command's session history. Reveal one run's parameters or output at a
 //! time, and hide the parameters when the window goes into the background.
-use super::proposal::text;
-use super::run_status::tick;
 use super::theme::Palette;
 use super::tips::Tips as _;
 use super::{App, Sheet, between, dialogs, focus, history_output, rows, said, widgets};
-use crate::core::{Action, Outcome, PastRun, UiState};
+use crate::core::{Action, PastRun, UiState};
 use crate::model::{ProjectId, groups::Row};
-use crate::proposals::fold::Reader;
-use crate::units::{run_clock, run_time};
-use egui::{RichText, Ui};
-use time::{OffsetDateTime, UtcOffset};
+use egui::{TextStyle, Ui};
 use uuid::Uuid;
+
+mod entry;
+use entry::entry;
+pub(super) use entry::{date_time, head};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
@@ -20,12 +19,31 @@ pub struct Draft {
     label: String,
     in_list: bool,
     reveal: Option<Uuid>,
+    /// The runs in the list. Newer ones wait for its user: each would push
+    /// the rest down from under the pointer.
+    listed: Vec<Uuid>,
     /// The run whose output shows, in a sheet of its own.
     output: Option<Uuid>,
     clearing: bool,
     /// The button just pressed gave way to another, which takes the
     /// keyboard from it.
     moved: bool,
+}
+
+impl Draft {
+    /// How many of the runs `all` wait to be shown. None do where the list
+    /// has nothing that they could move.
+    fn waiting(&mut self, all: &[&PastRun]) -> usize {
+        if !all.iter().any(|r| self.listed.contains(&r.id)) {
+            self.list(all);
+        }
+        let waits = |r: &&&PastRun| !self.listed.contains(&r.id);
+        all.iter().filter(waits).count()
+    }
+
+    fn list(&mut self, all: &[&PastRun]) {
+        self.listed = all.iter().map(|r| r.id).collect();
+    }
 }
 
 impl App {
@@ -49,6 +67,7 @@ impl App {
         .unwrap_or_else(|| label.into());
         let of = if in_list { &whole } else { label };
         let ran = s.history.recent(project, row).next().is_some();
+        links.keep(widgets::text_width(links.ui, "History"), ran);
         let Some(b) = links.link(ran, "History", &format!("History of {of}"), None) else {
             return;
         };
@@ -61,6 +80,7 @@ impl App {
                 label: whole,
                 in_list,
                 reveal: None,
+                listed: Vec::new(),
                 output: None,
                 clearing: false,
                 moved: false,
@@ -98,15 +118,22 @@ impl App {
                     ui,
                     "Newest first. History clears when you quit. Inputs, file names and output stay hidden until you show them.",
                 );
-                ui.add_space(8.);
+                let mut keyboard = newer(ui, &mut d, &all);
+                let mut apart = false;
                 for (n, run) in all.iter().enumerate() {
-                    if n > 0 {
+                    if !d.listed.contains(&run.id) {
+                        continue;
+                    }
+                    if std::mem::replace(&mut apart, true) {
                         ui.add_space(6.);
                     }
-                    // A newer run comes above the one that is being read.
                     focus::keep(ui, run.id, |ui| {
                         ui.separator();
-                        entry(ui, run, all.len() - n, &mut d);
+                        let first = entry(ui, run, all.len() - n, &mut d);
+                        if let Some(first) = first.filter(|_| keyboard) {
+                            first.request_focus();
+                            keyboard = false;
+                        }
                     });
                 }
                 if all.is_empty() {
@@ -154,6 +181,29 @@ impl App {
     }
 }
 
+/// The line over the list, which has its room from the start: the button
+/// that lists the runs that began since. Returns whether the keyboard was
+/// on it and has to go on to the list.
+fn newer(ui: &mut Ui, d: &mut Draft, all: &[&PastRun]) -> bool {
+    let waiting = d.waiting(all);
+    let route = Palette::of(ui.ctx()).route;
+    // As tall with the button on it as without.
+    let tall = ui.text_style_height(&TextStyle::Button) + 2.0 * ui.spacing().button_padding.y;
+    let line = |ui: &mut Ui| {
+        ui.set_min_height(tall);
+        if waiting == 0 {
+            return;
+        }
+        let runs = widgets::plural(waiting as u64, "newer run", "newer runs");
+        let r = widgets::quiet(ui, &format!("Show {runs}"), Some(route));
+        said::polite(ui, &r);
+        if r.clicked() {
+            d.list(all);
+        }
+    };
+    focus::watch(ui, "newer runs", |ui| ui.horizontal(line)).1
+}
+
 /// Titles a sheet `what`, such as "Run history", "for" or "of" the command
 /// `label`. A long name or a short window leaves the command out, and it is
 /// for the text under the title to name it: whether that is so.
@@ -165,116 +215,4 @@ pub(super) fn title(ui: &mut Ui, what: &str, of: &str, label: &str) -> bool {
         dialogs::sheet_title(ui, &format!("{what} {of} {label}"));
     }
     compact
-}
-
-/// When `run` started, how it stands and how long it took.
-pub(super) fn head(ui: &mut Ui, run: &PastRun) {
-    let pal = Palette::of(ui.ctx());
-    let (status, color) = match run.outcome {
-        Outcome::Running => ("Running".into(), pal.route),
-        Outcome::Stopped => ("Stopped".into(), pal.muted()),
-        Outcome::Failed => ("Failed".into(), pal.removed),
-        Outcome::TimedOut => ("Timed out".into(), pal.removed),
-        Outcome::Exited(0) => ("Passed · Exit 0".into(), pal.added),
-        Outcome::Completed => ("Completed".into(), pal.added),
-        Outcome::Exited(code) => (format!("Failed · Exit {code}"), pal.removed),
-    };
-    let time = run.clock.read().map(|time| match run.outcome {
-        Outcome::Running => run_clock(time),
-        _ => run_time(time),
-    });
-    ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(date_time(run.at_ms)).strong());
-        ui.label(RichText::new(status).color(color));
-        if let Some(time) = time {
-            let said = widgets::small_muted(ui, time);
-            if run.outcome == Outcome::Running {
-                tick(ui, &said, &run.clock);
-            }
-        }
-    });
-}
-
-/// The least room for who asked for a run beside its links.
-const LEAST_SOURCE: f32 = 130.;
-
-fn entry(ui: &mut Ui, run: &PastRun, n: usize, d: &mut Draft) {
-    head(ui, run);
-    let pal = Palette::of(ui.ctx());
-    let of = format!("run {n} at {}", date_time(run.at_ms));
-    let mut opened = false;
-    let source = |ui: &mut Ui| _ = widgets::muted(ui, &run.source);
-    let shows = |ui: &mut Ui| {
-        ui.spacing_mut().item_spacing.x = super::links::gap(ui);
-        if !run.parameters.is_empty() {
-            let open = d.reveal == Some(run.id);
-            let label = if open { "Hide inputs" } else { "Show inputs" };
-            let b = said::named(
-                widgets::quiet(ui, label, Some(pal.route)),
-                &format!("{label} for {of}"),
-            );
-            said::expanded(&b, open);
-            if let Some(show) =
-                said::expansion(ui.ctx(), b.id).or_else(|| b.clicked().then_some(!open))
-            {
-                opened = show && !open;
-                d.reveal = show.then_some(run.id);
-            }
-        } else if !run.truncated {
-            widgets::small_muted(ui, "No inputs");
-        }
-        if !run.output.is_empty() {
-            let show = widgets::quiet(ui, "Show output", Some(pal.route));
-            if said::named(show, &format!("Show output for {of}")).clicked() {
-                d.output = Some(run.id);
-            }
-        } else if run.outcome != Outcome::Running && !run.output.cut() {
-            widgets::small_muted(ui, "No output");
-        }
-    };
-    // Both go under a long name, not one of them.
-    let row = rows::Ends::new(ui, ("run", run.id)).wrap();
-    row.least(LEAST_SOURCE).show(ui, source, shows);
-    if d.reveal == Some(run.id) {
-        let inputs = egui::Frame::new()
-            .fill(pal.field)
-            .inner_margin(10)
-            .corner_radius(5)
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                for (var, value) in &run.parameters {
-                    let line = format!("{var} = {value}");
-                    text::words(ui, &text::folded(ui, &line, Reader::Person));
-                }
-            });
-        if opened && inputs.response.rect.bottom() > ui.clip_rect().bottom() {
-            inputs.response.scroll_to_me(Some(egui::Align::Min));
-        }
-    }
-    if run.truncated {
-        widgets::small_muted(
-            ui,
-            "Some inputs exceeded the history limit and were omitted.",
-        );
-    }
-    if run.output.is_empty() && run.output.cut() {
-        widgets::small_muted(ui, "Its output was dropped to make room for newer runs.");
-    }
-}
-
-pub(super) fn date_time(ms: i64) -> String {
-    let Ok(t) = OffsetDateTime::from_unix_timestamp(ms.div_euclid(1000)) else {
-        return "Unknown time".into();
-    };
-    let (t, zone) = match UtcOffset::local_offset_at(t) {
-        Ok(offset) => (t.to_offset(offset), ""),
-        Err(_) => (t, " UTC"),
-    };
-    format!(
-        "{}  {:02}:{:02}:{:02}{zone}",
-        t.date(),
-        t.hour(),
-        t.minute(),
-        t.second()
-    )
 }

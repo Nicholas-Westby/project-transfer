@@ -229,30 +229,40 @@ fn replies_are_hidden_and_cleared_after_send() {
     assert!(fake.actions().is_empty());
 }
 
+/// Another computer that runs it again and again opens and shuts nothing.
 #[test]
-fn hide_only_folds_one_run_even_when_the_next_finishes_between_frames() {
+fn an_output_stays_as_its_user_left_it_whoever_runs_the_command_next() {
     let fake = FakeBackend::seeded();
     let mut h = window(&fake);
-    let finish = || {
+    let finish = |h: &mut Window| {
         fake.update(|s| {
             let mut run = CommandRun::started(Some("Laptop".into()));
             run.lines = lines(24);
             run.status = RunStatus::Exited(Some(0));
             s.command_runs.insert(HOOKS, run);
-        })
+        });
+        h.run_ok();
     };
-    finish();
+    let shows = |h: &Window| h.query_by_label("line 23").is_some();
+    let words = "Finished for Laptop. Output of Install git hooks";
+    finish(&mut h);
+    assert!(!shows(&h));
+    click(&mut h, words);
+    assert!(shows(&h));
+    finish(&mut h);
+    assert!(shows(&h));
+    click(&mut h, "Hide output of Install git hooks");
+    assert!(!shows(&h));
+    finish(&mut h);
+    assert!(!shows(&h));
+    // This window's user wants to see what they start.
+    click(&mut h, BUTTON);
+    fake.update(|s| {
+        s.command_runs.insert(HOOKS, CommandRun::started(None));
+        s.command_runs.get_mut(&HOOKS).unwrap().lines = lines(24);
+    });
     h.run_ok();
-    let hide = "Hide output of Install git hooks";
-    let show = "Show output of Install git hooks";
-    click(&mut h, hide);
-    assert!(h.query_by_label("line 23").is_none());
-    click(&mut h, show);
-    h.get_by_label("line 23");
-    click(&mut h, hide);
-    finish();
-    h.run_ok();
-    h.get_by_label("line 23");
-    h.get_by_label("Copy output of Install git hooks");
-    assert!(fake.actions().is_empty());
+    assert!(shows(&h));
+    finish(&mut h);
+    assert!(shows(&h));
 }

@@ -1,14 +1,10 @@
 //! One filter for the project and one for the list of remote commands.
-//! Never change the saved order or fold the output of a future run.
+//! Never change the saved order.
 use super::command_fields::named;
 use super::first_result::Enter;
-use super::organize::Item;
-use super::tips::Tips as _;
 use super::{said, widgets};
-use crate::core::UiState;
 use crate::plain::caseless;
 use egui::{Align, Key, Modifiers, TextEdit, Ui};
-use std::collections::HashSet;
 use uuid::Uuid;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -108,41 +104,4 @@ pub fn count(ui: &mut Ui, found: usize, total: usize) {
     };
     let r = widgets::small_muted(ui, text);
     said::polite(ui, &r);
-}
-
-pub(super) fn collapse<'a>(
-    ui: &mut Ui,
-    s: &UiState,
-    rows: impl Iterator<Item = Item<'a>>,
-    hidden: &mut HashSet<Uuid>,
-) {
-    let ids: Vec<_> = rows.filter_map(|item| item.run(s)).map(|r| r.id).collect();
-    if ids.is_empty() {
-        return;
-    }
-    let open = ids.iter().any(|id| !hidden.contains(id));
-    let (verb, tip) = if open {
-        (
-            "Collapse all",
-            "Hide all output in this list, including filtered commands. Running commands continue.",
-        )
-    } else {
-        (
-            "Expand all",
-            "Show all output in this list, including filtered commands.",
-        )
-    };
-    super::links::room(ui);
-    let r = widgets::quiet(ui, verb, None).tip(tip);
-    let r = said::named(r, &format!("{verb} command output"));
-    said::expanded(&r, open);
-    if said::expansion(ui.ctx(), r.id).map_or_else(|| r.clicked(), |want| want != open) {
-        if open {
-            hidden.extend(ids);
-        } else {
-            for id in ids {
-                hidden.remove(&id);
-            }
-        }
-    }
 }

@@ -19,6 +19,8 @@ pub struct CommandRun {
     pub status: RunStatus,
     /// The paired computer this one runs the command for, when it does.
     pub asked_by: Option<String>,
+    /// A program on this computer asked for it, and nobody in the window.
+    pub by_program: bool,
     /// Asked of another computer that hasn't started it yet: an earlier
     /// run of the command may be under way there.
     pub waiting: bool,
@@ -72,6 +74,7 @@ impl CommandRun {
             lines: Vec::new(),
             status: RunStatus::Running,
             asked_by,
+            by_program: false,
             input: None,
             waiting: false,
             gated: false,

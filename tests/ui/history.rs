@@ -2,6 +2,7 @@
 //! until asked for, and clearing them asks first.
 
 use super::chains::click;
+use crate::ui_support::a11y::focused_name;
 use crate::ui_support::remote::{self, DESKTOP, HOOKS, TOKEN};
 use crate::ui_support::{FakeBackend, ui_harness};
 use egui_kittest::kittest::Queryable;
@@ -111,6 +112,43 @@ fn inputs_shown_when_the_window_was_minimized_are_hidden_once_it_is_back() {
     assert!(h.query_by_label_contains("v2.3.1").is_none());
     h.get_by_label_contains("Show inputs for run 2");
     assert!(fake.actions().is_empty());
+}
+
+/// Another computer can have a command run again and again. Each of those
+/// runs would push the list down from under the pointer.
+#[test]
+fn newer_runs_wait_until_their_user_asks_for_them() {
+    let fake = FakeBackend::seeded();
+    fake.update(remote::history);
+    let mut h = ui_harness(fake.clone());
+    click(&mut h, "History of Install git hooks");
+    let inputs = "Show inputs for run 2";
+    let before = h.get_by_label_contains(inputs).rect();
+    for _ in 0..2 {
+        fake.update(|s| {
+            let source = "Requested by Laptop Quiet Finch".into();
+            let mut run = PastRun::new(s.projects[0].id, Row::Here(HOOKS), source);
+            run.parameter("INPUT_VERSION", "v2.3.2");
+            s.history.start(run);
+        });
+        h.run_ok();
+    }
+    let still = h.get_by_label_contains(inputs).rect();
+    assert!(
+        (still.min - before.min).length() < 0.1,
+        "{still:?} {before:?}"
+    );
+    assert!(h.query_by_label_contains("inputs for run 4").is_none());
+    // The button goes with what it did, and the keyboard on to the newest.
+    h.get_by_label("Show 2 newer runs").focus();
+    h.run_ok();
+    h.key_press(egui::Key::Enter);
+    h.run_ok();
+    assert!(h.query_by_label_contains("newer run").is_none());
+    let newest = focused_name(&h);
+    assert!(newest.starts_with("Show inputs for run 4"), "{newest}");
+    let after = h.get_by_label_contains(inputs).rect();
+    assert!(after.top() > before.top() + 100.0, "{after:?} {before:?}");
 }
 
 /// Beside who asked for the run or, where that name is long, under it.

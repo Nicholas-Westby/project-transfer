@@ -1,22 +1,19 @@
 //! The keyboard in the panel under a command's row. What it is on there can
-//! go away: the field for replies once their input has ended or the run is
-//! over, Hide output once it is pressed. On nothing, the next Tab would
-//! start at the top of the window. So it goes on to what stands there
-//! instead: from Hide output to Show output and back, and from anything
-//! else to the words on how things are, where an Enter that was meant for
-//! the program presses nothing.
+//! go away, as the field for replies does once their input has ended or the
+//! run is over. On nothing, the next Tab would start at the top of the
+//! window. So it goes on to the words on how things are, where an Enter
+//! that was meant for the program presses nothing.
 
 use super::output_reveal::Panel;
 use super::{View, focus, links};
 use egui::{Id, Label, Rect, Response, RichText, Sense, Ui, vec2};
 
 /// The control of an output panel that had the keyboard when the panel was
-/// last drawn, and whether the output was hidden then.
+/// last drawn.
 #[derive(Clone, Copy)]
 pub(super) struct On {
     panel: Panel,
     control: Id,
-    hidden: bool,
 }
 
 /// Adds `words`, called `id`, that the keyboard can be handed on to: a stop
@@ -39,17 +36,9 @@ pub(super) fn words(ui: &mut Ui, id: Id, words: RichText) -> Response {
 }
 
 impl View {
-    /// Once `panel` is drawn, `within` that part of the window, its output
-    /// `hidden` or not: where the control that had the keyboard in it is
-    /// gone, the one that `to` names gets it. `to` is told whether the
-    /// output was hidden while the keyboard was on that control.
-    pub(super) fn hand_on(
-        &mut self,
-        ui: &Ui,
-        panel: Panel,
-        (within, hidden): (Rect, bool),
-        to: impl FnOnce(bool) -> Id,
-    ) {
+    /// Once `panel` is drawn, `within` that part of the window: where the
+    /// control that had the keyboard in it is gone, `to` gets it.
+    pub(super) fn hand_on(&mut self, ui: &Ui, panel: Panel, within: Rect, to: Id) {
         let Some(control) = ui.memory(|m| m.focused()) else {
             return;
         };
@@ -57,14 +46,10 @@ impl View {
         let was = { self.output_keyboard }.filter(|w| w.panel == panel && w.control == control);
         match (at, was) {
             (Some(at), _) if within.contains_rect(at) => {
-                self.output_keyboard = Some(On {
-                    panel,
-                    control,
-                    hidden,
-                });
+                self.output_keyboard = Some(On { panel, control });
             }
-            (None, Some(was)) => {
-                ui.memory_mut(|m| m.request_focus(to(was.hidden)));
+            (None, Some(_)) => {
+                ui.memory_mut(|m| m.request_focus(to));
                 ui.ctx().request_repaint();
             }
             _ => {}

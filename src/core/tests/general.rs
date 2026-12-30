@@ -100,6 +100,7 @@ fn output_keeps_only_the_newest_lines() {
         status: RunStatus::Running,
         input: None,
         asked_by: None,
+        by_program: false,
         waiting: false,
         gated: false,
         sending: None,

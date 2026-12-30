@@ -70,7 +70,7 @@ fn it_goes_to_the_first_control_that_can_be_used() {
     let run = h.get_by_label("Run Install git hooks");
     assert!(run.accesskit_node().is_disabled(), "it runs");
     press(&mut h, Key::Enter);
-    assert_eq!(focused_name(&h), "Stop Install git hooks");
+    assert_eq!(focused_name(&h), "Running… Output of Install git hooks");
 }
 
 #[test]

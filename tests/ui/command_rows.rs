@@ -55,6 +55,8 @@ fn parts(h: &H) -> Vec<Part> {
     rows.take_while(more)
         // What only holds others has no place of its own.
         .filter(shown)
+        // The words on a run take its room before a line of their own.
+        .filter(|n| !name(n).starts_with("git config core.hooksPath"))
         .map(|n| Part {
             role: n.accesskit_node().role(),
             said: name(&n),

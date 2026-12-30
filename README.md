@@ -247,10 +247,11 @@ must not overlap the recovery folder.
   open, it shows the new one, or lets you choose if you have edited yours.
 - **Search commands** (Ctrl+F or ⌘F) filters by name, description, group
   and computer. In a computer's remote command list you can search by
-  project too. Enter goes to the first command found. Clear the search to
-  see all commands again. **Collapse all**
-  hides output even on filtered rows. You can still stop a running command,
-  and the next run opens its own output.
+  project too. Enter goes to the first command found, also in a folded
+  group. Clear the search to see all commands again.
+- **Collapse all** hides every output, and in the compact view folds every
+  open command. Choose it again, now **Collapse groups**, to see only the
+  names of the groups. Running commands go on.
 - **Compact**, on the same line as the search, lists the groups and the
   commands by name only, to find one at a glance. Choose a name to open its
   command under it, and again to fold it. Choosing a name never runs
@@ -293,9 +294,10 @@ must not overlap the recovery folder.
   listings, chain steps and transfers, including its shared library entry.
   Earlier copies remain readable. Names, descriptions, input rules and
   output remain visible, so avoid printing secrets.
-- **Hide output** folds the current run. **Show output** reopens it, and
-  **Copy output** copies the retained lines. A new run opens its own
-  output, even when another computer started it.
+- The words beside a command's name say how its last run went. Choose them
+  to show or hide what it printed, and **Copy output** to copy the retained
+  lines. A run you start opens its output. One that another computer or a
+  program starts leaves the list as it is.
 - For a question during a local run, type under the output and press
   **Enter** or **Send**. Replies start hidden. Use **End input** for EOF.
   This works for individual commands and chain steps. On macOS and Linux

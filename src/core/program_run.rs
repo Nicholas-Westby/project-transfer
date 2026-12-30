@@ -29,6 +29,7 @@ impl<'a> ProgramPanel<'a> {
             if s.peer(key.0).is_some() {
                 let run = CommandRun {
                     clock: clock.clone(),
+                    by_program: true,
                     ..CommandRun::started(None)
                 };
                 s.remote_runs.insert(key, run);

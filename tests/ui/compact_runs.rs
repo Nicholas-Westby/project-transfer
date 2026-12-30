@@ -1,13 +1,17 @@
-//! What a name in the compact view says of its command's run: that there
-//! is one, and how it ended for as long as the open row would show that.
+//! What a name in the compact view says of its command's last run: that it
+//! goes on, or how it ended.
 
 use super::chains::click;
 use super::compact::{H, listed, window};
 use crate::ui_support::FakeBackend;
-use crate::ui_support::compact::compact;
+use crate::ui_support::compact::{compact, ended};
+use crate::ui_support::drawn::{cut, painted};
+use crate::ui_support::nested::nested;
 use crate::ui_support::remote::{self, DESKTOP, HOOKS, TOKEN};
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::{CommandRun, RunStatus, UiState};
+use project_transfer::model::CommandView;
+use project_transfer::ui::window::draw_buttons;
 use uuid::Uuid;
 
 const HOOKS_NAME: &str = "Install git hooks";
@@ -68,11 +72,15 @@ fn a_folded_command_says_how_its_run_ended() {
     let (fake, mut h) = window(compact);
     // Why it failed can be long, and shows in the row.
     let why = "No such file or directory (os error 2)";
-    for (status, words) in [
-        (RunStatus::Exited(Some(0)), "Finished"),
-        (RunStatus::Exited(Some(3)), "Failed with exit code 3"),
-        (RunStatus::Exited(None), "Stopped"),
-        (RunStatus::Failed(why.into()), "Failed"),
+    for (status, words, short) in [
+        (RunStatus::Exited(Some(0)), "Finished", "Finished"),
+        (
+            RunStatus::Exited(Some(3)),
+            "Failed with exit code 3",
+            "Failed",
+        ),
+        (RunStatus::Exited(None), "Stopped", "Stopped"),
+        (RunStatus::Failed(why.into()), "Failed", "Failed"),
     ] {
         hooks(&fake, |r| {
             (r.status, r.asked_by) = (status.clone(), None);
@@ -82,23 +90,22 @@ fn a_folded_command_says_how_its_run_ended() {
         says(&mut h, TOKENS, words);
         // The same words as the row has for who asked.
         hooks(&fake, |r| r.asked_by = Some("Laptop Quiet Finch".into()));
-        let asked = format!("{words} · asked by Laptop Quiet Finch");
+        let asked = format!("{short} for Laptop Quiet Finch");
         says(&mut h, HOOKS_NAME, &asked);
     }
     assert!(!listed(&h).iter().any(|n| n.contains(why)));
 }
 
-/// An open row whose output was put away no longer says how the run went.
+/// Also with the output put away in the open row.
 #[test]
-fn a_name_says_so_until_the_output_is_hidden_or_the_command_runs_again() {
+fn a_name_says_so_until_the_command_runs_again() {
     let (fake, mut h) = window(compact);
     hooks(&fake, |r| r.status = RunStatus::Exited(Some(3)));
     says(&mut h, HOOKS_NAME, "Failed with exit code 3");
     let failed = "Install git hooks. Failed with exit code 3";
     click(&mut h, failed);
     click(&mut h, "Hide output of Install git hooks");
-    says(&mut h, HOOKS_NAME, "");
-    click(&mut h, "Show output of Install git hooks");
+    says(&mut h, HOOKS_NAME, "Failed with exit code 3");
     click(&mut h, failed);
     says(&mut h, HOOKS_NAME, "Failed with exit code 3");
     hooks(&fake, |r| {
@@ -119,4 +126,56 @@ fn a_computers_list_says_how_a_run_ended_too() {
     token(&fake, |r| r.status = RunStatus::Exited(Some(1)));
     let name = "API token in garden-planner";
     says(&mut h, name, "Failed with exit code 1");
+}
+
+/// Words would make the names in it go on to another line as a run starts.
+#[test]
+fn in_a_narrow_list_a_sign_tells_how_a_run_ended() {
+    let (_, mut h) = window(|s| {
+        compact(s);
+        ended(s);
+    });
+    draw_buttons(&h.ctx);
+    h.set_size(egui::vec2(560.0, 2600.0));
+    h.run_ok();
+    let all = painted(&h);
+    // Another × closes the window, which macOS would draw itself.
+    for (sign, times) in [("×", 3), ("✓", 1), ("■", 1)] {
+        let found = all.iter().filter(|(t, _)| t == sign).count();
+        assert_eq!(found, times, "{sign} in {all:?}");
+    }
+    // Its words are there for whoever can't see it.
+    says(&mut h, HOOKS_NAME, "Failed with exit code 3");
+    says(
+        &mut h,
+        "Fetch dependencies",
+        "Finished for Laptop Quiet Finch",
+    );
+}
+
+/// They are a column of their own, also over groups in groups and beside
+/// the rows that are in none, and say whole who asked.
+#[test]
+fn the_words_on_runs_stand_under_each_other() {
+    let (_, h) = window(|s| {
+        nested(s);
+        s.me.command_view = CommandView::Compact;
+        let run = s.command_runs[&HOOKS].clone();
+        let ids: Vec<_> = s.projects[0].commands.iter().map(|c| c.id).collect();
+        for id in ids {
+            let mut run = run.clone();
+            run.status = RunStatus::Exited(Some(0));
+            run.asked_by = Some("Desktop Swift Heron".into());
+            s.command_runs.insert(id, run);
+        }
+    });
+    let words = painted(&h);
+    let words = words.iter().filter(|(t, _)| t.starts_with("Finished"));
+    let starts: Vec<(&str, f32)> = words.map(|(t, r)| (t.as_str(), r.left())).collect();
+    assert!(starts.len() > 3, "{starts:?}");
+    assert_eq!(cut(&h), Vec::<String>::new());
+    for (said, left) in &starts {
+        assert_eq!(*said, "Finished for Desktop Swift Heron");
+        assert!((left - starts[0].1).abs() < 0.6, "{starts:?}");
+    }
 }

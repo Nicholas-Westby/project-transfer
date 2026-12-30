@@ -50,7 +50,9 @@ fn run(clock: RunClock, status: RunStatus) -> CommandRun {
 /// Scrolls to the one line with `text`, as only what is in sight has to
 /// move on.
 fn see(h: &mut Window, text: &str) {
-    h.get_by_label_contains(text).scroll_to_me();
+    // The words in the command's row, over the output, begin the same.
+    let line = h.get_all_by_label_contains(text).last();
+    line.expect(text).scroll_to_me();
     h.run_ok();
 }
 
@@ -112,10 +114,13 @@ fn a_clock_under_the_edge_of_the_window_costs_nothing() {
         going.lines = (0..60).map(text).collect();
         s.command_runs.insert(HOOKS, going);
     });
-    let said = h.get_by_label_contains("Running for Laptop").rect();
+    // The words in the row have no clock.
+    assert_eq!(next(&mut h), idle);
+    click(&mut h, "Running for Laptop… Output of Install git hooks");
+    let said = h.get_by_label_contains("Running for Laptop · ").rect();
     assert!(said.top() > h.ctx.content_rect().bottom(), "{said:?}");
     assert_eq!(next(&mut h), idle);
-    see(&mut h, "Running for Laptop");
+    see(&mut h, "Running for Laptop · ");
     assert!(next(&mut h) < Duration::from_secs(2));
 }
 

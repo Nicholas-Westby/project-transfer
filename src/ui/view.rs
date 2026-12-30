@@ -83,10 +83,15 @@ pub struct View {
     pub address: String,
     pub(super) command_search: super::command_search::Search,
     pub(super) remote_search: super::command_search::Search,
-    pub(super) hidden_output: HashSet<uuid::Uuid>,
+    pub(super) outputs: super::outputs::Outputs,
     /// The run whose output was copied last, while that is surely still on
     /// the clipboard.
     pub(super) copied_output: Option<uuid::Uuid>,
+    /// This program, for the command that backs up from a terminal, which
+    /// Settings shows. None shows no command.
+    pub program: Option<std::path::PathBuf>,
+    /// Whether that command was copied last, as `copied_output` tells.
+    pub(super) copied_backup: bool,
     /// The commands whose rows are open in the compact view, and the one
     /// just chosen there.
     pub(super) opened: HashSet<super::output_reveal::Panel>,

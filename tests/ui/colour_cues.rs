@@ -155,6 +155,7 @@ fn a_line_a_command_wrote_as_an_error_is_marked_and_said() {
             status: RunStatus::Exited(Some(0)),
             input: None,
             asked_by: None,
+            by_program: false,
             waiting: false,
             gated: false,
             sending: None,

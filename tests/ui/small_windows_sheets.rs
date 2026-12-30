@@ -5,6 +5,7 @@ use super::proposals_low::cautioned;
 use super::small_windows::{every_stop_seen, nothing_cut_off};
 use super::small_windows_screens::Screen;
 use crate::ui_support::compact::crowded;
+use crate::ui_support::nested::deep;
 use crate::ui_support::remote::{self, DESKTOP, LAPTOP};
 use crate::ui_support::{chains, proposals, seed};
 use project_transfer::core::{Approval, Given, Supplied, UiState};
@@ -84,6 +85,16 @@ pub(super) const SCREENS: &[Screen] = &[
         name: "Organize",
         set: crowded,
         open: &["Organize"],
+    },
+    Screen {
+        name: "Organize with groups as deep as they go",
+        set: deep,
+        open: &["Organize"],
+    },
+    Screen {
+        name: "project groups as deep as they go",
+        set: deep,
+        open: &["Work, project group", "Manage groups…", "Berlin (2)"],
     },
     Screen {
         name: "history",

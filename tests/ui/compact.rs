@@ -35,12 +35,19 @@ pub(super) fn listed(h: &H) -> Vec<String> {
         .map(|n| (n.accesskit_node().role(), name(n)))
         .collect();
     let over = all.iter().rposition(|(_, n)| n == "Compact").unwrap();
-    all[over + 1..]
-        .iter()
-        .take_while(|(_, n)| n != "Folders")
+    let rows = all[over + 1..].iter().take_while(|(_, n)| n != "Folders");
+    let mut said: Vec<&(Role, String)> = rows
         .filter(|(role, n)| *role != Role::TextRun && !n.is_empty())
-        .map(|(_, n)| n.clone())
-        .collect()
+        .collect();
+    // A heading that folds its group is read as the button in it.
+    let folds: Vec<bool> = said
+        .windows(2)
+        .map(|two| two[0].0 == Role::Heading && two[1].1.starts_with(&two[0].1))
+        .chain([false])
+        .collect();
+    let mut folds = folds.into_iter();
+    said.retain(|_| !folds.next().unwrap());
+    said.into_iter().map(|(_, n)| n.clone()).collect()
 }
 
 pub(super) fn at(h: &H, label: &str) -> Rect {
@@ -171,20 +178,7 @@ fn search_and_sorting_work_the_same_in_the_compact_view() {
         }
     });
     h.run_ok();
-    assert_eq!(
-        listed(&h),
-        [
-            "1 · Frequent commands",
-            "API token · Desktop Swift Heron",
-            "Install git hooks. Running…",
-            "2 · Bot commands",
-            PULL,
-            "Ungrouped",
-            "Backup",
-            "Fetch dependencies",
-            "Prepare workspace",
-        ]
-    );
+    assert_eq!(listed(&h), [0, 2, 1, 3, 4, 5, 8, 7, 6].map(|n| LISTED[n]));
 }
 
 #[test]

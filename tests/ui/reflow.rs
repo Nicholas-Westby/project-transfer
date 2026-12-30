@@ -5,7 +5,8 @@
 use super::small_windows::{H, SMALLEST_ZOOMED, shown};
 use super::small_windows_screens::{self, Screen, at, none};
 use super::small_windows_sheets;
-use crate::ui_support::a11y::name;
+use crate::ui_support::a11y::{inside, level_bars, name};
+use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 
 const fn tab(name: &'static str, open: &'static [&'static str]) -> Screen {
@@ -24,15 +25,22 @@ const MORE: &[Screen] = &[
     tab("new chain", &["Add command", "Chain"]),
 ];
 
-/// What of the sheet on top is wider than it.
+/// What of the sheet on top is wider than it, and the bars that scroll a
+/// part of it sideways. A field of one line cuts its text.
 fn too_wide(h: &H, screen: &str) -> Vec<String> {
     let sheet = h.ctx.memory(|m| m.area_rect(m.top_modal_layer()?.id));
     let Some(edge) = sheet.map(|r| r.right()) else {
         return Vec::new();
     };
-    let wide = shown(h).into_iter().filter(|(at, _)| at.right() > edge);
-    wide.map(|(at, n)| format!("{screen}: {} at {at:?}", name(&n)))
-        .collect()
+    let wide = shown(h)
+        .into_iter()
+        .filter(|(at, n)| at.right() > edge && !inside(n, Role::TextInput));
+    let wide = wide.map(|(at, n)| format!("{} at {at:?}", name(&n)));
+    let bars = level_bars(h)
+        .into_iter()
+        .map(|at| format!("a bar at {at:?}"));
+    let found = wide.chain(bars);
+    found.map(|what| format!("{screen}: {what}")).collect()
 }
 
 /// A computer's name can be long, and the page beside the list has less than

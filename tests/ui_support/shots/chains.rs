@@ -173,6 +173,7 @@ fn run() -> CommandRun {
         status: RunStatus::Running,
         input: None,
         asked_by: Some("Desktop Swift Heron".into()),
+        by_program: false,
         waiting: false,
         gated: false,
         sending: None,

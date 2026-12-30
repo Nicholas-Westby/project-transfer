@@ -27,6 +27,11 @@ pub(super) struct Heading<'a> {
     pub place: Option<&'a str>,
 }
 
+/// Where the title of a heading begins, for one that folds nothing.
+pub(super) fn before_title(ui: &Ui) -> f32 {
+    PAD.x + MARK + ui.spacing().icon_spacing
+}
+
 /// Draws `h`. Returns it, and whether it is to fold or to open now.
 pub(super) fn heading(ui: &mut Ui, h: &Heading<'_>) -> (Response, bool) {
     let font = FontId::new(h.size, semibold());
