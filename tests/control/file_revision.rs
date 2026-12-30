@@ -19,7 +19,7 @@ fn only_the_host_can_gate_a_proposed_transfer_and_approval_is_enforced() {
         );
         let r = waiting(&pair.host);
         let base = shown(&r, 0, &pair.host.state().projects, &[]).unwrap();
-        let revision = Revision::new(&base, true);
+        let revision = Revision::new(&base, &Default::default(), true);
         let save = |rev| {
             send(
                 &pair.host,

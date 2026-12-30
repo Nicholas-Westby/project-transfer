@@ -5,12 +5,14 @@
 //! these of commands that computer may not run too, and nothing else of
 //! any: no script nor a hash of one, no inputs, no description, not who may
 //! run it or how many may. A row that another computer runs is left out,
-//! as that is for the other computer to tell.
+//! as that is for the other computer to tell. With them go the ignore rules
+//! of those projects, which every transfer this computer starts carries too.
 
-use crate::model::groups::{CommandOrder, Row};
-use crate::model::{CommandId, Project, ProjectId, outline};
+use super::ignores::Told;
+use crate::ignore_rules::IgnoreSpec;
+use crate::model::groups::Row;
+use crate::model::{CommandId, InstanceSettings, Project, ProjectId, outline};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 /// What a computer asked for its groups says.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -27,6 +29,9 @@ pub struct Layout {
     pub project: ProjectId,
     pub groups: Vec<ToldGroup>,
     pub ungrouped: Vec<ToldRow>,
+    /// None from a version that takes no edits of them.
+    #[serde(default)]
+    pub ignores: Option<Told>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -44,13 +49,9 @@ pub struct ToldRow {
 
 /// What a computer may learn that has the projects in `both` too, as it
 /// showed (`proposals::both_have`).
-pub fn layouts(
-    projects: &[Project],
-    orders: &BTreeMap<ProjectId, CommandOrder>,
-    both: &[ProjectId],
-) -> Vec<Layout> {
+pub fn layouts(projects: &[Project], s: &InstanceSettings, both: &[ProjectId]) -> Vec<Layout> {
     let both = projects.iter().filter(|p| both.contains(&p.id));
-    both.map(|p| layout(p, orders.get(&p.id))).collect()
+    both.map(|p| layout(p, s)).collect()
 }
 
 /// The rows of `p` that this computer keeps itself.
@@ -59,8 +60,8 @@ pub(super) fn own_rows(p: &Project) -> Vec<Row> {
     kept.map(|c| Row::Here(c.id)).collect()
 }
 
-fn layout(p: &Project, order: Option<&CommandOrder>) -> Layout {
-    let mut order = order.cloned().unwrap_or_default();
+fn layout(p: &Project, s: &InstanceSettings) -> Layout {
+    let mut order = s.command_order.get(&p.id).cloned().unwrap_or_default();
     // One added since the order was saved goes last, as in the window.
     order.include(&own_rows(p));
     let told = |rows: &[Row]| {
@@ -86,6 +87,10 @@ fn layout(p: &Project, order: Option<&CommandOrder>) -> Layout {
             })
             .collect(),
         ungrouped: told(&order.loose),
+        ignores: Some(Told {
+            own: s.project_ignores.get(&p.id).cloned().unwrap_or_default(),
+            everywhere: IgnoreSpec::from_settings(s),
+        }),
     }
 }
 

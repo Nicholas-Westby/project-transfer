@@ -6,7 +6,7 @@
 //! have several lines and hold either, which the sheet shows as its code
 //! or as how many (`fold`).
 
-use super::chars::{MAX_MARKS, hides, is_mark, odd_space, shows_nothing, stacked};
+use super::chars::{MAX_MARKS, hides, is_mark, odd_space, shows_nothing, stacked, unseen};
 
 /// Where it shows in a row of the sheet.
 pub const MAX_LABEL_CHARS: usize = 100;
@@ -16,6 +16,9 @@ pub const MAX_NOTE_CHARS: usize = 120;
 pub const MAX_TEXT_BYTES: usize = 16 * 1024;
 /// What this computer's user can answer with.
 pub const MAX_REPLY_CHARS: usize = 300;
+/// How a user likes proposed commands to be made: a page, not a manual, as
+/// it goes with every status and into what a program reads.
+pub const MAX_PREFERENCES_CHARS: usize = 2000;
 
 /// Every character that ends a line somewhere.
 const LINE_ENDS: [char; 7] = [
@@ -86,6 +89,20 @@ pub fn tidy_label(label: &str) -> String {
 /// saves them, and spaces at either end left off.
 pub fn tidy_line(line: &str) -> String {
     line.trim().replace("\r\n", "\n")
+}
+
+/// How a user likes proposed commands to be made, as it is kept and read
+/// on another computer: line ends made plain, without control characters
+/// or any that show nothing, and no longer than it may be.
+pub fn tidy_preferences(text: &str) -> String {
+    let mut one = [0; 4];
+    let shows = |c: &char| {
+        let c = *c;
+        matches!(c, '\n' | '\t') || unseen(c.encode_utf8(&mut one), &[]).is_none()
+    };
+    let plain: String = text.replace("\r\n", "\n").chars().filter(shows).collect();
+    let cut: String = plain.trim().chars().take(MAX_PREFERENCES_CHARS).collect();
+    cut.trim_end().to_string()
 }
 
 /// What is wrong with a command's text, tidied, if anything.

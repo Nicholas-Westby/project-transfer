@@ -174,6 +174,9 @@ priority unless a parent folder was skipped. **Send everything** bypasses
 both lists once, except for Project Transfer's temporary files.
 Removing a parent folder still removes its ignored contents.
 
+A program on a paired computer can propose rules for a project. You see what
+each one changes, and untick those you don't want.
+
 ### Find out why a path was skipped
 
 Open **Explain a path** in **Project ignores**, **Settings → Ignore list**
@@ -380,15 +383,22 @@ must not overlap the recovery folder.
   has and when it last changed.
 - The **Control API** lets local programs run offered commands, compare and
   transfer projects, or propose adding, editing or deleting commands and
-  chains. Use `/v1/groups` to organize local rows. With `?computer=` and a
+  chains. A chain they propose can also run commands of other projects, such
+  as a repo of scripts that all of your projects share.
+  Use `/v1/groups` to organize local rows. With `?computer=` and a
   name it lists how a paired computer groups the commands of projects both
   have, by name only and while that computer takes proposals. To reorganize
   them, include a `groups` item in `/v1/proposals`. It can move any of them,
   also one this computer can't run, which moving it doesn't change. The host
   reviews the moves before saving. Use `/v1/events` to wait
   for a command or chain to finish on a paired computer.
-  Proposals require approval on the host. Choose **Revise** before accepting
-  to change the script, settings, or who can run it directly. For **Push
+  Proposals require approval on the host. A program can ask for a new command
+  with its settings: approval for every run, a rate limit, a hidden script,
+  no direct runs, or a group. Choose **Revise** before accepting
+  to change the script, settings, or who can run it directly. Under
+  **Settings → General → Proposed commands**, write down how you like
+  commands to be named, grouped and written: programs on paired computers
+  get that to read before they propose. For **Push
   files** and **Pull files**, choose **Revise → Require approval for every
   remote run** to approve each future transfer individually. In a batch, open
   a numbered item to review it. Its heading shows its status. A decision opens

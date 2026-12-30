@@ -124,7 +124,7 @@ pub fn section(ui: &mut Ui, text: &str) -> Response {
 
 /// The room over a section that follows another, and over the next field.
 const APART: f32 = 16.0;
-const NEXT: f32 = 8.0;
+pub const NEXT: f32 = 8.0;
 
 /// A `section` that follows another one, as far from what it ends with in
 /// every sheet.

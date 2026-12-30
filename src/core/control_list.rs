@@ -59,10 +59,19 @@ impl Core {
             .iter()
             .map(|s| json!({ "computer": s.name, "computer_id": s.id, "reason": s.reason }))
             .collect();
-        Reply::json(
-            200,
-            &json!({ "commands": commands, "unreachable": unreachable }),
-        )
+        let mut out = json!({ "commands": commands, "unreachable": unreachable });
+        let mut wishes: Vec<Value> = asked
+            .preferences()
+            .map(|(id, name, said)| {
+                json!({ "computer": name, "computer_id": id, "preferences": said })
+            })
+            .collect();
+        // The same from one call to the next.
+        wishes.sort_by_key(|w| w["computer_id"].to_string());
+        if !wishes.is_empty() {
+            out["proposal_preferences"] = json!(wishes);
+        }
+        Reply::json(200, &out)
     }
 
     /// This computer, as the end of a transfer.

@@ -66,7 +66,7 @@ impl App {
             self.backup_section(ui, d, d.actions(&s.me).is_empty());
         }
         if shows(Item::Proposals) {
-            choices::proposals(ui, &mut d.proposals.take);
+            choices::proposals(ui, &mut d.proposals);
         }
         if shows(Item::Sounds) {
             choices::sounds(ui, &mut d.proposals);

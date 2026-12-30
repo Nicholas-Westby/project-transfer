@@ -56,7 +56,7 @@ macro_rules! named_in_full {
     )*};
 }
 
-named_in_full!(CommandRef, Shown, Runs, String, i32);
+named_in_full!(CommandRef, Shown, Runs, crate::proposals::Named, i32);
 
 /// Runs `command` if every step before it passed.
 pub fn step<C: Named>(command: C) -> Item<C::As> {

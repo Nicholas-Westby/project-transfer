@@ -7,6 +7,7 @@
 //! follows it.
 
 use crate::input_types::{BUILTINS, CustomType, InputType, TypedInput, find};
+use crate::plain::caseless;
 
 /// What ends the name of a type for an input that must have an answer.
 const REQUIRED: &str = " (required)";
@@ -27,10 +28,8 @@ fn called(name: &str, custom: &[CustomType]) -> Option<InputType> {
     if find(name).is_some() {
         return Some(InputType::builtin(name));
     }
-    let wanted = name.to_lowercase();
-    let made = custom
-        .iter()
-        .find(|c| c.name.trim().to_lowercase() == wanted);
+    let wanted = caseless(name);
+    let made = custom.iter().find(|c| caseless(c.name.trim()) == wanted);
     made.map(|c| InputType::Custom(c.clone()))
 }
 

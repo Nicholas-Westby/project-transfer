@@ -9,6 +9,7 @@ const LINT: Uuid = Uuid::from_u128(14);
 
 fn waiting(what: What) -> Item {
     Item {
+        options: Default::default(),
         project: site().id,
         note: String::new(),
         what,
@@ -132,7 +133,7 @@ fn accepting_the_command_a_chain_needs_changes_nothing_of_what_it_showed() {
     let What::NewChain(n) = &r.items[1].what else {
         unreachable!()
     };
-    let saved = placed(&n.steps, &r.items).unwrap();
+    let saved = placed(p.id, &n.steps, &r.items).unwrap();
     let wanted = [LINT, TOKEN, KEPT].map(crate::chain::CommandRef::from);
     assert_eq!(saved.commands(), wanted);
 }
@@ -157,7 +158,7 @@ fn a_chain_without_a_command_it_runs_can_not_be_accepted() {
     let What::NewChain(n) = &proposal().items[1].what else {
         unreachable!()
     };
-    assert!(placed(&n.steps, &r.items).is_err());
+    assert!(placed(p.id, &n.steps, &r.items).is_err());
 }
 
 /// What was accepted is what the sheet showed, or it waits to be looked
@@ -249,7 +250,7 @@ fn a_change_shows_the_steps_as_they_are_and_everyone_it_lets_run_more() {
     }));
     let s = sheet(&r, &p);
     assert_eq!(s.after.minimum_s, std::num::NonZeroU32::new(300));
-    let draft = crate::proposals::Revision::new(&s, false);
+    let draft = crate::proposals::Revision::new(&s, &Default::default(), false);
     p.commands[2].minimum_s = None;
     let changed = sheet(&r, &p);
     assert!(draft.check(&r.items[1].what, &changed, &[]).is_err());

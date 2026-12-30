@@ -1,6 +1,6 @@
 use super::*;
 use crate::input_types::{InputType, TypedInput};
-use crate::model::{Command, Folder, Os, Project};
+use crate::model::{Command, Folder, InstanceSettings, Os, Project};
 use crate::proposals::{Change, NewCommand, ProposedItem};
 use crate::remote_commands::{allow, pull_files};
 use uuid::Uuid;
@@ -53,6 +53,13 @@ pub(in crate::proposals) fn site() -> Project {
     }
 }
 
+/// This computer's settings as they are at first.
+pub(in crate::proposals) fn settings() -> InstanceSettings {
+    let json = r#"{"id": "00000000-0000-0000-0000-000000000000", "name": "Desktop",
+        "projects_folder": "/dev", "port": 0}"#;
+    serde_json::from_str(json).unwrap()
+}
+
 fn tag() -> CustomType {
     CustomType {
         id: Uuid::from_u128(7),
@@ -84,6 +91,7 @@ pub(in crate::proposals) fn check(
 
 pub(in crate::proposals) fn new(label: &str, line: &str, inputs: &[(&str, &str)]) -> ProposedItem {
     ProposedItem {
+        options: Default::default(),
         project: SITE,
         note: "So the bot can tag releases.".into(),
         what: Proposed::New {
@@ -100,6 +108,7 @@ pub(in crate::proposals) fn new(label: &str, line: &str, inputs: &[(&str, &str)]
 
 pub(in crate::proposals) fn change(command: Uuid, line: Option<&str>, note: &str) -> ProposedItem {
     ProposedItem {
+        options: Default::default(),
         project: SITE,
         note: note.into(),
         what: Proposed::Change {
@@ -279,6 +288,7 @@ fn a_change_of_types_names_some_inputs_and_keeps_the_others() {
 #[test]
 fn pull_files_is_asked_for_once_where_there_is_none() {
     let ask = ProposedItem {
+        options: Default::default(),
         project: SITE,
         note: String::new(),
         what: Proposed::PullFiles,

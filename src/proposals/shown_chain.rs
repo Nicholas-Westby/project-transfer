@@ -6,13 +6,14 @@
 
 use super::chains::{Runs, placed_now};
 use super::types::current;
-use super::{Item, Received, State, What};
-use crate::chain::{Chain, CommandRef, Found, Shown, member, why_gone};
+use super::{Item, Options, Received, State, What};
+use crate::chain::{Chain, CommandRef, Found, Shown, gone_title, member, runs_in, why_gone};
 use crate::input_types::CustomType;
-use crate::model::{InstanceId, Os, Project};
+use crate::model::{CommandId, InstanceId, Os, Project, ProjectId};
 use crate::remote_commands::allowed;
 use serde::Serialize;
 use std::num::NonZeroU32;
+use std::path::PathBuf;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShownChain {
@@ -51,8 +52,9 @@ pub struct Lets {
 enum Stands<'p> {
     Command(CommandRef, Found<'p>),
     /// A new command that isn't accepted yet, and all there is to it.
-    Waiting(Shown),
-    Gone(String),
+    Waiting(Shown, &'p Options),
+    /// What it was, and why the chain can't be accepted without it.
+    Gone(String, String),
 }
 
 /// What the sheet shows of the chain `steps`, which an item of `r` would
@@ -78,23 +80,27 @@ pub(super) fn shown_chain(
         let stands = stands(r, (all, p), step, runs, custom);
         limits.push(match &stands {
             Stands::Command(_, found) => found.command.minimum_s,
-            Stands::Waiting(_) | Stands::Gone(_) => None,
+            Stands::Waiting(_, options) => options.every_s,
+            Stands::Gone(..) => None,
         });
         let (shown, runs_for): (Shown, &dyn Fn(InstanceId) -> bool) = match &stands {
             Stands::Command(which, f) => {
                 let runs = |id| had.contains(which) || allowed(all, f.project, f.command, id);
                 (f.shown(), &{ runs })
             }
-            // A new command runs for the computer that proposes it alone.
-            Stands::Waiting(shown) => {
-                if !first.contains(&shown.label) {
-                    first.push(shown.label.clone());
+            // A new command runs for the computer that proposes it alone,
+            // if by itself at all.
+            Stands::Waiting(shown, options) => {
+                let title = shown.title();
+                if !first.contains(&title) {
+                    first.push(title);
                 }
-                (shown.clone(), &|id| id == r.from)
+                let runs = |id| id == r.from && !options.no_direct;
+                (shown.clone(), &{ runs })
             }
-            Stands::Gone(why) => {
+            Stands::Gone(what, why) => {
                 broken.get_or_insert_with(|| why.clone());
-                (gone(), &|_| true)
+                (gone(what), &|_| true)
             }
         };
         let name = shown.title();
@@ -121,56 +127,75 @@ pub(super) fn now(r: &Received, at: (&[Project], &Project), chain: &Chain) -> Ch
 }
 
 fn stands<'p>(
-    r: &Received,
+    r: &'p Received,
     (all, p): (&'p [Project], &'p Project),
     step: &str,
     runs: &Runs,
     custom: &[CustomType],
 ) -> Stands<'p> {
+    let gone = |which: CommandRef| {
+        let why = why_gone(all, p, step, which);
+        let why = format!("{why}, so the chain can't be accepted. Reject it.");
+        Stands::Gone(gone_title(all, p, which), why)
+    };
     let there = |which: CommandRef| match member(all, p, which) {
         Some(found) => Stands::Command(which, found),
-        None => Stands::Gone(format!(
-            "{}, so the chain can't be accepted. Reject it.",
-            why_gone(all, p, step, which)
-        )),
+        None => gone(which),
     };
     match runs {
         Runs::Command(id) => there((*id).into()),
         Runs::Elsewhere(which) => there(*which),
         Runs::Item(at) => match r.items.get(*at) {
             Some(Item {
+                project,
                 what: What::New(n),
                 state: State::Waiting,
+                options,
                 ..
-            }) => Stands::Waiting(Shown {
-                label: n.label.clone(),
-                line: n.line.clone(),
-                description: n.description.clone(),
-                input_types: current(&n.types, custom).0,
-                created_on: Os::current(),
-                project: None,
-                folder: None,
-            }),
+            }) => {
+                let Some(of) = all.iter().find(|q| q.id == *project) else {
+                    return gone(CommandRef::new(*project, CommandId::nil(), p.id));
+                };
+                let elsewhere = of.id != p.id;
+                let folder = runs_in(of).filter(|_| elsewhere);
+                let shown = Shown {
+                    label: n.label.clone(),
+                    line: n.line.clone(),
+                    description: n.description.clone(),
+                    input_types: current(&n.types, custom).0,
+                    created_on: Os::current(),
+                    project: elsewhere.then(|| of.name.clone()),
+                    folder: folder.map(PathBuf::from),
+                };
+                Stands::Waiting(shown, options)
+            }
             Some(Item {
+                project,
                 state: State::Accepted { command },
                 ..
-            }) => there((*command).into()),
+            }) => there(CommandRef::new(*project, *command, p.id)),
             Some(Item {
                 what: What::New(n), ..
-            }) => Stands::Gone(format!(
-                "Step {step} runs `{}`, which you rejected, so the chain can't be accepted. \
-                 Reject it too.",
-                n.label
-            )),
-            _ => Stands::Gone("The chain can't be accepted as it is. Reject it.".into()),
+            }) => Stands::Gone(
+                format!("{} (rejected)", n.label),
+                format!(
+                    "Step {step} runs `{}`, which you rejected, so the chain can't be accepted. \
+                     Reject it too.",
+                    n.label
+                ),
+            ),
+            _ => Stands::Gone(
+                "Missing command".into(),
+                "The chain can't be accepted as it is. Reject it.".into(),
+            ),
         },
     }
 }
 
-/// What stands for a command that is gone.
-fn gone() -> Shown {
+/// What stands for a command that is gone. Only one that is has no script.
+fn gone(what: &str) -> Shown {
     Shown {
-        label: "A command that is gone".into(),
+        label: what.into(),
         line: String::new(),
         description: String::new(),
         input_types: Vec::new(),
@@ -180,13 +205,17 @@ fn gone() -> Shown {
     }
 }
 
-/// The chain to save once everything it runs is there.
-pub fn placed(steps: &Chain<Runs>, items: &[Item]) -> Result<Chain, String> {
+/// The chain to save in the project `own` once everything it runs is there.
+pub fn placed(own: ProjectId, steps: &Chain<Runs>, items: &[Item]) -> Result<Chain, String> {
     steps.map(|step, runs| match runs {
         Runs::Command(id) => Ok((*id).into()),
         Runs::Elsewhere(which) => Ok(*which),
-        Runs::Item(at) => match items.get(*at).map(|i| i.state) {
-            Some(State::Accepted { command }) => Ok(command.into()),
+        Runs::Item(at) => match items.get(*at) {
+            Some(Item {
+                project,
+                state: State::Accepted { command },
+                ..
+            }) => Ok(CommandRef::new(*project, *command, own)),
             _ => Err(format!(
                 "Step {step} runs a command that this proposal adds. Accept that one first."
             )),
@@ -194,6 +223,9 @@ pub fn placed(steps: &Chain<Runs>, items: &[Item]) -> Result<Chain, String> {
     })
 }
 
+#[cfg(test)]
+#[path = "shown_chain_elsewhere_tests.rs"]
+mod elsewhere_tests;
 #[cfg(test)]
 #[path = "shown_chain_tests.rs"]
 mod tests;

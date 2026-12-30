@@ -3,19 +3,24 @@
 
 use super::item::Asked;
 use super::seen::{Seen, looks};
+use crate::command_text::CommandText;
 use crate::model::{CommandId, Project};
-use crate::proposals::{Item, Shown, What, groups, offered, shown};
+use crate::proposals::{Item, Shown, What, groups, ignores, offered, shown, taken};
 
 pub(super) struct Review<'a> {
     pub project: Option<&'a Project>,
     pub change: Option<CommandId>,
     pub shown: Option<Shown>,
     pub layout: Option<groups::Review>,
+    pub rules: Option<ignores::Review>,
     pub cannot: Option<String>,
+    /// Why it can't have the name it would be saved by, which a revision
+    /// can change.
+    pub taken: Option<String>,
 }
 
 impl<'a> Review<'a> {
-    pub fn new(a: &Asked<'a>, at: usize, item: &Item) -> Self {
+    pub fn new(a: &Asked<'a>, seen: &Seen, at: usize, item: &Item) -> Self {
         let s = a.s;
         let project = s.projects.iter().find(|p| p.id == item.project);
         let shown = shown(a.of, at, &s.projects, &s.me.input_types);
@@ -53,12 +58,45 @@ impl<'a> Review<'a> {
                 Err(why) => cannot = Some(why),
             }
         }
+        let mut rules = None;
+        if let Some(p) = project.filter(|_| matches!(item.what, What::Ignores(_))) {
+            match ignores::review(p, item, &seen.left_out(a.id, at), &s.me) {
+                Ok(view) => {
+                    cannot = cannot.or(view.nothing().filter(|_| item.state.waiting()));
+                    rules = Some(view);
+                }
+                Err(why) => cannot = Some(why),
+            }
+        }
+        let named = matches!(
+            item.what,
+            What::New(_) | What::NewChain(_) | What::Change(_) | What::ChangeChain(_)
+        );
+        let known = project.zip(shown.as_ref());
+        let known = known.filter(|_| named && item.state.waiting());
+        let taken = known.and_then(|(p, shown)| {
+            let draft = seen.revisions.get(&(a.id, at));
+            let label = &draft.map_or(&shown.after, |r| &r.text).label;
+            let has = |before: &CommandText| before.label == *label;
+            if shown.before.as_ref().is_some_and(has) {
+                return None;
+            }
+            let why = taken(p, label.trim(), change)?;
+            Some(match draft {
+                Some(_) => format!("{why} Give this one another name, or reject it."),
+                None => {
+                    format!("{why} Choose Revise to give this one another name, or reject it.")
+                }
+            })
+        });
         Self {
             project,
             change,
             shown,
             layout,
+            rules,
             cannot,
+            taken,
         }
     }
 
@@ -74,6 +112,7 @@ impl<'a> Review<'a> {
             .layout
             .as_ref()
             .map(|l| &l.hash)
+            .or_else(|| self.rules.as_ref().map(|r| &r.hash))
             .or_else(|| self.shown.as_ref().map(|s| &s.hash));
         looks(
             hash,
@@ -92,7 +131,8 @@ impl<'a> Review<'a> {
             r.check(&a.of.items[at].what, self.shown.as_ref()?, types)
                 .err()
         };
-        self.cannot.clone().or_else(draft)
+        let known = self.cannot.as_ref().or(self.taken.as_ref());
+        known.cloned().or_else(draft)
     }
 
     /// Whether its user has read it as it is now.

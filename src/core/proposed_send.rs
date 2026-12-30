@@ -26,6 +26,11 @@ pub(super) struct Reached {
     /// Whether it tells its command groups and lets any command in them be
     /// moved, which an older version doesn't.
     pub groups: bool,
+    /// Whether it takes options and ignore rules, which an older version
+    /// doesn't.
+    pub options: bool,
+    /// How its user likes proposed commands to be made.
+    pub preferences: String,
 }
 
 /// What the other computer said of a proposal this one made.
@@ -56,12 +61,16 @@ impl Core {
                 remote_commands,
                 proposals: true,
                 command_groups,
+                proposal_options,
+                proposal_preferences,
                 ..
             } => Ok(Reached {
                 conn,
                 projects,
                 offered: remote_commands.unwrap_or_default(),
                 groups: command_groups,
+                options: proposal_options,
+                preferences: proposal_preferences,
             }),
             Response::Status { .. } => bail!(
                 "{name} runs a version of Project Transfer that doesn't take proposed commands. \

@@ -2,6 +2,8 @@
 +CommandRef
 +DeleteSecret
 +FoldCommands
++HasIt
++IgnoreEdit
 +InChain
 +IsNormalized
 +NoFolder
@@ -9,4 +11,9 @@
 +SaveSecret
 +SecretDraft
 +SecretId
++SentOptions
++SentRule
++SentRules
++SetProposalPreferences
++ToldThere
 +WhatIfPreference

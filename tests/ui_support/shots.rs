@@ -23,6 +23,7 @@ pub mod page_viewer;
 mod pairing;
 mod preview;
 mod proposals;
+mod proposed;
 mod pull;
 mod remote;
 mod required;
@@ -281,6 +282,7 @@ pub fn all(dir: &Path) {
     inputs::all(dir);
     types::all(dir);
     secrets::all(dir);
+    proposed::all(dir);
     required::all(dir);
     files::all(dir);
     update::all(dir);

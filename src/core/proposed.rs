@@ -5,7 +5,7 @@
 
 use super::{AppCore, Core, lock};
 use crate::model::{InstanceId, Sounds, TakeProposals};
-use crate::proposals::{Book, ProposalId, Quiet, State, ended};
+use crate::proposals::{Book, ProposalId, Quiet, State, ended, tidy_preferences};
 use crate::transfer::projects::now_ms;
 use anyhow::Context;
 use std::collections::HashMap;
@@ -143,6 +143,15 @@ impl Core {
             ),
         };
         self.ui.info(said);
+        Ok(())
+    }
+
+    pub(super) async fn set_proposal_preferences(&self, text: &str) -> anyhow::Result<()> {
+        let text = tidy_preferences(text);
+        self.update_settings(|s| s.proposal_preferences = text)
+            .await?;
+        self.ui
+            .info("Saved how you like proposed commands to be made.");
         Ok(())
     }
 

@@ -443,6 +443,7 @@ HandshakeKind
 HandshakeSignatureValid
 HashMap
 HashSet
+HasIt
 HasPopup
 HighContrast
 hookEventName
@@ -458,6 +459,7 @@ IDs
 IdSalt
 IfKind
 IgnoredAny
+IgnoreEdit
 IgnoreSpec
 ImageFormat
 InChain
@@ -912,8 +914,11 @@ SendEverything
 SentFile
 SentItem
 SentNote
+SentOptions
 SentOut
 SentRepeat
+SentRule
+SentRules
 SentStep
 SeqCst
 SerializeStruct
@@ -953,6 +958,7 @@ SetProjectIgnores
 SetProjectOrder
 SetProjectsFolder
 SetProjectSort
+SetProposalPreferences
 SetReceiveNotes
 SetRecovery
 SetRemoteTimeout
@@ -1082,6 +1088,7 @@ ToHere
 TokenUser
 ToldGroup
 ToldRow
+ToldThere
 TooLong
 TooManyPaths
 TooMuch

@@ -7,7 +7,7 @@ use super::{FakeBackend, shot, shot_at};
 use crate::ui_support::SMALLEST;
 use crate::ui_support::chains::RELEASE;
 use crate::ui_support::elsewhere::{
-    FORMAT, TOOLS, offered, with_gone, with_long_names, with_many, with_release,
+    self, FORMAT, TOOLS, offered, with_gone, with_long_names, with_many, with_release,
 };
 use crate::ui_support::remote::{DESKTOP, LAPTOP};
 use egui_kittest::Harness;
@@ -46,6 +46,7 @@ pub fn all(dir: &Path) {
     steps(dir);
     runs(dir);
     edits(dir);
+    proposed(dir);
 }
 
 fn menu(dir: &Path) {
@@ -159,6 +160,29 @@ fn edits(dir: &Path) {
     at_tools("55q-edit-command", "Edit Format", "uses this command");
     at_tools("55r-delete-command", "Delete Format", "in garden-planner");
     at_tools("55s-delete-project", "Delete project", "in garden-planner");
+}
+
+/// The same in the sheet that accepts one from another computer.
+fn proposed(dir: &Path) {
+    let tall = [1100.0, 1500.0];
+    let new = || with(elsewhere::proposed);
+    let release = |h: &mut Window| {
+        click(h, "2. New chain: Release in garden-planner, Unreviewed");
+        super::proposed::settled(h);
+    };
+    shot_at(dir, "55w-proposed-new", new(), tall, release);
+    let change = with(elsewhere::proposed_change);
+    shot_at(
+        dir,
+        "55x-proposed-change",
+        change,
+        tall,
+        super::proposed::settled,
+    );
+    let mut h = super::window_at(new(), [900.0, 700.0], 1.5);
+    h.run_ok();
+    release(&mut h);
+    super::finish(dir, "55y-proposed-new-larger", &mut h);
 }
 
 /// `Release` in its last step, which is of shared-tools.

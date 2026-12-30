@@ -17,6 +17,7 @@ use crate::proposals::fold::Reader;
 use crate::remote_commands::Between;
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Color32, Frame, Label, Margin, Stroke, TextStyle, Ui};
+use std::path::Path;
 
 fn format(ui: &Ui, color: Color32, mono: bool) -> TextFormat {
     let style = match mono {
@@ -234,16 +235,20 @@ fn folders(ui: &mut Ui, p: &Project) {
 
 /// The folder the command would run in: the project's primary folder.
 pub fn runs_in(ui: &mut Ui, p: &Project) {
-    let primary = p.folders.iter().find(|f| f.id == p.primary);
-    match primary.and_then(|f| f.local_path.as_ref()) {
-        Some(path) => fact(ui, "Runs in", &widgets::display_path(path), true),
+    runs_at(ui, "Runs in", (&p.name, crate::chain::runs_in(p)));
+}
+
+/// The same after the words `lead`, for the project called `name`, whose
+/// primary folder is at `place`.
+pub fn runs_at(ui: &mut Ui, lead: &str, (name, place): (&str, Option<&Path>)) {
+    match place {
+        Some(path) => fact(ui, lead, &widgets::display_path(path), true),
         None => {
             widgets::muted(
                 ui,
                 format!(
-                    "Runs in: {}'s main folder, which has no place on this computer yet. It \
-                     can't run until you choose one.",
-                    p.name
+                    "{lead}: {name}'s main folder, which has no place on this computer yet. It \
+                     can't run until you choose one."
                 ),
             );
         }

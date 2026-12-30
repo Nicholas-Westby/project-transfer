@@ -7,6 +7,7 @@ use super::commands::names;
 use super::http::Reply;
 use super::proposal_body::{ItemBody, WhatBody};
 use super::proposal_moves::moves;
+use super::proposal_steps::own_or_known;
 use crate::model::Peer;
 use crate::proposals::{Held, ItemProblem, Kind, ProposedItem, SentItem, State};
 use crate::protocol::{ProjectSummary, RemoteCommand};
@@ -76,6 +77,10 @@ pub struct There<'a> {
     /// The projects this computer has too, where it moves any command.
     /// None for an older version, which moves only what it offers.
     pub both: Option<&'a [Held]>,
+    /// Whether it takes options, ignore rules and a chain's steps of other
+    /// projects. An older version would leave out the options and the
+    /// steps' projects and say nothing, and can't read the rules.
+    pub options: bool,
 }
 
 /// Each item as it travels and as this computer keeps it, or what is
@@ -134,11 +139,26 @@ fn one(
             ));
         }
     };
+    let ignores = matches!(item.what, WhatBody::Ignores(_));
+    if !there.options && (ignores || !item.options.is_empty()) {
+        let what = match ignores {
+            true => "takes no proposed ignore rules",
+            false => {
+                "takes none of \"require_approval\", \"rate_limit_seconds\", \"hide_script\", \
+                 \"run_directly\" and \"group\""
+            }
+        };
+        return Err(format!(
+            "The version of Project Transfer on {name} {what}. Ask its user to update it, or \
+             leave that out."
+        ));
+    }
     let (kind, label, command) = match &item.what {
         WhatBody::Groups(edits) => {
             moves(edits, p, there, earlier)?;
             (Kind::Groups, "Command groups".into(), None)
         }
+        WhatBody::Ignores(_) => (Kind::Ignores, "Ignore rules".into(), None),
         WhatBody::New { name, .. } => (Kind::New, name.trim().to_string(), None),
         WhatBody::NewChain { name, .. } => (Kind::NewChain, name.trim().to_string(), None),
         WhatBody::Change {
@@ -172,7 +192,9 @@ fn one(
         state: State::Waiting,
     };
     let of = (command.unwrap_or(Uuid::nil()), kind == Kind::ChangeChain);
-    Ok((item.proposed(p.id, of), sent))
+    let mut wire = item.proposed(p.id, of);
+    own_or_known(&mut wire.what, p, there)?;
+    Ok((wire, sent))
 }
 
 /// What kind of change `c` takes: a command has a text and a chain has
@@ -262,6 +284,7 @@ fn item_name(item: &ItemBody) -> String {
         WhatBody::New { name, .. } | WhatBody::NewChain { name, .. } => name.trim(),
         WhatBody::Change { change, .. } | WhatBody::Delete(change) => change.trim(),
         WhatBody::Groups(_) => "Command groups",
+        WhatBody::Ignores(_) => "Ignore rules",
         WhatBody::PullFiles => PULL_FILES_LABEL,
         WhatBody::PushFiles => PUSH_FILES_LABEL,
     };

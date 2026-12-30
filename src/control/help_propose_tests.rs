@@ -53,6 +53,7 @@ fn there<'a>(projects: &'a [ProjectSummary], offered: &'a [RemoteCommand]) -> Th
         projects,
         offered,
         both: Some(&[]),
+        options: true,
     }
 }
 

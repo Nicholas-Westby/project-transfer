@@ -6,23 +6,32 @@
 use super::super::chain_remote::for_each;
 use super::super::chain_view::{list, repeats};
 use super::super::command_fields::step_rate;
+use super::super::push_caution::push_cautions;
 use super::super::widgets;
 use super::command::runs_changed_for;
 use super::item::Asked;
-use super::parts::{changed, description, fact, inputs, part, runs_in};
+use super::options;
+use super::parts::{changed, description, fact, inputs, part, runs_at};
 use super::text;
-use crate::chain::{Before, Chain, Item, Repeat, Shown};
+use crate::chain::{Before, Chain, CommandRef, Item, Repeat, Shown, Step, runs_in as folder_of};
 use crate::command_inputs;
 use crate::command_text::CommandText;
 use crate::core::name_list;
-use crate::model::{Os, Project};
+use crate::model::{Command, InstanceId, Os, Project};
 use crate::proposals::fold::Reader;
 use crate::proposals::{self, Lets, ShownChain};
 use egui::Ui;
 use std::num::NonZeroU32;
 
 /// A new chain, or the change to one when `shown` has what it is now.
-pub fn chain(ui: &mut Ui, a: &Asked, p: &Project, shown: &proposals::Shown, c: &ShownChain) {
+pub fn chain(
+    ui: &mut Ui,
+    a: &Asked,
+    p: &Project,
+    (item, now): (&proposals::Item, Option<&Command>),
+    shown: &proposals::Shown,
+    c: &ShownChain,
+) {
     let (before, after) = (shown.before.as_ref(), &shown.after);
     fact(ui, "Project", &p.name, false);
     part(ui, "Name", before.map(|b| b.label.as_str()), &after.label);
@@ -44,8 +53,25 @@ pub fn chain(ui: &mut Ui, a: &Asked, p: &Project, shown: &proposals::Shown, c: &
         }
     }
     steps(ui, &c.after, &c.limits);
-    runs_in(ui, p);
-    runs_for(ui, a, before.is_some(), &c.lets);
+    let elsewhere = |(_, s): &(String, &Step<Shown>)| s.command.project.is_some();
+    let rest = match c.after.numbered().iter().filter(|s| elsewhere(s)).count() {
+        0 => "Runs in",
+        n if n < c.after.len_steps() => "The other steps run in",
+        // Which the steps are told, though none runs there.
+        _ => "This chain's folder",
+    };
+    runs_at(ui, rest, (&p.name, folder_of(p)));
+    if before.is_none() {
+        options::runs_for(ui, a.from_name, item, true);
+        options::facts(ui, a, item, None, shown);
+        options::runs(ui, a, item, true);
+        lets_run(ui, a, &c.lets);
+        return;
+    }
+    runs_for(ui, a, &c.lets);
+    options::facts(ui, a, item, now, shown);
+    lets_run(ui, a, &c.lets);
+    others_push(ui, a, p, (item, now), &c.lets);
 }
 
 /// Every step of `chain`, with its text and its command's rate limit.
@@ -72,15 +98,16 @@ fn step(ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown, limit: Opt
             }
         });
     }
+    // The others run in the folder that is said after all of them.
     if let Some(project) = &c.project {
-        // Of a chain that is here already: no proposal can name one.
-        match &c.folder {
-            Some(at) => fact(ui, "Runs in", &widgets::display_path(at), true),
-            None => fact(ui, "Of the project", project, false),
-        }
+        runs_at(ui, "Runs in", (project, c.folder.as_deref()));
     }
     if let Some(n) = limit {
         widgets::small_muted(ui, step_rate(n));
+    }
+    // One that is gone: what is wrong is said under all of them.
+    if c.line.is_empty() {
+        return;
     }
     text::script(ui, &text::folded(ui, &c.line, Reader::Shell));
     if !command_inputs::inputs(&c.line).is_empty() {
@@ -98,37 +125,65 @@ fn counts(chain: &Chain<Shown>) -> String {
     }
 }
 
-fn runs_for(ui: &mut Ui, a: &Asked, is_change: bool, lets: &[Lets]) {
-    let name = |l: &Lets| match a.s.peer(l.computer) {
-        Some(peer) => peer.peer.name.clone(),
-        None => "a computer no longer paired".into(),
-    };
-    let names: Vec<String> = lets.iter().map(name).collect();
+/// Who a chain that a change is to runs for, which stays so.
+fn runs_for(ui: &mut Ui, a: &Asked, lets: &[Lets]) {
+    let names: Vec<String> = lets.iter().map(|l| computer(a, l)).collect();
     fact(ui, "Runs for", &name_list(&names), false);
-    if !is_change {
-        widgets::caution(
-            ui,
-            &format!(
-                "As proposed, this chain runs on this computer whenever {0} or a program on \
-                 it asks. {0} can see visible scripts and read all output. The chain stays \
-                 on this computer: transfers don't send it.",
-                a.from_name
-            ),
-        );
-    } else if names.len() > 1 {
-        let others = lets.iter().filter(|l| l.computer != a.from).map(name);
-        let others: Vec<String> = others.collect();
+    if names.len() > 1 {
+        let others = lets.iter().filter(|l| l.computer != a.from);
+        let others: Vec<String> = others.map(|l| computer(a, l)).collect();
         widgets::caution(ui, &runs_changed_for(&others));
     }
-    let each = lets.iter().map(|l| (name(l), l.names.clone()));
+}
+
+/// The commands a chain lets each computer run that it can't run by
+/// themselves.
+fn lets_run(ui: &mut Ui, a: &Asked, lets: &[Lets]) {
+    let each = lets.iter().map(|l| (computer(a, l), l.names.clone()));
     for text in for_each(each) {
         widgets::caution(ui, &text);
     }
 }
 
+/// Where a change has the chain run in another project for the first time:
+/// which computers that run the chain, besides the one that proposes this,
+/// may change files there. The sheet begins with what that one may.
+fn others_push(
+    ui: &mut Ui,
+    a: &Asked,
+    p: &Project,
+    (item, now): (&proposals::Item, Option<&Command>),
+    lets: &[Lets],
+) {
+    let ticked = lets.iter().map(|l| l.computer);
+    let others: Vec<InstanceId> = ticked.filter(|id| *id != a.from).collect();
+    let ran = now.and_then(|c| c.chain.as_ref());
+    let ran: Vec<CommandRef> = ran.map(Chain::commands).unwrap_or_default();
+    let mut projects = vec![p];
+    let after = proposals::projects_run_in(a.of, item, &a.s.projects);
+    let new = after
+        .iter()
+        .filter(|id| ran.iter().all(|c| c.of(p.id) != **id));
+    projects.extend(
+        new.filter(|id| **id != p.id)
+            .filter_map(|id| a.s.project(*id)),
+    );
+    if projects.len() > 1 {
+        push_cautions(ui, a.s, &projects, &others, "chain");
+    }
+}
+
+fn computer(a: &Asked, l: &Lets) -> String {
+    match a.s.peer(l.computer) {
+        Some(peer) => peer.peer.name.clone(),
+        None => "a computer no longer paired".into(),
+    }
+}
+
 /// The steps as lines to compare, without their numbers: one that is put
 /// in moves every number after it. The app's words come first on a line,
-/// so that no name can pass for them.
+/// so that no name can pass for them, and a step's other project has a line
+/// of its own for the same reason.
 fn listed(chain: &Chain<Shown>) -> String {
     let mut lines = Vec::new();
     add(&mut lines, &chain.steps, 0);
@@ -138,8 +193,8 @@ fn listed(chain: &Chain<Shown>) -> String {
 fn add(lines: &mut Vec<String>, items: &[Item<Shown>], depth: usize) {
     for (n, item) in items.iter().enumerate() {
         let (kind, name) = match item {
-            Item::Step(s) => ("Step", s.command.title()),
-            Item::Group(g) => ("Group", g.name.clone()),
+            Item::Step(s) => ("Step", &s.command.label),
+            Item::Group(g) => ("Group", &g.name),
         };
         let mut words = vec![kind.to_string()];
         if n > 0 {
@@ -148,8 +203,12 @@ fn add(lines: &mut Vec<String>, items: &[Item<Shown>], depth: usize) {
         words.extend(item.repeat().map(|r| lower(&r.said())));
         let indent = "    ".repeat(depth);
         lines.push(format!("{indent}{}: {name}", words.join(", ")));
-        if let Item::Group(g) = item {
-            add(lines, &g.steps, depth + 1);
+        match item {
+            Item::Step(s) => {
+                let of = s.command.project.iter();
+                lines.extend(of.map(|of| format!("{indent}    In the project: {of}")));
+            }
+            Item::Group(g) => add(lines, &g.steps, depth + 1),
         }
     }
 }

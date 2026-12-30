@@ -4,16 +4,19 @@
 use super::super::chain_remote::{deletion_reaches, edit_reaches};
 use super::super::{between, widgets};
 use super::item::Asked;
+use super::options;
 use super::parts::{changed, description, fact, inputs, part, runs_in, theirs};
 use super::text::{self, lines_said};
+use crate::command_text::Local;
 use crate::core::{UiState, name_list};
 use crate::model::{Command, InstanceId, Project};
 use crate::proposals::fold::{Reader, lines};
 use crate::proposals::{Change, Item, NewCommand, Shown, command};
+use crate::secrets::SecretId;
 use egui::Ui;
 
 /// A new command.
-pub fn new(ui: &mut Ui, a: &Asked, p: &Project, n: &NewCommand, shown: &Shown) {
+pub fn new(ui: &mut Ui, a: &Asked, p: &Project, item: &Item, n: &NewCommand, shown: &Shown) {
     fact(ui, "Project", &p.name, false);
     part(ui, "Name", None, &n.label);
     description(ui, a.from_name, None, &n.description);
@@ -22,15 +25,10 @@ pub fn new(ui: &mut Ui, a: &Asked, p: &Project, n: &NewCommand, shown: &Shown) {
     text::script(ui, &text::folded(ui, &n.line, Reader::Shell));
     inputs(ui, None, &shown.after, &shown.gone);
     runs_in(ui, p);
-    fact(ui, "Runs for", a.from_name, false);
-    widgets::caution(
-        ui,
-        &format!(
-            "As proposed, this command runs on this computer whenever {} or a program on it \
-             asks. It stays on this computer: transfers don't send it.",
-            a.from_name
-        ),
-    );
+    options::runs_for(ui, a.from_name, item, false);
+    options::facts(ui, a, item, None, shown);
+    options::runs(ui, a, item, false);
+    options::secrets_left_out(ui, a, &shown.after);
 }
 
 /// The change `c` to one, with what it is now beside it.
@@ -46,11 +44,14 @@ pub fn change(ui: &mut Ui, a: &Asked, p: &Project, item: &Item, c: &Change, show
     }
     let before = shown.before.clone().unwrap_or_else(|| now.text());
     let after = &shown.after;
-    if !after.local.values.is_empty() {
-        widgets::caution(
-            ui,
-            "The revised script can use saved values on this computer. Review how it uses them and what it might print.",
-        );
+    let review = "Review how it uses them and what it might print.";
+    if let Some(gets) = kept_values(a.s, &after.local) {
+        let caution = format!("The revised script can use {gets}. {review}");
+        widgets::caution(ui, &caution);
+    }
+    if let Some(links) = kept_in_links(a.s, p, now) {
+        let caution = format!("The commands linked to it give it more: {links}. {review}");
+        widgets::caution(ui, &caution);
     }
     fact(ui, "Project", &p.name, false);
     part(ui, "Name", Some(&before.label), &after.label);
@@ -81,6 +82,10 @@ pub fn change(ui: &mut Ui, a: &Asked, p: &Project, item: &Item, c: &Change, show
     };
     let names: Vec<String> = ticked.iter().map(named).collect();
     fact(ui, "Runs for", &name_list(&names), false);
+    options::facts(ui, a, item, Some(now), shown);
+    if before.line != after.line {
+        options::secrets_left_out(ui, a, after);
+    }
     let others: Vec<String> = ticked
         .iter()
         .filter(|id| **id != a.from)
@@ -93,6 +98,44 @@ pub fn change(ui: &mut Ui, a: &Asked, p: &Project, item: &Item, c: &Change, show
     if let Some(chains) = edit_reaches(a.s, p.id, edited) {
         widgets::caution(ui, &chains);
     }
+}
+
+/// What this computer gives a script that nobody is asked for: the shared
+/// secrets by name, and values saved for the command alone.
+fn kept_values(s: &UiState, local: &Local) -> Option<String> {
+    let gets = |id: &SecretId| s.secrets.iter().find(|secret| secret.id == *id);
+    let mut all: Vec<String> = local
+        .secrets
+        .iter()
+        .filter_map(gets)
+        .map(|s| s.name.clone())
+        .collect();
+    let shared = match all.len() {
+        0 => "",
+        1 => "the shared secret ",
+        _ => "the shared secrets ",
+    };
+    if !local.values.is_empty() {
+        all.push("saved values on this computer".into());
+    }
+    (!all.is_empty()).then(|| format!("{shared}{}", name_list(&all)))
+}
+
+/// What the other commands linked to the shared script of `now`, one of
+/// `at`, give it where they are.
+fn kept_in_links(s: &UiState, at: &Project, now: &Command) -> Option<String> {
+    let key = now.linked_to?;
+    let mut gives = Vec::new();
+    for p in &s.projects {
+        let other = |c: &&Command| (p.id, c.id) != (at.id, now.id);
+        let linked = p.commands.iter().filter(|c| c.linked_to == Some(key));
+        for c in linked.filter(|c| !c.deleted).filter(other) {
+            if let Some(gets) = kept_values(s, &c.local()) {
+                gives.push(format!("in {}, {gets}", widgets::code(&p.name)));
+            }
+        }
+    }
+    (!gives.is_empty()).then(|| gives.join("; "))
 }
 
 /// That accepting a change reaches the other computers, `names`, that run

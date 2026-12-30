@@ -20,6 +20,7 @@ pub mod parts;
 pub mod pixels;
 pub mod preview;
 pub mod proposals;
+pub mod proposed;
 pub mod recovery;
 pub mod remote;
 pub mod secrets;

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Kind {
     Groups,
+    Ignores,
     New,
     Change,
     NewChain,
@@ -24,6 +25,7 @@ impl Kind {
     pub fn word(self) -> &'static str {
         match self {
             Kind::Groups => "groups",
+            Kind::Ignores => "ignores",
             Kind::New => "new",
             Kind::Change => "change",
             Kind::NewChain => "new_chain",

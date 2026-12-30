@@ -125,11 +125,14 @@ fn a_status_names_projects_computers_and_commands_plainly() {
         command_groups: true,
         scratchpad_files: true,
         scratchpad_replace: true,
+        proposal_options: true,
+        proposal_preferences: "No Python.\u{202E}\r\nShort\u{7} names.\n\n".into(),
     };
     let Response::Status {
         projects,
         reachable,
         remote_commands,
+        proposal_preferences,
         ..
     } = status.made_plain(Some(&Request::Status))
     else {
@@ -137,6 +140,7 @@ fn a_status_names_projects_computers_and_commands_plainly() {
     };
     assert_eq!(projects[0].name, "Garden");
     assert_eq!(reachable[0].name, "Laptop");
+    assert_eq!(proposal_preferences, "No Python.\nShort names.");
     let offered = &remote_commands.unwrap()[0];
     assert_eq!(offered.project_name, "Garden");
     assert_eq!(offered.label, format!("Unnamed command {}", start(c)));

@@ -1,6 +1,6 @@
 //! A local draft. Only the receiving window can supply it. The proposal
 //! and the grants and steps it was based on must still match on acceptance.
-use super::{Shown, What, current, shown_hash, text};
+use super::{Options, Shown, What, current, shown_hash, text};
 use crate::command_text::CommandText;
 use crate::input_types::CustomType;
 
@@ -10,20 +10,26 @@ pub struct Revision {
     pub text: CommandText,
     pub remote: bool,
     pub gated: bool,
+    /// The group a new command goes in, if any, as it was proposed.
+    pub group: String,
 }
 
 impl Revision {
-    pub fn new(s: &Shown, gated: bool) -> Self {
+    /// The item as it was proposed, whose command needs an approval for
+    /// each run already if `gated`.
+    pub fn new(s: &Shown, options: &Options, gated: bool) -> Self {
         Self {
             base: s.hash.clone(),
             text: s.after.clone(),
-            remote: true,
-            gated,
+            remote: !options.no_direct,
+            gated: gated || options.approval,
+            group: options.group.clone(),
         }
     }
 
-    pub fn reviewed(&self) -> (String, bool, bool) {
-        (shown_hash(&self.text), self.remote, self.gated)
+    pub fn reviewed(&self) -> impl std::hash::Hash {
+        let text = shown_hash(&self.text);
+        (text, self.remote, self.gated, self.group.clone())
     }
 
     pub fn check(

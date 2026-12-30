@@ -86,7 +86,7 @@ pub(super) fn show(ui: &mut Ui, a: &Asked, seen: &mut Seen) -> Batch {
             let focus = seen.focus == Some((a.id, at));
             let expanded = open == Some(at);
             let title = item::heading_of(a.s, item);
-            let review = Review::new(a, at, item);
+            let review = Review::new(a, seen, at, item);
             let reviewed = review.reviewed(a, seen, at);
             let why = review.blocked(a, seen, at);
             let mut over = None;
@@ -95,12 +95,14 @@ pub(super) fn show(ui: &mut Ui, a: &Asked, seen: &mut Seen) -> Batch {
             } else {
                 let revised = seen.revisions.contains_key(&(a.id, at));
                 let status = match item.state {
-                    State::Accepted { .. } | State::GroupsAccepted => "Accepted",
+                    State::Accepted { .. } | State::Applied => "Accepted",
                     State::Rejected => "Rejected",
                     State::Withdrawn => "Withdrawn",
                     State::TurnedAway => "Turned away",
                     State::Waiting if item.problem.is_some() => "Needs attention",
-                    State::Waiting if review.cannot.is_some() => "Needs attention",
+                    State::Waiting if review.cannot.is_some() || review.taken.is_some() => {
+                        "Needs attention"
+                    }
                     State::Waiting if expanded => "Reviewing",
                     State::Waiting if why.is_some() => "Needs attention",
                     State::Waiting if !reviewed => "Unreviewed",

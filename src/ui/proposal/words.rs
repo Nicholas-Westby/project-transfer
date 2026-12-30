@@ -7,7 +7,9 @@ use super::super::{dialogs, said, widgets};
 use crate::core::UiState;
 use crate::model::{Command, InstanceId};
 use crate::proposals::ended::{Ended, How};
-use crate::proposals::{Kind, MAX_REPLY_CHARS, Received, State, What, command_name, kinds_said};
+use crate::proposals::{
+    Item, Kind, MAX_REPLY_CHARS, Received, State, What, command_name, kinds_said, projects_run_in,
+};
 use crate::remote_commands::{self, PULL_FILES, PUSH_FILES, may_anyway};
 use crate::transfer::projects::now_ms;
 use egui::{Align2, Frame, Id, Label, Margin, Order, RichText, TextEdit, TextStyle, Ui};
@@ -37,7 +39,8 @@ pub fn decided(state: State, kind: Kind, name: &str, project: &str, from: &str) 
         (State::Accepted { .. }, Kind::PullFiles) => {
             format!("Accepted: {from} may pull the files of {project} from this computer.")
         }
-        (State::GroupsAccepted, _) | (State::Accepted { .. }, Kind::Groups) => {
+        (_, Kind::Ignores) => format!("Updated the ignore rules of {project}."),
+        (State::Applied, _) | (State::Accepted { .. }, Kind::Groups) => {
             format!("Updated command groups in {project}.")
         }
         (State::Rejected, _) => "Rejected: nothing of it changed on this computer.".into(),
@@ -80,16 +83,19 @@ pub fn title(p: &Received, s: &UiState) -> String {
                 "{from} proposes deleting {}",
                 command_name(one, &s.projects)
             ),
-            What::PullFiles | What::PushFiles | What::Groups(_) => {
+            What::PullFiles | What::PushFiles | What::Groups(_) | What::Ignores(_) => {
                 let project = s.projects.iter().find(|x| x.id == one.project);
                 let name = project.map_or("a project", |x| x.name.as_str());
-                if matches!(one.what, What::Groups(_)) {
-                    return format!("{from} proposes organizing commands in {name}");
+                match one.what {
+                    What::Groups(_) => {
+                        format!("{from} proposes organizing commands in {name}")
+                    }
+                    What::Ignores(_) => format!("{from} proposes ignore rules for {name}"),
+                    _ => {
+                        let what = command_name(one, &s.projects);
+                        format!("{from} proposes {what} for {name}")
+                    }
                 }
-                format!(
-                    "{from} proposes {} for {name}",
-                    command_name(one, &s.projects)
-                )
             }
         },
         _ => format!("{from} proposes {}", kinds(p)),
@@ -121,7 +127,11 @@ pub fn intro(ui: &mut Ui, s: &UiState, p: &Received) {
     let commands = p.items.iter().any(|i| {
         !matches!(
             i.what,
-            What::Delete { .. } | What::PullFiles | What::PushFiles | What::Groups(_)
+            What::Delete { .. }
+                | What::PullFiles
+                | What::PushFiles
+                | What::Groups(_)
+                | What::Ignores(_)
         )
     });
     if pushes && commands {
@@ -134,11 +144,12 @@ pub fn intro(ui: &mut Ui, s: &UiState, p: &Received) {
             ),
         );
     }
-    if commands
-        && p.items
-            .iter()
-            .any(|i| crate::remote_commands::may_push(&s.projects, i.project, p.from))
-    {
+    // A chain runs commands of other projects too, by files there.
+    let pushes_where = |i: &Item| {
+        let mut run_in = projects_run_in(p, i, &s.projects).into_iter();
+        run_in.any(|of| remote_commands::may_push(&s.projects, of, p.from))
+    };
+    if commands && p.items.iter().any(pushes_where) {
         widgets::caution(
             ui,
             &format!(

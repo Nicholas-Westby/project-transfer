@@ -55,6 +55,14 @@ pub enum Response {
         /// Whether that may replace a note the asker sent.
         #[serde(default)]
         scratchpad_replace: bool,
+        /// Whether it knows `ProposedItem::options` and proposed ignore
+        /// rules.
+        #[serde(default)]
+        proposal_options: bool,
+        /// How its user likes proposed commands to be made, in their own
+        /// words. Empty also while they take no proposals.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        proposal_preferences: String,
     },
     Compared(crate::transfer::inventory::Inventory),
     TransferStatus(Option<crate::model::Direction>),

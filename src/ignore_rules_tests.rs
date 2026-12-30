@@ -248,6 +248,7 @@ fn spec_from_settings_applies_removals_and_extras() {
         control_transfers: Default::default(),
         remote_timeout: Default::default(),
         proposals: Default::default(),
+        proposal_preferences: String::new(),
         sounds: Default::default(),
         away_sounds: Default::default(),
         notifications: Default::default(),

@@ -4,7 +4,7 @@
 use super::chains::placed_now;
 use super::shown_chain::{ShownChain, now as steps_now, shown_chain};
 use super::types::current;
-use super::{Change, Item, ProposalId, Received, What, after, shown_hash};
+use super::{Change, Item, ProposalId, Received, What, after, alike, shown_hash};
 use crate::chain::runs_in;
 use crate::command_text::CommandText;
 use crate::input_types::CustomType;
@@ -29,6 +29,12 @@ pub enum Decision {
     /// that, and nothing that changed after it was drawn.
     Accept {
         shown: String,
+    },
+    /// Ignore rules as the sheet showed them, but for the lines at
+    /// `without`, which its user unticked.
+    Rules {
+        shown: String,
+        without: Vec<usize>,
     },
     Revise(Box<super::Revision>),
     Reject,
@@ -67,6 +73,23 @@ impl Shown {
     }
 }
 
+/// Why no other command of `p` than `itself` can be called `label`: no two
+/// have names that read alike (`alike`), as a program finds one by its
+/// name, and a person tells them apart by it.
+pub fn taken(p: &Project, label: &str, itself: Option<CommandId>) -> Option<String> {
+    let same = |c: &&Command| !c.deleted && Some(c.id) != itself && alike(&c.label, label);
+    let c = p.commands.iter().find(same)?;
+    let reads = match c.label == label {
+        true => String::new(),
+        false => format!(", which reads like `{label}`"),
+    };
+    let name = &p.name;
+    Some(format!(
+        "`{name}` has a command named `{}` now{reads}.",
+        c.label
+    ))
+}
+
 /// What accepting the item of `r` at `at` would save, as `projects` are
 /// now and with the types this computer's user made as `custom`, their
 /// Settings, has them. File grants cover every folder shown in the sheet.
@@ -88,7 +111,7 @@ pub fn shown(
         What::New(n) => {
             let (types, gone) = current(&n.types, custom);
             let text = CommandText { types, ..n.text() };
-            Some(of(None, text, gone))
+            Some(of(None, item.options.onto(text), gone))
         }
         What::Change(change) => {
             let c = command(projects, item, change.command)?;
@@ -98,13 +121,18 @@ pub fn shown(
                 ..change.clone()
             };
             let before = c.text();
-            let made = after(&before, &change);
+            let made = item.options.onto(after(&before, &change));
             Some(of(Some(before), made, gone))
         }
         What::NewChain(n) => {
             let p = project(projects, item)?;
             let text = CommandText::new(&n.label, "").described(&n.description);
-            let chain = shown_chain(r, (projects, p), &n.steps, (&[r.from], &[]), custom);
+            let text = item.options.onto(text);
+            let runs: &[InstanceId] = match item.options.no_direct {
+                true => &[],
+                false => &[r.from],
+            };
+            let chain = shown_chain(r, (projects, p), &n.steps, (runs, &[]), custom);
             Some(Shown {
                 chain: Some(chain),
                 ..of(None, text, Vec::new())
@@ -115,7 +143,7 @@ pub fn shown(
             let c = command(projects, item, change.command)?;
             let is = c.chain.as_ref()?;
             let before = c.text();
-            let mut text = before.clone();
+            let mut text = item.options.onto(before.clone());
             if let Some(label) = &change.label {
                 text.label.clone_from(label);
             }
@@ -152,7 +180,7 @@ pub fn shown(
             // Permission covers the folders shown on this computer.
             // Moving or adding one invalidates a decision still in flight.
             let p = project(projects, item)?;
-            let facts = (label, p.id, &p.name, &p.folders);
+            let facts = (label, p.id, &p.name, &p.folders, &item.options);
             let bytes = serde_json::to_vec(&facts).ok()?;
             Some(Shown {
                 before: None,
@@ -162,14 +190,14 @@ pub fn shown(
                 chain: None,
             })
         }
-        What::Groups(_) => None,
+        What::Groups(_) | What::Ignores(_) => None,
     }?;
     if let Some(p) = project(projects, item)
         && !matches!(item.what, What::PushFiles | What::PullFiles)
     {
         let target = super::parts::changes(item).and_then(|id| command(projects, item, id));
         let deletion = matches!(item.what, What::Delete { .. });
-        shown.hash = reviewed((projects, p), target, deletion, &shown)?;
+        shown.hash = reviewed((projects, p), target, deletion, &item.options, &shown)?;
     }
     Some(shown)
 }
@@ -181,6 +209,7 @@ fn reviewed(
     (all, p): (&[Project], &Project),
     target: Option<&Command>,
     deletion: bool,
+    options: &super::Options,
     s: &Shown,
 ) -> Option<String> {
     let bytes = |path: &Path| path.as_os_str().as_encoded_bytes().to_vec();
@@ -208,9 +237,10 @@ fn reviewed(
         // step itself keeps out of what is written.
         let steps = c.after.numbered().into_iter();
         let folders = steps.map(|(_, s)| s.command.folder.as_deref().map(bytes));
-        (&c.before, &c.after, &c.lets, folders.collect::<Vec<_>>())
+        let folders: Vec<_> = folders.collect();
+        (&c.before, &c.after, &c.lets, &c.limits, folders)
     });
-    let parts = (project, affected, deletion, before, &s.hash, steps);
+    let parts = (project, affected, deletion, before, &s.hash, steps, options);
     let mut hash = blake3::Hasher::new();
     serde_json::to_writer(&mut hash, &parts).ok()?;
     Some(hash.finalize().to_hex().to_string())

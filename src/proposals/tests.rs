@@ -163,6 +163,7 @@ fn what_the_proposing_computer_hears_is_each_items_state_and_the_reply() {
         from_name: "Laptop".into(),
         at_ms: 5,
         items: vec![Item {
+            options: Default::default(),
             project: Uuid::from_u128(9),
             note: String::new(),
             what: What::PullFiles,
@@ -191,6 +192,7 @@ fn what_the_proposing_computer_hears_is_each_items_state_and_the_reply() {
 #[test]
 fn a_proposal_done_with_keeps_only_what_is_said_of_it() {
     let lint = Item {
+        options: Default::default(),
         project: Uuid::from_u128(9),
         note: "So it lints.".into(),
         what: What::New(NewCommand {
@@ -223,6 +225,57 @@ fn a_proposal_done_with_keeps_only_what_is_said_of_it() {
     assert_eq!(r.heard(&[]).about[0].name, "Lint");
     r.finish(90);
     assert_eq!(r.done_at_ms, Some(70), "done once");
+}
+
+/// Its user can have revised that. The computer that proposed it hears the
+/// new name for as long as it may run the command, to ask for it by that.
+#[test]
+fn a_new_command_goes_by_the_name_it_was_saved_by() {
+    let (from, own) = (Uuid::from_u128(2), Uuid::from_u128(9));
+    let mut c = crate::chain::testing::command(7, "Lint pages", "make lint");
+    crate::remote_commands::allow(&mut c, &[from], 1);
+    let command = c.id;
+    let p = Project {
+        id: own,
+        name: "Site".into(),
+        folders: Vec::new(),
+        primary: Uuid::nil(),
+        commands: vec![c],
+        last_transfer: None,
+        description: Default::default(),
+    };
+    let r = Received {
+        id: Uuid::from_u128(1),
+        from,
+        from_name: "Laptop".into(),
+        at_ms: 5,
+        items: vec![Item {
+            options: Default::default(),
+            project: own,
+            note: String::new(),
+            what: What::New(NewCommand {
+                label: "Lint".into(),
+                line: "make lint".into(),
+                description: String::new(),
+                types: Vec::new(),
+            }),
+            state: State::Accepted { command },
+            problem: None,
+        }],
+        reply: String::new(),
+        done_at_ms: None,
+    };
+    let mut all = [p];
+    let names = |all: &[Project]| {
+        let here = command_name(&r.items[0], all);
+        (here, r.heard(all).about[0].name.clone())
+    };
+    let both = |here: &str, there: &str| (here.to_string(), there.to_string());
+    assert_eq!(names(&all), both("Lint pages", "Lint pages"));
+    all[0].commands[0].remote = None;
+    assert_eq!(names(&all), both("Lint pages", "Lint"));
+    all[0].commands.clear();
+    assert_eq!(names(&all), both("Lint", "Lint"));
 }
 
 #[test]

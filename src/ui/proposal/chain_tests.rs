@@ -28,8 +28,12 @@ fn steps_are_listed_with_the_apps_words_before_any_name() {
         steps: vec![tests, fix],
         repeat: Some(Repeat::new(Until::Passes)),
     });
+    let mut format = step("Format", When::AllPassed, None);
+    if let Item::Step(s) = &mut format {
+        s.command.project = Some("shared-tools".into());
+    }
     let chain = Chain {
-        steps: vec![step("Build", When::Always, None), group],
+        steps: vec![step("Build", When::Always, None), group, format],
     };
     assert_eq!(
         listed(&chain),
@@ -37,6 +41,8 @@ fn steps_are_listed_with_the_apps_words_before_any_name() {
          Group, if all earlier steps passed, until it passes, up to 5 times, 10 seconds \
          apart: Until green\n    \
              Step: Test: if it failed\n    \
-             Step, if the last step failed: Fix"
+             Step, if the last step failed: Fix\n\
+         Step, if all earlier steps and groups passed: Format\n    \
+             In the project: shared-tools"
     );
 }

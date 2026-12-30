@@ -2,6 +2,7 @@
 //! alike, to a person or to a program that finds one by its name.
 
 use super::tests::{TOKEN, change, check, new, problems, site};
+use crate::proposals::chains::testing::tools;
 use crate::proposals::{Proposed, What};
 
 #[test]
@@ -77,6 +78,58 @@ fn no_command_of_its_own_is_named_like_pull_files() {
             said[0].1
         );
     }
+}
+
+/// A step of the project `tools` shows as `Format · tools`, so no command
+/// of another one may be called that and be taken for it. The refusal is
+/// the same for a project that isn't here, which it would tell otherwise.
+#[test]
+fn no_command_is_named_as_a_chain_shows_one_of_another_project() {
+    let all = [site(), tools()];
+    let named = |name: &str| check(&[new(name, "make", &[])], &all);
+    for (name, dot) in [
+        ("Format · tools", "·"),
+        ("Format · payroll", "·"),
+        ("Format \u{30FB} t\u{043E}ols", "\u{30FB}"),
+        ("Format \u{2022} all", "\u{2022}"),
+    ] {
+        let said = problems(named(name));
+        assert_eq!(
+            said[0].1,
+            format!(
+                "The name has `{dot}` between spaces, as the app shows what it adds to a name, \
+                 such as the project of a step in a chain. Choose a name without it."
+            ),
+            "{name:?}"
+        );
+    }
+    // A dot is a part of a word in some languages.
+    for name in [
+        "Instal·la",
+        "\u{30C6}\u{30B9}\u{30C8}\u{30FB}\u{30D3}\u{30EB}\u{30C9}",
+        "Format - tools",
+        "Format v1.2 . all",
+        "tools",
+    ] {
+        assert!(named(name).is_ok(), "{name:?}");
+    }
+}
+
+/// The name a command has already is its user's to give, and a program
+/// sends it back with what it changes.
+#[test]
+fn a_name_with_such_a_dot_stays_as_it_is() {
+    let mut p = site();
+    p.commands[0].label = "API · token".into();
+    let mut fix = change(TOKEN, Some("make token2"), "Clearer.");
+    if let Proposed::Change { label, .. } = &mut fix.what {
+        *label = Some("API · token".into());
+    }
+    assert!(check(std::slice::from_ref(&fix), &[p.clone()]).is_ok());
+    if let Proposed::Change { label, .. } = &mut fix.what {
+        *label = Some("API · token two".into());
+    }
+    assert_eq!(problems(check(&[fix], &[p])).len(), 1);
 }
 
 #[test]

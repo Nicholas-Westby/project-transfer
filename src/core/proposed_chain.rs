@@ -1,7 +1,7 @@
 //! Accepting a chain a paired computer proposed, or a change to one. Every
-//! command it runs is this project's by then, and the texts saved with it
-//! are the ones the sheet showed: accepting compared the two a moment
-//! before, under the lock this runs in.
+//! command it runs is there by then, and the texts saved with it are the
+//! ones the sheet showed: accepting compared the two a moment before,
+//! under the lock this runs in.
 
 use super::commands::{live_command, new_command};
 use super::projects::{Edit, position};
@@ -23,7 +23,7 @@ pub(super) fn add(
 ) -> Edit<(CommandId, String)> {
     let at = position(all, project)?;
     free(&all[at], &text.label, None)?;
-    let steps = placed(&n.steps, items)?.tidied();
+    let steps = placed(project, &n.steps, items)?.tidied();
     steps.check(all, &all[at])?;
     let mut c = new_command(&text, Os::current(), now_ms(), None);
     let texts = steps.texts(all, &all[at]);
@@ -32,13 +32,11 @@ pub(super) fn add(
     let id = c.id;
     let p = &mut all[at];
     p.commands.push(c);
-    let name = by.name;
     Ok((
         id,
         format!(
-            "Added chain `{}` to `{}`, as {name} proposed. It runs on this computer whenever \
-             {name} asks.",
-            text.label, p.name
+            "Added chain `{}` to `{}`, as {} proposed.",
+            text.label, p.name, by.name
         ),
     ))
 }
@@ -69,7 +67,7 @@ pub(super) fn change(
         free(&all[at], &after.label, Some(now.id))?;
     }
     let steps = match &change.steps {
-        Some(steps) => placed(steps, items)?.tidied(),
+        Some(steps) => placed(project, steps, items)?.tidied(),
         None => is.clone(),
     };
     steps.check(all, &all[at])?;

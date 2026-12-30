@@ -24,7 +24,7 @@ pub(super) async fn told(ctx: &Ctx<'_>, held: &[Held]) -> Response {
         asked: &ctx.shared.identity.fingerprint(),
     };
     let both = both_have(&projects, held, between);
-    let told = layouts(&projects, &settings.command_order, &both);
+    let told = layouts(&projects, &settings, &both);
     info!("told {name} the command groups of {} projects", told.len());
     Response::CommandGroups(Layouts::Of(told))
 }

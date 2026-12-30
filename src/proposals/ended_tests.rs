@@ -4,6 +4,7 @@ use uuid::Uuid;
 
 fn proposal(n: u128, states: &[State]) -> Received {
     let item = |state: &State| Item {
+        options: Default::default(),
         project: Uuid::from_u128(9),
         note: String::new(),
         what: What::PullFiles,

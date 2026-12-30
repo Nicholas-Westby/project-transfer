@@ -65,13 +65,14 @@ impl Parts {
             let (deleted, kept): (Vec<_>, Vec<_>) = picked.partition(|i| i.kind == Kind::Delete);
             let name = |i: &SentItem| match i.kind {
                 Kind::Groups => format!("command groups in {}", i.project_name),
+                Kind::Ignores => format!("ignore rules for {}", i.project_name),
                 Kind::Delete => format!("the deletion of `{}`", i.name),
                 _ => format!("`{}`", i.name),
             };
             kept.into_iter().chain(deleted).map(name).collect()
         };
         Parts {
-            accepted: named(|st| matches!(st, State::Accepted { .. } | State::GroupsAccepted)),
+            accepted: named(|st| matches!(st, State::Accepted { .. } | State::Applied)),
             rejected: named(|st| *st == State::Rejected),
             withdrawn: named(|st| *st == State::Withdrawn),
             turned_away: named(|st| *st == State::TurnedAway),
@@ -152,12 +153,15 @@ pub fn taken(s: &Sent) -> String {
         1 => ("what was proposed".to_string(), "accepts or rejects it"),
         n => (format!("the {n} proposed items"), "accepts or rejects each"),
     };
-    if s.items
-        .iter()
-        .all(|i| i.kind == crate::proposals::Kind::Groups)
-    {
+    let all = |kind: Kind| s.items.iter().all(|i| i.kind == kind);
+    if all(Kind::Groups) || all(Kind::Ignores) {
+        let what = match all(Kind::Groups) {
+            true => "groups",
+            false => "ignore rules",
+        };
         return format!(
-            "{}'s user can review the proposed groups. Nothing changes until they accept. Check GET /v1/proposals/{} in {ASK_AGAIN_SECS} seconds.",
+            "{}'s user can review the proposed {what}. Nothing changes until they accept. Check \
+             GET /v1/proposals/{} in {ASK_AGAIN_SECS} seconds.",
             s.to_name, s.id
         );
     }

@@ -6,6 +6,7 @@ const ID: ProposalId = Uuid::from_u128(5);
 
 fn proposal(states: &[State]) -> Received {
     let item = |state: &State| Item {
+        options: Default::default(),
         project: Uuid::from_u128(9),
         note: String::new(),
         what: What::PullFiles,

@@ -5,7 +5,7 @@
 use super::*;
 use crate::model::ProjectId;
 use crate::model::groups::Group;
-use crate::proposals::check::tests::{DESK, KEPT, LAPTOP, SITE, TOKEN, site};
+use crate::proposals::check::tests::{DESK, KEPT, LAPTOP, SITE, TOKEN, settings, site};
 use crate::proposals::layout::{Layouts, layouts};
 use crate::proposals::{Here, ItemProblem, Proposed, ProposedItem, take_in};
 use crate::protocol::Response;
@@ -38,6 +38,7 @@ fn asked(
     order: Option<CommandOrder>,
 ) -> Taken {
     let item = ProposedItem {
+        options: Default::default(),
         project: SITE,
         note: "So releases are together.".into(),
         what: Proposed::Groups(edits),
@@ -187,6 +188,7 @@ fn elsewhere_a_group_that_is_there_reads_as_one_that_is_not() {
 fn a_move_names_every_new_command_it_waits_for() {
     let p = site();
     let item = |what: Proposed| ProposedItem {
+        options: Default::default(),
         project: SITE,
         note: "So releases are together.".into(),
         what,
@@ -237,8 +239,9 @@ fn a_move_names_every_new_command_it_waits_for() {
 /// The names of the groups in `order`, as the other computer's list has
 /// them.
 fn read(p: &Project, order: &CommandOrder) -> Vec<String> {
-    let orders = [(SITE, order.clone())].into_iter().collect();
-    let told = layouts(std::slice::from_ref(p), &orders, &[SITE]);
+    let mut s = settings();
+    s.command_order.insert(SITE, order.clone());
+    let told = layouts(std::slice::from_ref(p), &s, &[SITE]);
     let answer = Response::CommandGroups(Layouts::Of(told)).made_plain(None);
     let Response::CommandGroups(Layouts::Of(told)) = answer else {
         panic!("not groups")

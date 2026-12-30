@@ -169,6 +169,15 @@ pub struct InstanceSettings {
     /// user (`proposals`).
     #[serde(default, deserialize_with = "forgiving")]
     pub proposals: super::TakeProposals,
+    /// How this computer's user likes proposed commands to be made, in
+    /// their own words, which paired computers read for the programs there
+    /// that propose them.
+    #[serde(
+        default,
+        deserialize_with = "forgiving",
+        skip_serializing_if = "String::is_empty"
+    )]
+    pub proposal_preferences: String,
     /// Whether the app makes sounds at all.
     #[serde(default, deserialize_with = "forgiving")]
     pub sounds: super::Sounds,

@@ -308,6 +308,7 @@ impl Core {
             }
             Action::Proposal(d) => self.decide_proposal(d).await,
             Action::SetTakeProposals(on) => self.set_take_proposals(on).await,
+            Action::SetProposalPreferences(text) => self.set_proposal_preferences(&text).await,
             Action::SetSounds(on) => self.set_sounds(on).await,
             Action::SetAwaySounds(level) => self
                 .update_settings(|s| s.away_sounds = level)

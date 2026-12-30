@@ -3,11 +3,13 @@
 
 use super::chains;
 use super::proposal_inputs::inputs;
+use super::proposal_options::{SentOptions, SentRules};
 use crate::chain::Chain;
 use crate::model::{CommandId, ProjectId};
-use crate::proposals::{Proposed, ProposedItem, item_words};
+use crate::proposals::{IgnoreEdit, Named, Options, Proposed, ProposedItem, item_words};
 use serde::Deserialize;
 use serde_json::{Map, Value};
+use std::num::NonZeroU32;
 use uuid::Uuid;
 
 #[derive(Debug, PartialEq)]
@@ -16,11 +18,13 @@ pub struct ItemBody {
     pub project: String,
     pub note: String,
     pub what: WhatBody,
+    pub options: Options,
 }
 
 #[derive(Debug, PartialEq)]
 pub enum WhatBody {
     Groups(Vec<crate::model::groups::Change>),
+    Ignores(IgnoreEdit),
     New {
         name: String,
         command: String,
@@ -30,7 +34,7 @@ pub enum WhatBody {
     NewChain {
         name: String,
         description: String,
-        chain: Chain<String>,
+        chain: Chain<Named>,
     },
     Change {
         /// The command or the chain to change, by name or id. Which of the
@@ -40,7 +44,7 @@ pub enum WhatBody {
         description: Option<String>,
         command: Option<String>,
         inputs: Vec<(String, String)>,
-        chain: Option<Chain<String>>,
+        chain: Option<Chain<Named>>,
     },
     Delete(String),
     PullFiles,
@@ -73,6 +77,13 @@ struct SentItem {
     #[serde(default)]
     push_files: Option<bool>,
     groups: Option<Vec<crate::model::groups::Change>>,
+    ignores: Option<SentRules>,
+    // Named here one by one: `flatten` would take unknown fields too.
+    require_approval: Option<bool>,
+    rate_limit_seconds: Option<NonZeroU32>,
+    hide_script: Option<bool>,
+    run_directly: Option<bool>,
+    group: Option<String>,
 }
 
 impl ItemBody {
@@ -80,36 +91,48 @@ impl ItemBody {
         let Some(fields) = item.as_object() else {
             return Err("An item is an object, such as {\"project\": ..., \"name\": ...}.".into());
         };
-        let more_than = |taken: &str| {
-            let known = [taken, "project", "note"];
-            fields.keys().any(|k| !known.contains(&k.as_str()))
+        let more_than = |taken: &[&str]| {
+            let known = |k: &str| matches!(k, "project" | "note") || taken.contains(&k);
+            fields.keys().any(|k| !known(k))
         };
-        if fields.contains_key("groups") && (more_than("groups") || !fields["groups"].is_array()) {
+        if let Some(edits) = fields.get("groups")
+            && (more_than(&["groups"]) || !edits.is_array())
+        {
             return Err(
                 "A group item takes only project, note and an array of edits in groups.".into(),
             );
         }
-        if fields.contains_key("delete") && more_than("delete") {
+        if fields.contains_key("ignores") && more_than(&["ignores"]) {
+            return Err("An item with ignore rules takes only project, note and ignores.".into());
+        }
+        if fields.contains_key("delete") && more_than(&["delete"]) {
             return Err("A deletion takes only project, delete and note.".into());
         }
-        if fields
-            .get("push_files")
-            .is_some_and(|push| push != true || more_than("push_files"))
+        if let Some(push) = fields.get("push_files")
+            && (push != true || more_than(&["push_files", "require_approval"]))
         {
             return Err(
                 "To propose Push files, give only project, push_files set to true and an \
-                        optional note."
+                 optional note or require_approval."
                     .into(),
             );
         }
-        let sent: SentItem = serde_json::from_value(item)
+        let mut sent: SentItem = serde_json::from_value(item)
             .map_err(|e| format!("It isn't what an item takes: {e}."))?;
         if sent.project.trim().is_empty() {
             return Err("Say which project, by name or id, in \"project\".".into());
         }
+        let options = SentOptions {
+            require_approval: sent.require_approval,
+            rate_limit_seconds: sent.rate_limit_seconds,
+            hide_script: sent.hide_script,
+            run_directly: sent.run_directly,
+            group: sent.group.take(),
+        };
         let item = ItemBody {
             project: sent.project.clone(),
             note: sent.note.clone(),
+            options: options.read(sent.change.is_some())?,
             what: what(sent)?,
         };
         // The other computer holds it to the same rules; saying so here is
@@ -173,6 +196,7 @@ impl ItemBody {
             },
             WhatBody::Delete(_) => Proposed::Delete { command: found },
             WhatBody::Groups(edits) => Proposed::Groups(edits.clone()),
+            WhatBody::Ignores(edit) => Proposed::Ignores(edit.clone()),
             WhatBody::PullFiles => Proposed::PullFiles,
             WhatBody::PushFiles => Proposed::PushFiles,
         };
@@ -180,6 +204,7 @@ impl ItemBody {
             project,
             note: self.note.clone(),
             what,
+            options: self.options.clone(),
         }
     }
 }
@@ -187,6 +212,9 @@ impl ItemBody {
 fn what(sent: SentItem) -> Result<WhatBody, String> {
     if let Some(edits) = sent.groups {
         return Ok(WhatBody::Groups(edits));
+    }
+    if let Some(rules) = sent.ignores {
+        return Ok(WhatBody::Ignores(rules.read()));
     }
     let inputs = inputs(&sent.inputs)?;
     if sent.push_files == Some(true) {

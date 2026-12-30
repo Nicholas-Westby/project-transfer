@@ -36,6 +36,7 @@ fn the_list_of_groups_shown_is_the_one_the_api_gives() {
             commands: vec![row("Deploy")],
         }],
         ungrouped: vec![row("API token")],
+        ignores: None,
     };
     let projects = [ProjectSummary {
         id,

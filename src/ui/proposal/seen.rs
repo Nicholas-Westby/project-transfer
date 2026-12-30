@@ -3,8 +3,8 @@
 //! shown as it is, and where the keyboard goes after a decision.
 
 use crate::model::{InstanceId, Project};
-use crate::proposals::{Decision, ProposalId, Received, Revision, State, What};
-use std::collections::{HashMap, HashSet};
+use crate::proposals::{Decision, ProposalId, Received, Revision, State, What, ignores};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 /// How long an Accept takes no click or key after what it accepts first
@@ -77,6 +77,8 @@ pub struct Seen {
     /// user's decision: the sheet says so until they go on.
     pub went: Option<Showing>,
     pub revisions: HashMap<(ProposalId, usize), Revision>,
+    /// The lines of proposed ignore rules that its user unticked.
+    pub without: HashMap<(ProposalId, usize), BTreeSet<usize>>,
     /// At most one item per proposal. None means the user folded it.
     pub expanded: HashMap<ProposalId, Option<usize>>,
     /// The last version of each waiting item shown in full for a second.
@@ -105,6 +107,7 @@ impl Seen {
                 .and_then(|p| p.items.get(*at))
                 .is_some_and(|i| i.state.waiting())
         });
+        self.without.retain(|(id, _), _| waits(id));
         self.expanded.retain(|id, _| waits(id));
         self.reviewed.retain(|(id, _), _| waits(id));
         self.since.retain(|(id, _), _| waits(id));
@@ -114,8 +117,21 @@ impl Seen {
         }
     }
 
+    pub fn left_out(&self, id: ProposalId, at: usize) -> Vec<usize> {
+        let without = self.without.get(&(id, at));
+        without.into_iter().flatten().copied().collect()
+    }
+
     pub fn decision(&self, p: &Received, at: usize, s: &crate::core::UiState) -> Decision {
         let key = (p.id, at);
+        let item = &p.items[at];
+        if matches!(item.what, What::Ignores(_)) {
+            let without = self.left_out(p.id, at);
+            let project = s.projects.iter().find(|x| x.id == item.project);
+            let view = project.and_then(|x| ignores::review(x, item, &without, &s.me).ok());
+            let shown = view.map(|v| v.hash).unwrap_or_default();
+            return Decision::Rules { shown, without };
+        }
         let hash = || match p.items[at].what {
             What::Groups(_) => crate::proposals::groups::review(p, at, &s.projects, &s.me)
                 .ok()
@@ -207,7 +223,7 @@ impl Seen {
         let next = (at + 1..p.items.len()).chain(0..at).find(waiting);
         self.go_to(p.id, next);
         let did = match item.state {
-            State::Accepted { .. } | State::GroupsAccepted => "accepted",
+            State::Accepted { .. } | State::Applied => "accepted",
             _ => "rejected",
         };
         let left = p.items.iter().filter(|i| i.state.waiting()).count();

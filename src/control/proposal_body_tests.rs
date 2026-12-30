@@ -203,7 +203,7 @@ fn a_chain_is_proposed_with_its_steps_in_place_of_a_text() {
         panic!("{:?}", body.items[0])
     };
     let steps = chain.numbered().into_iter();
-    let steps: Vec<(String, &str)> = steps.map(|(n, s)| (n, s.command.as_str())).collect();
+    let steps: Vec<(String, &str)> = steps.map(|(n, s)| (n, &*s.command.name)).collect();
     assert_eq!(name, "Release");
     assert_eq!(steps, [("1".into(), "Build"), ("2.1".into(), "Deploy")]);
     let WhatBody::Change {

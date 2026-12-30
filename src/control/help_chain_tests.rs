@@ -11,6 +11,7 @@ use crate::control::proposal_body::{ItemBody, WhatBody};
 use crate::control::run::RunBody;
 use crate::input_types::{InputType, TypedInput};
 use crate::model::Command;
+use crate::proposals::Named;
 use serde_json::Value;
 
 /// `Release` of the example.
@@ -97,8 +98,9 @@ fn the_run_shown_gives_every_step_that_asks_the_value() {
 /// program that read the list writes it.
 #[test]
 fn the_chain_proposed_is_the_one_listed() {
-    fn named(steps: &Chain<Shown>) -> Chain<String> {
-        steps.map(|_, c| Ok::<_, ()>(c.label.clone())).unwrap()
+    fn named(steps: &Chain<Shown>) -> Chain<Named> {
+        let name = |c: &Shown| Named::from(c.label.as_str());
+        steps.map(|_, c| Ok::<_, ()>(name(c))).unwrap()
     }
     let part = part("## Propose commands");
     let start = part.find("{\"project\":\"garden-planner\",\"name\":\"Release\"");

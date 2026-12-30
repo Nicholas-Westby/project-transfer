@@ -10,7 +10,7 @@ use super::proposed_decide::CHANGED;
 use crate::chain;
 use crate::command_text::CommandText;
 use crate::model::{Command, CommandId, InstanceId, Os, Permissions, Project, ProjectId};
-use crate::proposals::{Received, What, alike};
+use crate::proposals::{Received, What, taken};
 use crate::remote_commands::{self, PULL_FILES, PULL_FILES_LABEL};
 use crate::shared_commands::stamp_after;
 use crate::transfer::projects::now_ms;
@@ -53,8 +53,7 @@ pub(super) fn apply(
             Ok((
                 id,
                 format!(
-                    "Added command `{}` to `{name}`, as {from_name} proposed. It runs on this \
-                     computer whenever {from_name} asks.",
+                    "Added command `{}` to `{name}`, as {from_name} proposed.",
                     text.label
                 ),
             ))
@@ -120,7 +119,9 @@ pub(super) fn apply(
             | What::Delete { .. },
             None,
         ) => Err("The command this change is to is gone from this computer. Reject it.".into()),
-        (What::PushFiles | What::PullFiles, None) | (What::Groups(_), _) => Err(CHANGED.into()),
+        (What::PushFiles | What::PullFiles, None) | (What::Groups(_) | What::Ignores(_), _) => {
+            Err(CHANGED.into())
+        }
         (What::PushFiles, Some(_)) => {
             if p.commands.iter().any(|c| {
                 !c.deleted && remote_commands::builtin(c) == Some(remote_commands::PUSH_FILES)
@@ -132,13 +133,7 @@ pub(super) fn apply(
             let c = remote_commands::push_files(&[from], now_ms());
             let id = c.id;
             p.commands.push(c);
-            Ok((
-                id,
-                format!(
-                    "Added Push files to `{name}`. {from_name} can now replace and delete \
-                     its files on this computer."
-                ),
-            ))
+            Ok((id, format!("Added Push files to `{name}`.")))
         }
         (What::PullFiles, Some(_)) => {
             let has = |c: &Command| !c.deleted && remote_commands::builtin(c) == Some(PULL_FILES);
@@ -153,10 +148,7 @@ pub(super) fn apply(
             p.commands.push(c);
             Ok((
                 id,
-                format!(
-                    "Added `{PULL_FILES_LABEL}` to `{name}`, as {from_name} proposed. \
-                     {from_name} can copy its files from this computer whenever it asks."
-                ),
+                format!("Added `{PULL_FILES_LABEL}` to `{name}`, as {from_name} proposed."),
             ))
         }
     }
@@ -180,89 +172,12 @@ pub(super) fn ran_for_more(c: &Command, from: InstanceId) -> bool {
         .is_some_and(|r| r.computers.iter().any(|id| *id != from))
 }
 
-/// No two live commands of a project have names that read alike
-/// (`proposals::alike`): a program finds one by its name, and a person
-/// tells them apart by it.
+/// The sheet says so before anyone accepts it. A command can come since.
 pub(super) fn free(p: &Project, label: &str, itself: Option<CommandId>) -> Edit<()> {
-    let same = |c: &&Command| !c.deleted && Some(c.id) != itself && alike(&c.label, label);
-    match p.commands.iter().find(same) {
-        Some(c) => {
-            let reads = match c.label == label {
-                true => String::new(),
-                false => format!(", which reads like `{label}`"),
-            };
-            Err(format!(
-                "`{}` has a command named `{}` now{reads}. Rename that one, or reject this.",
-                p.name, c.label
-            ))
-        }
+    match taken(p, label, itself) {
+        Some(why) => Err(format!(
+            "{why} Choose Revise to give this one another name, or reject it."
+        )),
         None => Ok(()),
     }
-}
-
-/// Still under the edit lock. Withdrawing direct access cannot affect
-/// another computer's tick or implicitly turn off approval on a chain step.
-pub(super) fn revise(
-    all: &mut [Project],
-    library: &mut [crate::model::SharedCommand],
-    project_id: crate::model::ProjectId,
-    id: CommandId,
-    by: By<'_>,
-    revision: &crate::proposals::Revision,
-) -> Edit<String> {
-    let p = project(all, project_id)?;
-    let name = p.name.clone();
-    let c = live_command(p, id)?;
-    let remote = c.remote.as_mut().ok_or(CHANGED)?;
-    if revision.remote || remote.computers.iter().any(|id| *id != by.id) {
-        remote.gated = revision.gated;
-    }
-    if let Some(kind) = &remote.builtin {
-        // What accepting it as proposed says, and how this one differs.
-        let does = match kind.as_str() {
-            remote_commands::PUSH_FILES => "replace and delete project files",
-            _ => "copy its files from this computer",
-        };
-        let then = match remote.gated {
-            true if remote_commands::may_anyway(by.allows, kind) => {
-                remote_commands::anyway(&[by.name.to_string()], kind)
-            }
-            true => format!("{} can {does} once you approve each transfer", by.name),
-            false => format!("{} can {does} without asking again", by.name),
-        };
-        return Ok(format!(
-            "Added `{}` to `{name}`, as you revised it. {then}.",
-            c.label
-        ));
-    }
-    if !revision.remote {
-        remote.computers.retain(|i| *i != by.id);
-        if c.chain.is_some() && remote.computers.is_empty() {
-            c.remote = None;
-        }
-    }
-    let direct = if revision.remote { "can" } else { "cannot" };
-    let said = format!(
-        "Saved your revision of `{}` in `{name}`. {} {direct} run it directly.",
-        c.label, by.name
-    );
-    // A newly hidden linked script must stay private in every project
-    // before the library reconciles the new text.
-    if let Some(key) = c.linked_to.filter(|_| c.hidden()) {
-        let entry = library
-            .iter_mut()
-            .find(|s| s.id == key && !s.deleted)
-            .ok_or(CHANGED)?;
-        entry.local = Some(crate::model::LocalShare::Hidden);
-        for link in all
-            .iter_mut()
-            .flat_map(|p| &mut p.commands)
-            .filter(|c| !c.deleted && c.linked_to == Some(key))
-        {
-            let mut local = link.local();
-            local.hidden = true;
-            remote_commands::configure(link, local);
-        }
-    }
-    Ok(said)
 }

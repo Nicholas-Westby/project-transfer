@@ -2,8 +2,8 @@
 //! it goes to answers. Every part of it is the proposing computer's to
 //! choose: the receiving one takes nothing in before `check` has.
 
-use super::{ProposalId, SentItem, State};
-use crate::chain::Chain;
+use super::{IgnoreEdit, Options, ProposalId, SentItem, State};
+use crate::chain::{Chain, Written};
 use crate::model::{CommandId, ProjectId};
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +15,10 @@ pub struct ProposedItem {
     #[serde(default)]
     pub note: String,
     pub what: Proposed,
+    /// Only for a receiver that knows them (`Status::proposal_options`):
+    /// an older one would leave them out and say nothing.
+    #[serde(default, skip_serializing_if = "Options::is_empty")]
+    pub options: Options,
 }
 
 /// What an item asks the receiving computer's user for. Input types go by
@@ -23,6 +27,9 @@ pub struct ProposedItem {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub enum Proposed {
     Groups(Vec<crate::model::groups::Change>),
+    /// Edits to the project's own ignore rules there. Only for a receiver
+    /// that knows `ProposedItem::options`, as it does this.
+    Ignores(IgnoreEdit),
     /// A new command, to run there for the computer that proposes it.
     New {
         label: String,
@@ -46,14 +53,12 @@ pub enum Proposed {
         #[serde(default)]
         inputs: Vec<(String, String)>,
     },
-    /// A new chain, to run there for the computer that proposes it. Each
-    /// step names the command it runs, by its name there, its id or the
-    /// name an earlier item gives a new one.
+    /// A new chain, to run there for the computer that proposes it.
     NewChain {
         label: String,
         #[serde(default)]
         description: String,
-        steps: Chain<String>,
+        steps: Chain<Named>,
     },
     /// The same for a chain that the receiving computer runs for the
     /// proposing one. What is left out stays as it is.
@@ -64,7 +69,7 @@ pub enum Proposed {
         #[serde(default)]
         description: Option<String>,
         #[serde(default)]
-        steps: Option<Chain<String>>,
+        steps: Option<Chain<Named>>,
     },
     Delete {
         command: CommandId,
@@ -72,6 +77,42 @@ pub enum Proposed {
     /// The built-in Pull files for the project, for the proposing computer.
     PullFiles,
     PushFiles,
+}
+
+/// The command that a step of a proposed chain runs: by its name on the
+/// receiving computer, its id or the name an earlier item gives a new one.
+///
+/// Its project, by name or id, only where that isn't the chain's own, and
+/// only for a receiver that knows `ProposedItem::options`, as it does this:
+/// an older one reads past it, and would run a command of that name in the
+/// chain's own project.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Named {
+    pub name: String,
+    pub project: Option<String>,
+}
+
+impl From<&str> for Named {
+    /// A command of the chain's own project.
+    fn from(name: &str) -> Named {
+        Named {
+            name: name.into(),
+            project: None,
+        }
+    }
+}
+
+impl Written for Named {
+    type As = String;
+    type Of = String;
+
+    fn written(&self) -> (&String, Option<&String>) {
+        (&self.name, self.project.as_ref())
+    }
+
+    fn read(name: String, project: Option<String>) -> Named {
+        Named { name, project }
+    }
 }
 
 /// What the receiving computer says to a proposal.

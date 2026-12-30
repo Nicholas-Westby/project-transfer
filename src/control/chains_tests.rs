@@ -83,10 +83,25 @@ fn a_chain_is_written_as_it_is_listed() {
             }
         }
     }
-    let mut listed = steps_listed(&release());
+    let mut steps = release();
+    // One is of another project, which the list says beside its name.
+    let mut last = 0;
+    steps.each_mut(|s| {
+        last += 1;
+        s.project = (last == 3).then(|| "shared-tools".into());
+    });
+    let mut listed = steps_listed(&steps);
     strip(&mut listed);
-    let names = release().map(|_, s| Ok::<_, String>(s.label.clone()));
-    assert_eq!(read(&listed).unwrap(), names.unwrap().tidied());
+    let names = steps.map(|_, s| {
+        Ok::<_, String>(Named {
+            name: s.label.clone(),
+            project: s.project.clone(),
+        })
+    });
+    let read = read(&listed).unwrap();
+    assert_eq!(read, names.unwrap().tidied());
+    let tidy = &read.numbered()[2].1.command;
+    assert_eq!(tidy.project.as_deref(), Some("shared-tools"));
 }
 
 #[test]
@@ -96,16 +111,11 @@ fn a_step_runs_if_all_before_it_passed_unless_it_says_otherwise() {
         {"run": "Test"},
         {"steps": [{"run": "Lint", "repeat": {"until": "count", "times": 2}}], "if": "always"},
     ]));
+    let named = |name: &str| step(Named::from(name));
     let want = chain([
-        step("Build".to_string()).on(When::Always),
-        step("Test".to_string()).on(When::AllPassed),
-        group(
-            "",
-            [step("Lint".to_string())
-                .on(When::Always)
-                .times(Until::Count, 2)],
-        )
-        .on(When::Always),
+        named("Build").on(When::Always),
+        named("Test").on(When::AllPassed),
+        group("", [named("Lint").on(When::Always).times(Until::Count, 2)]).on(When::Always),
     ]);
     assert_eq!(read.unwrap(), want);
 }
@@ -149,9 +159,16 @@ fn a_slip_is_said_with_the_step_it_is_in() {
         "{unknown}"
     );
     assert_eq!(
-        why(nested(json!({"run": "Format", "project": "tools"}))),
-        "Step 2.2 of the chain names a project. A proposed chain runs commands of its own \
-         project alone; its user can add others there."
+        why(nested(json!({"run": "Format", "project": " "}))),
+        "The \"project\" of step 2.2 of the chain is empty. Give the name or id of the project \
+         its command is of, or leave it out for the chain's own."
+    );
+    assert_eq!(
+        why(nested(
+            json!({"group": "Tidy", "project": "tools", "steps": [{"run": "Format"}]})
+        )),
+        "Step 2.2 of the chain is a group, which has no project. Give \"project\" to the steps \
+         in it."
     );
     let no_limit = why(nested(
         json!({"run": "Deploy", "repeat": {"until": "passes"}}),

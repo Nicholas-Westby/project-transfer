@@ -1,30 +1,31 @@
 //! Chains in a proposal. A step names the command it runs, which the
-//! computer the proposal goes to looks up: one its project has, or a new
-//! one an earlier item of the same proposal adds. It need not be one that
-//! runs for the proposing computer, which is told no more of those than
-//! whether a name it gave is there, as it is of any name it gives a new
-//! command. This computer's user sees every step with the text it has now.
+//! computer the proposal goes to looks up (`find`): one its project has,
+//! one of another project that the proposing computer may know of, or a
+//! new one an earlier item of the same proposal adds. It need not be one
+//! that runs for that computer. This computer's user sees every step with
+//! the text it has now.
+
+mod find;
 
 use super::check::Here;
 use super::parts::free_name;
 use super::text::{self, tidy_label};
-use super::{Item, What};
-use crate::chain::{Chain, CommandRef, eligible};
-use crate::model::{Command, CommandId, Project};
-use crate::plain::names;
-use crate::remote_commands;
+use super::{Item, Named, Received, What};
+use crate::chain::{Chain, CommandRef};
+use crate::model::{Command, CommandId, Project, ProjectId};
+use find::found;
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 
 /// What a step of a proposed chain runs, as this computer found it.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
 pub enum Runs {
-    /// A command the project has.
+    /// A command the chain's own project has.
     Command(CommandId),
     /// The new command of the item at this place of the proposal, which is
-    /// there once that item is accepted.
+    /// there once that item is accepted, in the project that item is for.
     Item(usize),
-    /// Another project's command, in a chain that the project has. No
-    /// proposal can name one: only this computer's user picks those.
+    /// A command another project has.
     Elsewhere(CommandRef),
 }
 
@@ -51,7 +52,7 @@ pub struct ChainChange {
 
 /// What is wrong with the steps of a chain whatever the project has, which
 /// the computer that proposes it can tell too.
-pub(super) fn words(steps: &Chain<String>) -> Option<String> {
+pub(super) fn words(steps: &Chain<Named>) -> Option<String> {
     if let Err(why) = steps.check_shape() {
         return Some(why);
     }
@@ -63,7 +64,7 @@ pub(super) fn words(steps: &Chain<String>) -> Option<String> {
 pub(super) fn new(
     p: &Project,
     (label, description): (&str, &str),
-    steps: &Chain<String>,
+    steps: &Chain<Named>,
     here: &Here,
     earlier: &[Item],
 ) -> Result<NewChain, String> {
@@ -80,7 +81,9 @@ pub(super) fn new(
 pub(super) struct Wanted<'a> {
     pub label: Option<&'a str>,
     pub description: Option<&'a str>,
-    pub steps: Option<&'a Chain<String>>,
+    pub steps: Option<&'a Chain<Named>>,
+    /// Its options change the chain too (`Options::tightens`).
+    pub stricter: bool,
 }
 
 pub(super) fn change(
@@ -101,7 +104,8 @@ pub(super) fn change(
     let same_steps = change.steps.is_none() || change.steps == now;
     let label = change.label.as_ref().filter(|l| **l != c.label);
     let description = change.description.as_ref();
-    if same_steps && label.is_none() && description.is_none_or(|d| *d == c.description) {
+    let same_words = label.is_none() && description.is_none_or(|d| *d == c.description);
+    if same_steps && same_words && !wanted.stricter {
         return Err(format!(
             "It changes nothing: `{}` is like that already.",
             c.label
@@ -124,109 +128,39 @@ pub(super) fn placed_now(chain: &Chain) -> Chain<Runs> {
     runs.unwrap_or_else(|never| match never {})
 }
 
-/// The chain with each command that `steps` names found.
-fn found(
-    p: &Project,
-    steps: &Chain<String>,
-    here: &Here,
-    earlier: &[Item],
-) -> Result<Chain<Runs>, String> {
-    let steps = steps.clone().tidied();
-    steps.map(|step, name| one(p, step, name.trim(), here, earlier))
-}
-
-fn one(p: &Project, step: &str, name: &str, here: &Here, earlier: &[Item]) -> Result<Runs, String> {
-    let of_project = || {
-        earlier
-            .iter()
-            .enumerate()
-            .filter(|(_, i)| i.project == p.id)
-    };
-    let added = of_project().find(|(_, i)| match &i.what {
-        What::New(n) => crate::plain::same(name, &n.label),
-        _ => false,
-    });
-    if let Some((at, _)) = added {
-        return Ok(Runs::Item(at));
-    }
-    // By the name it gets, for one that an earlier item renames.
-    let renamed = |c: &Command| {
-        of_project().any(|(_, i)| match &i.what {
-            What::Change(change) if change.command == c.id => change
-                .label
-                .as_ref()
-                .is_some_and(|l| crate::plain::same(name, l)),
-            _ => false,
-        })
-    };
-    let live = p.commands.iter().filter(|c| !c.deleted);
-    let found: Vec<&Command> = live
-        .filter(|c| names(name, &c.label, c.id) || renamed(c))
-        .collect();
-    let (me, project) = (here.me, &p.name);
-    let short: String = name.chars().take(text::MAX_LABEL_CHARS).collect();
-    let c = match found[..] {
-        [c] => c,
-        [] => {
-            return Err(format!(
-                "`{project}` on {me} has no command named `{short}`, which step {step} names. \
-                 {} For a new command, put the item that adds it before the chain.",
-                runs_there(p, here)
-            ));
-        }
-        _ => {
-            return Err(format!(
-                "`{project}` on {me} has more than one command named `{short}`, which step \
-                 {step} names. Give the id of one GET /v1/commands lists, or ask {me}'s user \
-                 to rename one."
-            ));
-        }
-    };
-    if !eligible(c) {
-        return Err(format!(
-            "Step {step} names `{}`, which is a chain or a built-in command. A chain runs only \
-             commands: name the ones it is to run.",
-            c.label
-        ));
-    }
-    Ok(Runs::Command(c.id))
-}
-
-/// Either item may come first. A chain renamed without new steps keeps
-/// its old ones, while a replacement can leave out the deleted command.
-pub(super) fn check_deletion(p: &Project, a: &What, b: &What) -> Result<(), String> {
-    let (id, label, other) = match (a, b) {
-        (What::Delete { command, label }, other) | (other, What::Delete { command, label }) => {
-            (*command, label, other)
+/// Whether of two items, each with the project it is for, one deletes a
+/// command that the other needs. Either may come first. A chain renamed
+/// without new steps keeps its old ones, while a replacement can leave out
+/// the deleted command.
+pub(super) fn check_deletion(
+    all: &[Project],
+    a: (ProjectId, &What),
+    b: (ProjectId, &What),
+) -> Result<(), String> {
+    let (gone, label, own, other) = match (a, b) {
+        ((of, What::Delete { command, label }), (own, other))
+        | ((own, other), (of, What::Delete { command, label })) => {
+            ((of, *command), label, own, other)
         }
         _ => return Ok(()),
     };
     if let What::Groups(plan) = other
-        && plan.moves(id)
+        && gone.0 == own
+        && plan.moves(gone.1)
     {
         return Err("A group cannot move a command proposed for deletion.".into());
     }
-    let current;
-    let steps = match other {
-        What::NewChain(n) => &n.steps,
-        What::ChangeChain(c) => match &c.steps {
-            Some(steps) => steps,
-            None => {
-                let now = p.commands.iter().find(|x| x.id == c.command);
-                let Some(steps) = now.and_then(|x| x.chain.as_ref()) else {
-                    return Ok(());
-                };
-                current = placed_now(steps);
-                &current
-            }
-        },
-        _ => return Ok(()),
+    let Some(steps) = steps_of(all, own, other) else {
+        return Ok(());
     };
-    let used = steps
-        .numbered()
-        .into_iter()
-        .find(|(_, s)| s.command == Runs::Command(id));
-    if let Some((step, _)) = used {
+    let runs = |runs: Runs| match runs {
+        Runs::Command(id) => Some((own, id)),
+        Runs::Elsewhere(which) => Some((which.of(own), which.id)),
+        // A new one, which no item can delete yet.
+        Runs::Item(_) => None,
+    };
+    let mut each = steps.numbered().into_iter();
+    if let Some((step, _)) = each.find(|(_, s)| runs(s.command) == Some(gone)) {
         return Err(format!(
             "Step {step} runs `{label}`, which another item of the proposal deletes. Leave out one \
              of the two."
@@ -235,19 +169,46 @@ pub(super) fn check_deletion(p: &Project, a: &What, b: &What) -> Result<(), Stri
     Ok(())
 }
 
-/// The commands the proposing computer may know of.
-fn runs_there(p: &Project, here: &Here) -> String {
-    let each = p.commands.iter().filter(|c| eligible(c));
-    let names: Vec<String> = each
-        .filter(|c| remote_commands::allowed(here.projects, p, c, here.from))
-        .map(|c| format!("`{}`", c.label))
-        .collect();
-    match names.is_empty() {
-        true => "It runs none there for this computer.".into(),
-        false => format!("It runs {} there for this computer.", names.join(", ")),
+/// The steps of the chain that `what`, an item for the project `own`, adds
+/// or changes, as accepting it leaves them.
+fn steps_of<'a>(all: &[Project], own: ProjectId, what: &'a What) -> Option<Cow<'a, Chain<Runs>>> {
+    let change = match what {
+        What::NewChain(n) => return Some(Cow::Borrowed(&n.steps)),
+        What::ChangeChain(change) => change,
+        _ => return None,
+    };
+    if let Some(steps) = &change.steps {
+        return Some(Cow::Borrowed(steps));
     }
+    let p = all.iter().find(|p| p.id == own)?;
+    let c = p.commands.iter().find(|c| c.id == change.command)?;
+    Some(Cow::Owned(placed_now(c.chain.as_ref()?)))
 }
 
+/// The projects whose files the item of `r` runs commands on once it is
+/// accepted: its own, and each one that a chain has a step of.
+pub fn projects_run_in(r: &Received, item: &Item, all: &[Project]) -> Vec<ProjectId> {
+    let mut projects = vec![item.project];
+    let Some(steps) = steps_of(all, item.project, &item.what) else {
+        return projects;
+    };
+    for (_, step) in steps.numbered() {
+        let of = match step.command {
+            Runs::Command(_) => item.project,
+            Runs::Elsewhere(which) => which.of(item.project),
+            Runs::Item(at) => r.items.get(at).map_or(item.project, |i| i.project),
+        };
+        if !projects.contains(&of) {
+            projects.push(of);
+        }
+    }
+    projects
+}
+
+#[cfg(test)]
+mod elsewhere_tests;
+#[cfg(test)]
+pub(super) mod testing;
 #[cfg(test)]
 #[path = "chains_tests.rs"]
 mod tests;

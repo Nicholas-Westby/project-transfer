@@ -60,6 +60,8 @@ pub(super) struct PullsFrom {
     name: String,
     /// What it lets this computer do.
     allows: Permissions,
+    /// How its user likes proposed commands to be made.
+    preferences: String,
     projects: Vec<ProjectSummary>,
     /// The projects it lets this computer pull through `Pull files`.
     offers: Vec<ProjectId>,
@@ -76,6 +78,14 @@ pub(super) struct Asked {
 }
 
 impl Asked {
+    /// The computers that answered whose users say how they like proposed
+    /// commands to be made, each with its name and what they say.
+    pub(super) fn preferences(&self) -> impl Iterator<Item = (InstanceId, &str, &str)> {
+        let all = self.pulls.iter();
+        let all = all.map(|(id, from)| (*id, from.name.as_str(), from.preferences.as_str()));
+        all.filter(|(.., said)| !said.is_empty())
+    }
+
     /// What each computer that answered said of itself, in the order
     /// they are paired.
     pub(super) fn computers(&self, order: &[InstanceId]) -> Vec<Computer<'_>> {
@@ -178,15 +188,16 @@ impl Core {
             bail!("It didn't answer within {} seconds.", ASK_WAIT.as_secs());
         };
         let (mut conn, said) = reached?;
-        let (allows, projects, offered) = match said {
+        let (allows, projects, offered, preferences) = match said {
             Response::Status {
                 allows,
                 projects,
                 remote_commands,
+                proposal_preferences,
                 ..
-            } => (allows, projects, remote_commands),
+            } => (allows, projects, remote_commands, proposal_preferences),
             Response::Refused { reason } => bail!("{reason}"),
-            _ => (Permissions::default(), Vec::new(), None),
+            _ => Default::default(),
         };
         let pulled = pull_offers(offered.as_deref().unwrap_or_default());
         let offers = pulled.clone();
@@ -205,6 +216,7 @@ impl Core {
         Ok(PullsFrom {
             name: name.to_string(),
             allows,
+            preferences,
             projects,
             offers,
             pushes,

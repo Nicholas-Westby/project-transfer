@@ -68,6 +68,7 @@ async fn start(answer: Option<Option<Permissions>>) -> Instance {
         control_transfers: Default::default(),
         remote_timeout: Default::default(),
         proposals: Default::default(),
+        proposal_preferences: String::new(),
         sounds: Default::default(),
         away_sounds: Default::default(),
         notifications: Default::default(),

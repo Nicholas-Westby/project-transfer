@@ -1,4 +1,5 @@
 use super::*;
+use crate::chain::testing::{chain, step};
 use crate::proposals::{Layout, Layouts, ToldGroup, ToldRow};
 use crate::protocol::{Request, Response};
 use uuid::Uuid;
@@ -7,6 +8,7 @@ use uuid::Uuid;
 fn a_proposal_reads_back_as_it_was_sent() {
     let items = vec![
         ProposedItem {
+            options: Default::default(),
             project: Uuid::from_u128(1),
             note: "For releases.".into(),
             what: Proposed::New {
@@ -17,6 +19,7 @@ fn a_proposal_reads_back_as_it_was_sent() {
             },
         },
         ProposedItem {
+            options: Default::default(),
             project: Uuid::from_u128(1),
             note: "Shorter tokens.".into(),
             what: Proposed::Change {
@@ -28,6 +31,7 @@ fn a_proposal_reads_back_as_it_was_sent() {
             },
         },
         ProposedItem {
+            options: Default::default(),
             project: Uuid::from_u128(1),
             note: String::new(),
             what: Proposed::PullFiles,
@@ -47,6 +51,27 @@ fn a_proposal_reads_back_as_it_was_sent() {
         panic!("not a proposal");
     };
     assert!(held.is_empty());
+}
+
+/// Beside the command's name, which stays what every version so far reads.
+/// A chain without such a step is sent as it always was.
+#[test]
+fn a_step_says_its_project_beside_its_command() {
+    let format = Named {
+        name: "Format".into(),
+        project: Some("shared-tools".into()),
+    };
+    let steps = |second: Named| chain([step(Named::from("Build")), step(second)]);
+    let json = |steps: &Chain<Named>| serde_json::to_string(steps).unwrap();
+    let with = r#"{"groups":[{"command":"Build","when":"AllPassed"},{"command":"Format","project":"shared-tools","when":"AllPassed"}]}"#;
+    let without = with.replace(r#""project":"shared-tools","#, "");
+    for (steps, sent) in [
+        (steps(format), with),
+        (steps(Named::from("Format")), &without),
+    ] {
+        assert_eq!(json(&steps), sent);
+        assert_eq!(serde_json::from_str::<Chain<Named>>(sent).unwrap(), steps);
+    }
 }
 
 #[test]
@@ -157,6 +182,7 @@ fn the_groups_another_computer_tells_have_plain_names() {
             commands: vec![row("\u{202E}Deploy\u{A0}now\n")],
         }],
         ungrouped: vec![row("\u{200B}")],
+        ignores: None,
     };
     let answer = Response::CommandGroups(Layouts::Of(vec![told])).made_plain(None);
     let Response::CommandGroups(Layouts::Of(told)) = answer else {

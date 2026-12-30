@@ -10,6 +10,7 @@ use crate::proposals::{Answer, Proposed, ProposedItem};
 
 fn lint() -> ProposedItem {
     ProposedItem {
+        options: Default::default(),
         project: crate::model::ProjectId::new_v4(),
         note: "So it lints.".into(),
         what: Proposed::New {
@@ -97,6 +98,34 @@ fn a_proposal_is_heard_as_it_comes_and_one_turned_away_is_not() {
     assert_eq!(f.core.sounds_played(), 1);
 }
 
+/// The first transfer with a computer that has the project too gives it
+/// that computer's id. What waits for its user then is still for it.
+#[test]
+fn a_waiting_proposal_stays_with_a_project_that_takes_another_id() {
+    use super::paired::{id, name, pair};
+    let f = Fixture::new();
+    let peer = Fixture::new();
+    pair(&f, &peer, None, None);
+    let mut item = lint();
+    item.project = f.create("Garden", "garden").id;
+    let link = crate::transfer::link::Link {
+        from: item.project,
+        to: uuid::Uuid::new_v4(),
+        folders: Default::default(),
+        their_name: "Garden".into(),
+    };
+    let core = &f.core.core;
+    f.core.runtime.as_ref().unwrap().block_on(async {
+        let sent = core.take_proposal(id(&peer), name(&peer), vec![item], &[]);
+        assert!(matches!(sent.await, Answer::Taken { .. }));
+        core.shared.projects.write().await[0].id = link.to;
+        core.follow_link(&link).await;
+    });
+    assert_eq!(f.core.state().proposals[0].items[0].project, link.to);
+    let kept = std::fs::read_to_string(core.shared.store.root().join("proposals.json"));
+    assert!(kept.unwrap().contains(&link.to.to_string()));
+}
+
 /// As the lines for what was accepted do. Several go by their kinds.
 #[test]
 fn the_activity_names_what_was_rejected() {
@@ -155,7 +184,7 @@ fn a_revision_can_keep_a_new_command_here_without_a_remote_grant() {
     let s = f.core.state();
     let before = shown(&s.proposals[0], 0, &s.projects, &[]).unwrap();
     drop(s);
-    let mut draft = Revision::new(&before, false);
+    let mut draft = Revision::new(&before, &Default::default(), false);
     draft.remote = false;
     draft.text.label = "My lint".into();
     draft.text.line = "make check".into();
@@ -202,6 +231,7 @@ fn revising_a_linked_change_can_revoke_the_proposer_while_preserving_other_grant
     f.act(Action::AddSharedFor(project, text, vec![from, grant], true));
     let command = f.project().commands[0].id;
     let item = ProposedItem {
+        options: Default::default(),
         project,
         note: "Use a release build".into(),
         what: Proposed::Change {
@@ -222,7 +252,7 @@ fn revising_a_linked_change_can_revoke_the_proposer_while_preserving_other_grant
     let s = f.core.state();
     let review = shown(&s.proposals[0], 0, &s.projects, &[]).unwrap();
     drop(s);
-    let mut draft = Revision::new(&review, true);
+    let mut draft = Revision::new(&review, &Default::default(), true);
     assert_eq!(draft.text.minimum_s, minimum);
     draft.remote = false;
     draft.text.line = "make release test".into();

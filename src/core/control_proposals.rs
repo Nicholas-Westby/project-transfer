@@ -11,6 +11,7 @@ use crate::control::http::{Reply, Request};
 use crate::control::proposal_body::ProposalBody;
 use crate::control::proposal_find::{There, computer, find, problems_reply};
 use crate::control::proposal_said::{answer, later, taken};
+use crate::control::proposal_steps::names_project;
 use crate::proposals::{Answer, ProposalId, Proposed, ProposedItem};
 use crate::protocol::{Request as Ask, Response};
 use serde_json::json;
@@ -71,6 +72,7 @@ impl Core {
             projects: &reached.projects,
             offered: &reached.offered,
             both: reached.groups.then_some(held.as_slice()),
+            options: reached.options,
         };
         let (wire, kept): (Vec<_>, Vec<_>) = match find(&body.items, &there) {
             Ok(found) => found.into_iter().unzip(),
@@ -79,10 +81,14 @@ impl Core {
                 return problems_reply(lead, &problems, &body.items);
             }
         };
-        // It hears of no project here but the ones it is to move rows in.
+        // It hears of no project here but the ones it is to move rows in
+        // or to find a chain's steps in.
         held.retain(|h| {
-            let moves = |i: &ProposedItem| matches!(i.what, Proposed::Groups(_));
-            reached.groups && wire.iter().any(|i| i.project == h.project && moves(i))
+            let finds = |i: &ProposedItem| match i.what {
+                Proposed::Groups(_) => i.project == h.project,
+                _ => names_project(i, &reached.projects, h.project),
+            };
+            reached.groups && wire.iter().any(finds)
         });
         let ask = Ask::Propose { items: wire, held };
         let said = reached.conn.request(&ask).await;
@@ -108,7 +114,15 @@ impl Core {
             Answer::Taken { id } => {
                 let sent = self.record_sent(id, &peer, kept).await;
                 let mut out = answer(&sent, None);
-                out["stdout"] = json!(taken(&sent));
+                let mut said = taken(&sent);
+                if !reached.preferences.is_empty() {
+                    said.push_str(&format!(
+                        " How {name}'s user likes proposals is in `proposal_preferences`: if \
+                         this one doesn't follow it, withdraw it and propose again."
+                    ));
+                    out["proposal_preferences"] = json!(reached.preferences);
+                }
+                out["stdout"] = json!(said);
                 Reply::json(202, &out)
             }
             Answer::Bad { reason, problems } => match problems.is_empty() {

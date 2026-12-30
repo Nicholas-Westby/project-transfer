@@ -58,7 +58,9 @@ pub fn about(s: &UiState, item: &Item) -> String {
         What::New(_) | What::NewChain(_) => format!("{name} in {project}"),
         What::Delete { .. } => format!("the deletion of {name} in {project}"),
         What::Change(_) | What::ChangeChain(_) => format!("the change to {name} in {project}"),
-        What::PullFiles | What::PushFiles | What::Groups(_) => format!("{name} for {project}"),
+        What::PullFiles | What::PushFiles | What::Groups(_) | What::Ignores(_) => {
+            format!("{name} for {project}")
+        }
     }
 }
 
@@ -71,7 +73,9 @@ pub fn heading_of(s: &UiState, item: &Item) -> String {
         What::NewChain(_) => format!("New chain: {name} in {project}"),
         What::Delete { .. } => format!("Delete {name} from {project}"),
         What::Change(_) | What::ChangeChain(_) => format!("Change to {name} in {project}"),
-        What::PullFiles | What::PushFiles | What::Groups(_) => format!("{name} for {project}"),
+        What::PullFiles | What::PushFiles | What::Groups(_) | What::Ignores(_) => {
+            format!("{name} for {project}")
+        }
     }
 }
 
@@ -106,7 +110,12 @@ pub fn card(
             Some(layout) => super::parts::groups(ui, a.from_name, &layout.lines),
             None => super::parts::groups(ui, a.from_name, &plan.requested()),
         },
-        (Some(p), What::New(n), Some(sh)) => super::command::new(ui, a, p, n, sh),
+        (Some(p), What::Ignores(_), _) => {
+            if let Some(rules) = &review.rules {
+                super::rules::rules(ui, a, seen, at, p, rules);
+            }
+        }
+        (Some(p), What::New(n), Some(sh)) => super::command::new(ui, a, p, item, n, sh),
         (Some(p), What::Change(c), Some(sh)) => super::command::change(ui, a, p, item, c, sh),
         (Some(p), What::NewChain(_) | What::ChangeChain(_), Some(sh)) => {
             if review
@@ -120,7 +129,8 @@ pub fn card(
                 );
             }
             if let Some(steps) = &sh.chain {
-                super::chain::chain(ui, a, p, sh, steps);
+                let now = review.change.and_then(|id| command(&s.projects, item, id));
+                super::chain::chain(ui, a, p, (item, now), sh, steps);
             }
         }
         (Some(p), What::Delete { command: id, .. }, Some(sh)) => {
@@ -132,11 +142,13 @@ pub fn card(
         (Some(p), What::PushFiles, _) => super::parts::push_files(ui, a.from_name, p),
         _ => {}
     }
+    // A revision changes nothing about what is gone.
     if item.state.waiting()
+        && cannot.is_none()
         && let Some(sh) = &review.shown
     {
         let why = super::revise::editor(ui, a, seen, at, item, sh);
-        cannot = cannot.or(why);
+        cannot = review.taken.clone().or(why);
     }
     if let Some(why) = &cannot {
         let r = ui.add(Label::new(ticks(why, Palette::of(ui.ctx()).removed)).wrap());
@@ -195,10 +207,18 @@ fn decided(ui: &mut Ui, a: &Asked, item: &Item) {
         return;
     };
     let mut text = text;
+    let proposed = match &item.what {
+        What::New(n) => Some(&n.label),
+        What::NewChain(n) => Some(&n.label),
+        _ => None,
+    };
     if let State::Accepted { command } = item.state
-        && !matches!(item.what, What::Delete { .. } | What::Groups(_))
+        && !matches!(
+            item.what,
+            What::Delete { .. } | What::Groups(_) | What::Ignores(_)
+        )
         && let Some(c) = crate::proposals::command(&a.s.projects, item, command)
-        && (c.label != name
+        && (proposed.is_some_and(|label| *label != c.label)
             || !crate::remote_commands::ticked(c, a.from)
             || crate::remote_commands::gated(c))
     {
@@ -207,7 +227,7 @@ fn decided(ui: &mut Ui, a: &Asked, item: &Item) {
     }
     let pal = Palette::of(ui.ctx());
     let color = match item.state {
-        State::Accepted { .. } | State::GroupsAccepted => pal.added,
+        State::Accepted { .. } | State::Applied => pal.added,
         State::Rejected => pal.removed,
         _ => pal.muted(),
     };

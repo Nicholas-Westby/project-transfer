@@ -1,5 +1,6 @@
 use super::*;
-use crate::proposals::{Item, Kind, SentItem, State, What};
+use crate::chain::{self, Chain};
+use crate::proposals::{Item, Kind, NewChain, SentItem, State, What};
 use uuid::Uuid;
 
 const LAPTOP: InstanceId = Uuid::from_u128(1);
@@ -13,6 +14,7 @@ fn received(from: InstanceId, state: State, done_at_ms: Option<i64>) -> Received
         from_name: "Laptop".into(),
         at_ms: 1_000,
         items: vec![Item {
+            options: Default::default(),
             project: Uuid::from_u128(9),
             note: "For releases.".into(),
             what: What::PullFiles,
@@ -22,6 +24,48 @@ fn received(from: InstanceId, state: State, done_at_ms: Option<i64>) -> Received
         reply: "Thanks".into(),
         done_at_ms,
     }
+}
+
+/// A first transfer gives a project the other computer's id, also while a
+/// proposal for it waits, or one of a chain that runs a command of it.
+#[test]
+fn a_proposal_follows_a_project_that_takes_another_id() {
+    let [old, now, other] = [9, 10, 11].map(Uuid::from_u128);
+    let step = |project| {
+        chain::Item::Step(chain::Step {
+            command: Runs::Elsewhere(CommandRef {
+                id: Uuid::from_u128(5),
+                project: Some(project),
+            }),
+            when: Default::default(),
+            repeat: None,
+        })
+    };
+    let group = chain::Item::Group(chain::Group {
+        steps: vec![step(old), step(other)],
+        ..Default::default()
+    });
+    let mut waits = received(LAPTOP, State::Waiting, None);
+    waits.items.push(Item {
+        project: other,
+        what: What::NewChain(NewChain {
+            label: "Release".into(),
+            description: String::new(),
+            steps: Chain {
+                steps: vec![step(old), group],
+            },
+        }),
+        ..waits.items[0].clone()
+    });
+    let mut book = Book::default();
+    book.received.push(waits);
+    assert!(book.follow_link(old, now));
+    let items = &book.received[0].items;
+    assert_eq!((items[0].project, items[1].project), (now, other));
+    let steps = serde_json::to_string(&items[1].what).unwrap();
+    let named = |id: Uuid| steps.matches(&id.to_string()).count();
+    assert_eq!((named(old), named(now), named(other)), (0, 2, 1), "{steps}");
+    assert!(!book.follow_link(old, now), "nothing names the old one now");
 }
 
 fn sent(to: InstanceId, done_at_ms: Option<i64>) -> Sent {

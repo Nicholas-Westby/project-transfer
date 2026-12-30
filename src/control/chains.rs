@@ -4,6 +4,7 @@
 
 use super::commands::input_listed;
 use crate::chain::{Chain, Group, Item, Repeat, Shown, Step, Until, When, number};
+use crate::proposals::Named;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -68,6 +69,9 @@ pub fn inputs_listed(chain: &Chain<Shown>) -> Vec<Value> {
 struct SentStep {
     #[serde(default)]
     run: Option<String>,
+    /// Of the command in `run`, where that isn't of the chain's own.
+    #[serde(default)]
+    project: Option<String>,
     #[serde(default)]
     group: Option<String>,
     #[serde(default)]
@@ -90,7 +94,7 @@ struct SentRepeat {
 /// The chain a program wrote, each step with the name it gives its
 /// command, or what is wrong with it. Whether such a chain may be is for
 /// `proposals` to say.
-pub fn read(given: &Value) -> Result<Chain<String>, String> {
+pub fn read(given: &Value) -> Result<Chain<Named>, String> {
     let Some(steps) = given.as_array() else {
         return Err(
             "\"chain\" is a list of steps, such as [{\"run\": \"Build\"}, {\"run\": \"Test\"}]."
@@ -101,20 +105,13 @@ pub fn read(given: &Value) -> Result<Chain<String>, String> {
     Ok(Chain { steps })
 }
 
-fn read_steps(given: &[Value], within: &str) -> Result<Vec<Item<String>>, String> {
+fn read_steps(given: &[Value], within: &str) -> Result<Vec<Item<Named>>, String> {
     let each = given.iter().enumerate();
     each.map(|(n, step)| read_step(step, n, &number(within, n)))
         .collect()
 }
 
-fn read_step(given: &Value, n: usize, number: &str) -> Result<Item<String>, String> {
-    // A program can copy it from the list, where a step can have it.
-    if given.get("project").is_some() {
-        return Err(format!(
-            "Step {number} of the chain names a project. A proposed chain runs commands of its \
-             own project alone; its user can add others there."
-        ));
-    }
+fn read_step(given: &Value, n: usize, number: &str) -> Result<Item<Named>, String> {
     let sent = SentStep::deserialize(given)
         .map_err(|e| format!("Step {number} of the chain isn't what a step takes: {e}."))?;
     let when = match sent.when {
@@ -139,12 +136,26 @@ fn read_step(given: &Value, n: usize, number: &str) -> Result<Item<String>, Stri
             wait_s: r.wait_seconds,
         }),
     };
+    let project = sent.project.map(|p| p.trim().to_string());
+    if project.as_ref().is_some_and(|p| p.is_empty()) {
+        return Err(format!(
+            "The \"project\" of step {number} of the chain is empty. Give the name or id of the \
+             project its command is of, or leave it out for the chain's own."
+        ));
+    }
     match (sent.run, sent.group, sent.steps) {
         (Some(run), None, None) if !run.trim().is_empty() => Ok(Item::Step(Step {
-            command: run.trim().to_string(),
+            command: Named {
+                name: run.trim().to_string(),
+                project,
+            },
             when,
             repeat,
         })),
+        (None, _, Some(_)) if project.is_some() => Err(format!(
+            "Step {number} of the chain is a group, which has no project. Give \"project\" to \
+             the steps in it."
+        )),
         (None, name, Some(steps)) => Ok(Item::Group(Group {
             name: name.unwrap_or_default().trim().to_string(),
             when,

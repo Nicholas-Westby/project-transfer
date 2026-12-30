@@ -197,7 +197,8 @@ fn an_accepted_item_says_what_it_did_here() {
         s.proposals[0].items[9].state = State::Accepted { command };
     });
     let mut h = ui_harness(fake);
-    h.get_by_label("1. New command: Lint in garden-planner, Accepted")
+    // By the name it was saved by.
+    h.get_by_label("1. New command: Install git hooks in garden-planner, Accepted")
         .click_accesskit();
     h.run_ok();
     h.get_by_label("Accepted and saved as Install git hooks in garden-planner. Desktop Swift Heron cannot run it directly.");

@@ -67,6 +67,10 @@ fn there_find(items: Value) -> Found {
 }
 
 fn find_with(items: Value, both: Option<Vec<Held>>) -> Found {
+    find_there(items, both, true)
+}
+
+fn find_there(items: Value, both: Option<Vec<Held>>, options: bool) -> Found {
     let body = ProposalBody::read(&serde_json::to_vec(&json!({ "items": items })).unwrap());
     let body = body.unwrap_or_else(|r| panic!("{}", String::from_utf8_lossy(&r.body)));
     let projects = [
@@ -95,6 +99,7 @@ fn find_with(items: Value, both: Option<Vec<Held>>) -> Found {
         projects: &projects,
         offered: &offered,
         both: both.as_deref(),
+        options,
     };
     find(&body.items, &there)
 }
@@ -213,6 +218,45 @@ fn what_isnt_there_is_said_for_each_item() {
     let (status, said) = error(reply);
     assert_eq!(status, 400);
     assert!(said.starts_with("Nothing was proposed: items[0] (`Tag`): Desktop has no project"));
+}
+
+/// An older version would drop the options and save the command without
+/// them, and couldn't read an item with ignore rules at all.
+#[test]
+fn an_older_computer_is_sent_nothing_it_would_drop() {
+    let new = |more: Value| {
+        let mut item = json!({"project": "garden-planner", "name": "Tag", "command": "git tag v1"});
+        item.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        item
+    };
+    let told = |item: Value| {
+        let found = find_there(json!([item]), Some(vec![]), false);
+        found.map(|_| ()).map_err(|mut p| p.remove(0).problem)
+    };
+    assert_eq!(told(new(json!({}))), Ok(()));
+    for option in [
+        json!({"require_approval": true}),
+        json!({"rate_limit_seconds": 60}),
+        json!({"hide_script": true}),
+        json!({"run_directly": false}),
+        json!({"group": "Release"}),
+    ] {
+        let why = told(new(option.clone())).unwrap_err();
+        let name = option.as_object().unwrap().keys().next().unwrap();
+        let about = format!("\"{name}\"");
+        assert!(
+            why.starts_with("The version of Project Transfer on Desktop takes none of")
+                && why.contains(&about)
+                && why.ends_with("Ask its user to update it, or leave that out."),
+            "{why}"
+        );
+    }
+    let rules = json!({"project": "garden-planner", "note": "Build output.",
+                       "ignores": {"add": ["coverage/"]}});
+    let why = told(rules).unwrap_err();
+    assert!(why.contains("takes no proposed ignore rules"), "{why}");
 }
 
 /// Whether a change is to a command or to a chain shows once it is found,

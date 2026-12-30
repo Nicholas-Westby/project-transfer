@@ -40,6 +40,8 @@ pub(super) struct Wanted<'a> {
     pub line: Option<&'a str>,
     pub description: Option<&'a str>,
     pub inputs: &'a [(String, String)],
+    /// Its options change the command too (`Options::tightens`).
+    pub stricter: bool,
 }
 
 pub(super) fn change(
@@ -61,7 +63,7 @@ pub(super) fn change(
         types: given(wanted.inputs, &types),
     };
     let now = after(&before, &change);
-    if same(&now, &before) {
+    if same(&now, &before) && !wanted.stricter {
         return Err(format!(
             "It changes nothing: `{}` is like that already.",
             before.label
@@ -185,7 +187,7 @@ pub(super) fn available(label: &str) -> Result<(), String> {
 /// like `label` already (`alike`). The control API finds a command by its
 /// name, and a person tells commands apart by theirs, so no two of one
 /// project may read alike. Nor may one read like Pull files, which the app
-/// has built in.
+/// has built in, or like another project's command in a chain (`lone_dot`).
 pub(super) fn free_name(
     p: &Project,
     label: &str,
@@ -194,6 +196,12 @@ pub(super) fn free_name(
     earlier: &[Item],
 ) -> Result<(), String> {
     available(label)?;
+    if let Some(dot) = lone_dot(label) {
+        return Err(format!(
+            "The name has `{dot}` between spaces, as the app shows what it adds to a name, such as \
+             the project of a step in a chain. Choose a name without it."
+        ));
+    }
     let taken = p
         .commands
         .iter()
@@ -231,6 +239,15 @@ pub(super) fn free_name(
     Ok(())
 }
 
+/// The dot in `label` that stands alone, if one does. The app sets its own
+/// words off from a name by such a dot, as a chain does with the project of
+/// a step (`chain::titled`), so a command named `Format · tools` would pass
+/// for one of `tools`. Whether that project is here makes no difference: a
+/// program that tried names could otherwise tell which ones are.
+fn lone_dot(label: &str) -> Option<&str> {
+    label.split_whitespace().find(|word| alike(word, "·"))
+}
+
 /// The name an item gives a command, if it gives one.
 fn named(item: &Item) -> Option<&str> {
     match &item.what {
@@ -238,7 +255,11 @@ fn named(item: &Item) -> Option<&str> {
         What::NewChain(n) => Some(&n.label),
         What::Change(c) => c.label.as_deref(),
         What::ChangeChain(c) => c.label.as_deref(),
-        What::PullFiles | What::PushFiles | What::Delete { .. } | What::Groups(_) => None,
+        What::PullFiles
+        | What::PushFiles
+        | What::Delete { .. }
+        | What::Groups(_)
+        | What::Ignores(_) => None,
     }
 }
 

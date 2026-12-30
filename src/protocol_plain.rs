@@ -9,7 +9,7 @@ use super::{Request, Response};
 use crate::chain::{Item, Shown, number, titled};
 use crate::model::{Command, Project, ProjectId, SharedCommand};
 use crate::plain;
-use crate::proposals::Layouts;
+use crate::proposals::{Layouts, tidy_preferences};
 
 impl Request {
     /// As this computer takes it in: the names in it made plain.
@@ -52,8 +52,10 @@ impl Response {
                 projects,
                 reachable,
                 remote_commands,
+                proposal_preferences,
                 ..
             } => {
+                *proposal_preferences = tidy_preferences(proposal_preferences);
                 for p in projects {
                     p.name = plain::project(&p.name, p.id);
                 }
@@ -86,6 +88,9 @@ impl Response {
                     }
                     for r in rows {
                         r.name = plain::command(&r.name, r.id);
+                    }
+                    if let Some(told) = &mut l.ignores {
+                        told.made_plain();
                     }
                 }
             }

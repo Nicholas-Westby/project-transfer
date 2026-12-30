@@ -7,8 +7,9 @@
 //! be read is started anew rather than stopping the app, and an entry a
 //! newer version wrote is left out on its own.
 
-use super::{KEEP_DECIDED_MS, ProposalId, Received, Sent};
-use crate::model::InstanceId;
+use super::{KEEP_DECIDED_MS, ProposalId, Received, Runs, Sent, What};
+use crate::chain::CommandRef;
+use crate::model::{InstanceId, ProjectId};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -92,6 +93,38 @@ impl Book {
         self.received
             .iter_mut()
             .find(|r| r.from == from && r.id == id)
+    }
+
+    /// A project here took the id `now` in place of `old`: what was
+    /// proposed for it, or runs a command of it, goes on naming it. One
+    /// sent from here names the project of the other computer, whose id is
+    /// as it was. Returns whether anything changed.
+    pub fn follow_link(&mut self, old: ProjectId, now: ProjectId) -> bool {
+        let mut any = false;
+        let mut moved = |id: &mut ProjectId| {
+            if *id == old {
+                *id = now;
+                any = true;
+            }
+        };
+        for item in self.received.iter_mut().flat_map(|r| &mut r.items) {
+            moved(&mut item.project);
+            let steps = match &mut item.what {
+                What::NewChain(c) => Some(&mut c.steps),
+                What::ChangeChain(c) => c.steps.as_mut(),
+                _ => None,
+            };
+            let Some(steps) = steps else { continue };
+            steps.each_mut(|runs| {
+                if let Runs::Elsewhere(CommandRef {
+                    project: Some(p), ..
+                }) = runs
+                {
+                    moved(p);
+                }
+            });
+        }
+        any
     }
 
     pub fn sent_mut(&mut self, id: ProposalId) -> Option<&mut Sent> {

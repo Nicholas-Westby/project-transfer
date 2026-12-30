@@ -12,7 +12,10 @@
 //! accepted, by its hash (`remote_commands::edited_here`).
 
 use super::Core;
+use super::commands::live_command;
+use super::projects::project;
 use super::proposed_apply::{By, apply};
+use super::proposed_grant::grant;
 use crate::input_types::CustomType;
 use crate::model::{CommandId, Project};
 use crate::proposals::ended::{self, How};
@@ -32,7 +35,7 @@ fn said(rejected: &[&Item], projects: &[Project]) -> Option<String> {
         [one] => match one.what {
             What::New(_) => format!("the new command {}", name(one)),
             What::NewChain(_) => format!("the new chain {}", name(one)),
-            What::Groups(_) => kinds_said(&[one.kind()]),
+            What::Groups(_) | What::Ignores(_) => kinds_said(&[one.kind()]),
             _ => name(one),
         },
         more => kinds_said(&more.iter().map(|i| i.kind()).collect::<Vec<_>>()),
@@ -83,6 +86,9 @@ impl Core {
                 Decision::Accept { shown } if matches!(r.items[*at].what, What::Groups(_)) => {
                     self.accept_groups(r, *at, shown).await
                 }
+                Decision::Rules { shown, without } => {
+                    self.accept_ignores(r, *at, shown, without).await
+                }
                 _ => {
                     let accepted = self.accept(r, *at, decision, &custom).await;
                     accepted.map(|command| State::Accepted { command })
@@ -118,36 +124,6 @@ impl Core {
         Ok(())
     }
 
-    /// Only the order in instance settings changes. Hold the project still
-    /// through the comparison and write, including permission checks.
-    async fn accept_groups(&self, r: &Received, at: usize, shown: &str) -> Result<State, String> {
-        let projects = self.shared.projects.read().await;
-        let mut result = Err(CHANGED.to_string());
-        let id = r.items[at].project;
-        self.update_settings(|s| {
-            result = (|| {
-                let review = crate::proposals::groups::review(r, at, &projects, s)?;
-                if let Some(why) = review.waits() {
-                    return Err(why);
-                }
-                if review.hash != shown || s.proposals == crate::model::TakeProposals::Off {
-                    return Err(CHANGED.into());
-                }
-                s.command_order.insert(id, review.order);
-                Ok(State::GroupsAccepted)
-            })();
-        })
-        .await
-        .map_err(|e| format!("{e:#}"))?;
-        if result.is_ok() {
-            self.ui.info(format!(
-                "Updated command groups as {} proposed.",
-                r.from_name
-            ));
-        }
-        result
-    }
-
     /// A decision that reached a proposal after it ended `how`, for `why`:
     /// nothing of it was saved, which the window says.
     fn too_late(&self, id: ProposalId, how: How, why: &str) -> anyhow::Result<()> {
@@ -172,7 +148,7 @@ impl Core {
         let allows = peer.map(|p| p.allows).unwrap_or_default();
         drop(peers);
         let done = self
-            .edit_commands(|all, library| {
+            .edit_in_place(|all, library| {
                 let now = shown(r, at, all, custom);
                 if let Some(why) = now.as_ref().and_then(|s| s.unacceptable()) {
                     return Err(why);
@@ -196,17 +172,13 @@ impl Core {
                     name: &r.from_name,
                     allows,
                 };
-                let (id, mut said) = apply(all, r, at, saved, by)?;
-                if let Decision::Revise(rev) = decision {
-                    let project = r.items[at].project;
-                    said = super::proposed_apply::revise(all, library, project, id, by, rev)?;
-                }
-                if matches!(r.items[at].what, What::ChangeChain(_)) {
-                    let project = r.items[at].project;
-                    let c =
-                        super::commands::live_command(super::projects::project(all, project)?, id)?;
+                let (id, said) = apply(all, r, at, saved, by)?;
+                let item = &r.items[at];
+                let said = grant(all, library, (item, id), decision, by, said)?;
+                if matches!(item.what, What::ChangeChain(_)) {
+                    let c = live_command(project(all, item.project)?, id)?;
                     if c.linked_to.is_some() {
-                        super::chain_library::publish(all, library, project, id)?;
+                        super::chain_library::publish(all, library, item.project, id)?;
                     }
                 }
                 made = Some(id);
@@ -218,6 +190,14 @@ impl Core {
                 // Its row and Stop button have gone, even for a local run.
                 if deleted_chain {
                     self.runs.stop(id);
+                }
+                let item = &r.items[at];
+                let group = match decision {
+                    Decision::Revise(r) => &r.group,
+                    _ => &item.options.group,
+                };
+                if !group.is_empty() {
+                    self.put_in_group(item.project, id, group).await;
                 }
                 Ok(id)
             }

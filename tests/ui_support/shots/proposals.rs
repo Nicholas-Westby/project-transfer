@@ -101,8 +101,8 @@ pub fn all(dir: &Path) {
     let f = with(|s| {
         ten(s);
         s.proposals[0].items[7].problem = Some(
-            "`garden-planner` has a command named `Bump version` now. Rename that one, or \
-             reject this."
+            "`garden-planner` has a command named `Bump version` now. Choose Revise to give this \
+             one another name, or reject it."
                 .into(),
         );
     });

@@ -3,7 +3,7 @@
 //! and those that park connections here), and its projects.
 
 use super::Shared;
-use crate::model::{InstanceId, Permissions, ProjectId};
+use crate::model::{InstanceId, Permissions, ProjectId, TakeProposals};
 use crate::protocol::{ProjectSummary, Reachable, RemoteFolder, RemoteProject, Response};
 use crate::remote_commands;
 use crate::transfer::home::{home_hint, shown};
@@ -36,6 +36,13 @@ pub(super) async fn status(shared: &Shared, allows: Permissions, caller: Instanc
         })
         .collect();
     let offered = remote_commands::offered(&shared.projects.read().await, caller);
+    let proposal_preferences = {
+        let settings = shared.settings.read().await;
+        match settings.proposals {
+            TakeProposals::On => settings.proposal_preferences.clone(),
+            TakeProposals::Off => String::new(),
+        }
+    };
     Response::Status {
         allows,
         projects,
@@ -48,6 +55,8 @@ pub(super) async fn status(shared: &Shared, allows: Permissions, caller: Instanc
         command_groups: true,
         scratchpad_files: true,
         scratchpad_replace: true,
+        proposal_options: true,
+        proposal_preferences,
     }
 }
 

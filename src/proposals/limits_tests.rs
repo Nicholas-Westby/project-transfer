@@ -12,6 +12,7 @@ fn one(from: InstanceId, at_ms: i64, state: State) -> Received {
         from_name: "Laptop".into(),
         at_ms,
         items: vec![Item {
+            options: Default::default(),
             project: uuid::Uuid::nil(),
             note: String::new(),
             what: What::PullFiles,

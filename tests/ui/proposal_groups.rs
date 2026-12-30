@@ -85,12 +85,15 @@ fn the_setting_says_what_a_paired_computer_can_list_while_it_is_on() {
     let mut h = ui_harness(FakeBackend::seeded());
     h.run_ok();
     click(&mut h, "Settings");
-    let on = "it can list the names and groups of all commands in projects that both computers \
-              have or that it may push or pull, including commands it can't run";
+    let on = "it can list the ignore rules and the names and groups of all commands in projects \
+              that both computers have or that it may push or pull, including commands it can't \
+              run";
     h.get_by_label_contains(on);
     click(&mut h, "Let paired computers propose commands");
     assert!(h.query_by_label_contains(on).is_none());
-    h.get_by_label_contains("Paired computers can't list your command groups either.");
+    h.get_by_label_contains(
+        "Paired computers can't list your command groups or ignore rules either.",
+    );
 }
 
 /// A changed command behind a folded heading may no longer be accepted

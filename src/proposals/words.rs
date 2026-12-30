@@ -28,7 +28,7 @@ pub fn item_name(item: &Item, projects: &[Project]) -> String {
             }
         }
         What::Delete { .. } => format!("the deletion of `{}`", command_name(item, projects)),
-        What::Groups(_) | What::PullFiles | What::PushFiles => {
+        What::Groups(_) | What::Ignores(_) | What::PullFiles | What::PushFiles => {
             let label = command_name(item, projects);
             let p = projects.iter().find(|p| p.id == item.project);
             match p {
@@ -40,11 +40,15 @@ pub fn item_name(item: &Item, projects: &[Project]) -> String {
 }
 
 /// The name of the command an item is about, without quotes: the one it
-/// proposes, or the one a change is to.
+/// proposes, or was saved as after a revision, or the one a change is to.
 pub fn command_name(item: &Item, projects: &[Project]) -> String {
     match &item.what {
         What::New(NewCommand { label, .. }) | What::NewChain(NewChain { label, .. }) => {
-            label.clone()
+            let saved = match item.state {
+                super::State::Accepted { command: id } => command(projects, item, id),
+                _ => None,
+            };
+            saved.map_or(label, |c| &c.label).clone()
         }
         What::Change(Change { command: id, .. })
         | What::ChangeChain(ChainChange { command: id, .. }) => command(projects, item, *id)
@@ -54,6 +58,7 @@ pub fn command_name(item: &Item, projects: &[Project]) -> String {
         }
         What::PullFiles => PULL_FILES_LABEL.into(),
         What::Groups(_) => "Command groups".into(),
+        What::Ignores(_) => "Ignore rules".into(),
         What::PushFiles => PUSH_FILES_LABEL.into(),
     }
 }
@@ -64,6 +69,7 @@ pub fn kinds_said(kinds: &[Kind]) -> String {
     if let [one] = kinds {
         return match one {
             Kind::Groups => "a change to command groups",
+            Kind::Ignores => "ignore rules for a project",
             Kind::New => "a new command",
             Kind::Change => "a change to a command",
             Kind::NewChain => "a new chain",
@@ -95,6 +101,11 @@ pub fn kinds_said(kinds: &[Kind]) -> String {
         0 => {}
         1 => parts.push("a change to command groups".into()),
         k => parts.push(format!("group changes in {k} projects")),
+    }
+    match n(Kind::Ignores) {
+        0 => {}
+        1 => parts.push("ignore rules for a project".into()),
+        k => parts.push(format!("ignore rules for {k} projects")),
     }
     match n(Kind::Delete) {
         0 => {}

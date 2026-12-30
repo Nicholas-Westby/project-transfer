@@ -1,16 +1,16 @@
 //! A chain with a command of another project, through the control API: how
-//! a program reads it, runs it and can't propose it.
+//! a program reads it and runs it. `proposed_elsewhere` has how it proposes
+//! one.
 
 use super::chains::untimed_all;
 use crate::api_support::api;
 use crate::chain_support::{chain, step};
-use crate::proposal_support::*;
 use crate::remote_support::*;
 use project_transfer::chain::CommandRef;
 use serde_json::json;
 
 /// A step of another project says whose it is, in a field of its own, and
-/// runs there. What a program proposes names its own project's commands.
+/// runs there.
 #[test]
 fn a_program_reads_which_project_a_step_is_of() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -55,14 +55,4 @@ fn a_program_reads_which_project_a_step_is_of() {
         [&json!(null), &json!("tools")]
     );
     assert!(dh.path().join("src/tools/here").exists());
-
-    let step = json!({"run": "Format", "project": "tools"});
-    let item = json!({"project": "garden", "name": "Tidy", "chain": [step], "note": "n"});
-    let (status, answer) = propose(&api, json!({ "items": [item] }));
-    assert_eq!(status, 400, "{answer}");
-    let error = answer["error"].as_str().unwrap();
-    assert!(
-        error.contains("A proposed chain runs commands of its own project alone"),
-        "{error}"
-    );
 }

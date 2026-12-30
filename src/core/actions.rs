@@ -269,6 +269,8 @@ pub enum Action {
     Proposal(crate::proposals::Decide),
     /// Whether paired computers may propose commands.
     SetTakeProposals(bool),
+    /// How this computer's user likes proposed commands to be made.
+    SetProposalPreferences(String),
     /// Whether the app makes sounds: false mutes them all.
     SetSounds(bool),
     /// Which sounds it makes while its user works in another window.

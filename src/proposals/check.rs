@@ -47,13 +47,17 @@ pub fn words(item: &ProposedItem) -> Option<String> {
             | Proposed::ChangeChain { .. }
             | Proposed::Delete { .. }
             | Proposed::Groups(_)
+            | Proposed::Ignores(_)
     );
-    if let Some(why) = text::note(&item.note, changes) {
-        return Some(why);
+    let odd = text::note(&item.note, changes).or_else(|| item.options.problem(&item.what));
+    if odd.is_some() {
+        return odd;
     }
+    let as_it_is = item.options.is_empty();
     let described = |d: &Option<String>| d.as_deref().and_then(text::description);
     match &item.what {
         Proposed::Groups(edits) => super::groups::words(edits).err(),
+        Proposed::Ignores(edit) => super::ignores::words(edit),
         Proposed::New {
             label,
             line,
@@ -71,10 +75,10 @@ pub fn words(item: &ProposedItem) -> Option<String> {
             ..
         } => {
             let nothing = label.is_none() && line.is_none() && description.is_none();
-            if nothing && inputs.is_empty() {
+            if nothing && inputs.is_empty() && as_it_is {
                 return Some(
                     "It changes nothing. Give the command's new \"name\", \"command\", \
-                     \"description\" or \"inputs\"."
+                     \"description\", \"inputs\" or an option."
                         .into(),
                 );
             }
@@ -97,10 +101,10 @@ pub fn words(item: &ProposedItem) -> Option<String> {
             steps,
             ..
         } => {
-            if label.is_none() && description.is_none() && steps.is_none() {
+            if label.is_none() && description.is_none() && steps.is_none() && as_it_is {
                 return Some(
-                    "It changes nothing. Give the chain's new \"name\", \"chain\" or \
-                     \"description\"."
+                    "It changes nothing. Give the chain's new \"name\", \"chain\", \
+                     \"description\" or an option."
                         .into(),
                 );
             }
@@ -143,6 +147,13 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
     };
     let what = match &item.what {
         Proposed::Groups(edits) => What::Groups(super::groups::plan(p, edits, here, earlier)?),
+        Proposed::Ignores(edit) => {
+            let another = |i: &Item| i.project == p.id && matches!(i.what, What::Ignores(_));
+            if earlier.iter().any(another) {
+                return Err("Put this project's ignore rules in one item.".into());
+            }
+            What::Ignores(edit.clone())
+        }
         Proposed::New {
             label,
             line,
@@ -168,6 +179,7 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
                 line: line.as_deref(),
                 description: description.as_deref(),
                 inputs,
+                stricter: item.options.tightens(c)?,
             };
             What::Change(change(p, c, &wanted, here, earlier)?)
         }
@@ -193,6 +205,7 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
                 label: label.as_deref(),
                 description: description.as_deref(),
                 steps: steps.as_ref(),
+                stricter: item.options.tightens(c)?,
             };
             What::ChangeChain(chains::change(p, c, &wanted, here, earlier)?)
         }
@@ -217,13 +230,15 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
         Proposed::PushFiles => file_offer(p, me, earlier, true)?,
         Proposed::PullFiles => file_offer(p, me, earlier, false)?,
     };
-    for other in earlier.iter().filter(|e| e.project == p.id) {
-        chains::check_deletion(p, &what, &other.what)?;
+    // In any project: a chain can run commands of others.
+    for other in earlier {
+        chains::check_deletion(here.projects, (p.id, &what), (other.project, &other.what))?;
     }
     Ok(Item {
         project: p.id,
         note: item.note.trim().to_string(),
         what,
+        options: item.options.clone(),
         state: State::Waiting,
         problem: None,
     })

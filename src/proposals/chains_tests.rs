@@ -23,8 +23,9 @@ fn with_chain(who: &[Uuid]) -> Project {
     p
 }
 
-fn chained(label: &str, steps: Chain<String>) -> ProposedItem {
+fn chained(label: &str, steps: Chain<Named>) -> ProposedItem {
     ProposedItem {
+        options: Default::default(),
         project: SITE,
         note: String::new(),
         what: Proposed::NewChain {
@@ -35,8 +36,9 @@ fn chained(label: &str, steps: Chain<String>) -> ProposedItem {
     }
 }
 
-fn rechained(steps: Option<Chain<String>>, label: Option<&str>) -> ProposedItem {
+fn rechained(steps: Option<Chain<Named>>, label: Option<&str>) -> ProposedItem {
     ProposedItem {
+        options: Default::default(),
         project: SITE,
         note: "One more step.".into(),
         what: Proposed::ChangeChain {
@@ -48,8 +50,8 @@ fn rechained(steps: Option<Chain<String>>, label: Option<&str>) -> ProposedItem 
     }
 }
 
-fn runs(name: &str) -> crate::chain::Item<String> {
-    step(name.to_string())
+fn runs(name: &str) -> crate::chain::Item<Named> {
+    step(Named::from(name))
 }
 
 /// By the name or the id it has there, also where it doesn't run for the
@@ -146,6 +148,7 @@ fn a_step_that_names_no_command_to_run_is_said_with_its_number() {
     assert!(why(&after, site()).contains("has no command named `Lint`, which step 1 names"));
     // Nor is one another item takes away.
     let delete = ProposedItem {
+        options: Default::default(),
         project: SITE,
         note: "Unused.".into(),
         what: Proposed::Delete { command: TOKEN },
@@ -159,6 +162,7 @@ fn a_proposal_cannot_delete_a_step_in_either_order() {
     let add = chained("Nightly", chain([group("Check", [runs("API token")])]));
     let edit = rechained(Some(chain([runs("API token")])), None);
     let delete = ProposedItem {
+        options: Default::default(),
         project: SITE,
         note: "Retire it.".into(),
         what: Proposed::Delete { command: TOKEN },
@@ -173,6 +177,7 @@ fn a_proposal_cannot_delete_a_step_in_either_order() {
     let mut p = with_chain(&[LAPTOP]);
     crate::remote_commands::allow(&mut p.commands[1], &[LAPTOP], 25);
     let delete = ProposedItem {
+        options: Default::default(),
         what: Proposed::Delete { command: KEPT },
         ..delete
     };

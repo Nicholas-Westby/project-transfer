@@ -85,6 +85,10 @@ impl Core {
             ),
             ("POST", "/v1/groups") => self.groups_reply(Some(&req.body)).await,
             (_, "/v1/groups") => Reply::error(405, "Use GET or POST for /v1/groups."),
+            ("GET", "/v1/ignores") => match only(&req.query, "computer") {
+                Ok(computer) => self.ignores_there_reply(computer.as_deref()).await,
+                Err(reply) => reply,
+            },
             ("GET", "/v1/commands") => self.list_reply().await,
             // Without one the body is taken to be empty, and the program
             // told its run names no command.
@@ -107,7 +111,7 @@ impl Core {
                  GET /v1/help shows a compare.",
             ),
             ("POST", "/v1/compare") => self.compare_reply(&req.body).await,
-            (_, "/" | "/v1/help" | "/v1/commands" | "/v1/projects") => {
+            (_, "/" | "/v1/help" | "/v1/commands" | "/v1/projects" | "/v1/ignores") => {
                 Reply::error(405, format!("Use GET for {}.", req.path))
             }
             (_, "/v1/run" | "/v1/transfer" | "/v1/compare" | "/v1/notify") => {

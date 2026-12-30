@@ -101,9 +101,10 @@ const ITEMS: [(Item, Section, &str, &str); 24] = [
     (
         Item::Proposals,
         General,
-        "Proposed commands: Let paired computers propose commands",
+        "Proposed commands: Let paired computers propose commands. How you like proposed commands",
         "proposals suggest suggestions ai assistant agent accept approve review requests allow \
-         block permissions privacy security",
+         block permissions privacy security preferences instructions rules style naming prompt llm \
+         guidance guidelines conventions",
     ),
     (
         Item::Sounds,

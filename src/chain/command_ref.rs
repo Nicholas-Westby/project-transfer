@@ -126,16 +126,19 @@ impl Ready {
 /// form of `command` would keep it from reading its projects at all.
 pub trait Written: Sized {
     type As: Serialize + DeserializeOwned;
+    /// What stands for the project.
+    type Of: Serialize + DeserializeOwned;
 
-    fn written(&self) -> (&Self::As, Option<ProjectId>);
-    fn read(command: Self::As, project: Option<ProjectId>) -> Self;
+    fn written(&self) -> (&Self::As, Option<&Self::Of>);
+    fn read(command: Self::As, project: Option<Self::Of>) -> Self;
 }
 
 impl Written for CommandRef {
     type As = CommandId;
+    type Of = ProjectId;
 
-    fn written(&self) -> (&CommandId, Option<ProjectId>) {
-        (&self.id, self.project)
+    fn written(&self) -> (&CommandId, Option<&ProjectId>) {
+        (&self.id, self.project.as_ref())
     }
 
     fn read(id: CommandId, project: Option<ProjectId>) -> CommandRef {
@@ -148,8 +151,9 @@ macro_rules! written_alone {
     ($($t:ty),*) => {$(
         impl Written for $t {
             type As = $t;
+            type Of = ProjectId;
 
-            fn written(&self) -> (&$t, Option<ProjectId>) {
+            fn written(&self) -> (&$t, Option<&ProjectId>) {
                 (self, None)
             }
 
@@ -160,14 +164,14 @@ macro_rules! written_alone {
     )*};
 }
 
-written_alone!(Shown, Runs, String);
+written_alone!(Shown, Runs);
 
 /// `Step`, with what stands for its command in parts.
 #[derive(Serialize, Deserialize)]
-struct Parts<C> {
+struct Parts<C, P> {
     command: C,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    project: Option<ProjectId>,
+    #[serde(default = "Option::default", skip_serializing_if = "Option::is_none")]
+    project: Option<P>,
     when: When,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     repeat: Option<Repeat>,
@@ -188,7 +192,7 @@ impl<C: Written> Serialize for Step<C> {
 
 impl<'de, C: Written> Deserialize<'de> for Step<C> {
     fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Step<C>, D::Error> {
-        let parts = Parts::<C::As>::deserialize(from)?;
+        let parts = Parts::<C::As, C::Of>::deserialize(from)?;
         Ok(Step {
             command: C::read(parts.command, parts.project),
             when: parts.when,

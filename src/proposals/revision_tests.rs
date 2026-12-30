@@ -27,7 +27,7 @@ fn a_revision_may_leave_the_name_as_it_is() {
         "Build  it".into(),
     ] {
         let s = shown(&was);
-        let mut draft = Revision::new(&s, false);
+        let mut draft = Revision::new(&s, &Default::default(), false);
         draft.text.line = "make it".into();
         let saved = draft.check(&change(), &s, &[]).unwrap();
         assert_eq!((saved.label, saved.line), (was, "make it".to_string()));
@@ -37,7 +37,7 @@ fn a_revision_may_leave_the_name_as_it_is() {
 #[test]
 fn a_name_given_in_a_revision_is_held_to_the_rules_for_one() {
     let s = shown(&"n".repeat(120));
-    let mut draft = Revision::new(&s, false);
+    let mut draft = Revision::new(&s, &Default::default(), false);
     let mut check = |label: &str| {
         draft.text.label = label.into();
         draft.check(&change(), &s, &[]).map(|saved| saved.label)

@@ -53,6 +53,7 @@ pub fn with_deploy(s: &mut UiState) {
 
 pub fn tag_release() -> Item {
     Item {
+        options: Default::default(),
         project: garden(),
         note: "For the release script, so it can tag without a login here.".into(),
         what: What::New(NewCommand {
@@ -68,6 +69,7 @@ pub fn tag_release() -> Item {
 
 pub fn deploy_change() -> Item {
     Item {
+        options: Default::default(),
         project: garden(),
         note: "Builds for release and waits for the deploy, as the checklist asks.".into(),
         what: What::Change(Change {
@@ -85,6 +87,7 @@ pub fn deploy_change() -> Item {
 /// `what` for garden-planner, waiting, with the note `why`.
 pub fn waits(what: What, why: &str) -> Item {
     Item {
+        options: Default::default(),
         project: garden(),
         note: why.into(),
         what,
@@ -94,7 +97,7 @@ pub fn waits(what: What, why: &str) -> Item {
 }
 
 /// The seed's garden-planner.
-fn garden() -> Uuid {
+pub fn garden() -> Uuid {
     Uuid::from_u128(10)
 }
 
@@ -137,6 +140,7 @@ pub fn ten(s: &mut UiState) {
     let mut items: Vec<Item> = names
         .iter()
         .map(|n| Item {
+            options: Default::default(),
             project: garden(),
             note: format!("{n} before each push from Desktop Swift Heron."),
             what: What::New(NewCommand {
@@ -151,6 +155,7 @@ pub fn ten(s: &mut UiState) {
         .collect();
     items.push(deploy_change());
     items.push(Item {
+        options: Default::default(),
         project: Uuid::from_u128(11),
         note: "So the tide data can be read on Desktop Swift Heron.".into(),
         what: What::PullFiles,
@@ -267,6 +272,7 @@ fn group_request(s: &mut UiState, mixed: bool) {
     let mut proposed = vec![];
     if mixed {
         proposed.push(ProposedItem {
+            options: Default::default(),
             project: garden(),
             note: String::new(),
             what: Proposed::New {
@@ -278,6 +284,7 @@ fn group_request(s: &mut UiState, mixed: bool) {
         });
     }
     proposed.push(ProposedItem {
+        options: Default::default(),
         project: garden(),
         note: "Keep the release tools together.".into(),
         what: Proposed::Groups(vec![

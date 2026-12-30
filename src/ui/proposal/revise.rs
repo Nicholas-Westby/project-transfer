@@ -1,7 +1,7 @@
 //! Local revisions are kept apart from the framed, untrusted proposal.
 use super::super::{between, command_fields, host_settings, said, tick_mark, widgets};
 use super::item::{Asked, about};
-use super::{Seen, text};
+use super::{Seen, options, text};
 use crate::proposals::{Item, Revision, Shown, What, command, fold::Reader};
 use crate::remote_commands;
 use egui::Ui;
@@ -33,10 +33,9 @@ pub fn editor(
             seen.revisions.remove(&key);
         } else {
             r.scroll_to_me(Some(egui::Align::Min));
-            seen.revisions.insert(
-                key,
-                Revision::new(s, prior.is_some_and(remote_commands::gated)),
-            );
+            let gated = prior.is_some_and(remote_commands::gated);
+            let draft = Revision::new(s, &item.options, gated);
+            seen.revisions.insert(key, draft);
         }
     }
     let file_grant = match &item.what {
@@ -46,10 +45,15 @@ pub fn editor(
     };
     let Some(draft) = seen.revisions.get_mut(&key) else {
         if let Some(kind) = file_grant {
-            widgets::caution(
-                ui,
-                "Transfers will start without asking again. Choose Revise to require approval each time.",
-            );
+            match item.options.approval {
+                true => super::parts::fact(ui, "Approval", "you approve each transfer", false),
+                false => {
+                    widgets::caution(
+                        ui,
+                        "Transfers will start without asking again. Choose Revise to require approval each time.",
+                    );
+                }
+            }
             between::unasked(ui, a.s, &[a.from], kind);
         }
         return None;
@@ -98,6 +102,11 @@ pub fn editor(
             "Require approval for every remote run",
         );
     }
+    if matches!(item.what, What::New(_) | What::NewChain(_)) {
+        let proposed = &item.options.group;
+        options::group_choice(ui, a, item.project, proposed, &mut draft.group);
+        ui.add_space(widgets::NEXT);
+    }
     let was = s.before.as_ref().map(|before| before.label.as_str());
     if s.chain.is_some() {
         let name = ("Chain name", "Build and publish");
@@ -116,7 +125,7 @@ pub fn editor(
             draft.remote || others,
             &a.s.me.input_types,
         );
-        host_settings::local_settings(ui, &mut draft.text, &[], None);
+        host_settings::local_settings(ui, &mut draft.text, &a.s.secrets, None);
         widgets::muted(ui, "Script to save");
         let saved = draft.text.tidied();
         text::script(ui, &text::folded(ui, &saved.line, Reader::Shell));

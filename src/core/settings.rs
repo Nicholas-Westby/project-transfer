@@ -32,8 +32,8 @@ impl Core {
     }
 
     /// Keeps the transfer the Dock menu offers, the project's place in the
-    /// list and its star on its project when `l` gave the project another
-    /// id, or failed to before it was saved.
+    /// list, its star and what is proposed for it on its project when `l`
+    /// gave the project another id, or failed to before it was saved.
     pub(super) async fn follow_link(&self, l: &Link) {
         let (to_here, from_here) = {
             let all = self.shared.projects.read().await;
@@ -78,6 +78,13 @@ impl Core {
                     "could not keep the Dock menu, the list order and the star on the project: \
                      {e:#}"
                 );
+            }
+        }
+        {
+            let mut book = self.proposals.book.lock().await;
+            if book.follow_link(old, now) {
+                self.keep_or_log(&book);
+                self.show_proposals(&book);
             }
         }
         self.runs.follow_link(old, now);

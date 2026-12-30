@@ -33,6 +33,7 @@ fn tag(name: &str, pattern: &str) -> CustomType {
 /// `Tag`, its input of the type as it was when the proposal came.
 fn tagging(then: CustomType) -> Item {
     Item {
+        options: Default::default(),
         project: Uuid::from_u128(1),
         note: String::new(),
         what: What::New(NewCommand {
