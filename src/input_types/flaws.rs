@@ -4,6 +4,7 @@
 use super::builtin::BUILTINS;
 use super::custom::{CustomType, MAX_EXAMPLE_CHARS, MAX_EXAMPLES, MAX_NAME_CHARS};
 use super::pattern::{self, Unreadable};
+use crate::plain::caseless;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
@@ -34,7 +35,7 @@ impl CustomType {
         let mut found = Vec::new();
         let mut flaw = |part, missing, say: String| found.push(Flaw { part, missing, say });
         let name = t.name.as_str();
-        let same = |other: &str| other.trim().to_lowercase() == name.to_lowercase();
+        let same = |other: &str| caseless(other.trim()) == caseless(name);
         if name.is_empty() {
             flaw(Part::Name, true, "Give the type a name.".into());
         } else if name.chars().count() > MAX_NAME_CHARS {

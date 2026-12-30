@@ -1,7 +1,7 @@
 //! A condition names a file in the target's own directory. Its glob
 //! sees only a name from the listing, never a path to open.
 
-use super::{Matcher, TEMP_SUFFIX, build, check, trim};
+use super::{Matcher, TEMP_SUFFIX, alike, build, check, read, trim};
 use anyhow::Context;
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use ignore::gitignore::Gitignore;
@@ -31,6 +31,11 @@ impl Conditional {
         }
     }
 
+    /// See `super::alike`.
+    pub fn alike(&self, other: &Self) -> bool {
+        alike(&self.pattern, &other.pattern) && alike(&self.alongside, &other.alongside)
+    }
+
     pub fn built_in(&self) -> bool {
         CONDITIONAL_DEFAULTS.contains(&(self.pattern.as_str(), self.alongside.as_str()))
     }
@@ -38,10 +43,10 @@ impl Conditional {
     /// Keep the normal list's comments and exceptions out of a rule
     /// that can only mean "ignore this".
     pub fn check(&self) -> Result<(), String> {
-        self.checked_marker().map(drop)
+        self.checked_marker(true).map(drop)
     }
 
-    fn checked_marker(&self) -> Result<globset::Glob, String> {
+    fn checked_marker(&self, by_look: bool) -> Result<globset::Glob, String> {
         let target = self.pattern.as_str();
         if target.trim_matches('/').is_empty() || target.starts_with(['!', '#']) {
             return Err("Enter a file or folder pattern to ignore.".into());
@@ -51,7 +56,7 @@ impl Conditional {
         if matches!(name, "" | "." | "..") || name.contains('/') || name.starts_with(['!', '#']) {
             return Err("Use a file name or pattern like *.csproj without a folder path.".into());
         }
-        GlobBuilder::new(name)
+        GlobBuilder::new(&read(name, by_look))
             .backslash_escape(true)
             .literal_separator(true)
             .build()
@@ -71,7 +76,10 @@ pub(super) struct Conditions {
 }
 
 impl Conditions {
-    pub(super) fn compile(rules: &[Conditional]) -> anyhow::Result<Option<Arc<Self>>> {
+    pub(super) fn compile(
+        rules: &[Conditional],
+        by_look: bool,
+    ) -> anyhow::Result<Option<Arc<Self>>> {
         if rules.is_empty() {
             return Ok(None);
         }
@@ -81,7 +89,7 @@ impl Conditions {
         let mut patterns = Vec::new();
         for rule in rules {
             let marker = rule
-                .checked_marker()
+                .checked_marker(by_look)
                 .map_err(anyhow::Error::msg)
                 .with_context(|| {
                     format!(
@@ -97,14 +105,14 @@ impl Conditions {
                 _ => last_byte.fill(true),
             }
             markers.add(marker);
-            targets.push(build(std::slice::from_ref(&rule.pattern))?);
+            targets.push(build(std::slice::from_ref(&rule.pattern), by_look)?);
             patterns.push(rule.pattern.clone());
         }
         Ok(Some(Arc::new(Self {
             markers: markers.build()?,
             last_byte,
             targets,
-            any: build(&patterns)?,
+            any: build(&patterns, by_look)?,
             dirs_only: patterns.iter().all(|p| p.ends_with('/')),
         })))
     }
@@ -130,7 +138,7 @@ impl Matcher {
                 .is_some_and(|b| c.last_byte[*b as usize])
             && !name.ends_with(TEMP_SUFFIX)
         {
-            c.markers.matches_into(name, hits);
+            c.markers.matches_into(&*self.read(name), hits);
             if !hits.is_empty() {
                 let names = markers.entry(rel.to_owned()).or_default();
                 for &i in hits.iter() {
@@ -147,17 +155,16 @@ impl Matcher {
     /// Only possible targets need to wait for the rest of the listing.
     pub(crate) fn waits_for_siblings(&self, rel: &str, is_dir: bool) -> bool {
         !self.send_everything
-            && self
-                .conditions
-                .as_ref()
-                .is_some_and(|c| (is_dir || !c.dirs_only) && c.any.matched(rel, is_dir).is_ignore())
+            && self.conditions.as_ref().is_some_and(|c| {
+                (is_dir || !c.dirs_only) && c.any.matched(&*self.read(rel), is_dir).is_ignore()
+            })
     }
 
     pub(crate) fn conditional_match(&self, rel: &str, is_dir: bool, active: &Active) -> bool {
         self.condition_rule(rel, is_dir, active).is_some()
             && !self
                 .included
-                .matched_path_or_any_parents(rel, is_dir)
+                .matched_path_or_any_parents(&*self.read(rel), is_dir)
                 .is_ignore()
     }
 
@@ -174,6 +181,7 @@ impl Matcher {
         };
         // Test only this entry. A match on a parent would put the
         // condition one or more levels away from its target.
+        let rel = &*self.read(rel);
         indices.iter().copied().find(|i| {
             c.targets
                 .get(*i)

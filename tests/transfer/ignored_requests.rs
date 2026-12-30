@@ -71,6 +71,32 @@ async fn an_older_computer_still_gets_every_ignored_folder_counted() {
     assert_eq!(scan.manifest.ignored_dirs, ["node_modules"]);
 }
 
+/// A version from before rules went by how a name reads scans its own copy
+/// letter by letter, and what one of the two alone left out would look
+/// deleted there.
+#[tokio::test]
+async fn rules_are_read_letter_by_letter_for_an_older_computer() {
+    let (a, b) = pair_full().await;
+    let theirs = b.project_dir("app");
+    write(&theirs, "e\u{301}te\u{301}/plan.txt", "p");
+    let p = b.add_project("Garden", &[("app", &theirs)]).await;
+    let mut conn = a.open(&b).await;
+    for (by_look, listed) in [(None, 2), (Some(true), 0)] {
+        let mut ask = manifest_request(&p);
+        let rules = ask["Manifest"]["ignore"].as_object_mut().unwrap();
+        rules.insert("patterns".into(), ["\u{e9}t\u{e9}/"].as_slice().into());
+        rules.remove("by_look");
+        rules.extend(by_look.map(|on| ("by_look".into(), on.into())));
+        let ask: Request = serde_json::from_value(ask).unwrap();
+        let Response::Manifest(scan) = conn.request(&ask).await.unwrap() else {
+            panic!("no folder scan");
+        };
+        assert_eq!(scan.manifest.entries.len(), listed);
+        // The computer that asks reads its own copy by this.
+        assert_eq!(scan.manifest.by_look, by_look.is_some());
+    }
+}
+
 /// A top-level name that starts like a drive can't travel in a request, so
 /// the folder is counted as it is scanned, for an older computer too.
 #[cfg(unix)]

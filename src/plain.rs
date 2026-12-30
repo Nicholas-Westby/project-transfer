@@ -133,12 +133,22 @@ pub fn fold(s: &str) -> String {
     folded.nfc().collect()
 }
 
+/// `s` as names are told apart by, and found by: whatever its case, and
+/// whether an accent is a part of its letter, as in what is typed, or a
+/// sign after it, as in a name that comes from a Mac's disk.
+pub fn caseless(s: &str) -> String {
+    match s.is_ascii() {
+        true => s.to_ascii_lowercase(),
+        false => s.to_lowercase().nfc().collect(),
+    }
+}
+
 /// Whether two names read the same: case, spaces at either end and what
 /// `name` leaves out aside, so a name kept from before still matches the
 /// same name made plain. A name that shows nothing matches none.
 pub fn same(a: &str, b: &str) -> bool {
     let (a, b) = (name(a), name(b));
-    !a.is_empty() && a.to_lowercase() == b.to_lowercase()
+    !a.is_empty() && caseless(&a) == caseless(&b)
 }
 
 /// Whether `given` names the thing called `name` with id `id`: by the id,

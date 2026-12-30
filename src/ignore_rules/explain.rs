@@ -110,14 +110,16 @@ impl Rules {
             if m.send_everything {
                 continue;
             }
-            let include = m.included.matched_path_or_any_parents(at, dir);
+            let read = &*m.read(at);
+            let include = m.included.matched_path_or_any_parents(read, dir);
             if let ignore::Match::Ignore(glob) = include {
                 kept = Some(format!("Always include · {}", glob.original()));
                 continue;
             }
-            let ordinary = m.ignored.matched_path_or_any_parents(at, dir);
+            let ordinary = m.ignored.matched_path_or_any_parents(read, dir);
             let source = |pattern: &str| {
-                if self.project.patterns.iter().any(|p| p == pattern) {
+                let is_it = |p: &String| m.read(p) == pattern;
+                if self.project.patterns.iter().any(is_it) {
                     "Project pattern"
                 } else if DEFAULT_IGNORES.contains(&pattern) {
                     "Built-in pattern"

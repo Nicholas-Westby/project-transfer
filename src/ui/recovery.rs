@@ -2,6 +2,7 @@
 //! draft while browsing, and confirm clearing separately from saving it.
 use super::{App, command_fields, dialogs, rows, said, tick_mark, widgets};
 use crate::core::{Action, UiState};
+use crate::plain::caseless;
 use crate::recovery::{Listing, Preferences, Version};
 use crate::units::{count, size};
 use egui::{TextEdit, Ui};
@@ -194,14 +195,14 @@ impl App {
             d.page = 0;
         }
         const PAGE: usize = 25;
-        let needle = d.query.to_lowercase();
+        let needle = caseless(&d.query);
         let mut records = list
             .versions
             .iter()
             .filter(|v| {
                 needle.is_empty()
-                    || v.rel.to_lowercase().contains(&needle)
-                    || v.project.to_lowercase().contains(&needle)
+                    || caseless(&v.rel).contains(&needle)
+                    || caseless(&v.project).contains(&needle)
             })
             .skip(d.page * PAGE)
             .peekable();

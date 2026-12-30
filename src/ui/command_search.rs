@@ -6,6 +6,7 @@ use super::organize::Item;
 use super::tips::Tips as _;
 use super::{said, widgets};
 use crate::core::UiState;
+use crate::plain::caseless;
 use egui::{Align, Key, Modifiers, TextEdit, Ui};
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -82,7 +83,7 @@ impl Search {
     }
 
     pub fn query(&self) -> String {
-        self.text.trim().to_lowercase()
+        caseless(self.text.trim())
     }
 }
 
@@ -95,7 +96,7 @@ pub fn matches(query: &str, fields: &[&str]) -> bool {
     if query.is_empty() {
         return true;
     }
-    let text = fields.join(" ").to_lowercase();
+    let text = caseless(&fields.join(" "));
     query.split_whitespace().all(|w| text.contains(w))
 }
 

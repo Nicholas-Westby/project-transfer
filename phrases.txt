@@ -483,6 +483,7 @@ Ipv4Addr
 IPv6
 Ipv6Addr
 isMiniaturized
+IsNormalized
 isPlaying
 isRunning
 IsValidCodePage

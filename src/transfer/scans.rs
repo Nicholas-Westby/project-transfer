@@ -75,7 +75,7 @@ impl Ctx<'_> {
         let req = Request::Manifest {
             project: self.project,
             folder: ask.folder,
-            ignore: self.spec.clone(),
+            ignore: self.spec.clone().spelled_out(),
             folder_name: ask.folder_name.into(),
             project_name: ask.project_name.into(),
             multi_folder: ask.multi,
@@ -94,6 +94,13 @@ impl Ctx<'_> {
                         "Update Project Transfer on {} to use conditional ignores, then try again.",
                         self.conn.peer_name()
                     )));
+                }
+                // The copy here, scanned next, has to be read the same way.
+                let by_look = s.manifest.by_look || !s.exists;
+                if self.matcher.by_look != by_look {
+                    let mut spec = self.spec.clone().spelled_out();
+                    spec.by_look = by_look;
+                    self.matcher = Matcher::new(&spec)?;
                 }
                 self.conn.set_peer_os(s.os);
                 exec_between(&mut s.manifest, Os::current(), s.os);

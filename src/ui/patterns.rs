@@ -6,8 +6,8 @@ use super::preview_view::ticks;
 use super::said;
 use super::theme::Palette;
 use super::{focus, links, rows, widgets};
-use crate::ignore_rules::{Conditional, ProjectIgnores, check, trim};
-use egui::{Grid, Ui};
+use crate::ignore_rules::{Conditional, ProjectIgnores, alike, check, trim};
+use egui::{Grid, Label, RichText, Ui};
 mod entry;
 use entry::field;
 
@@ -25,14 +25,16 @@ const EXAMPLES: &[(&str, &str)] = &[
 /// How patterns match, and the rule people trip over: a path starts inside
 /// the project folder, not with its name.
 pub(super) fn help(ui: &mut Ui) {
-    let ink = Palette::of(ui.ctx()).ink;
+    let pal = Palette::of(ui.ctx());
     Grid::new("pattern_help")
         .num_columns(2)
         .spacing([16.0, 2.0])
         .show(ui, |ui| {
             for (pattern, what) in EXAMPLES {
-                ui.label(widgets::mono(*pattern).color(ink));
-                widgets::small_muted(ui, *what);
+                ui.label(widgets::mono(*pattern).color(pal.ink));
+                // Nothing in a grid wraps by itself.
+                let what = RichText::new(*what).small().color(pal.muted());
+                ui.add(Label::new(what).wrap());
                 ui.end_row();
             }
         });
@@ -181,12 +183,12 @@ impl Editor {
             }
             let rule = Conditional::new(pattern, name);
             rule.check()?;
-            if self.list.conditional.contains(&rule) {
+            if self.list.conditional.iter().any(|r| r.alike(&rule)) {
                 return Err("This rule is already on the list.".into());
             }
         } else {
             check(pattern).map_err(|e| format!("This pattern can't be used: {e}."))?;
-            if self.list.patterns.iter().any(|p| p == pattern) {
+            if self.list.patterns.iter().any(|p| alike(p, pattern)) {
                 return Err("This pattern is already on the list.".into());
             }
         }

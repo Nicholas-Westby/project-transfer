@@ -1993,6 +1993,7 @@ case
 case-insensitive
 case-sensitive
 cased
+caseless
 cases
 cast
 casts
@@ -3044,6 +3045,7 @@ e4ecf8
 e5
 e5b9
 e6dfff
+e8
 e820629b96334db28227df37f280e4836d46fadb
 e8e4ff
 e9
@@ -3221,8 +3223,10 @@ essid
 est
 estimate
 estimates
+et
 etc
 etcd
+ete
 eth0
 ethernet
 euclid
@@ -7806,6 +7810,7 @@ tcp
 tcsanow
 tcsetattr
 te
+tea
 teacher
 teacher's
 teaches

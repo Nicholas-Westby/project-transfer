@@ -12,6 +12,7 @@ fn sample() -> Rules {
         conditional: vec![Conditional::new("bin/", "*.csproj")],
         always_include: vec!["trace.log".into(), "exports/note".into()],
         send_everything: false,
+        by_look: true,
     };
     spec.patterns.extend_from_slice(&project.patterns);
     spec.conditional.extend_from_slice(&project.conditional);

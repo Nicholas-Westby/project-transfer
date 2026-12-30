@@ -64,6 +64,11 @@ fn names_read_the_same_whatever_was_left_out_of_either() {
     assert!(same("Garden\u{200B}", "garden"));
     assert!(same(" Garden ", "GARDEN\u{202E}"));
     assert!(!same("Garden", "Gardens"));
+    // As typed, and as a folder's name comes from a Mac.
+    assert!(same("\u{c9}t\u{e9}", "e\u{301}te\u{301}"));
+    assert!(!same("\u{c9}t\u{e9}", "ete"));
+    // Two names all the same.
+    assert!(!same("Stra\u{df}e", "Strasse"));
     let long = "B".repeat(150);
     assert!(same(&long, &name(&long)));
     // What shows nothing matches nothing, not even itself.

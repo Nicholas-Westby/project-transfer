@@ -9,6 +9,7 @@ use super::preview::{Groups, Line, Tick, group};
 use super::preview_view::Picked;
 use super::theme::Palette;
 use super::{links, rows, said, widgets};
+use crate::plain::caseless;
 use crate::transfer::Preview;
 use crate::viewer::{FileAsk, FileView};
 use egui::{Key, Modifiers, RichText, TextEdit, Ui};
@@ -48,7 +49,7 @@ impl Groups {
 /// what `text` doesn't find.
 pub(super) fn steps(p: &Preview, peer: &str, text: &str, shows: &FileView) -> Steps {
     let mut g = group(p, peer);
-    g.find(p, &text.trim().to_lowercase());
+    g.find(p, &caseless(text.trim()));
     let files: Vec<&Line> = g.all().filter(|l| l.copies.is_some()).collect();
     let ask = &shows.ask;
     let is = |l: &&Line| p.folders[l.folder].folder == ask.folder && l.rel == ask.rel;
@@ -71,7 +72,7 @@ pub(super) fn row(ui: &mut Ui, p: &Preview, g: &mut Groups, text: &mut String) -
     let mut picked = None;
     ui.horizontal_wrapped(|ui| {
         field(ui, text);
-        let query = text.trim().to_lowercase();
+        let query = caseless(text.trim());
         g.find(p, &query);
         let is = |tick: Tick| g.all().any(|l| l.tick_rel.is_some() && l.tick == tick);
         // One that its folder keeps out is ticked with the folder's line.

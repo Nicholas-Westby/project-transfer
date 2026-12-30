@@ -22,6 +22,7 @@ pub(crate) fn scan_with(
 ) -> anyhow::Result<Manifest> {
     let mut m = Manifest {
         conditions: matcher.has_conditions().then(|| known.unwrap_or_default()),
+        by_look: matcher.by_look,
         ..Default::default()
     };
     if std::fs::symlink_metadata(root).is_err() {

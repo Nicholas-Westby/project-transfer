@@ -1,13 +1,13 @@
 //! What the tests that talk to `session` over an in-memory pipe share.
 
-use super::{NetEvent, Shared, tls};
+use super::{Connection, NetEvent, Shared, tls};
 use crate::identity::Identity;
 use crate::model::{InstanceSettings, Peer, Permissions};
 use crate::protocol::{PROTOCOL_VERSION, Request, Response, read_msg, write_msg};
 use crate::store::Store;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, DuplexStream, duplex};
 use tokio::sync::RwLock;
 use tokio::task::JoinHandle;
 use tokio_rustls::TlsAcceptor;
@@ -74,6 +74,38 @@ pub(super) fn shared(
 
 pub(super) fn addr(s: &str) -> SocketAddr {
     s.parse().unwrap()
+}
+
+/// A connection to a paired computer called Studio, over `stream`.
+pub(crate) fn studio(stream: DuplexStream) -> Connection {
+    Connection {
+        stream: Box::new(stream),
+        addr: addr("10.20.30.1:47820"),
+        via: None,
+        called_back: false,
+        peer_id: uuid::Uuid::new_v4(),
+        peer_name: "Studio".into(),
+        peer_fingerprint: "ab".repeat(48),
+        peer_os: None,
+    }
+}
+
+/// A connection to Studio, which answers each request with what `with`
+/// returns for it: a message, and the bytes after it.
+pub(crate) fn answering(
+    mut with: impl FnMut(Request) -> (serde_json::Value, Vec<u8>) + Send + 'static,
+) -> Connection {
+    let (ours, mut theirs) = duplex(4 * 1024 * 1024);
+    tokio::spawn(async move {
+        while let Ok(asked) = read_msg::<_, Request>(&mut theirs).await {
+            let (answer, bytes) = with(asked);
+            if write_msg(&mut theirs, &answer).await.is_err() {
+                return;
+            }
+            let _ = theirs.write_all(&bytes).await;
+        }
+    });
+    studio(ours)
 }
 
 /// A paired computer called Laptop, as this computer stored it, whose keys

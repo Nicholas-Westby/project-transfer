@@ -11,8 +11,10 @@ pub(crate) use conditions::Active;
 pub use conditions::{CONDITIONAL_DEFAULTS, Conditional};
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
+use unicode_normalization::{IsNormalized, UnicodeNormalization, is_nfc_quick};
 
 pub const DEFAULT_IGNORES: &[&str] = &[
     "node_modules/",
@@ -71,6 +73,13 @@ pub struct IgnoreSpec {
     pub patterns: Vec<String>,
     pub always_include: Vec<String>,
     pub send_everything: bool,
+    /// A rule holds for a name that reads like it, whether the disk has an
+    /// accent as a part of its letter or as a sign after it, as names from
+    /// a Mac can. Not so in a version that doesn't say this: both copies of
+    /// a transfer are then read letter by letter, or what one computer alone
+    /// leaves out would look deleted there.
+    #[serde(default)]
+    pub by_look: bool,
 }
 
 impl IgnoreSpec {
@@ -95,8 +104,37 @@ impl IgnoreSpec {
             conditional: s.conditional_ignores.clone(),
             always_include: s.always_include.clone(),
             send_everything: false,
+            by_look: true,
         }
     }
+
+    /// The same with each rule in both spellings of its accents, for a
+    /// computer that reads them letter by letter (`by_look`). The two may
+    /// store one folder's name in other ways, and what one alone left out
+    /// would look deleted there. Not so for conditional rules, which both
+    /// computers know by their places in the list.
+    pub fn spelled_out(mut self) -> IgnoreSpec {
+        for rules in [&mut self.patterns, &mut self.always_include] {
+            // A later rule goes before an earlier one, so each stays with
+            // its own.
+            *rules = rules.iter().flat_map(|rule| spellings(rule)).collect();
+        }
+        self
+    }
+}
+
+/// `rule` as it is, and then in what other spellings of it there are.
+fn spellings(rule: &str) -> Vec<String> {
+    let mut all = vec![rule.to_string()];
+    // In one of several characters, an accent of its own would be one more.
+    if !rule.is_ascii() && !rule.contains('[') {
+        for other in [rule.nfc().collect(), rule.nfd().collect()] {
+            if !all.contains(&other) {
+                all.push(other);
+            }
+        }
+    }
+    all
 }
 
 #[derive(Clone)]
@@ -106,6 +144,16 @@ pub struct Matcher {
     ignored: Gitignore,
     included: Gitignore,
     send_everything: bool,
+    /// See `IgnoreSpec::by_look`.
+    pub(crate) by_look: bool,
+}
+
+/// `s` with each accent as a part of its letter, where `by_look` says so.
+fn read(s: &str, by_look: bool) -> Cow<'_, str> {
+    match !by_look || s.is_ascii() || is_nfc_quick(s.chars()) == IsNormalized::Yes {
+        true => s.into(),
+        false => s.nfc().collect::<String>().into(),
+    }
 }
 
 /// A literal file or folder name as a pattern: characters that patterns
@@ -139,6 +187,11 @@ pub fn trim(pattern: &str) -> &str {
     }
 }
 
+/// Whether two patterns read the same, and so do the same (`read`).
+pub fn alike(a: &str, b: &str) -> bool {
+    read(a, true) == read(b, true)
+}
+
 /// Why `pattern` can't be used, in the parser's words.
 pub fn check(pattern: &str) -> Result<(), String> {
     match GitignoreBuilder::new("").add_line(None, pattern) {
@@ -148,10 +201,10 @@ pub fn check(pattern: &str) -> Result<(), String> {
     }
 }
 
-fn build(lines: &[String]) -> anyhow::Result<Gitignore> {
+fn build(lines: &[String], by_look: bool) -> anyhow::Result<Gitignore> {
     let mut b = GitignoreBuilder::new("");
     for line in lines {
-        b.add_line(None, line)
+        b.add_line(None, &read(line, by_look))
             .with_context(|| format!("invalid ignore pattern \"{line}\""))?;
     }
     Ok(b.build()?)
@@ -159,13 +212,19 @@ fn build(lines: &[String]) -> anyhow::Result<Gitignore> {
 
 impl Matcher {
     pub fn new(spec: &IgnoreSpec) -> anyhow::Result<Matcher> {
+        let by_look = spec.by_look;
         Ok(Matcher {
-            conditions: conditions::Conditions::compile(&spec.conditional)?,
+            conditions: conditions::Conditions::compile(&spec.conditional, by_look)?,
             active: Active::default(),
-            ignored: build(&spec.patterns)?,
-            included: build(&spec.always_include)?,
+            ignored: build(&spec.patterns, by_look)?,
+            included: build(&spec.always_include, by_look)?,
             send_everything: spec.send_everything,
+            by_look,
         })
+    }
+
+    fn read<'a>(&self, s: &'a str) -> Cow<'a, str> {
+        read(s, self.by_look)
     }
 
     /// `rel` uses '/' separators and has no leading slash.
@@ -176,15 +235,16 @@ impl Matcher {
         if self.send_everything {
             return false;
         }
+        let read = &*self.read(rel);
         if self
             .included
-            .matched_path_or_any_parents(rel, is_dir)
+            .matched_path_or_any_parents(read, is_dir)
             .is_ignore()
         {
             return false;
         }
         self.ignored
-            .matched_path_or_any_parents(rel, is_dir)
+            .matched_path_or_any_parents(read, is_dir)
             .is_ignore()
             || self.conditional_match(rel, is_dir, &self.active)
     }

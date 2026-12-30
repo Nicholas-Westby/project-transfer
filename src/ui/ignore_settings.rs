@@ -56,6 +56,7 @@ fn own(app: &super::App, ui: &mut Ui, s: &UiState, d: &mut Draft, folders: &[&st
             .map(|p| p.to_string())
             .collect(),
         always_include: d.always_include.clone(),
+        by_look: true,
         ..Default::default()
     };
     app.explain_editor(ui, s, &mut d.ignores, None, &global);

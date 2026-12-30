@@ -53,6 +53,68 @@ fn with(patterns: &[&str], always: &[&str]) -> Matcher {
     .unwrap()
 }
 
+/// An accent as a part of its letter and as a sign of its own after it, as
+/// a name from a Mac can have it.
+#[test]
+fn a_rule_holds_for_a_name_that_reads_like_it() {
+    let (one, two) = ("\u{e9}t\u{e9}/", "e\u{301}te\u{301}/");
+    let (note, map) = ("caf\u{e9}.txt", "*\u{e9}.map");
+    for [rule, name] in [[one, two], [two, one]] {
+        let mut spec = IgnoreSpec {
+            patterns: vec![rule.into()],
+            conditional: vec![Conditional::new(map, note)],
+            always_include: vec![format!("**/{rule}keep")],
+            by_look: true,
+            ..Default::default()
+        };
+        let inside = |file: &str| format!("notes/{name}{file}");
+        let found = |spec: &IgnoreSpec| {
+            let m = Matcher::new(spec).unwrap();
+            let (mut active, mut hits) = (Active::new(), Vec::new());
+            let mut here = explain::Markers::new();
+            m.observe("cafe\u{301}.txt", "", &mut active, &mut here, &mut hits);
+            assert!(!m.is_ignored("other/plan.txt", false));
+            [
+                m.is_ignored(&inside("plan.txt"), false),
+                !m.is_ignored(&inside("keep"), false) || !spec.by_look,
+                m.waits_for_siblings("e\u{301}.map", false),
+                m.conditional_match("e\u{301}.map", false, &active),
+            ]
+        };
+        assert_eq!(found(&spec), [true; 4], "{rule}");
+        spec.by_look = false;
+        assert_eq!(found(&spec), [false, true, false, false], "{rule}");
+        assert!(alike(rule, name) && !alike(rule, "ete/"));
+    }
+}
+
+/// For a computer that reads them letter by letter, whichever way each was
+/// typed.
+#[test]
+fn rules_that_are_spelled_out_hold_for_either_spelling() {
+    let list = |rules: &[&str]| rules.iter().map(|r| r.to_string()).collect::<Vec<_>>();
+    let spec = IgnoreSpec {
+        patterns: list(&["*.md", "caf\u{e9}.*", "!cafe\u{301}.md", "[\u{e9}\u{e8}]t/"]),
+        always_include: list(&["cafe\u{301}.map"]),
+        ..Default::default()
+    };
+    let m = Matcher::new(&spec.clone().spelled_out()).unwrap();
+    for name in ["caf\u{e9}", "cafe\u{301}"] {
+        let ignored = |ending: &str| m.is_ignored(&format!("{name}.{ending}"), false);
+        // The rule for "*.md" files was taken back for this one.
+        let found = ["md", "map", "txt"].map(ignored);
+        assert_eq!(found, [false, false, true], "{name:?}");
+    }
+    assert!(m.is_ignored("tea.md", false));
+    // Apart, the letters without their accents would be among those named.
+    assert!(!m.is_ignored("et", true));
+    let plain = IgnoreSpec {
+        patterns: list(DEFAULT_IGNORES),
+        ..Default::default()
+    };
+    assert_eq!(plain.clone().spelled_out(), plain);
+}
+
 #[test]
 fn a_folder_left_out_takes_everything_inside_with_it() {
     let m = with(&["/exports/"], &[]);

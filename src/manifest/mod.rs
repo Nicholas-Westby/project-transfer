@@ -36,6 +36,9 @@ pub struct Manifest {
     /// never have to be stored or sent for an explanation.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub markers: crate::ignore_rules::explain::Markers,
+    /// Whether the scan read the rules so (`IgnoreSpec::by_look`).
+    #[serde(default)]
+    pub by_look: bool,
     /// Ignored files under each existing directory ("" is the root), so a
     /// removed directory can report how many ignored files go with it.
     /// Files inside the folders in `ignored_dirs` are added once counted.
