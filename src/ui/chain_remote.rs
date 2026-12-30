@@ -4,12 +4,13 @@
 //! ticking a computer would guess, so it is said for each computer.
 
 use super::chain_outline::frame;
-use super::remote_box::{self, push_cautions};
+use super::push_caution::push_cautions;
+use super::remote_box;
 use super::theme::Palette;
 use super::widgets::{self, code};
-use crate::chain::{self, Chain};
+use crate::chain::{self, Chain, Found, InChain};
 use crate::core::{UiState, name_list};
-use crate::model::{Command, CommandId, InstanceId, Project};
+use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
 use egui::{Label, Ui};
 
 const WHAT_IT_MEANS: &str = "A ticked computer can run this chain on this computer whenever it \
@@ -44,7 +45,20 @@ pub(super) fn chain_box(
     for text in lets_run(s, p, steps, ticked) {
         widgets::caution(ui, &text);
     }
-    push_cautions(ui, s, p.id, ticked, "chain");
+    push_cautions(ui, s, &steps.projects(&s.projects, p), ticked, "chain");
+}
+
+/// What the badge of the chain `steps` of `p` says it does.
+pub(super) fn runs_commands_of(all: &[Project], p: &Project, steps: &Chain) -> String {
+    let others = steps.projects(all, p).into_iter().skip(1);
+    let others: Vec<String> = others.map(|p| p.name.clone()).collect();
+    let own = steps.commands().iter().any(|c| c.project.is_none());
+    let whose = match (own, others.is_empty()) {
+        (_, true) => "this project".to_string(),
+        (true, false) => format!("this project and of {}", name_list(&others)),
+        (false, false) => name_list(&others),
+    };
+    format!("Runs commands of {whose}, one after another.")
 }
 
 /// For the computers in `ticked`, the commands of `steps` that the chain
@@ -57,7 +71,8 @@ pub(super) fn lets_run(
     ticked: &[InstanceId],
 ) -> Vec<String> {
     for_each(ticked.iter().filter_map(|id| {
-        let names = steps.new_to(p, *id).into_iter().map(|c| c.label.clone());
+        let new = steps.new_to(&s.projects, p, *id);
+        let names = new.iter().map(Found::title);
         Some((s.peer(*id)?.peer.name.clone(), names.collect()))
     }))
 }
@@ -79,26 +94,28 @@ pub(super) fn for_each(all: impl Iterator<Item = (String, Vec<String>)>) -> Vec<
     said.collect()
 }
 
-/// What saving other text for the commands that `which` picks does to the
-/// chains that other computers run.
+/// What saving other text for the commands that `which` picks, in a sheet
+/// of the project `at`, does to the chains that other computers run.
 pub(super) fn edit_reaches(
     s: &UiState,
+    at: ProjectId,
     which: impl Fn(&Project, &Command) -> bool,
 ) -> Option<String> {
-    let mut chains: Vec<&Command> = Vec::new();
+    let mut chains: Vec<InChain> = Vec::new();
     for p in &s.projects {
         for c in p.commands.iter().filter(|c| which(p, c)) {
-            for chain in chain::run_by_others(p, c.id) {
-                if !chains.iter().any(|x| x.id == chain.id) {
-                    chains.push(chain);
+            for u in chain::run_by_others(&s.projects, p.id, c.id) {
+                if !chains.iter().any(|x| x.is(&u)) {
+                    chains.push(u);
                 }
             }
         }
     }
+    chains.sort_by_key(|u| u.project.id != at);
     let mut computers: Vec<String> = Vec::new();
     for id in chains
         .iter()
-        .flat_map(|c| &c.remote)
+        .flat_map(|u| &u.chain.remote)
         .flat_map(|r| &r.computers)
     {
         if let Some(v) = s.peer(*id)
@@ -107,7 +124,7 @@ pub(super) fn edit_reaches(
             computers.push(v.peer.name.clone());
         }
     }
-    let chains: Vec<String> = chains.iter().map(|c| code(&c.label)).collect();
+    let chains: Vec<String> = chains.iter().map(|u| u.named(at, code)).collect();
     let (chain, uses, it) = match chains.len() {
         0 => return None,
         1 => ("The chain", "uses", "it runs"),
@@ -121,10 +138,11 @@ pub(super) fn edit_reaches(
     ))
 }
 
-/// What deleting the command `id` of `p` does to the chains it is in.
-pub(super) fn deletion_reaches(p: &Project, id: CommandId) -> Option<String> {
-    let chains = chain::with_command(p, id);
-    let names: Vec<String> = chains.iter().map(|c| code(&c.label)).collect();
+/// What deleting the command `id` of the project `p` does to the chains it
+/// is in.
+pub(super) fn deletion_reaches(s: &UiState, p: ProjectId, id: CommandId) -> Option<String> {
+    let chains = chain::with_command(&s.projects, p, id);
+    let names: Vec<String> = chains.iter().map(|u| u.named(p, code)).collect();
     let (chain, uses, each) = match names.len() {
         0 => return None,
         1 => ("The chain", "uses", "the chain"),
@@ -160,17 +178,30 @@ pub(super) fn lets(names: &[String], new: &[String]) -> String {
     }
 }
 
+/// What deleting the project `p` does to the chains of others that run its
+/// commands.
+pub(super) fn project_deletion_reaches(s: &UiState, p: ProjectId) -> Option<String> {
+    let chains = chain::using_project(&s.projects, p);
+    let names: Vec<String> = chains.iter().map(|u| u.named(p, code)).collect();
+    let (chain, runs, each) = match names.len() {
+        0 => return None,
+        1 => ("The chain", "runs", "it"),
+        _ => ("The chains", "run", "each"),
+    };
+    Some(format!(
+        "{chain} {} {runs} commands of this project, and won't run until you edit {each} to \
+         replace or remove those steps.",
+        name_list(&names)
+    ))
+}
+
 /// Under a step added to a chain that computers run already, as the box
 /// that says it for the whole chain can be out of sight.
-pub(super) fn newly_run(
-    s: &UiState,
-    p: &Project,
-    c: &Command,
-    ticked: &[InstanceId],
-) -> Option<String> {
+pub(super) fn newly_run(s: &UiState, f: Found, ticked: &[InstanceId]) -> Option<String> {
+    let may = |id| crate::remote_commands::allowed(&s.projects, f.project, f.command, id);
     let names: Vec<String> = ticked
         .iter()
-        .filter(|id| !crate::remote_commands::allowed(p, c, **id))
+        .filter(|id| !may(**id))
         .filter_map(|id| Some(s.peer(*id)?.peer.name.clone()))
         .collect();
     let it = match names.len() {
@@ -181,7 +212,7 @@ pub(super) fn newly_run(
     Some(format!(
         "New for {}: the chain will run {} for {it}, which you haven't shared with {it}.",
         name_list(&names),
-        code(&c.label)
+        code(&f.title())
     ))
 }
 
@@ -189,15 +220,15 @@ pub(super) fn newly_run(
 /// other text than was allowed. That text is here to read, as saving the
 /// chain allows it. It comes first in the sheet, being what most will have
 /// opened it for.
-pub(super) fn paused_note(ui: &mut Ui, p: &Project, saved: &Command) {
+pub(super) fn paused_note(ui: &mut Ui, all: &[Project], p: &Project, saved: &Command) {
     let (Some(steps), Some(r)) = (&saved.chain, &saved.remote) else {
         return;
     };
-    let changed = chain::changed(p, steps, r);
+    let changed = chain::changed(all, p, steps, r);
     if changed.is_empty() {
         return;
     }
-    let names: Vec<String> = changed.iter().map(|c| code(&c.label)).collect();
+    let names: Vec<String> = changed.iter().map(|f| code(&f.title())).collect();
     widgets::caution(
         ui,
         &format!(
@@ -209,8 +240,9 @@ pub(super) fn paused_note(ui: &mut Ui, p: &Project, saved: &Command) {
     frame(ui).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         let ink = Palette::of(ui.ctx()).ink;
-        for c in changed {
-            widgets::small_muted(ui, &c.label);
+        for f in changed {
+            let c = f.command;
+            widgets::small_muted(ui, f.title());
             ui.add(Label::new(widgets::mono(&c.line).color(ink)).wrap());
             for input in crate::command_inputs::inputs(&c.line) {
                 let kind = crate::input_types::type_of(&c.input_types, &input.var);

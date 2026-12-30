@@ -1,7 +1,8 @@
 //! Short ways to write chains and the projects they run in, for tests.
 
-use super::{Chain, Group, Item, Repeat, Step, Until, When};
+use super::{Chain, CommandRef, Group, Item, Ready, Repeat, Shown, Step, Until, When};
 use crate::model::{Command, Folder, Os, Project};
+use crate::proposals::Runs;
 use uuid::Uuid;
 
 pub fn id(n: u128) -> Uuid {
@@ -13,10 +14,54 @@ pub fn chain<C>(steps: impl IntoIterator<Item = Item<C>>) -> Chain<C> {
     Chain { steps }
 }
 
+/// What a test writes for the command of a step. The id alone of one that
+/// is of the chain's own project will do, or that command.
+pub trait Named {
+    type As;
+    fn named(self) -> Self::As;
+}
+
+impl Named for Uuid {
+    type As = CommandRef;
+
+    fn named(self) -> CommandRef {
+        self.into()
+    }
+}
+
+impl Named for Command {
+    type As = Ready;
+
+    fn named(self) -> Ready {
+        let p = project(Vec::new());
+        Ready {
+            command: self,
+            project: p.id,
+            from: None,
+            primary: p.primary,
+            folder: p.folders[0].local_path.clone(),
+        }
+    }
+}
+
+macro_rules! named_in_full {
+    ($($t:ty),*) => {$(
+        impl Named for $t {
+            type As = $t;
+
+            fn named(self) -> $t {
+                self
+            }
+        }
+    )*};
+}
+
+named_in_full!(CommandRef, Shown, Runs, String, i32);
+
 /// Runs `command` if every step before it passed.
-pub fn step<C>(command: C) -> Item<C> {
+pub fn step<C: Named>(command: C) -> Item<C::As> {
     Item::Step(Step {
-        command,
+        command: command.named(),
         when: When::AllPassed,
         repeat: None,
     })
@@ -100,14 +145,23 @@ pub fn saved(n: u128, label: &str, steps: Chain) -> Command {
 
 /// `garden`, whose one folder is on this computer, with `commands`.
 pub fn project(commands: Vec<Command>) -> Project {
+    project_of(500, "garden", commands)
+}
+
+/// `tools`, another one like it.
+pub fn tools(commands: Vec<Command>) -> Project {
+    project_of(600, "tools", commands)
+}
+
+fn project_of(n: u128, name: &str, commands: Vec<Command>) -> Project {
     let folder = Folder {
-        id: id(501),
-        name: "garden".into(),
-        local_path: Some("/home/me/Dev/garden".into()),
+        id: id(n + 1),
+        name: name.into(),
+        local_path: Some(format!("/home/me/Dev/{name}").into()),
     };
     Project {
-        id: id(500),
-        name: "garden".into(),
+        id: id(n),
+        name: name.into(),
         primary: folder.id,
         folders: vec![folder],
         commands,

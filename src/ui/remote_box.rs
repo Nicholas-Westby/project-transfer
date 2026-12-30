@@ -3,6 +3,7 @@
 //! the badge on its row that says who that is.
 
 use super::focus;
+use super::push_caution::push_cautions;
 use super::tick_mark;
 use super::widgets;
 use crate::core::{PeerView, UiState, name_list};
@@ -50,7 +51,8 @@ pub(super) fn remote_box(
         } else {
             widgets::small_muted(ui, WHAT_IT_MEANS);
         }
-        push_cautions(ui, s, project, ticked, "command");
+        let own: Vec<&Project> = s.project(project).into_iter().collect();
+        push_cautions(ui, s, &own, ticked, "command");
     }
     match keep {
         // Unticked again later, it stays unless its user says otherwise.
@@ -86,28 +88,6 @@ pub(super) fn ticks(ui: &mut Ui, s: &UiState, ticked: &mut Vec<InstanceId>, enab
     });
 }
 
-/// That a ticked computer which can change the project's files can change
-/// what it runs here: `what`, a command or a chain.
-pub(super) fn push_cautions(
-    ui: &mut Ui,
-    s: &UiState,
-    project: crate::model::ProjectId,
-    ticked: &[InstanceId],
-    what: &str,
-) {
-    if let Some(caution) = push_caution(s, ticked, what) {
-        widgets::caution(ui, &caution);
-    }
-    let may_push = |id: &InstanceId| crate::remote_commands::may_push(&s.projects, project, *id);
-    if ticked.iter().any(may_push) {
-        widgets::caution(
-            ui,
-            "A ticked computer can also use Push files here. It can change scripts that run \
-             here for it. Review Push files to remove that permission.",
-        );
-    }
-}
-
 /// For a command that stays here and that no computer runs: whether it
 /// goes on staying. Its text may be here to stay, so sending it out again
 /// is asked for by name, never done for unticking or unpairing a computer.
@@ -130,29 +110,6 @@ fn keep_box(ui: &mut Ui, keep: &mut bool) {
     });
 }
 
-/// What the ticked computers that may push can do besides run the
-/// command: it is only as fixed as the files it uses, and those they can
-/// change. None when no ticked computer may push.
-fn push_caution(s: &UiState, ticked: &[InstanceId], what: &str) -> Option<String> {
-    let may_push = |p: &&PeerView| ticked.contains(&p.peer.id) && p.peer.allows.may_push_to_me;
-    let names: Vec<String> = s.peers.iter().filter(may_push).map(name_of).collect();
-    let (they, their) = match names.len() {
-        0 => return None,
-        1 => ("it", "its"),
-        _ => ("they", "their"),
-    };
-    Some(format!(
-        "{} may push to this computer, so {they} can change this project's files and, through \
-         them, what this {what} does. To rule that out, turn off {their} pushes under Manage \
-         paired computers.",
-        name_list(&names)
-    ))
-}
-
-fn name_of(p: &PeerView) -> String {
-    p.peer.name.clone()
-}
-
 /// The boxes for a computer leave each project's grants alone. In
 /// particular, pairing again restores those grants even with neither set.
 pub(super) fn permission_caution(s: &UiState, p: &PeerView, allows: Permissions) -> Option<String> {
@@ -163,7 +120,7 @@ pub(super) fn permission_caution(s: &UiState, p: &PeerView, allows: Permissions)
     let mut pull = Vec::new();
     for project in &s.projects {
         for c in &project.commands {
-            if !remote_commands::allowed(project, c, p.peer.id) {
+            if !remote_commands::allowed(&s.projects, project, c, p.peer.id) {
                 continue;
             }
             match remote_commands::builtin(c) {
@@ -244,7 +201,7 @@ pub(super) fn same(a: &[InstanceId], b: &[InstanceId]) -> bool {
 /// run for anyone as it stands.
 pub(super) fn kept_badge(ui: &mut Ui, s: &UiState, p: &Project, c: &Command) {
     let Some(r) = &c.remote else { return };
-    if runs_for_others(c) && paused(p, c) {
+    if runs_for_others(c) && paused(&s.projects, p, c) {
         let why = match c.chain.is_some() {
             true => {
                 "A command of this chain is gone, or changed without being saved here, so other \

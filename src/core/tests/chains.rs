@@ -31,7 +31,7 @@ pub(super) fn edit_of(p: &Project, id: Option<CommandId>, steps: Chain) -> Chain
         id,
         name: "Test chain".into(),
         description: String::new(),
-        seen: steps.texts(p),
+        seen: steps.texts(&[], p),
         steps,
         computers: Vec::new(),
     }
@@ -46,7 +46,7 @@ pub(super) fn save(f: &Fixture, p: &Project, steps: Chain) -> Command {
 }
 
 pub(super) fn run(p: &Project, c: &Command, args: Vec<Args>) -> Action {
-    let hash = c.chain.as_ref().unwrap().review(p).unwrap();
+    let hash = c.chain.as_ref().unwrap().review(&[], p).unwrap();
     Action::RunChain(p.id, c.id, hash, args)
 }
 

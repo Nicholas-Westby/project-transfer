@@ -17,7 +17,7 @@ fn with_chain(who: &[Uuid]) -> Project {
     let mut c = p.commands[1].clone();
     (c.id, c.label, c.line) = (RELEASE, "Release".into(), String::new());
     c.chain = Some(chain([step(KEPT).on(When::Always)]));
-    let texts = c.chain.as_ref().unwrap().texts(&p);
+    let texts = c.chain.as_ref().unwrap().texts(&[], &p);
     allow(&mut c, who.to_vec(), texts);
     p.commands.push(c);
     p

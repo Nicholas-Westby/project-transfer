@@ -9,7 +9,9 @@ use super::theme::Palette;
 use super::widgets;
 use crate::chain::{Args, Before, Chain, Item, Repeat, Shown, number};
 use crate::model::Os;
-use egui::{Color32, Label, RichText, Ui};
+use egui::text::LayoutJob;
+use egui::{Align, Color32, FontSelection, Label, RichText, Ui};
+use std::path::Path;
 
 /// What is typed for the inputs of each step, in the order they stand. Two
 /// steps that ask for the same input have a box each, and what is typed in
@@ -66,6 +68,7 @@ impl StepValues {
         let all: Vec<Option<Args>> = steps
             .map(|((_, s), typed)| {
                 let c = &s.command;
+                let judge = judge_of(c, judge);
                 let (values, files) = typed.to_run(&c.line, &c.input_types, judge)?;
                 Some(Args { values, files })
             })
@@ -82,7 +85,17 @@ impl StepValues {
         let Some((values, earlier)) = self.0.get_mut(..=n).and_then(|v| v.split_last_mut()) else {
             return;
         };
+        let judge = judge_of(c, judge);
         values.boxes(ui, &c.line, &c.input_types, judge, picker, earlier);
+    }
+}
+
+/// A value that names a file is looked for in the folder that the step
+/// runs in, which isn't the chain's own for every one.
+fn judge_of<'a>(c: &'a Shown, chain: Judge<'a>) -> Judge<'a> {
+    match (chain, &c.project) {
+        (Judge::Here(_), Some(_)) => Judge::Here(c.folder.as_deref()),
+        _ => chain,
     }
 }
 
@@ -156,17 +169,39 @@ pub(super) fn repeats(ui: &mut Ui, repeat: Option<Repeat>) {
 
 pub(super) fn step(ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown, os: Os) {
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(format!("{number}   {}", c.label)).strong());
+        ui.label(RichText::new(format!("{number}   {}", c.title())).strong());
         repeats(ui, repeat);
         if c.created_on != os {
             widgets::small_muted(ui, format!("Made on {}", c.created_on.name()));
         }
     });
+    if let Some(project) = &c.project {
+        runs_in(ui, project, c.folder.as_deref());
+    }
     if !c.description.is_empty() {
         widgets::small_muted(ui, &c.description);
     }
     let ink = Palette::of(ui.ctx()).ink;
     ui.add(Label::new(widgets::mono(&c.line).color(ink)).wrap());
+}
+
+/// Where a step of another project runs, unlike the rest of its chain.
+/// `folder` is unknown for one on another computer, which doesn't tell.
+fn runs_in(ui: &mut Ui, project: &str, folder: Option<&Path>) {
+    let muted = Palette::of(ui.ctx()).muted();
+    let mut job = LayoutJob::default();
+    let mut add = |text: RichText| {
+        let text = text.color(muted);
+        text.append_to(&mut job, ui.style(), FontSelection::Default, Align::Center);
+    };
+    match folder {
+        Some(folder) => {
+            add(RichText::new("Runs in ").small());
+            add(widgets::small_mono(widgets::display_path(folder)));
+        }
+        None => add(RichText::new(format!("Runs in the primary folder of {project}")).small()),
+    }
+    ui.add(Label::new(job).wrap());
 }
 
 /// The steps as plain lines, for a tip on a row that has no room for them:
@@ -188,9 +223,9 @@ fn said(lines: &mut Vec<String>, items: &[Item<Shown>], within: &str) {
         let number = number(within, n);
         let indent = "    ".repeat(number.split('.').count() - 1);
         let name = match item {
-            Item::Step(s) => s.command.label.as_str(),
-            Item::Group(g) if g.name.is_empty() => "Group",
-            Item::Group(g) => g.name.as_str(),
+            Item::Step(s) => s.command.title(),
+            Item::Group(g) if g.name.is_empty() => "Group".into(),
+            Item::Group(g) => g.name.clone(),
         };
         let often = item
             .repeat()

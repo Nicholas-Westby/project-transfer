@@ -130,6 +130,9 @@ pub struct StepRun {
     pub step: String,
     /// The name of the command it runs.
     pub run: String,
+    /// The name of that command's project, where it isn't the chain's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     /// Which time this was in the chain's run, from 1.
     #[serde(rename = "try")]
     pub nth: u32,

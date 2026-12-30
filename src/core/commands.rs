@@ -131,7 +131,7 @@ impl Core {
                 c.input_types = text.types;
                 c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms());
                 remote_commands::edited_here(c);
-                return Ok(said + &command_edited(p, cmd, &now));
+                return Ok(said + &command_edited(all, id, cmd, &now));
             };
             edit_shared(all, library, shared, text)
         })
@@ -232,10 +232,11 @@ impl Core {
             {
                 return Err(format!("`{}` is linked in `{}` already.", s.label, p.name));
             }
-            super::chain_library::add(p, library, s, true)?;
+            super::chain_library::add(all, id, library, s, true)?;
             Ok(format!(
                 "Added `{}` to `{}`, linked to the shared command.",
-                s.label, p.name
+                s.label,
+                project(all, id)?.name
             ))
         })
         .await
@@ -248,11 +249,11 @@ impl Core {
     ) -> anyhow::Result<()> {
         self.edit_commands(|all, library| {
             let s = live_shared(library, shared)?;
-            let p = project(all, id)?;
-            super::chain_library::add(p, library, s, false)?;
+            super::chain_library::add(all, id, library, s, false)?;
             Ok(format!(
                 "Added a separate copy of `{}` to `{}`.",
-                s.label, p.name
+                s.label,
+                project(all, id)?.name
             ))
         })
         .await

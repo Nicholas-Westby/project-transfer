@@ -2,23 +2,18 @@
 //! commands, folders, groups, settings and sheets (`find_hits`).
 
 use super::find_hits::{Goes, Hit, find};
-use super::theme::Palette;
+use super::found_rows::{Lit, arrows, row};
 use super::widgets;
-use super::{
-    App, Sheet, dialogs, focus, groups_sheet, help, marks, said, scratchpad, settings, sheets,
-};
+use super::{App, Sheet, dialogs, focus, groups_sheet, help, said, scratchpad, settings, sheets};
 use crate::core::{Action, TransferState, UiState};
 use crate::model::Os;
-use egui::text::LayoutJob;
-use egui::{Align, Atom, FontSelection, Key, Layout, Modifiers, Response, RichText, TextEdit, Ui};
+use egui::{Key, Modifiers, Response, TextEdit, Ui};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Draft {
     text: String,
     /// The hit that Enter goes to.
-    at: usize,
-    /// The wheel turned in the frame before.
-    rolled: bool,
+    lit: Lit,
 }
 
 /// The keys that open it, for a tip.
@@ -50,12 +45,7 @@ impl App {
         let mut go = None;
         let r = dialogs::sheet(ui, "find", 560.0, true, |ui| {
             dialogs::sheet_title(ui, "Find anything");
-            // Before the field, which would move its cursor by them.
-            let moved = ui.input_mut(|i| {
-                let down = i.consume_key(Modifiers::NONE, Key::ArrowDown);
-                let up = i.consume_key(Modifiers::NONE, Key::ArrowUp);
-                i32::from(down) - i32::from(up)
-            });
+            let moved = arrows(ui);
             let edit = TextEdit::singleline(&mut d.text)
                 .hint_text("A project, command, folder or setting")
                 .desired_width(f32::INFINITY);
@@ -65,36 +55,24 @@ impl App {
                 field.request_focus();
             }
             if field.changed() {
-                d.at = 0;
+                d.lit.at = 0;
             }
             let (hits, more) = find(s, self.groups(s), &d.text);
             let last = hits.len().saturating_sub(1);
-            d.at = d.at.saturating_add_signed(moved as isize).min(last);
-            // The pointer chooses by moving, not by where it was left. So
-            // does the wheel, which moves the list under it: else Enter
-            // would go to a row out of sight. The list is where the wheel
-            // left it one frame later.
-            let (points, rolls) = ui.input(|i| {
-                let none = egui::Vec2::ZERO;
-                (i.pointer.delta() != none, i.smooth_scroll_delta() != none)
-            });
-            let rolled = std::mem::replace(&mut d.rolled, rolls) || rolls;
-            if rolls {
-                ui.ctx().request_repaint();
-            }
+            d.lit.at = d.lit.at.saturating_add_signed(moved).min(last);
             let follow = moved != 0 || field.changed();
-            let pointed = points || (rolled && !follow);
+            let pointed = d.lit.pointed(ui, follow);
             ui.add_space(6.0);
             dialogs::sheet_body(ui, |ui| {
                 for (i, h) in hits.iter().enumerate() {
-                    let r = line(ui, h, i == d.at);
-                    if follow && i == d.at {
+                    let r = line(ui, h, i == d.lit.at);
+                    if follow && i == d.lit.at {
                         r.scroll_to_me(None);
                     }
                     if r.clicked() {
                         go = Some(h.goes.clone());
-                    } else if pointed && ui.rect_contains_pointer(r.rect) && i != d.at {
-                        d.at = i;
+                    } else if pointed && ui.rect_contains_pointer(r.rect) && i != d.lit.at {
+                        d.lit.at = i;
                         ui.ctx().request_repaint();
                     }
                 }
@@ -109,7 +87,7 @@ impl App {
                 }
             });
             if widgets::entered(ui, &field) {
-                go = hits.get(d.at).map(|h| h.goes.clone()).or(go.take());
+                go = hits.get(d.lit.at).map(|h| h.goes.clone()).or(go.take());
             }
         });
         self.view.sheet = match r.dismissed {
@@ -178,35 +156,9 @@ impl App {
 
 /// One hit, lit up where it is `chosen`: Enter goes there.
 fn line(ui: &mut Ui, h: &Hit, chosen: bool) -> Response {
-    let muted = Palette::of(ui.ctx()).muted();
     let r = ui
         .push_id((&h.title, &h.detail), |ui| {
-            if !chosen {
-                // A second lit row, under a pointer at rest, would read as
-                // chosen too.
-                let looks = &mut ui.visuals_mut().widgets;
-                looks.hovered = looks.inactive;
-            }
-            // As wide as the sheet, with what it is at the right.
-            ui.with_layout(Layout::top_down_justified(Align::Min), |ui| {
-                let title = RichText::new(&h.title);
-                let detail = RichText::new(&h.detail).small().color(muted);
-                let gaps = 2.0 * (ui.spacing().button_padding.x + ui.spacing().item_spacing.x);
-                let needs = widgets::text_width(ui, title.clone())
-                    + widgets::text_width(ui, detail.clone())
-                    + gaps;
-                if needs <= ui.available_width() {
-                    return marks::choice(ui, chosen, (title, Atom::grow(), detail));
-                }
-                // Side by side, a long path would leave the title no room.
-                let mut both = LayoutJob::default();
-                let font = FontSelection::Default;
-                title.append_to(&mut both, ui.style(), font.clone(), Align::Min);
-                both.append("\n", 0.0, Default::default());
-                detail.append_to(&mut both, ui.style(), font, Align::Min);
-                marks::choice(ui, chosen, (both, Atom::grow()))
-            })
-            .inner
+            row(ui, chosen, &h.title, &h.detail)
         })
         .inner;
     focus::note(ui, r.id, r.rect);

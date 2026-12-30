@@ -8,9 +8,9 @@ use super::run_clock::timed;
 use super::runs::Reservation;
 use super::state::{CommandRun, RunStatus};
 use super::{Core, RunClock};
-use crate::chain::{Args, Chain};
+use crate::chain::{Args, Chain, InChain, Ready};
 use crate::commands::CommandOutput;
-use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
+use crate::model::{CommandId, InstanceId, Project, ProjectId};
 use crate::run_files::RunFolder;
 use anyhow::{Context, bail};
 use std::time::Duration;
@@ -21,7 +21,7 @@ use uuid::Uuid;
 pub(super) struct ChainRun {
     pub(super) project: Project,
     pub(super) id: CommandId,
-    pub(super) steps: Chain<Command>,
+    pub(super) steps: Chain<Ready>,
     /// For each of its commands, in the order they stand.
     pub(super) args: Vec<Args>,
     /// The paired computer it is for, when it isn't for this one's user.
@@ -39,14 +39,20 @@ impl ChainRun {
             .map_or_else(|| "You".into(), |a| format!("Requested by {}", a.name))
     }
 
-    pub(super) fn step_source(&self) -> String {
-        let name = self
-            .project
-            .commands
-            .iter()
-            .find(|c| c.id == self.id)
-            .map_or("chain", |c| &c.label);
-        format!("{} · In chain “{name}”", self.source())
+    /// For the record of a step whose command is of `project`.
+    pub(super) fn step_source(&self, project: ProjectId) -> String {
+        format!("{} · In chain {}", self.source(), self.named_from(project))
+    }
+
+    /// What the chain is called where a run of a command of `project` is
+    /// shown: "“Release”", or "“Release” in “garden-planner”".
+    pub(super) fn named_from(&self, project: ProjectId) -> String {
+        let chain = self.project.commands.iter().find(|c| c.id == self.id);
+        let chain = chain.map(|chain| InChain {
+            project: &self.project,
+            chain,
+        });
+        chain.map_or_else(String::new, |c| c.named(project, |n| format!("“{n}”")))
     }
 }
 
@@ -92,7 +98,7 @@ impl Core {
                 .chain
                 .as_ref()
                 .context("This command is no longer a chain.")?;
-            if chain.review(p).map_err(anyhow::Error::msg)? != hash
+            if chain.review(&all, p).map_err(anyhow::Error::msg)? != hash
                 || chain.len_steps() != args.len()
             {
                 bail!("The chain changed. Look over its steps and run it again.");
@@ -104,7 +110,7 @@ impl Core {
             let run = ChainRun {
                 project: p.clone(),
                 id,
-                steps: chain.filled(p).map_err(anyhow::Error::msg)?,
+                steps: chain.filled(&all, p).map_err(anyhow::Error::msg)?,
                 args,
                 asker: None,
                 clock: shown.clock.clone(),

@@ -57,7 +57,7 @@ impl<'a> Placing<'a> {
         }
         // A default goes by where the other computer keeps the folder,
         // which mustn't decide what is read or run here.
-        if let Some(why) = local.and_then(|p| placed_by_user(p, rf.id)) {
+        if let Some(why) = local.and_then(|p| placed_by_user(self.projects, p, rf.id)) {
             let how = match known {
                 Some(_) => "Choose a folder for it in the project".to_string(),
                 None => format!(

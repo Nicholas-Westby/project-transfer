@@ -17,6 +17,8 @@ mod support;
 mod approval;
 mod approval_inputs;
 mod chains;
+mod chains_elsewhere;
+mod chains_elsewhere_kept;
 mod chains_held;
 mod commands;
 mod ends_said;

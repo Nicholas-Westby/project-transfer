@@ -3,7 +3,8 @@
 //! other computer's copy looked like a new project, and a transfer between
 //! them made a second folder beside the first.
 
-use super::projects::update_projects;
+use super::commands::update_commands;
+use crate::chain;
 use crate::model::{FolderId, Project, ProjectId};
 use crate::net::{Connection, Shared};
 use crate::protocol::{ProjectSummary, RemoteProject, Request, Response};
@@ -99,6 +100,7 @@ pub fn rekey(
     if let Some(id) = folders.get(&p.primary) {
         p.primary = *id;
     }
+    chain::follow_link(all, project, to);
     Ok(())
 }
 
@@ -171,12 +173,15 @@ impl Link {
         // No command may start under either id until both the projects
         // and the rate limits name this project the same way.
         let starting = shared.starts.gate.lock().await;
-        update_projects(shared, |all| {
+        update_commands(shared, |all, library| {
             if all.iter().any(|p| p.id == self.to) && !all.iter().any(|p| p.id == self.from) {
                 return Ok(());
             }
-            rekey(all, self.from, self.to, &self.folders)
-                .map_err(|_| "This project changed since the preview. Preview again.".to_string())
+            rekey(all, self.from, self.to, &self.folders).map_err(|_| {
+                "This project changed since the preview. Preview again.".to_string()
+            })?;
+            chain::library_follows(library, self.from, self.to);
+            Ok(())
         })
         .await?;
         shared.starts.follow_link(self.from, self.to);

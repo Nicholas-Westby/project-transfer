@@ -4,6 +4,7 @@ mod approvals;
 mod batch;
 mod between;
 mod chains;
+mod chains_elsewhere;
 mod commands;
 mod compact;
 mod compare;
@@ -262,6 +263,7 @@ pub fn all(dir: &Path) {
         h.get_by_label("Add command").click_accesskit();
     });
     chains::all(dir);
+    chains_elsewhere::all(dir);
     notifications::all(dir);
     help_search::all(dir);
     suggestions::all(dir);

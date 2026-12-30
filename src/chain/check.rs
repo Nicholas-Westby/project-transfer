@@ -2,8 +2,8 @@
 //! limits before this one shows it, as that computer may be changed to
 //! send anything.
 
-use super::{Chain, Group, Item, number};
-use crate::model::{Command, CommandId, Project};
+use super::{Chain, CommandRef, Group, Item, member, number};
+use crate::model::{Command, Project};
 use crate::units;
 
 /// How far groups go inside groups: past this, the editor has no room to
@@ -29,23 +29,47 @@ pub fn eligible(c: &Command) -> bool {
     !c.deleted && c.chain.is_none() && crate::remote_commands::builtin(c).is_none()
 }
 
-pub fn member(p: &Project, id: CommandId) -> Option<&Command> {
-    p.commands.iter().find(|c| c.id == id && eligible(c))
-}
-
 impl Chain {
-    /// Why the chain can't run with the commands `p` has now, and what to
-    /// do about it.
-    pub fn check(&self, p: &Project) -> Result<(), String> {
+    /// Why this chain of `p` can't run with the commands that `p` and the
+    /// other projects of this computer, `all`, have now, and what to do
+    /// about it.
+    pub fn check(&self, all: &[Project], p: &Project) -> Result<(), String> {
         self.check_shape()?;
-        let gone = |(_, s): &(String, &super::Step)| member(p, s.command).is_none();
+        let gone = |(_, s): &(String, &super::Step)| member(all, p, s.command).is_none();
         match self.numbered().into_iter().find(gone) {
-            Some((n, _)) => Err(format!(
-                "The command of step {n} is gone from this project. Choose another one for it, \
-                 or remove the step."
+            Some((n, s)) => Err(format!(
+                "{}. Choose another command for it, or remove the step.",
+                why_gone(all, p, &n, s.command)
             )),
             None => Ok(()),
         }
+    }
+}
+
+/// What stands for the command `which` of a chain of `p` that can't be
+/// found: its name, where the deletion left that, with the project it is
+/// gone from if that is another one that is still here.
+pub fn gone_title(all: &[Project], p: &Project, which: CommandRef) -> String {
+    let from = which.project.and_then(|id| all.iter().find(|p| p.id == id));
+    let of = from.or(which.project.is_none().then_some(p));
+    let was = of.and_then(|of| of.commands.iter().find(|c| c.id == which.id));
+    let label = match was {
+        Some(c) if !c.label.is_empty() => format!("{} (deleted)", c.label),
+        _ => "Missing command".into(),
+    };
+    super::titled(&label, from.map(|p| p.name.as_str()))
+}
+
+/// Why the command `which` of step `n` of a chain of `p` can't be found: a
+/// sentence without its end, for what follows from it.
+pub fn why_gone(all: &[Project], p: &Project, n: &str, which: CommandRef) -> String {
+    let command = format!("The command of step {n} is gone from");
+    match which.project.filter(|id| *id != p.id) {
+        None => format!("{command} this project"),
+        Some(id) => match all.iter().find(|p| p.id == id) {
+            Some(other) => format!("{command} the project {}", other.name),
+            None => format!("The project of step {n} is no longer on this computer"),
+        },
     }
 }
 

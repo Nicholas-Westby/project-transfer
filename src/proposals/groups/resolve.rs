@@ -102,10 +102,11 @@ pub(in crate::proposals) fn plan(
                 matches.push(Runs::Item(at));
             }
         }
+        let allowed = |c| remote_commands::allowed(here.projects, p, c, here.from);
         for c in p
             .commands
             .iter()
-            .filter(|c| !c.deleted && (any || remote_commands::allowed(p, c, here.from)))
+            .filter(|c| !c.deleted && (any || allowed(c)))
         {
             if plain::names(command, &c.label, c.id) {
                 let change = earlier.iter().position(|i| {

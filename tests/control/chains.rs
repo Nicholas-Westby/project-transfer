@@ -19,7 +19,7 @@ fn command_of(core: &AppCore, project: ProjectId, id: CommandId) -> Command {
     p.commands.iter().find(|c| c.id == id).unwrap().clone()
 }
 
-fn untimed_all(stdout: &Value) -> String {
+pub fn untimed_all(stdout: &Value) -> String {
     let lines = stdout.as_str().unwrap().lines();
     lines.map(|l| untimed(l) + "\n").collect()
 }

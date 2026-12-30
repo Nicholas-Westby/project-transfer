@@ -2,7 +2,7 @@
 //! values. Disconnect, Stop, a timeout or a dropped task removes the sheet.
 use super::alerts::Alert;
 use super::{Core, StateHandle};
-use crate::chain::{Chain, Shown};
+use crate::chain::{Chain, Ready, Shown};
 use crate::model::{Command, InstanceId, Project, ProjectId};
 use crate::net::{NotApproved, Refusal};
 use crate::run_files::RunFolder;
@@ -24,7 +24,10 @@ pub struct Approval {
     pub project: ProjectId,
     pub name: String,
     pub command: Command,
+    /// A step of another project says there which folder it runs in.
     pub chain: Option<Chain<Shown>>,
+    /// What the chain is called that this is a step of, in its quotes and
+    /// with its project where that isn't this one.
     pub step_of: Option<String>,
     pub folders: Vec<PathBuf>,
     pub supplied: Vec<Supplied>,
@@ -54,22 +57,29 @@ impl std::fmt::Debug for Approval {
 }
 
 impl Approval {
+    /// Of a chain, `with_steps` says what it runs.
     pub fn new(peer: InstanceId, computer: &str, p: &Project, c: &Command) -> Self {
-        let (chain, steps_stamp) = outline(p, c);
         Self {
             id: Uuid::new_v4(),
             expires: std::time::Instant::now() + crate::model::RemoteTimeout::default().duration(),
-            steps_stamp,
+            steps_stamp: None,
             peer,
             computer: computer.into(),
             project: p.id,
             name: p.name.clone(),
             command: c.clone(),
-            chain,
+            chain: None,
             step_of: None,
             folders: folders(p, c).cloned().collect(),
             supplied: vec![],
         }
+    }
+
+    /// `steps` are the ones that run, for a chain. One that is asked for
+    /// without them is never approved: it isn't what `unchanged` finds.
+    pub fn with_steps(mut self, steps: Option<&Chain<Ready>>) -> Self {
+        (self.chain, self.steps_stamp) = outline(steps);
+        self
     }
 
     /// Notes what the other computer sent for each input of the run:
@@ -107,11 +117,11 @@ impl Approval {
         self.supplied = supplied.collect();
     }
 
-    pub(crate) fn unchanged(&self, p: &Project, c: &Command) -> bool {
+    pub(crate) fn unchanged(&self, p: &Project, c: &Command, steps: Option<&Chain<Ready>>) -> bool {
         if self.command != *c || self.name != p.name || self.project != p.id {
             return false;
         }
-        let (chain, stamp) = outline(p, c);
+        let (chain, stamp) = outline(steps);
         self.folders.iter().eq(folders(p, c)) && self.chain == chain && self.steps_stamp == stamp
     }
 }
@@ -124,18 +134,19 @@ fn folders<'a>(p: &'a Project, c: &Command) -> impl Iterator<Item = &'a PathBuf>
         .filter_map(|f| f.local_path.as_ref())
 }
 
-fn outline(p: &Project, c: &Command) -> (Option<Chain<Shown>>, Option<blake3::Hash>) {
-    let Some(steps) = c.chain.as_ref().and_then(|chain| chain.filled(p).ok()) else {
+fn outline(steps: Option<&Chain<Ready>>) -> (Option<Chain<Shown>>, Option<blake3::Hash>) {
+    let Some(steps) = steps else {
         return (None, None);
     };
     // Bind the parts omitted from Shown. Running a step separately can
     // change its last-run hash without changing the reviewed chain.
     let mut hash = blake3::Hasher::new();
     for (_, step) in steps.numbered() {
-        let c = &step.command;
+        let (c, project) = (&step.command.command, step.command.project);
+        let limits = (c.minimum_s, remote_commands::gated(c));
         serde_json::to_writer(
             &mut hash,
-            &(c.id, c.local(), c.minimum_s, remote_commands::gated(c)),
+            &(project, step.command.primary, c.id, c.local(), limits),
         )
         .expect("command settings are plain data");
     }
@@ -212,7 +223,11 @@ impl Core {
                 _ = check.tick() => {
                     let all = self.shared.projects.read().await;
                     let live = all.iter().find(|p| p.id == request.project).is_some_and(|p| {
-                        p.commands.iter().find(|c| c.id == request.command.id).is_some_and(|c| request.unchanged(p,c))
+                        let c = p.commands.iter().find(|c| c.id == request.command.id);
+                        c.is_some_and(|c| {
+                            let steps = c.chain.as_ref().and_then(|s| s.filled(&all, p).ok());
+                            request.unchanged(p, c, steps.as_ref())
+                        })
                     });
                     if !live {return Err(changed());}
                 }

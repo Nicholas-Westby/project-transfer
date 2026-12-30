@@ -3,24 +3,22 @@
 
 use super::RunClock;
 use super::chain_pieces::Pieces;
-use super::chain_run::{Asking, ChainRun};
 use super::chain_steps::{Halt, Steps, Turn, Went};
 use super::run_files_here::with_files;
 use super::runs::Shown;
 use super::state::RunStatus;
-use crate::chain::{Args, Chain, member};
-use crate::commands;
-use crate::model::{Command, CommandId, Project};
+use crate::chain::{Args, CHAIN_FOLDER, runs_in};
+use crate::commands::{self, for_asker};
+use crate::model::Command;
 use crate::net::{refused, why_not};
 use crate::protocol::StepRun;
 use crate::{command_inputs, input_types, remote_commands, run_files, units};
 use anyhow::{Context, anyhow};
-use std::path::PathBuf;
 use tokio::sync::{MutexGuard, oneshot};
 
 impl Steps<'_> {
     pub(super) async fn command(&self, turn: Turn<'_>) -> Result<Went, Halt> {
-        let (label, nth) = (&turn.command.label, self.count(turn.at));
+        let (label, nth) = (&turn.step.command.label, self.count(turn.at));
         let clock = RunClock::default();
         let status = self.ran(&turn, &clock).await?;
         let (stopped, took) = (self.stop.is_cancelled(), clock.read());
@@ -46,6 +44,7 @@ impl Steps<'_> {
         let run = StepRun {
             step: turn.number.into(),
             run: label.clone(),
+            project: turn.step.from.clone(),
             nth,
             exit_code,
             duration_ms: took.map(units::millis),
@@ -66,27 +65,24 @@ impl Steps<'_> {
     /// that can't start has failed, which the steps after it can put right;
     /// a chain that changed goes no further.
     async fn ran(&self, turn: &Turn<'_>, clock: &RunClock) -> Result<RunStatus, Halt> {
-        let (c, args) = (turn.command, &self.run.args[turn.at]);
+        let (c, args) = (&turn.step.command, &self.run.args[turn.at]);
+        // Its own project's, whose folder, rate limit and history it is.
+        let project = turn.step.project;
         let failed = |why: String| Ok(RunStatus::Failed(why));
-        let label = &c.label;
+        let (label, title) = (&c.label, turn.step.title());
         // What it waits for until it starts is no time of the chain's.
         let held = self.run.clock.hold();
         // A refusal stops the chain. It must not count as a failed run
         // that triggers a fallback or a fresh round of retries.
-        let check = || {
-            self.core
-                .shared
-                .starts
-                .check(self.run.project.id, c)
-                .map_err(anyhow::Error::msg)
-        };
+        let starts = &self.core.shared.starts;
+        let check = || starts.check(project, c).map_err(anyhow::Error::msg);
         check()?;
         let mut waited = false;
         let folder = match run_files::file_inputs(&c.line, &c.input_types).is_empty() {
             true => None,
             false => {
                 waited = true;
-                let copying = format!("Copying files for {} {label}", turn.number);
+                let copying = format!("Copying files for {} {title}", turn.number);
                 self.now(copying).await;
                 match self.files(c, args).await {
                     Ok(folder) => folder,
@@ -99,17 +95,17 @@ impl Steps<'_> {
             && remote_commands::gated(c)
         {
             // Without a chain decision, each gated attempt still needs one.
-            let p = &self.run.project;
-            self.still(&self.core.shared.projects.read().await)?;
-            let mut request = super::Approval::new(who.id, &who.name, p, c);
-            request.step_of = p
-                .commands
-                .iter()
-                .find(|t| t.id == self.run.id)
-                .map(|t| t.label.clone());
+            let mut request = {
+                let all = self.core.shared.projects.read().await;
+                self.still(&all, turn.step)?;
+                let of = all.iter().find(|p| p.id == project);
+                let of = of.context("The step's project was removed.")?;
+                super::Approval::new(who.id, &who.name, of, c)
+            };
+            request.step_of = Some(self.run.named_from(project));
             request.supply(&args.values, folder.as_ref());
             waited = true;
-            let asking = format!("Waiting for approval to run {} {label}", turn.number);
+            let asking = format!("Waiting for approval to run {} {title}", turn.number);
             self.now(asking).await;
             let choice = tokio::select! {
                 () = self.stop.cancelled() => return Err(Halt::Stopped),
@@ -125,7 +121,7 @@ impl Steps<'_> {
             return failed(format!("`{label}` is running already."));
         };
         let all = self.core.shared.projects.read().await;
-        let cwd = self.still(&all)?;
+        let cwd = self.still(&all, turn.step)?;
         check()?;
         let values = match &folder {
             Some(folder) => with_files(&args.values, folder),
@@ -150,23 +146,30 @@ impl Steps<'_> {
         }
         let (tx, rx) = commands::ahead();
         let record = super::PastRun::here(
-            self.run.project.id,
+            project,
             c.id,
-            self.run.step_source(),
+            self.run.step_source(project),
             &env,
             folder.as_ref(),
         );
-        let env = c.environment(env);
+        let mut env = c.environment(env);
+        // `still` has just held it to where the chain's project is now.
+        let home = runs_in(&self.run.project).map(|home| home.display().to_string());
+        env.extend(home.map(|home| (CHAIN_FOLDER.to_string(), home)));
         let running =
             match commands::run_with_input(&c.line, &cwd, &env, tx, self.run.asker.is_none()) {
                 Ok(running) => running,
-                Err(e) => return failed(format!("`{label}` could not start: {e:#}")),
+                Err(e) => {
+                    let why = match self.run.asker {
+                        Some(_) => for_asker(&e),
+                        None => format!("{e:#}"),
+                    };
+                    return failed(format!("`{label}` could not start: {why}"));
+                }
             };
         held.until(running.started);
         let record = record.track(&self.core.ui, clock);
-        let running = self
-            .core
-            .add_run(self.run.project.id, c.id, running, None, folder);
+        let running = self.core.add_run(project, c.id, running, None, folder);
         drop((all, starting));
         if waited {
             self.now(turn.running.clone()).await;
@@ -249,61 +252,4 @@ impl Steps<'_> {
             }
         }
     }
-
-    /// Even an unchanged step may do work that relies on a later one.
-    /// Check the entire review before each start, including retries.
-    fn still(&self, all: &[Project]) -> anyhow::Result<PathBuf> {
-        let ChainRun { project, id, .. } = self.run;
-        let p = all
-            .iter()
-            .find(|p| p.id == project.id)
-            .context("The project was removed, so the rest of the chain did not run.")?;
-        let unchanged = |c: &Command| {
-            member(p, c.id).is_some_and(|now| {
-                (self.run.asker.is_none()
-                    || remote_commands::gated(now) == remote_commands::gated(c))
-                    && now.label == c.label
-                    && now.local() == c.local()
-                    && now.minimum_s == c.minimum_s
-                    && now.line == c.line
-                    && now.description == c.description
-                    && now.input_types == c.input_types
-                    && now.created_on == c.created_on
-            })
-        };
-        let theirs = |asker: &Asking| {
-            let chain = p.commands.iter().find(|c| c.id == *id);
-            let saved = project.commands.iter().find(|c| c.id == *id);
-            chain.zip(saved).is_some_and(|(chain, saved)| {
-                remote_commands::allowed(p, chain, asker.id)
-                    && remote_commands::gated(chain) == remote_commands::gated(saved)
-            })
-        };
-        let same = steps(p, *id) == steps(project, *id)
-            && p.primary == project.primary
-            && primary(p) == primary(project)
-            && self
-                .run
-                .steps
-                .numbered()
-                .iter()
-                .all(|(_, step)| unchanged(&step.command))
-            && self.run.asker.as_ref().is_none_or(theirs);
-        primary(p).filter(|_| same).ok_or_else(|| {
-            anyhow!(
-                "The chain, its folder or one of its commands changed while it ran, so the rest \
-                 of it did not run. Look it over before you run it again."
-            )
-        })
-    }
-}
-
-fn steps(p: &Project, id: CommandId) -> Option<&Chain> {
-    let c = p.commands.iter().find(|c| c.id == id && !c.deleted)?;
-    c.chain.as_ref()
-}
-
-fn primary(p: &Project) -> Option<PathBuf> {
-    let primary = p.folders.iter().find(|f| f.id == p.primary)?;
-    primary.local_path.clone()
 }

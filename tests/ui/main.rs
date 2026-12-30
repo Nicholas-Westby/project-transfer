@@ -21,6 +21,8 @@ mod cards_list;
 mod cards_sides;
 mod chain_editor;
 mod chains;
+mod chains_elsewhere;
+mod chains_elsewhere_menu;
 mod chains_keys;
 mod chains_remote;
 mod changes;

@@ -197,11 +197,9 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
             What::ChangeChain(chains::change(p, c, &wanted, here, earlier)?)
         }
         Proposed::Delete { command } => {
-            let Some(c) = p
-                .commands
-                .iter()
-                .find(|c| c.id == *command && crate::remote_commands::allowed(p, c, here.from))
-            else {
+            let theirs =
+                |c: &&Command| crate::remote_commands::allowed(here.projects, p, c, here.from);
+            let Some(c) = p.commands.iter().filter(theirs).find(|c| c.id == *command) else {
                 return Err(format!(
                     "{me} no longer offers that command to this computer. Ask for the list again."
                 ));

@@ -18,6 +18,7 @@ mod chain_pieces;
 mod chain_run;
 mod chain_save;
 mod chain_steps;
+mod chain_still;
 mod commands;
 mod control;
 mod control_compare;

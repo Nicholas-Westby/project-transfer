@@ -194,7 +194,10 @@ pub fn adopt(
     for f in next.folders.iter_mut().filter(|f| f.local_path.is_none()) {
         // A default goes by what the other computer says of the folder,
         // which mustn't decide what is read or run here.
-        match local.as_ref().and_then(|p| placed_by_user(p, f.id)) {
+        match local
+            .as_ref()
+            .and_then(|p| placed_by_user(projects, p, f.id))
+        {
             Some(why) if chosen.contains_key(&f.id) => {
                 return Err(format!(
                     "`{}` has no place on this computer yet, and {why}, so only you choose \

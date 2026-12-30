@@ -9,7 +9,7 @@ use super::check::Here;
 use super::parts::free_name;
 use super::text::{self, tidy_label};
 use super::{Item, What};
-use crate::chain::{Chain, eligible};
+use crate::chain::{Chain, CommandRef, eligible};
 use crate::model::{Command, CommandId, Project};
 use crate::plain::names;
 use crate::remote_commands;
@@ -23,6 +23,9 @@ pub enum Runs {
     /// The new command of the item at this place of the proposal, which is
     /// there once that item is accepted.
     Item(usize),
+    /// Another project's command, in a chain that the project has. No
+    /// proposal can name one: only this computer's user picks those.
+    Elsewhere(CommandRef),
 }
 
 /// A new chain as it would be saved here.
@@ -112,7 +115,12 @@ pub(super) fn change(
 
 /// The steps of a chain the project has, as a proposal has them.
 pub(super) fn placed_now(chain: &Chain) -> Chain<Runs> {
-    let runs = chain.map(|_, id| Ok::<_, std::convert::Infallible>(Runs::Command(*id)));
+    let runs = chain.map(|_, which| {
+        Ok::<_, std::convert::Infallible>(match which.project {
+            None => Runs::Command(which.id),
+            Some(_) => Runs::Elsewhere(*which),
+        })
+    });
     runs.unwrap_or_else(|never| match never {})
 }
 
@@ -231,7 +239,7 @@ pub(super) fn check_deletion(p: &Project, a: &What, b: &What) -> Result<(), Stri
 fn runs_there(p: &Project, here: &Here) -> String {
     let each = p.commands.iter().filter(|c| eligible(c));
     let names: Vec<String> = each
-        .filter(|c| remote_commands::allowed(p, c, here.from))
+        .filter(|c| remote_commands::allowed(here.projects, p, c, here.from))
         .map(|c| format!("`{}`", c.label))
         .collect();
     match names.is_empty() {

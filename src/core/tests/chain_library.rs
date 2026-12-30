@@ -1,5 +1,6 @@
 //! A shared chain in a project with its own commands and permissions.
 use super::*;
+use crate::chain::CommandRef;
 
 #[test]
 fn shared_chains_bind_by_library_id_and_keep_remote_grants_in_their_project() {
@@ -36,13 +37,13 @@ fn shared_chains_bind_by_library_id_and_keep_remote_grants_in_their_project() {
     let c = &there.commands[3];
     assert!(c.remote.is_none());
     let steps = c.chain.as_ref().unwrap();
-    steps.check(&there).unwrap();
+    steps.check(&[], &there).unwrap();
     assert_eq!(
         steps.commands(),
-        [there.commands[1].id, there.commands[2].id]
+        [there.commands[1].id, there.commands[2].id].map(CommandRef::from)
     );
     let source = h.me.core.state().project(p.id).unwrap().clone();
-    assert!(allowed(&source, &source.commands[2], id(&h.sandbox)));
+    assert!(allowed(&[], &source, &source.commands[2], id(&h.sandbox)));
     assert!(
         h.me.core
             .state()
@@ -68,14 +69,14 @@ fn shared_chains_bind_by_library_id_and_keep_remote_grants_in_their_project() {
         .iter()
         .map(|(_, s)| s.command)
         .collect();
-    assert_eq!(ids, [there.commands[1].id; 2]);
+    assert_eq!(ids, [CommandRef::from(there.commands[1].id); 2]);
     h.me.act(Action::CopySharedCommand(target.id, key));
     let there = linked();
     assert_eq!(there.commands.len(), 6);
     assert!(there.commands[4..].iter().all(|c| c.linked_to.is_none()));
     assert_eq!(
         there.commands[5].chain.as_ref().unwrap().commands(),
-        [there.commands[4].id]
+        [there.commands[4].id.into()]
     );
     h.me.act(Action::DeleteSharedCommand(key));
     assert!(linked().commands[3].linked_to.is_none());

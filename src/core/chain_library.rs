@@ -1,12 +1,13 @@
 //! Shared chains name scripts by library id. Materialize the tree against
 //! each project's own commands, never by matching a possibly ambiguous label.
+//! A step picked from another project is no script to share: it stays that
+//! project's command, which runs in that project's folder, in the library
+//! and wherever the chain is added.
 use super::commands::{live_command, new_command};
 use super::library::live_shared;
-use super::projects::{Edit, project};
-use crate::chain::{self, Chain};
-use crate::model::{
-    Command, CommandId, LocalShare, Project, ProjectId, SharedCommand, SharedCommandId,
-};
+use super::projects::{Edit, position};
+use crate::chain::{self, Chain, CommandRef};
+use crate::model::{Command, LocalShare, Project, ProjectId, SharedCommand, SharedCommandId};
 use crate::remote_commands;
 use crate::shared_commands::stamp_after;
 use crate::transfer::projects::now_ms;
@@ -43,18 +44,55 @@ fn dependency(c: &mut Command, library: &mut Vec<SharedCommand>) -> Edit<SharedC
     Ok(id)
 }
 
+/// The steps of the shared chain `key` as it is, in their order. One can
+/// run a command of `source` there, picked in another project. Saved from
+/// `source`, where it is its own like any other, it must not become a
+/// script that every other project gets a copy of.
+fn steps_now(library: &[SharedCommand], key: SharedCommandId) -> Vec<CommandRef> {
+    let now = library.iter().find(|s| s.id == key);
+    let Some(LocalShare::Chain(steps)) = now.and_then(|s| s.local.as_ref()) else {
+        return Vec::new();
+    };
+    let steps = steps.numbered().into_iter();
+    steps.map(|(_, step)| step.command).collect()
+}
+
 pub(super) fn publish(
     all: &mut [Project],
     library: &mut Vec<SharedCommand>,
     source: ProjectId,
-    id: CommandId,
+    id: crate::model::CommandId,
 ) -> Edit<()> {
-    let p = project(all, source)?;
-    let c = live_command(p, id)?.clone();
+    let at = position(all, source)?;
+    let c = live_command(&mut all[at], id)?.clone();
     let chain = c.chain.as_ref().ok_or("Choose a chain to share.")?;
-    chain.check(p)?;
-    let steps = chain.map(|_, member| dependency(live_command(p, *member)?, library))?;
+    chain.check(all, &all[at])?;
     let key = c.linked_to.unwrap_or_else(SharedCommandId::new_v4);
+    let now = steps_now(library, key);
+    let mut turns: HashMap<_, usize> = HashMap::new();
+    let steps = chain.map(|_, which| {
+        if which.project.is_some() {
+            return Ok(*which);
+        }
+        let member = live_command(&mut all[at], which.id)?;
+        let there = CommandRef {
+            id: which.id,
+            project: Some(source),
+        };
+        // A chain can have the same command as a script and as one that
+        // stays there. Here both read the same, so they are told apart by
+        // which of them comes first.
+        let script = member.linked_to.map(CommandRef::from);
+        let same = |c: &&CommandRef| **c == there || Some(**c) == script;
+        let mut kinds = now.iter().filter(same);
+        let turn = turns.entry(which.id).or_default();
+        let kind = kinds.clone().nth(*turn).or(kinds.next_back());
+        *turn += 1;
+        match kind {
+            Some(kind) if *kind == there => Ok(there),
+            _ => dependency(member, library).map(CommandRef::from),
+        }
+    })?;
     let saved = SharedCommand {
         id: key,
         local: Some(LocalShare::Chain(steps)),
@@ -74,27 +112,31 @@ pub(super) fn publish(
     } else {
         library.push(saved.clone());
     }
-    live_command(p, id)?.linked_to = Some(key);
-    for p in all.iter_mut().filter(|p| p.id != source) {
-        if let Some(i) = p
-            .commands
-            .iter()
-            .position(|c| !c.deleted && c.chain.is_some() && c.linked_to == Some(key))
-        {
-            let chain = materialize(p, library, &saved, true)?;
-            let c = &mut p.commands[i];
-            c.label.clone_from(&saved.label);
-            c.description.clone_from(&saved.description);
-            c.chain = Some(chain);
-            c.updated_at_ms = saved.updated_at_ms;
-            // A step added in another project hasn't been approved here.
-            // Keep the old hashes, pausing remote runs until local review.
-        }
+    live_command(&mut all[at], id)?.linked_to = Some(key);
+    for at in 0..all.len() {
+        let follows = |c: &Command| !c.deleted && c.chain.is_some() && c.linked_to == Some(key);
+        let linked = all[at].commands.iter().position(follows);
+        let Some(i) = linked.filter(|_| all[at].id != source) else {
+            continue;
+        };
+        let mut p = all[at].clone();
+        let chain = materialize(all, &mut p, library, &saved, true)?;
+        let c = &mut p.commands[i];
+        c.label.clone_from(&saved.label);
+        c.description.clone_from(&saved.description);
+        c.chain = Some(chain);
+        c.updated_at_ms = saved.updated_at_ms;
+        // A step added in another project hasn't been approved here.
+        // Keep the old hashes, pausing remote runs until local review.
+        all[at] = p;
     }
     Ok(())
 }
 
+/// The steps of `s` for `p`, which gets the scripts it lacks. `all` are
+/// the projects whose own commands a step may name.
 fn materialize(
+    all: &[Project],
     p: &mut Project,
     library: &[SharedCommand],
     s: &SharedCommand,
@@ -105,11 +147,15 @@ fn materialize(
     };
     steps.check_shape()?;
     let mut added = HashMap::new();
-    let chain = steps.map(|_, key| {
-        if let Some(id) = added.get(key) {
-            return Ok(*id);
+    let chain = steps.map(|_, which| {
+        if let Some(project) = which.project {
+            return Ok(CommandRef::new(project, which.id, p.id));
         }
-        let script = live_shared(library, *key)?;
+        let key = which.id;
+        if let Some(id) = added.get(&key) {
+            return Ok(CommandRef::from(*id));
+        }
+        let script = live_shared(library, key)?;
         if script.line.trim().is_empty() || matches!(script.local, Some(LocalShare::Chain(_))) {
             return Err(
                 "A step is missing its script. Edit the original chain and save it again."
@@ -119,7 +165,7 @@ fn materialize(
         let existing = p
             .commands
             .iter()
-            .find(|c| linked && chain::eligible(c) && c.linked_to == Some(*key));
+            .find(|c| linked && chain::eligible(c) && c.linked_to == Some(key));
         let id = match existing {
             Some(c) => c.id,
             None => {
@@ -129,10 +175,10 @@ fn materialize(
                 id
             }
         };
-        added.insert(*key, id);
-        Ok(id)
+        added.insert(key, id);
+        Ok(CommandRef::from(id))
     })?;
-    chain.check(p)?;
+    chain.check(all, p)?;
     Ok(chain)
 }
 
@@ -146,16 +192,20 @@ fn instantiate(s: &SharedCommand, linked: bool) -> Command {
 }
 
 pub(super) fn add(
-    p: &mut Project,
+    all: &mut [Project],
+    project: ProjectId,
     library: &[SharedCommand],
     s: &SharedCommand,
     linked: bool,
 ) -> Edit<()> {
+    let at = position(all, project)?;
+    let mut p = all[at].clone();
     let mut c = instantiate(s, linked);
     if matches!(s.local, Some(LocalShare::Chain(_))) {
-        c.chain = Some(materialize(p, library, s, linked)?);
+        c.chain = Some(materialize(all, &mut p, library, s, linked)?);
         c.remote = None;
     }
     p.commands.push(c);
+    all[at] = p;
     Ok(())
 }

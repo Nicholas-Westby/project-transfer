@@ -4,31 +4,33 @@
 //! before, under the lock this runs in.
 
 use super::commands::{live_command, new_command};
-use super::projects::Edit;
-use super::proposed_apply::{By, free, ran_for_more};
+use super::projects::{Edit, position};
+use super::proposed_apply::{By, allowed, free, ran_for_more};
 use crate::chain;
 use crate::command_text::CommandText;
-use crate::model::{CommandId, Os, Project};
+use crate::model::{CommandId, Os, Project, ProjectId};
 use crate::proposals::{ChainChange, Item, NewChain, placed};
-use crate::remote_commands;
 use crate::shared_commands::stamp_after;
 use crate::transfer::projects::now_ms;
 
 pub(super) fn add(
-    p: &mut Project,
+    all: &mut [Project],
+    project: ProjectId,
     n: &NewChain,
     text: CommandText,
     items: &[Item],
     by: By<'_>,
 ) -> Edit<(CommandId, String)> {
-    free(p, &text.label, None)?;
+    let at = position(all, project)?;
+    free(&all[at], &text.label, None)?;
     let steps = placed(&n.steps, items)?.tidied();
-    steps.check(p)?;
+    steps.check(all, &all[at])?;
     let mut c = new_command(&text, Os::current(), now_ms(), None);
-    let texts = steps.texts(p);
+    let texts = steps.texts(all, &all[at]);
     c.chain = Some(steps);
     chain::allow(&mut c, vec![by.id], texts);
     let id = c.id;
+    let p = &mut all[at];
     p.commands.push(c);
     let name = by.name;
     Ok((
@@ -42,14 +44,16 @@ pub(super) fn add(
 }
 
 pub(super) fn change(
-    p: &mut Project,
+    all: &mut [Project],
+    project: ProjectId,
     change: &ChainChange,
     after: CommandText,
     items: &[Item],
     by: By<'_>,
 ) -> Edit<(CommandId, String)> {
-    let now = live_command(p, change.command)?.clone();
-    if !remote_commands::allowed(p, &now, by.id) {
+    let at = position(all, project)?;
+    let now = live_command(&mut all[at], change.command)?.clone();
+    if !allowed(all, project, &now, by.id)? {
         return Err(format!(
             "`{}` no longer runs for {}, so the change can't be accepted. Reject it.",
             now.label, by.name
@@ -62,16 +66,16 @@ pub(super) fn change(
         ));
     };
     if after.label != now.label {
-        free(p, &after.label, Some(now.id))?;
+        free(&all[at], &after.label, Some(now.id))?;
     }
     let steps = match &change.steps {
         Some(steps) => placed(steps, items)?.tidied(),
         None => is.clone(),
     };
-    steps.check(p)?;
-    let texts = steps.texts(p);
-    let name = p.name.clone();
-    let c = live_command(p, now.id)?;
+    steps.check(all, &all[at])?;
+    let texts = steps.texts(all, &all[at]);
+    let name = all[at].name.clone();
+    let c = live_command(&mut all[at], now.id)?;
     (c.label, c.description) = (after.label, after.description);
     c.minimum_s = after.minimum_s;
     c.chain = Some(steps);

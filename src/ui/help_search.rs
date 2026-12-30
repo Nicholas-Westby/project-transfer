@@ -93,6 +93,11 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Write a variable that starts with INPUT_, such as \"$INPUT_NOTES\", in a command's script and the command asks for it each time it runs. In the command's editor, choose a type for each input under Asks when it runs. Tick Required for one that must not be left empty. Most types take no empty value, so their inputs are always required. The computer that runs the command checks every value before the script starts.",
     ),
     (
+        "Chains",
+        "sequence several steps groups repeat retry condition other another project common central scripts CHAIN_FOLDER",
+        "Under Add command → Chain, choose commands to run one after another. Steps can stand in groups, repeat up to a limit and depend on how the ones before them went. A step can also run a command of another project: choose From another project in the step's menu, or type the command's name there. It runs in that project's folder, with the variable CHAIN_FOLDER set to the folder of the chain's own project, so scripts kept in one project can serve them all. Before a chain runs, you see each script, and the folder of each that runs elsewhere.",
+    ),
+    (
         "Rate limits",
         "throttle cooldown frequency interval minimum seconds",
         "Choose Rate limit when adding or editing a command or chain to set the time between starts. Your runs and all paired computers share the same limit in this project. A step or retry that hits its limit ends the chain. Transfer status and Compare project have separate limits. Quitting resets the timers.",

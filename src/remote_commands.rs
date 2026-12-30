@@ -4,7 +4,7 @@
 //! shared script can change during library exchange, but a new script or
 //! new input types cannot run remotely without review on this computer.
 //! A chain of commands goes by the same rules (`chain`), with a hash of
-//! each of its commands' texts.
+//! each of its commands' texts, of whichever project they are.
 //!
 //! The text is all that is fixed. A computer that may push changes the
 //! files a command reads or runs, so the window says what ticking such a
@@ -57,8 +57,9 @@ pub fn runs_for_others(c: &Command) -> bool {
 /// Why only this computer's user says where `folder` of `p` is, if that
 /// is so: what other computers do there, to end a sentence with. A place
 /// another computer names, as it does for a folder it sends or hints at
-/// for one it is asked about, could be any folder under home.
-pub fn placed_by_user(p: &Project, folder: FolderId) -> Option<&'static str> {
+/// for one it is asked about, could be any folder under home. A chain of
+/// any project in `all` can have commands of `p` run for them.
+pub fn placed_by_user(all: &[Project], p: &Project, folder: FolderId) -> Option<&'static str> {
     if pushed_by_others(p) {
         return Some("other computers push files to this project");
     }
@@ -77,13 +78,20 @@ pub fn placed_by_user(p: &Project, folder: FolderId) -> Option<&'static str> {
     {
         return Some("other computers check this project's transfer status");
     }
-    let runs = p.primary == folder && p.commands.iter().any(runs_for_others);
+    let runs = p.primary == folder && run_by_others(all, p);
     runs.then_some("other computers run this project's commands in it")
 }
 
-/// Whether `computer` may run `c`, a command of `p`, here.
-pub fn allowed(p: &Project, c: &Command, computer: InstanceId) -> bool {
-    crate::backup::Operation::of(c).is_none() && ticked(c, computer) && !paused(p, c)
+/// Whether other computers may have a command of `p` run in its primary
+/// folder, by itself or in a chain of any project in `all`.
+pub fn run_by_others(all: &[Project], p: &Project) -> bool {
+    p.commands.iter().any(runs_for_others) || chain::others_run_in(all, p.id)
+}
+
+/// Whether `computer` may run `c`, a command of `p`, here. A chain can have
+/// commands of the other projects in `all`.
+pub fn allowed(all: &[Project], p: &Project, c: &Command, computer: InstanceId) -> bool {
+    crate::backup::Operation::of(c).is_none() && ticked(c, computer) && !paused(all, p, c)
 }
 
 /// Whether this computer's user lets `computer` run `c`, be it paused
@@ -105,10 +113,10 @@ fn approved_hash(c: &Command) -> String {
     }
 }
 
-pub fn paused(p: &Project, c: &Command) -> bool {
+pub fn paused(all: &[Project], p: &Project, c: &Command) -> bool {
     let Some(r) = &c.remote else { return false };
     match &c.chain {
-        Some(steps) => chain::paused(p, steps, r),
+        Some(steps) => chain::paused(all, p, steps, r),
         None => {
             r.allowed_hash != approved_hash(c)
                 && (c.linked_to.is_some()
@@ -121,7 +129,8 @@ pub fn paused(p: &Project, c: &Command) -> bool {
 pub fn offered(projects: &[Project], computer: InstanceId) -> Vec<RemoteCommand> {
     let mut list = Vec::new();
     for p in projects {
-        for c in p.commands.iter().filter(|c| allowed(p, c, computer)) {
+        let mine = |c: &&Command| allowed(projects, p, c, computer);
+        for c in p.commands.iter().filter(mine) {
             let description = match builtin(c) {
                 None => c.description.clone(),
                 Some(COMPARE_PROJECT) if c.description.is_empty() => COMPARE_DESCRIPTION.into(),
@@ -150,7 +159,7 @@ pub fn offered(projects: &[Project], computer: InstanceId) -> Vec<RemoteCommand>
                 chain: c
                     .chain
                     .as_ref()
-                    .and_then(|steps| steps.remote_outline(p).ok()),
+                    .and_then(|steps| steps.remote_outline(projects, p).ok()),
             });
         }
     }
@@ -167,7 +176,7 @@ pub fn to_run(
 ) -> Option<(&Project, &Command)> {
     let p = projects.iter().find(|p| p.id == project)?;
     let c = p.commands.iter().find(|c| c.id == command)?;
-    allowed(p, c, computer).then_some((p, c))
+    allowed(projects, p, c, computer).then_some((p, c))
 }
 
 /// This computer's user changed `c`'s text: that text is what the

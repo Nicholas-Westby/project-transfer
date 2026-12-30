@@ -9,7 +9,7 @@ fn chain(steps: Vec<Item>) -> Chain {
 
 fn step(n: u128) -> Item {
     Item::Step(Step {
-        command: uuid::Uuid::from_u128(n),
+        command: uuid::Uuid::from_u128(n).into(),
         when: When::Always,
         repeat: None,
     })
@@ -25,7 +25,7 @@ fn group(steps: Vec<Item>) -> Item {
 /// "1 [2 3] 4"
 fn said(steps: &[Item]) -> String {
     let each = steps.iter().map(|i| match i {
-        Item::Step(s) => s.command.as_u128().to_string(),
+        Item::Step(s) => s.command.id.as_u128().to_string(),
         Item::Group(g) => format!("[{}]", said(&g.steps)),
     });
     each.collect::<Vec<_>>().join(" ")

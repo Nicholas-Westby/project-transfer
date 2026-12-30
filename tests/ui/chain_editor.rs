@@ -43,7 +43,11 @@ fn a_pointer_can_build_reorder_and_save_a_nested_chain() {
         .into_iter()
         .map(|(n, s)| (n, s.command))
         .collect();
-    assert_eq!(saved, [("1.1.1".into(), DEPS), ("1.1.2".into(), HOOKS)]);
+    let want = [
+        ("1.1.1".into(), DEPS.into()),
+        ("1.1.2".into(), HOOKS.into()),
+    ];
+    assert_eq!(saved, want);
 }
 
 #[test]
@@ -85,12 +89,15 @@ fn a_long_command_picker_scrolls_to_the_choice_in_a_small_window() {
     h.run_ok();
     h.key_press(egui::Key::Enter);
     h.run_ok();
-    assert_eq!(focused_name(&h), "Install git hooks");
+    // So many come with a field that finds one.
+    let field = "Search commands for step 1";
+    assert_eq!(focused_name(&h), field);
+    let field = h.get_by_role_and_label(Role::TextInput, field).rect();
     let item = h
         .get_by_role_and_label(Role::MenuItemRadio, "Install git hooks")
         .rect();
     assert!(
-        item.top() >= 0.0 && item.bottom() <= SMALLEST[1],
+        item.top() >= field.bottom() && item.bottom() <= SMALLEST[1],
         "selected item {item:?}"
     );
     h.key_press(egui::Key::Enter);

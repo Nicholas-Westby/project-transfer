@@ -52,7 +52,7 @@ impl Host {
     }
 
     fn runs_for_sandbox(&self) -> bool {
-        allowed(&self.project(), &self.chain(), id(&self.sandbox))
+        allowed(&[], &self.project(), &self.chain(), id(&self.sandbox))
     }
 }
 
@@ -144,7 +144,7 @@ fn editing_a_copy_in_another_project_leaves_a_paused_chain_paused() {
     {
         let mut all = h.me.core.core.shared.projects.blocking_write();
         all[0].commands[0].line = line.into();
-        assert!(paused(&all[0], &all[0].commands[2]));
+        assert!(paused(&all, &all[0], &all[0].commands[2]));
         all.push(other);
     }
     h.me.act(Action::EditCommand(
@@ -153,7 +153,7 @@ fn editing_a_copy_in_another_project_leaves_a_paused_chain_paused() {
         CommandText::new("Build", line),
     ));
     let all = h.me.store().load_projects().unwrap();
-    assert!(paused(&all[0], &all[0].commands[2]));
+    assert!(paused(&all, &all[0], &all[0].commands[2]));
     assert_eq!(h.said(), "Saved command `Build`.");
 }
 
@@ -188,7 +188,7 @@ fn a_text_its_user_did_not_see_holds_the_chain_back() {
     let before = edit_of(&p, Some(h.release), h.chain().chain.unwrap());
     let mut changed = h.me.store().load_projects().unwrap();
     changed[0].commands[1].line = "echo from elsewhere".into();
-    assert!(paused(&changed[0], &changed[0].commands[2]));
+    assert!(paused(&changed, &changed[0], &changed[0].commands[2]));
     assert!(offered(&changed, id(&h.sandbox)).is_empty());
 
     h.me.act(Action::EditCommand(

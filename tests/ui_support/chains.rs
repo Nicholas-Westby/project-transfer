@@ -24,7 +24,7 @@ pub const ROLL_BACK: Uuid = Uuid::from_u128(905);
 
 pub const CHECK_LINE: &str = "curl --fail --silent http://127.0.0.1:8080/health";
 
-fn command(id: Uuid, label: &str, line: &str) -> Command {
+pub fn command(id: Uuid, label: &str, line: &str) -> Command {
     Command {
         id,
         label: label.into(),
@@ -95,7 +95,7 @@ pub fn with_release(s: &mut UiState, computers: &[InstanceId]) {
     with_commands(s);
     let mut c = command(RELEASE, "Release", "");
     c.description = "Tests, builds and deploys the app.".into();
-    add(&mut s.projects[0], c, release(), computers);
+    add(&mut s.projects, c, release(), computers);
 }
 
 /// `Prepare workspace`, of the seed's own two commands, which ask for
@@ -106,27 +106,30 @@ pub fn with_plain(s: &mut UiState) -> CommandId {
         on(When::Always, step(HOOKS)),
         again(Until::Passes, 5, 0, step(DEPS)),
     ]);
-    add(&mut s.projects[0], c, steps, &[]);
+    add(&mut s.projects, c, steps, &[]);
     RELEASE
 }
 
-fn add(p: &mut Project, mut c: Command, steps: Chain, computers: &[InstanceId]) {
-    let texts = steps.texts(p);
+/// `c`, a chain of `steps`, as the first command of the first project.
+pub fn add(all: &mut [Project], mut c: Command, steps: Chain, computers: &[InstanceId]) {
+    let texts = steps.texts(all, &all[0]);
     c.chain = Some(steps);
     chains::allow(&mut c, computers.to_vec(), texts);
-    p.commands.insert(0, c);
+    all[0].commands.insert(0, c);
 }
 
 /// What Desktop Swift Heron says of `c`, a chain it runs for this computer.
-fn offered_as(p: &Project, c: &Command) -> RemoteCommand {
-    let steps = c.chain.as_ref().expect("a chain");
-    let mut outline = steps.outline(p).expect("its commands are there");
+pub fn offered_as(all: &[Project], c: &Command) -> RemoteCommand {
+    let (p, steps) = (&all[0], c.chain.as_ref().expect("a chain"));
+    let mut outline = steps.outline(all, p).expect("its commands are there");
     // Made there, as it is there that they run.
     outline.chain = outline
         .chain
         .map(|_, c| {
             Ok::<_, ()>(Shown {
                 created_on: Os::MacOs,
+                // Which that computer keeps to itself.
+                folder: None,
                 ..c.clone()
             })
         })
@@ -151,10 +154,10 @@ fn offered_as(p: &Project, c: &Command) -> RemoteCommand {
 pub fn offered(s: &mut UiState) {
     let mut there = s.clone();
     with_release(&mut there, &[]);
-    let release = offered_as(&there.projects[0], &there.projects[0].commands[0]);
+    let release = offered_as(&there.projects, &there.projects[0].commands[0]);
     let mut nightly = command(Uuid::from_u128(910), "Nightly", "");
     nightly.chain = Some(chain([on(When::Always, step(TEST)), step(BUILD)]));
-    let nightly = offered_as(&there.projects[0], &nightly);
+    let nightly = offered_as(&there.projects, &nightly);
     s.remote_commands.insert(DESKTOP, vec![release, nightly]);
 }
 
@@ -197,7 +200,8 @@ pub fn proposed_change(s: &mut UiState, others: &[InstanceId]) {
     let mut steps = release();
     *steps.steps[0].repeat_mut() = None;
     steps.steps.pop();
-    let steps = steps.map(|_, id| Ok::<_, ()>(Runs::Command(*id))).unwrap();
+    let steps = steps.map(|_, c| Ok::<_, ()>(Runs::Command(c.id)));
+    let steps = steps.unwrap();
     let change = What::ChangeChain(ChainChange {
         command: RELEASE,
         label: None,

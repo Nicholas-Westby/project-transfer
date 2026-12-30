@@ -308,7 +308,7 @@ must not overlap the recovery folder.
   at an earlier one that fails, join them with `&&` on macOS and Linux. On
   Windows put `if ($LASTEXITCODE) { exit $LASTEXITCODE }` after a program,
   also in a `.ps1` file that the script calls, which passes otherwise.
-- **Chain** runs a project's commands one after another. Put steps in groups,
+- **Chain** runs commands one after another. Put steps in groups,
   and groups in groups. The line above each says when it runs, such as **If
   all earlier steps passed**. A step or a group can repeat until it passes,
   until it fails or several times, always with a limit. **Stop** ends it all.
@@ -316,9 +316,20 @@ must not overlap the recovery folder.
   computer's library. Choose a linked chain to follow edits or a separate
   copy to make changes independently. New links reuse matching shared steps.
   Check each project's saved values and permissions before running.
+- A chain's step can also run a command of another project, such as one that
+  keeps the scripts you use everywhere. Choose **From another project** below
+  this project's commands, or type the command's name there. The step runs in
+  its own project's folder, by that project's saved values, rate limit and
+  history, and always as the command is there now. Every step of a chain
+  finds the folder of the chain's own project in `$CHAIN_FOLDER`, or
+  `$env:CHAIN_FOLDER` on PowerShell, so `./format.sh "$CHAIN_FOLDER"` works
+  for each project whose chain uses it.
+  Shared with other projects, the chain runs that same command in all of them.
 - **Remote runs** lets selected paired computers run a command or a chain on
   its host. A chain runs its commands for them even if you haven't shared
-  those by themselves, and the app names the ones it adds. Review scripts and
+  those by themselves, and the app names the ones it adds. That goes for
+  commands of other projects too: a computer that may push to one of those
+  can change the files such a step runs. Review scripts and
   grant access only to computers you trust. Tick **Require approval for
   every remote run** to review the request on the host. **Approve once**
   covers the entire chain, including retries, for that run. When the chain

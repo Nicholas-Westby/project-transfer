@@ -4,7 +4,7 @@
 
 use super::Core;
 use super::run_files_here::with_files;
-use crate::chain::Chain;
+use crate::chain::{Chain, Ready, runs_in};
 use crate::command_inputs;
 use crate::input_types;
 use crate::model::{Command, InstanceId, Project};
@@ -62,11 +62,14 @@ impl Core {
         self.shared.starts.check(p.id, c).map_err(Refusal::same)?;
         let steps = match &c.chain {
             None => None,
-            Some(chain) => Some(chain.filled(p).map_err(Refusal::same)?),
+            Some(chain) => Some(chain.filled(&all, p).map_err(Refusal::same)?),
         };
         // What runs is what its asker looked over, every step of it that
         // it gets to read.
-        let stamp = c.chain.as_ref().and_then(|c| c.remote_outline(p).ok());
+        let stamp = c
+            .chain
+            .as_ref()
+            .and_then(|c| c.remote_outline(&all, p).ok());
         if stamp.map(|o| o.stamp) != run.chain {
             return Err(Refusal {
                 theirs: format!(
@@ -78,29 +81,38 @@ impl Core {
                 )),
             });
         }
-        let primary = p.folders.iter().find(|f| f.id == p.primary);
-        let Some(cwd) = primary.and_then(|f| f.local_path.clone()) else {
+        let unplaced = match runs_in(p) {
+            Some(_) => steps.as_ref().and_then(unplaced),
+            None => Some(p.name.as_str()),
+        };
+        if let Some(name) = unplaced {
             return Err(Refusal {
                 theirs: format!(
-                    "`{label}` can't run on {me} yet: the primary folder of `{}` isn't set up \
-                     there.",
-                    p.name
+                    "`{label}` can't run on {me} yet: the primary folder of `{name}` isn't set \
+                     up there."
                 ),
                 ours: Some(format!(
-                    "it asked to run `{label}`, but `{}` has no primary folder on this \
-                     computer. Choose one, then it can.",
-                    p.name
+                    "it asked to run `{label}`, but `{name}` has no primary folder on this \
+                     computer. Choose one, then it can."
                 )),
             });
-        };
+        }
         Ok(Allowed {
             command: c.clone(),
-            steps,
             project: p.clone(),
-            cwd,
+            cwd: runs_in(p).map(PathBuf::from).unwrap_or_default(),
+            steps,
             me,
         })
     }
+}
+
+/// The other project that a step of the chain runs in and that has no
+/// folder for that here, if there is one.
+fn unplaced(steps: &Chain<Ready>) -> Option<&str> {
+    let steps = steps.numbered().into_iter().map(|(_, s)| &s.command);
+    let mut unplaced = steps.filter(|r| r.folder.is_none());
+    unplaced.find_map(|r| r.from.as_deref())
 }
 
 impl Allowed {
@@ -124,8 +136,9 @@ impl Allowed {
             return env.map(Some).map_err(refused);
         };
         for ((number, step), args) in steps.numbered().iter().zip(steps.args(&given, None)) {
-            if let Err(why) = values_for(&step.command, &args.values, &self.cwd) {
-                let name = &step.command.label;
+            let (c, folder) = (&step.command.command, step.command.folder.as_ref());
+            if let Err(why) = values_for(c, &args.values, folder.unwrap_or(&self.cwd)) {
+                let name = step.command.title();
                 return Err(Refusal::same(format!(
                     "`{label}` did not run. Step {number}, `{name}`: {why}"
                 )));
@@ -179,9 +192,10 @@ pub(super) struct Asker<'a> {
 pub(super) struct Allowed {
     pub(super) command: Command,
     /// For a chain, its steps with the commands as they are now.
-    pub(super) steps: Option<Chain<Command>>,
+    pub(super) steps: Option<Chain<Ready>>,
     pub(super) project: Project,
-    /// Where it runs: the project's primary folder.
+    /// Where it runs: the project's primary folder. A step of another
+    /// project has its own.
     pub(super) cwd: PathBuf,
     /// This computer's name, for what the asker is told.
     pub(super) me: String,

@@ -10,6 +10,7 @@ pub mod compact;
 pub mod drawn;
 pub mod drive;
 pub mod edges;
+pub mod elsewhere;
 pub mod lint;
 pub mod list;
 pub mod lit;

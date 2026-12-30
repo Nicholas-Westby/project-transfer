@@ -61,7 +61,7 @@ fn ticking_a_computer_lets_it_run_the_command_and_keeps_the_command_here() {
     let before = h.token().updated_at_ms;
     h.allow();
     let c = h.token();
-    assert!(allowed(&h.me.project(), &c, id(&h.sandbox)));
+    assert!(allowed(&[], &h.me.project(), &c, id(&h.sandbox)));
     assert!(kept_here(&c));
     assert!(c.updated_at_ms > before, "its deletion elsewhere must win");
     let sandbox = name(&h.sandbox);
@@ -76,7 +76,7 @@ fn ticking_a_computer_lets_it_run_the_command_and_keeps_the_command_here() {
     h.me.act(Action::AllowRemoteRuns(h.project, h.token, vec![]));
     let c = h.token();
     assert!(
-        kept_here(&c) && !allowed(&h.me.project(), &c, id(&h.sandbox)),
+        kept_here(&c) && !allowed(&[], &h.me.project(), &c, id(&h.sandbox)),
         "{c:?}"
     );
     assert_eq!(
@@ -118,8 +118,8 @@ fn its_own_users_edit_is_what_other_computers_run_next() {
     ));
     let c = h.token();
     assert_eq!(c.line, "gh auth token --hostname example.com");
-    assert!(allowed(&h.me.project(), &c, id(&h.sandbox)), "{c:?}");
-    assert!(!paused(&h.me.project(), &c));
+    assert!(allowed(&[], &h.me.project(), &c, id(&h.sandbox)), "{c:?}");
+    assert!(!paused(&[], &h.me.project(), &c));
 }
 
 #[test]
@@ -128,23 +128,23 @@ fn sharing_keeps_grants_local_and_a_peer_edit_pauses_remote_runs() {
     h.allow();
     h.me.act(Action::ShareCommand(h.project, h.token));
     let shared = h.token().linked_to.unwrap();
-    assert!(allowed(&h.me.project(), &h.token(), id(&h.sandbox)));
+    assert!(allowed(&[], &h.me.project(), &h.token(), id(&h.sandbox)));
     h.me.act(Action::EditSharedCommand(
         shared,
         CommandText::new("Token", "echo new"),
     ));
-    assert!(allowed(&h.me.project(), &h.token(), id(&h.sandbox)));
+    assert!(allowed(&[], &h.me.project(), &h.token(), id(&h.sandbox)));
     let mut all = vec![h.me.project()];
     let mut library = h.me.core.state().shared_commands.clone();
     library[0].updated_at_ms += 10;
     library[0].line = "echo changed".into();
     crate::shared_commands::reconcile(&mut all, &mut library);
     let c = &all[0].commands[0];
-    assert!(paused(&all[0], c));
+    assert!(paused(&all, &all[0], c));
     assert!(crate::remote_commands::offered(&all, id(&h.sandbox)).is_empty());
     h.me.act(Action::AllowRemoteRuns(h.project, h.token, vec![]));
     h.allow();
-    assert!(allowed(&h.me.project(), &h.token(), id(&h.sandbox)));
+    assert!(allowed(&[], &h.me.project(), &h.token(), id(&h.sandbox)));
 }
 
 #[test]
@@ -180,7 +180,7 @@ fn a_command_can_be_added_already_running_for_a_computer() {
     ));
     let p = h.me.project();
     let c = p.commands.iter().find(|c| c.label == "Status").unwrap();
-    assert!(allowed(&h.me.project(), c, id(&h.sandbox)));
+    assert!(allowed(&[], &h.me.project(), c, id(&h.sandbox)));
     // Only paired computers: nothing could ask as another.
     assert_eq!(c.remote.as_ref().unwrap().computers, vec![id(&h.sandbox)]);
     let sandbox = name(&h.sandbox);

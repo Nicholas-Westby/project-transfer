@@ -74,7 +74,7 @@ fn each_remote_chain_step_needs_its_own_approval_and_stop_withdraws_it() {
     let first = pending(&pair, None);
     assert_eq!(
         pair.host.state().approvals[0].step_of.as_deref(),
-        Some("Release")
+        Some("“Release”")
     );
     pair.host.act(Action::AnswerRun(first, true));
     let second = pending(&pair, Some(first));

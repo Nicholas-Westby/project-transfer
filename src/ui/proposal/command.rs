@@ -89,7 +89,8 @@ pub fn change(ui: &mut Ui, a: &Asked, p: &Project, item: &Item, c: &Change, show
     if !others.is_empty() {
         widgets::caution(ui, &runs_changed_for(&others));
     }
-    if let Some(chains) = edit_reaches(a.s, |project, x| project.id == p.id && x.id == now.id) {
+    let edited = |project: &Project, x: &Command| project.id == p.id && x.id == now.id;
+    if let Some(chains) = edit_reaches(a.s, p.id, edited) {
         widgets::caution(ui, &chains);
     }
 }
@@ -154,7 +155,7 @@ pub fn deletion(ui: &mut Ui, s: &UiState, p: &Project, c: &Command, shown: &Show
         }
     };
     widgets::caution(ui, what);
-    if let Some(chains) = deletion_reaches(p, c.id) {
+    if let Some(chains) = deletion_reaches(s, p.id, c.id) {
         widgets::caution(ui, &chains);
     }
 }

@@ -8,6 +8,8 @@ mod alerts;
 mod approvals;
 mod backup;
 mod chains;
+mod chains_elsewhere;
+mod chains_elsewhere_shared;
 mod chains_shared;
 mod chains_steps;
 mod control;

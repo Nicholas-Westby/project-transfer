@@ -3,7 +3,7 @@
 //! allowed per command, whatever else is.
 #![allow(dead_code)]
 
-use crate::chain_support::{named, new_chain};
+use crate::chain_support::{named, new_chain_in};
 use crate::core_support::{NONE, pairing_between, start, start_with_api, wait};
 use project_transfer::chain::Chain;
 use project_transfer::command_text::CommandText;
@@ -142,9 +142,9 @@ impl Pair {
     /// sandbox knows it by.
     pub fn offered_chain(&self, project: ProjectId, label: &str, steps: Chain) -> CommandId {
         let host = self.host.state();
-        let p = host.project(project).unwrap().clone();
+        let p = host.project(project).unwrap();
+        let edit = new_chain_in(&host.projects, p, label, steps, &[self.sandbox_id]);
         drop(host);
-        let edit = new_chain(&p, label, steps, &[self.sandbox_id]);
         self.host.act(Action::SaveChain(edit.into()));
         self.host.settle();
         let host = self.host.state();

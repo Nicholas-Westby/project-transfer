@@ -2,6 +2,7 @@
 //! member of the project and never touches files on disk.
 
 use super::Core;
+use crate::chain;
 use crate::model::{Description, Folder, FolderId, Project, ProjectId};
 use crate::transfer::home;
 use crate::transfer::projects::{now_ms, update_projects};
@@ -87,6 +88,7 @@ impl Core {
                     .map(|c| c.id),
             );
             all.retain(|p| p.id != id);
+            chain::forget_gone(all);
             Ok(format!(
                 "Removed project `{name}` from this computer. Its files are still on disk."
             ))
@@ -227,9 +229,15 @@ const GONE_PROJECT: &str = "That project is no longer on this computer.";
 const GONE_FOLDER: &str = "That folder is no longer part of the project.";
 
 pub(super) fn project(all: &mut [Project], id: ProjectId) -> Edit<&mut Project> {
-    all.iter_mut()
-        .find(|p| p.id == id)
-        .ok_or_else(|| GONE_PROJECT.to_string())
+    let at = position(all, id)?;
+    Ok(&mut all[at])
+}
+
+/// Where the project is among `all`, for an edit that looks at the others
+/// as well.
+pub(super) fn position(all: &[Project], id: ProjectId) -> Edit<usize> {
+    let at = all.iter().position(|p| p.id == id);
+    at.ok_or_else(|| GONE_PROJECT.to_string())
 }
 
 pub(super) fn required(text: &str, why: &str) -> Edit<String> {

@@ -255,6 +255,8 @@ fn missing_folder_fails_clearly() {
         )
     );
     assert!(rx.try_recv().is_err());
+    let told = for_asker(&err.context("It broke"));
+    assert!(!told.contains("gone") && told.contains("primary folder"));
 }
 
 /// The system's own words for it name neither the script nor a remedy.

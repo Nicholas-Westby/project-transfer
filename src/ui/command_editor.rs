@@ -93,12 +93,10 @@ impl App {
                     keep,
                     linked.is_some() || d.share,
                 );
-                let reaches = match linked {
-                    Some(shared) => {
-                        edit_reaches(s, |_, c| !c.deleted && c.linked_to == Some(shared))
-                    }
-                    None => edit_reaches(s, |p, c| p.id == d.project && c.id == d.id),
-                };
+                let reaches = edit_reaches(s, d.project, |p, c| match linked {
+                    Some(shared) => !c.deleted && c.linked_to == Some(shared),
+                    None => p.id == d.project && c.id == d.id,
+                });
                 for said in elsewhere.iter().chain(&reaches) {
                     ui.add_space(4.0);
                     widgets::caution(ui, said);

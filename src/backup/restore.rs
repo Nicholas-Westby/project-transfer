@@ -60,6 +60,7 @@ fn write(store: &Store, mut archive: Archive, restoring: bool) -> anyhow::Result
             }
         }
         crate::shared_commands::reconcile(&mut archive.projects, &mut archive.shared_commands);
+        crate::chain::forget_gone(&mut archive.projects);
     } else {
         settings.project_groups = archive.project_groups.unwrap_or_default();
     }

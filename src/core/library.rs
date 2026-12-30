@@ -2,7 +2,7 @@
 //! project, linked or as a separate copy, is a project edit in `commands.rs`.
 
 use super::Core;
-use super::chain_save::{chains_follow, linked};
+use super::chain_save::{chains_follow, follows, linked};
 use super::commands::command_text;
 use super::projects::Edit;
 use crate::chain;
@@ -37,7 +37,8 @@ impl Core {
                 let Some(crate::model::LocalShare::Chain(steps)) = &entry.local else {
                     return false;
                 };
-                !entry.deleted && steps.commands().contains(&shared)
+                // Without a project, a step of it is a shared command.
+                !entry.deleted && steps.commands().contains(&shared.into())
             };
             if let Some(chain) = library.iter().find(depends) {
                 return Err(format!(
@@ -117,7 +118,7 @@ pub(super) fn edit_shared(
     for c in all
         .iter_mut()
         .flat_map(|p| &mut p.commands)
-        .filter(|c| linked(id)(c))
+        .filter(|c| follows(c, id))
     {
         if s.local.is_some() {
             let mut local = c.local().for_line(&s.line);
@@ -129,12 +130,13 @@ pub(super) fn edit_shared(
             r.allowed_hash = now.clone();
         }
     }
-    chain::text_edited(all, linked(id), None, &now);
+    let edited = linked(all, id);
+    chain::text_edited(all, &edited, None, &now);
     let said = match uses(all, id) {
         0 | 1 => format!("Saved shared command `{}`.", s.label),
         n => format!("Saved shared command `{}`, used in {n} projects.", s.label),
     };
-    Ok(said + &chains_follow(all, linked(id)))
+    Ok(said + &chains_follow(all, None, &edited))
 }
 
 /// How many projects have a command linked to `id`.

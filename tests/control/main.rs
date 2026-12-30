@@ -20,6 +20,7 @@ mod support;
 
 mod access;
 mod chains;
+mod chains_elsewhere;
 mod compare;
 mod compare_command;
 mod ends;

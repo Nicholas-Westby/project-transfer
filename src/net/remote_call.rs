@@ -130,6 +130,7 @@ impl Connection {
                         tell(RunEvent::Step(StepRun {
                             step: tidy(&step.step, AT_ROOM),
                             run: tidy(&step.run, AT_ROOM),
+                            project: step.project.map(|p| tidy(&p, AT_ROOM)),
                             ..step
                         }));
                     }

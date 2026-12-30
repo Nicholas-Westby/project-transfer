@@ -70,7 +70,7 @@ fn why(result: Result<Vec<Item>, Vec<ItemProblem>>) -> String {
 #[test]
 fn a_computer_that_has_the_project_too_moves_any_command_there() {
     let p = site();
-    assert!(!remote_commands::allowed(&p, &p.commands[1], LAPTOP));
+    assert!(!remote_commands::allowed(&[], &p, &p.commands[1], LAPTOP));
     for command in ["Deploy", "deploy", &KEPT.to_string()] {
         let items = moved(&p, command, &[SITE]).unwrap();
         assert_eq!(targets(items), [Runs::Command(KEPT)], "{command}");

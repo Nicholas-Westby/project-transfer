@@ -22,7 +22,7 @@ fn an_edited_or_missing_step_cannot_run_an_old_review() {
     assert!(f.last_activity().text.contains("changed"));
     assert!(!f.core.state().command_runs.contains_key(&c.id));
     f.act(Action::DeleteCommand(p.id, child));
-    assert!(c.chain.unwrap().check(&f.project()).is_err());
+    assert!(c.chain.unwrap().check(&[], &f.project()).is_err());
 }
 
 /// What was looked over is what runs, down to the last of the times a step
@@ -83,7 +83,7 @@ fn a_chain_never_travels_and_holds_no_chain_or_built_in_command() {
     assert!(crate::remote_commands::from_peer(&c).chain.is_none());
     p.commands.push(crate::remote_commands::push_files(&[], 1));
     for n in [1, 2] {
-        assert!(chain([step(p.commands[n].id)]).check(&p).is_err());
+        assert!(chain([step(p.commands[n].id)]).check(&[], &p).is_err());
     }
     let mut renamed = edit_of(&p, Some(c.id), c.chain.unwrap());
     renamed.name = "Renamed".into();

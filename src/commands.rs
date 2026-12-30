@@ -3,7 +3,7 @@ use crate::model::Command;
 use anyhow::Context;
 use pieces::pump;
 use sha2::{Digest, Sha256};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -144,6 +144,20 @@ fn passwd_shell() -> Option<std::ffi::OsString> {
     }
 }
 
+/// The folder that a command runs in isn't there.
+#[derive(Debug, thiserror::Error)]
+#[error("The primary folder {} does not exist on this computer.", .0.display())]
+struct NoFolder(PathBuf);
+
+/// Why a run could not start, for the computer that asked for it: no
+/// computer hears where a project is on this one.
+pub(crate) fn for_asker(e: &anyhow::Error) -> String {
+    match e.is::<NoFolder>() {
+        true => "its project's primary folder isn't there.".into(),
+        false => format!("{e:#}"),
+    }
+}
+
 /// Errors (missing folder, shell cannot start) are only returned, never sent on
 /// `out`; `CommandOutput::Failed` is for failures after the command started.
 /// `env` holds the values of the command's inputs.
@@ -164,10 +178,7 @@ pub(crate) fn run_with_input(
     local: bool,
 ) -> anyhow::Result<Running> {
     if !cwd.is_dir() {
-        anyhow::bail!(
-            "The primary folder {} does not exist on this computer.",
-            cwd.display()
-        );
+        anyhow::bail!(NoFolder(cwd.to_owned()));
     }
     if line.contains('\0') {
         anyhow::bail!(
@@ -181,8 +192,8 @@ pub(crate) fn run_with_input(
     let job = job::Job::new().context("could not set up the command's job object")?;
     #[cfg(windows)]
     let mut shell = powershell::shell(env, local);
+    give(&mut shell, env);
     shell
-        .envs(env.iter().map(|(var, value)| (var, value)))
         .current_dir(cwd)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -260,6 +271,29 @@ pub(crate) fn run_with_input(
         job,
         done,
     })
+}
+
+/// Hands on the values in `env`, and the folder of a chain's project from
+/// there alone. An app that a step of a chain started, as an installer
+/// opens one again, still has that chain's, and a command that runs by
+/// itself would work on a project it has nothing to do with.
+fn give(shell: &mut std::process::Command, env: &[(String, String)]) {
+    shell.env_remove(crate::chain::CHAIN_FOLDER);
+    shell.envs(env.iter().map(|(var, value)| (var, value)));
+}
+
+#[test]
+fn only_a_step_of_a_chain_is_told_of_its_project() {
+    let folder = crate::chain::CHAIN_FOLDER;
+    let gets = |env: &[(String, String)]| {
+        let mut shell = std::process::Command::new("sh");
+        give(&mut shell, env);
+        let told = shell.get_envs().find(|(var, _)| *var == folder);
+        told.map(|(_, value)| value.map(|v| v.to_owned()))
+    };
+    assert_eq!(gets(&[]), Some(None), "taken away");
+    let here = [(folder.to_string(), "/dev/garden".to_string())];
+    assert_eq!(gets(&here), Some(Some("/dev/garden".into())));
 }
 
 #[cfg(test)]

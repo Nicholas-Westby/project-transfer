@@ -150,7 +150,8 @@ pub(super) fn ran_for<'p>(
 ) -> Result<&'p Command, String> {
     let found = p.commands.iter().find(|c| c.id == id && !c.deleted);
     let runs = found.filter(|c| {
-        remote_commands::allowed(p, c, here.from) && remote_commands::builtin(c).is_none()
+        remote_commands::allowed(here.projects, p, c, here.from)
+            && remote_commands::builtin(c).is_none()
     });
     runs.ok_or_else(|| {
         format!(
@@ -204,8 +205,8 @@ pub(super) fn free_name(
         .find_map(|e| named(e).filter(|n| alike(n, label)));
     if let Some(c) = taken {
         // Only a command that runs for it is the other computer's to change.
-        let its =
-            remote_commands::allowed(p, c, here.from) && remote_commands::builtin(c).is_none();
+        let its = remote_commands::allowed(here.projects, p, c, here.from)
+            && remote_commands::builtin(c).is_none();
         let or = if its {
             ", or propose a change to that command"
         } else {

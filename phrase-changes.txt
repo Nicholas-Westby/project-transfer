@@ -1,1 +1,6 @@
++CloseOnClickOutside
++CommandRef
++InChain
 +IsNormalized
++NoFolder
++PopupCloseBehavior

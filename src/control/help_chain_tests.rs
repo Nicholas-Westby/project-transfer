@@ -3,8 +3,8 @@
 use super::tests::{examples, keys, offer, text};
 use crate::chain::testing::{chain, command, group, step};
 use crate::chain::{
-    Chain, Item, MAX_DEPTH, MAX_RUNS, MAX_STEPS, MAX_TIMES, MAX_WAIT_S, Outline, Repeat, Shown,
-    Until, When,
+    Chain, Item, MAX_DEPTH, MAX_RUNS, MAX_STEPS, MAX_TIMES, MAX_WAIT_S, Outline, Ready, Repeat,
+    Shown, Until, When,
 };
 use crate::control::commands::{Offered, inputs_for, listed};
 use crate::control::proposal_body::{ItemBody, WhatBody};
@@ -32,7 +32,7 @@ fn release() -> Offered {
         wait_s: 5,
     });
     let build = step(command(2, "Build", "cargo build --release"));
-    let steps: Chain<Command> = chain([
+    let steps: Chain<Ready> = chain([
         test,
         group("Ship", [build, step(takes_env(deploy))]),
         step(takes_env(back)).on(When::AnyFailed),
@@ -129,7 +129,7 @@ fn the_words_and_the_limits_the_text_gives_are_the_ones_in_force() {
     says(format!("at most {MAX_STEPS} steps"));
     says(format!("at most {MAX_DEPTH} deep"));
     says(format!("no step may come to more than {MAX_RUNS} runs"));
-    let once: Item<u8> = step(1);
+    let once: Item<i32> = step(1);
     let twice = |times| chain([once.clone().times(Until::Count, times)]).check_shape();
     assert!(twice(1).is_err() && twice(2).is_ok(), "the text says 2");
 }

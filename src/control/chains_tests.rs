@@ -1,7 +1,7 @@
 use super::*;
+use crate::chain::Ready;
 use crate::chain::testing::{chain, command, group, step};
 use crate::input_types::{InputType, TypedInput};
-use crate::model::Command;
 
 fn release() -> Chain<Shown> {
     let mut tag = command(1, "Tag", "git tag \"$INPUT_TAG\"");
@@ -16,7 +16,7 @@ fn release() -> Chain<Shown> {
         times: 5,
         wait_s: 10,
     });
-    let steps: Chain<Command> = chain([
+    let steps: Chain<Ready> = chain([
         step(tag).on(When::Always),
         group(
             "Check",
@@ -147,6 +147,11 @@ fn a_slip_is_said_with_the_step_it_is_in() {
         unknown
             .starts_with("Step 2.2 of the chain isn't what a step takes: unknown field `command`"),
         "{unknown}"
+    );
+    assert_eq!(
+        why(nested(json!({"run": "Format", "project": "tools"}))),
+        "Step 2.2 of the chain names a project. A proposed chain runs commands of its own \
+         project alone; its user can add others there."
     );
     let no_limit = why(nested(
         json!({"run": "Deploy", "repeat": {"until": "passes"}}),

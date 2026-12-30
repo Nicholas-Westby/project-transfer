@@ -2,7 +2,7 @@
 //! is its own confirmation, and a command's run, which the run sheet
 //! confirms. Each is worded from the current state and sent only on confirm.
 
-use super::chain_remote::deletion_reaches;
+use super::chain_remote::{deletion_reaches, project_deletion_reaches};
 use super::deleted_row::Deleted;
 use super::{App, dialogs};
 use crate::core::{Action, UiState};
@@ -54,12 +54,17 @@ impl App {
                     self.view.confirm = None;
                     return;
                 };
+                let what = "Project Transfer forgets this project on this computer. Its files \
+                            stay on disk, and other computers keep their copy.";
+                let what = match project_deletion_reaches(s, p.id) {
+                    Some(chains) => format!("{what} {chains}"),
+                    None => what.to_string(),
+                };
                 dialogs::confirm(
                     ui,
                     "confirm",
                     &format!("Delete {}?", p.name),
-                    "Project Transfer forgets this project on this computer. Its files stay on \
-                     disk, and other computers keep their copy.",
+                    &what,
                     "Delete project",
                     true,
                 )
@@ -148,7 +153,7 @@ impl App {
                         format!("The deletion reaches other computers on the next transfer.{stays}")
                     }
                 };
-                let what = match s.project(*pid).and_then(|p| deletion_reaches(p, *cid)) {
+                let what = match deletion_reaches(s, *pid, *cid) {
                     Some(chains) => format!("{what} {chains}"),
                     None => what,
                 };

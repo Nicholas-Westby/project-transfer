@@ -9,7 +9,7 @@ use super::run_clock::timed;
 use super::state::{CommandRun, RunStatus};
 use super::{Approval, Core, runs};
 use crate::command_inputs;
-use crate::commands::{self, CommandOutput};
+use crate::commands::{self, CommandOutput, for_asker};
 use crate::net::{Refusal, RemoteRun, RemoteRunRequest};
 use crate::protocol::RunOf;
 use crate::run_files::RunFolder;
@@ -73,8 +73,9 @@ impl Core {
                 let _starting = self.shared.starts.gate.lock().await;
                 // Read again each turn: its user may have changed it since.
                 let allowed = self.allowed(who, run).await?;
+                let steps = allowed.steps.as_ref();
                 if let Some(shown) = &approved
-                    && !shown.unchanged(&allowed.project, &allowed.command)
+                    && !shown.unchanged(&allowed.project, &allowed.command, steps)
                 {
                     return Err(super::approval::changed());
                 }
@@ -82,8 +83,8 @@ impl Core {
                 let env = allowed.values(&run.inputs, files.as_ref())?;
                 if !self.runs.running(run.command) {
                     if crate::remote_commands::gated(&allowed.command) && approved.is_none() {
-                        let mut request =
-                            Approval::new(who.id, who.name, &allowed.project, &allowed.command);
+                        let (p, c) = (&allowed.project, &allowed.command);
+                        let mut request = Approval::new(who.id, who.name, p, c).with_steps(steps);
                         request.supply(&run.inputs, files.as_ref());
                         // Do not hold the global start lock while someone reads.
                         drop(_starting);
@@ -134,13 +135,13 @@ impl Core {
         let id = project.id;
         let (cmd, label, project) = (command.id, command.label.clone(), project.name);
         let (tx, rx) = commands::ahead();
-        let running = commands::run(&command.line, &cwd, &command.environment(env.clone()), tx)
-            .map_err(|e| Refusal {
-                theirs: format!("`{label}` could not start on {me}: {e:#}"),
-                ours: Some(format!(
-                    "it asked to run `{label}`, which could not start: {e:#}"
-                )),
-            })?;
+        let given = command.environment(env.clone());
+        let running = commands::run(&command.line, &cwd, &given, tx).map_err(|e| Refusal {
+            theirs: format!("`{label}` could not start on {me}: {}", for_asker(&e)),
+            ours: Some(format!(
+                "it asked to run `{label}`, which could not start: {e:#}"
+            )),
+        })?;
         let shown = CommandRun::started(Some(who.name.to_string()));
         let clock = shown.clock.clone();
         let record = record.track(&self.ui, &clock);

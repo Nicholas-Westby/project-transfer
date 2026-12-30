@@ -176,7 +176,7 @@ fn a_folder_only_this_computer_s_user_may_place_is_not_one_a_pull_writes_to() {
     let mut here = project(2, "Garden", &[(20, "garden", Some("/home/sam/Dev/garden"))]);
     // Some computer pulls this project's files from this one.
     here.commands = vec![pull_files(&[id(77)], 0)];
-    assert!(placed_by_user(&here, id(21) as FolderId).is_some());
+    assert!(placed_by_user(&[], &here, id(21) as FolderId).is_some());
     assert_eq!(
         places(&[here], &list, &info),
         [at("garden", "Dev/garden", false)]

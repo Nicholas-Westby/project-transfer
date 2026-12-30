@@ -1,10 +1,10 @@
+use super::super::Ready;
 use super::super::testing::{chain, command, group, step};
 use super::*;
 use crate::input_types::TypedInput;
-use crate::model::Command;
 
 /// A release whose two tags go to two steps, one of which takes a file.
-fn release() -> Chain<Command> {
+fn release() -> Chain<Ready> {
     let tag = command(1, "Tag", "git tag \"$INPUT_TAG\"");
     let mut notes = command(
         2,

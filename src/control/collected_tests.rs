@@ -83,6 +83,7 @@ fn step(nth: u32) -> RunEvent {
     RunEvent::Step(StepRun {
         step: "1".into(),
         run: "Build".into(),
+        project: None,
         nth,
         exit_code: Some(0),
         duration_ms: Some(7),

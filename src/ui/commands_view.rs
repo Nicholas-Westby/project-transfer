@@ -157,13 +157,9 @@ impl App {
                              uses it.",
                     );
                 }
-                if c.chain.is_some() {
-                    super::tips::row_badge(
-                        ui,
-                        "Chain",
-                        &c.label,
-                        "Runs commands of this project, one after another.",
-                    );
+                if let Some(chain) = &c.chain {
+                    let what = super::chain_remote::runs_commands_of(&s.projects, p, chain);
+                    super::tips::row_badge(ui, "Chain", &c.label, what);
                 }
                 remote_box::kept_badge(ui, s, p, c);
                 let note = (c.created_on != Os::current()).then(|| {
@@ -209,7 +205,8 @@ impl App {
         }
         if start {
             if let Some(chain) = &c.chain {
-                self.view.sheet = Sheet::RunChain(super::chain_review::Draft::new(p, c.id, chain));
+                let draft = super::chain_review::Draft::new(&s.projects, p, c.id, chain);
+                self.view.sheet = Sheet::RunChain(draft);
             } else {
                 self.request_run(p.id, c);
             }
@@ -219,7 +216,7 @@ impl App {
         }
         if edit {
             self.view.sheet = if let Some(chain) = &c.chain {
-                Sheet::EditChain(super::chain_editor::Draft::edit(p, c, chain))
+                Sheet::EditChain(super::chain_editor::Draft::edit(&s.projects, p, c, chain))
             } else {
                 Sheet::EditCommand(command_editor::Draft::of(p.id, c))
             };

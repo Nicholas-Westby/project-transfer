@@ -62,7 +62,7 @@ pub fn steps(ui: &mut Ui, chain: &Chain<Shown>, limits: &[Option<NonZeroU32>]) {
 }
 
 fn step(ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown, limit: Option<NonZeroU32>) {
-    fact(ui, &format!("Step {number}"), &c.label, false);
+    fact(ui, &format!("Step {number}"), &c.title(), false);
     let elsewhere = c.created_on != Os::current();
     if repeat.is_some() || elsewhere {
         ui.horizontal_wrapped(|ui| {
@@ -71,6 +71,13 @@ fn step(ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown, limit: Opt
                 widgets::small_muted(ui, format!("Made on {}", c.created_on.name()));
             }
         });
+    }
+    if let Some(project) = &c.project {
+        // Of a chain that is here already: no proposal can name one.
+        match &c.folder {
+            Some(at) => fact(ui, "Runs in", &widgets::display_path(at), true),
+            None => fact(ui, "Of the project", project, false),
+        }
     }
     if let Some(n) = limit {
         widgets::small_muted(ui, step_rate(n));
@@ -131,8 +138,8 @@ fn listed(chain: &Chain<Shown>) -> String {
 fn add(lines: &mut Vec<String>, items: &[Item<Shown>], depth: usize) {
     for (n, item) in items.iter().enumerate() {
         let (kind, name) = match item {
-            Item::Step(s) => ("Step", s.command.label.as_str()),
-            Item::Group(g) => ("Group", g.name.as_str()),
+            Item::Step(s) => ("Step", s.command.title()),
+            Item::Group(g) => ("Group", g.name.clone()),
         };
         let mut words = vec![kind.to_string()];
         if n > 0 {

@@ -59,7 +59,7 @@ fn no_folder_of_a_project_others_pull_is_moved_by_another_computer() {
     );
     for f in &p.folders {
         assert_eq!(
-            kept_in_place(&p, f, "Desk").unwrap(),
+            kept_in_place(&[], &p, f, "Desk").unwrap(),
             "Desk lets other computers pull the files of `garden`, so only its user can move \
              its folders. Change it on Desk."
         );
@@ -67,7 +67,7 @@ fn no_folder_of_a_project_others_pull_is_moved_by_another_computer() {
     // With nobody ticked any more, folders move as before.
     let mut free = p.clone();
     allow(&mut free.commands[0], &[], 3);
-    assert_eq!(kept_in_place(&free, &free.folders[0], "Desk"), None);
+    assert_eq!(kept_in_place(&[], &free, &free.folders[0], "Desk"), None);
 }
 
 #[test]
@@ -77,13 +77,13 @@ fn only_the_folder_commands_run_in_stays_for_a_project_that_runs_them_for_others
         vec![token()],
     );
     assert!(
-        kept_in_place(&p, &p.folders[0], "Desk")
+        kept_in_place(&[], &p, &p.folders[0], "Desk")
             .unwrap()
             .contains("runs commands of `garden` for other computers in `app`")
     );
-    assert_eq!(kept_in_place(&p, &p.folders[1], "Desk"), None);
+    assert_eq!(kept_in_place(&[], &p, &p.folders[1], "Desk"), None);
     let plain = garden(vec![folder(10, "app", true)], Vec::new());
-    assert_eq!(kept_in_place(&plain, &plain.folders[0], "Desk"), None);
+    assert_eq!(kept_in_place(&[], &plain, &plain.folders[0], "Desk"), None);
 }
 
 #[test]

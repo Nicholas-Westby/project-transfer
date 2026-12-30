@@ -1,34 +1,45 @@
-//! A chain runs a project's commands in order. Each step is a command,
-//! named by its id, or a group of steps, which counts as one step where it
-//! stands and passes when every step that ran in it did. How the steps
-//! before it went says whether a step runs (`When`), and a step can run
-//! over again (`Repeat`), always up to a limit. No script is put together
-//! from names, values or output.
+//! A chain runs a project's commands in order, and commands of this
+//! computer's other projects, each in the folder of its own project. A
+//! step is a command (`CommandRef`), or a group of steps, which counts as
+//! one step where it stands and passes when every step that ran in it did.
+//! How the steps before it went says whether a step runs (`When`), and a
+//! step can run over again (`Repeat`), always up to a limit. No script is
+//! put together from names, values or output.
 //!
-//! The same tree holds whatever stands for a command: its id in a chain as
-//! it is saved, and all there is to read of it (`Shown`) where a person
-//! looks a chain over, here or on a paired computer that may run it. The
-//! chain itself never leaves this computer.
+//! The same tree holds whatever stands for a command: which one it is in a
+//! chain as it is saved, and all there is to read of it (`Shown`) where a
+//! person looks a chain over, here or on a paired computer that may run
+//! it. The chain itself never leaves this computer.
 
 mod check;
+mod command_ref;
+mod elsewhere;
 mod inputs;
 mod review;
 mod shared;
 mod words;
 
 pub use check::{
-    MAX_DEPTH, MAX_NAME_CHARS, MAX_RUNS, MAX_STEPS, MAX_TIMES, MAX_WAIT_S, eligible, member,
+    MAX_DEPTH, MAX_NAME_CHARS, MAX_RUNS, MAX_STEPS, MAX_TIMES, MAX_WAIT_S, eligible, gone_title,
+    why_gone,
+};
+pub use command_ref::{CommandRef, Found, Ready, Written, member, runs_in};
+pub use elsewhere::{
+    InChain, follow_link, forget_gone, library_follows, others_run_in, using_project,
 };
 pub use inputs::{Sent, StepInput, key, name};
 pub use review::{Outline, Shown};
 pub use shared::{
     AllowedText, allow, changed, paused, run_by_others, text_edited, text_hash, with_command,
 };
-pub use words::{Before, capital, seconds};
+pub use words::{Before, capital, seconds, titled};
 
-use crate::model::CommandId;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+
+/// Tells every step of a chain where the primary folder of the chain's own
+/// project is, so that a command of another project can work on it.
+pub const CHAIN_FOLDER: &str = "CHAIN_FOLDER";
 
 /// Whether a step runs, by how the steps before it in the same group went.
 /// The first one always runs, and one that is skipped counts for nothing.
@@ -84,16 +95,17 @@ pub enum Until {
     Count,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Step<C = CommandId> {
+/// `Written` says how it is saved.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Step<C = CommandRef> {
     pub command: C,
     pub when: When,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repeat: Option<Repeat>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Group<C = CommandId> {
+#[serde(bound = "C: Written")]
+pub struct Group<C = CommandRef> {
     /// What its user calls it, or nothing.
     pub name: String,
     pub when: When,
@@ -104,14 +116,15 @@ pub struct Group<C = CommandId> {
 
 /// A step of a chain or a group: a command, or a group of steps.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum Item<C = CommandId> {
+#[serde(untagged, bound = "C: Written")]
+pub enum Item<C = CommandRef> {
     Step(Step<C>),
     Group(Group<C>),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Chain<C = CommandId> {
+#[serde(bound = "C: Written")]
+pub struct Chain<C = CommandRef> {
     /// Saved as "groups", from when a chain was a list of groups of
     /// commands: those still load, and an older version of the app still
     /// reads a chain that is no more than that.
@@ -263,9 +276,24 @@ impl<C> Chain<C> {
     }
 }
 
+impl<C> Chain<C> {
+    /// Has `f` change what stands for each command.
+    pub fn each_mut(&mut self, mut f: impl FnMut(&mut C)) {
+        fn each<C>(items: &mut [Item<C>], f: &mut impl FnMut(&mut C)) {
+            for item in items {
+                match item {
+                    Item::Step(s) => f(&mut s.command),
+                    Item::Group(g) => each(&mut g.steps, f),
+                }
+            }
+        }
+        each(&mut self.steps, &mut f);
+    }
+}
+
 impl Chain {
     /// Each of its commands once, in the order they first stand.
-    pub fn commands(&self) -> Vec<CommandId> {
+    pub fn commands(&self) -> Vec<CommandRef> {
         let mut all = Vec::new();
         for (_, step) in self.numbered() {
             if !all.contains(&step.command) {

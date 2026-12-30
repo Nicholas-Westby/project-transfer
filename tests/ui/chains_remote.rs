@@ -118,8 +118,8 @@ fn a_chain_held_back_shows_the_text_that_changed_and_saving_lets_it_run() {
     let [Action::SaveChain(edit)] = &actions[..] else {
         panic!("{actions:?}")
     };
-    let p = &fake.snapshot().projects[0];
-    assert_eq!(edit.seen, edit.steps.texts(p));
+    let all = &fake.snapshot().projects;
+    assert_eq!(edit.seen, edit.steps.texts(all, &all[0]));
 }
 
 #[test]
@@ -243,7 +243,7 @@ fn a_chain_that_changes_while_its_values_are_typed_asks_again() {
         let p = &there.projects[0];
         let now = chain([on(When::Always, step(DEPLOY)), step(DEPS)]);
         let list = s.remote_commands.get_mut(&DESKTOP).unwrap();
-        list[0].chain = Some(chain::Chain::outline(&now, p).unwrap());
+        list[0].chain = Some(chain::Chain::outline(&now, &[], p).unwrap());
     });
     h.run_ok();
     assert!(shows(&h, "changed"));

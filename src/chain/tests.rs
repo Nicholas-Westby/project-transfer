@@ -58,14 +58,15 @@ fn groups_in_groups_and_how_often_each_runs_are_kept() {
 fn a_step_goes_by_where_it_stands() {
     let numbers = |c: &Chain| -> Vec<(String, Uuid)> {
         let steps = c.numbered().into_iter();
-        steps.map(|(n, s)| (n, s.command)).collect()
+        steps.map(|(n, s)| (n, s.command.id)).collect()
     };
     let want = [("1", BUILD), ("2.1", TEST), ("2.2.1", BUILD), ("3", DEPLOY)];
     let want: Vec<_> = want.iter().map(|(n, c)| (n.to_string(), *c)).collect();
     assert_eq!(numbers(&nested()), want);
     assert_eq!(nested().len_steps(), 4);
     // Each command once, in the order they first stand.
-    assert_eq!(nested().commands(), [BUILD, TEST, DEPLOY]);
+    let once = [BUILD, TEST, DEPLOY].map(CommandRef::from);
+    assert_eq!(nested().commands(), once);
     let groups = nested();
     let want = [("2".to_string(), "Until green"), ("2.2".to_string(), "")];
     assert_eq!(groups.group_names(), want);
@@ -168,15 +169,15 @@ fn a_step_runs_a_command_the_project_has() {
         command(2, "Test", "make test"),
     ]);
     let c = chain([step(BUILD), group("", [step(TEST)])]);
-    assert_eq!(c.check(&p), Ok(()));
+    assert_eq!(c.check(&[], &p), Ok(()));
     p.commands[1].deleted = true;
-    let gone = "The command of step 2.1 is gone from this project. Choose another one for it, \
+    let gone = "The command of step 2.1 is gone from this project. Choose another command for it, \
                 or remove the step.";
-    assert_eq!(c.check(&p), Err(gone.into()));
+    assert_eq!(c.check(&[], &p), Err(gone.into()));
     // Neither another chain nor a command the app has built in is a step.
     p.commands[1] = super::testing::saved(2, "Test", chain([step(BUILD)]));
-    assert_eq!(c.check(&p), Err(gone.into()));
+    assert_eq!(c.check(&[], &p), Err(gone.into()));
     p.commands[1] = crate::remote_commands::pull_files(&[], 1);
     p.commands[1].id = id(2);
-    assert_eq!(c.check(&p), Err(gone.into()));
+    assert_eq!(c.check(&[], &p), Err(gone.into()));
 }

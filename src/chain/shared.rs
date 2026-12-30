@@ -1,15 +1,15 @@
-//! A chain that paired computers may run here. Its commands are the
-//! project's own, and their text can change some other way than by this
-//! computer's user: a transfer brings a newer one, or another computer
-//! edits a shared command. So besides a hash of its steps a chain keeps
-//! one of the text of each command its user allowed with it. Where any
-//! differs, it runs for no other computer until they have looked it over
-//! and saved it.
+//! A chain that paired computers may run here. Its commands are its
+//! project's own and other projects' of this computer, and their text can
+//! change some other way than by this computer's user: a transfer brings a
+//! newer one, or another computer edits a shared command. So besides a hash
+//! of its steps a chain keeps one of the text of each command its user
+//! allowed with it. Where any differs, it runs for no other computer until
+//! they have looked it over and saved it.
 
 use super::review::hash;
-use super::{Chain, member};
+use super::{Chain, CommandRef, Found, InChain, member};
 use crate::input_types::TypedInput;
-use crate::model::{Command, CommandId, InstanceId, Project, RemoteRuns};
+use crate::model::{Command, CommandId, InstanceId, Project, ProjectId, RemoteRuns};
 use crate::remote_commands;
 use serde::{Deserialize, Serialize};
 
@@ -17,7 +17,8 @@ use serde::{Deserialize, Serialize};
 /// computers to run it with the chain.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AllowedText {
-    pub command: CommandId,
+    #[serde(flatten)]
+    pub command: CommandRef,
     /// `text_hash` of it.
     pub hash: String,
 }
@@ -28,14 +29,14 @@ pub fn text_hash(line: &str, types: &[TypedInput]) -> String {
 }
 
 impl Chain {
-    /// The text each of its commands has in `p` now.
-    pub fn texts(&self, p: &Project) -> Vec<AllowedText> {
+    /// The text each command of this chain of `p` has now.
+    pub fn texts(&self, all: &[Project], p: &Project) -> Vec<AllowedText> {
         let commands = self.commands().into_iter();
         commands
-            .filter_map(|id| {
-                let c = member(p, id)?;
+            .filter_map(|which| {
+                let c = member(all, p, which)?.command;
                 Some(AllowedText {
-                    command: id,
+                    command: which,
                     hash: text_hash(&c.line, &c.input_types),
                 })
             })
@@ -44,11 +45,16 @@ impl Chain {
 
     /// Those of its commands that `computer` can't run here on their own.
     /// It runs them all the same by running the chain.
-    pub fn new_to<'a>(&self, p: &'a Project, computer: InstanceId) -> Vec<&'a Command> {
+    pub fn new_to<'a>(
+        &self,
+        all: &'a [Project],
+        p: &'a Project,
+        computer: InstanceId,
+    ) -> Vec<Found<'a>> {
         let commands = self.commands().into_iter();
         commands
-            .filter_map(|id| member(p, id))
-            .filter(|c| !remote_commands::allowed(p, c, computer))
+            .filter_map(|which| member(all, p, which))
+            .filter(|f| !remote_commands::allowed(all, f.project, f.command, computer))
             .collect()
     }
 }
@@ -71,59 +77,62 @@ pub fn allow(c: &mut Command, computers: Vec<InstanceId>, seen: Vec<AllowedText>
     });
 }
 
-/// The commands of `chain`, which `r` says who may run, whose text isn't
-/// the one its user allowed.
-pub fn changed<'a>(p: &'a Project, chain: &Chain, r: &RemoteRuns) -> Vec<&'a Command> {
-    let now = chain.texts(p).into_iter();
+/// The commands of `chain`, one of `p` that `r` says who may run, whose
+/// text isn't the one its user allowed.
+pub fn changed<'a>(
+    all: &'a [Project],
+    p: &'a Project,
+    chain: &Chain,
+    r: &RemoteRuns,
+) -> Vec<Found<'a>> {
+    let now = chain.texts(all, p).into_iter();
     now.filter(|t| !r.texts.contains(t))
-        .filter_map(|t| member(p, t.command))
+        .filter_map(|t| member(all, p, t.command))
         .collect()
 }
 
-/// Whether `chain` can't run for the computers in `r` as it is now.
-pub fn paused(p: &Project, chain: &Chain, r: &RemoteRuns) -> bool {
-    r.allowed_hash != hash(chain) || chain.check(p).is_err() || !changed(p, chain, r).is_empty()
+/// Whether `chain`, one of `p`, can't run for the computers in `r` as it
+/// is now.
+pub fn paused(all: &[Project], p: &Project, chain: &Chain, r: &RemoteRuns) -> bool {
+    r.allowed_hash != hash(chain)
+        || chain.check(all, p).is_err()
+        || !changed(all, p, chain, r).is_empty()
 }
 
-/// The chains of `p` with the command `id` in them.
-pub fn with_command(p: &Project, id: CommandId) -> Vec<&Command> {
-    let uses = |c: &&Command| {
-        let chain = c.chain.as_ref().filter(|_| !c.deleted);
-        chain.is_some_and(|chain| chain.commands().contains(&id))
-    };
-    p.commands.iter().filter(uses).collect()
+/// The chains with the command `id` of `project` in them, those of that
+/// project first.
+pub fn with_command(all: &[Project], project: ProjectId, id: CommandId) -> Vec<InChain<'_>> {
+    let mut used = InChain::all(all, project, id);
+    used.sort_by_key(|u| u.project.id != project);
+    used
 }
 
 /// Those of them that other computers may run here.
-pub fn run_by_others(p: &Project, id: CommandId) -> Vec<&Command> {
-    let mut chains = with_command(p, id);
-    chains.retain(|c| remote_commands::runs_for_others(c));
+pub fn run_by_others(all: &[Project], project: ProjectId, id: CommandId) -> Vec<InChain<'_>> {
+    let mut chains = with_command(all, project, id);
+    chains.retain(|u| remote_commands::runs_for_others(u.chain));
     chains
 }
 
-/// This computer's user gave the commands that `which` picks the text
-/// that `now` is the hash of, so the chains that other computers run go on
-/// with it. With `was`, only those that had that text allowed: the rest
-/// wait for their user either way.
+/// This computer's user gave the commands `picked`, each named with its
+/// project, the text that `now` is the hash of, so the chains that other
+/// computers run go on with it. With `was`, only those that had that text
+/// allowed: the rest wait for their user either way.
 pub fn text_edited(
     all: &mut [Project],
-    which: impl Fn(&Command) -> bool,
+    picked: &[(ProjectId, CommandId)],
     was: Option<&str>,
     now: &str,
 ) {
     for p in all {
-        let picked: Vec<CommandId> = p
-            .commands
-            .iter()
-            .filter(|c| which(c))
-            .map(|c| c.id)
-            .collect();
+        let own = p.id;
         let shared = p.commands.iter_mut().filter(|c| c.chain.is_some());
         for text in shared
             .filter_map(|c| c.remote.as_mut())
             .flat_map(|r| &mut r.texts)
         {
-            if picked.contains(&text.command) && was.is_none_or(|was| text.hash == was) {
+            let of = (text.command.of(own), text.command.id);
+            if picked.contains(&of) && was.is_none_or(|was| text.hash == was) {
                 text.hash = now.to_string();
             }
         }

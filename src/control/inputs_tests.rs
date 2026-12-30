@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::chain::testing::{chain, command, group, step};
-use crate::chain::{Outline, Shown};
-use crate::model::{Command, Os};
+use crate::chain::{Chain, Outline, Ready, Shown};
+use crate::model::Os;
 use crate::protocol::RemoteCommand;
 use serde_json::json;
 use uuid::Uuid;
@@ -23,11 +23,11 @@ fn release() -> RemoteCommand {
     let line = "gh release create \"$INPUT_TAG\" -F \"$INPUT_NOTES\"";
     let mut publish = command(2, "Publish", line);
     publish.input_types = vec![typed("INPUT_NOTES", "file")];
-    let steps: crate::chain::Chain<Command> = chain([step(tag), group("Ship", [step(publish)])]);
+    let steps: Chain<Ready> = chain([step(tag), group("Ship", [step(publish)])]);
     offered(steps.shown())
 }
 
-fn offered(chain: crate::chain::Chain<Shown>) -> RemoteCommand {
+fn offered(chain: Chain<Shown>) -> RemoteCommand {
     let outline = Outline {
         stamp: "ff".into(),
         chain,
@@ -128,7 +128,7 @@ fn what_is_wrong_names_the_step_it_is_for() {
 /// one name in neither spelling could mean either.
 #[test]
 fn a_name_that_could_mean_two_variables_is_asked_about() {
-    let steps: crate::chain::Chain<Command> = chain([
+    let steps: Chain<Ready> = chain([
         step(command(1, "One", "echo $INPUT_Tag")),
         step(command(2, "Two", "echo $INPUT_TAG")),
     ]);
@@ -148,7 +148,7 @@ fn a_name_that_could_mean_two_variables_is_asked_about() {
 
 #[test]
 fn a_chain_that_asks_for_nothing_is_given_nothing() {
-    let steps: crate::chain::Chain<Command> = chain([step(command(1, "Build", "make"))]);
+    let steps: Chain<Ready> = chain([step(command(1, "Build", "make"))]);
     let c = offered(steps.shown());
     assert_eq!(
         inputs_for(&c, &Map::new()).unwrap(),
@@ -171,7 +171,7 @@ fn a_required_input_is_required_in_each_step_that_says_so() {
         var: "INPUT_NOTES".into(),
         kind: InputType::builtin("text").required(),
     }];
-    let steps: crate::chain::Chain<Command> = chain([step(command(1, "One", line)), step(second)]);
+    let steps: Chain<Ready> = chain([step(command(1, "One", line)), step(second)]);
     let c = offered(steps.shown());
     assert_eq!(
         why(&c, json!({ "NOTES": "" })),

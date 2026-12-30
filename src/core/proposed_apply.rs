@@ -4,12 +4,12 @@
 
 use super::chain_save::command_edited;
 use super::commands::{live_command, new_command};
-use super::projects::{Edit, project};
+use super::projects::{Edit, position, project};
 use super::proposed_chain;
 use super::proposed_decide::CHANGED;
 use crate::chain;
 use crate::command_text::CommandText;
-use crate::model::{Command, CommandId, InstanceId, Os, Permissions, Project};
+use crate::model::{Command, CommandId, InstanceId, Os, Permissions, Project, ProjectId};
 use crate::proposals::{Received, What, alike};
 use crate::remote_commands::{self, PULL_FILES, PULL_FILES_LABEL};
 use crate::shared_commands::stamp_after;
@@ -38,9 +38,11 @@ pub(super) fn apply(
     let p = project(all, item.project)?;
     let name = p.name.clone();
     match (&item.what, saved) {
-        (What::NewChain(n), Some(text)) => proposed_chain::add(p, n, text, &r.items, by),
+        (What::NewChain(n), Some(text)) => {
+            proposed_chain::add(all, item.project, n, text, &r.items, by)
+        }
         (What::ChangeChain(change), Some(after)) => {
-            proposed_chain::change(p, change, after, &r.items, by)
+            proposed_chain::change(all, item.project, change, after, &r.items, by)
         }
         (What::New(_), Some(text)) => {
             free(p, &text.label, None)?;
@@ -59,7 +61,8 @@ pub(super) fn apply(
         }
         (What::Change(change), Some(after)) => {
             let before = live_command(p, change.command)?.clone();
-            let theirs = remote_commands::allowed(p, &before, from);
+            let theirs = allowed(all, item.project, &before, from)?;
+            let p = project(all, item.project)?;
             if !theirs || remote_commands::builtin(&before).is_some() || before.chain.is_some() {
                 return Err(format!(
                     "`{}` no longer runs for {from_name}, so the change can't be accepted. \
@@ -84,7 +87,7 @@ pub(super) fn apply(
             };
             // The sheet named the chains it is part of, so they go on with it.
             let (id, now) = (c.id, chain::text_hash(&c.line, &c.input_types));
-            let follow = command_edited(p, id, &now);
+            let follow = command_edited(all, item.project, id, &now);
             Ok((
                 id,
                 format!(
@@ -94,11 +97,12 @@ pub(super) fn apply(
         }
         (What::Delete { command, .. }, Some(_)) => {
             let before = live_command(p, *command)?.clone();
-            if !remote_commands::allowed(p, &before, from) {
+            if !allowed(all, item.project, &before, from)? {
                 return Err(format!(
                     "This command no longer runs for {from_name}. Reject the deletion."
                 ));
             }
+            let p = project(all, item.project)?;
             let c = live_command(p, *command)?;
             let label = c.label.clone();
             remote_commands::deleted_here(c);
@@ -156,6 +160,17 @@ pub(super) fn apply(
             ))
         }
     }
+}
+
+/// Whether `c`, a command of `project`, runs for `computer` as it is now.
+pub(super) fn allowed(
+    all: &[Project],
+    project: ProjectId,
+    c: &Command,
+    computer: InstanceId,
+) -> Edit<bool> {
+    let p = &all[position(all, project)?];
+    Ok(remote_commands::allowed(all, p, c, computer))
 }
 
 /// Whether `c` runs for computers besides `from`.

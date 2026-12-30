@@ -1,19 +1,49 @@
 //! Short ways to write chains, and to have a host run one for a sandbox.
 #![allow(dead_code)]
 
-use project_transfer::chain::{Chain, Group, Item, Repeat, Step, Until, When};
+use project_transfer::chain::{Chain, CommandRef, Group, Item, Repeat, Shown, Step, Until, When};
 use project_transfer::core::ChainEdit;
 use project_transfer::model::{CommandId, InstanceId, Project};
+use project_transfer::proposals::Runs;
 
 pub fn chain<C>(steps: impl IntoIterator<Item = Item<C>>) -> Chain<C> {
     let steps = steps.into_iter().collect();
     Chain { steps }
 }
 
+/// What a test writes for the command of a step. The id alone of one that
+/// is of the chain's own project will do.
+pub trait Named {
+    type As;
+    fn named(self) -> Self::As;
+}
+
+impl Named for CommandId {
+    type As = CommandRef;
+
+    fn named(self) -> CommandRef {
+        self.into()
+    }
+}
+
+macro_rules! named_in_full {
+    ($($t:ty),*) => {$(
+        impl Named for $t {
+            type As = $t;
+
+            fn named(self) -> $t {
+                self
+            }
+        }
+    )*};
+}
+
+named_in_full!(CommandRef, Shown, Runs, String);
+
 /// Runs `command` if every step before it passed.
-pub fn step<C>(command: C) -> Item<C> {
+pub fn step<C: Named>(command: C) -> Item<C::As> {
     Item::Step(Step {
-        command,
+        command: command.named(),
         when: When::AllPassed,
         repeat: None,
     })
@@ -67,6 +97,17 @@ pub fn here<'a>(sh: &'a str, powershell: &'a str) -> &'a str {
 /// A new chain of `p` as its user would save it, for `computers`, with the
 /// texts its commands have now.
 pub fn new_chain(p: &Project, name: &str, steps: Chain, computers: &[InstanceId]) -> ChainEdit {
+    new_chain_in(&[], p, name, steps, computers)
+}
+
+/// The same for one that has commands of other projects too, among `all`.
+pub fn new_chain_in(
+    all: &[Project],
+    p: &Project,
+    name: &str,
+    steps: Chain,
+    computers: &[InstanceId],
+) -> ChainEdit {
     ChainEdit {
         minimum_s: None,
         share: false,
@@ -75,7 +116,7 @@ pub fn new_chain(p: &Project, name: &str, steps: Chain, computers: &[InstanceId]
         id: None,
         name: name.into(),
         description: format!("What {name} is for"),
-        seen: steps.texts(p),
+        seen: steps.texts(all, p),
         steps,
         computers: computers.to_vec(),
     }

@@ -51,11 +51,11 @@ const LAPTOP: u128 = 8;
 
 /// What holds for a command that isn't a chain, in whatever project.
 fn allowed(c: &Command, computer: Uuid) -> bool {
-    super::allowed(&project(100, "garden", vec![c.clone()]), c, computer)
+    super::allowed(&[], &project(100, "garden", vec![c.clone()]), c, computer)
 }
 
 fn paused(c: &Command) -> bool {
-    super::paused(&project(100, "garden", vec![c.clone()]), c)
+    super::paused(&[], &project(100, "garden", vec![c.clone()]), c)
 }
 
 /// `c`, run for `computers`.

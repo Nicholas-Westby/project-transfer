@@ -56,8 +56,15 @@ pub fn tip(r: Response, text: impl Into<WidgetText>) -> Response {
 /// `tip` for `r`, an item of a menu that is open. `text` shows beside the
 /// menu, as under the item it would lie over the ones to go to next. A
 /// window with no room there shows it under the item, to the pointer alone.
-#[allow(clippy::disallowed_methods)]
 pub fn item(r: Response, text: impl Into<WidgetText>) -> Response {
+    let has_it = r.has_focus();
+    item_lit(r, text, has_it)
+}
+
+/// `item` in a menu that keeps the keyboard in a field: `lit` says that the
+/// keys of that are at this one.
+#[allow(clippy::disallowed_methods)]
+pub fn item_lit(r: Response, text: impl Into<WidgetText>, lit: bool) -> Response {
     let text = text.into();
     super::said::described(&r, text.text());
     let words = |ui: &mut Ui, wide: f32| {
@@ -89,7 +96,7 @@ pub fn item(r: Response, text: impl Into<WidgetText>) -> Response {
         r.ctx.data_mut(|d| d.insert_temp(pointed, now));
     }
     let last: Option<u64> = r.ctx.data(|d| d.get_temp(pointed));
-    if r.has_focus() && last.is_none_or(|last| last + 1 < now) {
+    if lit && last.is_none_or(|last| last + 1 < now) {
         let popup = Popup::from_response(&r).kind(PopupKind::Tooltip);
         let popup = popup.id(r.id.with("keyboard tip"));
         let popup = popup.anchor(at).gap(BESIDE).width(wide);

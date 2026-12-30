@@ -115,7 +115,7 @@ impl App {
         d.from_shared &= !list.is_empty();
         let r = dialogs::sheet(ui, "add_command", 640.0, d.blank(), |ui| {
             if let Some(e) = &mut d.editing {
-                return edit_shared(ui, s, e);
+                return edit_shared(ui, s, d.project, e);
             }
             dialogs::sheet_title(ui, "Add command");
             let kinds = super::arrows::group(ui, |ui| {
@@ -245,7 +245,7 @@ fn new_command(ui: &mut Ui, s: &UiState, d: &mut Draft) -> Option<Asked> {
     .map(added)
 }
 
-fn edit_shared(ui: &mut Ui, s: &UiState, e: &mut SharedEdit) -> Option<Asked> {
+fn edit_shared(ui: &mut Ui, s: &UiState, project: ProjectId, e: &mut SharedEdit) -> Option<Asked> {
     dialogs::sheet_title(ui, "Edit shared command");
     let saved = s.shared_commands.iter().find(|c| c.id == e.id);
     let was = saved.map(|c| c.label.as_str());
@@ -255,7 +255,7 @@ fn edit_shared(ui: &mut Ui, s: &UiState, e: &mut SharedEdit) -> Option<Asked> {
         let run = links_run(s, e.id, None);
         command_fields(ui, &mut e.text, was, run.is_some(), &s.me.input_types);
         let linked = |_: &Project, c: &Command| !c.deleted && c.linked_to == Some(e.id);
-        for said in run.iter().chain(&edit_reaches(s, linked)) {
+        for said in run.iter().chain(&edit_reaches(s, project, linked)) {
             widgets::caution(ui, said);
         }
     });

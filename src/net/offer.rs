@@ -28,12 +28,12 @@ pub(super) fn grant(
         .iter()
         .find(|c| {
             remote_commands::builtin(c) == Some(kind)
-                && remote_commands::allowed(p, c, peer)
+                && remote_commands::allowed(projects, p, c, peer)
                 && (!remote_commands::gated(c)
                     || state
                         .approved
                         .as_ref()
-                        .is_some_and(|a| a.peer == peer && a.unchanged(p, c)))
+                        .is_some_and(|a| a.peer == peer && a.unchanged(p, c, None)))
         })
         .map(|c| c.id)
 }

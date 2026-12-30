@@ -60,7 +60,7 @@ impl App {
                 if let Some(chain) = &ask.step_of {
                     widgets::small_muted(
                         ui,
-                        format!("One step of the chain “{chain}”. Denying it stops the chain."),
+                        format!("One step of the chain {chain}. Denying it stops the chain."),
                     );
                 }
                 review(ui, ask, &mut shown.reveal);

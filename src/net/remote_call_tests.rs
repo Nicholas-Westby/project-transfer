@@ -157,6 +157,7 @@ fn went(run: &str) -> StepRun {
     StepRun {
         step: "2.1".into(),
         run: run.into(),
+        project: None,
         nth: 3,
         exit_code: Some(1),
         duration_ms: Some(1_204),

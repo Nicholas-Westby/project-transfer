@@ -133,7 +133,8 @@ fn accepting_the_command_a_chain_needs_changes_nothing_of_what_it_showed() {
         unreachable!()
     };
     let saved = placed(&n.steps, &r.items).unwrap();
-    assert_eq!(saved.commands(), [LINT, TOKEN, KEPT]);
+    let wanted = [LINT, TOKEN, KEPT].map(crate::chain::CommandRef::from);
+    assert_eq!(saved.commands(), wanted);
 }
 
 #[test]
@@ -211,7 +212,7 @@ fn a_command_decision_covers_the_chains_affected_and_who_runs_them() {
         r.items[1] = waiting(what);
         let before = sheet(&r, &p).hash;
         let mut c = saved(29, "Release", chain([step(TOKEN)]));
-        let texts = c.chain.as_ref().unwrap().texts(&p);
+        let texts = c.chain.as_ref().unwrap().texts(&[], &p);
         allow(&mut c, vec![DESK], texts);
         p.commands.push(c);
         let now = sheet(&r, &p).hash;
@@ -235,7 +236,7 @@ fn a_change_shows_the_steps_as_they_are_and_everyone_it_lets_run_more() {
     (c.id, c.label, c.line) = (LINT, "Release".into(), String::new());
     c.chain = Some(chain([step(TOKEN).on(When::Always)]));
     c.minimum_s = std::num::NonZeroU32::new(300);
-    let texts = c.chain.as_ref().unwrap().texts(&p);
+    let texts = c.chain.as_ref().unwrap().texts(&[], &p);
     allow(&mut c, vec![LAPTOP, DESK], texts);
     p.commands.push(c);
     let mut r = proposal();

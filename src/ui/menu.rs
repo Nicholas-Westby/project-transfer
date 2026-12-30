@@ -18,6 +18,8 @@ use egui::containers::menu::menu_style;
 use egui::{Context, Frame, Id, InnerResponse, Key, LayerId, Margin, Modifiers, Popup};
 use egui::{Response, ScrollArea, Style, Ui, Vec2, vec2};
 
+mod stays;
+
 /// What a menu leaves free at the window's edge.
 const EDGE: f32 = 8.0;
 
@@ -28,6 +30,8 @@ pub struct Menu<'a> {
     start: usize,
     /// It belongs to a row, which does something else when pressed.
     of_row: bool,
+    /// It has a field in it and closes by what it shows alone.
+    stays: bool,
 }
 
 /// A menu under `button`, which screen readers hear as `name`. Its items
@@ -52,6 +56,7 @@ pub fn under<'a>(button: &Response, name: &str) -> Menu<'a> {
         button: button.clone(),
         start: 0,
         of_row: false,
+        stays: false,
     }
 }
 
@@ -173,6 +178,7 @@ impl Menu<'_> {
             button,
             start,
             of_row,
+            stays,
         } = self;
         let (ctx, id) = (button.ctx.clone(), popup.get_id());
         let was_open = Popup::is_id_open(&ctx, id);
@@ -202,7 +208,8 @@ impl Menu<'_> {
             let layer = shown.response.layer_id;
             super::theme::decor::menu(&ctx, layer, shown.response.rect);
             items(&ctx, layer);
-            back = keys(&ctx, id, (layer, start), (&button, was_open), &mut kept);
+            let menu = (layer, start, stays);
+            back = keys(&ctx, id, menu, (&button, was_open), &mut kept);
         }
         let open = Popup::is_id_open(&ctx, id);
         if ctx.has_accesskit_node(button.id) {
@@ -256,7 +263,7 @@ fn items(ctx: &Context, layer: LayerId) {
 fn keys(
     ctx: &Context,
     id: Id,
-    (layer, start): (LayerId, usize),
+    (layer, start, stays): (LayerId, usize, bool),
     (button, was_open): (&Response, bool),
     kept: &mut Kept,
 ) -> bool {
@@ -282,7 +289,7 @@ fn keys(
     });
     kept.keyboard |= inside || asked;
     // A pointer's click closes a menu; a key's or a screen reader's doesn't.
-    let chose = (inside && key) || asked;
+    let chose = !stays && (inside && key || asked);
     // Tab went on past the menu, or back past its button: it would stay
     // open with the keyboard somewhere else.
     let on_button = focused == Some(button.id);
@@ -295,17 +302,20 @@ fn keys(
         // The keyboard stays where Tab took it.
         kept.keyboard = false;
     }
-    kept.keyboard && (inside || chose || escape)
+    // A field has the keyboard whatever opened its menu. Once a pointer has
+    // chosen, the button has no use for it.
+    let by_pointer = stays && ctx.input(|i| i.pointer.any_click());
+    kept.keyboard && !by_pointer && (inside || chose || escape)
 }
 
 /// Small muted text in a menu, starting where its items' text starts.
-pub fn note(ui: &mut Ui, text: &str) {
+pub fn note(ui: &mut Ui, text: &str) -> Response {
     let x = ui.spacing().button_padding.x.round() as i8;
-    Frame::new()
-        .inner_margin(Margin::symmetric(x, 0))
-        // A menu's items fill its width, and a wrapped note would have its
-        // words spread out to do the same.
-        .show(ui, |ui| ui.vertical(|ui| widgets::small_muted(ui, text)));
+    let frame = Frame::new().inner_margin(Margin::symmetric(x, 0));
+    // A menu's items fill its width, and a wrapped note would have its
+    // words spread out to do the same.
+    let note = frame.show(ui, |ui| ui.vertical(|ui| widgets::small_muted(ui, text)));
+    note.inner.inner
 }
 
 #[cfg(test)]

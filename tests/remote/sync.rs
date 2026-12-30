@@ -126,7 +126,7 @@ async fn a_forged_copy_changes_nothing_about_what_runs_or_for_whom() {
     // would have to read and confirm before it ran, for anyone.
     let planted = here.commands.iter().find(|c| c.id == planted.id).unwrap();
     assert_eq!(planted.remote, None);
-    assert!(!allowed(&here, planted, me));
+    assert!(!allowed(&[], &here, planted, me));
     let list = offered(&sandbox, &host).await;
     assert_eq!(list.len(), 1);
     assert_eq!((list[0].id, list[0].line.as_str()), (token.id, "run Token"));

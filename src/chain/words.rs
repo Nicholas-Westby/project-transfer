@@ -131,6 +131,15 @@ impl Repeat {
     }
 }
 
+/// The name of a command, with that of its project where a chain of
+/// another one runs it: "Format · shared-tools".
+pub fn titled(label: &str, from: Option<&str>) -> String {
+    match from {
+        Some(project) => format!("{label} · {project}"),
+        None => label.into(),
+    }
+}
+
 /// `text` as it starts a sentence.
 pub fn capital(text: &str) -> String {
     let mut chars = text.chars();

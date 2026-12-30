@@ -8,6 +8,8 @@ fn step(name: &str, when: When, repeat: Option<Repeat>) -> Item<Shown> {
         description: String::new(),
         input_types: Vec::new(),
         created_on: Os::current(),
+        project: None,
+        folder: None,
     };
     Item::Step(Step {
         command,

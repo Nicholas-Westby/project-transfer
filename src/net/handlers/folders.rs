@@ -2,18 +2,23 @@
 //! computer that may push adds folders to a project and says where one
 //! should be (`SyncProject`, `BeginPush`, `SetFolderPath`), until this
 //! computer's user gives a paired computer something that goes by those
-//! folders: a command to run in the primary one, or the files to pull
-//! (`remote_commands`). From then on only that user places them, or a
-//! computer that may push could have another read, or run commands in, a
-//! folder of its choosing.
+//! folders: a command to run in the primary one, by itself or in a chain of
+//! any project, or the files to pull (`remote_commands`). From then on only
+//! that user places them, or a computer that may push could have another
+//! read, or run commands in, a folder of its choosing.
 
 use crate::model::{Folder, Os, Project};
 use crate::protocol::FolderScan;
-use crate::remote_commands::{pulled_by_others, pushed_by_others, runs_for_others};
+use crate::remote_commands::{pulled_by_others, pushed_by_others, run_by_others};
 
-/// Why another computer can't move `folder` of `p`, if it can't. `me` is
-/// this computer's name: the asker shows the words.
-pub(super) fn kept_in_place(p: &Project, folder: &Folder, me: &str) -> Option<String> {
+/// Why another computer can't move `folder` of `p`, one of `all`, if it
+/// can't. `me` is this computer's name: the asker shows the words.
+pub(super) fn kept_in_place(
+    all: &[Project],
+    p: &Project,
+    folder: &Folder,
+    me: &str,
+) -> Option<String> {
     let name = &p.name;
     if pushed_by_others(p) {
         return Some(format!(
@@ -29,7 +34,7 @@ pub(super) fn kept_in_place(p: &Project, folder: &Folder, me: &str) -> Option<St
     // Commands other computers run here run in the primary folder. Moved
     // by one of them, they would read, and run, the files of a folder it
     // chose.
-    (p.primary == folder.id && p.commands.iter().any(runs_for_others)).then(|| {
+    (p.primary == folder.id && run_by_others(all, p)).then(|| {
         format!(
             "{me} runs commands of `{name}` for other computers in `{}`, so only its user can \
              move that folder. Change it on {me}.",
@@ -65,7 +70,7 @@ pub(super) fn placed_here_only(all: &[Project], incoming: &Project, me: &str) ->
         });
     }
     let primary = local.folders.iter().find(|f| f.id == local.primary)?;
-    (unplaced(&primary) && local.commands.iter().any(runs_for_others)).then(|| {
+    (unplaced(&primary) && run_by_others(all, local)).then(|| {
         format!(
             "{me} runs commands of `{name}` for other computers in `{}`, which has no place \
              there yet, so only its user can choose one. Choose it on {me}, then try again.",

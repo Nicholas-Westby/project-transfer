@@ -99,7 +99,7 @@ fn a_chain_is_made_of_steps_groups_and_groups_in_them() {
     assert!(edit.computers.is_empty());
     assert_eq!(
         edit.seen,
-        want.texts(p),
+        want.texts(&fake.snapshot().projects, p),
         "what the sheet showed of each command"
     );
 }
@@ -248,7 +248,18 @@ fn a_chain_that_cant_run_says_why_and_is_not_saved() {
     // Its command went while the sheet was open.
     fake.update(|s| s.projects[0].commands[1].deleted = true);
     h.run_ok();
-    assert!(off(&h) && shows(&h, "Missing command"));
+    // It is still told by its name, which a deletion leaves where other
+    // computers knew the command.
+    assert!(off(&h) && shows(&h, "Fetch dependencies (deleted)"));
+    assert!(shows(
+        &h,
+        "The command of step 1 is gone from this project."
+    ));
+    let what_to_do = "Choose another command for this step, or remove it.";
+    assert!(shows(&h, what_to_do));
+    fake.update(|s| s.projects[0].commands[1].label.clear());
+    h.run_ok();
+    assert!(shows(&h, "Missing command"));
     assert!(fake.actions().is_empty());
 }
 
@@ -295,14 +306,15 @@ fn a_chain_shows_every_command_before_it_runs() {
         "nothing runs before it is looked over"
     );
     click(&mut h, "Run chain");
-    let p = &fake.snapshot().projects[0];
+    let all = &fake.snapshot().projects;
+    let p = &all[0];
     let steps: &Chain = p.commands[0].chain.as_ref().unwrap();
     assert_eq!(
         fake.actions(),
         [Action::RunChain(
             p.id,
             p.commands[0].id,
-            steps.review(p).unwrap(),
+            steps.review(all, p).unwrap(),
             vec![Args::default(); 2]
         )]
     );

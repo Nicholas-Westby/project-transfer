@@ -8,7 +8,7 @@ use super::chain_view::{StepValues, steps_with_boxes};
 use super::input_values::Judge;
 use super::run_sheet::description;
 use super::{App, Sheet, dialogs, widgets};
-use crate::chain::Chain;
+use crate::chain::{Chain, runs_in};
 use crate::core::{Action, UiState};
 use crate::model::{CommandId, Os, Project, ProjectId};
 use egui::Ui;
@@ -27,11 +27,12 @@ pub struct Draft {
 }
 
 impl Draft {
-    pub fn new(p: &Project, id: CommandId, chain: &Chain) -> Self {
+    /// For the chain `id` of `p`, one of the projects `all`.
+    pub fn new(all: &[Project], p: &Project, id: CommandId, chain: &Chain) -> Self {
         Self {
             project: p.id,
             id,
-            hash: chain.review(p),
+            hash: chain.review(all, p),
             values: StepValues::of(chain),
         }
     }
@@ -45,15 +46,21 @@ impl App {
             self.view.sheet = Sheet::None;
             return;
         };
-        let primary = p.folders.iter().find(|f| f.id == p.primary);
-        let here = primary.and_then(|f| f.local_path.as_deref());
+        let all = &s.projects;
+        let here = runs_in(p);
         let judge = Judge::Here(here);
-        let shown = chain.outline(p).map(|o| o.chain);
-        let needs_folder = primary.filter(|_| here.is_none() && shown.is_ok());
-        let now = chain.review(p);
+        let shown = chain.outline(all, p).map(|o| o.chain);
+        // Its own project's folder, or that of a step's.
+        let mut used = chain.projects(all, p).into_iter();
+        let unplaced = used.find(|p| shown.is_ok() && runs_in(p).is_none());
+        let needs_folder = unplaced.and_then(|p| {
+            let primary = p.folders.iter().find(|f| f.id == p.primary)?;
+            Some((p, primary))
+        });
+        let now = chain.review(all, p);
         // There was no review or input to discard while the folder was missing.
         if d.hash.is_err() && now.is_ok() {
-            d = Draft::new(p, c.id, chain);
+            d = Draft::new(all, p, c.id, chain);
         }
         let changed = now != d.hash;
         let blank = d.values.blank();
@@ -99,13 +106,13 @@ impl App {
         self.view.sheet = match (r.dismissed, r.inner, now) {
             (true, ..) | (_, Some(false), _) => Sheet::None,
             (_, Some(true), Err(_)) => match needs_folder {
-                Some(folder) => {
-                    self.pick_path(p, folder);
+                Some((whose, folder)) => {
+                    self.pick_path(whose, folder);
                     Sheet::RunChain(d)
                 }
-                None => Sheet::EditChain(chain_editor::Draft::edit(p, c, chain)),
+                None => Sheet::EditChain(chain_editor::Draft::edit(all, p, c, chain)),
             },
-            (_, Some(true), _) if changed => Sheet::RunChain(Draft::new(p, c.id, chain)),
+            (_, Some(true), _) if changed => Sheet::RunChain(Draft::new(all, p, c.id, chain)),
             (_, Some(true), Ok(hash)) => {
                 let args = shown.ok().and_then(|s| d.values.args(&s, judge));
                 match args {

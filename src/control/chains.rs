@@ -28,6 +28,10 @@ fn listed(items: &[Item<Shown>], within: &str) -> Value {
         };
         if let Item::Step(s) = item {
             super::commands::hide_script(&mut entry, &s.command.line);
+            // Only a step that isn't of the chain's own project has one.
+            if let Some(project) = &s.command.project {
+                entry["project"] = json!(project);
+            }
         }
         // The first one always runs.
         if n > 0 {
@@ -104,6 +108,13 @@ fn read_steps(given: &[Value], within: &str) -> Result<Vec<Item<String>>, String
 }
 
 fn read_step(given: &Value, n: usize, number: &str) -> Result<Item<String>, String> {
+    // A program can copy it from the list, where a step can have it.
+    if given.get("project").is_some() {
+        return Err(format!(
+            "Step {number} of the chain names a project. A proposed chain runs commands of its \
+             own project alone; its user can add others there."
+        ));
+    }
     let sent = SentStep::deserialize(given)
         .map_err(|e| format!("Step {number} of the chain isn't what a step takes: {e}."))?;
     let when = match sent.when {

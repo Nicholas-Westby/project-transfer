@@ -37,7 +37,9 @@ fn release(theme: ThemeChoice, size: TextSize) -> Arc<FakeBackend> {
         let id = chains::with_plain(s);
         let p = &s.projects[0];
         let c = p.commands.iter().find(|c| c.id == id).unwrap();
-        let mut ask = Approval::new(DESKTOP, "Desktop Swift Heron", p, c);
+        let steps = c.chain.as_ref().and_then(|c| c.filled(&s.projects, p).ok());
+        let ask = Approval::new(DESKTOP, "Desktop Swift Heron", p, c);
+        let mut ask = ask.with_steps(steps.as_ref());
         ask.supplied = vec![
             value("Server of step 1", "10.0.0.7"),
             value(

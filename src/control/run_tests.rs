@@ -224,6 +224,7 @@ fn the_answer_to_a_chain_lists_its_steps() {
     out.steps = Some(vec![StepRun {
         step: "2.1".into(),
         run: "Build".into(),
+        project: None,
         nth: 3,
         exit_code: None,
         duration_ms: Some(812),

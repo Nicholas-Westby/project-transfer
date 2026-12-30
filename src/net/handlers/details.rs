@@ -93,7 +93,7 @@ pub async fn set_path(
         let Some(f) = p.folders.iter().find(|f| f.id == folder) else {
             return Err(not_here("folder"));
         };
-        if let Some(why) = folders::kept_in_place(p, f, &me) {
+        if let Some(why) = folders::kept_in_place(all, p, f, &me) {
             return Err(why);
         }
         check_overlap(all, &path, Some(project), Some(folder), false)?;

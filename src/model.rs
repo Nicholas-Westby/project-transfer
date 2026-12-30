@@ -184,8 +184,10 @@ pub struct RemoteRuns {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum LocalShare {
-    /// Each step refers to a shared script, resolved to a command in the destination.
-    Chain(crate::chain::Chain<SharedCommandId>),
+    /// A step without a project refers to a shared script by its id here,
+    /// resolved to a command in the destination. One with a project runs
+    /// that project's command, wherever the chain is.
+    Chain(crate::chain::Chain),
     /// Also hide the script in remote offers.
     Hidden,
     /// Kept here when sharing a chain or revealing a previously hidden script.

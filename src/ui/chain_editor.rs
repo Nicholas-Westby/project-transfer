@@ -63,7 +63,8 @@ impl Draft {
         }
     }
 
-    pub fn edit(p: &Project, c: &Command, chain: &Chain) -> Self {
+    /// For the chain `c` of `p`, one of the projects `all`.
+    pub fn edit(all: &[Project], p: &Project, c: &Command, chain: &Chain) -> Self {
         Self {
             project: p.id,
             id: Some(c.id),
@@ -75,7 +76,7 @@ impl Draft {
             gated: crate::remote_commands::gated(c),
             minimum_s: c.minimum_s,
             share: c.linked_to.is_some(),
-            seen: chain.texts(p),
+            seen: chain.texts(all, p),
         }
     }
 
@@ -91,8 +92,8 @@ impl Draft {
     }
 
     /// Keeps the text of every command that has just been chosen.
-    fn note_shown(&mut self, p: &Project) {
-        for text in self.steps.texts(p) {
+    fn note_shown(&mut self, all: &[Project], p: &Project) {
+        for text in self.steps.texts(all, p) {
             if !self.seen.iter().any(|t| t.command == text.command) {
                 self.seen.push(text);
             }
@@ -169,12 +170,14 @@ pub(super) fn body(
 ) -> Option<bool> {
     let saved = d.id.and_then(|id| live(p, id));
     let was = saved.map(|(c, _)| c.label.as_str());
-    let has_commands = p.commands.iter().any(eligible);
+    let all = &s.projects;
+    // One without commands of its own can run other projects'.
+    let has_commands = all.iter().flat_map(|p| &p.commands).any(eligible);
     dialogs::sheet_body(ui, |ui| {
         if let Some((c, _)) = saved
             && !d.remote.is_empty()
         {
-            paused_note(ui, p, c);
+            paused_note(ui, all, p, c);
         }
         name_box(ui, ("Chain name", "Build and publish"), &mut d.name, was);
         description_box(ui, &mut d.description, "Builds the app, then publishes it");
@@ -182,7 +185,7 @@ pub(super) fn body(
         if !has_commands {
             widgets::small_muted(
                 ui,
-                "A chain runs commands of this project, and it has none yet. Add one first.",
+                "A chain runs commands, and no project has one yet. Add one first.",
             );
             return;
         }
@@ -194,11 +197,17 @@ pub(super) fn body(
         ui.add_space(4.0);
         // Only what the chain lets a computer run that it didn't before.
         let (already, ticked) = (saved.map(|(_, chain)| chain.commands()), d.remote.clone());
-        outline(ui, p, &mut d.steps, &mut d.limits, &|c| {
-            let new = already.as_ref().is_none_or(|all| !all.contains(&c.id));
-            new.then(|| newly_run(s, p, c, &ticked)).flatten()
-        });
-        d.note_shown(p);
+        outline(
+            ui,
+            (all, p),
+            &mut d.steps,
+            &mut d.limits,
+            &|which, found| {
+                let new = already.as_ref().is_none_or(|all| !all.contains(&which));
+                new.then(|| newly_run(s, found, &ticked)).flatten()
+            },
+        );
+        d.note_shown(all, p);
         if let Some(key) = saved.and_then(|(c, _)| c.linked_to) {
             linked_note(ui, s, key);
         } else {
@@ -206,9 +215,16 @@ pub(super) fn body(
             grouped(ui, |ui| {
                 tick_mark::checkbox(ui, &mut d.share, "Share with other projects");
                 if d.share {
+                    let elsewhere = d.steps.commands().iter().any(|c| c.project.is_some());
+                    let stay = match elsewhere {
+                        true => " Steps from other projects still run in those projects.",
+                        false => "",
+                    };
                     choice_note(
                         ui,
-                        "Sharing links the steps in this computer's library. Other projects can add the chain and its scripts together. Newly shared steps stay here. Each project keeps its own permissions and saved values.",
+                        format!(
+                            "Sharing links the steps in this computer's library. Other projects can add the chain and its scripts together. Newly shared steps stay here. Each project keeps its own permissions and saved values.{stay}"
+                        ),
                     );
                 }
             });
@@ -218,8 +234,8 @@ pub(super) fn body(
         chain_box(ui, s, p, &d.steps, &mut d.remote, &mut d.gated);
     });
     let problem = if !has_commands {
-        Some("Add a command to this project first.".into())
-    } else if let Err(why) = d.steps.check(p) {
+        Some("Add a command first.".into())
+    } else if let Err(why) = d.steps.check(all, p) {
         Some(why)
     } else if d.name.trim().is_empty() {
         Some("Give the chain a name.".into())
@@ -235,7 +251,13 @@ pub(super) fn body(
                 } else {
                     pal.changed
                 };
-                ui.label(RichText::new(&why).small().color(color)).tip(why)
+                // On one line. What to do about a step is said under it too.
+                let first = why.split_inclusive(". ").next().unwrap_or_default();
+                let shown = match widgets::text_width(ui, &why) > ui.available_width() {
+                    true => first.trim_end(),
+                    false => &why,
+                };
+                ui.label(RichText::new(shown).small().color(color)).tip(why)
             }
             None => widgets::small_muted(ui, summary(&d.steps)),
         };

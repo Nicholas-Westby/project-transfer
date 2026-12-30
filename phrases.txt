@@ -210,6 +210,7 @@ ClippedPrimitive
 ClippedShape
 CloseFile
 CloseHandle
+CloseOnClickOutside
 CmdletBinding
 CollapsingHeader
 CollapsingResponse
@@ -225,6 +226,7 @@ CommandId
 CommandLineTools
 CommandOrder
 CommandOutput
+CommandRef
 CommandRun
 CommandsWithShared
 CommandText
@@ -456,6 +458,7 @@ IfKind
 IgnoredAny
 IgnoreSpec
 ImageFormat
+InChain
 IncorrectCertificateTypeExtension
 IndexedRandom
 InFront
@@ -598,6 +601,7 @@ NewProject
 nFolder
 NodeId
 NodeT
+NoFolder
 NoKnownAddress
 NoKxGroupsInCommon
 nOn
@@ -746,6 +750,7 @@ PointerMoved
 PointingHand
 PoisonError
 PollType
+PopupCloseBehavior
 PopupKind
 PostToolUse
 PowerShell

@@ -4,9 +4,8 @@
 use super::chain_run::ChainRun;
 use super::state::{OutputLine, RunStatus};
 use super::{Core, lock};
-use crate::chain::{Before, Item, Repeat, Until, capital, number, seconds};
+use crate::chain::{Before, Item, Ready, Repeat, Until, capital, number, seconds, titled};
 use crate::commands::CommandOutput;
-use crate::model::Command;
 use crate::protocol::StepRun;
 use std::pin::Pin;
 use std::sync::Mutex;
@@ -39,7 +38,7 @@ pub(super) struct Steps<'a> {
 
 /// One command of the chain, one of the times it runs.
 pub(super) struct Turn<'a> {
-    pub(super) command: &'a Command,
+    pub(super) step: &'a Ready,
     /// Its place among the chain's commands.
     pub(super) at: usize,
     /// Its number, such as "2.1".
@@ -75,7 +74,7 @@ impl<'s> Steps<'s> {
     /// `first` is how many commands stand in the chain before `items`.
     fn list<'a>(
         &'a self,
-        items: &'a [Item<Command>],
+        items: &'a [Item<Ready>],
         within: Within,
         first: usize,
     ) -> Pin<Box<dyn Future<Output = Result<Went, Halt>> + Send + 'a>> {
@@ -104,7 +103,7 @@ impl<'s> Steps<'s> {
     /// Runs `item` as often as it repeats.
     async fn step(
         &self,
-        item: &Item<Command>,
+        item: &Item<Ready>,
         number: &str,
         title: &str,
         within: &Within,
@@ -147,7 +146,7 @@ impl<'s> Steps<'s> {
     /// repeats.
     async fn once(
         &self,
-        item: &Item<Command>,
+        item: &Item<Ready>,
         number: &str,
         title: &str,
         pass: &str,
@@ -176,7 +175,7 @@ impl<'s> Steps<'s> {
                 self.now(running.clone()).await;
                 self.say(heading, false).await;
                 let turn = Turn {
-                    command: &s.command,
+                    step: &s.command,
                     at,
                     number,
                     running,
@@ -264,10 +263,13 @@ impl<'s> Steps<'s> {
     }
 }
 
-/// "2.1 Build", "group 2", "group 2, Prepare".
-fn title(item: &Item<Command>, number: &str) -> String {
+/// "2.1 Build", "2.1 Format · shared-tools", "group 2", "group 2, Prepare".
+fn title(item: &Item<Ready>, number: &str) -> String {
     match item {
-        Item::Step(s) => format!("{number} {}", s.command.label),
+        Item::Step(s) => {
+            let (label, from) = (&s.command.command.label, s.command.from.as_deref());
+            format!("{number} {}", titled(label, from))
+        }
         Item::Group(g) if g.name.is_empty() => format!("group {number}"),
         Item::Group(g) => format!("group {number}, {}", g.name),
     }

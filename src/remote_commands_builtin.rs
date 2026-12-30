@@ -103,7 +103,7 @@ pub fn may_pull(projects: &[Project], project: ProjectId, computer: InstanceId) 
     let p = projects.iter().find(|p| p.id == project);
     p.is_some_and(|p| {
         let mut all = p.commands.iter();
-        all.any(|c| builtin(c) == Some(PULL_FILES) && allowed(p, c, computer))
+        all.any(|c| builtin(c) == Some(PULL_FILES) && allowed(projects, p, c, computer))
     })
 }
 
@@ -124,7 +124,7 @@ pub fn may_push(projects: &[Project], project: ProjectId, computer: InstanceId) 
     projects.iter().find(|p| p.id == project).is_some_and(|p| {
         p.commands
             .iter()
-            .any(|c| builtin(c) == Some(PUSH_FILES) && allowed(p, c, computer))
+            .any(|c| builtin(c) == Some(PUSH_FILES) && allowed(projects, p, c, computer))
     })
 }
 

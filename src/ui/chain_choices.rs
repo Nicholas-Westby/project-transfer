@@ -1,13 +1,12 @@
-//! What is chosen for each step of a chain in its editor: the command, when
-//! it runs and how often. Each choice reads as a sentence where it stands,
-//! and the menu it opens says what each of the others would do.
+//! What is chosen for each step of a chain in its editor beside its command
+//! (`chain_pick`): when it runs and how often. Each choice reads as a
+//! sentence where it stands, and the menu it opens says what each of the
+//! others would do.
 
 use super::chain_editor::{Limits, Path};
 use super::theme::Palette;
-use super::tips::Tips as _;
 use super::{marks, menu, said, widgets};
-use crate::chain::{Before, MAX_TIMES, MAX_WAIT_S, Repeat, Until, When, eligible};
-use crate::model::{CommandId, Project};
+use crate::chain::{Before, MAX_TIMES, MAX_WAIT_S, Repeat, Until, When};
 use crate::units::count;
 use egui::{Response, RichText, TextEdit, Ui};
 
@@ -151,45 +150,4 @@ fn number(ui: &mut Ui, n: &mut u32, most: u32, text: &mut String, name: &str) ->
         };
     }
     r
-}
-
-/// A button, and the command of the project chosen in its menu for a step,
-/// or to add as one. It says `words`, and `selected` is the one there is.
-pub(super) fn pick(
-    ui: &mut Ui,
-    p: &Project,
-    selected: Option<CommandId>,
-    words: &str,
-    tag: &str,
-) -> (Response, Option<CommandId>) {
-    let r = match selected {
-        Some(_) => widgets::dropdown(ui, RichText::new(words), true),
-        None => ui.button(words),
-    };
-    let r = said::named(r, &format!("{words} for {tag}"));
-    let r = match selected.and_then(|id| crate::chain::member(p, id)) {
-        Some(command) => r.tip(widgets::mono(&command.line)),
-        None => r,
-    };
-    let mut picked = None;
-    let commands = || p.commands.iter().filter(|c| eligible(c));
-    let chosen = commands().position(|c| Some(c.id) == selected);
-    menu::under(&r, &format!("Choose a command for {tag}"))
-        .width(300.0)
-        .start(chosen.unwrap_or_default())
-        .show(|ui| {
-            // Leave room on the side of the button the popup opens on.
-            // The scrolling area also follows the keyboard to a late choice.
-            let room = (ui.ctx().content_rect().height() * 0.4).min(360.0);
-            menu::list(ui, room, |ui| {
-                for c in commands() {
-                    let chosen = Some(c.id) == selected;
-                    let r = marks::choice(ui, chosen, &c.label).tip(widgets::mono(&c.line));
-                    if r.clicked() {
-                        picked = Some(c.id);
-                    }
-                }
-            });
-        });
-    (r, picked)
 }

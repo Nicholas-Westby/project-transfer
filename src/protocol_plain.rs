@@ -6,7 +6,7 @@
 //! what it can't take, with reasons the proposing program can act on.
 
 use super::{Request, Response};
-use crate::chain::{Item, Shown, number};
+use crate::chain::{Item, Shown, number, titled};
 use crate::model::{Command, Project, ProjectId, SharedCommand};
 use crate::plain;
 use crate::proposals::Layouts;
@@ -101,17 +101,32 @@ impl Response {
 }
 
 /// The names in a chain: its groups', which may have none, and its
-/// commands', where one that shows nothing goes by the step's number.
+/// commands', where one that shows nothing goes by the step's number. The
+/// name of a command of another project comes with that project's, for a
+/// version of the app that reads no field for it.
 fn steps_made_plain(items: &mut [Item<Shown>], within: &str) {
     for (n, item) in items.iter_mut().enumerate() {
         let number = number(within, n);
         match item {
             Item::Step(s) => {
-                let name = plain::name(&s.command.label);
-                s.command.label = match name.is_empty() {
+                let c = &mut s.command;
+                let whose = c
+                    .project
+                    .as_deref()
+                    .map(|project| titled("", Some(project)));
+                let alone = whose.and_then(|whose| c.label.strip_suffix(whose.as_str()));
+                let name = plain::name(alone.unwrap_or(&c.label));
+                c.label = match name.is_empty() {
                     true => format!("Step {number}"),
                     false => name,
                 };
+                c.project = c.project.as_deref().map(|project| {
+                    let name = plain::name(project);
+                    match name.is_empty() {
+                        true => "Unnamed project".into(),
+                        false => name,
+                    }
+                });
             }
             Item::Group(g) => {
                 g.name = plain::name(&g.name);

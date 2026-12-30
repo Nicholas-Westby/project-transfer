@@ -40,7 +40,7 @@ pub(super) async fn check(
                     && (!remote_commands::gated(c)
                         || approved
                             .as_ref()
-                            .is_some_and(|a| a.peer == ctx.peer.id && a.unchanged(p, c)))
+                            .is_some_and(|a| a.peer == ctx.peer.id && a.unchanged(p, c, None)))
             })
             .map(|(p, c)| (p.clone(), c.clone()))
     };

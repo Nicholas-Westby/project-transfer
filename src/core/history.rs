@@ -138,7 +138,7 @@ impl PastRun {
         let mut run = Self::new(c.project.id, Row::Here(c.id), c.source());
         run.id = c.entry;
         for ((n, step), args) in c.steps.numbered().into_iter().zip(&c.args) {
-            let inputs = crate::command_inputs::inputs(&step.command.line);
+            let inputs = crate::command_inputs::inputs(&step.command.command.line);
             let named = |key: &str| inputs.iter().any(|i| i.var == key);
             for (var, value) in &args.values {
                 if named(var) && !args.files.iter().any(|(key, _)| key == var) {
