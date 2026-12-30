@@ -61,6 +61,8 @@ pub enum Action {
     /// A change of the project list's groups, or of the one it shows.
     GroupProjects(crate::model::project_groups::GroupEdit),
     OrderCommands(ProjectId, crate::model::groups::CommandOrder),
+    /// Folds what it says of the list of a project's commands, or opens it.
+    FoldCommands(ProjectId, crate::model::groups::Fold, bool),
     /// Whether the lists of commands show them in full or by name.
     SetCommandView(crate::model::CommandView),
     SetIgnores {

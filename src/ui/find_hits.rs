@@ -5,7 +5,7 @@
 use super::settings;
 use super::widgets::display_path;
 use crate::core::UiState;
-use crate::model::project_groups::{MAIN, ProjectGroups};
+use crate::model::project_groups::ProjectGroups;
 use crate::model::{FolderId, ProjectId};
 use crate::plain::fold;
 use uuid::Uuid;
@@ -53,8 +53,7 @@ fn hit(title: impl Into<String>, detail: impl Into<String>, goes: Goes) -> Hit {
 /// Everything there is to find, the likeliest first.
 fn all(s: &UiState, groups: &ProjectGroups) -> Vec<Hit> {
     let mut v = vec![hit("Home", "How every project stands", Goes::Home)];
-    let group = |id| groups.get(id).map_or(MAIN, |g| g.name.as_str());
-    let of = |p| groups.of(p).map_or(MAIN, group);
+    let of = |p| groups.full_name(groups.of(p));
     let mut projects: Vec<_> = s.projects.iter().collect();
     projects.sort_by_key(|p| p.name.to_lowercase());
     for p in &projects {
@@ -89,11 +88,11 @@ fn all(s: &UiState, groups: &ProjectGroups) -> Vec<Hit> {
             }
         }
     }
-    let count = |id| s.projects.iter().filter(|p| groups.of(p.id) == id).count();
-    let named = groups.groups.iter().map(|g| (Some(g.id), g.name.as_str()));
-    for (id, name) in std::iter::once((None, MAIN)).chain(named) {
+    let count = |id| s.projects.iter().filter(|p| groups.holds(id, p.id)).count();
+    let named = groups.groups.iter().map(|g| Some(g.id));
+    for id in std::iter::once(None).chain(named) {
         let detail = format!("Project group, {} in it", count(id));
-        v.push(hit(name, detail, Goes::Group(id)));
+        v.push(hit(groups.full_name(id), detail, Goes::Group(id)));
     }
     if super::remote_rows::offered(s).is_some() {
         let detail = "What the other computer runs for this one";

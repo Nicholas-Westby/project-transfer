@@ -5,6 +5,7 @@ use crate::control::http::Reply;
 use crate::model::{
     Project,
     groups::{self, Change, CommandOrder, Invalid, Past, Row},
+    outline,
 };
 use crate::plain;
 use serde::Deserialize;
@@ -127,7 +128,11 @@ fn describe(p: &Project, rows: &[Entry], order: &mut CommandOrder) -> Value {
     let groups: Vec<_> = order
         .groups
         .iter()
-        .map(|g| json!({"name": g.name, "commands": entries(&g.rows)}))
+        .enumerate()
+        .map(|(i, g)| {
+            let name = outline::full_name(&order.groups, i);
+            json!({"name": name, "commands": entries(&g.rows)})
+        })
         .collect();
     json!({"project": p.name, "project_id": p.id, "alphabetical": order.alphabetical,
         "groups": groups, "ungrouped": entries(&order.loose)})

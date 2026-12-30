@@ -123,12 +123,17 @@ of **Home**. In a group, right-click a project and choose **Move to Main** to
 bring it back. **Manage groups…** shows all of them at once: rename, reorder
 and delete them there, or tick projects and move them.
 
+Groups can go inside groups, up to five levels deep: choose where a new one
+goes under **Inside**, or **Move to…** for one that is there. The list then
+shows each group in the one you chose under a heading that folds it.
+
 To move several at once, choose **Move several projects…** in that menu, or
 **Select** beside it. Tick them, then choose **Move to group**.
 
 Groups only decide what the list shows on this computer. Archived projects
 keep their files, commands and permissions, and paired computers use them as
-before. Deleting a group moves its projects back to **Main**.
+before. Deleting a group moves what is in it to the group around it, or back
+to **Main**.
 
 Open **Help** and type in **Search help** to search the project guide,
 keyboard shortcuts and Control API instructions. Search for `rollback`
@@ -233,10 +238,12 @@ must not overlap the recovery folder.
   have a limit too. Automatic checks, transfers and backups are separate.
   Time that this computer sleeps counts. Quitting resets the timers and
   keeps the limits.
-- **Organize** groups commands under names you choose. Move groups and
-  commands up or down, or sort by name inside each group. Each project
-  keeps its own layout on this computer, including commands offered by
-  other computers. If a program changes the layout while **Organize** is
+- **Organize** groups commands under names you choose, also groups inside
+  groups: add one as `Build > Release`, or choose **Move to…** for one that
+  is there. Move groups and commands up or down, or sort by name inside each
+  group. Each project keeps its own layout on this computer, including
+  commands offered by other computers. Choose the heading of a group to
+  fold it. If a program changes the layout while **Organize** is
   open, it shows the new one, or lets you choose if you have edited yours.
 - **Search commands** (Ctrl+F or ⌘F) filters by name, description, group
   and computer. In a computer's remote command list you can search by

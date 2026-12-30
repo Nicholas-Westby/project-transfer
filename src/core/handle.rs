@@ -46,6 +46,15 @@ impl Core {
                 .await?;
                 Ok(())
             }
+            Action::FoldCommands(id, what, folded) => {
+                self.update_settings(|s| {
+                    if let Some(order) = s.command_order.get_mut(&id) {
+                        order.fold(&what, folded);
+                    }
+                })
+                .await?;
+                Ok(())
+            }
             Action::SetCommandView(view) => self
                 .update_settings(|s| s.command_view = view)
                 .await

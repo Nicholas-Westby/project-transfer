@@ -8,7 +8,7 @@
 //! as that is for the other computer to tell.
 
 use crate::model::groups::{CommandOrder, Row};
-use crate::model::{CommandId, Project, ProjectId};
+use crate::model::{CommandId, Project, ProjectId, outline};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -31,6 +31,7 @@ pub struct Layout {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct ToldGroup {
+    /// With the groups it is in, as an edit names it (`groups::path`).
     pub name: String,
     pub commands: Vec<ToldRow>,
 }
@@ -78,8 +79,9 @@ fn layout(p: &Project, order: Option<&CommandOrder>) -> Layout {
         groups: order
             .groups
             .iter()
-            .map(|g| ToldGroup {
-                name: g.name.clone(),
+            .enumerate()
+            .map(|(i, g)| ToldGroup {
+                name: outline::full_name(&order.groups, i),
                 commands: told(&g.rows),
             })
             .collect(),

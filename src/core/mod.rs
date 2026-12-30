@@ -20,6 +20,7 @@ mod chain_save;
 mod chain_steps;
 mod chain_still;
 mod commands;
+mod commands_edit;
 mod control;
 mod control_compare;
 mod control_events;

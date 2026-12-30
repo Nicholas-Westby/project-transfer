@@ -103,6 +103,29 @@ pub fn heading(ui: &Ui, at: Option<ShapeIdx>, rect: Rect) {
     put(ui.painter(), at, around);
 }
 
+/// `heading` for one that folds what is under it: its mark is at `mark`,
+/// its title at `title`, and while it is `folded` how much it holds comes
+/// after that, `past_title` further on. Nothing is drawn across either.
+pub fn fold_heading(ui: &Ui, at: Option<ShapeIdx>, mark: Rect, title: Rect, folded: bool) {
+    let look = look(ui.ctx());
+    match (look, at) {
+        (Look::Cartoon, Some(at)) => {
+            let plate = cartoon::fold_heading(ui, mark, title, Palette::look(look));
+            put(ui.painter(), at, (plate, Vec::new()));
+        }
+        (Look::Anime, _) if folded => {}
+        _ => heading(ui, at, title),
+    }
+}
+
+/// How far what follows the title of a folded heading stands from it.
+pub fn past_title(ui: &Ui) -> f32 {
+    match look(ui.ctx()) {
+        Look::Cartoon => 18.0,
+        _ => 10.0,
+    }
+}
+
 /// Notes that the title of the sheet being drawn is at `rect`, for the
 /// sheet's backdrop to draw round once the sheet's size is known.
 pub fn title(ui: &Ui, rect: Rect) {

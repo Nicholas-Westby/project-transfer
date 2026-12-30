@@ -65,6 +65,7 @@ pub(super) fn archived() -> Arc<FakeBackend> {
         let edit = GroupEdit::Create {
             id: id(90),
             name: ARCHIVE.into(),
+            into: None,
             projects: vec![s.projects[1].id],
         };
         s.me.project_groups.apply(edit).unwrap();
@@ -226,6 +227,7 @@ fn the_keyboard_stays_in_the_panel_once_the_projects_moved() {
         let edit = GroupEdit::Create {
             id: id(90),
             name: ARCHIVE.into(),
+            into: None,
             projects: Vec::new(),
         };
         s.me.project_groups.apply(edit).unwrap();

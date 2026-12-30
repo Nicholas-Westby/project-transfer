@@ -1,6 +1,7 @@
-//! Dragging a project up or down the list. Its row lifts out and follows
-//! the pointer, and the other rows part to leave a gap where it would land.
-//! Letting go there puts the list in manual order; Escape puts it back.
+//! Dragging a project up or down its part of the list. Its row lifts out
+//! and follows the pointer, and the other rows of its group part to leave a
+//! gap where it would land. Letting go there puts the list in manual order;
+//! Escape puts it back.
 
 use super::App;
 use super::changes_words::{Mark, mark};
@@ -94,15 +95,16 @@ impl App {
         self.view.drag.as_ref().is_some_and(|d| d.id == id)
     }
 
-    /// Before the rows, with `others` of them besides the dragged one:
-    /// where it would land, from where its copy is.
-    pub(super) fn find_place(&mut self, ui: &Ui, others: usize) {
+    /// Before the rows of the dragged one's group, with `others` of them
+    /// besides it, the first of which is at `first` in the list: where it
+    /// would land, from where its copy is.
+    pub(super) fn find_place(&mut self, ui: &Ui, first: usize, others: usize) {
         let top = ui.cursor().top();
         let pointer = ui.input(|i| i.pointer.latest_pos());
         if let Some(d) = &mut self.view.drag
             && let Some(p) = pointer
         {
-            d.place = place_at(p.y - d.grab - top, d.pitch(ui), others);
+            d.place = first + place_at(p.y - d.grab - top, d.pitch(ui), others);
         }
     }
 

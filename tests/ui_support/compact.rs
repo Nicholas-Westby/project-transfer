@@ -40,6 +40,7 @@ pub fn every_kind(s: &mut UiState) {
         name: name.into(),
         color,
         rows,
+        ..Group::default()
     };
     order.groups = vec![
         group(

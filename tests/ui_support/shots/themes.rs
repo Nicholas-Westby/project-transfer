@@ -1,16 +1,19 @@
 //! Each theme on the screens that show most of it: the main window with a
-//! project shown, a transfer preview, Settings at the theme picker, a
-//! sheet with fields, boxes to tick and a filled button, and a tour. At 1x and 2x for
-//! every theme, and at 1.5x as well for the ones that draw; their main
+//! project shown, groups in groups, a transfer preview, Settings at the
+//! theme picker, a sheet with fields, boxes to tick and a filled button,
+//! and a tour. At 1x and 2x for every theme, and at 1.5x as well for the
+//! ones that draw; their main
 //! window also at 1.25x and 3x, and at 1x with larger text.
 //! `UI_SHOTS_ONLY=t-` renders only these.
 
-use super::super::{pixels::themes, sample_preview, tours};
+use super::super::{nested, pixels::themes, sample_preview, tours};
 use super::{FakeBackend, finish, linting, skipped, window_at};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::{TransferState, UiState};
+use project_transfer::model::groups::Fold;
+use project_transfer::model::project_groups::GroupEdit;
 use project_transfer::model::{TextSize, ThemeChoice};
 use project_transfer::ui::App;
 use project_transfer::ui::theme::Look;
@@ -50,6 +53,18 @@ fn preview(s: &mut UiState) {
     s.transfer = TransferState::Ready(sample_preview(s));
 }
 
+/// Groups in groups, open and folded, of projects and of commands.
+fn groups(s: &mut UiState) {
+    nested::nested(s);
+    let order = s.me.command_order.values_mut().next();
+    order
+        .expect("the groups")
+        .fold(&Fold::Group("Build > Release".into()), true);
+    nested::project_groups(s);
+    let tools = GroupEdit::Fold(nested::group(4), true);
+    s.me.project_groups.apply(tools).unwrap();
+}
+
 fn settings(h: &mut Harness<'static, App>) {
     h.get_by_label("Settings").click_accesskit();
     h.run_ok();
@@ -72,8 +87,11 @@ pub fn all(dir: &Path) {
     if linting() {
         return;
     }
-    let screens: [Screen; 5] = [
+    let screens: [Screen; 6] = [
         ("main", |_| {}, |_| {}),
+        ("groups", groups, |h| {
+            h.get_by_label("Search commands").scroll_to_me();
+        }),
         ("preview", preview, |_| {}),
         ("settings", |_| {}, settings),
         ("sheet", |_| {}, sheet),

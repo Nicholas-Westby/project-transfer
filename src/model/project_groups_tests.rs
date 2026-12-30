@@ -11,6 +11,7 @@ fn with(name: &str, group: u128, projects: &[u128]) -> ProjectGroups {
     let made = GroupEdit::Create {
         id: id(group),
         name,
+        into: None,
         projects,
     };
     g.apply(made).unwrap();
@@ -23,6 +24,7 @@ fn a_group_goes_one_place_up_or_down_and_no_further() {
     g.apply(GroupEdit::Create {
         id: id(2),
         name: "Work".into(),
+        into: None,
         projects: vec![],
     })
     .unwrap();
@@ -43,6 +45,7 @@ fn a_project_is_in_one_group_at_a_time_and_main_is_none_of_them() {
     g.apply(GroupEdit::Create {
         id: id(2),
         name: " Work ".into(),
+        into: None,
         projects: vec![id(11)],
     })
     .unwrap();
@@ -71,7 +74,7 @@ fn a_name_is_visible_unique_and_not_main() {
         let why = g.apply(GroupEdit::Rename(id(2), name.into()));
         assert!(why.is_err(), "{name:?}");
     }
-    assert!(g.problem(&"n".repeat(61), None).is_some());
+    assert!(g.problem(&"n".repeat(61), None, None).is_some());
     // A group may keep its name, or change its case.
     let rename = GroupEdit::Rename(id(1), "ARCHIVE".into());
     assert_eq!(g.apply(rename), Ok(()));

@@ -15,21 +15,9 @@ use crate::model::{
 };
 use crate::remote_commands;
 use crate::shared_commands::stamp_after;
-use crate::transfer::commands::update_commands;
 use crate::transfer::projects::now_ms;
 
 impl Core {
-    /// Applies `f`, saves, refreshes the UI and records `f`'s sentence.
-    pub(super) async fn edit_commands(
-        &self,
-        f: impl FnOnce(&mut Vec<Project>, &mut Vec<SharedCommand>) -> Edit<String>,
-    ) -> anyhow::Result<()> {
-        let text = update_commands(&self.shared, f).await?;
-        self.sync_projects().await;
-        self.ui.info(text);
-        Ok(())
-    }
-
     /// `computers` are the paired ones that may run it here from the start.
     pub(super) async fn add_command(
         &self,

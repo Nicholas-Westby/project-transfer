@@ -96,7 +96,11 @@ impl App {
                     ui,
                     "confirm",
                     &format!("Delete the group {}?", g.name),
-                    "Only the group goes. Its projects move to Main, and nothing on disk changes.",
+                    &format!(
+                        "Only the group goes. What is in it moves to {}, and nothing on disk \
+                         changes.",
+                        self.groups(s).full_name(self.groups(s).around(*id)),
+                    ),
                     "Delete group",
                     true,
                 )

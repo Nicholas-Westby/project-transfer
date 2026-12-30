@@ -125,12 +125,15 @@ impl App {
         }
     }
 
-    /// `id`'s new order a place up (-1) or down (1) the list, or None when
-    /// it is at that end already.
+    /// `id`'s new order a place up (-1) or down (1) in its group, or None
+    /// when it is at that end already.
     fn moved(&self, s: &UiState, id: ProjectId, step: isize) -> Option<Vec<ProjectId>> {
         let order: Vec<ProjectId> = self.shown(s).iter().map(|p| p.id).collect();
         let at = order.iter().position(|p| *p == id)?;
-        let to = at.checked_add_signed(step).filter(|to| *to < order.len())?;
+        let to = at.checked_add_signed(step)?;
+        let groups = self.groups(s);
+        let beside = order.get(to).map(|p| groups.of(*p) == groups.of(id));
+        beside.filter(|same| *same)?;
         landed(&order, id, to)
     }
 

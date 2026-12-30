@@ -78,6 +78,15 @@ fn toggle(ui: &mut Ui, view: CommandView) -> Option<CommandView> {
     })
 }
 
+/// The mark of what folds, at `at` in a button at `within`: beside the
+/// first line, `tall` points high, of words that go on under themselves.
+pub(super) fn mark(ui: &Ui, at: Rect, within: Rect, open: bool, tall: f32) {
+    let more = ((within.height() - 2.0 * PAD.y) / tall).floor() - 1.0;
+    let up = vec2(0.0, more.max(0.0) * tall / 2.0);
+    let muted = Palette::of(ui.ctx()).muted();
+    widgets::chevron(ui, at.center() - up, open, muted);
+}
+
 impl App {
     /// Shows the lists as `view`, if one was asked for, with every command
     /// folded.

@@ -3,18 +3,23 @@
 
 use super::command_fields::named;
 use super::selection::name_of;
-use super::{App, Sheet, dialogs, groups_sheet, said, widgets};
+use super::{App, Sheet, dialogs, groups_sheet, marks, menu, said, widgets};
 use crate::core::UiState;
 use crate::model::ProjectId;
-use crate::model::project_groups::{GroupEdit, MAX_NAME};
-use egui::{TextEdit, Ui};
+use crate::model::project_groups::{GroupEdit, MAX_NAME, ProjectGroups};
+use egui::{RichText, TextEdit, Ui};
 use uuid::Uuid;
+
+/// Where a group is that is in no other.
+pub(super) const NO_GROUP: &str = "Top level";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
     /// The group that gets another name, or None for a new one.
     of: Option<Uuid>,
     name: String,
+    /// The group that a new one goes into.
+    into: Option<Uuid>,
     /// What a new one takes in.
     projects: Vec<ProjectId>,
     /// The button was pressed, so that an empty name is said to be one.
@@ -35,6 +40,7 @@ impl Draft {
         Draft {
             of: None,
             name: String::new(),
+            into: None,
             projects,
             tried: false,
             back: None,
@@ -50,9 +56,38 @@ impl Draft {
     }
 }
 
+/// Which group the new one goes into.
+fn place(ui: &mut Ui, groups: &ProjectGroups, into: &mut Option<Uuid>) {
+    let name = |id: Option<Uuid>| match id {
+        Some(_) => groups.full_name(id),
+        None => NO_GROUP.into(),
+    };
+    let now = name(*into);
+    let r = widgets::dropdown(ui, RichText::new(&now), true);
+    let r = said::named(r, &format!("{now}, what the new group is inside"));
+    let takes = groups.groups.iter().filter(|g| groups.takes_groups(g.id));
+    let all: Vec<_> = std::iter::once(None)
+        .chain(takes.map(|g| Some(g.id)))
+        .collect();
+    let start = all.iter().position(|id| id == into);
+    let tall = menu::room(ui, &r).y;
+    let menu = menu::under(&r, "Inside").start(start.unwrap_or_default());
+    menu.show(|ui| {
+        menu::list(ui, tall, |ui| {
+            for id in all {
+                if marks::choice(ui, id == *into, name(id)).clicked() {
+                    *into = id;
+                }
+            }
+        });
+    });
+}
+
 impl App {
     pub(super) fn group_sheet(&mut self, ui: &mut Ui, s: &UiState, mut draft: Draft) {
-        let problem = self.groups(s).problem(&draft.name, draft.of);
+        let groups = self.groups(s).clone();
+        draft.into.take_if(|id| !groups.takes_groups(*id));
+        let problem = groups.problem(&draft.name, draft.of, draft.into);
         let r = dialogs::sheet(ui, "project_group", dialogs::CONFIRM_WIDTH, true, |ui| {
             let (title, save) = match draft.of {
                 Some(_) => ("Rename group", "Rename"),
@@ -69,6 +104,10 @@ impl App {
                 edit.request_focus();
             }
             let enter = widgets::entered(ui, &edit);
+            if draft.of.is_none() && !groups.is_empty() {
+                widgets::next_label(ui, "Inside");
+                place(ui, &groups, &mut draft.into);
+            }
             let about = match (draft.of, draft.projects.as_slice()) {
                 (Some(_), _) => "Its projects stay in it.".into(),
                 (None, []) => {
@@ -109,7 +148,12 @@ impl App {
     /// `show`: a new group with nothing in it shows in the project list, or
     /// nothing in sight would say that it is there.
     fn save_group(&mut self, s: &UiState, draft: Draft, show: bool) {
-        let Draft { name, projects, .. } = draft;
+        let Draft {
+            name,
+            projects,
+            into,
+            ..
+        } = draft;
         if let Some(id) = draft.of {
             return self.edit_groups(s, GroupEdit::Rename(id, name));
         }
@@ -117,12 +161,13 @@ impl App {
         let made = GroupEdit::Create {
             id,
             name,
+            into,
             projects: projects.clone(),
         };
         if projects.is_empty() {
             self.edit_groups(s, made);
             if show {
-                self.show_group(s, Some(id));
+                self.show_new(s, id);
             }
         } else {
             self.move_out(s, made, &projects, false);

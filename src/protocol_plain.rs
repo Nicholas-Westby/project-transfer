@@ -81,7 +81,7 @@ impl Response {
                 for l in all {
                     let mut rows: Vec<_> = l.ungrouped.iter_mut().collect();
                     for g in &mut l.groups {
-                        g.name = plain::group(&g.name);
+                        g.name = plain::groups(&g.name);
                         rows.extend(&mut g.commands);
                     }
                     for r in rows {

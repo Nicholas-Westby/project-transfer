@@ -131,7 +131,8 @@ fn a_move_is_fit_for_as_long_as_its_command_is_there() {
     let Err(why) = review(&p) else {
         panic!("the command is gone")
     };
-    assert_eq!(why, "The command is gone. Reject the group changes.");
+    let gone = "is gone from this project. Reject the group changes.";
+    assert!(why.ends_with(gone) && why.starts_with('“'), "{why}");
 }
 
 /// Whichever edit fails, and for whatever reason: else one could try name

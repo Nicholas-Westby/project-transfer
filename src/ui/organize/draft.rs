@@ -2,7 +2,7 @@
 
 use super::edit::Next;
 use crate::model::ProjectId;
-use crate::model::groups::{CommandOrder, Group, Row};
+use crate::model::groups::{self, CommandOrder, Invalid, Row};
 use crate::ui::second_click::FirstClick;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -65,18 +65,27 @@ impl Draft {
         self.order != self.began
     }
 
-    /// Adds the group named in the field, after the others. Returns its
-    /// place, or None where the name won't do.
-    pub(super) fn add_group(&mut self) -> Option<usize> {
-        if !self.order.accepts(&self.new_name) {
-            return None;
+    /// The order with the group that the field names, in the ones it names
+    /// too, as in `Build > Release`, and where it is. Or why it won't do.
+    pub(super) fn with_new(&self) -> Result<(CommandOrder, usize), String> {
+        let mut order = self.order.clone();
+        let was = order.valid();
+        match groups::make(&mut order, &self.new_name) {
+            // What is wrong with another one is said at that.
+            Ok((at, true)) if order.valid() || !was => Ok((order, at)),
+            Err(Invalid::Other(_, why)) => Err(why),
+            _ => Err(TAKEN.into()),
         }
-        let color = self.order.next_color();
-        self.order.groups.push(Group {
-            name: std::mem::take(&mut self.new_name).trim().into(),
-            color,
-            rows: vec![],
-        });
-        Some(self.order.groups.len() - 1)
+    }
+
+    /// Adds the group that the field names. Returns its place, or None
+    /// where the name won't do.
+    pub(super) fn add_group(&mut self) -> Option<usize> {
+        let (order, at) = self.with_new().ok()?;
+        self.order = order;
+        self.new_name.clear();
+        Some(at)
     }
 }
+
+pub const TAKEN: &str = "Give groups in the same place different names. Ungrouped is reserved.";

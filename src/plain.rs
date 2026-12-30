@@ -86,6 +86,15 @@ pub fn group(name: &str) -> String {
     crate::proposals::tidy_label(&self::name(name))
 }
 
+/// The names of a command group and of the ones it is in, each as `group`
+/// has it.
+pub fn groups(way: &str) -> String {
+    // More than there are levels, as a name can hold the sign itself.
+    let most = 4 * crate::model::outline::LEVELS;
+    let names = crate::model::groups::parts(way).take(most).map(group);
+    names.collect::<Vec<_>>().join(crate::model::outline::INTO)
+}
+
 /// `name` on one line, without control characters or any that show
 /// nothing or steer the text around them, odd spaces as plain ones, and
 /// at most `MAX_NAME_CHARS` long.

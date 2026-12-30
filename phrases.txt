@@ -378,6 +378,7 @@ FixedPicker
 FnMut
 FnOnce
 FocusDirection
+FoldCommands
 FolderId
 FolderMissing
 FolderNames

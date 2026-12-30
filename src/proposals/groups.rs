@@ -8,8 +8,8 @@
 //! earlier item, never a later command that happens to have the same name.
 use super::{Item, Received, Runs, State, What, alike, command_name};
 use crate::model::groups::{self, Change, CommandOrder, Past, Row};
+use crate::model::outline;
 use crate::model::{InstanceId, InstanceSettings, Project};
-use crate::plain;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -128,7 +128,12 @@ impl Plan {
         let mut pending = HashMap::new();
         let mut first = vec![];
         let mut moves = vec![];
+        let mut asked = self.edits.iter().filter_map(|e| match e {
+            Change::Move { command, .. } => Some(command),
+            _ => None,
+        });
         for target in &self.targets {
+            let asked = asked.next();
             let id = match *target {
                 Runs::Command(id) => id,
                 Runs::Elsewhere(_) => {
@@ -174,9 +179,10 @@ impl Plan {
                 }
             };
             let mut kept = p.commands.iter().filter(|c| !c.deleted);
-            let c = kept
-                .find(|c| c.id == id)
-                .ok_or("The command is gone. Reject the group changes.")?;
+            let c = kept.find(|c| c.id == id).ok_or_else(|| {
+                let which = asked.map_or("A command", |name| name);
+                format!("“{which}” is gone from this project. Reject the group changes.")
+            })?;
             moves.push((Row::Here(id), c.label.clone()));
         }
         order.include(&rows);
@@ -186,25 +192,48 @@ impl Plan {
             let mut row = None;
             let mut line = match edit {
                 Change::Create { group } => {
-                    unique(&order, group, None)?;
+                    let (within, names) = groups::missing(&order.groups, group);
+                    let first = names.first().ok_or_else(taken)?;
+                    unique(&order, within, first, None)?;
                     description(edit)
                 }
                 Change::Rename { group, name } => {
-                    unique(&order, name, Some(group))?;
+                    // Where one of them isn't there, the edit says so.
+                    let there = groups::find(&order.groups, group);
+                    if let (Ok(i), Ok((to, own))) = (there, groups::renamed(&order, name)) {
+                        let to = to.unwrap_or_else(|| outline::parent(&order.groups, i));
+                        unique(&order, to, own, Some(i))?;
+                    }
                     description(edit)
+                }
+                Change::Delete { group } => {
+                    let i = groups::find(&order.groups, group).ok();
+                    let up = i.and_then(|i| outline::parent(&order.groups, i));
+                    let to = up.map(|up| outline::full_name(&order.groups, up));
+                    let to = to.as_deref().unwrap_or("Ungrouped");
+                    match i.map(|i| outline::end(&order.groups, i) - i) {
+                        Some(2..) => format!(
+                            "Remove group “{group}”, move its commands to “{to}” and the groups \
+                             in it a level up"
+                        ),
+                        _ => format!("Remove group “{group}” and move its commands to “{to}”"),
+                    }
                 }
                 Change::Move { group, .. } => {
                     let (key, label) = moves.next().ok_or("Missing command for a move.")?;
                     row = Some(key);
-                    let source = order
-                        .groups
-                        .iter()
-                        .find(|g| g.rows.contains(&key))
-                        .map_or("Ungrouped", |g| &g.name);
+                    let mut all = order.groups.iter();
+                    let source = all.position(|g| g.rows.contains(&key)).map_or_else(
+                        || "Ungrouped".into(),
+                        |i| outline::full_name(&order.groups, i),
+                    );
                     format!("Move “{label}” from “{source}” to “{group}”")
                 }
                 Change::Reorder { group, position } => {
-                    let to = (*position).min(order.groups.len());
+                    let i = groups::find(&order.groups, group).ok();
+                    let up = i.and_then(|i| outline::parent(&order.groups, i));
+                    let beside = outline::children(&order.groups, up).len();
+                    let to = (*position).min(beside);
                     format!("Move group “{group}” to position {to}")
                 }
                 _ => description(edit),
@@ -231,6 +260,8 @@ impl Plan {
         if order.alphabetical && !self.targets.is_empty() {
             lines.push("The list is sorted by name. Positions apply in manual order.".into());
         }
+        // What this computer's user folds meanwhile changes nothing here.
+        let before = before.map(CommandOrder::open);
         let mut stamp = blake3::Hasher::new();
         serde_json::to_writer(&mut stamp, &(p.id, &p.name, from, self, before, &lines))
             .map_err(|e| e.to_string())?;
@@ -253,17 +284,25 @@ fn placed(order: &CommandOrder, key: Row, asked: Option<usize>) -> String {
     }
 }
 
-fn unique(order: &CommandOrder, name: &str, old: Option<&String>) -> Result<(), Unfit> {
+/// Whether `name` reads like no other group's of the ones in `within`,
+/// but for the one at `itself`.
+fn unique(
+    order: &CommandOrder,
+    within: Option<usize>,
+    name: &str,
+    itself: Option<usize>,
+) -> Result<(), Unfit> {
+    let mut beside = outline::children(&order.groups, within).into_iter();
     if alike(name, "Ungrouped")
-        || order
-            .groups
-            .iter()
-            .any(|g| !old.is_some_and(|o| plain::same(o, &g.name)) && alike(&g.name, name))
+        || beside.any(|i| itself != Some(i) && alike(&order.groups[i].name, name))
     {
-        let why = "Choose a distinct group name. Ungrouped is reserved.";
-        return Err(Unfit::Edit(why.into()));
+        return Err(taken());
     }
     Ok(())
+}
+
+fn taken() -> Unfit {
+    Unfit::Edit("Choose a distinct group name. Ungrouped is reserved.".into())
 }
 
 fn description(edit: &Change) -> String {
@@ -275,7 +314,7 @@ fn description(edit: &Change) -> String {
             format!("Rename group “{group}” to “{name}”")
         }
         Change::Delete { group } => {
-            format!("Remove group “{group}” and move its commands to Ungrouped")
+            format!("Remove group “{group}” and keep its commands")
         }
         Change::Reorder { group, position } => {
             format!("Move group “{group}” to position {position}")

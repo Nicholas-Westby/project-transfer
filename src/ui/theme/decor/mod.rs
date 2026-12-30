@@ -54,7 +54,7 @@ pub use nature::BAR_ROOM as NATURE_BAR;
 pub use neon::BAR_ROOM as NEON_BAR;
 
 use hooks::put;
-pub use hooks::{card, heading, reserve, shown_row, title, under_button};
+pub use hooks::{card, fold_heading, heading, past_title, reserve, shown_row, title, under_button};
 pub use rings::{PAST_BOX, past_box, ring_reach};
 use rings::{around, seen, within};
 

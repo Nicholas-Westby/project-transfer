@@ -40,6 +40,7 @@ pub(super) fn group(name: &str, color: usize, rows: &[Row]) -> Group {
         name: name.into(),
         color,
         rows: rows.to_vec(),
+        ..Group::default()
     }
 }
 
@@ -108,6 +109,30 @@ fn groups_and_the_manual_order_survive_an_alphabetical_view() {
     };
     assert!(order.groups.is_empty());
     assert_eq!(order.loose, [Row::Here(HOOKS), Row::Here(DEPS)]);
+}
+
+/// As a program names it, and as the page's own headings do.
+#[test]
+fn a_new_group_can_be_added_by_the_way_to_it() {
+    let (fake, mut h) = sheet(1);
+    enter(&mut h, "New group name", "Kept 0 > Later");
+    h.key_press(Key::Enter);
+    h.run_ok();
+    assert_eq!(names(&h), ["Kept 0", "Later"]);
+    enter(&mut h, "New group name", "kept 0>LATER");
+    assert!(h.query_by_label_contains("different names").is_some());
+    enter(&mut h, "New group name", "a > b > c > d > e > f");
+    assert!(h.query_by_label_contains("5 levels deep").is_some());
+    // Its text is chosen already.
+    enter(&mut h, "New group name", " ");
+    click(&mut h, "Save order");
+    let order = saved(&fake);
+    let deep: Vec<_> = order
+        .groups
+        .iter()
+        .map(|g| (&g.name[..], g.depth))
+        .collect();
+    assert_eq!(deep, [("Kept 0", 0), ("Later", 1)]);
 }
 
 /// Save order would put back what the program moved.

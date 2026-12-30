@@ -111,7 +111,7 @@ impl App {
         for (n, g) in order.groups.iter().enumerate() {
             let items = list.visible(&g.rows, order.alphabetical);
             if !items.is_empty() {
-                organize::card(ui, g.color, |ui| {
+                organize::card(ui, g.color, false, |ui| {
                     widgets::section(ui, &format!("{} · {}", n + 1, g.name));
                     draw(ui, items);
                 });

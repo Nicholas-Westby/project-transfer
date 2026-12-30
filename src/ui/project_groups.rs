@@ -4,10 +4,10 @@
 //! the settings have it, as it does for the list's order.
 
 use super::project_order::SAVE_WAIT;
-use super::{App, Sheet, selection, tips};
+use super::{App, Sheet, tips};
 use crate::core::{Action, UiState};
-use crate::model::project_groups::{ARCHIVE, GroupEdit, MAIN, ProjectGroups};
-use crate::model::{Project, ProjectId};
+use crate::model::ProjectId;
+use crate::model::project_groups::{ARCHIVE, GroupEdit, ProjectGroups};
 use egui::Ui;
 use std::time::Instant;
 use uuid::Uuid;
@@ -33,23 +33,6 @@ impl App {
         match &self.view.groups_asked {
             Some(a) => &a.groups,
             None => &s.me.project_groups,
-        }
-    }
-
-    /// The projects in the group the list shows, in its order.
-    pub(super) fn shown<'a>(&self, s: &'a UiState) -> Vec<&'a Project> {
-        let groups = self.groups(s);
-        let mut list = self.all_in_order(s);
-        list.retain(|p| groups.lists(p.id));
-        list
-    }
-
-    /// Every project the list shows, those only on the other computer
-    /// included: they are in no group, so they are under Main.
-    pub(super) fn listed(&self, s: &UiState, shown: &[&Project]) -> Vec<ProjectId> {
-        match self.groups(s).showing() {
-            None => selection::listed(s, shown),
-            Some(_) => shown.iter().map(|p| p.id).collect(),
         }
     }
 
@@ -134,6 +117,7 @@ impl App {
             To::Archive => GroupEdit::Create {
                 id: Uuid::new_v4(),
                 name: ARCHIVE.into(),
+                into: None,
                 projects: projects.clone(),
             },
             To::New => {
@@ -176,10 +160,11 @@ impl App {
         let groups = self.groups(s);
         let mut to = None;
         let all_in = |g: Option<Uuid>| projects.iter().all(|p| groups.of(*p) == g);
-        let ids = std::iter::once((None, MAIN));
-        let ids = ids.chain(groups.groups.iter().map(|g| (Some(g.id), g.name.as_str())));
-        for (id, name) in ids {
-            if !all_in(id) && ui.button(format!("Move to {name}")).clicked() {
+        let ids = std::iter::once(None);
+        let ids = ids.chain(groups.groups.iter().map(|g| Some(g.id)));
+        for id in ids.filter(|id| !all_in(*id)) {
+            let words = format!("Move to {}", groups.full_name(id));
+            if ui.button(words).clicked() {
                 to = Some(To::Group(id));
             }
         }

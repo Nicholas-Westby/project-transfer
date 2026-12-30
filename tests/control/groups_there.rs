@@ -69,11 +69,11 @@ fn a_program_lists_every_row_the_other_computer_keeps_and_nothing_else_of_it() {
     project(&pair.sandbox, ds.path(), "site");
     let release = Group {
         name: "Release".into(),
-        color: 0,
         rows: vec![
             Row::There(pair.sandbox_id, CommandId::from_u128(9)),
             Row::Here(deploy),
         ],
+        ..Group::default()
     };
     let order = CommandOrder {
         groups: vec![release],

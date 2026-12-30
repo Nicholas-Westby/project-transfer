@@ -3,14 +3,13 @@
 //! the files and what moves them are.
 
 use super::home_words::{Standing, heading};
+use super::project_parts::On;
 use super::side_marks;
 use super::theme::{Palette, semibold};
-use super::tips::Tips as _;
 use super::widgets::{self, ago};
-use super::{App, Sheet, changes, focus, links, marks, pair_again, project_view, rows, said};
+use super::{App, Sheet, changes, focus, links, pair_again, project_view, rows, said};
 use crate::core::{Action, PeerView, UiState};
 use crate::model::Project;
-use crate::model::project_groups::MAIN;
 use crate::transfer::projects::now_ms;
 use egui::text::LayoutJob;
 use egui::{Atom, Atoms, Button, FontId, IdSalt, Rect, Response, RichText};
@@ -25,7 +24,8 @@ impl App {
         if s.projects.is_empty() && only_there.is_empty() {
             return self.no_projects(ui, s.peers.is_empty());
         }
-        let shown: Vec<Project> = self.shown(s).into_iter().cloned().collect();
+        let parts = self.parts(s);
+        let shown: Vec<&Project> = parts.iter().flat_map(|p| p.projects.clone()).collect();
         let peer = s.selected_peer.and_then(|id| s.peer(id));
         let name = peer.map_or("", |p| p.peer.name.as_str());
         let checks = s.me.watch.on && peer.is_some();
@@ -40,8 +40,9 @@ impl App {
             Some(_) if s.projects.is_empty() => "No projects here yet".into(),
             Some(_) if !checks => "Your projects".into(),
             Some(_) if shown.is_empty() => {
-                let group = self.groups(s).showing().map_or(MAIN, |g| g.name.as_str());
-                format!("{group} is empty")
+                let groups = self.groups(s);
+                let now = groups.showing().map(|g| g.id);
+                format!("{} is empty", groups.full_name(now))
             }
             Some(_) => heading(&all, name),
         };
@@ -72,14 +73,21 @@ impl App {
                     self.view.sheet = Sheet::ProjectGroups(draft);
                 }
             }
-            for (p, standing) in shown.iter().zip(&all) {
-                let standing = checks.then_some(standing);
-                let one = |ui: &mut Ui| row(ui, s, p, standing, (name, online));
-                let r = focus::keep(ui, ("home row", p.id), one);
-                if r.clicked() {
-                    open = Some((p.id, r.has_focus()));
-                }
-                first.get_or_insert(r);
+            let mut from = 0;
+            for part in &parts {
+                let all = &all[from..from + part.projects.len()];
+                from += part.projects.len();
+                self.part(ui, s, part, On::Home, |_, ui| {
+                    for (p, standing) in part.projects.iter().zip(all) {
+                        let standing = checks.then_some(standing);
+                        let one = |ui: &mut Ui| row(ui, s, p, standing, (name, online));
+                        let r = focus::keep(ui, ("home row", p.id), one);
+                        if r.clicked() {
+                            open = Some((p.id, r.has_focus()));
+                        }
+                        first.get_or_insert(r);
+                    }
+                });
             }
         };
         // With nothing in it, the part would still take room.
@@ -167,44 +175,6 @@ impl App {
                 self.act(Action::CheckChanges(None));
             }
         });
-    }
-
-    /// The groups side by side, and the way to manage them.
-    fn group_tabs(&mut self, ui: &mut Ui, s: &UiState) {
-        let groups = self.groups(s).clone();
-        let now = groups.showing().map(|g| g.id);
-        let count = |id| s.projects.iter().filter(|p| groups.of(p.id) == id).count();
-        let mut show = None;
-        ui.horizontal_wrapped(|ui| {
-            let named = groups.groups.iter().map(|g| (Some(g.id), g.name.as_str()));
-            for (id, name) in std::iter::once((None, MAIN)).chain(named) {
-                let text = format!("{name} ({})", count(id));
-                let pad = 2.0 * ui.spacing().button_padding.x;
-                rows::room_for(ui, widgets::text_width(ui, text.as_str()) + pad);
-                let choice = |ui: &mut Ui| marks::choice(ui, id == now, text);
-                if focus::keep(ui, ("home group", id), choice).clicked() {
-                    show = Some(id);
-                }
-            }
-            // The last two stay themselves however many groups come first.
-            let mut link = |words| {
-                links::room(ui);
-                rows::room_for(ui, widgets::text_width(ui, words));
-                focus::keep(ui, words, |ui| widgets::quiet(ui, words, None))
-            };
-            let new = link("New group…")
-                .tip("Keep some projects out of sight until you show their group.");
-            if new.clicked() {
-                self.view.sheet = Sheet::ProjectGroup(super::group_sheet::Draft::new(vec![]));
-            }
-            if link("Manage groups…").clicked() {
-                let draft = super::groups_sheet::Draft::new(&groups);
-                self.view.sheet = Sheet::ProjectGroups(draft);
-            }
-        });
-        if let Some(to) = show {
-            self.show_group(s, to);
-        }
     }
 }
 

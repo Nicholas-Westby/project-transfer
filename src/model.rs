@@ -13,6 +13,7 @@ pub type CommandId = uuid::Uuid;
 pub type SharedCommandId = uuid::Uuid;
 
 pub mod groups;
+pub mod outline;
 pub mod project_groups;
 mod settings;
 pub use settings::{

@@ -46,6 +46,7 @@ fn sheet() -> (Arc<FakeBackend>, H) {
 fn rows(h: &H) -> Vec<String> {
     h.query_all_by_role(Role::Button)
         .filter_map(|n| Some(name(&n).strip_prefix("Move to… for ")?.to_string()))
+        .filter(|of| !of.starts_with("group "))
         .collect()
 }
 

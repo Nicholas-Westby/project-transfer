@@ -4,9 +4,9 @@ use super::{
     theme::Palette, widgets,
 };
 use crate::core::{Action, UiState};
-use crate::model::Project;
 use crate::model::groups::{CommandOrder, Row};
-use egui::{Button, Frame, Rect, TextEdit, Ui};
+use crate::model::{Project, outline};
+use egui::{Button, Frame, Margin, Rect, TextEdit, Ui};
 use std::collections::HashMap;
 
 mod draft;
@@ -58,10 +58,14 @@ impl<'a> List<'a> {
         if query.is_empty() {
             return;
         }
+        // With the names of the groups around it, to find all they hold.
+        let named = |at| outline::full_name(&order.groups, at);
+        let names: Vec<_> = (0..order.groups.len()).map(named).collect();
         let groups: HashMap<_, _> = order
             .groups
             .iter()
-            .flat_map(|g| g.rows.iter().map(|row| (*row, g.name.as_str())))
+            .zip(&names)
+            .flat_map(|(g, name)| g.rows.iter().map(move |row| (*row, name.as_str())))
             .collect();
         self.items.retain(|row, item| {
             let group = groups.get(row).copied().unwrap_or("Ungrouped");
@@ -86,8 +90,14 @@ impl<'a> List<'a> {
     }
 }
 
-/// Returns where it is.
-pub(super) fn card(ui: &mut Ui, color: usize, add: impl FnOnce(&mut Ui)) -> Rect {
+/// Where the content of a box begins: a lit link at the start of a line
+/// keeps clear of the bar down the left.
+const PAST_BAR: i8 = 12;
+
+/// The box of a group. One in another's box has only the bar down its
+/// left, as boxes in boxes would leave a narrow window no room. Returns
+/// where it is.
+pub(super) fn card(ui: &mut Ui, color: usize, inner: bool, add: impl FnOnce(&mut Ui)) -> Rect {
     let pal = Palette::of(ui.ctx());
     let colors = [pal.route, pal.added, pal.changed, pal.removed];
     let accent = colors.get(color).copied().unwrap_or_else(|| {
@@ -96,18 +106,29 @@ pub(super) fn card(ui: &mut Ui, color: usize, add: impl FnOnce(&mut Ui)) -> Rect
         let extra = egui::ecolor::Hsva::new(hue, 0.68, 0.90, 1.).into();
         super::theme::contrast::toward(extra, pal.ink, 0., 3., &[pal.ground, pal.surface])
     });
-    let rect = Frame::new()
-        .inner_margin(10)
-        .corner_radius(super::theme::form(ui.ctx()).radius)
-        .stroke((1.0, accent))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            add(ui);
-        })
-        .response
-        .rect;
+    let frame = match inner {
+        true => Frame::new().inner_margin(Margin {
+            left: PAST_BAR,
+            ..Margin::symmetric(0, 2)
+        }),
+        false => Frame::new()
+            .inner_margin(Margin {
+                left: PAST_BAR,
+                ..Margin::same(10)
+            })
+            .corner_radius(super::theme::form(ui.ctx()).radius)
+            .stroke((1.0, accent)),
+    };
+    let shown = frame.show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        add(ui);
+    });
+    let rect = shown.response.rect;
     ui.painter().rect_filled(marks::bar_rect(rect), 1, accent);
-    ui.add_space(6.0);
+    // The one around it has room of its own under the last.
+    if !inner {
+        ui.add_space(6.0);
+    }
     rect
 }
 
@@ -122,7 +143,7 @@ impl App {
         let changed = d.follow(saved, &list.keys);
         // An edited order goes with Cancel, not with a click beside it.
         let as_saved = !d.edited() && d.new_name.trim().is_empty();
-        let r = dialogs::sheet(ui, "organize commands", 540.0, as_saved, |ui| {
+        let r = dialogs::sheet(ui, "organize commands", 600.0, as_saved, |ui| {
             dialogs::sheet_title(ui, "Organize commands");
             // Above the list, which scrolls.
             if changed {
@@ -156,7 +177,8 @@ impl App {
                 });
                 widgets::small_muted(
                     ui,
-                    "Sort within each group on this computer. Removing a group keeps its commands.",
+                    "The order is this computer's own. To put a group inside another, use Move \
+                     to…, or add it as Build > Release. Removing a group keeps its commands.",
                 );
                 ui.add_space(6.0);
                 let mut added = None;
@@ -165,7 +187,6 @@ impl App {
                         ui,
                         TextEdit::singleline(&mut d.new_name)
                             .desired_width(252.0)
-                            .char_limit(60)
                             .hint_text("New group name"),
                     );
                     named(&r, "New group name", &d.new_name);
@@ -173,20 +194,16 @@ impl App {
                         r.request_focus();
                     }
                     let enter = widgets::entered(ui, &r);
-                    let fits = d.order.accepts(&d.new_name);
+                    let fits = d.with_new().is_ok();
                     let r = ui.add_enabled(fits, Button::new("Add group"));
                     if enter || r.clicked() {
                         added = d.add_group();
                         d.click = FirstClick::on(&r);
                     }
                 });
-                if !d.new_name.trim().is_empty() && !d.order.accepts(&d.new_name)
-                    || !d.order.valid()
-                {
-                    widgets::error_text(
-                        ui,
-                        "Give each group a different name. Ungrouped is reserved.",
-                    );
+                let typed = !d.new_name.trim().is_empty();
+                if let Some(why) = d.with_new().err().filter(|_| typed) {
+                    widgets::error_text(ui, &why);
                 }
                 ui.add_space(8.0);
                 edit::edit(ui, &list, &mut d.order, added, &mut d.next);

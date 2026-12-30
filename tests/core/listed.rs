@@ -160,6 +160,7 @@ fn every_project_of_the_shown_group_is_checked_and_no_other() {
     let edit = GroupEdit::Create {
         id,
         name: "Archive".into(),
+        into: None,
         projects: vec![old],
     };
     a.act(Action::GroupProjects(edit));

@@ -2,6 +2,7 @@
 //! over a restart and a backup, and a deleted project leaves its group.
 use super::*;
 use crate::backup::Operation;
+use crate::command_text::CommandText;
 use crate::model::ProjectId;
 use crate::model::project_groups::{ARCHIVE, GroupEdit};
 use uuid::Uuid;
@@ -12,6 +13,7 @@ fn archive(f: &Fixture, project: ProjectId) {
     f.act(Action::GroupProjects(GroupEdit::Create {
         id: GROUP,
         name: ARCHIVE.into(),
+        into: None,
         projects: vec![project],
     }));
 }
@@ -54,4 +56,37 @@ fn a_deleted_project_leaves_its_group() {
     assert!(f.core.state().projects.is_empty());
     let groups = f.core.state().me.project_groups.clone();
     assert_eq!((groups.of(id), groups.groups.len()), (None, 1));
+}
+
+/// What its user adds goes to Ungrouped, and has to be there to see.
+#[test]
+fn a_command_that_is_added_opens_ungrouped_and_no_group() {
+    use crate::model::groups::{CommandOrder, Fold, Group, Row};
+    let f = Fixture::new();
+    let id = f.create("Garden", "garden").id;
+    let add = |label: &str| {
+        f.act(Action::AddCommand(id, CommandText::new(label, "echo hi")));
+    };
+    add("Build");
+    let order = CommandOrder {
+        groups: vec![Group {
+            name: "Everyday".into(),
+            rows: vec![Row::Here(f.project().commands[0].id)],
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    f.act(Action::OrderCommands(id, order));
+    f.act(Action::FoldCommands(id, Fold::All, true));
+    let folds = || {
+        let order = f.core.state().me.command_order[&id].clone();
+        (order.groups[0].folded, order.loose_folded)
+    };
+    assert_eq!(folds(), (true, true));
+    let first = f.project().commands[0].id;
+    let text = CommandText::new("Build it", "echo hi");
+    f.act(Action::EditCommand(id, first, text));
+    assert_eq!(folds(), (true, true), "an edit adds no row");
+    add("Test");
+    assert_eq!(folds(), (true, false));
 }

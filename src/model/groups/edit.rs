@@ -1,20 +1,26 @@
 //! The same edits for /groups here and proposals on a paired computer.
 //! Each caller resolves row identities under its own access rules. Apply
 //! to a draft only, since a failed edit can leave a partial result.
-use super::{CommandOrder, Group, Row};
-use crate::plain;
+use super::path::{find, make, parts, too_deep, valid};
+use super::{CommandOrder, Row};
+use crate::model::outline::{self, INTO};
 use serde::{Deserialize, Serialize};
 
+/// Where an edit names a group, one inside another goes by the whole way
+/// to it (`path`).
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Change {
+    /// With the groups it is in, where they aren't there yet.
     Create {
         group: String,
     },
+    /// `name` is the group's own, or a whole way, which moves it there too.
     Rename {
         group: String,
         name: String,
     },
+    /// What it held goes to the group it was in.
     Delete {
         group: String,
     },
@@ -24,6 +30,7 @@ pub enum Change {
         group: String,
         position: Option<usize>,
     },
+    /// `position` is among the groups beside it.
     Reorder {
         group: String,
         position: usize,
@@ -53,37 +60,29 @@ impl Invalid {
     }
 }
 
+/// Where `name`, a group's new one, puts it: Some(None) for the outermost
+/// ones, Some(Some(i)) for the group at `i`, None where it stays. And its
+/// own name there.
+pub fn renamed<'a>(
+    order: &CommandOrder,
+    name: &'a str,
+) -> Result<(Option<Option<usize>>, &'a str), Invalid> {
+    let way: Vec<&str> = parts(name).collect();
+    let own = way.last().copied().unwrap_or_default();
+    let to = match &way[..way.len().saturating_sub(1)] {
+        [] if name.trim().starts_with(INTO.trim()) => Some(None),
+        [] => None,
+        to => Some(Some(find(&order.groups, &format!("> {}", to.join(INTO)))?)),
+    };
+    Ok((to, own))
+}
+
 pub fn apply(
     order: &mut CommandOrder,
     action: Change,
     past: Past,
-    find: impl FnOnce(&str, Option<&str>) -> Result<Row, Invalid>,
+    row: impl FnOnce(&str, Option<&str>) -> Result<Row, Invalid>,
 ) -> Result<(), Invalid> {
-    let index = |name: &str| {
-        let mut all = order.groups.iter();
-        let as_it_is = |g: &Group| g.name.trim().to_lowercase() == name.trim().to_lowercase();
-        // The window keeps a name as it was typed. Another computer reads
-        // it made plain, and names the group by that.
-        all.clone()
-            .position(as_it_is)
-            .or_else(|| all.position(|g| plain::same(&plain::group(&g.name), &plain::group(name))))
-            .ok_or_else(|| {
-                Invalid::new(
-                    404,
-                    "No such group. Create it first or check the group name.",
-                )
-            })
-    };
-    let valid = |name: &str| {
-        let name = name.trim();
-        if name.is_empty() || name.chars().count() > 60 || plain::name(name) != name {
-            return Err(Invalid::new(
-                400,
-                "Use 1 to 60 visible characters for a group name.",
-            ));
-        }
-        Ok(name.to_string())
-    };
     let position = |n: usize, len: usize| {
         let at = match past {
             Past::End => n.min(len),
@@ -94,26 +93,27 @@ pub fn apply(
     };
     match action {
         Change::Create { group } => {
-            let color = order.next_color();
-            order.groups.push(Group {
-                name: valid(&group)?,
-                color,
-                rows: vec![],
-            });
+            if !make(order, &group)?.1 {
+                return Err(taken());
+            }
         }
         Change::Rename { group, name } => {
-            let i = index(&group)?;
-            order.groups[i].name = valid(&name)?;
+            let i = find(&order.groups, &group)?;
+            let (to, own) = renamed(order, &name)?;
+            order.groups[i].name = valid(own)?;
+            if let Some(to) = to.filter(|to| *to != outline::parent(&order.groups, i)) {
+                outline::put(&mut order.groups, i, to).ok_or_else(too_deep)?;
+            }
         }
         Change::Delete { group } => {
-            let i = index(&group)?;
-            order.loose.extend(order.groups.remove(i).rows);
+            let i = find(&order.groups, &group)?;
+            order.remove(i);
         }
         Change::Reorder { group, position: n } => {
-            let i = index(&group)?;
-            let to = position(n, order.groups.len())?;
-            let g = order.groups.remove(i);
-            order.groups.insert(to, g);
+            let i = find(&order.groups, &group)?;
+            let beside = outline::children(&order.groups, outline::parent(&order.groups, i));
+            let to = position(n, beside.len())?;
+            outline::reorder(&mut order.groups, i, to);
         }
         Change::Sort { alphabetical } => order.alphabetical = alphabetical,
         Change::Move {
@@ -125,9 +125,9 @@ pub fn apply(
             let to = if group.trim().eq_ignore_ascii_case("ungrouped") {
                 order.groups.len()
             } else {
-                index(&group)?
+                find(&order.groups, &group)?
             };
-            let key = find(&command, computer.as_deref())?;
+            let key = row(&command, computer.as_deref())?;
             order.move_to(key, to);
             if let Some(n) = n {
                 let list = order.list(to);
@@ -138,10 +138,14 @@ pub fn apply(
         }
     }
     if !order.valid() {
-        return Err(Invalid::new(
-            409,
-            "Choose a unique group name. Ungrouped is reserved.",
-        ));
+        return Err(taken());
     }
     Ok(())
+}
+
+fn taken() -> Invalid {
+    Invalid::new(
+        409,
+        "Choose a name that no group beside it has. Ungrouped is reserved.",
+    )
 }

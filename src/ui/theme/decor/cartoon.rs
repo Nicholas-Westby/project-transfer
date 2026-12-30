@@ -209,19 +209,31 @@ pub fn shown_row(ctx: &Context, rect: Rect, radius: u8, p: &Palette) -> Vec<Shap
 
 /// A slant distinguishes the caption from the round buttons beside it.
 pub fn heading(ui: &Ui, rect: Rect, p: &Palette) -> Vec<Shape> {
-    let Some(band) = p.header else {
-        return Vec::new();
-    };
-    let ppp = ui.ctx().pixels_per_point();
-    let room = ui.max_rect();
     let pad = if ui.layout().is_horizontal() {
         8.0
     } else {
         12.0
     };
+    caption(ui, rect, (8.0, pad), p)
+}
+
+/// One caption round the mark that says whether a heading is open and its
+/// title.
+pub fn fold_heading(ui: &Ui, mark: Rect, title: Rect, p: &Palette) -> Vec<Shape> {
+    let both = Rect::from_min_max(pos2(mark.left(), title.top()), title.max);
+    caption(ui, both, (7.0, 8.0), p)
+}
+
+/// Round what is at `rect`, with that much room before and after it.
+fn caption(ui: &Ui, rect: Rect, (before, after): (f32, f32), p: &Palette) -> Vec<Shape> {
+    let Some(band) = p.header else {
+        return Vec::new();
+    };
+    let ppp = ui.ctx().pixels_per_point();
+    let end = (rect.right() + after).min(ui.max_rect().right());
     let r = Rect::from_min_max(
-        rect.left_top() - vec2(8.0, 3.0),
-        pos2((rect.right() + pad).min(room.right()), rect.bottom() + 3.0),
+        rect.left_top() - vec2(before, 3.0),
+        pos2(end, rect.bottom() + 3.0),
     );
     let r = pixels::snap_rect(r, ppp);
     let slant = vec2(4.0, 0.0);

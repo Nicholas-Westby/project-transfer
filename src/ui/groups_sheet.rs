@@ -1,18 +1,21 @@
 //! The sheet that manages the groups of the project list: their names and
 //! order, which projects are in each, and which group goes.
 
-use super::group_sheet;
-use super::project_groups::To;
 use super::theme::Palette;
+use super::tips::Tips as _;
 use super::{
-    App, Confirm, Sheet, card_parts, dialogs, focus, links, menu, rows, said, tick_mark, widgets,
+    App, Confirm, Sheet, card_parts, dialogs, focus, group_sheet, links, marks, menu,
+    project_parts, rows, said, widgets,
 };
 use crate::core::UiState;
 use crate::model::ProjectId;
 use crate::model::project_groups::{GroupEdit, MAIN, ProjectGroups};
-use egui::{Response, RichText, Ui};
+use egui::{Atom, Button, IdSalt, Response, RichText, Ui, Vec2, pos2};
+use held::Held;
 use std::collections::HashSet;
 use uuid::Uuid;
+
+mod held;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Draft {
@@ -70,30 +73,35 @@ impl App {
     pub(super) fn groups_sheet(&mut self, ui: &mut Ui, s: &UiState, mut d: Draft) {
         let r = dialogs::sheet(ui, "project groups", WIDTH, true, |ui| {
             dialogs::sheet_title(ui, "Project groups");
-            widgets::muted(
-                ui,
-                "The project list shows one group at a time. Groups change nothing else: every \
-                 project stays where it is on disk.",
-            );
-            ui.add_space(8.0);
             dialogs::sheet_body(ui, |ui| {
-                let groups = self.groups(s).clone();
-                let named = groups.groups.iter().map(|g| (Some(g.id), g.name.clone()));
+                widgets::muted(
+                    ui,
+                    "The project list shows one group at a time, with the groups inside it. \
+                     Groups change nothing else: every project stays where it is on disk.",
+                );
+                ui.add_space(8.0);
+                let held = Held::new(self, s);
+                let named = held.groups.groups.iter();
+                let named = named.map(|g| (Some(g.id), g.name.clone()));
                 let all: Vec<_> = std::iter::once((None, MAIN.to_string()))
                     .chain(named)
                     .collect();
                 let free = self.view.confirm.is_none();
                 let to = d.takes_keys(ui, &all).filter(|_| free);
-                for (at, (id, name)) in all.iter().enumerate() {
+                for (id, name) in &all {
+                    let group = id.and_then(|id| held.groups.get(id));
+                    let depth = group.map_or(0, |g| g.depth);
                     focus::keep(ui, ("group", *id), |ui| {
-                        card_parts::card(ui, |ui| {
-                            let title = self.group_part(ui, s, &mut d, *id, name, (at, all.len()));
-                            if to == Some(*id) {
-                                title.request_focus();
-                            }
-                            if focus::inside(ui) {
-                                d.keys = Some(*id);
-                            }
+                        project_parts::set_in(2 * depth).show(ui, |ui| {
+                            card_parts::card(ui, |ui| {
+                                let title = self.group_part(ui, s, &mut d, &held, (*id, name));
+                                if to == Some(*id) {
+                                    title.request_focus();
+                                }
+                                if focus::inside(ui) {
+                                    d.keys = Some(*id);
+                                }
+                            });
                         });
                     });
                 }
@@ -129,28 +137,20 @@ impl App {
         ui: &mut Ui,
         s: &UiState,
         d: &mut Draft,
-        id: Option<Uuid>,
-        name: &str,
-        (at, all): (usize, usize),
+        held: &Held,
+        (id, name): (Option<Uuid>, &str),
     ) -> Response {
         let pal = Palette::of(ui.ctx());
-        let groups = self.groups(s).clone();
-        let mine: Vec<(ProjectId, String)> = self
-            .all_in_order(s)
-            .iter()
-            .filter(|p| groups.of(p.id) == id)
-            .map(|p| (p.id, p.name.clone()))
-            .collect();
+        let groups = &held.groups;
         let was = d.open == Some(id);
         let mut open = was;
         let line = ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = links::gap(ui);
-            let title = RichText::new(format!("{name} ({})", mine.len())).strong();
-            let mark = egui::IdSalt::new("group chevron");
-            let room = egui::Atom::custom(mark, egui::Vec2::splat(10.0));
-            let button = egui::Button::new((room, title.color(pal.ink)));
+            let title = RichText::new(format!("{name} ({})", held.count(id))).strong();
+            let room = Atom::custom(IdSalt::new("group chevron"), Vec2::splat(10.0));
+            let button = Button::new((room, title.color(pal.ink)));
             let r = widgets::frameless(ui, button);
-            let middle = egui::pos2(r.rect.left() + 5.0, r.rect.center().y);
+            let middle = pos2(r.rect.left() + 5.0, r.rect.center().y);
             widgets::chevron(ui, middle, was, pal.muted());
             open = said::expansion(ui.ctx(), r.id).unwrap_or(was != r.clicked());
             said::expanded(&r, open);
@@ -158,7 +158,7 @@ impl App {
                 return r;
             };
             let act = |ui: &mut Ui, on: bool, words: &str, color| {
-                let button = egui::Button::new(RichText::new(words).color(color));
+                let button = Button::new(RichText::new(words).color(color));
                 let r = widgets::frameless_if(ui, on, button);
                 said::named(r, &format!("{words} {name}")).clicked()
             };
@@ -166,12 +166,16 @@ impl App {
                 let draft = group_sheet::Draft::renaming(id, name).back_to(d);
                 self.view.sheet = Sheet::ProjectGroup(draft);
             }
-            // Main is always the first.
-            if act(ui, at > 1, "Move up", pal.route) {
+            let beside = groups.inside(groups.around(id));
+            let place = beside.iter().position(|g| g.id == id).unwrap_or_default();
+            if act(ui, place > 0, "Move up", pal.route) {
                 self.edit_groups(s, GroupEdit::Shift(id, true));
             }
-            if act(ui, at + 1 < all, "Move down", pal.route) {
+            if act(ui, place + 1 < beside.len(), "Move down", pal.route) {
                 self.edit_groups(s, GroupEdit::Shift(id, false));
+            }
+            if let Some(to) = into_another(ui, groups, id, name) {
+                self.edit_groups(s, GroupEdit::Put(id, to));
             }
             if act(ui, true, "Delete", pal.removed) {
                 self.view.confirm = Some(Confirm::DeleteGroup(id));
@@ -183,67 +187,44 @@ impl App {
             d.open = open.then_some(id);
             d.ticked.clear();
         }
-        if !open {
-            return title;
+        if open {
+            self.held_part(ui, s, d, held, id);
         }
-        if mine.is_empty() {
-            widgets::small_muted(ui, "No projects in it.");
-            return title;
-        }
-        for (project, name) in &mine {
-            let mut on = d.ticked.contains(project);
-            let tick = |ui: &mut Ui| tick_mark::checkbox(ui, &mut on, name);
-            if focus::keep(ui, project, tick).changed() {
-                match on {
-                    true => d.ticked.insert(*project),
-                    false => d.ticked.remove(project),
-                };
-            }
-        }
-        ui.add_space(4.0);
-        let ticked: Vec<ProjectId> = mine
-            .iter()
-            .map(|(id, _)| *id)
-            .filter(|id| d.ticked.contains(id))
-            .collect();
-        if ticked.is_empty() {
-            widgets::small_muted(ui, "Tick the projects to move to another group.");
-        }
-        let row = |ui: &mut Ui| {
-            ui.add_enabled_ui(!ticked.is_empty(), |ui| {
-                let label = match ticked.len() {
-                    0 => "Move ticked projects".to_string(),
-                    n => format!("Move {}", widgets::plural(n as u64, "project", "projects")),
-                };
-                let r = widgets::dropdown(ui, RichText::new(&label), true);
-                let mut to = None;
-                menu::under(&r, &label).show(|ui| to = self.move_items(ui, s, &ticked));
-                match to {
-                    Some(To::New) => {
-                        let draft = group_sheet::Draft::new(ticked.clone()).back_to(d);
-                        self.view.sheet = Sheet::ProjectGroup(draft);
-                    }
-                    Some(to) => {
-                        self.send_to(s, ticked.clone(), to, false);
-                        d.ticked.clear();
-                    }
-                    None => {}
-                }
-            });
-            links::room(ui);
-            let (words, all) = match ticked.len() == mine.len() {
-                true => ("Clear ticks", false),
-                false => ("Tick all", true),
-            };
-            if widgets::quiet(ui, words, Some(pal.route)).clicked() {
-                d.ticked.clear();
-                if all {
-                    d.ticked.extend(mine.iter().map(|(id, _)| *id));
-                }
-            }
-        };
-        // The line over it goes with the first tick.
-        focus::keep(ui, "ticked", |ui| ui.horizontal_wrapped(row));
         title
     }
+}
+
+/// The menu that puts the group `id` into another one. Returns the one
+/// chosen, or Some(None) for none.
+fn into_another(ui: &mut Ui, groups: &ProjectGroups, id: Uuid, name: &str) -> Option<Option<Uuid>> {
+    let now = groups.around(id);
+    let others = groups.groups.iter().map(|g| Some(g.id));
+    let all = std::iter::once(None).chain(others);
+    let places: Vec<_> = all.filter(|to| groups.fits(id, *to)).collect();
+    let route = Palette::of(ui.ctx()).route;
+    let words = RichText::new("Move to…").color(route);
+    // A part of a line gets what is left of that, however little.
+    let mark = 9.0 + ui.spacing().icon_spacing;
+    rows::room_for(ui, widgets::text_width(ui, words.clone()) + mark);
+    let r = ui.add_enabled_ui(places.len() > 1, |ui| widgets::dropdown(ui, words, false));
+    let r = said::named(r.inner, &format!("Move to… for {name}"));
+    let r = r.off("There is no other group it can go into.");
+    let start = places.iter().position(|to| *to == now).unwrap_or_default();
+    let tall = menu::room(ui, &r).y;
+    let mut to = None;
+    let menu = menu::under(&r, &format!("Where {name} goes")).start(start);
+    menu.show(|ui| {
+        menu::list(ui, tall, |ui| {
+            for place in places {
+                let words = match place {
+                    Some(_) => groups.full_name(place),
+                    None => group_sheet::NO_GROUP.into(),
+                };
+                if marks::choice(ui, place == now, words).clicked() && place != now {
+                    to = Some(place);
+                }
+            }
+        });
+    });
+    to
 }

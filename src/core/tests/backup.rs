@@ -23,6 +23,8 @@ fn a_single_file_restores_every_project_library_groups_and_grants() {
     me.act(Action::AddSharedCommand(project, test));
     let order = CommandOrder {
         groups: vec![Group {
+            depth: 0,
+            folded: true,
             name: "Bot commands".into(),
             color: 2,
             rows: vec![Row::Here(command)],

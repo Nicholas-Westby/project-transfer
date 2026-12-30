@@ -11,11 +11,13 @@ fn orders() -> BTreeMap<ProjectId, CommandOrder> {
         name: "Release".into(),
         color: 4,
         rows: vec![Row::There(DESK, Uuid::from_u128(90)), Row::Here(KEPT)],
+        ..Group::default()
     };
     let order = CommandOrder {
         alphabetical: true,
         groups: vec![release],
         loose: vec![Row::There(LAPTOP, KEPT)],
+        ..CommandOrder::default()
     };
     BTreeMap::from([(SITE, order)])
 }

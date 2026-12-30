@@ -5,6 +5,7 @@
 use super::changes_words::{self, Mark};
 use super::links;
 use super::list_width::{INDENT, MARGIN};
+use super::project_parts::On;
 use super::project_rows::{project_row, tick_button};
 use super::selection::Selection;
 use super::theme::Palette;
@@ -14,7 +15,7 @@ use super::widgets;
 use super::{App, focus, list_edge, menu, rows, unasked};
 use crate::core::UiState;
 use crate::model::project_groups::GroupEdit;
-use crate::model::{ListWidth, Os, ProjectId};
+use crate::model::{ListWidth, Os, Project, ProjectId};
 use egui::{Frame, Id, Margin, Panel, Rect, Response, ScrollArea, Ui, UiBuilder};
 
 /// A list lower than this scrolls the way to Home along with its projects.
@@ -44,8 +45,8 @@ impl App {
             .show(ui, |ui| {
                 decor::part(ui, Part::List, margin, |ui| {
                     self.settle_drag(ui, s);
-                    let shown = self.shown(s);
-                    let listed = self.listed(s, &shown);
+                    let parts = self.parts(s);
+                    let listed = self.listed(s, &parts);
                     // A low window has no room for it over the list, where
                     // it would push New project out of sight.
                     let low = ui.available_height() < LOW;
@@ -78,47 +79,15 @@ impl App {
                                 true => self.home_line(ui, s),
                                 false => ui.skip_ahead_auto_ids(1),
                             }
-                            self.find_place(ui, shown.len().saturating_sub(1));
                             let from = ui.cursor().min;
-                            // How many rows are drawn, the dragged one left out.
-                            let mut place = 0;
-                            for p in &shown {
-                                let mark = changes_words::mark(s, p.id, &pal);
-                                if self.view.selection.is_some() {
-                                    let r =
-                                        self.tick_row(ui, p.id, &p.name, mark.as_ref(), &listed);
-                                    if let Some(r) = r {
-                                        self.project_menu(s, p.id, &r);
-                                        self.focus_row(p.id, &r);
-                                    }
-                                    continue;
-                                }
-                                if self.held(p.id) {
-                                    continue;
-                                }
-                                self.gap(ui, place);
-                                let selected = self.view.selected == Some(p.id);
-                                // Known by its project alone, not its place, so a
-                                // drag and the keyboard hold on to it as it moves.
-                                let known =
-                                    UiBuilder::new().scope_id(Id::unique(("project row", p.id)));
-                                let r = ui.scope_builder(known, |ui| {
-                                    project_row(ui, &p.name, selected, mark.as_ref())
+                            let mut first = 0;
+                            for part in &parts {
+                                self.part(ui, s, part, On::List, |app, ui| {
+                                    app.part_rows(ui, s, &part.projects, first, &listed);
                                 });
-                                if selected {
-                                    unasked::shown(ui.ctx(), r.inner.id);
-                                }
-                                if r.inner.clicked() && !menu::control_clicked(&r.inner) {
-                                    self.clicked(ui, p.id, &listed);
-                                }
-                                self.drag_row(ui, p.id, &r.inner, place);
-                                self.move_keys(ui, s, p.id, &r.inner);
-                                self.project_menu(s, p.id, &r.inner);
-                                self.focus_row(p.id, &r.inner);
-                                place += 1;
+                                first += part.projects.len();
                             }
-                            self.gap(ui, place);
-                            if !shown.is_empty() {
+                            if !listed.is_empty() {
                                 let rows = Rect::from_min_max(from, ui.min_rect().max);
                                 super::tour::mark_at(ui, super::tour::Target::List, rows);
                             }
@@ -142,6 +111,64 @@ impl App {
             });
         let resizable = matches!(self.width_setting(s), ListWidth::Resizable(_));
         resizable.then(|| self.list_edge(ui, list.response.rect, size))
+    }
+
+    /// The rows of `projects`, a group of the list, the first of them at
+    /// `first` in it.
+    fn part_rows(
+        &mut self,
+        ui: &mut Ui,
+        s: &UiState,
+        projects: &[&Project],
+        first: usize,
+        listed: &[ProjectId],
+    ) {
+        let pal = Palette::of(ui.ctx());
+        if self.view.selection.is_some() {
+            for p in projects {
+                let mark = changes_words::mark(s, p.id, &pal);
+                let r = self.tick_row(ui, p.id, &p.name, mark.as_ref(), listed);
+                if let Some(r) = r {
+                    self.project_menu(s, p.id, &r);
+                    self.focus_row(p.id, &r);
+                }
+            }
+            return;
+        }
+        // Only the rows beside a dragged one part for it.
+        let parting = projects.iter().any(|p| self.held(p.id));
+        if parting {
+            self.find_place(ui, first, projects.len() - 1);
+        }
+        // The dragged one has none.
+        let rows = projects.iter().filter(|p| !self.held(p.id));
+        let rows: Vec<&&Project> = rows.collect();
+        for (place, p) in (first..).zip(&rows) {
+            if parting {
+                self.gap(ui, place);
+            }
+            let selected = self.view.selected == Some(p.id);
+            let mark = changes_words::mark(s, p.id, &pal);
+            // Known by its project alone, not its place, so a drag and the
+            // keyboard hold on to it as it moves.
+            let known = UiBuilder::new().scope_id(Id::unique(("project row", p.id)));
+            let r = ui.scope_builder(known, |ui| {
+                project_row(ui, &p.name, selected, mark.as_ref())
+            });
+            if selected {
+                unasked::shown(ui.ctx(), r.inner.id);
+            }
+            if r.inner.clicked() && !menu::control_clicked(&r.inner) {
+                self.clicked(ui, p.id, listed);
+            }
+            self.drag_row(ui, p.id, &r.inner, place);
+            self.move_keys(ui, s, p.id, &r.inner);
+            self.project_menu(s, p.id, &r.inner);
+            self.focus_row(p.id, &r.inner);
+        }
+        if parting {
+            self.gap(ui, first + rows.len());
+        }
     }
 
     /// The title, which swaps between groups, the way to sort the projects,

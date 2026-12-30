@@ -30,6 +30,7 @@ fn the_sheet_moves_ticked_projects_and_orders_the_groups() {
         let edit = GroupEdit::Create {
             id: id(91),
             name: "Work".into(),
+            into: None,
             projects: Vec::new(),
         };
         s.me.project_groups.apply(edit).unwrap();
@@ -99,6 +100,7 @@ fn the_keyboard_stays_with_its_group() {
         let edit = GroupEdit::Create {
             id: id(91),
             name: "Work".into(),
+            into: None,
             projects: Vec::new(),
         };
         s.me.project_groups.apply(edit).unwrap();
@@ -134,4 +136,18 @@ fn the_keyboard_stays_with_its_group() {
     h.key_press(Key::Enter);
     h.run_ok();
     assert_eq!(focused_name(&h), "Main (0)");
+}
+
+/// What is under the projects stays under the pointer as they are ticked.
+#[test]
+fn the_first_tick_moves_nothing() {
+    let f = archived();
+    let mut h = open(&f);
+    click(&mut h, "Main, project group");
+    click(&mut h, "Manage groups…");
+    let before = h.get_by_label("Move ticked projects").rect();
+    h.get_by_role_and_label(Role::CheckBox, FIRST).click();
+    h.run_ok();
+    let after = h.get_by_label("Move 1 project").rect();
+    assert_eq!(before.left_top(), after.left_top());
 }

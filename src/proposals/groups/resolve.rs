@@ -1,7 +1,8 @@
 //! Validate the proposed actions and bind names to stable row identities
 //! before a person sees them. A later rename cannot redirect a move.
 use super::Plan;
-use crate::model::{Project, groups::Change};
+use crate::model::groups::{self, Change};
+use crate::model::{Project, outline::LEVELS};
 use crate::proposals::{Here, Item, Runs, What, command_name, text};
 use crate::{plain, remote_commands};
 
@@ -9,13 +10,17 @@ pub(in crate::proposals) fn words(edits: &[Change]) -> Result<(), String> {
     if !(1..=32).contains(&edits.len()) {
         return Err("Use 1 to 32 edits in groups.".into());
     }
+    let one = |s: &str| {
+        !s.is_empty()
+            && s.chars().count() <= 60
+            && plain::name(s) == s
+            && text::tidy_label(s) == s
+            && text::one_line(s, "Group name").is_none()
+    };
+    // The names of the groups it is in come before its own.
     let name = |s: &str| {
-        if s.is_empty()
-            || s.chars().count() > 60
-            || plain::name(s) != s
-            || text::tidy_label(s) != s
-            || text::one_line(s, "Group name").is_some()
-        {
+        let apart = s.trim() == s && groups::parts(s).all(one);
+        if !apart || groups::parts(s).count() > 2 * LEVELS {
             return Err("Use 1 to 60 visible characters with single spaces for a group name.");
         }
         Ok(())

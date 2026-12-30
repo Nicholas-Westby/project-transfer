@@ -170,8 +170,8 @@ fn a_position_past_the_end_is_the_end_and_counts_nothing_out() {
     let check = pair.offered(garden, "Check", "echo checking");
     let build = Group {
         name: "Build".into(),
-        color: 0,
         rows: own.map(Row::Here).to_vec(),
+        ..Group::default()
     };
     let order = CommandOrder {
         groups: vec![build],

@@ -31,7 +31,12 @@ const GROUP: Happens = ("a group comes, before the others", |s, on| {
         let name = "Studio".to_string();
         let projects = Vec::new();
         let edits = [
-            GroupEdit::Create { id, name, projects },
+            GroupEdit::Create {
+                id,
+                name,
+                into: None,
+                projects,
+            },
             GroupEdit::Shift(id, true),
         ];
         for edit in edits {
@@ -92,6 +97,7 @@ fn grouped(s: &mut UiState) {
     let edit = GroupEdit::Create {
         id: Uuid::from_u128(90),
         name: ARCHIVE.into(),
+        into: None,
         projects: Vec::new(),
     };
     s.me.project_groups.apply(edit).unwrap();

@@ -1,5 +1,6 @@
 +CloseOnClickOutside
 +CommandRef
++FoldCommands
 +InChain
 +IsNormalized
 +NoFolder
