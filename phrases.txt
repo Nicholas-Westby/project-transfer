@@ -281,6 +281,7 @@ DeleteCommand
 deleteFile
 DeleteGroup
 DeleteProject
+DeleteSecret
 DeleteSharedCommand
 DerivedCoreProperties
 DeserializeOwned
@@ -883,6 +884,7 @@ SameContent
 SampleSpec
 SaveChain
 SaveEdit
+SaveSecret
 SaysOfProjects
 SCDynamicStoreCopyComputerName
 ScratchpadFiles
@@ -898,6 +900,8 @@ ScrollDown
 ScrollStyle
 ScrollUp
 ScrollView
+SecretDraft
+SecretId
 SecureString
 SecurityProtocol
 SecurityProtocolType
@@ -1145,6 +1149,7 @@ WebPEncoder
 wFormatTag
 WgpuTestRenderer
 WhatBody
+WhatIfPreference
 WhyStopped
 WideCharToMultiByte
 WidgetInfo

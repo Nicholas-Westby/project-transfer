@@ -71,6 +71,8 @@ impl Core {
                     .await
             }
             Action::SetInputTypes(types) => self.set_input_types(types).await,
+            Action::SaveSecret(secret, to) => self.save_secret(secret, to).await,
+            Action::DeleteSecret(id) => self.delete_secret(id).await,
             Action::AddIgnore {
                 project,
                 pattern,

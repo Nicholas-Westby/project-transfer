@@ -2,6 +2,21 @@
 
 use std::time::Duration;
 
+/// How far apart things are that come once in `seconds`, after "every":
+/// "second", "10 minutes".
+pub fn gap(seconds: std::num::NonZeroU32) -> String {
+    let n = seconds.get();
+    match n {
+        1 => "second".into(),
+        60 => "minute".into(),
+        3600 => "hour".into(),
+        86400 => "day".into(),
+        _ if n.is_multiple_of(3600) => format!("{} hours", n / 3600),
+        _ if n.is_multiple_of(60) => format!("{} minutes", n / 60),
+        _ => format!("{} seconds", count(n as usize)),
+    }
+}
+
 /// `n` with its thousands marked: "14,998".
 pub fn count(n: usize) -> String {
     let digits = n.to_string();

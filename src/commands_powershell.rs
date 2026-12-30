@@ -107,11 +107,15 @@ function Read-Host {
 
 /// PowerShell reads an environment variable as `$env:INPUT_X`; a plain
 /// variable of the same name lets `$INPUT_X` work there as it does in sh.
+/// Only for what a script asks for, what is saved for it and where its
+/// chain is: a shared secret can have any name, also one that PowerShell
+/// itself goes by, as `$OFS` and `$WhatIfPreference` are.
 fn variables(env: &[(String, String)]) -> String {
     // Names become code here, so only plain ones; inputs never have others.
     let plain = |v: &&String| v.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
     env.iter()
         .map(|(var, _)| var)
+        .filter(|v| super::apps_own(v))
         .filter(plain)
         .map(|var| format!("${var} = $env:{var}\n"))
         .collect()
@@ -119,9 +123,13 @@ fn variables(env: &[(String, String)]) -> String {
 
 #[test]
 fn powershell_gets_inputs_as_plain_variables_too() {
-    let env = [("INPUT_A".to_string(), "x".to_string())];
-    assert_eq!(variables(&env), "$INPUT_A = $env:INPUT_A\n");
+    for var in ["INPUT_A", "CONFIG_A", "CHAIN_FOLDER"] {
+        let env = [(var.to_string(), "x".to_string())];
+        assert_eq!(variables(&env), format!("${var} = $env:{var}\n"));
+    }
     assert!(variables(&[]).is_empty());
-    let odd = [("A; Remove-Item x".to_string(), "x".to_string())];
+    let odd = [("INPUT_A; Remove-Item x".to_string(), "x".to_string())];
     assert!(variables(&odd).is_empty());
+    let secret = [("OFS".to_string(), "x".to_string())];
+    assert!(variables(&secret).is_empty());
 }

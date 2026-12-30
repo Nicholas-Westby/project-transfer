@@ -27,6 +27,7 @@ mod pull;
 mod remote;
 mod required;
 mod scratchpad;
+mod secrets;
 mod settings;
 mod small;
 mod suggestions;
@@ -279,6 +280,7 @@ pub fn all(dir: &Path) {
     compact::all(dir);
     inputs::all(dir);
     types::all(dir);
+    secrets::all(dir);
     required::all(dir);
     files::all(dir);
     update::all(dir);

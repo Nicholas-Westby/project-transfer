@@ -9,6 +9,7 @@ use crate::model::{
     SharedCommandId, TextSize, ThemeChoice,
 };
 use crate::protocol::RunOf;
+use crate::secrets::{Secret, SecretId};
 use crate::transfer::seen::Seen;
 use crate::transfer::{BatchRequest, TransferRequest};
 use crate::viewer::FileAsk;
@@ -74,6 +75,11 @@ pub enum Action {
     /// The types of input made on this computer, as they are from now on.
     /// A command that uses one of them follows it.
     SetInputTypes(Vec<CustomType>),
+    /// Adds a shared secret or changes the one with its id. With a list of
+    /// commands, those get it from now on and no others.
+    SaveSecret(Secret, Option<Vec<(ProjectId, CommandId)>>),
+    /// Takes it off every command too.
+    DeleteSecret(SecretId),
     /// Adds one pattern to the ignore list, or turns a default back on, and
     /// compares an open preview again so it shows the difference.
     AddIgnore {

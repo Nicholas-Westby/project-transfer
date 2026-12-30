@@ -141,6 +141,7 @@ mod scratchpad_size;
 mod scratchpad_versions;
 mod scripts;
 mod scroll_keys;
+mod secrets;
 mod settings_search;
 mod settings_tabs;
 mod sheet_focus;

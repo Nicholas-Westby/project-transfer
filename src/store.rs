@@ -3,6 +3,7 @@
 use crate::model::{
     Baselines, InstanceSettings, Peer, Project, ProjectId, ProjectSort, SharedCommand, ThemeChoice,
 };
+use crate::secrets::Secret;
 use anyhow::Context;
 use serde::{Serialize, de::DeserializeOwned};
 use std::io::Write;
@@ -139,6 +140,18 @@ impl Store {
 
     pub fn save_shared_commands(&self, c: &[SharedCommand]) -> anyhow::Result<()> {
         self.write_json("shared-commands.json", c)
+    }
+
+    pub fn load_secrets(&self) -> anyhow::Result<Vec<Secret>> {
+        Ok(self.read_json("shared-secrets.json")?.unwrap_or_default())
+    }
+
+    /// Readable by its user only from the moment it is there.
+    pub fn save_secrets(&self, all: &[Secret]) -> anyhow::Result<()> {
+        let path = self.root.join("shared-secrets.json");
+        let bytes = serde_json::to_vec_pretty(all)?;
+        write_atomic_private(&path, &bytes)
+            .with_context(|| format!("could not write {}", path.display()))
     }
 
     pub fn identity_dir(&self) -> PathBuf {

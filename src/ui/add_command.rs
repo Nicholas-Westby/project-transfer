@@ -6,6 +6,7 @@
 use super::chain_remote::edit_reaches;
 use super::command_editor::{command_fields, linked_note, links_run, share_box};
 use super::remote_box::remote_box;
+use super::secret_draft::SecretDraft;
 use super::shared_list::{live_shared, pick_shared};
 use super::{App, Confirm, Sheet, dialogs, tour, widgets};
 use crate::backup::Operation;
@@ -147,7 +148,7 @@ impl App {
             match (d.built_in, d.from_shared) {
                 (true, _) => super::transfer_grant::built_in(ui, s, p, &mut d),
                 (false, true) => pick_shared(ui, s, p, &list, &mut d),
-                (false, false) => new_command(ui, s, &mut d),
+                (false, false) => new_command(ui, s, &mut d, &mut self.view.secret),
             }
         });
         let asked = if r.dismissed {
@@ -231,11 +232,16 @@ fn adding(d: &Draft) -> Option<Action> {
     })
 }
 
-fn new_command(ui: &mut Ui, s: &UiState, d: &mut Draft) -> Option<Asked> {
+fn new_command(
+    ui: &mut Ui,
+    s: &UiState,
+    d: &mut Draft,
+    secret: &mut Option<SecretDraft>,
+) -> Option<Asked> {
     dialogs::sheet_body(ui, |ui| {
         let for_others = !d.remote.is_empty();
         command_fields(ui, &mut d.text, None, for_others, &s.me.input_types);
-        super::command_fields::local_settings(ui, &mut d.text);
+        super::host_settings::local_settings(ui, &mut d.text, &s.secrets, Some(secret));
         share_box(ui, &mut d.share);
         remote_box(ui, s, d.project, &mut d.remote, &mut d.gated, None, d.share);
     });

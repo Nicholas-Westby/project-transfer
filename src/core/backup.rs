@@ -40,7 +40,9 @@ impl Core {
             // Read both under the same locks as update_commands.
             let projects = self.shared.projects.read().await;
             let library = self.shared.shared_commands.read().await;
-            Archive::capture(prefs, projects.clone(), library.clone(), &peers, settings)
+            let secrets = super::lock(&self.shared.secrets).clone();
+            let (projects, library) = (projects.clone(), library.clone());
+            Archive::capture(prefs, projects, library, secrets, &peers, settings)
         };
         saved.export(&self.shared.store, path)?;
         self.ui.info(format!(

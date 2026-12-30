@@ -28,6 +28,7 @@ pub(in crate::ui) enum Item {
     Always,
     Recovery,
     Timeout,
+    Secrets,
     Types,
     Logs,
     Tours,
@@ -37,7 +38,7 @@ pub(in crate::ui) enum Item {
 /// Every setting in the order its tab shows it: the words of its heading,
 /// labels and controls, then what else people call it. A test types the
 /// name of every control on the tabs (tests/ui/settings_search.rs).
-const ITEMS: [(Item, Section, &str, &str); 23] = [
+const ITEMS: [(Item, Section, &str, &str); 24] = [
     (
         Item::Name,
         General,
@@ -167,6 +168,13 @@ const ITEMS: [(Item, Section, &str, &str); 23] = [
         Advanced,
         "Remote commands: Timeout in minutes",
         "time out limit deadline wait waiting expire expiry approvals approve requests duration",
+    ),
+    (
+        Item::Secrets,
+        Advanced,
+        "Shared secrets: Add a secret. Edit the secret. Delete the secret",
+        "password passwords passphrase credential credentials token tokens api key keys env \
+         environment variable variables value values vault private config configuration",
     ),
     (
         Item::Types,

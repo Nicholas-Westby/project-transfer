@@ -290,6 +290,13 @@ must not overlap the recovery folder.
   value stays on this computer: transfers stop sending it and remove the
   copies other computers have. A variable left without a value keeps
   what the app's own environment gives it.
+- **Shared secrets** in **Settings → Advanced** hold values that several
+  commands need, such as an access token, each saved once. A command gets
+  one only where you add it, in the command's sheet or in the secret's own,
+  and reads it by its name, such as `$GITHUB_TOKEN`. Change it once, and
+  every command that has it runs with the new value. As with saved values,
+  the app keeps them in plain text on this computer and in backups, and the
+  commands that have one stay here.
 - **Hide script from other computers** keeps the script out of command
   listings, chain steps and transfers, including its shared library entry.
   Earlier copies remain readable. Names, descriptions, input rules and
@@ -460,9 +467,9 @@ than it opens.
 Open **Settings → General → Backup and restore** or add **Backup** and **Restore**
 from **Add command → Built-in commands**. These local shortcuts work on
 **all projects**. Give them descriptions, then choose a file each time.
-The JSON file includes folder locations, project descriptions, project ignores, scripts,
-chains, groups, the shared command library and, by default, global settings.
-Keep it private. Anyone with the file can read the commands and their saved values.
+The JSON file has folder locations, project descriptions, project ignores, scripts,
+chains, groups, shared commands, shared secrets and, by default, global settings.
+Keep it private: scripts, saved values and secrets are plain text in it.
 
 Choose a new file outside the app's data folder. To restore, pick a trusted
 backup and confirm replacement. The window closes. Reopen it to apply the

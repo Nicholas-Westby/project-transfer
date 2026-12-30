@@ -291,26 +291,3 @@ fn input_values_arrive_exactly_as_typed() {
         .collect();
     assert_eq!(lines.join("\n"), value, "{got:?}");
 }
-
-#[cfg(unix)]
-#[test]
-fn the_shell_is_shell_then_the_login_shell_then_sh() {
-    let some = |s: &str| Some(std::ffi::OsString::from(s));
-    assert_eq!(
-        choose_shell(some("/bin/fish"), || some("/bin/bash")),
-        "/bin/fish"
-    );
-    // An app opened outside a session may have an empty or no $SHELL.
-    assert_eq!(choose_shell(some(""), || some("/bin/bash")), "/bin/bash");
-    assert_eq!(choose_shell(None, || some("/bin/bash")), "/bin/bash");
-    assert_eq!(choose_shell(None, || None), "/bin/sh");
-}
-
-#[cfg(unix)]
-#[test]
-fn the_user_database_names_the_shell_by_its_full_path() {
-    // A container may run as a user the database doesn't list.
-    if let Some(shell) = passwd_shell() {
-        assert!(std::path::Path::new(&shell).is_absolute(), "{shell:?}");
-    }
-}

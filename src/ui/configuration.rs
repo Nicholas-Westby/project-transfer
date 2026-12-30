@@ -169,7 +169,7 @@ impl App {
             dialogs::sheet_title(ui, title);
             dialogs::sheet_body(ui, |ui| {
                 widgets::section(ui, "All projects on this computer");
-                ui.label("Includes folder locations, project descriptions, project ignores, scripts, chains, shared commands and command groups.");
+                ui.label("Includes folder locations, project descriptions, project ignores, scripts, chains, shared commands, shared secrets and groups.");
                 widgets::small_muted(
                     ui,
                     "Project files, pairing keys, logs and API tokens stay on this computer.",
@@ -229,7 +229,7 @@ impl App {
                 } else {
                     widgets::caution(
                         ui,
-                        "Choose a new file in a private folder. The backup contains readable scripts and paths.",
+                        "Choose a new file in a private folder. Scripts, paths, saved values and shared secrets are plain text in the backup.",
                     );
                 }
             });

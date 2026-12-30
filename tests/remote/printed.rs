@@ -8,6 +8,7 @@ use crate::remote_support::*;
 use project_transfer::core::{Action, AppCore, Outcome, RunStatus};
 use project_transfer::model::groups::Row;
 use project_transfer::model::{CommandId, ProjectId};
+use project_transfer::secrets::{Secret, SecretId};
 
 /// The output of the newest run of a row, once that run is over.
 fn kept(core: &AppCore, project: ProjectId, row: Row) -> Vec<(bool, String)> {
@@ -98,7 +99,9 @@ fn log() -> impl Fn() -> String {
     move || String::from_utf8_lossy(&log.0.lock().unwrap()).into_owned()
 }
 
-/// Neither the log nor any other file has a word of it.
+/// Neither the log nor any other file has a word of it, nor of what the
+/// other computer gave the run. The value of a shared secret is in its own
+/// file alone.
 #[test]
 fn what_a_run_printed_stays_out_of_every_file() {
     let log = log();
@@ -115,13 +118,23 @@ fn what_a_run_printed_stays_out_of_every_file() {
     let pair = paired(dh.path(), ds.path());
     let garden = project(&pair.host, dh.path(), "garden");
     // The script is saved, and doesn't have the words it prints.
-    let build = pair.offered(garden, "Say it", "echo private-$((40 + 2))");
-    pair.run(garden, build, &[]);
+    let line = "echo private-$((40 + 2)) $INPUT_CITY ${#TOKEN}";
+    let build = pair.offered(garden, "Say it", line);
+    let token = Secret {
+        id: SecretId::new_v4(),
+        name: "TOKEN".into(),
+        value: "hushed-43".into(),
+    };
+    let to = Some(vec![(garden, build)]);
+    pair.host.act(Action::SaveSecret(token, to));
+    pair.host.settle();
+    pair.run(garden, build, &[("INPUT_CITY", "Lisbon-44")]);
     pair.finished(build);
     let row = Row::There(pair.host_id, build);
     let printed = kept(&pair.sandbox, garden, row);
-    assert_eq!(said(&printed), [(false, "private-42")]);
+    assert_eq!(said(&printed), [(false, "private-42 Lisbon-44 9")]);
     kept(&pair.host, garden, Row::Here(build));
+    let private = ["private-42", "Lisbon-44", "hushed-43"];
     for (core, dir) in [(&pair.host, &dh), (&pair.sandbox, &ds)] {
         // Saves everything it keeps.
         let minutes = 17.try_into().unwrap();
@@ -133,10 +146,13 @@ fn what_a_run_printed_stays_out_of_every_file() {
         for file in all {
             let bytes = std::fs::read(&file).unwrap();
             let text = String::from_utf8_lossy(&bytes);
-            assert!(!text.contains("private-42"), "{}", file.display());
+            let own = file.ends_with("shared-secrets.json");
+            for word in private.iter().filter(|w| !own || **w != "hushed-43") {
+                assert!(!text.contains(word), "{word} in {}", file.display());
+            }
         }
     }
     let log = log();
-    assert!(log.contains("Say it"), "{log}");
-    assert!(!log.contains("private-42"), "{log}");
+    assert!(log.contains("with values for [CITY]"), "{log}");
+    assert!(!private.iter().any(|w| log.contains(w)), "{log}");
 }

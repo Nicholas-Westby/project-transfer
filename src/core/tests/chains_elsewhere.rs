@@ -9,6 +9,7 @@ use crate::chain::{Args, Chain, CommandRef, Until};
 use crate::command_text::CommandText;
 use crate::model::groups::Row;
 use crate::model::{Command, CommandId, Project, ProjectId};
+use crate::secrets::{Secret, SecretId, read_as};
 use std::num::NonZeroU32;
 
 /// `Garden` with `Build`, and `Tools` with `Format`.
@@ -175,6 +176,35 @@ fn a_step_of_another_project_goes_by_that_projects_settings() {
     t.f.act(alone);
     let said = t.f.last_activity().text;
     assert!(said.contains("Try again in"), "{said}");
+}
+
+/// Those that its user added to the step's own command, and none that only
+/// commands of the chain's project get, or of the other one.
+#[test]
+fn each_step_gets_the_shared_secrets_of_its_own_command_alone() {
+    let prints = format!(
+        "echo \"> {}/{}\"",
+        read_as("SITE_KEY"),
+        read_as("REPO_TOKEN")
+    );
+    let t = two(&prints);
+    let text = CommandText::new("Build", &prints);
+    t.f.act(Action::EditCommand(t.garden, t.build(), text));
+    for (name, value, to) in [
+        ("SITE_KEY", "k3y", (t.garden, t.build())),
+        ("REPO_TOKEN", "t0ken", (t.tools, t.format())),
+    ] {
+        let secret = Secret {
+            id: SecretId::new_v4(),
+            name: name.into(),
+            value: value.into(),
+        };
+        t.f.act(Action::SaveSecret(secret, Some(vec![to])));
+    }
+    let c = t.release(chain([step(t.build()), step(t.there())]));
+    t.f.act(t.run(&c));
+    assert_eq!(done(&t.f, c.id), RunStatus::Exited(Some(0)));
+    assert_eq!(did(&t.f, c.id), "k3y/ /t0ken");
 }
 
 #[test]

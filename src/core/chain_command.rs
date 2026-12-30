@@ -152,7 +152,7 @@ impl Steps<'_> {
             &env,
             folder.as_ref(),
         );
-        let mut env = c.environment(env);
+        let mut env = self.core.environment(c, env);
         // `still` has just held it to where the chain's project is now.
         let home = runs_in(&self.run.project).map(|home| home.display().to_string());
         env.extend(home.map(|home| (CHAIN_FOLDER.to_string(), home)));

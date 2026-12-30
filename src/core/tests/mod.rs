@@ -38,6 +38,7 @@ mod run_files;
 mod run_limits;
 mod scratchpad;
 mod scratchpad_replace;
+mod secrets;
 mod shared;
 mod sync;
 mod times;

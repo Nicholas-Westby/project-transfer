@@ -81,6 +81,7 @@ mod home;
 mod home_groups;
 mod home_rows;
 mod home_words;
+mod host_settings;
 mod ignore_effect;
 mod ignore_settings;
 mod ignore_sheet;
@@ -151,6 +152,9 @@ mod scroll_pages;
 mod scroll_pair;
 mod scroll_reveal;
 mod second_click;
+mod secret_draft;
+mod secret_sheet;
+mod secrets_settings;
 pub mod selection;
 mod session_bar;
 mod settings;
@@ -383,6 +387,9 @@ impl App {
         }
         let looking = matches!(self.view.sheet, Sheet::Computers | Sheet::PairSetup { .. });
         self.backend.looking(looking);
+        if self.secret_sheet(ui, s) {
+            return;
+        }
         match self.view.sheet.clone() {
             Sheet::None => {}
             Sheet::NewProject { name, folder } => self.new_project_sheet(ui, s, name, folder),

@@ -134,6 +134,9 @@ impl App {
         if shows(Item::Timeout) {
             control_api::remote_timeout(ui, &mut d.remote_minutes);
         }
+        if shows(Item::Secrets) {
+            self.secrets_section(ui, s);
+        }
         if shows(Item::Types) {
             types_settings::section(ui, &mut d.types, &s.me.input_types);
         }

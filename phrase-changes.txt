@@ -1,7 +1,12 @@
 +CloseOnClickOutside
 +CommandRef
++DeleteSecret
 +FoldCommands
 +InChain
 +IsNormalized
 +NoFolder
 +PopupCloseBehavior
++SaveSecret
++SecretDraft
++SecretId
++WhatIfPreference

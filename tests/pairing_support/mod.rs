@@ -82,6 +82,7 @@ async fn start(answer: Option<Option<Permissions>>) -> Instance {
         peers: Arc::new(RwLock::new(Vec::new())),
         projects: Arc::new(RwLock::new(Vec::new())),
         shared_commands: Default::default(),
+        secrets: Default::default(),
         store: Arc::new(store),
         identity: Arc::new(identity),
         events: tx,

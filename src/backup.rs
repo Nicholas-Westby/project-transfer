@@ -7,6 +7,7 @@ use crate::model::{
     InstanceId, InstanceSettings, Peer, Project, ProjectId, SharedCommand, groups::CommandOrder,
     project_groups::ProjectGroups,
 };
+use crate::secrets::Secret;
 use crate::store::Store;
 use anyhow::{Context, ensure};
 use serde::{Deserialize, Serialize};
@@ -90,6 +91,10 @@ pub(crate) struct Archive {
     /// this computer's groups as they are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     project_groups: Option<ProjectGroups>,
+    /// None in a backup from before there were any, which leaves this
+    /// computer's as they are. As plain text, as saved values are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    secrets: Option<Vec<Secret>>,
     settings: Option<InstanceSettings>,
     fingerprints: BTreeMap<InstanceId, String>,
 }
@@ -99,6 +104,7 @@ impl Archive {
         mut settings: InstanceSettings,
         projects: Vec<Project>,
         shared_commands: Vec<SharedCommand>,
+        secrets: Vec<Secret>,
         peers: &[Peer],
         include_settings: bool,
     ) -> Self {
@@ -110,6 +116,7 @@ impl Archive {
             command_order: std::mem::take(&mut settings.command_order),
             project_ignores: std::mem::take(&mut settings.project_ignores),
             project_groups: Some(std::mem::take(&mut settings.project_groups)),
+            secrets: Some(secrets),
             settings: include_settings.then_some(settings),
             fingerprints: peers
                 .iter()
@@ -123,6 +130,7 @@ impl Archive {
             store.load_or_create_instance()?,
             store.load_projects()?,
             store.load_shared_commands()?,
+            store.load_secrets()?,
             &store.load_peers()?,
             settings,
         ))
@@ -160,6 +168,12 @@ impl Archive {
             self.command_order.values().all(CommandOrder::valid),
             "Check the command group names in the backup."
         );
+        let all = self.secrets.as_deref().unwrap_or_default();
+        let mut ids = HashSet::new();
+        for s in all {
+            let fine = ids.insert(s.id) && s.problem(all).is_none();
+            ensure!(fine, "Check the shared secret {} in the backup.", s.name);
+        }
         Ok(())
     }
 

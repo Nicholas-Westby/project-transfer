@@ -51,6 +51,7 @@ mod run_time;
 mod scratchpad;
 mod scratchpad_files;
 mod scratchpad_versions;
+mod secrets;
 mod status;
 mod times;
 mod transfer;

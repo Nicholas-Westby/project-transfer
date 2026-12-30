@@ -135,7 +135,7 @@ impl Core {
         let id = project.id;
         let (cmd, label, project) = (command.id, command.label.clone(), project.name);
         let (tx, rx) = commands::ahead();
-        let given = command.environment(env.clone());
+        let given = self.environment(&command, env.clone());
         let running = commands::run(&command.line, &cwd, &given, tx).map_err(|e| Refusal {
             theirs: format!("`{label}` could not start on {me}: {}", for_asker(&e)),
             ours: Some(format!(

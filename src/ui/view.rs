@@ -60,6 +60,8 @@ pub struct View {
     pub selected: Option<ProjectId>,
     pub(super) boards: super::theme::decor::Boards,
     pub sheet: Sheet,
+    /// A shared secret being made or changed, in place of `sheet`.
+    pub(super) secret: Option<super::secret_draft::SecretDraft>,
     pub confirm: Option<Confirm>,
     pub rename_me: Option<String>,
     pub rename_project: Option<(ProjectId, String)>,

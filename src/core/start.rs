@@ -29,6 +29,7 @@ impl AppCore {
         let peers = store.load_peers()?;
         let mut projects = store.load_projects()?;
         let mut library = store.load_shared_commands()?;
+        let secrets = store.load_secrets()?;
         // A crash between saving the two files, or a lost one, leaves them
         // out of step; fix that before anything reads them.
         if crate::shared_commands::reconcile(&mut projects, &mut library) {
@@ -60,6 +61,7 @@ impl AppCore {
         let mut state = UiState::new(settings.clone(), port);
         state.projects = projects.clone();
         state.shared_commands = library.clone();
+        state.secrets = secrets.clone();
         state.selected_peer = settings
             .last_peer
             .filter(|id| peers.iter().any(|p| p.id == *id));
@@ -81,6 +83,7 @@ impl AppCore {
             peers: Arc::new(RwLock::new(peers)),
             projects: Arc::new(RwLock::new(projects)),
             shared_commands: Arc::new(RwLock::new(library)),
+            secrets: Arc::new(Mutex::new(secrets)),
             store: Arc::new(store),
             identity: Arc::new(identity),
             events,

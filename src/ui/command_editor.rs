@@ -74,7 +74,8 @@ impl App {
                 let elsewhere = linked.and_then(|id| links_run(s, id, Some(d.project)));
                 let for_others = !d.remote.is_empty() || elsewhere.is_some();
                 command_fields(ui, &mut d.text, was, for_others, &s.me.input_types);
-                super::command_fields::local_settings(ui, &mut d.text);
+                let asked = Some(&mut self.view.secret);
+                super::host_settings::local_settings(ui, &mut d.text, &s.secrets, asked);
                 if linked.is_none() {
                     share_box(ui, &mut d.share);
                 }

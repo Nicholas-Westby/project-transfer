@@ -5,6 +5,7 @@
 use crate::input_types::{self, TypedInput};
 use crate::model::{Command, SharedCommand};
 use crate::proposals::long_label;
+use crate::secrets::{self, Secret, SecretId};
 
 /// Room for a sentence or two under a command. Held to wherever a person
 /// types one; a copy from the other computer comes as it is, as its label
@@ -122,6 +123,10 @@ pub struct Local {
     pub hidden: bool,
     #[serde(default)]
     pub values: std::collections::BTreeMap<String, String>,
+    /// The shared secrets it gets, whether or not its script names them:
+    /// a program that the script starts may read one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub secrets: Vec<SecretId>,
 }
 
 impl std::fmt::Debug for Local {
@@ -129,6 +134,7 @@ impl std::fmt::Debug for Local {
         f.debug_struct("Local")
             .field("hidden", &self.hidden)
             .field("variables", &self.values.keys())
+            .field("secrets", &self.secrets.len())
             .finish()
     }
 }
@@ -138,7 +144,7 @@ impl Local {
     /// script only names has no saved value: `for_line` lists it empty,
     /// which must not keep the command here like a host setting does.
     pub fn empty(&self) -> bool {
-        !self.hidden && self.values.values().all(String::is_empty)
+        !self.hidden && self.values.values().all(String::is_empty) && self.secrets.is_empty()
     }
 
     pub(crate) fn validate(&self) -> Result<(), String> {
@@ -163,6 +169,7 @@ impl Local {
         Self {
             hidden: self.hidden,
             values,
+            secrets: self.secrets.clone(),
         }
     }
 }
@@ -179,10 +186,16 @@ impl Command {
         self.remote.as_ref().is_some_and(|r| r.local.hidden)
     }
 
-    /// Only declared CONFIG_ variables may reach the shell. Even a backup
-    /// with arbitrary keys cannot override PATH or an INPUT_ variable.
-    pub(crate) fn environment(&self, inputs: Vec<(String, String)>) -> Vec<(String, String)> {
-        self.environment_over(inputs, |var| std::env::var_os(var).is_some())
+    /// Only declared CONFIG_ variables and the shared secrets that its user
+    /// added may reach the shell. Even a backup with arbitrary keys cannot
+    /// override PATH or an INPUT_ variable.
+    pub(crate) fn environment(
+        &self,
+        inputs: Vec<(String, String)>,
+        shared: &[Secret],
+    ) -> Vec<(String, String)> {
+        let env = self.environment_over(inputs, |var| std::env::var_os(var).is_some());
+        secrets::merged(self, env, shared)
     }
 
     /// A variable with no saved value is set empty, so that a script naming

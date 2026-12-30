@@ -22,6 +22,7 @@ pub mod preview;
 pub mod proposals;
 pub mod recovery;
 pub mod remote;
+pub mod secrets;
 pub mod seed;
 pub mod shots;
 pub mod tours;

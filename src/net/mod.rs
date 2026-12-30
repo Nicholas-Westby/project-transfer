@@ -82,6 +82,9 @@ pub struct Shared {
     /// Locked after `projects` whenever both are, so two edits never wait
     /// on each other.
     pub shared_commands: Arc<RwLock<Vec<SharedCommand>>>,
+    /// Never sent anywhere. A lock that nobody waits in with it, so that a
+    /// run can read them as it starts.
+    pub secrets: Arc<std::sync::Mutex<Vec<crate::secrets::Secret>>>,
     pub store: Arc<Store>,
     pub identity: Arc<Identity>,
     pub events: tokio::sync::mpsc::UnboundedSender<NetEvent>,

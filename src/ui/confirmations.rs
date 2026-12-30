@@ -10,6 +10,7 @@ use crate::model::groups::Row;
 use crate::model::project_groups::GroupEdit;
 use crate::model::{CommandId, FolderId, InstanceId, Permissions, ProjectId, SharedCommandId};
 use crate::scratchpad::{Entry, Version};
+use crate::secrets::SecretId;
 use egui::Ui;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -21,6 +22,7 @@ pub enum Confirm {
     Unpair(InstanceId),
     DeleteCommand(ProjectId, CommandId),
     DeleteSharedCommand(SharedCommandId),
+    DeleteSecret(SecretId),
     /// The peer and what it may do once confirmed.
     Revoke(InstanceId, Permissions),
     SendEverything,
@@ -207,6 +209,13 @@ impl App {
                     true,
                 )
             }
+            Confirm::DeleteSecret(id) => {
+                let Some(secret) = s.secrets.iter().find(|v| v.id == *id) else {
+                    self.view.confirm = None;
+                    return;
+                };
+                super::secrets_settings::confirm_deletion(ui, &s.projects, secret)
+            }
             Confirm::Revoke(id, new) => {
                 let Some(p) = s.peer(*id) else {
                     self.view.confirm = None;
@@ -259,6 +268,7 @@ impl App {
             Confirm::Unpair(id) => self.act(Action::Unpair(id)),
             Confirm::DeleteCommand(p, c) => self.act(Action::DeleteCommand(p, c)),
             Confirm::DeleteSharedCommand(id) => self.act(Action::DeleteSharedCommand(id)),
+            Confirm::DeleteSecret(id) => self.act(Action::DeleteSecret(id)),
             Confirm::Revoke(id, allows) => self.act(Action::SetAllows(id, allows)),
             Confirm::SendEverything => self.view.send_everything = true,
             Confirm::Update(_) => self.act(Action::InstallUpdate),

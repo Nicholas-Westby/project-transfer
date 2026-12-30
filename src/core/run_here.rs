@@ -209,7 +209,7 @@ impl Core {
         let record =
             super::PastRun::here(id, cmd, "You".into(), &env, files.as_ref().map(|f| &f.0))
                 .track(&self.ui, &clock);
-        let env = command.environment(env);
+        let env = self.environment(&command, env);
         let running = match commands::run_with_input(&command.line, &cwd, &env, tx, true) {
             Ok(r) => r,
             Err(e) => {

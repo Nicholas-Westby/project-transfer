@@ -103,7 +103,7 @@ fn a_short_word_finds_little() {
 
 #[test]
 fn what_no_setting_is_called_finds_none() {
-    for query in ["zebra", "language", "password", "printer driver"] {
+    for query in ["zebra", "language", "wallpaper", "printer driver"] {
         assert_eq!(found(query), [], "{query}");
     }
 }

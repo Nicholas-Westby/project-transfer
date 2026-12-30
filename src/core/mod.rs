@@ -90,6 +90,7 @@ mod scratchpad_files;
 mod scratchpad_receive;
 mod scratchpad_send;
 mod search;
+mod secrets;
 mod settings;
 mod sightings;
 mod start;
@@ -152,7 +153,7 @@ pub struct AppCore {
 }
 
 enum Msg {
-    Act(Action),
+    Act(Box<Action>),
     Settle(std::sync::mpsc::Sender<()>),
 }
 
@@ -224,7 +225,7 @@ impl AppCore {
 
     /// Queues a request; never waits for it.
     pub fn act(&self, a: Action) {
-        let _ = self.tx.send(Msg::Act(a));
+        let _ = self.tx.send(Msg::Act(Box::new(a)));
     }
 
     /// Blocks until every action sent so far has been handled. Work an action
@@ -260,7 +261,7 @@ impl Core {
         while let Some(msg) = rx.recv().await {
             match msg {
                 Msg::Act(a) => {
-                    if let Err(e) = self.handle(a).await {
+                    if let Err(e) = self.handle(*a).await {
                         self.ui.error(format!("{e:#}"));
                     }
                 }

@@ -29,6 +29,9 @@ mod pieces;
 #[cfg(any(windows, test))]
 #[path = "commands_powershell.rs"]
 mod powershell;
+#[cfg(any(unix, test))]
+#[path = "commands_shell.rs"]
+mod shell;
 pub use ahead::ahead;
 pub use interactive::Replies;
 pub use output::{CommandOutput, Sink};
@@ -86,64 +89,6 @@ pub fn must_confirm(cmd: &Command) -> bool {
     needs_confirmation(cmd) || cmd.created_on != crate::model::Os::current()
 }
 
-#[cfg(not(windows))]
-fn shell_command(line: &str) -> std::process::Command {
-    let mut c = std::process::Command::new(login_shell());
-    c.arg("-lc").arg(line);
-    c
-}
-
-/// A desktop session sets `$SHELL`; an app started some other way may not
-/// have it, so the user's entry in the user database comes next.
-#[cfg(unix)]
-fn login_shell() -> std::ffi::OsString {
-    let env = std::env::var_os("SHELL");
-    choose_shell(env, passwd_shell)
-}
-
-/// `/bin/sh` last: every unix system has it, unlike zsh, which stock Ubuntu
-/// lacks.
-#[cfg(unix)]
-fn choose_shell(
-    env: Option<std::ffi::OsString>,
-    passwd: impl FnOnce() -> Option<std::ffi::OsString>,
-) -> std::ffi::OsString {
-    env.filter(|s| !s.is_empty())
-        .or_else(passwd)
-        .unwrap_or_else(|| "/bin/sh".into())
-}
-
-/// The login shell the user database names for this user.
-#[cfg(unix)]
-fn passwd_shell() -> Option<std::ffi::OsString> {
-    use std::os::unix::ffi::OsStrExt;
-    // The reentrant call, since commands start from several threads.
-    let mut len = 1024;
-    loop {
-        let mut buf = vec![0 as libc::c_char; len];
-        // SAFETY: an all-zero passwd is valid (null pointers, zero ids), and
-        // getpwuid_r only fills it with pointers into `buf`.
-        let mut pwd: libc::passwd = unsafe { std::mem::zeroed() };
-        let mut found = std::ptr::null_mut();
-        // SAFETY: every pointer is to memory this frame owns, `len` is the
-        // buffer's real size, and getuid can't fail.
-        let rc = unsafe {
-            libc::getpwuid_r(libc::getuid(), &mut pwd, buf.as_mut_ptr(), len, &mut found)
-        };
-        if rc == libc::ERANGE && len < 1 << 20 {
-            len *= 4;
-            continue;
-        }
-        if rc != 0 || found.is_null() || pwd.pw_shell.is_null() {
-            return None;
-        }
-        // SAFETY: on success pw_shell points at a NUL-terminated string in
-        // `buf`, which is still alive here.
-        let shell = unsafe { std::ffi::CStr::from_ptr(pwd.pw_shell) }.to_bytes();
-        return (!shell.is_empty()).then(|| std::ffi::OsStr::from_bytes(shell).to_owned());
-    }
-}
-
 /// The folder that a command runs in isn't there.
 #[derive(Debug, thiserror::Error)]
 #[error("The primary folder {} does not exist on this computer.", .0.display())]
@@ -186,8 +131,8 @@ pub(crate) fn run_with_input(
              read. Remove it, or type the script again."
         );
     }
-    #[cfg(not(windows))]
-    let mut shell = shell_command(line);
+    #[cfg(unix)]
+    let mut shell = shell::command(line, env);
     #[cfg(windows)]
     let job = job::Job::new().context("could not set up the command's job object")?;
     #[cfg(windows)]
@@ -271,6 +216,13 @@ pub(crate) fn run_with_input(
         job,
         done,
     })
+}
+
+/// Whether only this app gives the variable `var` a value: what a script
+/// asks for, what is saved for it and where its chain is. A shared secret
+/// can have any other name.
+fn apps_own(var: &str) -> bool {
+    var.starts_with("INPUT_") || var.starts_with("CONFIG_") || var == crate::chain::CHAIN_FOLDER
 }
 
 /// Hands on the values in `env`, and the folder of a chain's project from

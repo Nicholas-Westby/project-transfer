@@ -6,6 +6,7 @@ use crate::model::{
     CommandId, InstanceId, InstanceSettings, Peer, Permissions, Project, ProjectId, SharedCommand,
 };
 use crate::protocol::{RemoteCommand, RemoteProject};
+use crate::secrets::Secret;
 use crate::transfer::{Preview, Summary, TransferRequest};
 use crate::viewer::FileView;
 use std::collections::HashMap;
@@ -29,6 +30,7 @@ pub struct UiState {
     /// Deleted ones too, marked, as they are kept until every computer
     /// has heard.
     pub shared_commands: Vec<SharedCommand>,
+    pub secrets: Vec<Secret>,
     pub selected_peer: Option<InstanceId>,
     pub activity: Vec<ActivityLine>,
     /// Another computer asks to pair; answer with `Action::AnswerPair`.
@@ -114,6 +116,7 @@ impl UiState {
             discovered: Vec::new(),
             projects: Vec::new(),
             shared_commands: Vec::new(),
+            secrets: Vec::new(),
             selected_peer: None,
             activity: Vec::new(),
             pair_prompt: None,

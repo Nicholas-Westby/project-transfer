@@ -151,9 +151,11 @@ fn other_projects_are_one_step_on_and_lead_back() {
     let of_it = ["Format", "Check links", "Announce"].map(|c| format!("{c} · shared-tools"));
     let back = "shared-tools, back to the projects".to_string();
     assert_eq!(offered(&h), [&[back][..], &of_it].concat());
-    let says = "Commands of other projects run in their own folder, with this project's in \
-                $CHAIN_FOLDER.";
-    assert!(h.query_by_label(says).is_some());
+    let says = format!(
+        "Commands of other projects run in their own folder, with this project's in {}.",
+        project_transfer::secrets::read_as("CHAIN_FOLDER")
+    );
+    assert!(h.query_by_label(&says).is_some());
     take(&mut h, "shared-tools, back to the projects");
     assert_eq!(offered(&h).len(), 32);
     take(&mut h, "shared-tools");

@@ -1,5 +1,5 @@
 //! Local revisions are kept apart from the framed, untrusted proposal.
-use super::super::{between, command_fields, said, tick_mark, widgets};
+use super::super::{between, command_fields, host_settings, said, tick_mark, widgets};
 use super::item::{Asked, about};
 use super::{Seen, text};
 use crate::proposals::{Item, Revision, Shown, What, command, fold::Reader};
@@ -116,7 +116,7 @@ pub fn editor(
             draft.remote || others,
             &a.s.me.input_types,
         );
-        command_fields::local_settings(ui, &mut draft.text);
+        host_settings::local_settings(ui, &mut draft.text, &[], None);
         widgets::muted(ui, "Script to save");
         let saved = draft.text.tidied();
         text::script(ui, &text::folded(ui, &saved.line, Reader::Shell));

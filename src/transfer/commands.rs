@@ -10,6 +10,7 @@ use crate::protocol::{Request, Response};
 use crate::remote_commands;
 use crate::shared_commands::{merge_shared, reconcile};
 use anyhow::anyhow;
+use std::sync::PoisonError;
 
 /// Applies `f` to copies of both lists, puts linked commands in step, and
 /// saves what changed before memory changes, as `update_projects` does.
@@ -21,6 +22,8 @@ pub async fn update_commands<T>(
     let mut library = shared.shared_commands.write().await;
     let (mut next, mut next_library) = (projects.clone(), library.clone());
     let out = f(&mut next, &mut next_library).map_err(|e| anyhow!(e))?;
+    let secrets = shared.secrets.lock();
+    crate::secrets::forget_gone(&mut next, &secrets.unwrap_or_else(PoisonError::into_inner));
     reconcile(&mut next, &mut next_library);
     if next_library != *library {
         shared.store.save_shared_commands(&next_library)?;

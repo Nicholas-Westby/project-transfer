@@ -58,6 +58,7 @@ pub(super) fn shared(
         peers: Arc::new(RwLock::new(vec![])),
         projects: Arc::new(RwLock::new(vec![])),
         shared_commands: Default::default(),
+        secrets: Default::default(),
         store: Arc::new(store),
         identity: Arc::new(identity),
         events: tx,

@@ -4,21 +4,27 @@
 
 use super::Of;
 use super::list::{Goes, List, Page, Row, others};
-use crate::chain::CommandRef;
+use crate::chain::{CHAIN_FOLDER, CommandRef};
+use crate::secrets::read_as;
 use crate::ui::found_rows::{self, Lit, arrows};
 use crate::ui::{focus, menu, rows, said, tips, widgets};
 use egui::accesskit::{Node, Role};
 use egui::{Id, Key, Modifiers, Response, RichText, TextEdit, Ui, WidgetInfo};
 
-/// How high the menu gets, and what is enough to open it under its button.
+/// How high the menu gets, and what is enough to open it under its button:
+/// the field, four commands and the way to other projects.
 const TALL: f32 = 380.0;
-const ENOUGH: f32 = 300.0;
+const ENOUGH: f32 = 230.0;
 /// How much of a script shows beside the menu.
 const LINES: usize = 12;
 
 /// What it means for a script that it is another project's.
-const ELSEWHERE: &str = "Commands of other projects run in their own folder, with this project's \
-    in $CHAIN_FOLDER.";
+fn elsewhere() -> String {
+    format!(
+        "Commands of other projects run in their own folder, with this project's in {}.",
+        read_as(CHAIN_FOLDER)
+    )
+}
 
 /// `menu` with all there is for the step `tag`. Returns the command that
 /// was chosen in it.
@@ -212,7 +218,7 @@ impl Look {
         let text = self.text.trim();
         let words = match (list.rows.is_empty(), list.more) {
             (true, _) if !text.is_empty() => format!("Nothing matches “{text}”."),
-            (_, 0) if list.rows.iter().any(|row| row.of.is_some()) => ELSEWHERE.into(),
+            (_, 0) if list.rows.iter().any(|row| row.of.is_some()) => elsewhere(),
             (_, 0) => return,
             (_, n) => format!("{n} more. Keep typing to narrow them down."),
         };

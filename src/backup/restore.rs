@@ -1,6 +1,6 @@
 //! Replace related files only while the single-copy lock is held and
 //! listeners are down. A crash leaves the original snapshot in place
-//! until all three writes have succeeded.
+//! until all writes have succeeded.
 use super::Archive;
 use crate::store::Store;
 use anyhow::Context;
@@ -41,6 +41,10 @@ fn write(store: &Store, mut archive: Archive, restoring: bool) -> anyhow::Result
             settings.projects_folder = here.projects_folder;
         }
         let peers = store.load_peers()?;
+        let secrets = match &archive.secrets {
+            Some(all) => all.clone(),
+            None => store.load_secrets()?,
+        };
         for project in &mut archive.projects {
             project.last_transfer = None;
             for folder in &mut project.folders {
@@ -51,6 +55,8 @@ fn write(store: &Store, mut archive: Archive, restoring: bool) -> anyhow::Result
             for c in &mut project.commands {
                 c.last_run_hash = None;
                 if let Some(remote) = &mut c.remote {
+                    let known = |id: &_| secrets.iter().any(|s| s.id == *id);
+                    remote.local.secrets.retain(known);
                     remote.computers.retain(|id| {
                         peers.iter().any(|p| {
                             p.id == *id && archive.fingerprints.get(id) == Some(&p.fingerprint)
@@ -63,6 +69,9 @@ fn write(store: &Store, mut archive: Archive, restoring: bool) -> anyhow::Result
         crate::chain::forget_gone(&mut archive.projects);
     } else {
         settings.project_groups = archive.project_groups.unwrap_or_default();
+    }
+    if let Some(secrets) = archive.secrets {
+        store.save_secrets(&secrets)?;
     }
     store.save_shared_commands(&archive.shared_commands)?;
     store.save_projects(&archive.projects)?;
