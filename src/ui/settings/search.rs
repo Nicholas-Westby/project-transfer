@@ -95,8 +95,9 @@ const ITEMS: [(Item, Section, &str, &str); 24] = [
     (
         Item::Backup,
         General,
-        "Backup and restore: Back up configuration. Restore configuration",
-        "export import migrate move new computer archive save load reset copy",
+        "Backup and restore: Back up configuration. Restore configuration. Copy terminal command",
+        "export import migrate move new computer archive save load reset copy command line cli \
+         script schedule",
     ),
     (
         Item::Proposals,

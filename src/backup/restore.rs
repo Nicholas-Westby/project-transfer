@@ -80,7 +80,7 @@ fn write(store: &Store, mut archive: Archive, restoring: bool) -> anyhow::Result
 
 fn rollback(store: &Store) -> anyhow::Result<()> {
     let undo = store.root().join(UNDO);
-    write(store, Archive::read(&undo)?, false)?;
+    write(store, Archive::parse(&undo)?, false)?;
     let pending = store.root().join(PENDING);
     if pending.try_exists()? {
         fs::remove_file(pending)?;
@@ -89,24 +89,47 @@ fn rollback(store: &Store) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// How the restore went that waited. The configuration is whole after each
+/// of these, so the app can open.
+#[derive(Debug)]
+pub(crate) enum Finished {
+    /// None waited.
+    Nothing,
+    /// What it replaced is in this file.
+    Restored(PathBuf),
+    /// Why nothing was restored. It doesn't wait any more: it would fail
+    /// the same way each time.
+    Kept(anyhow::Error),
+}
+
 /// Called before every startup, including command-line operations.
-pub(crate) fn finish(store: &Store) -> anyhow::Result<Option<PathBuf>> {
+pub(crate) fn finish(store: &Store) -> anyhow::Result<Finished> {
     let undo = store.root().join(UNDO);
     if undo.try_exists()? {
-        rollback(store).context(
-            "Could not recover the previous configuration after an interrupted restore.",
-        )?;
+        rollback(store)
+            .context("Could not recover the previous configuration after an interrupted restore")?;
     }
     let pending = store.root().join(PENDING);
     if !pending.try_exists()? {
-        return Ok(None);
+        return Ok(Finished::Nothing);
     }
-    let incoming = Archive::read(&pending)?;
-    let before = Archive::current(store, true)?;
+    let prepare = || {
+        let incoming = Archive::read(&pending)?;
+        // Kept as it is, whatever a backup is held to: the app has been
+        // working with it.
+        Archive::current(store, true)?.write(&undo)?;
+        anyhow::Ok(incoming)
+    };
+    let incoming = match prepare() {
+        Ok(incoming) => incoming,
+        Err(error) => {
+            fs::remove_file(pending)?;
+            return Ok(Finished::Kept(error));
+        }
+    };
     let recovery = store
         .root()
         .join(format!("before-restore-{}.json", uuid::Uuid::new_v4()));
-    before.save(&undo)?;
     let apply = || -> anyhow::Result<()> {
         fs::remove_file(pending)?;
         write(store, incoming, true)?;
@@ -114,10 +137,13 @@ pub(crate) fn finish(store: &Store) -> anyhow::Result<Option<PathBuf>> {
         Ok(())
     };
     if let Err(error) = apply() {
-        rollback(store).context("Could not recover the previous configuration. Keep restore-rollback.json and check the data folder.")?;
-        return Err(error.context("Restore failed. The previous configuration was recovered."));
+        rollback(store).context(
+            "Could not recover the previous configuration. The data folder has it in \
+             restore-rollback.json",
+        )?;
+        return Ok(Finished::Kept(error));
     }
-    Ok(Some(recovery))
+    Ok(Finished::Restored(recovery))
 }
 
 #[test]
@@ -129,8 +155,52 @@ fn an_interrupted_restore_recovers_before_startup_and_does_not_retry() {
     snapshot.save(&store.root().join(UNDO)).unwrap();
     snapshot.save(&store.root().join(PENDING)).unwrap();
     std::fs::write(store.root().join("instance.json"), b"broken").unwrap();
-    assert!(finish(&store).unwrap().is_none());
+    assert!(matches!(finish(&store).unwrap(), Finished::Nothing));
     assert_eq!(store.load_or_create_instance().unwrap(), original);
     assert!(!store.root().join(UNDO).exists());
     assert!(!store.root().join(PENDING).exists());
+}
+
+/// Or the app would not open until someone found the file.
+#[test]
+fn a_restore_that_cannot_be_made_is_given_up_and_changes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_at(dir.path().to_owned()).unwrap();
+    let original = store.load_or_create_instance().unwrap();
+    fs::write(store.root().join(PENDING), b"{}").unwrap();
+    let Finished::Kept(why) = finish(&store).unwrap() else {
+        panic!("it was restored");
+    };
+    assert!(format!("{why:#}").contains("missing field"), "{why:#}");
+    assert!(matches!(finish(&store).unwrap(), Finished::Nothing));
+    assert_eq!(store.load_or_create_instance().unwrap(), original);
+}
+
+/// What is here now is no backup that someone chose, so the rules for one
+/// keep no restore from replacing it, or from going back to it.
+#[test]
+fn a_restore_replaces_what_no_backup_could_hold() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_at(dir.path().to_owned()).unwrap();
+    store.load_or_create_instance().unwrap();
+    let file = dir.path().join("backup.json");
+    Archive::current(&store, true).unwrap().save(&file).unwrap();
+    let odd = crate::secrets::Secret {
+        id: uuid::Uuid::new_v4(),
+        name: "not a variable".into(),
+        value: "x".into(),
+    };
+    store.save_secrets(std::slice::from_ref(&odd)).unwrap();
+    assert!(Archive::current(&store, true).unwrap().validate().is_err());
+    let undo = store.root().join(UNDO);
+    Archive::current(&store, true)
+        .unwrap()
+        .write(&undo)
+        .unwrap();
+    store.save_secrets(&[]).unwrap();
+    assert!(matches!(finish(&store).unwrap(), Finished::Nothing));
+    assert_eq!(store.load_secrets().unwrap(), [odd]);
+    stage(&store, &file, true).unwrap();
+    assert!(matches!(finish(&store).unwrap(), Finished::Restored(_)));
+    assert!(store.load_secrets().unwrap().is_empty());
 }

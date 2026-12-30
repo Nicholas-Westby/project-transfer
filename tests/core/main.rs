@@ -8,6 +8,7 @@ mod core_support;
 
 mod actions;
 mod agent_start;
+mod command_line;
 mod failures;
 mod listed;
 mod listed_sides;

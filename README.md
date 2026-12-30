@@ -497,14 +497,31 @@ Review the paths when moving between operating systems. Project files,
 transfer history, logs, pending requests and private keys stay out of
 the backup.
 
-With the window closed, run either command from a terminal. Add
-`--skip-settings` to either one to leave global settings out. Project
-ignores and command groups are always included.
+### From a terminal
 
 ```text
-project-transfer backup "my projects.json"
-project-transfer restore "my projects.json" --confirm
+project-transfer backup
+project-transfer restore project-transfer-2026-12-30.json
 ```
+
+`backup` saves a new file named by the day in the current folder. Give it
+another file or folder to save there. It also works while the app is open,
+so a scheduled task can run it. `restore` closes the app first, unless a
+transfer or command is running, and says which file undoes it. Closing the
+app clears its scratchpad notes, as quitting it does. Add `--skip-settings`
+to either one to leave global settings out.
+
+**Settings → General → Backup and restore** shows the command with the full
+path of your copy and copies it. By default, the program is here:
+
+| System | Program |
+| --- | --- |
+| macOS | `/Applications/Project Transfer.app/Contents/MacOS/project-transfer` |
+| Windows | `%LOCALAPPDATA%\Programs\Project Transfer\Project Transfer.exe` |
+| Linux | `~/.local/bin/project-transfer` |
+
+PowerShell doesn't wait for a program that opens a window. To have it wait
+and show the answer in order, add `| Out-Host`.
 
 ## Network and compatibility
 

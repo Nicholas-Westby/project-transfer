@@ -141,10 +141,12 @@ computer it runs on, both with `RUST_LOG=debug`: the guest logs each address
 it tries, and the host each connection the guest parks.
 
 In `tests/remote`, `commands.rs` runs remote commands between two cores and
-`chains.rs` chains, `revoke.rs` takes them back mid-run, `keep.rs` checks that
-a kept command's text stays put, and `stall.rs` puts a wire that can go silent
-between the two. `tests/pull_files.rs` pulls a project's files through Pull
-files between two computers that may neither push nor pull. The files in
+`chains.rs` chains, `chains_elsewhere.rs` and `chains_elsewhere_kept.rs` chains
+with commands of other projects, `revoke.rs` takes them back mid-run,
+`keep.rs` checks that a kept command's text stays put, and `stall.rs` puts a
+wire that can go silent between the two. `tests/pull_files.rs` pulls a
+project's files through Pull files between two computers that may neither
+push nor pull. The files in
 `tests/control` call the control API of one of them over real HTTP. Other
 tests start without the API (`ControlPort::Never`), so no test listens on port
 47821. To try it by hand, pair two copies as above, tick one of them under

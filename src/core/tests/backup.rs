@@ -103,7 +103,7 @@ fn a_new_computer_keeps_its_identity_and_imports_no_trust() {
     let target = tempfile::tempdir().unwrap();
     let store = store_in(target.path());
     let local = store.load_or_create_instance().unwrap();
-    crate::backup::offline(&store, Restore, &file, false).unwrap();
+    crate::backup::replace(&store, &file, false).unwrap();
     let restored = store.load_or_create_instance().unwrap();
     assert_eq!(restored, local);
     assert!(store.load_peers().unwrap().is_empty());
@@ -140,27 +140,6 @@ fn invalid_backups_never_close_the_window_or_change_configuration() {
 }
 
 #[test]
-fn cli_requires_confirmation_and_can_leave_out_global_settings() {
-    let dir = tempfile::tempdir().unwrap();
-    let store = store_in(dir.path());
-    let file = dir.path().join("all.json").to_string_lossy().into_owned();
-    let run = |args: &[&str]| {
-        crate::cli::run(
-            &store,
-            &args.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
-        )
-    };
-    assert!(run(&["backup"]).is_err());
-    run(&["backup", &file, "--skip-settings"]).unwrap();
-    let mut prefs = store.load_or_create_instance().unwrap();
-    prefs.name = "Keep me".into();
-    store.save_instance(&prefs).unwrap();
-    assert!(run(&["restore", &file]).is_err());
-    run(&["restore", "--confirm", &file]).unwrap();
-    assert_eq!(store.load_or_create_instance().unwrap(), prefs);
-}
-
-#[test]
 fn project_ignores_survive_a_backup_that_skips_settings() {
     use crate::ignore_rules::{Conditional, ProjectIgnores};
     let me = Fixture::new();
@@ -179,7 +158,7 @@ fn project_ignores_survive_a_backup_that_skips_settings() {
         .conditional_ignores
         .push(Conditional::new("target/", "Cargo.toml"));
     store.save_instance(&local).unwrap();
-    crate::backup::offline(&store, Restore, &file, false).unwrap();
+    crate::backup::replace(&store, &file, false).unwrap();
     let restored = store.load_or_create_instance().unwrap();
     assert_eq!(restored.conditional_ignores, local.conditional_ignores);
     assert_eq!(restored.project_ignores[&id], list);

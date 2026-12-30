@@ -20,9 +20,8 @@ const APP_ID: &str = "project-transfer";
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if let Some(text) = project_transfer::cli::answer(&args, store::chosen_root().as_deref()) {
-        print!("{text}");
-        return Ok(());
+    if let Some(code) = project_transfer::cli::run(&args, store::chosen_root().as_deref()) {
+        std::process::exit(code);
     }
     // Before anything is read, written or sent: the data home, its lock
     // and the word to its other copy to show its window.
@@ -38,10 +37,6 @@ fn main() -> anyhow::Result<()> {
     let only = match claim {
         Claim::Only(guard) => guard,
         Claim::Taken => {
-            anyhow::ensure!(
-                !project_transfer::cli::configuration(&args),
-                "Close Project Transfer before running backup or restore, or use Settings in the window."
-            );
             tracing::info!(
                 "Project Transfer is already open with the data folder {home}, so that copy was \
                  asked to show its window"
@@ -49,10 +44,6 @@ fn main() -> anyhow::Result<()> {
             return Ok(());
         }
     };
-    if project_transfer::cli::configuration(&args) {
-        println!("{}", project_transfer::cli::run(&store, &args)?);
-        return Ok(());
-    }
     // Kept here, not in the window's closure, so it lasts as long as the app.
     let only = &only;
     // After the claim, so a second click on the launcher brings up no
@@ -88,16 +79,17 @@ fn main() -> anyhow::Result<()> {
         options,
         Box::new(move |cc| {
             theme::install(&cc.egui_ctx);
-            only.answer_show_requests(&cc.egui_ctx);
             let core = AppCore::start(store, Some(cc.egui_ctx.clone()))?;
+            only.answer_requests(&cc.egui_ctx, core.closes_when_asked());
             #[cfg(unix)]
             core.quit_when_told();
             // The window is open, so winit's app delegate, which the menu
             // is added to, is in place.
             let dock = Dock::install(&cc.egui_ctx);
-            let app = App::new(Arc::new(core), Box::new(NativePicker))
+            let mut app = App::new(Arc::new(core), Box::new(NativePicker))
                 .with_dock(dock)
                 .with_narration();
+            app.view.program = std::env::current_exe().ok();
             Ok(Box::new(app))
         }),
     )

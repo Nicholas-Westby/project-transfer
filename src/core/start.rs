@@ -4,6 +4,7 @@
 use super::sightings::Sight;
 use super::state::{StateHandle, UiState};
 use super::{AppCore, Core, HostSearch, StartOptions, listen, peers, transfers, update};
+use crate::backup::Finished;
 use crate::identity::Identity;
 use crate::net::Shared;
 use crate::store::Store;
@@ -175,11 +176,13 @@ impl AppCore {
         let control = core.clone();
         runtime.spawn(async move { control.apply_control().await });
 
-        if let Some(old) = restored {
-            ui.info(format!(
+        match restored {
+            Finished::Nothing => {}
+            Finished::Restored(old) => ui.info(format!(
                 "Restored all projects and commands. Previous configuration saved in {}.",
                 old.display()
-            ));
+            )),
+            Finished::Kept(why) => ui.error(format!("Nothing was restored. {why:#}")),
         }
         if moved && old_port != 0 {
             ui.warn(format!(

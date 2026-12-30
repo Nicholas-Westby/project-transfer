@@ -98,6 +98,5 @@ pub(super) fn save(dir: &Path, dest: &Path, head: &[u8], src: File, size: u64) -
         ));
     }
     tmp.as_file().sync_data()?;
-    tmp.persist_noclobber(dest).map_err(|e| e.error)?;
-    Ok(())
+    crate::new_file::persist(tmp, dest).map_err(|e| e.error)
 }

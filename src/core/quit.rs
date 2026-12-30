@@ -1,7 +1,8 @@
-//! What ends with the app, whether its window closes or a signal tells it
-//! to quit.
+//! What ends with the app, whether its window closes, a signal tells it to
+//! quit or the command line asks it to close.
 
 use super::{AppCore, ControlPort, Core, lock};
+use crate::single_copy;
 
 impl Core {
     fn stop_work(&self) {
@@ -15,6 +16,53 @@ impl Core {
     fn forget_address(&self) {
         if matches!(self.control_port, ControlPort::At(_)) {
             crate::control::access::forget(self.shared.store.root());
+        }
+    }
+
+    /// Whether to close now, as the command line asked, to restore a backup.
+    /// Not while anything goes on that the window's own Restore would wait
+    /// for: the command line gives up after a while and says so.
+    fn close_asked(&self) -> bool {
+        let home = self.shared.store.root();
+        single_copy::close_asked(home) && !self.at_work() && single_copy::take_close(home)
+    }
+
+    /// Ends the whole app as closing its window does. The window has no part
+    /// in it: minimized, it draws nothing and so closes nothing.
+    fn end(&self) -> ! {
+        self.stop_work();
+        self.forget_address();
+        end_process()
+    }
+}
+
+/// Not `exit`, which first runs what C libraries, such as a graphics driver,
+/// do last, while the window may still draw.
+fn end_process() -> ! {
+    // SAFETY: it takes a plain integer and never returns.
+    #[cfg(unix)]
+    unsafe {
+        libc::_exit(0)
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
+        // SAFETY: this process's own handle, which is always valid.
+        unsafe { TerminateProcess(GetCurrentProcess(), 0) };
+        unreachable!("the process has ended")
+    }
+}
+
+impl AppCore {
+    /// Looks, each time it is called, whether the command line asked this
+    /// copy to close, and closes it.
+    pub fn closes_when_asked(&self) -> impl Fn() + Send + 'static {
+        let core = self.core.clone();
+        move || {
+            if core.close_asked() {
+                tracing::info!("the command line asked Project Transfer to close for a restore");
+                core.end()
+            }
         }
     }
 }
@@ -51,12 +99,7 @@ impl AppCore {
                 return;
             }
             tracing::info!("a signal told Project Transfer to quit");
-            core.stop_work();
-            core.forget_address();
-            // Not `exit`, which first runs what C libraries, such as a
-            // graphics driver, do last, while the window may still draw.
-            // SAFETY: it takes a plain integer and never returns.
-            unsafe { libc::_exit(0) }
+            core.end()
         });
     }
 }

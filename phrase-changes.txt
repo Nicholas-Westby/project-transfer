@@ -1,13 +1,18 @@
++AttachConsole
 +CloseOnClickOutside
 +CommandRef
 +DeleteSecret
++exFAT
 +FoldCommands
 +HasIt
 +IgnoreEdit
 +InChain
 +IsNormalized
 +NoFolder
++PersistError
 +PopupCloseBehavior
++QuotaExceeded
++RecvTimeoutError
 +SaveSecret
 +SecretDraft
 +SecretId
@@ -15,5 +20,6 @@
 +SentRule
 +SentRules
 +SetProposalPreferences
++StorageFull
 +ToldThere
 +WhatIfPreference

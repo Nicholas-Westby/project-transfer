@@ -21,6 +21,13 @@ pub fn all(dir: &Path) {
         h.run_ok();
         fixed_address(h);
     });
+    shot(dir, "13m-settings-backup", FakeBackend::seeded(), |h| {
+        h.get_by_label("Settings").click_accesskit();
+        h.run_ok();
+        fixed_address(h);
+        h.run_ok();
+        h.get_by_label("Copy terminal command").scroll_to_me();
+    });
     let f = FakeBackend::seeded();
     f.update(|s| s.me.extra_ignores = vec!["*.log".into(), "app/exports/".into()]);
     shot(dir, "13b-settings-patterns", f, |h| {

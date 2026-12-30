@@ -1,6 +1,8 @@
 //! One local file picker and confirmation for Settings and command rows.
 use super::theme::Palette;
-use super::{App, Confirm, Sheet, command_fields, dialogs, rows, said, tick_mark, widgets};
+use super::{
+    App, Confirm, Sheet, command_fields, dialogs, preview_view, rows, said, tick_mark, widgets,
+};
 use crate::backup::Operation;
 use crate::core::Action;
 use crate::model::{Command, CommandId, Project, ProjectId};
@@ -76,6 +78,24 @@ impl App {
                     draft.from_settings = Some(Box::new(settings.clone()));
                     self.view.sheet = Sheet::Configuration(draft);
                 }
+            }
+        });
+        let Some(program) = &self.view.program else {
+            return;
+        };
+        let typed = crate::cli::typed_backup(program);
+        let said = format!("From a terminal, also while the app is open: `{typed}`");
+        let color = Palette::of(ui.ctx()).muted();
+        ui.add_space(4.0);
+        ui.label(preview_view::small_ticks(&said, color));
+        ui.horizontal(|ui| {
+            if ui.button("Copy terminal command").clicked() {
+                ui.ctx().copy_text(typed);
+                self.view.copied_backup = true;
+            }
+            if self.view.copied_backup {
+                let r = widgets::small_muted(ui, "Copied.");
+                said::polite(ui, &r);
             }
         });
     }
@@ -194,12 +214,8 @@ impl App {
                     let file = if restore {
                         self.picker.pick_files(pick, false).into_iter().next()
                     } else {
-                        self.pick_folder(pick).map(|p| {
-                            p.join(format!(
-                                "project-transfer-{}.json",
-                                crate::transfer::projects::now_ms()
-                            ))
-                        })
+                        let folder = self.pick_folder(pick);
+                        folder.map(|p| crate::backup::new_file(&p))
                     };
                     if let Some(file) = file {
                         d.file = file.to_string_lossy().into_owned();

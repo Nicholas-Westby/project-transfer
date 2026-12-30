@@ -77,8 +77,8 @@ impl History {
             } else {
                 alternate(&dest, n)
             };
-            match tmp.persist_noclobber(&path) {
-                Ok(_) => return Ok(path),
+            match crate::new_file::persist(tmp, &path) {
+                Ok(()) => return Ok(path),
                 Err(e) if e.error.kind() == io::ErrorKind::AlreadyExists => tmp = e.file,
                 Err(e) => return Err(e.error),
             }

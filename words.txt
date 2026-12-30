@@ -491,6 +491,7 @@
 13i-explain
 13j-settings-search-nothing
 13k-settings-search-450x300
+13m-settings-backup
 13th
 14-new-project
 14-point
@@ -2259,6 +2260,7 @@ clone's
 cloned
 clones
 close
+close-to-restore
 closed
 closely
 closer
@@ -3367,7 +3369,6 @@ excludes
 excluding
 exclusion
 exclusions
-exclusive
 exe
 exec
 executable
@@ -3507,6 +3508,7 @@ farther
 fast
 fastapi
 faster
+fat
 fatal
 fate
 fault
@@ -5274,6 +5276,7 @@ missin
 missing
 misspelt
 mistake
+mistyped
 mit
 mix
 mix-up
@@ -5540,7 +5543,6 @@ non-executable
 non-infringement
 non-joiner
 non-loopback
-non-window
 non-zero
 nonblocking
 nonce
@@ -5795,6 +5797,7 @@ otter
 our
 ours
 out
+out-host
 out-string
 outbound
 outbox
@@ -6295,7 +6298,6 @@ probes
 problem
 problems
 proc
-proceed
 process
 process's
 processes
@@ -6323,6 +6325,8 @@ project-transfer
 project-transfer-00000000000000a1
 project-transfer-00000000000000a2
 project-transfer-00000000000000a3
+project-transfer-20
+project-transfer-2026-12-30
 project-transfer-a1
 project-transfer-a2
 project-transfer-a3
@@ -7114,6 +7118,7 @@ scanning
 scans
 scene
 schedule
+scheduled
 schema
 scheme
 schemes
@@ -7366,7 +7371,6 @@ should
 shoulders
 show
 show's
-show-requests
 show-window
 showed
 shower

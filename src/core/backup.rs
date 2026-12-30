@@ -52,22 +52,22 @@ impl Core {
         Ok(())
     }
 
+    /// Whether something goes on that a restore, which closes the app, would
+    /// cut short.
+    pub(super) fn at_work(&self) -> bool {
+        let s = self.ui.lock();
+        let mut runs = s.command_runs.values().chain(s.remote_runs.values());
+        s.transfer.busy()
+            || runs.any(|r| r.status == RunStatus::Running)
+            || !s.approvals.is_empty()
+            || self.shared.writers.busy()
+    }
+
     pub(super) fn restore(&self, path: &Path, settings: bool) -> anyhow::Result<()> {
-        {
-            let s = self.ui.lock();
-            let running = s
-                .command_runs
-                .values()
-                .chain(s.remote_runs.values())
-                .any(|r| r.status == RunStatus::Running);
-            anyhow::ensure!(
-                !s.transfer.busy()
-                    && !running
-                    && s.approvals.is_empty()
-                    && !self.shared.writers.busy(),
-                "Finish or stop active transfers and commands and answer approval requests before restoring."
-            );
-        }
+        anyhow::ensure!(
+            !self.at_work(),
+            "Finish or stop active transfers and commands and answer approval requests before restoring."
+        );
         backup::stage(&self.shared.store, path, settings)?;
         self.ui.update(|s| s.restore_on_restart = true);
         Ok(())

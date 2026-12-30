@@ -146,3 +146,28 @@ fn the_note_about_unsaved_settings_takes_the_keyboard_from_nothing_under_it() {
     assert_eq!(focused_name(&h), take);
     assert!(fake.actions().is_empty());
 }
+
+#[test]
+fn settings_gives_the_command_that_backs_up_from_a_terminal() {
+    let mut h = ui_harness(FakeBackend::seeded());
+    click(&mut h, "Settings");
+    let copy = "Copy terminal command";
+    assert!(h.query_by_label(copy).is_none(), "it knows no program");
+    let program = PathBuf::from("/opt/Project Transfer");
+    h.state_mut().view.program = Some(program.clone());
+    h.run_ok();
+    let typed = project_transfer::cli::typed_backup(&program);
+    assert!(typed.contains("/opt/Project Transfer' backup"), "{typed}");
+    h.get_by_label(&format!(
+        "From a terminal, also while the app is open: {typed}"
+    ));
+    h.get_by_label(copy).click_accesskit();
+    h.step();
+    let copied = h.output().platform_output.commands.iter().any(|c| match c {
+        egui::OutputCommand::CopyText(text) => *text == typed,
+        _ => false,
+    });
+    assert!(copied);
+    h.run_ok();
+    h.get_by_label("Copied.");
+}

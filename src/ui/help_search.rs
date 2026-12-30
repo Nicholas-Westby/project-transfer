@@ -120,7 +120,7 @@ const GUIDE: &[(&str, &str, &str)] = &[
     (
         "Configuration backups",
         "restore settings",
-        "Open Settings → General → Backup and restore to save or restore configuration for all projects. Backups contain commands and saved values. Keep them private. Use Recovery history for project files.",
+        "Open Settings → General → Backup and restore to save or restore configuration for all projects. Backups contain commands, saved values and shared secrets. Keep them private. Use Recovery history for project files.",
     ),
 ];
 

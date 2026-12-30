@@ -122,6 +122,7 @@ AtomicBool
 AtomicU64
 AtomicU8
 AtomicUsize
+AttachConsole
 AudioQueue
 AudioQueueAllocateBuffer
 AudioQueueBufferRef
@@ -335,6 +336,7 @@ EventFilter
 ExchangeCommands
 ExecutableFileBusy
 ExecutionPolicy
+exFAT
 ExitStatus
 ExplainPath
 ExtendedColorType
@@ -741,6 +743,7 @@ PeerView
 PendingFile
 PermissionDenied
 PermissionsExt
+PersistError
 PgDn
 PgUp
 PipeWire
@@ -811,6 +814,7 @@ PushState
 PutFile
 pɹˈOɾObˌʌf
 QueryFullProcessImageNameW
+QuotaExceeded
 RadioButton
 RadioGroup
 RanAs
@@ -823,6 +827,7 @@ ReadSomethingNew
 RecoverFile
 RectAlign
 RectShape
+RecvTimeoutError
 RefCell
 RefCnt
 ReFS
@@ -1016,6 +1021,7 @@ StepValues
 StopCommand
 StopNote
 StopRemote
+StorageFull
 StoreOp
 StreamReader
 StrokeKind

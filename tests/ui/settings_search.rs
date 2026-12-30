@@ -24,6 +24,7 @@ const TABS: [&str; 3] = ["General", "Ignore list", "Advanced"];
 
 fn opened(fake: &Arc<FakeBackend>, size: [f32; 2]) -> H {
     let mut h = build(fake.clone(), Box::new(NoPicker), size, 1.0, false);
+    h.state_mut().view.program = Some("/opt/project-transfer".into());
     h.run_ok();
     click(&mut h, "Settings");
     h

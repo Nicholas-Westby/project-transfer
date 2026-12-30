@@ -350,5 +350,8 @@ pub fn all(dir: &Path) {
 /// The real interfaces differ per machine; screenshots show a stand-in.
 fn fixed_address(h: &mut Harness<'static, App>) {
     h.run_ok();
-    h.state_mut().view.my_addresses = Some(vec!["192.168.1.20:47820".into()]);
+    let view = &mut h.state_mut().view;
+    view.my_addresses = Some(vec!["192.168.1.20:47820".into()]);
+    let program = "/Applications/Project Transfer.app/Contents/MacOS/project-transfer";
+    view.program = Some(program.into());
 }
