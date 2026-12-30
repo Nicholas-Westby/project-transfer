@@ -76,6 +76,7 @@ async fn reading_a_file_part_round_trips() {
         folder: uuid::Uuid::from_u128(2),
         rel: "src/main.rs".into(),
         max: MAX_PART,
+        from: 0,
     };
     let part = Response::FilePart {
         size: 3_000_000,
@@ -87,6 +88,25 @@ async fn reading_a_file_part_round_trips() {
     assert_eq!(read_msg::<_, Request>(&mut b).await.unwrap(), ask);
     assert_eq!(read_msg::<_, Response>(&mut b).await.unwrap(), part);
     assert_eq!(ask.kind(), "ReadFile");
+}
+
+/// It goes to computers of any version, and an older one takes it as it
+/// always did.
+#[test]
+fn the_start_of_a_file_is_asked_for_as_ever() {
+    let asks = |from| Request::ReadFile {
+        project: uuid::Uuid::from_u128(1),
+        folder: uuid::Uuid::from_u128(2),
+        rel: "a".into(),
+        max: 9,
+        from,
+    };
+    let said = |from| serde_json::to_value(asks(from)).unwrap()["ReadFile"].clone();
+    assert_eq!(said(0).as_object().unwrap().len(), 4);
+    assert_eq!(said(0).get("from"), None);
+    assert_eq!(said(7)["from"], 7);
+    let older = serde_json::json!({"ReadFile": said(0)});
+    assert_eq!(serde_json::from_value::<Request>(older).unwrap(), asks(0));
 }
 
 #[test]

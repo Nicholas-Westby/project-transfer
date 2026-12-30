@@ -35,8 +35,12 @@ pub use types::{
 pub const PROTOCOL_VERSION: u32 = 6;
 const MAX_MSG: u32 = 64 * 1024 * 1024;
 /// The most of a file one `ReadFile` answer carries, and so the most the
-/// file viewer shows of each copy.
+/// file viewer shows of a text, and the largest still.
 pub const MAX_PART: u64 = 1024 * 1024;
+
+fn is_start(from: &u64) -> bool {
+    *from == 0
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub enum Request {
@@ -160,7 +164,7 @@ pub enum Request {
         folder: FolderId,
         rel: String,
     },
-    /// The start of a file, to show it: answered with `FilePart` and then
+    /// A part of a file, to show it: answered with `FilePart` and then
     /// `len` raw bytes, or `Refused`. A version that doesn't know this
     /// request closes the connection instead.
     ReadFile {
@@ -169,6 +173,19 @@ pub enum Request {
         rel: String,
         /// The most bytes to send; never more than `MAX_PART` are.
         max: u64,
+        /// The byte to start at. Only for a computer whose `Status` has
+        /// `pictures`: an older one would send the start of the file again.
+        #[serde(default, skip_serializing_if = "is_start")]
+        from: u64,
+    },
+    /// A picture of a file that shows none to the asking computer, such as
+    /// a video, made by the computer that has it: answered with `Still` and
+    /// then `len` raw bytes, or `Refused`. Only for one whose `Status` has
+    /// `pictures`.
+    ReadStill {
+        project: ProjectId,
+        folder: FolderId,
+        rel: String,
     },
     /// The sender's project with `local_path` cleared. `expected_path` is
     /// the destination the confirmed preview showed for this folder; the

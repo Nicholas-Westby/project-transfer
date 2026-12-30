@@ -1,5 +1,5 @@
-//! A file the viewer asks for and is refused is logged on the computer that
-//! refused it.
+//! A file the viewer asks for is logged on the computer that has it, also
+//! where that computer refuses it.
 //!
 //! Alone in its binary: tracing keeps whether a log line is wanted from the
 //! first thread that reaches it, so a parallel test that reaches the same
@@ -7,6 +7,7 @@
 
 mod support;
 
+use project_transfer::net::{At, FilePart};
 use std::sync::{Arc, Mutex};
 use support::*;
 
@@ -26,7 +27,7 @@ impl std::io::Write for Log {
 }
 
 #[tokio::test]
-async fn a_refused_read_is_logged_where_it_was_refused() {
+async fn a_read_is_logged_once_where_the_file_is_and_so_is_a_refused_one() {
     let log = Log::default();
     let sink = log.clone();
     let subscriber = tracing_subscriber::fmt()
@@ -39,10 +40,26 @@ async fn a_refused_read_is_logged_where_it_was_refused() {
     write(&theirs, "notes.txt", "line one");
     let p = b.add_project("Garden", &[("app", &theirs)]).await;
     let mut conn = a.open(&b).await;
-    let folder = p.folders[0].id;
-    let read = conn.read_part(p.id, folder, "missing.txt", 4).await;
-    assert!(read.is_err());
-    let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    let of = |rel| At {
+        project: p.id,
+        folder: p.folders[0].id,
+        rel,
+    };
+    let said = || String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    assert!(conn.read_part(of("missing.txt"), 4).await.is_err());
     let want = "could not look at \"missing.txt\": \"missing.txt\" is not a file on ";
-    assert!(text.contains(want), "{text}");
+    assert!(said().contains(want), "{}", said());
+    // Wherever it starts: one that leaves out the first byte is a look too.
+    let mut rest = FilePart {
+        size: 8,
+        mtime_ms: conn.read_part(of("notes.txt"), 0).await.unwrap().mtime_ms,
+        bytes: b"l".to_vec(),
+    };
+    conn.read_rest(of("notes.txt"), &mut rest).await.unwrap();
+    assert_eq!(rest.bytes, b"line one");
+    let looked = || said().matches("looked at \"notes.txt\"").count();
+    assert_eq!(looked(), 1, "{}", said());
+    // The next look at it is one more, also on the same connection.
+    conn.read_part(of("notes.txt"), 4).await.unwrap();
+    assert_eq!(looked(), 2, "{}", said());
 }

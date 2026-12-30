@@ -1,27 +1,22 @@
 //! Reading a file part, against pretend computers over in-memory pipes.
 
 use super::*;
-use crate::net::test_support::addr;
+use crate::net::test_support::{answering, studio};
 use crate::protocol::{read_msg, write_msg};
-use tokio::io::{AsyncWriteExt, DuplexStream, duplex};
+use tokio::io::{AsyncWriteExt, duplex};
 
-/// A connection to a paired computer called Studio, over `stream`.
-fn studio(stream: DuplexStream) -> Connection {
-    Connection {
-        stream: Box::new(stream),
-        addr: addr("10.20.30.1:47820"),
-        via: None,
-        called_back: false,
-        peer_id: uuid::Uuid::new_v4(),
-        peer_name: "Studio".into(),
-        peer_fingerprint: "ab".repeat(48),
-        peer_os: None,
-    }
-}
+const AT: At<'static> = At {
+    project: uuid::Uuid::from_u128(1),
+    folder: uuid::Uuid::from_u128(2),
+    rel: "notes.txt",
+};
 
 async fn read(conn: &mut Connection, max: u64) -> Result<FilePart, PartError> {
-    let id = uuid::Uuid::from_u128(1);
-    conn.read_part(id, id, "notes.txt", max).await
+    conn.read_part(AT, max).await
+}
+
+fn json(answer: Response) -> serde_json::Value {
+    serde_json::to_value(answer).unwrap()
 }
 
 #[tokio::test]
@@ -113,4 +108,101 @@ async fn more_than_was_asked_for_is_not_read() {
     });
     let err = read(&mut studio(ours), 4).await.unwrap_err();
     assert!(matches!(err, PartError::Failed(_)), "{err:?}");
+}
+
+/// What Studio answers for a part of `file`, whose time is `mtime_ms`.
+fn part_of(file: &[u8], asked: &Request, mtime_ms: i64) -> (serde_json::Value, Vec<u8>) {
+    let Request::ReadFile { from, max, .. } = asked else {
+        panic!("asked for {asked:?}");
+    };
+    let (from, size) = (*from as usize, file.len());
+    let len = (size - from).min(*max as usize).min(MAX_PART as usize);
+    let part = Response::FilePart {
+        size: size as u64,
+        mtime_ms,
+        len: len as u64,
+    };
+    (json(part), file[from..from + len].to_vec())
+}
+
+#[tokio::test]
+async fn all_of_a_file_comes_in_parts() {
+    let file: Vec<u8> = (0..MAX_PART * 5 / 2).map(|i| (i / 1_000) as u8).collect();
+    let sent = file.clone();
+    let mut conn = answering(move |asked| part_of(&sent, &asked, 7));
+    let mut part = read(&mut conn, MAX_PART).await.unwrap();
+    assert_eq!(part.bytes.len() as u64, MAX_PART);
+    conn.read_rest(AT, &mut part).await.unwrap();
+    assert!(part.bytes == file, "put together in order");
+}
+
+/// Two halves of different pictures are none.
+#[tokio::test]
+async fn a_file_that_changes_while_it_is_read_is_not_put_together() {
+    let file = vec![1; MAX_PART as usize + 10];
+    let sent = file.clone();
+    let mut parts = 0;
+    let mut conn = answering(move |asked| {
+        parts += 1;
+        part_of(&sent, &asked, parts)
+    });
+    let mut part = read(&mut conn, MAX_PART).await.unwrap();
+    let err = conn.read_rest(AT, &mut part).await.unwrap_err();
+    assert!(matches!(err, PartError::Changed), "{err:?}");
+    assert!(err.sentence("Studio").contains("changed while it was read"));
+    // One that says there is more and sends none would be asked forever.
+    let size = file.len() as u64;
+    let nothing = move |_| {
+        let part = Response::FilePart {
+            size,
+            mtime_ms: 1,
+            len: 0,
+        };
+        (json(part), Vec::new())
+    };
+    let mut part = FilePart {
+        size,
+        mtime_ms: 1,
+        bytes: vec![1; MAX_PART as usize],
+    };
+    let err = answering(nothing).read_rest(AT, &mut part).await;
+    assert!(matches!(err, Err(PartError::Changed)), "{err:?}");
+}
+
+#[tokio::test]
+async fn a_still_comes_with_its_size_unless_that_makes_no_sense() {
+    let still = |sides, len: u64, bytes: &'static [u8]| {
+        answering(move |asked| {
+            assert_eq!(asked.kind(), "ReadStill");
+            let still = Response::Still {
+                sides,
+                cut_short: true,
+                len,
+            };
+            (json(still), bytes.to_vec())
+        })
+    };
+    let got = still(Some([1920, 1080]), 3, b"PNG").read_still(AT).await;
+    let want = StillPart {
+        sides: Some([1920, 1080]),
+        cut_short: true,
+        png: b"PNG".to_vec(),
+    };
+    assert_eq!(got.unwrap(), Some(want));
+    for odd in [[0, 5], [5, u32::MAX]] {
+        let got = still(Some(odd), 3, b"PNG").read_still(AT).await.unwrap();
+        assert_eq!(got.unwrap().sides, None, "{odd:?}");
+    }
+    let none = still(None, 0, b"").read_still(AT).await.unwrap();
+    assert_eq!(none, None);
+    let huge = still(None, MAX_PART + 1, b"").read_still(AT).await;
+    assert!(matches!(huge, Err(PartError::Failed(_))), "{huge:?}");
+}
+
+#[tokio::test]
+async fn an_older_version_is_known_by_what_it_does_not_say() {
+    let allows = crate::model::Permissions::default();
+    let older = serde_json::json!({"Status": {"allows": allows, "projects": []}});
+    let mut conn = answering(move |_| (older.clone(), Vec::new()));
+    assert!(!conn.shows_pictures().await.unwrap());
 }

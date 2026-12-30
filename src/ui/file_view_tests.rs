@@ -93,7 +93,7 @@ fn a_copy_that_is_not_text_or_could_not_be_read_says_so() {
         Some(Err("Desk doesn't let this computer pull from it.".into())),
     );
     let h = harness(view(Copies::Both, Some(shown)));
-    h.get_by_label("This copy isn't text, so it can't be shown. It is 6 bytes.");
+    h.get_by_label("This is a ZIP archive of 6 bytes. What is in it can't be shown here.");
     h.get_by_label("Desk doesn't let this computer pull from it.");
 }
 

@@ -2,7 +2,7 @@
 //! of a file: it gets the room the rest leaves and scrolls by itself, and
 //! no other bar goes round it. The sheet's title and buttons stay in sight.
 
-use super::dialogs::body_area;
+use super::dialogs::{body_area, sheet_body_over};
 use super::{rows, scroll};
 use egui::scroll_area::ScrollBarVisibility::AlwaysHidden;
 use egui::{Id, Ui};
@@ -51,6 +51,27 @@ pub fn filled<R>(
     out.inner
 }
 
+/// A body whose main part is seen at once and doesn't scroll, such as two
+/// pictures, under what is said of it. `main` is told how tall to make it:
+/// all the room that is left, over buttons that are `foot` taller than one
+/// line. Only a window that would leave it less than `least` scrolls the
+/// body, and gives the main part as much as shows of that.
+pub fn whole<R>(
+    ui: &mut Ui,
+    (least, foot): (f32, f32),
+    over: impl FnOnce(&mut Ui),
+    main: impl FnOnce(&mut Ui, f32) -> R,
+) -> R {
+    let room = body_area(ui).1 - foot;
+    sheet_body_over(ui, foot, |ui| {
+        let top = ui.cursor().top();
+        over(ui);
+        let left = (top + room - ui.cursor().top()).floor();
+        let tall = if left < least { room.max(least) } else { left };
+        main(ui, tall)
+    })
+}
+
 /// A body whose main part scrolls by itself, such as a file's lines, under
 /// what is said of it, called `name`. `main` is told how tall
 /// to make it: all the room that is left, over buttons that are `foot` taller
@@ -65,10 +86,22 @@ pub fn split<R>(
     over: impl FnOnce(&mut Ui),
     main: impl FnOnce(&mut Ui, f32) -> R,
 ) -> R {
+    split_down_to(ui, name, (least, least / 2.0, foot), over, main)
+}
+
+/// `split` whose main part can't do with half of its `least`: a window
+/// without room for `bare` points of it scrolls the body too.
+pub fn split_down_to<R>(
+    ui: &mut Ui,
+    name: &str,
+    (least, bare, foot): (f32, f32, f32),
+    over: impl FnOnce(&mut Ui),
+    main: impl FnOnce(&mut Ui, f32) -> R,
+) -> R {
     let (area, room) = body_area(ui);
     let room = room - foot;
     let most = (room - least).max(LEAST_OVER);
-    if room - most < least / 2.0 {
+    if room - most < bare {
         let both = |ui: &mut Ui| {
             over(ui);
             main(ui, least)

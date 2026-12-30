@@ -1,17 +1,20 @@
-//! What the viewer shows of a file's copies: what is said of them, whose
-//! each is, and their lines, which open at the first difference.
+//! What the viewer shows of a file's copies: what is said of them and whose
+//! each is (`about`), and their lines, which open at the first difference,
+//! or the pictures they are.
 
-use super::file_header::{Side, header};
 use super::file_layout::Lines;
-use super::file_notes::{alike_note, endings_note, note, text_of};
+use super::file_notes::text_of;
 use super::file_pair::Two;
 use super::file_panes::{One, single};
-use super::theme::Palette;
-use super::{file_both, file_diffs, said, widgets};
-use crate::units::size;
-use crate::viewer::text::{Body, Text};
-use crate::viewer::{FileView, Pane, Shown};
-use egui::{RichText, Ui};
+use super::pictures::two::{self, Two as Pictures};
+use super::pictures::{self, words};
+use super::{file_both, file_diffs, widgets};
+use crate::pictures::Picture;
+use crate::viewer::text::Text;
+use crate::viewer::{Alike, Body, FileView, Pane, Shown};
+use egui::Ui;
+
+mod about;
 
 /// The copies the sheet shows, and what is said of them.
 pub struct Copied<'a> {
@@ -53,69 +56,95 @@ impl<'a> Copied<'a> {
         })
     }
 
-    /// Whether any lines show, which take all the room there is.
+    fn all(&self) -> impl Iterator<Item = &'a Result<Pane, String>> {
+        [&self.shown.here, &self.shown.there].into_iter().flatten()
+    }
+
+    /// Whether any lines show.
     pub fn has_lines(&self) -> bool {
-        let copies = [&self.shown.here, &self.shown.there].into_iter().flatten();
-        copies.filter_map(text_of).any(|t| !t.is_empty())
+        self.all().filter_map(text_of).any(|t| !t.is_empty())
     }
 
-    /// What the transfer does to the file, what the copies differ in that
-    /// their lines don't show, and whose each copy is.
-    pub fn about(&self, ui: &mut Ui) {
-        let (shown, peer) = (self.shown, self.peer);
-        let note = note(&self.view.ask, peer, self.unticked);
-        let endings = endings_note(shown, peer);
-        let alike = alike_note(shown, self.view.ask.opener, endings.is_some());
-        let muted = Palette::of(ui.ctx()).muted();
-        let differs = self.differs.clone().filter(|_| !self.beside);
-        for line in [note, endings, alike, differs].into_iter().flatten() {
-            ui.add(egui::Label::new(RichText::new(line).color(muted)).wrap());
-        }
-        ui.add_space(6.0);
-        match (&shown.here, &shown.there) {
-            (Some(here), Some(there)) => {
-                // Over their copies, beside which there may be a bar.
-                let lines = text_of(here).zip(text_of(there));
-                let beside = lines.map_or(0.0, |_| file_both::beside(ui, self.view.opened));
-                ui.scope(|ui| {
-                    ui.set_max_width(ui.available_width() - beside);
-                    ui.columns(2, |cols| {
-                        self.header(&mut cols[0], Side::Here, here);
-                        self.header(&mut cols[1], Side::There, there);
-                    });
-                });
-            }
-            (Some(here), None) if shown.waiting => ui.columns(2, |cols| {
-                self.header(&mut cols[0], Side::Here, here);
-                said::busy(&mut cols[1], format!("Reading the copy on {peer}…"));
-            }),
-            (Some(here), None) => self.header(ui, Side::Here, here),
-            (None, Some(there)) => self.header(ui, Side::There, there),
-            (None, None) => {}
+    /// Whether any pictures show.
+    pub fn has_pictures(&self) -> bool {
+        self.all().any(|pane| picture_of(pane).is_some())
+    }
+
+    /// The copy here and the other one, as far as they are pictures.
+    fn each_picture(&self) -> [Option<&'a Picture>; 2] {
+        [&self.shown.here, &self.shown.there].map(|pane| pane.as_ref().and_then(picture_of))
+    }
+
+    /// The copies, if both are pictures.
+    fn pictures(&self) -> Option<[&'a Picture; 2]> {
+        let [here, there] = self.each_picture();
+        Some([here?, there?])
+    }
+
+    /// The copy that is a picture, `0` if it is the one here, where nothing
+    /// shows of the other one.
+    fn one_picture(&self) -> Option<(usize, &'a Picture)> {
+        let both = self.shown.here.as_ref().zip(self.shown.there.as_ref());
+        let (here, there) = both.filter(|_| !self.has_lines())?;
+        match [picture_of(here), picture_of(there)] {
+            [Some(picture), None] => Some((0, picture)),
+            [None, Some(picture)] => Some((1, picture)),
+            _ => None,
         }
     }
 
-    fn header(&self, ui: &mut Ui, side: Side, pane: &Result<Pane, String>) {
-        header(ui, side, pane, self.view, self.peer, self.unticked);
+    /// Whether the copies are one and the same file, of which more may have
+    /// been compared than shows.
+    fn same(&self) -> bool {
+        self.shown.alike == Some(Alike::Bytes)
     }
 
     /// The copies' lines, `tall` points of them, with the buttons that go
-    /// from one difference to the next.
+    /// from one difference to the next, or the pictures they are.
     pub fn copies(&self, ui: &mut Ui, tall: f32) {
         let rel = &self.view.ask.rel;
-        let names = [format!("{rel} here"), format!("{rel} on {}", self.peer)];
-        let one = |ui: &mut Ui, pane, i: usize| self.one(ui, pane, &names[i], tall);
+        let there = format!("on {}", self.peer);
+        let names = [format!("{rel} here"), format!("{rel} {there}")];
+        let one = |ui: &mut Ui, pane, i: usize| self.one(ui, pane, i, &names[i], (tall, 0.0));
+        if let Some(pictures) = self.pictures() {
+            let two = Pictures {
+                pictures,
+                compared: self.shown.compared.as_ref(),
+                same: self.same(),
+                names: [&names[0], &names[1]],
+                whose: ["here", &there],
+                opened: self.view.opened,
+            };
+            return two::show(ui, &two, tall);
+        }
+        if let Some((i, picture)) = self.one_picture() {
+            let opened = self.view.opened;
+            let other = [&self.shown.here, &self.shown.there][1 - i];
+            let two = (i, picture);
+            return two::one_of_two(ui, two, &names[i], (tall, opened), |ui| {
+                let high = ui.max_rect().height();
+                if let Some(pane) = other {
+                    self.one(ui, pane, 1 - i, &names[1 - i], (high, high));
+                }
+            });
+        }
         match (&self.shown.here, &self.shown.there) {
             (Some(here), Some(there)) => match text_of(here).zip(text_of(there)) {
                 Some((a, b)) => self.both(ui, [a, b], &names, tall),
                 None => ui.columns(2, |cols| {
-                    one(&mut cols[0], here, 0);
-                    one(&mut cols[1], there, 1);
+                    // What stands in for one is as tall as the other.
+                    let height = |p| pictures::height(&cols[0], p, tall);
+                    let pictures = [here, there].into_iter().filter_map(picture_of);
+                    let least = pictures.map(height).fold(0.0, f32::max);
+                    for (i, pane) in [here, there].into_iter().enumerate() {
+                        self.one(&mut cols[i], pane, i, &names[i], (tall, least));
+                    }
                 }),
             },
-            (Some(here), None) if self.shown.waiting => {
-                ui.columns(2, |cols| one(&mut cols[0], here, 0));
-            }
+            (Some(here), None) if self.shown.waiting => match picture_of(here) {
+                Some(p) => two::waiting(ui, p, &names[0], tall, self.view.opened),
+                None => ui.columns(2, |cols| one(&mut cols[0], here, 0)),
+            },
             (Some(here), None) => one(ui, here, 0),
             (None, Some(there)) => one(ui, there, 1),
             (None, None) => {}
@@ -143,28 +172,33 @@ impl<'a> Copied<'a> {
         file_both::show(ui, &two, differs, tall);
     }
 
-    /// The lines of one copy, called `name`, or what stands in for them.
-    fn one(&self, ui: &mut Ui, pane: &Result<Pane, String>, name: &str, tall: f32) {
-        let text = match pane {
+    /// The lines or the picture of one copy, called `name`, in `tall` points,
+    /// or what stands in for them, in `least` or more. The other computer's
+    /// is the copy `1`.
+    fn one(
+        &self,
+        ui: &mut Ui,
+        pane: &Result<Pane, String>,
+        copy: usize,
+        name: &str,
+        (tall, least): (f32, f32),
+    ) {
+        let pane = match pane {
+            Ok(pane) => pane,
             Err(why) => {
                 widgets::error_text(ui, why);
                 return;
             }
-            Ok(Pane {
-                body: Body::Binary,
-                size: n,
-                ..
-            }) => {
-                let n = size(*n);
-                let why = format!("This copy isn't text, so it can't be shown. It is {n}.");
-                let muted = Palette::of(ui.ctx()).muted();
-                ui.add(egui::Label::new(RichText::new(why).color(muted)).wrap());
-                return;
+        };
+        let opened = self.view.opened;
+        let text = match &pane.body {
+            Body::Text(text) => text,
+            Body::Picture(p) => return pictures::viewed(ui, p, name, tall, opened),
+            Body::Unshown(what) => {
+                let there = (copy == 1).then_some(self.peer);
+                let why = words::unshown(what, pane.size, there);
+                return pictures::none(ui, &why, least);
             }
-            Ok(Pane {
-                body: Body::Text(text),
-                ..
-            }) => text,
         };
         if text.is_empty() {
             widgets::muted(ui, "This copy is empty.");
@@ -173,10 +207,20 @@ impl<'a> Copied<'a> {
         let one = One {
             text,
             name,
-            opened: self.view.opened,
+            opened,
             wrap: self.wrap,
         };
         single(ui, &one, tall);
+    }
+}
+
+fn picture_of(pane: &Result<Pane, String>) -> Option<&Picture> {
+    match pane {
+        Ok(Pane {
+            body: Body::Picture(picture),
+            ..
+        }) => Some(picture),
+        _ => None,
     }
 }
 

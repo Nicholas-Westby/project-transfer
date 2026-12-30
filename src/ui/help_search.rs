@@ -73,6 +73,11 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Under Add command → Built-in commands, choose Compare project and tick a paired computer. Run it on that computer to list file and description differences without copying anything. It reads every file, so it also lists one that changed while keeping its size and time, which a transfer leaves as it is. Transfer status gives just the likely direction.",
     ),
     (
+        "Pictures and videos",
+        "image photo screenshot png jpg gif animation heic pdf thumbnail still compare overlay slider heat map pixels zoom actual size",
+        "Click a picture in a preview, or choose Diff or View beside it on the project's page. Two copies show side by side. Slider puts one over the other with a line to drag between them, and Difference lights up what differs, with a box round each place. Tick Actual size to see a large picture at its own size, then drag or scroll to move both copies, or press ‹ and › to go from one place that differs to the next. Of a GIF that moves the first frame shows, and of a video, a PDF or a HEIC picture a still, where the system of the computer that has it can make one.",
+    ),
+    (
         "Find a command",
         "compact view names list filter search groups organize",
         "Press Ctrl+F or ⌘F to search a project's commands, and Enter to go to the first one found. Tick Compact above them to list the groups and the commands by name only. Choose a name to open its command under it, and again to fold it. Choosing a name never runs anything. Use Organize to put commands in groups.",

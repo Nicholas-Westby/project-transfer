@@ -3,7 +3,8 @@
 
 use crate::ui_support::SIZE;
 use crate::ui_support::a11y::{dialogs, name};
-use crate::ui_support::viewer::{H, HERE, THERE, full, pane, reading, rect};
+use crate::ui_support::pictures::{both, moving};
+use crate::ui_support::viewer::{H, HERE, THERE, full, pane, reading, reading_of, rect};
 use egui::{Key, Rect};
 use egui_kittest::kittest::Queryable;
 
@@ -90,7 +91,35 @@ fn whose_a_copy_is_stands_over_it_whatever_was_open_before() {
     file.opens();
     file.both();
     h.run_ok();
-    let why = "This copy isn't text, so it can't be shown. It is 6 bytes.";
-    let copies = h.get_all_by_label(why).map(|c| c.rect().left());
-    beside(&h, copies.reduce(f32::max).expect("both copies"));
+    let why =
+        "This file is neither text nor a picture, so there is nothing to show. It is 6 bytes.";
+    assert_eq!(h.get_all_by_label(why).count(), 2);
+    // Each is in a half of the sheet, with the room between two columns
+    // between them.
+    let (left, right) = (
+        rect(&h, "Include this file in the push").left(),
+        rect(&h, "Close").right(),
+    );
+    beside(&h, (left + right) / 2.0 + 4.0);
+}
+
+/// Two pictures that move show only how they start, which says nothing of
+/// the rest, unless the files are the same.
+#[test]
+fn pictures_that_only_start_alike_are_not_called_the_same() {
+    let (blue, yellow) = (moving([120, 110, 220]), moving([232, 160, 60]));
+    let first = "Only the first frame of each is compared.";
+    for (there, says, notes) in [
+        (&yellow, "What shows of the two is the same.", 1),
+        (&blue, "Nothing differs.", 0),
+    ] {
+        let (file, mut h) = reading_of(SIZE, "icons/flower.gif", both(&blue, there));
+        file.both();
+        h.run_ok();
+        h.get_by_label(says);
+        assert_eq!(h.query_all_by_label(first).count(), notes, "{says}");
+        let same = h.query_all_by_label_contains("Both copies have the same content.");
+        assert_eq!(same.count(), 1 - notes, "{says}");
+        h.get_by_label("icons/flower.gif here, the first frame of a GIF picture, 256 by 256");
+    }
 }

@@ -1,31 +1,37 @@
 //! Showing one file of a transfer's preview or of a project's page: each
-//! computer's copy read as text, lined up side by side when both have it.
+//! computer's copy as a text or a picture, held against the other when both
+//! have it.
 
 mod ask;
 pub mod differences;
+mod local;
+pub mod media;
 mod pairs;
 pub mod rows;
 pub mod text;
+mod waited;
 pub mod within;
 
-use crate::manifest::mtime_ms;
 use crate::net::FilePart;
-use crate::protocol::MAX_PART;
-use crate::transfer::safe_join;
+use crate::pictures::{self, Compared};
 pub use ask::{Copies, FileAsk, Opener};
 use differences::{Difference, differences};
+pub use local::{look, look_at, part_of, read_local};
+pub use media::{Alike, Body, Got};
 use rows::{Row, align};
-use std::io::Read;
-use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use text::{Body, Text, Unseen, decode};
+use text::Text;
+pub use waited::while_awaited;
 use within::{Stretch, Words, stretches};
 
 /// How long lining two copies up may take before it settles for a rougher
 /// match, and finding what differs within their lines after that.
 const ALIGN_BUDGET: Duration = Duration::from_secs(2);
 const WITHIN_BUDGET: Duration = Duration::from_millis(500);
+/// How long finding what differs between two pictures may take before they
+/// show without it.
+const PICTURES_BUDGET: Duration = Duration::from_secs(4);
 
 /// A file of the open preview or of a project's page, as the viewer shows
 /// it.
@@ -39,21 +45,12 @@ pub struct FileView {
     pub shown: Option<Arc<Shown>>,
 }
 
-/// What two copies whose lines all match still differ in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Alike {
-    /// Nothing that was read: the same bytes.
-    Bytes,
-    /// Only what the viewer doesn't show.
-    Lines(Unseen),
-}
-
 /// One copy, ready to draw.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pane {
     pub size: u64,
     pub mtime_ms: i64,
-    /// Only the start of the file was read.
+    /// Only the start of a text was read.
     pub cut: bool,
     /// Bytes read from the start.
     pub shown: u64,
@@ -76,35 +73,52 @@ pub struct Shown {
     pub differences: Vec<Difference>,
     /// Some of these are past where a line is cut that has one row.
     pub past_cut: bool,
-    /// Set when both copies are text and every row matches.
+    /// Set when both copies are text and every row matches, or when neither
+    /// is and their files are the same.
     pub alike: Option<Alike>,
+    /// What differs between two pictures. None also for two that took too
+    /// long to compare.
+    pub compared: Option<Compared>,
     /// Only the copy here so far; the other computer's is still read.
     pub waiting: bool,
 }
 
 impl Shown {
-    /// Reads what was fetched as text and lines the copies up, which can
-    /// take a moment for a large file: call it off the UI thread.
+    /// Two copies of which no more is read than this: a picture shows only
+    /// where all of its file is here.
     pub fn build(
         here: Option<Result<FilePart, String>>,
         there: Option<Result<FilePart, String>>,
     ) -> Shown {
+        let got = |part: Option<Result<FilePart, String>>| part.map(|r| r.map(Got::of));
+        Shown::of(got(here), got(there))
+    }
+
+    /// Holds two copies against each other, which can take a moment for
+    /// large ones: call it off the UI thread.
+    pub fn of(here: Option<Result<Got, String>>, there: Option<Result<Got, String>>) -> Shown {
         // What matching lines would still differ in, while the bytes are
         // at hand.
-        let kind = match (&here, &there) {
-            (Some(Ok(a)), Some(Ok(b))) => match a.bytes == b.bytes {
-                true => Alike::Bytes,
-                false => Alike::Lines(Unseen::between(&a.bytes, &b.bytes)),
-            },
-            _ => Alike::Bytes,
+        let alike = match (&here, &there) {
+            (Some(Ok(a)), Some(Ok(b))) => a.alike(b),
+            _ => None,
         };
-        let here = here.map(|r| r.map(pane));
-        let there = there.map(|r| r.map(pane));
-        let texts = match (&here, &there) {
-            (Some(Ok(a)), Some(Ok(b))) => match (&a.body, &b.body) {
-                (Body::Text(ta), Body::Text(tb)) => Some([(ta, a.cut), (tb, b.cut)]),
-                _ => None,
-            },
+        let here = here.map(|r| r.map(|got| got.pane));
+        let there = there.map(|r| r.map(|got| got.pane));
+        let bodies = match (&here, &there) {
+            (Some(Ok(a)), Some(Ok(b))) => Some(((&a.body, a.cut), (&b.body, b.cut))),
+            _ => None,
+        };
+        let texts = match bodies {
+            Some(((Body::Text(a), cut_a), (Body::Text(b), cut_b))) => {
+                Some([(a, cut_a), (b, cut_b)])
+            }
+            _ => None,
+        };
+        let compared = match bodies {
+            Some(((Body::Picture(a), _), (Body::Picture(b), _))) => {
+                pictures::compare(a, b, Instant::now() + PICTURES_BUDGET)
+            }
             _ => None,
         };
         let (rows, within) = texts.map_or_else(Default::default, |[a, b]| compare(a, b));
@@ -113,7 +127,7 @@ impl Shown {
             let past = |d: &Difference| d.is_past_cut([a, b], &rows, &within);
             differences.iter().any(past)
         });
-        let alike = texts.filter(|_| differences.is_empty()).map(|_| kind);
+        let alike = alike.filter(|_| differences.is_empty());
         Shown {
             here,
             there,
@@ -122,6 +136,7 @@ impl Shown {
             differences,
             past_cut,
             alike,
+            compared,
             waiting: false,
         }
     }
@@ -193,53 +208,6 @@ fn goes_on_into((text, cut): (&Text, bool), n: usize, other: &str) -> bool {
     let line = text.line(n);
     // A trailing CR either belongs to the line or ends it with the next LF.
     other.starts_with(line) || line.strip_suffix('\r') == Some(other)
-}
-
-fn pane(f: FilePart) -> Pane {
-    Pane {
-        size: f.size,
-        mtime_ms: f.mtime_ms,
-        cut: f.size > f.bytes.len() as u64,
-        shown: f.bytes.len() as u64,
-        body: decode(&f.bytes, f.size),
-    }
-}
-
-/// Reads the start of this computer's copy of `rel` in the folder at
-/// `root`, as the other computer reads its own: never through a link and
-/// never outside the folder. Blocks; call it off the UI thread.
-pub fn read_local(root: &Path, rel: &str, opener: Opener) -> Result<FilePart, String> {
-    let gone = || {
-        let again = match opener {
-            Opener::Preview(_) => "Cancel the preview and start it again",
-            Opener::Page(_) => "Close this and choose Check now",
-        };
-        format!("\"{rel}\" is no longer a file here. {again} to see what changed.")
-    };
-    let path = safe_join(root, rel).map_err(|e| e.to_string())?;
-    let meta = std::fs::symlink_metadata(&path).map_err(|_| gone())?;
-    if meta.file_type().is_symlink() {
-        return Err(format!(
-            "\"{rel}\" is a link here, not a file, so there is nothing to show."
-        ));
-    }
-    if !meta.is_file() {
-        return Err(gone());
-    }
-    let unread = |e: std::io::Error| {
-        format!("Could not read \"{rel}\" here: {e}. Close this and try again in a moment.")
-    };
-    let file = std::fs::File::open(&path).map_err(unread)?;
-    let meta = file.metadata().map_err(unread)?;
-    let mut bytes = Vec::new();
-    file.take(MAX_PART)
-        .read_to_end(&mut bytes)
-        .map_err(unread)?;
-    Ok(FilePart {
-        size: meta.len(),
-        mtime_ms: mtime_ms(&meta),
-        bytes,
-    })
 }
 
 #[cfg(test)]

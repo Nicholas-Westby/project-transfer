@@ -13,7 +13,8 @@ use crate::model::Direction;
 use crate::transfer::check;
 use crate::transfer::projects::now_ms;
 use crate::units::size;
-use crate::viewer::{Copies, FileAsk, FileView, Opener, Pane};
+use crate::viewer::media::Unshown;
+use crate::viewer::{Body, Copies, FileAsk, FileView, Opener, Pane};
 use egui::text::TextWrapping;
 use egui::{Align, Color32, FontSelection, Label, Response, RichText, Ui, WidgetText};
 use std::sync::Arc;
@@ -102,7 +103,13 @@ pub(super) fn header(
         ui.label(RichText::new(name).strong().color(whose.color(&pal)));
         if let Ok(p) = pane {
             let when = ago(now_ms(), p.mtime_ms);
-            widgets::small_muted(ui, format!("{}, modified {when}", size(p.size)));
+            let what = match &p.body {
+                // Its two sides stay on one line.
+                Body::Picture(p) => format!("{}, ", p.facts().replace(' ', "\u{a0}")),
+                Body::Unshown(Unshown { kind: Some(k), .. }) => format!("{}, ", k.name),
+                Body::Text(_) | Body::Unshown(_) => String::new(),
+            };
+            widgets::small_muted(ui, format!("{what}{}, modified {when}", size(p.size)));
         }
         if let Some((role, color)) = role {
             ui.label(RichText::new(role).small().strong().color(color));

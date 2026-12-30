@@ -114,7 +114,7 @@ impl Copy {
         pixels::one_at_a_time();
         let (renderer, state) = parts::renderer();
         let backend = core.clone();
-        let h = Harness::builder()
+        let mut h = Harness::builder()
             .with_size(SIZE)
             .with_step_dt(FRAME)
             // A name from another computer may be in any script: drawn
@@ -128,6 +128,9 @@ impl Copy {
                 App::new(backend, Box::new(picker))
             });
         parts::keep(&h, state);
+        // As a graphics card has it. By egui's own guess large pictures
+        // would show as smaller copies.
+        h.input_mut().max_texture_side = Some(8_192);
         let mut copy = Copy {
             h,
             core,

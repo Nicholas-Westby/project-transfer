@@ -22,6 +22,7 @@ impl Request {
             Request::CountFiles { .. } => "CountFiles",
             Request::GetFile { .. } => "GetFile",
             Request::ReadFile { .. } => "ReadFile",
+            Request::ReadStill { .. } => "ReadStill",
             Request::BeginPush { .. } => "BeginPush",
             Request::PutFile { .. } => "PutFile",
             Request::MakeDir { .. } => "MakeDir",

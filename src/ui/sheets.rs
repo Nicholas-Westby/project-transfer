@@ -5,6 +5,7 @@
 //! not a screen reader's click, an arrow key, or Enter on what kept focus.
 
 use super::unasked;
+use egui::accesskit::Action;
 use egui::{Context, Event, FocusDirection, Id, Key, LayerId, Ui};
 use std::collections::HashSet;
 
@@ -95,6 +96,22 @@ fn under_top(s: &Sheets) -> Vec<LayerId> {
 /// Whether a key that presses a control is down.
 fn pressing(ctx: &Context) -> bool {
     ctx.input(|i| i.key_down(Key::Enter) || i.key_down(Key::Space))
+}
+
+/// Whether a control was pressed in this frame by such a key, not one that
+/// is only still down, or by a screen reader.
+fn presses(ctx: &Context) -> bool {
+    let press = |e: &Event| match e {
+        Event::Key {
+            key: Key::Enter | Key::Space,
+            pressed,
+            repeat,
+            ..
+        } => *pressed && !repeat,
+        Event::AccessKitActionRequest(r) => r.action == Action::Click,
+        _ => false,
+    };
+    ctx.input(|i| i.events.iter().any(press))
 }
 
 /// Before anything is drawn: what lies under an open sheet neither takes
@@ -294,14 +311,20 @@ pub(super) fn leave(ctx: &Context, id: Id, layer: LayerId) {
     let inside = ctx
         .memory(|m| m.focused())
         .filter(|f| layer_of(ctx, *f) == Some(layer));
+    let pressed = presses(ctx);
     state(ctx, |s| {
         s.node = None;
         s.pulls = false;
         let fills = std::mem::take(&mut s.fills);
         if let (Some(f), Some(o)) = (inside, s.open.iter_mut().find(|o| o.id == id)) {
+            // Whoever pressed something in it goes on from there, even if
+            // more of the sheet is still to come.
+            if pressed {
+                (o.waits, o.entered) = (None, true);
+            }
             match &mut o.waits {
                 Some((_, whole)) => *whole = !fills,
-                None if fills => o.waits = Some((f, false)),
+                None if fills && !o.entered => o.waits = Some((f, false)),
                 None => o.entered = true,
             }
             o.last = Some(f);

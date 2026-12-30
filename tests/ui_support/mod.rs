@@ -17,6 +17,7 @@ pub mod lit;
 pub mod nested;
 pub mod notes;
 pub mod parts;
+pub mod pictures;
 pub mod pixels;
 pub mod preview;
 pub mod proposals;

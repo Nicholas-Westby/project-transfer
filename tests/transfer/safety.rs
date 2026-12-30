@@ -118,6 +118,12 @@ async fn paths_leaving_the_folder_are_refused() {
             folder: p.primary,
             rel: "../../victim.txt".into(),
             max: 10,
+            from: 0,
+        },
+        Request::ReadStill {
+            project: p.id,
+            folder: p.primary,
+            rel: "../../victim.txt".into(),
         },
         Request::Hashes {
             project: p.id,

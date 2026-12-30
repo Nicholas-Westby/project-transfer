@@ -163,7 +163,9 @@ pub fn need(req: &Request) -> Need {
         | R::CountFiles { .. }
         | R::ExchangeCommands { .. } => Need::PullOrPush,
         // Reading a file to show it hands over its content, as a pull does.
-        R::GetFile { .. } | R::ReadFile { .. } | R::EndPull { .. } => Need::Pull,
+        R::GetFile { .. } | R::ReadFile { .. } | R::ReadStill { .. } | R::EndPull { .. } => {
+            Need::Pull
+        }
         R::BeginPush { .. }
         | R::PutFile { .. }
         | R::MakeDir { .. }

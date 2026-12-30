@@ -85,7 +85,7 @@ opt-level = 3
 
 [package]
 name = "project-transfer"
-version = "1.0.182"
+version = "1.0.183"
 edition = "2024"
 description = "Mirror project folders between computers on a LAN"
 # Where installed copies look for updates (src/update).
@@ -176,6 +176,13 @@ flate2 = "1"
 tar = { version = "0.4", default-features = false }
 # The tours' recordings (`src/narration`). Rust alone, with no dependencies.
 opus-pure = "0.2.6"
+# Pictures in the file viewer and in the previews of a run's files
+# (`src/pictures`). The window's own libraries bring this crate already. These
+# are its decoders that are Rust alone: AVIF's would need a C library.
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "tiff", "webp"] }
+# What a picture's own colour profile makes of its colours. `image` brings
+# this crate already, which is Rust alone.
+moxcms = "0.8"
 # Custom input types: the engine the ignore list already brings, used at the
 # level where a pattern can be held to the whole of a value.
 regex-automata = "0.4"
@@ -216,22 +223,31 @@ objc2 = "0.6"
 objc2-audio-toolbox = { version = "0.3", default-features = false, features = ["std", "AudioQueue", "objc2-core-audio-types", "objc2-core-foundation"] }
 objc2-core-audio-types = { version = "0.3", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSMenu", "NSMenuItem", "NSResponder", "NSSound", "NSWindow"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSProcessInfo", "NSString"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSError", "NSProcessInfo", "NSString", "NSURL"] }
+# Stills of videos, and of pictures and pages that only macOS reads
+# (`src/pictures/still`). Quick Look calls a block when it has one.
+block2 = "0.6"
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes", "CFString"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGBitmapContext", "CGColorSpace", "CGContext", "CGImage"] }
+objc2-quick-look-thumbnailing = { version = "0.3", default-features = false, features = ["std", "QLThumbnailGenerationRequest", "QLThumbnailGenerator", "QLThumbnailRepresentation", "block2", "objc2-core-foundation", "objc2-core-graphics"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Globalization",
+    "Win32_Graphics_Gdi",
     "Win32_Media_Audio",
     "Win32_NetworkManagement_IpHelper",
     "Win32_Networking_WinSock",
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",
+    "Win32_System_Com",
     "Win32_System_Console",
     "Win32_System_JobObjects",
     "Win32_System_Pipes",
     "Win32_System_Threading",
+    "Win32_UI_Shell",
 ] }
 
 [target.'cfg(windows)'.build-dependencies]

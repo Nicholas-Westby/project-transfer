@@ -1,7 +1,9 @@
+use super::media::{Unshown, Why};
+use super::text::Unseen;
 use super::*;
-use crate::model::Direction;
-
-const PAGE: Opener = Opener::Page(None);
+use crate::pictures::{Verdict, samples};
+use crate::protocol::MAX_PART;
+use image::{Rgb, RgbImage};
 
 #[test]
 fn both_texts_are_lined_up_and_a_binary_copy_is_shown_alone() {
@@ -17,7 +19,11 @@ fn both_texts_are_lined_up_and_a_binary_copy_is_shown_alone() {
     assert!(!s.rows[0].differs && s.rows[1].differs);
     let s = Shown::build(fetched(b"a\n"), fetched(b"\x00\x01"));
     assert!(s.rows.is_empty());
-    assert_eq!(s.there.unwrap().unwrap().body, Body::Binary);
+    let nothing = Unshown {
+        kind: None,
+        why: Why::NoPicture,
+    };
+    assert_eq!(s.there.unwrap().unwrap().body, Body::Unshown(nothing));
     let s = Shown::build(fetched(b"a\n"), Some(Err("Desk is away.".into())));
     assert!(s.rows.is_empty());
     assert_eq!(s.there, Some(Err("Desk is away.".into())));
@@ -129,48 +135,6 @@ fn a_cut_line_that_already_differs_stays_marked() {
 }
 
 #[test]
-fn reading_here_stops_at_the_limit_and_never_leaves_the_folder() {
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("notes.txt"), "line one\nline two\n").unwrap();
-    let f = read_local(dir.path(), "notes.txt", PAGE).unwrap();
-    assert_eq!((f.size, f.bytes.len()), (18, 18));
-    let big = vec![b'x'; MAX_PART as usize + 10];
-    std::fs::write(dir.path().join("big.txt"), &big).unwrap();
-    let f = read_local(dir.path(), "big.txt", PAGE).unwrap();
-    assert_eq!(f.size, MAX_PART + 10);
-    assert_eq!(f.bytes.len() as u64, MAX_PART);
-    let why = read_local(dir.path(), "../outside.txt", PAGE).unwrap_err();
-    assert!(why.contains("not allowed"), "{why}");
-    // Where the file was opened says how to see what changed.
-    let preview = Opener::Preview(Direction::Push);
-    for (opener, what) in [(PAGE, "choose Check now"), (preview, "Cancel the preview")] {
-        let why = read_local(dir.path(), "gone.txt", opener).unwrap_err();
-        assert!(why.contains("no longer a file here"), "{why}");
-        assert!(why.contains(what), "{why}");
-    }
-}
-
-#[cfg(unix)]
-#[test]
-fn a_link_here_is_named_as_a_link_and_never_followed() {
-    let dir = tempfile::tempdir().unwrap();
-    let outside = tempfile::tempdir().unwrap();
-    std::fs::write(outside.path().join("secret.txt"), "keep out").unwrap();
-    let link = |to: &std::path::Path, name: &str| {
-        std::os::unix::fs::symlink(to, dir.path().join(name)).unwrap();
-    };
-    link(&outside.path().join("secret.txt"), "notes.txt");
-    link(outside.path(), "up");
-    let why = read_local(dir.path(), "notes.txt", PAGE).unwrap_err();
-    assert_eq!(
-        why,
-        "\"notes.txt\" is a link here, not a file, so there is nothing to show."
-    );
-    let why = read_local(dir.path(), "up/secret.txt", PAGE).unwrap_err();
-    assert!(why.contains("passes through a symbolic link"), "{why}");
-}
-
-#[test]
 fn a_difference_past_where_a_line_is_cut_is_told() {
     let line = "word ".repeat(text::LONGEST / 5);
     let part = |text: String| {
@@ -191,4 +155,28 @@ fn a_difference_past_where_a_line_is_cut_is_told() {
     assert!(!past(format!("old {line}end"), format!("new {line}end")));
     assert!(!past(format!("{line}end"), format!("{line}end\nmore")));
     assert!(!past("old".into(), "new".into()));
+}
+
+#[test]
+fn two_pictures_are_compared_and_a_picture_beside_a_text_is_not() {
+    let part = |bytes: &[u8]| {
+        Some(Ok(FilePart {
+            size: bytes.len() as u64,
+            mtime_ms: 5,
+            bytes: bytes.to_vec(),
+        }))
+    };
+    let bed = RgbImage::from_pixel(40, 30, Rgb([30, 120, 40]));
+    let mut other = bed.clone();
+    other.put_pixel(20, 10, Rgb([250, 240, 230]));
+    let [bed, other] = [bed, other].map(|image| samples::png(&image));
+    let shown = Shown::build(part(&bed), part(&other));
+    assert_eq!(shown.compared.unwrap().verdict, Verdict::Differ);
+    assert_eq!(shown.alike, None);
+    let shown = Shown::build(part(&bed), part(&bed));
+    assert_eq!(shown.compared.unwrap().verdict, Verdict::Same);
+    assert_eq!(shown.alike, Some(Alike::Bytes));
+    let shown = Shown::build(part(&bed), part(b"beds\n"));
+    assert_eq!((shown.compared, shown.alike), (None, None));
+    assert!(shown.rows.is_empty());
 }

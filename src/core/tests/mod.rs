@@ -45,6 +45,7 @@ mod times;
 mod types;
 mod update;
 mod viewer;
+mod viewer_pictures;
 
 use std::time::{Duration, Instant};
 

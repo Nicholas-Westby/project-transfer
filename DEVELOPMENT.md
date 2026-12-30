@@ -62,12 +62,18 @@ On Linux, building needs a C compiler (`build-essential` on Debian and
 Ubuntu), though only to link with, as Apple's tools do on a Mac and the
 Visual Studio C++ Build Tools on Windows, whose `rc.exe` also gives the app
 its icon. No C goes into the app: TLS uses Graviola, whose assembly rustc
-builds, BLAKE3 its `pure` feature, and the tours' recordings `opus-pure`. On
+builds, BLAKE3 its `pure` feature, the tours' recordings `opus-pure`, and
+pictures the decoders of `image` that are Rust alone. On
 Intel and AMD, BLAKE3's build still tries the C compiler on an empty program,
 and carries on without one.
 `CC=false cargo build` fails when a new dependency needs C, as linking
 doesn't read `CC`. `cc` and `ring` are still in `Cargo.lock`, for features
 that are off.
+
+Stills of videos come from the system (`src/pictures/still`). On Linux that is
+GStreamer, looked up as the app runs. Without it the still's test says so and
+passes: for a real run install `gstreamer1.0-plugins-base` and
+`gstreamer1.0-plugins-good`.
 
 Computers agree on a connection's keys with X25519MLKEM768 and nothing else
 (`src/net/tls.rs`), so a recording of it stays private even from a quantum

@@ -34,6 +34,7 @@ mod narration;
 pub mod net;
 mod new_file;
 pub mod notifications;
+pub mod pictures;
 pub mod plain;
 pub mod processor;
 pub mod proposals;

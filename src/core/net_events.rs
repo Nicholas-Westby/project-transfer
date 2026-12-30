@@ -78,7 +78,7 @@ impl Core {
                 tokio::spawn(async move {
                     tokio::select! {
                         () = reply.closed() => {}
-                        result = core.approve(ask) => {let _ = reply.send(result.map_err(|r|r.theirs));}
+                        result = core.approve(ask) => {let _ = reply.send(result.map(drop).map_err(|r|r.theirs));}
                     }
                 });
             }

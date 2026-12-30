@@ -68,6 +68,9 @@ pub struct SessionState {
     /// The pull that goes on, from its first file on. One whose end was
     /// refused stays until another begins or the connection ends.
     pull: Option<Pull>,
+    /// The file that `ReadFile` last read a part of, so that the log names
+    /// each look once.
+    looked: Option<(ProjectId, FolderId, String)>,
 }
 
 struct Pull {
@@ -175,7 +178,16 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             folder,
             rel,
             max,
-        } => return peek::read_file(ctx, stream, project, folder, &rel, max).await,
+            from,
+        } => {
+            let of = (project, folder);
+            return peek::read_file(ctx, state, stream, of, &rel, (from, max)).await;
+        }
+        Request::ReadStill {
+            project,
+            folder,
+            rel,
+        } => return peek::read_still(ctx, stream, (project, folder), &rel).await,
         Request::EndPull { project, files } => {
             let used = match state.pull.take().filter(|p| p.project == project) {
                 Some(pull) => pull.used,

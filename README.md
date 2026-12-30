@@ -76,6 +76,22 @@ what stayed the same stays side by side. A long stretch that is the same is
 folded: click **… characters the same** to open it. Untick **Wrap lines** to
 keep each line on one row, which shows up to 2,000 characters of it.
 
+Pictures show as pictures. Two copies stand **Side by side**, or one over the
+other with a line to drag between them (**Slider**), or as one picture in
+which what differs lights up, with a box round each place (**Difference**). A
+sentence says how much of the picture differs, or that both are the same
+picture, pixel for pixel. Tick **Actual size** to see a picture that is larger
+than the window at its own size: both copies then move together, and **‹** and
+**›** go from one place that differs to the next.
+
+The app reads PNG, JPEG, GIF, WebP, BMP, ICO and TIFF. Of a video, a PDF or
+another kind of picture, such as HEIC, it shows a still that the system of the
+computer with the file makes, where it can. Linux makes stills of videos
+alone, with GStreamer, and sends none to another computer. A Mac keeps the
+stills it makes in its own cache, as it does for Finder. Of a GIF that moves
+the first frame shows and is compared. A picture from the other computer comes
+whole up to 32 MiB, and a larger one as a smaller copy.
+
 ### See what differs
 
 **Home** lists the projects of the group you show, and for each whether there

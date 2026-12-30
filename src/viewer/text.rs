@@ -1,5 +1,5 @@
 //! The start of a file read as text for the viewer: lines without their
-//! endings, or a note that it is not text.
+//! endings.
 
 use std::borrow::Cow;
 use std::ops::Range;
@@ -97,19 +97,12 @@ impl Text {
     }
 }
 
-/// What a copy holds, as far as the viewer can tell.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Body {
-    Text(Text),
-    /// It holds a NUL byte, or bytes that are not UTF-8.
-    Binary,
-}
-
-/// Reads `bytes`, the start of a file `size` bytes long. A character cut
-/// in two where the read stopped is dropped rather than taken for binary.
-pub fn decode(bytes: &[u8], size: u64) -> Body {
+/// Reads `bytes`, the start of a file `size` bytes long. None if it is no
+/// text: it holds a NUL byte, or bytes that are not UTF-8. A character cut
+/// in two where the read stopped is dropped rather than taken for one.
+pub fn decode(bytes: &[u8], size: u64) -> Option<Text> {
     if bytes.contains(&0) {
-        return Body::Binary;
+        return None;
     }
     let cut = size > bytes.len() as u64;
     let text = match std::str::from_utf8(bytes) {
@@ -118,10 +111,10 @@ pub fn decode(bytes: &[u8], size: u64) -> Body {
         Err(e) if cut && e.error_len().is_none() => {
             std::str::from_utf8(&bytes[..e.valid_up_to()]).unwrap_or_default()
         }
-        Err(_) => return Body::Binary,
+        Err(_) => return None,
     };
     let text = text.strip_prefix(MARK).unwrap_or(text);
-    Body::Text(split(text))
+    Some(split(text))
 }
 
 fn split(text: &str) -> Text {

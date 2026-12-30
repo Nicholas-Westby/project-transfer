@@ -7,12 +7,11 @@ use crate::core::control_pull_words::WhyStopped;
 use crate::model::{Direction, Project};
 use crate::transfer::TransferRequest;
 use crate::transfer::check::Side;
-use crate::viewer::text::Body;
-use crate::viewer::{Copies, FileAsk, Opener, Pane, Shown};
+use crate::viewer::{Body, Copies, FileAsk, Opener, Pane, Shown};
 
 /// A and B paired, A's `garden-planner` pushed to B, and `main.rs` changed
 /// on A since.
-fn pushed_then_changed() -> (Fixture, Fixture, Project) {
+pub fn pushed_then_changed() -> (Fixture, Fixture, Project) {
     let (a, b) = (Fixture::new(), Fixture::new());
     for f in [&a, &b] {
         f.act(Action::SetProjectsFolder(f.dir.path().join("Dev")));
@@ -42,7 +41,7 @@ fn pushed_then_changed() -> (Fixture, Fixture, Project) {
     (a, b, p)
 }
 
-fn ask(b: &Fixture, p: &Project) -> FileAsk {
+pub fn ask(b: &Fixture, p: &Project) -> FileAsk {
     FileAsk {
         peer: id(b),
         project: p.id,
@@ -54,7 +53,7 @@ fn ask(b: &Fixture, p: &Project) -> FileAsk {
     }
 }
 
-fn shown(a: &Fixture) -> std::sync::Arc<Shown> {
+pub fn shown(a: &Fixture) -> std::sync::Arc<Shown> {
     wait_until(&a.core, "both copies", |s| {
         let view = s.file_view.as_ref();
         view.is_some_and(|v| v.shown.as_ref().is_some_and(|s| !s.waiting))

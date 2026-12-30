@@ -3,7 +3,8 @@
 
 use crate::ui_support::SIZE;
 use crate::ui_support::a11y::focused_name;
-use crate::ui_support::viewer::{HERE, full, plain, reading, viewing};
+use crate::ui_support::pictures::plans;
+use crate::ui_support::viewer::{HERE, full, plain, reading, reading_of, viewing};
 use egui::{Event, Key, Modifiers};
 use egui_kittest::kittest::Queryable;
 
@@ -55,6 +56,39 @@ fn a_keyboard_that_was_moved_while_the_file_is_read_stays_there() {
     file.both();
     h.run_ok();
     assert_eq!(focused_name(&h), "Close");
+}
+
+/// Whoever unticks the file while the other copy is still read looks at its
+/// box, and the next key is meant for that too.
+#[test]
+fn a_keyboard_that_pressed_something_while_a_copy_is_read_stays_there() {
+    let (here, there) = full(300, 0);
+    let texts = || reading(SIZE, &here, &there);
+    let pictures = || reading_of(SIZE, "docs/plan.png", plans());
+    for (copies, first) in [
+        (&texts as &dyn Fn() -> _, "Next difference"),
+        (&pictures, "Side by side"),
+    ] {
+        for key in [Key::Space, Key::Enter] {
+            for presses in [false, true] {
+                let (file, mut h) = copies();
+                file.opens();
+                h.run_ok();
+                file.here();
+                h.run_ok();
+                assert_eq!(focused_name(&h), BOX);
+                if presses {
+                    h.key_press(key);
+                    h.run_ok();
+                    assert_eq!(file.asked().len(), 1, "{key:?} pressed nothing");
+                }
+                file.both();
+                h.run_ok();
+                let now = if presses { BOX } else { first };
+                assert_eq!(focused_name(&h), now, "{key:?}");
+            }
+        }
+    }
 }
 
 /// Held a moment too long on the file's line, Enter comes again and again

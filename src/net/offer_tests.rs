@@ -179,11 +179,19 @@ async fn a_ticked_computer_reads_what_a_pull_of_that_project_takes() {
         folder: APP,
         rel: "notes.txt".into(),
         max: 3,
+        from: 0,
     };
     let Response::FilePart { len, .. } = d.ask(peek).await else {
         panic!("expected the start of the file");
     };
     assert_eq!(d.bytes(len).await, b"app");
+    let still = Request::ReadStill {
+        project: GARDEN,
+        folder: APP,
+        rel: "notes.txt".into(),
+    };
+    let none = d.ask(still).await;
+    assert!(matches!(none, Response::Still { len: 0, .. }), "{none:?}");
     let done = Request::EndPull {
         project: GARDEN,
         files: 1,
@@ -201,6 +209,18 @@ async fn no_other_project_is_read_through_it() {
         Request::ProjectInfo { project: TIDES },
         scan(TIDES, SRC, None),
         file(TIDES, SRC),
+        Request::ReadFile {
+            project: TIDES,
+            folder: SRC,
+            rel: "notes.txt".into(),
+            max: 3,
+            from: 0,
+        },
+        Request::ReadStill {
+            project: TIDES,
+            folder: SRC,
+            rel: "notes.txt".into(),
+        },
         Request::EndPull {
             project: TIDES,
             files: 1,

@@ -1,7 +1,9 @@
-//! The foot of the viewer: the box of the file's line, how long lines show,
-//! and Close. In a narrow window the boxes have a line of their own.
+//! The foot of the viewer: the box of the file's line, how long lines and
+//! large pictures show, and Close. In a narrow window the boxes have a line
+//! of their own.
 
 use super::dialogs::{right_row, status_row};
+use super::pictures;
 use super::preview::Tick;
 use super::tips::Tips as _;
 use super::{focus, tick_mark, widgets};
@@ -11,8 +13,9 @@ use crate::viewer::FileAsk;
 use egui::{Id, Ui};
 
 const WRAP: &str = "Wrap lines";
+const ACTUAL: &str = "Actual size";
 const CLOSE: &str = "Close";
-/// The room between the two boxes, besides what is between any two controls.
+/// The room between two boxes, besides what is between any two controls.
 const APART: f32 = 8.0;
 
 /// What a viewer has at its foot.
@@ -22,6 +25,8 @@ pub struct Foot {
     pub include: Option<(Tick, Direction)>,
     /// Whether long lines go on in the next row, where any lines show.
     pub wrap: Option<bool>,
+    /// Whether pictures show at their own size, where any show.
+    pub actual: Option<bool>,
 }
 
 /// What its user asks for in the viewer.
@@ -68,9 +73,10 @@ impl Foot {
         let text = |words: &str| widgets::text_width(ui, words);
         let include = self.include.map(|(_, way)| mark + text(include_words(way)));
         let wrap = self.wrap.map(|_| mark + text(WRAP));
-        let apart = if include.is_some() { APART } else { 0.0 };
-        let boxes = include.unwrap_or_default() + apart + wrap.unwrap_or_default();
-        boxes + text(CLOSE) + pad <= ui.available_width()
+        let actual = self.actual.map(|_| mark + text(ACTUAL));
+        let boxes = [include, wrap, actual].into_iter().flatten();
+        let boxes = boxes.reduce(|all, wide| all + APART + wide);
+        boxes.unwrap_or_default() + text(CLOSE) + pad <= ui.available_width()
     }
 
     /// How much taller it is than a sheet's one line of buttons.
@@ -105,16 +111,21 @@ impl Foot {
             let add = |ui: &mut Ui| include_box(ui, tick, include_words(way));
             focus::keep_as(ui, id.with("include"), add)
         });
-        let wrap = self.wrap.and_then(|wrap| {
-            if self.include.is_some() {
+        let mut before = self.include.is_some();
+        let mut own = |ui: &mut Ui, on: Option<bool>, words: &str| {
+            let mut on = on?;
+            if std::mem::replace(&mut before, true) {
                 // Apart, as each is about something else.
                 ui.add_space(APART);
             }
-            let mut on = wrap;
-            let add = |ui: &mut Ui| tick_mark::checkbox(ui, &mut on, WRAP);
-            let r = focus::keep_as(ui, id.with(WRAP), add);
+            let add = |ui: &mut Ui| tick_mark::checkbox(ui, &mut on, words);
+            let r = focus::keep_as(ui, id.with(words), add);
             r.changed().then_some(on)
-        });
+        };
+        let wrap = own(ui, self.wrap, WRAP);
+        if let Some(on) = own(ui, self.actual, ACTUAL) {
+            pictures::actual::turn(ui, on);
+        }
         include.map(Asks::Include).or(wrap.map(Asks::Wrap))
     }
 }

@@ -59,9 +59,10 @@ pub(super) async fn covers(
         R::Manifest { project, .. } | R::Hashes { project, .. } => {
             pulls(*project) || pushes(*project)
         }
-        R::GetFile { project, .. } | R::ReadFile { project, .. } | R::EndPull { project, .. } => {
-            pulls(*project)
-        }
+        R::GetFile { project, .. }
+        | R::ReadFile { project, .. }
+        | R::ReadStill { project, .. }
+        | R::EndPull { project, .. } => pulls(*project),
         R::CountFiles { project, .. } => pushes(*project),
         R::BeginPush { project, .. } => pushes(project.id),
         // The file handler checks the live grant and drains a refused body.

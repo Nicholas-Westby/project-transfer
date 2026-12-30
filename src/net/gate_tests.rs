@@ -168,6 +168,15 @@ fn all_requests() -> Vec<(Request, Need)> {
                 folder: u(),
                 rel: "a".into(),
                 max: 1,
+                from: 0,
+            },
+            Need::Pull,
+        ),
+        (
+            R::ReadStill {
+                project: u(),
+                folder: u(),
+                rel: "a".into(),
             },
             Need::Pull,
         ),

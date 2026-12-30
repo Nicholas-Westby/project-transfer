@@ -67,7 +67,7 @@ pub use pair_deadline::{Deadline, OTHER_WAIT, PAIR_WAIT};
 pub use pair_server::PairSlot;
 pub use park::Parking;
 pub use parker::Parker;
-pub use peek::{FilePart, PartError};
+pub use peek::{At, FilePart, PartError, StillPart};
 pub use remote_call::{Printed, RunEnd, RunEvent};
 pub use server::serve;
 pub use too_soon::TooSoon;

@@ -11,7 +11,8 @@ use std::ptr::null_mut;
 pub(crate) mod dialog;
 pub(crate) mod folder;
 
-/// A library loaded as the app runs: GTK, or the GIO it is built on.
+/// A library loaded as the app runs: GTK, the GIO it is built on, or
+/// GStreamer (`pictures::still`).
 pub(crate) struct Library(*mut c_void);
 
 impl Library {
@@ -27,7 +28,7 @@ impl Library {
         Library::open(c"libgio-2.0.so.0")
     }
 
-    fn open(name: &CStr) -> Option<Library> {
+    pub(crate) fn open(name: &CStr) -> Option<Library> {
         // SAFETY: loading runs only the library's own initializers. GTK's
         // modules expect its names to be visible to them, hence global.
         let lib = unsafe { libc::dlopen(name.as_ptr(), libc::RTLD_NOW | libc::RTLD_GLOBAL) };

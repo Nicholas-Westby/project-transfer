@@ -3,11 +3,12 @@
 
 use super::peers::NOT_PAIRED;
 use super::{Core, TransferState, lock};
-use crate::net::FilePart;
-use crate::net::may_ask;
+use crate::net::{At, Connection, PartError, may_ask};
+use crate::pictures::still::Ask;
 use crate::protocol::{MAX_PART, Request};
 use crate::remote_commands::pull_offers;
-use crate::viewer::{Copies, FileAsk, FileView, Opener, Shown, read_local};
+use crate::viewer::media::{MOST_THERE, still_from, worth_all};
+use crate::viewer::{Copies, FileAsk, FileView, Got, Opener, Shown, read_local, while_awaited};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -54,8 +55,8 @@ impl Core {
     }
 
     /// Shows the copy here while the other computer's is on its way.
-    async fn show_early(&self, opened: u64, here: Option<Result<FilePart, String>>) {
-        let build = tokio::task::spawn_blocking(move || Shown::build(here, None));
+    async fn show_early(&self, opened: u64, here: Option<Result<Got, String>>) {
+        let build = tokio::task::spawn_blocking(move || Shown::of(here, None));
         if let Ok(mut shown) = build.await {
             shown.waiting = true;
             self.show(opened, shown);
@@ -88,8 +89,12 @@ impl Core {
                 opener,
                 ..
             } = ask.clone();
-            let read = tokio::task::spawn_blocking(move || read_local(&root, &rel, opener)).await;
-            let read = Some(read.unwrap_or_else(|e| {
+            // Dropped once its viewer is gone.
+            let read = while_awaited(move |wanted| {
+                let user = Ask::USER;
+                read_local(&root, &rel, opener, Ask { wanted, ..user })
+            });
+            let read = Some(read.await.unwrap_or_else(|e| {
                 Err(format!(
                     "Reading the copy here stopped unexpectedly ({e}). Close this and try again."
                 ))
@@ -106,23 +111,16 @@ impl Core {
             Some(self.read_there(ask).await)
         };
         let (here, there) = tokio::join!(here, there);
-        tokio::task::spawn_blocking(move || Shown::build(here, there))
-            .await
-            .unwrap_or_else(|e| Shown {
-                here: Some(Err(format!(
-                    "Lining the copies up stopped unexpectedly ({e}). Close this and try again."
-                ))),
-                there: None,
-                rows: Vec::new(),
-                within: Vec::new(),
-                differences: Vec::new(),
-                past_cut: false,
-                alike: None,
-                waiting: false,
-            })
+        let build = tokio::task::spawn_blocking(move || Shown::of(here, there));
+        build.await.unwrap_or_else(|e| {
+            let why = format!(
+                "Lining the copies up stopped unexpectedly ({e}). Close this and try again."
+            );
+            Shown::of(Some(Err(why)), None)
+        })
     }
 
-    async fn read_there(&self, ask: &FileAsk) -> Result<FilePart, String> {
+    async fn read_there(&self, ask: &FileAsk) -> Result<Got, String> {
         let peer = self
             .shared
             .peers
@@ -138,6 +136,7 @@ impl Core {
             folder: ask.folder,
             rel: ask.rel.clone(),
             max: MAX_PART,
+            from: 0,
         };
         // Asking for what it won't share only fills its activity with
         // warnings. Pull files shares the one project whatever else it
@@ -157,10 +156,47 @@ impl Core {
             .connect(ask.peer)
             .await
             .map_err(|e| format!("Could not read the copy on {name}: {e:#}"))?;
-        let part = conn
-            .read_part(ask.project, ask.folder, &ask.rel, MAX_PART)
-            .await;
+        let got = copy_there(&mut conn, ask).await;
         conn.close().await;
-        part.map_err(|e| e.sentence(name))
+        got.map_err(|e| e.sentence(name))
     }
+}
+
+/// Reads as much of the other computer's copy as it takes to show it: the
+/// start of a text, all of a picture, and for what this app can't read a
+/// still, which only that computer can make.
+pub(super) async fn copy_there(conn: &mut Connection, ask: &FileAsk) -> Result<Got, PartError> {
+    let at = At {
+        project: ask.project,
+        folder: ask.folder,
+        rel: &ask.rel,
+    };
+    let mut part = conn.read_part(at, MAX_PART).await?;
+    // It is asked for its version only where that matters.
+    let mut newer = None;
+    if worth_all(&part, MOST_THERE) {
+        let sends = conn.shows_pictures().await?;
+        if sends {
+            conn.read_rest(at, &mut part).await?;
+        }
+        newer = Some(sends);
+    }
+    let got = while_awaited(move |wanted| Got::of_wanted(part, wanted));
+    let got = got.await.map_err(|e| PartError::Failed(e.into()))?;
+    let Some(kind) = got.lacks_still() else {
+        return Ok(got);
+    };
+    let newer = match newer {
+        Some(newer) => newer,
+        None => conn.shows_pictures().await?,
+    };
+    if !newer {
+        return Ok(got.from_older());
+    }
+    let Some(still) = conn.read_still(at).await? else {
+        return Ok(got);
+    };
+    let read = tokio::task::spawn_blocking(move || still_from(still, kind));
+    let still = read.await.map_err(|e| PartError::Failed(e.into()))?;
+    Ok(got.with(still))
 }

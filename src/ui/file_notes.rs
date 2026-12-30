@@ -5,8 +5,8 @@
 use super::widgets::this_computer;
 use crate::model::Direction;
 use crate::transfer::check::Side;
-use crate::viewer::text::{Body, Endings, Text};
-use crate::viewer::{Alike, Copies, FileAsk, Opener, Pane, Shown};
+use crate::viewer::text::{Endings, Text};
+use crate::viewer::{Alike, Body, Copies, FileAsk, Opener, Pane, Shown};
 
 pub(super) fn text_of(pane: &Result<Pane, String>) -> Option<&Text> {
     match pane {

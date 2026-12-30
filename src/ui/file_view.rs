@@ -6,14 +6,17 @@ use super::file_foot::{Asks, Foot};
 use super::file_header;
 use super::file_line::ROW;
 use super::file_steps::Steps;
+use super::pictures::actual;
 use super::preview::Tick;
-use super::{dialogs, said, sheet_room, sheets};
+use super::{dialogs, said, sheet_room, sheets, steady};
 use crate::viewer::{Copies, FileView};
 use egui::Ui;
 
 /// The least room the copies keep in a window too short for more: four
 /// lines, the bar that moves them sideways and the buttons over them.
 const LEAST: f32 = 4.0 * ROW + 54.0;
+/// The same for pictures, with what is said between them and the buttons.
+const LEAST_OF_PICTURES: f32 = 160.0;
 
 /// What the viewer is over, and what that says of its file.
 #[derive(Default)]
@@ -55,24 +58,43 @@ pub fn sheet(ui: &mut Ui, view: &FileView, over: &Over<'_>) -> Option<Asks> {
                 .as_ref()
                 .is_none_or(Copied::has_lines)
                 .then_some(wrap),
+            actual: copied
+                .as_ref()
+                .is_some_and(Copied::has_pictures)
+                .then(|| actual::on(ui)),
         };
         let more = foot.more(ui);
-        match copied {
+        // While the next file is read the sheet stays as tall as it was:
+        // it would fold and open again, and its buttons with it.
+        let room = dialogs::body_area(ui).1 - more;
+        let loads = (copied.is_none(), room);
+        steady::body(ui, "the viewer", loads, |ui| match copied {
             None => dialogs::sheet_body_over(ui, more, |ui| loading(ui, view.ask.copies, peer)),
-            // The lines get the room the rest leaves, and only they scroll.
-            Some(c) if c.has_lines() => {
+            Some(c) => {
                 let name = "About these copies";
                 let (about, copies) = (|ui: &mut Ui| c.about(ui), |ui: &mut Ui, h| c.copies(ui, h));
-                // Each opening starts anew, what is over the lines too.
+                // Each opening starts anew, what is over the copies too.
                 ui.push_id(shows.opened, |ui| {
-                    sheet_room::split(ui, name, (LEAST, more), about, copies)
+                    let least = LEAST_OF_PICTURES;
+                    // What scrolls by itself, such as lines, gets the room
+                    // the rest leaves, and nothing else goes round it.
+                    match (c.has_lines(), foot.actual) {
+                        (true, _) => sheet_room::split(ui, name, (LEAST, more), about, copies),
+                        (false, Some(true)) => {
+                            let least = (least, least, more);
+                            sheet_room::split_down_to(ui, name, least, about, copies);
+                        }
+                        (false, Some(false)) => {
+                            sheet_room::whole(ui, (least, more), about, copies);
+                        }
+                        (false, None) => dialogs::sheet_body_over(ui, more, |ui| {
+                            about(ui);
+                            copies(ui, 0.0);
+                        }),
+                    }
                 });
             }
-            Some(c) => dialogs::sheet_body_over(ui, more, |ui| {
-                c.about(ui);
-                c.copies(ui, 0.0);
-            }),
-        }
+        });
         ui.add_space(12.0);
         foot.show(ui).or(go.map(Asks::Go))
     });

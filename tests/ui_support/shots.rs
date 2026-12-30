@@ -21,6 +21,7 @@ mod notifications;
 mod organize;
 pub mod page_viewer;
 mod pairing;
+mod pictures;
 mod preview;
 mod proposals;
 mod proposed;
@@ -185,6 +186,7 @@ pub fn all(dir: &Path) {
 
     preview::all(dir);
     viewer::all(dir);
+    pictures::all(dir);
     page_viewer::all(dir);
     let f = FakeBackend::seeded();
     f.update(|s| {

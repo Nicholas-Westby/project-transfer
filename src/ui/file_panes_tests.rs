@@ -1,5 +1,5 @@
 use super::*;
-use crate::viewer::text::{Body, decode};
+use crate::viewer::text::decode;
 use egui::{
     Event, Modifiers, MouseWheelSource, MouseWheelUnit, RawInput, Rect, TouchPhase, pos2, vec2,
 };
@@ -10,10 +10,7 @@ pub fn body(lines: usize, word: &str) -> String {
 
 fn text(lines: usize, word: &str) -> Text {
     let body = body(lines, word);
-    match decode(body.as_bytes(), body.len() as u64) {
-        Body::Text(t) => t,
-        Body::Binary => unreachable!(),
-    }
+    decode(body.as_bytes(), body.len() as u64).unwrap()
 }
 
 /// Runs one frame of `draw` in an 800 by 600 window with `events`.

@@ -3,18 +3,20 @@ use crate::net::server::{Side, session};
 use crate::net::test_support::{addr, shared};
 use crate::protocol::{MAX_PART, PROTOCOL_VERSION, Request, Response, read_msg, write_msg};
 use tokio::io::{AsyncReadExt, DuplexStream};
+use tokio::task::JoinHandle;
 
 /// A session with a computer called Desk, which keeps the folder `app` of
 /// a project in a temp folder and lets the caller, Laptop, push and maybe
 /// pull. The temp folder holds `notes.txt`.
-struct Desk {
-    dir: tempfile::TempDir,
-    to: DuplexStream,
+pub(super) struct Desk {
+    pub(super) dir: tempfile::TempDir,
+    pub(super) to: DuplexStream,
+    pub(super) session: JoinHandle<anyhow::Result<()>>,
     project: ProjectId,
     folder: FolderId,
 }
 
-async fn desk(may_pull: bool) -> Desk {
+pub(super) async fn desk(may_pull: bool) -> Desk {
     let dir = tempfile::tempdir().unwrap();
     let (s, _events) = shared(dir.path());
     let root = dir.path().join("app");
@@ -48,9 +50,10 @@ async fn desk(may_pull: bool) -> Desk {
         via: None,
     });
     let (mut to, mut from) = tokio::io::duplex(4 * 1024 * 1024);
-    tokio::spawn(async move {
+    let session = tokio::spawn(async move {
         let caller = addr("127.0.0.1:1");
-        session(&s, Side::Direct, &mut from, "ff".into(), caller).await
+        let end = session(&s, Side::Direct, &mut from, "ff".into(), caller).await;
+        end.map(|_| ())
     });
     let hello = Request::Hello {
         id: laptop,
@@ -65,6 +68,7 @@ async fn desk(may_pull: bool) -> Desk {
     Desk {
         dir,
         to,
+        session,
         project,
         folder,
     }
@@ -72,17 +76,36 @@ async fn desk(may_pull: bool) -> Desk {
 
 impl Desk {
     async fn ask(&mut self, rel: &str, max: u64) -> Response {
+        self.ask_from(rel, 0, max).await
+    }
+
+    async fn ask_from(&mut self, rel: &str, from: u64, max: u64) -> Response {
         let ask = Request::ReadFile {
             project: self.project,
             folder: self.folder,
             rel: rel.into(),
             max,
+            from,
         };
         write_msg(&mut self.to, &ask).await.unwrap();
         read_msg(&mut self.to).await.unwrap()
     }
 
-    async fn bytes(&mut self, len: u64) -> Vec<u8> {
+    pub(super) async fn still(&mut self, rel: &str) -> Response {
+        self.ask_still(rel).await;
+        read_msg(&mut self.to).await.unwrap()
+    }
+
+    pub(super) async fn ask_still(&mut self, rel: &str) {
+        let ask = Request::ReadStill {
+            project: self.project,
+            folder: self.folder,
+            rel: rel.into(),
+        };
+        write_msg(&mut self.to, &ask).await.unwrap();
+    }
+
+    pub(super) async fn bytes(&mut self, len: u64) -> Vec<u8> {
         let mut buf = vec![0; len as usize];
         self.to.read_exact(&mut buf).await.unwrap();
         buf
@@ -157,6 +180,10 @@ async fn a_link_is_never_followed() {
         reason.contains("passes through a symbolic link"),
         "{reason}"
     );
+    for rel in ["notes-link.txt", "up/secret.txt"] {
+        let still = d.still(rel).await;
+        assert!(matches!(still, Response::Refused { .. }), "{still:?}");
+    }
     assert!(matches!(
         d.ask("notes.txt", 2).await,
         Response::FilePart { len: 2, .. }
@@ -177,6 +204,23 @@ async fn a_folder_not_set_up_here_or_an_absolute_path_is_refused() {
         panic!("expected a refusal");
     };
     assert!(reason.contains("not allowed"), "{reason}");
+}
+
+#[tokio::test]
+async fn a_later_part_starts_where_it_is_asked_to() {
+    let mut d = desk(true).await;
+    let Response::FilePart { size, len, .. } = d.ask_from("notes.txt", 5, 3).await else {
+        panic!("expected a part of the file");
+    };
+    assert_eq!((size, len), (18, 3));
+    assert_eq!(d.bytes(len).await, b"one");
+    let end = d.ask_from("notes.txt", 14, 100).await;
+    assert!(matches!(end, Response::FilePart { len: 4, .. }), "{end:?}");
+    assert_eq!(d.bytes(4).await, b"two\n");
+    for past in [18, 19, u64::MAX] {
+        let none = d.ask_from("notes.txt", past, 100).await;
+        assert!(matches!(none, Response::FilePart { len: 0, .. }));
+    }
 }
 
 /// What a version without `ReadFile` does with it: the request does not

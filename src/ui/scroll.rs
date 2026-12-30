@@ -11,11 +11,12 @@ use super::scroll_reveal::{reveal, through};
 use super::theme::decor;
 use super::{focus, focus::Ring, links};
 use egui::accesskit::Action;
+use egui::emath::GuiRounding as _;
 use egui::scroll_area::ScrollAreaOutput;
 use egui::style::ScrollAnimation;
 use egui::{
-    Event, EventFilter, Id, Key, Rect, Response, Role, ScrollArea, Sense, Ui, UiBuilder, Vec2,
-    WidgetInfo, vec2,
+    Event, EventFilter, Id, Key, Rangef, Rect, Response, Role, ScrollArea, Sense, Ui, UiBuilder,
+    Vec2, WidgetInfo, vec2,
 };
 use std::fmt::Debug;
 use std::hash::Hash;
@@ -124,7 +125,7 @@ pub fn text<R>(
         })
     });
     note_width(ui, key, &drawn);
-    let ring = drawn.all.expand2(round(ui));
+    let ring = round(ui, drawn.all);
     let out = drawn.out;
     note_move(ui, placed, &out);
     after(ui, stop, more(&out), ring);
@@ -132,12 +133,18 @@ pub fn text<R>(
     out
 }
 
-/// How far outside a text its ring goes: sideways past the box of a lit
+/// Where the ring of a text in `all` goes: sideways past the box of a lit
 /// link at the end of a line, and up and down no further than what is over
-/// and under the text leaves free.
-fn round(ui: &Ui) -> Vec2 {
+/// and under the text leaves free. egui places what scrolls at a whole
+/// pixel, which can be a little to the side of `all`, and draws the ring at
+/// one too: it has to be clear of the box after both.
+fn round(ui: &Ui, all: Rect) -> Rect {
+    let scale = ui.pixels_per_point();
     let lit = links::REACH + decor::past_box(ui.ctx());
-    vec2(lit + 1.0 + focus::stroke(ui).width, 4.0)
+    let beside = ((lit + 1.0 + focus::stroke(ui).width) * scale).ceil() / scale;
+    let [left, right] = [all.left(), all.right()].map(|x| x.round_to_pixels(scale));
+    let across = Rangef::new(left - beside, right + beside);
+    Rect::from_x_y_ranges(across, all.y_range().expand(4.0))
 }
 
 /// `text` for `rows` rows, each `row` high, of which `add` draws the ones

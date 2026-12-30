@@ -63,6 +63,10 @@ pub enum Response {
         /// words. Empty also while they take no proposals.
         #[serde(default, skip_serializing_if = "String::is_empty")]
         proposal_preferences: String,
+        /// Whether it sends any part of a file (`ReadFile::from`) and a
+        /// still of one (`ReadStill`).
+        #[serde(default)]
+        pictures: bool,
     },
     Compared(crate::transfer::inventory::Inventory),
     TransferStatus(Option<crate::model::Direction>),
@@ -81,11 +85,21 @@ pub enum Response {
         mtime_ms: i64,
         exec: bool,
     },
-    /// The start of a file: `size` is the whole file's, and `len` bytes
-    /// from its start follow.
+    /// A part of a file: `size` is the whole file's, and `len` of its bytes
+    /// follow.
     FilePart {
         size: u64,
         mtime_ms: i64,
+        len: u64,
+    },
+    /// A picture made of a file: a PNG of `len` bytes, at most `MAX_PART`,
+    /// follows. None could be made if that is 0.
+    Still {
+        /// As wide and high as the file has the picture, where the
+        /// computer that made it can tell.
+        sides: Option<[u32; 2]>,
+        /// The file ends before the picture in it does.
+        cut_short: bool,
         len: u64,
     },
     /// The merged list, without `last_run_hash`.

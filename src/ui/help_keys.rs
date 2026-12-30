@@ -27,7 +27,8 @@ pub(super) fn paragraphs() -> [(&'static str, String); 8] {
          Up and Page Down also read on in a sheet with more than fits the window. On the \
          header of a list that folds, Right opens it and Left shuts it. In a transfer's \
          preview, Up and Down move through the lines, Space ticks or unticks one, Enter opens \
-         its file, and Right goes to its Ignore… and Left back.".into()),
+         its file, and Right goes to its Ignore… and Left back. The arrow keys, Page Up, Page \
+         Down, Home and End also move the line between two pictures.".into()),
         ("Keyboard", format!(
             "To move a project in the list, press {alt} and Up or Down on its row. The Menu key, or \
              Shift and F10, opens the row's menu, with its folders and groups. When the \

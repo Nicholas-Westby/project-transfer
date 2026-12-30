@@ -103,6 +103,7 @@ fn half(both: &Shown, waiting: bool) -> Shown {
         within: Vec::new(),
         differences: Vec::new(),
         alike: None,
+        compared: None,
         waiting,
         ..both.clone()
     }
@@ -120,6 +121,14 @@ pub fn reading(size: [f32; 2], here: &str, there: &str) -> (Reading, H) {
     let (fake, h) = preview(size);
     let view = view(here, there);
     (Reading { fake, view }, h)
+}
+
+/// `reading` over the copies in `both` of the file `rel`.
+pub fn reading_of(size: [f32; 2], rel: &str, both: Shown) -> (Reading, H) {
+    let (mut reading, h) = reading(size, "", "");
+    reading.view.ask.rel = rel.into();
+    reading.view.shown = Some(Arc::new(both));
+    (reading, h)
 }
 
 impl Reading {
@@ -148,11 +157,16 @@ impl Reading {
     /// The viewer is closed, and `rel` is the next file to open: two copies
     /// of it, `here` and `there`.
     pub fn next(&mut self, rel: &str, here: &str, there: &str) {
+        let both = view(here, there).shown.unwrap();
+        self.next_of(rel, (*both).clone());
+    }
+
+    /// `next` with the copies in `both`.
+    pub fn next_of(&mut self, rel: &str, both: Shown) {
         self.fake.update(|s| s.file_view = None);
-        let opened = self.view.opened + 1;
-        self.view = view(here, there);
-        self.view.opened = opened;
+        self.view.opened += 1;
         self.view.ask.rel = rel.into();
+        self.view.shown = Some(Arc::new(both));
     }
 
     /// Long lines go on in the next row, or each is on one.
