@@ -1,6 +1,6 @@
 //! The help's parts on chains, held to what the API lists, runs and takes.
 
-use super::tests::{examples, keys, offer, text};
+use super::tests::{example, keys, offer, sent, text};
 use crate::chain::testing::{chain, command, group, step};
 use crate::chain::{
     Chain, Item, MAX_DEPTH, MAX_RUNS, MAX_STEPS, MAX_TIMES, MAX_WAIT_S, Outline, Ready, Repeat,
@@ -59,7 +59,7 @@ fn part(start: &str) -> String {
 #[test]
 fn the_example_of_a_chain_is_what_the_api_lists() {
     let entry = listed(&release());
-    let shown = &examples()[3];
+    let shown = &example("\"2.2.INPUT_ENV\"");
     assert_eq!(keys(shown), keys(&entry));
     for key in ["name", "description", "command", "chain", "runs_on"] {
         assert_eq!(shown[key], entry[key], "{key}");
@@ -79,13 +79,7 @@ fn the_example_of_a_chain_is_what_the_api_lists() {
 
 #[test]
 fn the_run_shown_gives_every_step_that_asks_the_value() {
-    let part = part("## Run a chain");
-    let line = part
-        .lines()
-        .find(|l| l.contains("-d '{\"command\""))
-        .unwrap();
-    let body = line.split("-d '").nth(1).unwrap().trim_end_matches('\'');
-    let run = RunBody::read(body.as_bytes()).unwrap_or_else(|e| panic!("{e:?}"));
+    let run = RunBody::read(&sent("/v1/run", "Release")).unwrap_or_else(|e| panic!("{e:?}"));
     let given = inputs_for(&release().command, &run.inputs).unwrap();
     let staging = |key: &str| (key.to_string(), "staging".to_string());
     assert_eq!(

@@ -5,7 +5,8 @@ use super::tests::{keys, text};
 use crate::command_text::MAX_COMMAND_DESCRIPTION_CHARS;
 use crate::control::proposal_body::{ProposalBody, WhatBody};
 use crate::control::proposal_find::{There, find, problems_reply};
-use crate::control::proposal_said::{answer, later, stdout, taken};
+use crate::control::proposal_item::ItemBody;
+use crate::control::proposal_said::{answer, later, taken};
 use crate::model::Os;
 use crate::proposals::{
     ASK_AGAIN_SECS, KEEP_DECIDED_MS, Later, MAX_ITEMS, MAX_LABEL_CHARS, MAX_NOTE_CHARS,
@@ -24,7 +25,7 @@ const DESKTOP: &str = "Desktop Swift Heron";
 fn part() -> String {
     let text = text();
     let start = text.find("## Propose commands").expect("the part is there");
-    let end = start + text[start..].find("## Worth knowing").unwrap();
+    let end = start + text[start..].find("\n## Command groups").unwrap();
     text[start..end].to_string()
 }
 
@@ -143,9 +144,10 @@ fn the_answer_shown_is_the_one_the_api_gives() {
     assert_eq!(shown["ask_again_seconds"], ASK_AGAIN_SECS);
 }
 
+/// What a refusal holds, by the names the part gives.
 #[test]
-fn an_item_naming_what_is_not_there_is_refused_as_shown() {
-    let shown = line_with("\"problems\"");
+fn a_refusal_names_each_item_and_the_proposal_that_waits() {
+    let part = part();
     let mut body = example();
     let WhatBody::Change { change, .. } = &mut body.items[1].what else {
         panic!("the second item is a change");
@@ -153,16 +155,14 @@ fn an_item_naming_what_is_not_there_is_refused_as_shown() {
     *change = "API tokens".into();
     let (projects, offered) = (garden(), token());
     let problems = find(&body.items, &there(&projects, &offered)).unwrap_err();
-    let lead = "Nothing was proposed, as not every item names what is there.";
-    let reply = problems_reply(lead, &problems, &body.items);
-    assert_eq!(reply.status, 400);
+    let reply = problems_reply("Nothing was proposed:", &problems, &body.items);
     let real: Value = serde_json::from_slice(&reply.body).unwrap();
-    assert_eq!(shown, real);
-}
-
-#[test]
-fn the_limit_shown_is_the_answer_a_waiting_proposal_gets() {
-    let shown = line_with("\"retry_after_seconds\"");
+    assert_eq!(
+        (reply.status, keys(&real)),
+        (400, vec!["error".into(), "problems".into()])
+    );
+    assert_eq!(real["problems"][0]["item"], 1, "counted from 0");
+    assert!(part.contains("`problems`, by its place in `items` from 0"));
     let waits = Later::Waiting {
         id: PROPOSAL,
         retry_after_s: ASK_AGAIN_SECS,
@@ -172,28 +172,49 @@ fn the_limit_shown_is_the_answer_a_waiting_proposal_gets() {
         waits.retry_after_s(),
         Some(PROPOSAL),
     );
-    assert_eq!(reply.status, 429);
     let real: Value = serde_json::from_slice(&reply.body).unwrap();
-    assert_eq!(shown, real);
+    assert_eq!(reply.status, 429);
+    assert_eq!(real["waiting_proposal"], PROPOSAL.to_string());
+    assert!(part.contains("the one that waits in `waiting_proposal`"));
 }
 
+/// Each option as the part writes it, on a new command, and the ones a
+/// change takes.
 #[test]
-fn the_decided_answer_reads_as_shown() {
-    let (projects, offered) = (garden(), token());
-    let found = find(&example().items, &there(&projects, &offered)).unwrap();
-    let mut s = sent(found.into_iter().map(|(_, kept)| kept).collect());
-    s.items[0].state = State::Accepted {
-        command: Uuid::from_u128(7),
-    };
-    s.items[1].state = State::Rejected;
-    s.reply = "Keep the production token; I rotated it.".into();
+fn the_options_shown_are_ones_the_api_reads() {
     let part = part();
-    let at = part
-        .lines()
-        .position(|l| l.ends_with("`stdout` reads:"))
-        .unwrap();
-    let shown = part.lines().nth(at + 2).unwrap().trim();
-    assert_eq!(shown, stdout(&s));
+    let (_, options) = part.split_once("Options, for a new command").unwrap();
+    let shown = options.lines().filter_map(|l| l.strip_prefix("- `"));
+    let shown: Vec<&str> = shown
+        .take_while(|l| l.starts_with('"'))
+        .map(|l| l.split('`').next().unwrap())
+        .collect();
+    let read = |given: &str| {
+        let item = format!("{{\"project\": \"garden-planner\", {given}}}");
+        ItemBody::read(serde_json::from_str(&item).unwrap_or_else(|e| panic!("{item}: {e}")))
+    };
+    let new = "\"name\": \"Lint\", \"command\": \"cargo clippy\"";
+    let all = read(&format!("{new}, {}", shown.join(", "))).unwrap();
+    let o = &all.options;
+    let run = o.approval && o.hidden && o.no_direct;
+    assert!(run && o.group == "Build > Release", "{o:?}");
+    assert_eq!(o.every_s.map(|s| s.get()), Some(60));
+    assert_eq!(shown.len(), 5, "{shown:?}");
+    let change = "\"change\": \"API token\", \"note\": \"Safer.\"";
+    let taken = |option: &&&str| read(&format!("{change}, {option}")).is_ok();
+    assert_eq!(shown.iter().filter(taken).count(), 3);
+    assert!(part.contains("A change takes the first three, "));
+}
+
+/// The rules the help proposes, as the API reads them.
+#[test]
+fn the_ignore_rules_shown_are_ones_the_api_reads() {
+    let item = super::tests::example("\"ignores\"");
+    let item = ItemBody::read(item).unwrap_or_else(|e| panic!("{e}"));
+    let WhatBody::Ignores(edit) = item.what else {
+        panic!("{item:?}");
+    };
+    assert_eq!((edit.add.len(), edit.remove.len()), (2, 1));
 }
 
 /// Changed in one place only, the text would tell programs wrong.
@@ -216,69 +237,51 @@ fn the_limits_the_part_gives_are_the_ones_in_force() {
 /// What the part says of characters is what the rules and the sheet do.
 #[test]
 fn what_the_part_says_of_characters_holds() {
-    use crate::proposals::MAX_MARKS;
-    use crate::proposals::alike;
-    use crate::proposals::fold::{EMPTY_LINES, Reader, SAME, SPACES, fold};
-    use crate::proposals::text::{label, line, note};
+    use crate::proposals::fold::{Reader, fold};
+    use crate::proposals::text::{label, note};
     let part = part();
     let says = |words: &str| assert!(part.contains(words), "{words}");
-    says("such as a Cyrillic е for an e");
-    assert!(
-        alike("D\u{0435}ploy", "Deploy"),
-        "a Cyrillic е reads as an e"
-    );
-    assert!(alike("deploy", "Deploy"), "case counts as one");
+    says("Names and notes can't hold one that shows nothing");
     for hides in ['\u{200B}', '\u{200F}', '\u{E000}', '\u{0378}'] {
         assert!(label(&format!("Lint{hides}")).is_some(), "{hides:?}");
         assert!(note(&format!("Lints.{hides}"), true).is_some(), "{hides:?}");
-        assert!(line(&format!("make{hides} lint")).is_none(), "{hides:?}");
     }
-    says("such as ‹U+200B›");
-    assert_eq!(fold("a\u{200B}b", Reader::Person)[0].text(), "a‹U+200B›b");
-    says(
-        "three or more empty lines, twenty or more spaces and tabs in a row, forty or more of \
-         any other character in a row, and the marks past 2 on one character",
-    );
-    assert_eq!(
-        (EMPTY_LINES, SPACES, SAME, MAX_MARKS),
-        (3, 20, 40, 2),
-        "the text says three, twenty, forty and 2"
-    );
-    says("no more than 2 marks, such as accents, on one character");
-    assert!(label("Lint\u{301}\u{301}\u{301}").is_some());
     says("such as ‹U+201D› for a curly quote");
-    says("or ‹U+0430› for a Cyrillic а");
-    let quoted = fold("echo \u{201D}a\u{430}", Reader::Shell)[0].text();
-    assert_eq!(quoted, "echo ‹U+201D›a‹U+0430›");
-    says("in the spaces between words, in accents");
-    says("or the small capital U+1D05 for a D");
-    assert!(
-        alike("Deploy  app", "deploy \u{E1}pp"),
-        "spaces and accents"
-    );
-    assert!(alike("\u{1D05}eploy", "Deploy"), "a small capital");
+    let quoted = fold("echo \u{201D}a", Reader::Shell)[0].text();
+    assert_eq!(quoted, "echo ‹U+201D›a");
+    says("which no other command of the project has or reads like");
+    assert!(crate::proposals::alike("D\u{0435}ploy", "Deploy"));
 }
 
-/// The time to wait is in the header too, and an item turned away and a
-/// proposal no longer paired read as the part says.
+/// Each state an answer can give is in the part.
 #[test]
-fn the_part_says_the_header_and_the_states_as_they_are() {
+fn the_part_names_the_states_as_they_are() {
     let part = part();
-    assert!(part.contains("as the `Retry-After` header does"));
-    let reply = later("Wait.", ASK_AGAIN_SECS, None);
-    assert_eq!(reply.retry_after, Some(ASK_AGAIN_SECS));
     let (projects, offered) = (garden(), token());
     let found = find(&example().items, &there(&projects, &offered)).unwrap();
     let mut s = sent(found.into_iter().map(|(_, kept)| kept).collect());
-    for i in &mut s.items {
-        i.state = State::TurnedAway;
+    let command = Uuid::from_u128(7);
+    for state in [
+        State::Waiting,
+        State::Accepted { command },
+        State::Rejected,
+        State::Withdrawn,
+        State::TurnedAway,
+    ] {
+        s.items[0].state = state;
+        let real = answer(&s, None);
+        let word = real["items"][0]["state"].as_str().unwrap();
+        assert!(part.contains(&format!("`{word}`")), "{word}");
     }
-    assert_eq!(answer(&s, None)["items"][0]["state"], "turned_away");
-    assert_eq!(s.word(), "turned_away");
-    assert!(part.contains("`withdrawn` or `turned_away` when every item was"));
+    s.items[1].state = State::Rejected;
+    s.items[0].state = State::Accepted { command };
+    let mut said = "`state` is `waiting` while one waits".to_string();
+    said += &format!(", then `{}`", s.word());
+    for (all, joined) in [(State::Withdrawn, ", or"), (State::TurnedAway, " or")] {
+        s.items.iter_mut().for_each(|i| i.state = all);
+        said += &format!("{joined} `{}`", s.word());
+    }
     s.gone = true;
-    s.unpaired = true;
-    assert_eq!(s.word(), "gone");
-    assert!(stdout(&s).contains("this computer stopped asking about it"));
-    assert!(part.contains("Once it is `gone`, this computer stops asking"));
+    said += &format!(" where all are, and a day later `{}`", s.word());
+    assert!(part.contains(&said), "{said}");
 }

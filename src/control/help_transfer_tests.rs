@@ -1,7 +1,7 @@
 //! The help's part on pushing and pulling, held to what the API lists and
 //! answers.
 
-use super::tests::{ends, examples, keys, text};
+use super::tests::{ends, example, keys, sent};
 use crate::control::compare_body::CompareBody;
 use crate::control::compare_said::{Named, answer};
 use crate::control::ends::with_ends;
@@ -17,8 +17,7 @@ use std::path::Path;
 
 #[test]
 fn the_list_of_projects_is_what_the_api_lists() {
-    let blocks = examples();
-    let shown = &blocks[7];
+    let shown = &example("\"lets_push\"");
     let id = uuid::Uuid::from_u128(1);
     let mine = Project {
         id,
@@ -68,17 +67,11 @@ fn the_list_of_projects_is_what_the_api_lists() {
 
 #[test]
 fn the_example_of_a_transfer_is_one_and_its_answer_is_what_a_push_gets() {
-    let text = text();
-    let line = text
-        .lines()
-        .find(|l| l.contains("-d '{\"direction\""))
-        .unwrap();
-    let body = line.split("-d '").nth(1).unwrap().trim_end_matches('\'');
-    let ask = TransferBody::read(body.as_bytes()).unwrap();
+    let ask = TransferBody::read(&sent("/v1/transfer", "")).unwrap();
     assert_eq!(ask.direction, Direction::Push);
-    let shown = &examples()[8];
-    let job = Job {
-        direction: Direction::Push,
+    let shown = &example("\"pushed\"");
+    let job = |direction| Job {
+        direction,
         computer: uuid::Uuid::nil(),
         computer_name: "Desktop Swift Heron".into(),
         project: uuid::Uuid::nil(),
@@ -95,27 +88,38 @@ fn the_example_of_a_transfer_is_one_and_its_answer_is_what_a_push_gets() {
         ..Default::default()
     };
     let took = std::time::Duration::from_millis(2140);
-    let real = pull_result(&job, &plan, &PullEnd::Done(done), ask.timeout, took);
+    let done = PullEnd::Done(done);
+    let real = pull_result(&job(Direction::Push), &plan, &done, ask.timeout, took);
     let (me, there) = ends();
-    let real = with_ends(real, job.direction, &me, &there);
+    let real = with_ends(real, Direction::Push, &me, &there);
     assert_eq!(keys(shown), keys(&real));
     assert_eq!((&shown["from"], &shown["to"]), (&real["from"], &real["to"]));
     assert_eq!(keys(&shown["pushed"]), keys(&real["pushed"]));
     assert_eq!(shown["stdout"], real["stdout"]);
+    // Each count is in the text, and a pull's has the names it says.
+    let text = super::tests::text();
+    let (_, said) = text
+        .split_once("- `exit_code` is 1 when something failed")
+        .unwrap();
+    for key in keys(&real["pushed"]) {
+        let plain = ["files", "bytes", "folders", "removed", "ignored_files"];
+        let told = said.contains(&format!("`{key}`"));
+        assert!(told || plain.contains(&&*key), "{key}");
+    }
+    let pull = pull_result(&job(Direction::Pull), &plan, &done, ask.timeout, took);
+    let pushed = keys(&real["pushed"]).into_iter();
+    let mut as_pulled: Vec<String> = pushed
+        .map(|key| key.replace("only_there", "only_here"))
+        .collect();
+    as_pulled.sort();
+    assert_eq!(keys(&pull["pulled"]), as_pulled);
 }
 
 #[test]
 fn the_example_of_a_compare_is_one_and_its_answer_is_what_a_compare_gets() {
-    let text = text();
-    let line = text
-        .lines()
-        .find(|l| l.contains("$URL/v1/compare"))
-        .unwrap();
-    let sent = text.lines().skip_while(|l| *l != line).nth(1).unwrap();
-    let body = sent.split("-d '").nth(1).unwrap().trim_end_matches('\'');
-    let ask = CompareBody::read(body.as_bytes()).unwrap();
+    let ask = CompareBody::read(&sent("/v1/compare", "")).unwrap();
     assert_eq!(ask.project, "garden-planner");
-    let shown = &examples()[9];
+    let shown = &example("\"changed_on_both\"");
     let named = Named {
         computer: uuid::Uuid::nil(),
         computer_name: "Desktop Swift Heron",

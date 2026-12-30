@@ -939,7 +939,6 @@
 4d5f78
 4e2d
 4x
-4xx
 50-delete-command
 50-proposal-groups
 50-proposal-groups-and-commands
@@ -1047,7 +1046,6 @@
 5m25s400ms
 5s920ms
 5x
-5xx
 6-digit
 60-main
 600u64
@@ -1465,7 +1463,6 @@ append
 appender
 appending
 appendix
-appends
 appl
 apple
 apple's
@@ -1563,7 +1560,6 @@ asset
 assets
 assign
 assigned
-assignment
 assistant
 assistants
 associated
@@ -1614,7 +1610,6 @@ auto-answer
 automata
 automate
 automatic
-automatically
 automation
 autorelease
 autoreleasepool
@@ -1990,7 +1985,6 @@ c1b9ee
 c1d0e1
 c1def6
 c2
-c2a41d0e-8f35-4b6a-a1d7-3e9b5f2c7a10
 c2d5c8
 c3
 c41d7e08
@@ -2393,7 +2387,6 @@ complete
 completed
 completes
 completion
-completions
 complex
 complexity
 compliance
@@ -2688,6 +2681,7 @@ dated
 dates
 datetime
 day
+day's
 days
 dc414872a49a28ae6c141463d502fd945f3b2fde040484fdc47d00cc4612686f
 dcd9ff
@@ -2732,7 +2726,6 @@ decoration
 decorations
 decrement
 dedup
-deduplicate
 dee9fb
 deep
 deepening
@@ -2749,6 +2742,7 @@ defend
 defg
 define
 defined
+defines
 definition
 definitions
 delay
@@ -2972,7 +2966,6 @@ displayed
 displays
 dispose
 disregard
-disregards
 dist
 distance
 distinct
@@ -3094,8 +3087,6 @@ due
 dump
 duolingo
 duplex
-duplicate
-duplicates
 duplicating
 duration
 durations
@@ -3131,7 +3122,6 @@ e0041
 e0100
 e0425
 e0fff
-e1
 e1c0
 e3eedc
 e4e6ff
@@ -3288,7 +3278,6 @@ eos
 ep
 epaint
 ephemeral
-eploy
 epoch
 eprintln
 eq
@@ -4057,7 +4046,6 @@ größe
 größer
 gtk
 gtk's
-guaranteed
 guard
 guards
 guess
@@ -4218,7 +4206,6 @@ hiding
 hierarchy
 hieroglyphs
 high
-higher
 highest
 highlight
 highlighted
@@ -4656,7 +4643,6 @@ keepalive
 keeper
 keeping
 keeps
-kelvin
 kem
 kept
 kernel
@@ -4675,7 +4661,6 @@ khmer
 kids
 kill
 kill-on-close
-killed
 killing
 kills
 kilobytes
@@ -5549,7 +5534,6 @@ nonce
 nonces
 noncharacters
 none
-nonempty
 noninfringement
 nonoverlapping
 nonsense
@@ -5714,7 +5698,6 @@ onboarding
 once
 one
 one's
-one-based
 one-letter
 one-line
 one-time
@@ -6101,7 +6084,6 @@ places
 placing
 plain
 plainer
-plainest
 plainly
 plan
 plan's
@@ -6195,6 +6177,7 @@ posing
 position
 positions
 positive
+posix
 possibility
 possible
 possibly
@@ -6288,7 +6271,6 @@ private
 private-42
 private-network
 private-tag
-private-use
 privilege
 prn
 pro
@@ -6770,7 +6752,6 @@ repetition
 replace
 replaced
 replacement
-replacements
 replacen
 replaces
 replacing
@@ -6988,7 +6969,6 @@ root-owned
 roots
 rose
 rot90
-rotated
 rotation
 rougher
 round
@@ -7068,6 +7048,7 @@ sa
 saas
 safe
 safely
+safer
 safety
 sage
 said
@@ -7437,7 +7418,6 @@ since
 single
 single-copy
 single-folder
-single-line
 single-quoted
 singleline
 singly
@@ -7704,10 +7684,8 @@ statements
 states
 static
 stating
-statistics
 status
 status-only
-statuses
 statvfs
 stay
 stayed
@@ -8167,7 +8145,6 @@ timer's
 timers
 times
 timestamp
-timestamp-only
 timestamps
 timing
 timings

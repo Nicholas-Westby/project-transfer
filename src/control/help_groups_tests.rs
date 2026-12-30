@@ -31,10 +31,16 @@ fn the_list_of_groups_shown_is_the_one_the_api_gives() {
     };
     let told = Layout {
         project: id,
-        groups: vec![ToldGroup {
-            name: "Release".into(),
-            commands: vec![row("Deploy")],
-        }],
+        groups: vec![
+            ToldGroup {
+                name: "Build".into(),
+                commands: vec![],
+            },
+            ToldGroup {
+                name: "Build > Release".into(),
+                commands: vec![row("Deploy")],
+            },
+        ],
         ungrouped: vec![row("API token")],
         ignores: None,
     };
@@ -63,7 +69,7 @@ fn the_call_shown_names_the_computer_as_the_api_reads_it() {
     let text = text();
     let call = text
         .lines()
-        .find(|l| l.contains("\"$URL/v1/groups\" -G"))
+        .find(|l| l.contains("api /v1/groups -G"))
         .expect("the help shows the call");
     let given = call.split("--data-urlencode ").nth(1).unwrap();
     // As curl sends it.

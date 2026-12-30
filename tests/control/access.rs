@@ -72,8 +72,9 @@ fn a_request_out_of_the_ordinary_is_answered_as_what_it_is() {
     assert!(unmeant.ends_with("\r\n\r\n"), "{unmeant}");
 }
 
-/// The help's own lines, as written, in the plainest shell there is and
-/// with a data home whose path a shell could trip over.
+/// The help's own lines, as written, in the shells there are and with a
+/// data home whose path a shell could trip over. zsh, which a Mac opens,
+/// ties some names to its own, such as `path` to where it finds programs.
 #[test]
 fn the_helps_shell_lines_read_the_address_and_the_token_from_the_file() {
     let dir = tempfile::tempdir().unwrap();
@@ -86,12 +87,22 @@ fn the_helps_shell_lines_read_the_address_and_the_token_from_the_file() {
         .filter(|l| ["FILE=", "URL=", "TOKEN="].iter().any(|k| l.starts_with(k)))
         .collect();
     assert_eq!(lines.len(), 3, "{help}");
-    let script = format!("{}\nprintf '%s %s' \"$URL\" \"$TOKEN\"", lines.join("\n"));
-    let ran = std::process::Command::new("sh")
-        .args(["-c", &script])
-        .output()
-        .unwrap();
-    assert!(ran.status.success(), "{ran:?}");
-    let read = String::from_utf8(ran.stdout).unwrap();
-    assert_eq!(read, format!("{} {}", api.url, api.token));
+    let call = help.lines().find(|l| l.trim_start().starts_with("api() {"));
+    // With a curl that says what it was given, on its input and its line.
+    let script = format!(
+        "{}\n{}\ncurl() {{ cat; printf ' %s' \"$@\"; }}\napi /v1/run -d '{{\"a b\": 1}}'",
+        lines.join("\n"),
+        call.expect("the help defines `api`"),
+    );
+    let (url, token) = (&api.url, &api.token);
+    let given = format!("Authorization: Bearer {token} -s -H @- {url}/v1/run -d {{\"a b\": 1}}");
+    for shell in ["sh", "bash", "zsh"] {
+        let mut lines = std::process::Command::new(shell);
+        let ran = match lines.args(["-c", &script]).output() {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && shell != "sh" => continue,
+            ran => ran.unwrap(),
+        };
+        assert!(ran.status.success(), "{shell}: {ran:?}");
+        assert_eq!(String::from_utf8(ran.stdout).unwrap(), given, "{shell}");
+    }
 }

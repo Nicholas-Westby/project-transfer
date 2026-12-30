@@ -1,6 +1,7 @@
 use super::*;
 use crate::control::commands::{Offered, listed};
 use crate::control::ends::End;
+use crate::control::proposal_body::ProposalBody;
 use crate::control::pull::LISTED;
 use crate::control::run::{Collected, Ended, RunBody, result};
 use crate::input_types::TypedInput;
@@ -50,22 +51,35 @@ fn the_instructions_are_about_this_copy_of_the_app() {
 #[test]
 fn the_examples_take_the_address_and_the_token_from_the_file() {
     let text = text();
-    let calls: Vec<&str> = text.lines().filter(|l| l.contains("curl -s")).collect();
-    assert_eq!(calls.len(), 13, "{calls:#?}");
-    for call in calls {
-        let call = call.trim_start();
-        let piped = "printf 'Authorization: Bearer %s' \"$TOKEN\" | curl -s -H @- \"$URL/v1/";
-        assert!(call.starts_with(piped), "{call}");
+    let calls: Vec<&str> = text.lines().filter(|l| l.contains("curl ")).collect();
+    // Not `$path`, which zsh ties to where it finds its commands.
+    let piped = "printf 'Authorization: Bearer %s' \"$TOKEN\" | curl -s -H @- \"$URL$route\"";
+    assert!(calls.len() == 1 && calls[0].contains(piped), "{calls:#?}");
+    let shown = text.lines().filter_map(|l| l.strip_prefix("    api "));
+    let shown: Vec<&str> = shown.collect();
+    assert!(shown.len() > 9, "{shown:#?}");
+    for call in shown {
+        assert!(call.starts_with("/v1/"), "{call}");
     }
-    assert!(!text.contains("-H \"Authorization"), "{text}");
     let file = "FILE='/home/me/.local/share/Project Transfer/control-api.json'\n";
     assert!(text.contains(file), "{text}");
+}
+
+/// What an example of a call to `path` sends that holds `has`.
+pub(super) fn sent(path: &str, has: &str) -> Vec<u8> {
+    let start = format!("    api {path} -d '");
+    let text = text();
+    let line = text
+        .lines()
+        .find(|l| l.starts_with(&start) && l.contains(has))
+        .unwrap_or_else(|| panic!("no call to {path} with {has}"));
+    line[start.len()..].trim_end_matches('\'').into()
 }
 
 /// Changed in one place only, the text would tell programs wrong.
 #[test]
 fn the_limits_the_instructions_give_are_the_ones_in_force() {
-    use crate::control::commands::{ASK_WAIT, LEFT_ALONE};
+    use crate::control::commands::ASK_WAIT;
     use crate::control::run::{MOST_SECONDS, OUTPUT_ROOM, TRANSFER_SECONDS};
     use crate::remote_commands::MAX_INPUT_BYTES;
     let text = text();
@@ -79,22 +93,32 @@ fn the_limits_the_instructions_give_are_the_ones_in_force() {
     says(format!("more than {} MiB", OUTPUT_ROOM / (1024 * 1024)));
     let wait = ASK_WAIT.as_secs();
     says(format!("can take {wait} seconds to give up on"));
-    assert_eq!(LEFT_ALONE.as_secs(), 60, "the text says a minute");
-    says(format!("was cut at {LISTED} entries"));
-    use crate::run_files::{KEEP_FREE, MAX_BYTES, MAX_FILES, MAX_WAITING};
+    says(format!("stops at {LISTED} entries"));
+    use crate::run_files::{MAX_BYTES, MAX_FILES};
     says(format!(
         "at most {MAX_FILES} files, and {MAX_BYTES} bytes (1 GB) in all"
     ));
     assert_eq!(MAX_BYTES, 1_000_000_000, "the text says 1 GB");
+    use crate::scratchpad::{MAX_BYTES as NOTE_BYTES, MAX_NAME_CHARS, MAX_NOTES, files};
+    says(format!("one line of up to {MAX_NAME_CHARS} characters"));
+    says(format!("`text` up to {} KiB", NOTE_BYTES / 1024));
     says(format!(
-        "at most {} GB of files",
-        MAX_WAITING / 1_000_000_000
+        "keeps {MAX_NOTES} notes, each with up to 10,000 files"
     ));
-    says(format!(
-        "keeps {} GB of its disk free",
-        KEEP_FREE / 1_000_000_000
-    ));
-    says("longer than 255 bytes".into());
+    assert_eq!(
+        (files::MAX_ITEMS, files::MAX_BYTES),
+        (10_000, 4_000_000_000)
+    );
+}
+
+/// A text that says too much is read by nobody, or in parts.
+#[test]
+fn the_instructions_stay_short() {
+    let words = TEXT.split_whitespace().count();
+    assert!(
+        words < 4600,
+        "{words} words: say it in fewer, or leave out more"
+    );
 }
 
 #[test]
@@ -111,7 +135,7 @@ fn every_type_is_listed_with_what_fits_it_and_what_does_not() {
     }
     assert!(text.contains("- `integer` (Whole number): "), "{text}");
     assert!(text.contains(" Fits: `42`, `-7`, `0`. Doesn't fit: `4.5`,"));
-    assert!(text.contains("- `custom`: a type the other computer's user made"));
+    assert!(text.contains("- `custom`: a type that the other computer's user made"));
 }
 
 #[test]
@@ -134,6 +158,15 @@ fn a_name_that_looks_like_a_placeholder_stays_as_typed() {
     });
     assert!(text.contains("it is called \"{url} {file}\""), "{text}");
     assert!(text.contains("      /home/{computer}/control-api.json\n"));
+}
+
+/// The first example that holds `has`.
+pub(super) fn example(has: &str) -> Value {
+    let all = examples().into_iter();
+    let mut found = all.filter(|e| e.to_string().contains(has));
+    found
+        .next()
+        .unwrap_or_else(|| panic!("no example has {has}"))
 }
 
 /// Each indented block of the text that starts with a brace, parsed.
@@ -201,13 +234,18 @@ pub(super) fn offer(label: &str, line: &str, builtin: Option<&str>) -> Offered {
 #[test]
 fn the_examples_are_json_a_program_could_send_and_get() {
     let blocks = examples();
-    assert_eq!(blocks.len(), 22, "{blocks:#?}");
-    let proposal = serde_json::to_vec(&blocks[21]).unwrap();
-    let parsed = crate::control::proposal_body::ProposalBody::read(&proposal).unwrap();
-    assert_eq!(parsed.items.len(), 2);
-    let actions: Vec<_> = blocks[13..20]
+    let proposals: Vec<_> = blocks.iter().filter(|b| !b["items"].is_null()).collect();
+    let proposals = proposals.iter().filter(|b| b["state"].is_null());
+    for proposal in proposals.clone() {
+        let body = serde_json::to_vec(proposal).unwrap();
+        let body = ProposalBody::read(&body).unwrap_or_else(|_| panic!("{proposal}"));
+        assert_eq!(body.items.len(), 2);
+    }
+    assert_eq!(proposals.count(), 2);
+    let actions: Vec<_> = blocks
         .iter()
-        .map(|b| b["action"].as_str().unwrap())
+        .filter(|b| b["project"] == "garden-planner")
+        .filter_map(|b| b["action"].as_str())
         .collect();
     assert_eq!(
         actions,
@@ -216,18 +254,18 @@ fn the_examples_are_json_a_program_could_send_and_get() {
         ]
     );
     let cmd = offer("Token", "./scripts/token.sh \"$INPUT_ENVIRONMENT\"", None);
-    let list = &blocks[0];
-    assert_eq!(keys(list), ["commands", "unreachable"]);
+    let list = &example("\"unreachable\"");
+    let parts = ["commands", "proposal_preferences", "unreachable"];
+    assert_eq!(keys(list), parts);
     assert_eq!(keys(&list["commands"][0]), keys(&listed(&cmd)));
     // The input, word for word: what a type takes is said in one place.
     let shown = &list["commands"][0];
     assert_eq!(shown["command"], cmd.command.line);
     assert_eq!(shown["inputs"], listed(&cmd)["inputs"]);
-    let body = serde_json::to_vec(&blocks[1]).unwrap();
-    assert!(RunBody::read(&body).is_ok(), "{}", blocks[1]);
+    assert!(RunBody::read(&sent("/v1/run", "API token")).is_ok());
     let out = Collected::with_room(8);
     let answer = result(&cmd, &out, &Ended::TimedOut, Default::default());
-    assert_eq!(keys(&blocks[2]), keys(&answer));
+    assert_eq!(keys(&example("\"command_id\"")), keys(&answer));
 }
 
 /// A step in a chain's answer, which stands in the text.
@@ -242,21 +280,14 @@ fn the_example_of_a_step_has_what_an_answer_gives() {
     assert_eq!(serde_json::to_value(&step).unwrap(), shown);
 }
 
-/// A run with files is sent as any run is, and a program that gave wrong
-/// ones hears of each in the shape the help shows.
+/// A run with files is sent as any run is.
 #[test]
 fn the_example_of_files_is_a_run_a_program_could_send() {
-    let blocks = examples();
-    let body = serde_json::to_vec(&blocks[4]).unwrap();
+    let body = sent("/v1/run", "INPUT_SCREENSHOTS");
     let run = RunBody::read(&body).unwrap_or_else(|e| panic!("{e:?}"));
     let shots = &run.inputs["INPUT_SCREENSHOTS"];
     assert!(
         shots.as_array().is_some_and(|all| all.len() == 2),
         "{shots}"
     );
-    let text = text();
-    let refused = text.lines().find(|l| l.contains("\"problems\"")).unwrap();
-    let refused: Value = serde_json::from_str(refused.trim()).unwrap();
-    assert_eq!(keys(&refused), ["error", "problems"]);
-    assert_eq!(keys(&refused["problems"][0]), ["input", "problem"]);
 }

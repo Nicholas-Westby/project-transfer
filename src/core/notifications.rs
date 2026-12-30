@@ -204,11 +204,9 @@ mod tests {
     #[test]
     fn the_notification_in_help_can_be_sent() {
         let text = include_str!("../control/help.md");
-        let line = text
-            .lines()
-            .find(|l| l.trim_start().starts_with('{') && l.contains("\"subject\""))
-            .unwrap();
-        let body: Body = serde_json::from_str(line).unwrap();
+        let start = "    api /v1/notify -d '";
+        let line = text.lines().find_map(|l| l.strip_prefix(start)).unwrap();
+        let body: Body = serde_json::from_str(line.trim_end_matches('\'')).unwrap();
         assert_eq!(body.kind, Kind::Success);
         assert_eq!(body.computer.as_deref(), Some("Desktop Swift Heron"));
         Notification {
