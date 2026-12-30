@@ -1,19 +1,28 @@
 //! The approval belongs to one incoming request. A key held down or a
 //! click meant for another sheet must never approve the next one.
+use super::file_preview::{self, Card, Known, Opened};
 use super::proposal::{parts, text};
+use super::theme::Palette;
 use super::{App, chain_view, dialogs, tick_mark, widgets};
-use crate::core::{Action, Approval, Given, Supplied, UiState};
+use crate::core::{Action, Approval, Given, Supplied, SuppliedFile, UiState};
 use crate::model::Os;
+use crate::pictures::still::By;
 use crate::proposals::fold::Reader;
 use crate::remote_commands::{self, PULL_FILES, PUSH_FILES};
-use crate::units;
-use egui::{Label, Ui};
-use std::time::Duration;
+use crate::run_files::Previews;
+use egui::{Galley, Label, TextStyle, Ui};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// The room over the line that says how long there is.
+const OVER: f32 = 4.0;
 
 pub(super) struct Shown {
     id: uuid::Uuid,
     since: Option<f64>,
     reveal: bool,
+    /// The files that show in place.
+    opened: Opened,
 }
 
 impl App {
@@ -27,6 +36,7 @@ impl App {
                 id: ask.id,
                 since: None,
                 reveal: false,
+                opened: Opened::default(),
             });
         }
         let shown = self.view.approval.as_mut().unwrap();
@@ -47,7 +57,11 @@ impl App {
         }
         let r = dialogs::sheet(ui, ("approval", ask.id), 540., true, |ui| {
             dialogs::sheet_title_unasked(ui, "Approve remote request?");
-            dialogs::sheet_body(ui, |ui| {
+            // Under what scrolls, so that it is in sight however much that
+            // shows.
+            let expires = expires(ui, ask);
+            let foot = OVER + expires.size().y + ui.spacing().item_spacing.y;
+            dialogs::sheet_body_over(ui, foot, |ui| {
                 ui.label(format!(
                     "{} requests “{}” in “{}”.",
                     ask.computer, ask.command.label, ask.name
@@ -63,23 +77,10 @@ impl App {
                         format!("One step of the chain {chain}. Denying it stops the chain."),
                     );
                 }
-                review(ui, ask, &mut shown.reveal);
-                ui.add_space(8.);
-                let left = ask
-                    .expires
-                    .saturating_duration_since(std::time::Instant::now())
-                    .as_secs();
-                // Of a request that is no chain, "Approve once" says it all.
-                let scope = match ask.chain {
-                    Some(_) => "Approval covers every step and retry in this run. ",
-                    None => "",
-                };
-                widgets::small_muted(
-                    ui,
-                    format!("{scope}Expires in {}:{:02}.", left / 60, left % 60),
-                );
-                ui.ctx().request_repaint_after(Duration::from_secs(1));
+                review(ui, ask, shown, &s.previews);
             });
+            ui.add_space(OVER);
+            ui.label(expires);
             ui.add_space(12.);
             dialogs::right_row(ui, |ui| {
                 if ui.button("Deny").clicked() {
@@ -96,7 +97,25 @@ impl App {
     }
 }
 
-fn review(ui: &mut Ui, ask: &Approval, reveal: &mut bool) {
+/// What an approval covers and how long there is for it, laid out.
+fn expires(ui: &Ui, ask: &Approval) -> Arc<Galley> {
+    let left = ask.expires.saturating_duration_since(Instant::now());
+    ui.ctx().request_repaint_after(Duration::from_secs(1));
+    let left = left.as_secs();
+    // Of a request that is no chain, "Approve once" says it all.
+    let scope = match ask.chain {
+        Some(_) => "Approval covers every step and retry in this run. ",
+        None => "",
+    };
+    ui.painter().layout(
+        format!("{scope}Expires in {}:{:02}.", left / 60, left % 60),
+        TextStyle::Small.resolve(ui.style()),
+        Palette::of(ui.ctx()).muted(),
+        ui.available_width(),
+    )
+}
+
+fn review(ui: &mut Ui, ask: &Approval, shown: &mut Shown, previews: &Previews) {
     let c = &ask.command;
     if !c.description.is_empty() {
         widgets::muted(ui, &c.description);
@@ -144,22 +163,36 @@ fn review(ui: &mut Ui, ask: &Approval, reveal: &mut bool) {
     if !ask.supplied.is_empty() {
         ui.add_space(8.);
         widgets::muted(ui, supplies(ask));
-        tick_mark::checkbox(ui, reveal, "Show input values and file names");
-        if *reveal {
+        // Nothing of a file is read before that: it comes from another
+        // computer.
+        tick_mark::checkbox(ui, &mut shown.reveal, "Show input values and files");
+        if shown.reveal {
+            let mut files = Files {
+                previews,
+                opened: &mut shown.opened,
+                alone: ask.files().count() == 1,
+                next: 0,
+            };
             for input in &ask.supplied {
-                given(ui, input);
+                given(ui, input, &mut files);
             }
         }
     }
 }
 
+/// The files of a request as they are listed, one input after the other.
+struct Files<'a> {
+    previews: &'a Previews,
+    opened: &'a mut Opened,
+    /// There is only one in the whole request.
+    alone: bool,
+    /// The number of the next one.
+    next: usize,
+}
+
 /// "Laptop supplies 3 inputs, with 2 files."
 fn supplies(ask: &Approval) -> String {
-    let files = ask.supplied.iter().map(|input| match &input.given {
-        Given::Files(all) => all.len(),
-        Given::Value(_) => 0,
-    });
-    let with = match files.sum::<usize>() {
+    let with = match ask.files().count() {
         0 => String::new(),
         n => format!(", with {}", widgets::plural(n as u64, "file", "files")),
     };
@@ -170,7 +203,7 @@ fn supplies(ask: &Approval) -> String {
 /// What the other computer supplies for one input, in a frame that is
 /// headed by it: a value with several lines could otherwise pass for
 /// another input and what that is given.
-fn given(ui: &mut Ui, input: &Supplied) {
+fn given(ui: &mut Ui, input: &Supplied, files: &mut Files) {
     let nothing = match &input.given {
         Given::Value(value) => value.is_empty().then_some("left empty"),
         Given::Files(all) => all.is_empty().then_some("no files"),
@@ -182,10 +215,35 @@ fn given(ui: &mut Ui, input: &Supplied) {
     parts::theirs(ui, &input.name, |ui| match &input.given {
         Given::Value(value) => text::words(ui, &text::folded(ui, value, Reader::Person)),
         Given::Files(all) => {
-            for (name, bytes) in all {
-                let file = format!("{name} · {}", units::size(*bytes));
-                text::words(ui, &text::folded(ui, &file, Reader::Person));
+            ui.add_space(4.0);
+            for (n, file) in all.iter().enumerate() {
+                if n > 0 {
+                    ui.add_space(6.0);
+                }
+                files.show(ui, &input.name, file);
             }
         }
     });
+}
+
+impl Files<'_> {
+    /// The next one, which came for the input called `of`.
+    fn show(&mut self, ui: &mut Ui, of: &str, file: &SuppliedFile) {
+        let n = self.next;
+        self.next += 1;
+        let theirs = (&*file.path, By::Other);
+        let known = Known::of(ui, self.previews, theirs, n, self.opened);
+        if self.alone {
+            self.opened.alone(&known);
+        }
+        let card = Card {
+            name: &file.name,
+            of,
+            size: Some(file.size),
+            place: None,
+            path: None,
+            known,
+        };
+        file_preview::card(ui, n, &card, self.opened);
+    }
 }

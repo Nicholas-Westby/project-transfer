@@ -4,6 +4,7 @@
 //! transfer and a compare. Who is let in is `control::access`'s to say, and
 //! the server is in `control.rs`.
 
+use super::history_files::Files;
 use super::history_tracking::Tracking;
 use super::remote_offers::{Asking, Silent};
 use super::run_clock::timed;
@@ -287,10 +288,15 @@ impl Core {
             },
             files: given.files,
         };
+        // Its program may remove them as soon as it has its answer.
+        let mut files = Files::asked(&call);
+        files.keep(&self.ui).await;
         let ran = self.follow_program(conn, &call, clock, |event| {
             if event == crate::net::RunEvent::Started && record.is_none() {
                 let source = format!("Control API · On {}", cmd.computer_name);
-                *record = Some(super::PastRun::remote(&call, source).track(&self.ui, clock));
+                let run = super::PastRun::remote(&call, source);
+                let run = run.with_files(files.listed.clone());
+                *record = Some(run.track(&self.ui, clock));
             }
             if let Some(record) = record {
                 record.told(&event);

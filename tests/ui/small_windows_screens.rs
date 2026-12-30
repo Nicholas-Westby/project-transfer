@@ -4,6 +4,7 @@ use super::small_windows::H;
 use crate::ui_support::batch::{id, push_batch};
 use crate::ui_support::compact::{compact, crowded, every_kind};
 use crate::ui_support::notes::note;
+use crate::ui_support::run_files::until_read;
 use crate::ui_support::{
     FakeBackend, NoPicker, build, sample_preview, with_older_pairing, with_pair_again_prompt,
 };
@@ -12,6 +13,7 @@ use egui_kittest::kittest::Queryable;
 use project_transfer::core::{OutgoingPairView, PairState, TransferState, UiState};
 use project_transfer::model::Direction;
 use project_transfer::transfer::projects::now_ms;
+use project_transfer::ui::Backend;
 use project_transfer::viewer::{Copies, FileAsk, FileView, Opener, Shown};
 use std::sync::Arc;
 
@@ -245,6 +247,7 @@ pub(super) const SCREENS: &[Screen] = &[
 pub(super) fn at(screen: &Screen, size: [f32; 2]) -> H {
     let fake = FakeBackend::seeded();
     fake.update(screen.set);
+    let previews = fake.snapshot().previews;
     let mut h = build(fake, Box::new(NoPicker), size, 1.0, false);
     for label in screen.open {
         // The opener, not a menu of the same name.
@@ -254,7 +257,7 @@ pub(super) fn at(screen: &Screen, size: [f32; 2]) -> H {
         };
         h.get_by(|n| n.role() != Role::Menu && n.label().is_some_and(named))
             .click_accesskit();
-        h.run_ok();
+        until_read(&mut h, &previews);
     }
     h
 }

@@ -1,6 +1,7 @@
 //! A one-use local decision. The waiting task owns the request and the
 //! values. Disconnect, Stop, a timeout or a dropped task removes the sheet.
 use super::alerts::Alert;
+use super::history_files::{Seen, smaller};
 use super::{Core, StateHandle};
 use crate::chain::{Chain, Ready, Shown};
 use crate::model::{Command, InstanceId, Project, ProjectId};
@@ -44,8 +45,16 @@ pub struct Supplied {
 #[derive(Clone, PartialEq)]
 pub enum Given {
     Value(String),
-    /// Each file's name and how many bytes it has.
-    Files(Vec<(String, u64)>),
+    Files(Vec<SuppliedFile>),
+}
+
+/// A file that came for a run, which is on this computer by now.
+#[derive(Clone, PartialEq)]
+pub struct SuppliedFile {
+    pub name: String,
+    pub size: u64,
+    /// Where its copy is, until the run ends or is turned away.
+    pub path: PathBuf,
 }
 
 impl std::fmt::Debug for Approval {
@@ -103,9 +112,14 @@ impl Approval {
         let supplied = asked.into_iter().map(|(key, name, kind)| {
             let given = match kind.files() {
                 Some(_) => {
-                    let sent = files.into_iter().flat_map(RunFolder::files);
-                    let mine = sent.filter(|f| f.var == key);
-                    Given::Files(mine.map(|f| (f.name.clone(), f.size)).collect())
+                    let sent = files.into_iter().flat_map(RunFolder::copies);
+                    let mine = sent.filter(|(f, _)| f.var == key);
+                    let mine = mine.map(|(f, path)| SuppliedFile {
+                        name: f.name.clone(),
+                        size: f.size,
+                        path,
+                    });
+                    Given::Files(mine.collect())
                 }
                 None => {
                     let value = values.iter().find(|(var, _)| *var == key);
@@ -115,6 +129,14 @@ impl Approval {
             Supplied { name, given }
         });
         self.supplied = supplied.collect();
+    }
+
+    /// The files that came for all of its inputs.
+    pub fn files(&self) -> impl Iterator<Item = &SuppliedFile> {
+        self.supplied.iter().flat_map(|input| match &input.given {
+            Given::Files(all) => all.as_slice(),
+            Given::Value(_) => &[],
+        })
     }
 
     pub(crate) fn unchanged(&self, p: &Project, c: &Command, steps: Option<&Chain<Ready>>) -> bool {
@@ -174,9 +196,10 @@ impl Core {
         }
     }
 
-    /// Waits for this computer's user to allow `request`. A no, or no
-    /// answer in time, is said here, whatever it was that asked.
-    pub(super) async fn approve(&self, mut request: Arc<Approval>) -> Result<(), Refusal> {
+    /// Waits for this computer's user to allow `request`, and returns what
+    /// showed of its files as they did. A no, or no answer in time, is said
+    /// here, whatever it was that asked.
+    pub(super) async fn approve(&self, mut request: Arc<Approval>) -> Result<Seen, Refusal> {
         let me = self.shared.settings.read().await.clone();
         let limit = me.remote_timeout.duration();
         Arc::make_mut(&mut request).expires = std::time::Instant::now() + limit;
@@ -212,7 +235,12 @@ impl Core {
                 }
                 choice = reply.changed() => {
                     if choice.is_ok() && *reply.borrow() {
-                        return Ok(());
+                        // Before its sheet closes, which drops them.
+                        let previews = self.ui.lock().previews.clone();
+                        let seen = |f: &SuppliedFile| {
+                            Some((f.path.clone(), previews.read_of(&f.path)?))
+                        };
+                        return Ok(smaller(request.files().filter_map(seen).collect()).await);
                     }
                     self.ui.info(format!(
                         "Denied {}'s request to run `{}`.",

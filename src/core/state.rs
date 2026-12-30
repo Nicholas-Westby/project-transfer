@@ -46,6 +46,8 @@ pub struct UiState {
     /// The selected peer's projects, as of its last status answer.
     pub remote_projects: HashMap<ProjectId, RemoteProject>,
     pub approvals: Vec<Arc<super::Approval>>,
+    /// What the open sheet shows of the files that go with a run.
+    pub previews: crate::run_files::Previews,
     pub(super) decisions: HashMap<uuid::Uuid, tokio::sync::watch::Sender<bool>>,
     pub history: super::History,
     pub recovery: Option<Arc<crate::recovery::Listing>>,
@@ -127,6 +129,7 @@ impl UiState {
             by_program: None,
             remote_projects: HashMap::new(),
             approvals: Vec::new(),
+            previews: Default::default(),
             decisions: HashMap::new(),
             history: Default::default(),
             recovery: None,

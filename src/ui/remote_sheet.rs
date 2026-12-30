@@ -3,6 +3,7 @@
 //! the sheet that asks for a command's input values before it runs.
 
 use super::chain_view::{StepValues, steps_with_boxes};
+use super::input_files::Chooser;
 use super::input_values::{Judge, Values};
 use super::organize::Item;
 use super::remote_rows::offered;
@@ -193,7 +194,10 @@ impl App {
         };
         let name = &peer.peer.name;
         let judge = Judge::There(c.os);
-        let picker = &*self.picker;
+        let chooser = Chooser {
+            picker: &*self.picker,
+            previews: &s.previews,
+        };
         d.follow(c);
         let wide = match c.chain.is_some() {
             true => 600.0,
@@ -221,12 +225,12 @@ impl App {
                                 ),
                             );
                         }
-                        steps_with_boxes(ui, &o.chain, &mut d.steps, (judge, c.os), picker);
+                        steps_with_boxes(ui, &o.chain, &mut d.steps, (judge, c.os), chooser);
                     }
                     None => {
                         script(ui, &c.line, Palette::of(ui.ctx()).muted());
                         d.values
-                            .boxes(ui, &c.line, &c.input_types, judge, picker, &[]);
+                            .boxes(ui, &c.line, &c.input_types, judge, chooser, &[]);
                     }
                 }
                 ui.add_space(6.0);

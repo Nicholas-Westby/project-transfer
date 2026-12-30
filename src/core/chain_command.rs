@@ -4,6 +4,7 @@
 use super::RunClock;
 use super::chain_pieces::Pieces;
 use super::chain_steps::{Halt, Steps, Turn, Went};
+use super::history_files::of_step;
 use super::run_files_here::with_files;
 use super::runs::Shown;
 use super::state::RunStatus;
@@ -145,13 +146,15 @@ impl Steps<'_> {
             return Err(Halt::Stopped);
         }
         let (tx, rx) = commands::ahead();
+        let files = folder.as_ref().map(|f| of_step(self.run, turn.number, f));
         let record = super::PastRun::here(
             project,
             c.id,
             self.run.step_source(project),
             &env,
             folder.as_ref(),
-        );
+        )
+        .with_files(files.unwrap_or_default());
         let mut env = self.core.environment(c, env);
         // `still` has just held it to where the chain's project is now.
         let home = runs_in(&self.run.project).map(|home| home.display().to_string());

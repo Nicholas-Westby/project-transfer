@@ -1,8 +1,10 @@
-//! Inputs that take files: chosen in a run sheet, with what is wrong with
-//! them, and on their way to the computer that runs the command.
+//! Inputs that take files: chosen in a run sheet, with what shows of them
+//! and what is wrong with them, and on their way to the computer that runs
+//! the command.
 
 use super::FakeBackend;
 use crate::ui_support::remote::{self, DESKTOP, TOKEN};
+use crate::ui_support::{pictures, run_files};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -10,7 +12,7 @@ use project_transfer::commands::command_hash;
 use project_transfer::core::{CommandRun, RunStatus};
 use project_transfer::input_types::{InputType, TypedInput};
 use project_transfer::model::{Command, Os, ThemeChoice};
-use project_transfer::ui::App;
+use project_transfer::ui::{App, Backend};
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -51,25 +53,27 @@ fn types() -> Vec<TypedInput> {
     ]
 }
 
+const DESCRIPTION: &str = "\
+Sign in with a code instead of a password.
+
+- The login page asks for the code that the app shows.
+- A wrong code says so under the field, and the field keeps what was typed.
+
+To try it, run `cargo run -- --demo` and sign in as `gardener`.
+";
+
 /// A pull request's description and screenshots, as an agent might have
-/// left them; `twice` adds a second `login.png` from another folder.
-fn prepared(dir: &Path, twice: bool) -> Vec<PathBuf> {
-    let write = |rel: &str, bytes: usize| {
-        let at = dir.join(rel);
-        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
-        std::fs::write(&at, vec![b'x'; bytes]).unwrap();
-        at
-    };
-    let mut all = vec![
-        write("pr/description.md", 1_240),
-        write("pr/shots/login.png", 245_310),
-        write("pr/shots/login-error.png", 198_020),
-        write("pr/shots/home.png", 312_640),
-    ];
-    if twice {
-        all.push(write("pr/old/login.png", 240_100));
-    }
-    all
+/// left them, and a second `login.png` from another folder.
+fn prepared() -> [PathBuf; 5] {
+    let dir = run_files::folder().join("pr");
+    let write = |name: &str, bytes: &[u8]| run_files::write(&dir, name, bytes);
+    [
+        write("description.md", DESCRIPTION.as_bytes()),
+        write("shots/login.png", &pictures::login(false)),
+        write("shots/login-error.png", &pictures::login(true)),
+        write("shots/home.png", &pictures::plan()),
+        write("old/login.png", &pictures::login(false)),
+    ]
 }
 
 /// The seed with an Open a pull request command here.
@@ -134,22 +138,22 @@ fn choose(h: &mut Window, files: &[PathBuf]) {
 }
 
 fn shot(dir: &Path, name: &str, fake: Arc<FakeBackend>, setup: impl FnOnce(&mut Window)) {
+    let previews = fake.snapshot().previews;
     let mut h = super::window(fake, [1100.0, 1040.0]);
     h.run_ok();
     setup(&mut h);
-    h.run_ok();
+    run_files::until_read(&mut h, &previews);
     super::finish(dir, name, &mut h);
 }
 
 pub fn all(dir: &Path) {
-    let files = tempfile::tempdir().unwrap();
-    let chosen = prepared(files.path(), false);
+    let twice = prepared();
+    let chosen = &twice[..4];
     shot(dir, "17n-run-files-chosen", here(), |h| {
         click(h, "Run Open a pull request");
         type_into(h, "Title", "Fix the login page");
-        choose(h, &chosen);
+        choose(h, chosen);
     });
-    let twice = prepared(files.path(), true);
     shot(dir, "17o-run-files-problems", here(), |h| {
         click(h, "Run Open a pull request");
         let shots: Vec<&Path> = twice[1..].iter().map(PathBuf::as_path).collect();
@@ -157,12 +161,36 @@ pub fn all(dir: &Path) {
         click(h, "Add files… for Screenshots");
         click(h, "Run Open a pull request");
     });
+    // Of a long text the start, and what comes after it.
+    for (name, theme) in [
+        ("17n-run-files-long-text", ThemeChoice::Dark),
+        ("17n-run-files-long-text-light", ThemeChoice::Light),
+    ] {
+        let fake = here();
+        fake.update(|s| s.me.theme = theme);
+        let previews = fake.snapshot().previews;
+        shot(dir, name, fake, |h| {
+            let log: Vec<String> = (1..=2_000)
+                .map(|n| format!("bed {n}: watered in {} s", 7 + n * 13 % 40))
+                .collect();
+            let dir = run_files::folder().join("pr");
+            let log = run_files::write(&dir, "watering.log", log.join("\n").as_bytes());
+            click(h, "Run Open a pull request");
+            choose(h, &[log, chosen[1].clone(), chosen[3].clone()]);
+            click(h, "View watering.log for Body");
+            run_files::until_read(h, &previews);
+            let rest = "Show all 2,000 lines of watering.log for Body";
+            h.get_by_label(rest).scroll_to_me();
+            h.run_ok();
+        });
+    }
     let light = there();
     light.update(|s| s.me.theme = ThemeChoice::Light);
     shot(dir, "17p-run-remote-files-light", light, |h| {
         click(h, "Run Open a pull request");
         type_into(h, "Title", "Fix the login page");
-        choose(h, &chosen);
+        choose(h, chosen);
+        click(h, "View description.md for Body");
     });
     let sending = there();
     sending.update(|s| {

@@ -55,6 +55,7 @@ mod file_notes;
 mod file_pair;
 mod file_panes;
 mod file_place;
+mod file_preview;
 mod file_room;
 mod file_steps;
 mod file_strip;
@@ -76,6 +77,7 @@ pub mod help;
 mod help_keys;
 mod help_search;
 pub mod history;
+mod history_inputs;
 mod history_output;
 mod home;
 mod home_groups;
@@ -372,6 +374,7 @@ impl App {
         self.pairing(ui, &s);
         self.proposals(ui, &s);
         self.approvals(ui, &s);
+        s.previews.tidy(ui.ctx());
         self.tour.show(ui);
         sheets::end(ui.ctx());
         // Once everything is laid out: where the keyboard is is known.

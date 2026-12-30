@@ -5,6 +5,7 @@
 
 use super::chain_editor::{self, live};
 use super::chain_view::{StepValues, steps_with_boxes};
+use super::input_files::Chooser;
 use super::input_values::Judge;
 use super::run_sheet::description;
 use super::{App, Sheet, dialogs, widgets};
@@ -64,7 +65,10 @@ impl App {
         }
         let changed = now != d.hash;
         let blank = d.values.blank();
-        let picker = &*self.picker;
+        let chooser = Chooser {
+            picker: &*self.picker,
+            previews: &s.previews,
+        };
         let r = dialogs::sheet(ui, "review chain", 600.0, blank, |ui| {
             dialogs::sheet_title(ui, &format!("Run {}?", c.label));
             dialogs::sheet_body(ui, |ui| {
@@ -93,7 +97,7 @@ impl App {
                 widgets::small_muted(ui, HOW_IT_RUNS);
                 ui.add_space(8.0);
                 let on = (judge, Os::current());
-                steps_with_boxes(ui, shown, &mut d.values, on, picker);
+                steps_with_boxes(ui, shown, &mut d.values, on, chooser);
             });
             let label = match (&now, changed) {
                 (Err(_), _) if needs_folder.is_some() => "Choose primary folder…",

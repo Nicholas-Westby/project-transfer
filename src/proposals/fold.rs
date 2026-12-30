@@ -180,7 +180,9 @@ fn run_of(chars: &[char]) -> usize {
 fn runs(run: &[char], reader: Reader) -> Option<String> {
     let c = run[0];
     let n = run.len();
-    let coded = hides(c) || BRACKETS.contains(&c) || (reader == Reader::Shell && mimics(c));
+    // No proposal has a control character, but a file of a run can.
+    let hidden = hides(c) || c.is_control();
+    let coded = hidden || BRACKETS.contains(&c) || (reader == Reader::Shell && mimics(c));
     let code = || format!("U+{:04X}", u32::from(c));
     match (c == ' ' || c == '\t', coded) {
         (true, _) if n >= SPACES => Some(spaces(run)),

@@ -7,6 +7,8 @@
 mod fill;
 mod gather;
 mod names;
+pub mod preview;
+mod previews;
 mod space;
 mod store;
 
@@ -14,6 +16,8 @@ pub use fill::{Copied, Unkept};
 pub(crate) use fill::{Wanted, take};
 pub use gather::{Local, gather, unchanged};
 pub use names::{batch_problem, name_problem, reading_problem};
+pub use preview::{Excerpt, Look, Preview, online};
+pub use previews::Previews;
 pub(crate) use space::free as free_room;
 pub use store::{RunFolder, Store};
 

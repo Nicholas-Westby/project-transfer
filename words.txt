@@ -544,9 +544,17 @@
 16's
 16-add-backup
 16-approval
+16-approval-alone
 16-approval-inputs
 16-approval-inputs-light
 16-approval-inputs-small
+16-approval-inputs-smallest
+16-approval-long
+16-approval-long-light
+16-approval-picture
+16-approval-picture-light
+16-approval-text
+16-approval-text-light
 16-backup
 16-bit
 16-command-editor
@@ -555,6 +563,12 @@
 16-edit-backup
 16-history
 16-history-clear
+16-history-files
+16-history-files-dropped
+16-history-files-light
+16-history-files-small
+16-history-files-smallest
+16-history-files-text
 16-history-filter
 16-history-narrow
 16-history-newer
@@ -614,6 +628,8 @@
 17l-settings-types-unsaved
 17m-run-type-not-known
 17n-run-files-chosen
+17n-run-files-long-text
+17n-run-files-long-text-light
 17o-run-files-problems
 17p-run-remote-files-light
 17q-run-remote-files-sending
@@ -1209,6 +1225,7 @@
 8e0b5d2c-1f64-4c1d-b7a2-60c9e3f4d581
 8fbaff
 8fe8f4
+8mb
 8x
 900x600
 90f4db
@@ -1684,6 +1701,7 @@ attention
 attic
 attr
 attribute
+attributes
 attribution
 au
 audible
@@ -1886,6 +1904,7 @@ better
 between
 bevel
 beyond
+bf
 bfs
 bg
 bi
@@ -1961,6 +1980,7 @@ body-file
 bogus
 boilerplate
 bold
+bomb
 bonjour
 book
 bookkeeping
@@ -2266,6 +2286,7 @@ chard
 charge
 chars
 charset
+chart
 chatty
 cheap
 cheapest
@@ -2326,6 +2347,7 @@ circle's
 circles
 city
 cjk
+cjs
 ck
 cksum
 claim
@@ -2813,6 +2835,7 @@ database
 databases
 databricks
 dataframe
+dataless
 date
 dated
 dates
@@ -3503,6 +3526,7 @@ except
 exception
 exceptions
 excepts
+excerpt
 excess
 exchange
 exchanged
@@ -3681,6 +3705,7 @@ fdc16b
 fdd0
 fdef
 fdeflate
+fdp
 fe00
 fe0e
 fe0f
@@ -4004,6 +4029,7 @@ frequencies
 frequency
 frequent
 fresh
+friday
 friend
 friends
 from
@@ -4074,6 +4100,7 @@ garden-planner
 garden-planner's
 garden-planner-for-the-community-allotment-beds
 garden-planner-web-application-frontend-next
+gardener
 gardener's
 gardens
 garlic
@@ -4407,6 +4434,7 @@ highlighted
 highlighting
 highlights
 hill
+hills
 hindi
 hint
 hinted
@@ -5252,6 +5280,7 @@ ls-tree
 lsregister
 lt
 lts
+lua
 lucky
 lufs
 luma
@@ -5388,6 +5417,7 @@ measure
 measured
 measures
 measuring
+mebibyte
 mechanical
 media
 medial
@@ -5450,6 +5480,7 @@ might
 mighty
 migrate
 million
+millions
 millis
 millisecond
 milliseconds
@@ -5506,6 +5537,7 @@ mixed-case
 mixes
 mixing
 mjpg
+mjs
 mkdir
 mklink
 mkv
@@ -5584,6 +5616,7 @@ mown
 moxcms
 mp
 mp4
+mp42isom
 mpe
 mpeg
 mpegs
@@ -6310,6 +6343,7 @@ photo
 photo-diary
 photos
 photoshop
+php
 phrase
 phrase-changes
 phrases
@@ -6669,6 +6703,7 @@ pscustomobject
 psd
 psecurity
 psexecutionpolicypreference
+psm1
 psmodulepath
 pt
 pt-a
@@ -7557,6 +7592,7 @@ session's
 session-only
 sessions
 set
+set-content
 setfd
 setlocale
 sets
@@ -7579,6 +7615,7 @@ seventh
 seventy
 several
 sewn
+sf
 sh
 sha
 sha-2
@@ -7657,6 +7694,9 @@ shorter
 shortest
 shortly
 shot
+shot-0
+shot-1
+shot-12
 shots
 should
 shoulders
@@ -7924,6 +7964,7 @@ splits
 splitter
 splunk
 splˈʌŋk
+spoil
 spoken
 spoof
 spot
@@ -8439,6 +8480,7 @@ throttle
 through
 throughout
 throw
+thumb
 thumbnail
 thumbnailid
 thumbnailing
@@ -8952,7 +8994,6 @@ updates
 updating
 uped
 upgrade
-uploaded
 uploads
 upon
 upper
@@ -9029,6 +9070,7 @@ vary
 vault
 vbn
 vbr
+vbs
 ve
 vec
 vec2

@@ -1,8 +1,10 @@
 //! Inputs that take files, in a run sheet: the files are chosen with the
-//! system's picker, listed with their sizes and taken off one at a time,
-//! and what is wrong with them is said before the run is asked for.
+//! system's picker, listed with their sizes and what shows of them, and
+//! taken off one at a time, and what is wrong with them is said before the
+//! run is asked for.
 
 use crate::ui_support::remote::{self, DESKTOP, TOKEN};
+use crate::ui_support::run_files::until_read;
 use crate::ui_support::typed::{click_last_button, open_run, typed, with_release};
 use crate::ui_support::{FakeBackend, TEST_SIZE, build};
 use egui::accesskit::Role;
@@ -16,7 +18,7 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-const LINE: &str = "./publish.sh \"$INPUT_NOTES\" \"$INPUT_SHOTS\"";
+pub(super) const LINE: &str = "./publish.sh \"$INPUT_NOTES\" \"$INPUT_SHOTS\"";
 
 /// Hands out the files queued for it, one choice at a time, and keeps
 /// what it was asked.
@@ -45,7 +47,7 @@ impl FolderPicker for Picker {
 }
 
 /// A pull request's notes and two screenshots, in `dir`.
-fn prepared(dir: &Path) -> [PathBuf; 3] {
+pub(super) fn prepared(dir: &Path) -> [PathBuf; 3] {
     let [notes, a, b] = ["notes.md", "a.png", "b.png"].map(|n| dir.join(n));
     std::fs::write(&notes, "ready\n").unwrap();
     std::fs::write(&a, vec![0u8; 1500]).unwrap();
@@ -53,18 +55,18 @@ fn prepared(dir: &Path) -> [PathBuf; 3] {
     [notes, a, b]
 }
 
-fn app(fake: Arc<FakeBackend>, picker: &Picker) -> Harness<'static, App> {
+pub(super) fn app(fake: Arc<FakeBackend>, picker: &Picker) -> Harness<'static, App> {
     let mut h = build(fake, Box::new(picker.clone()), TEST_SIZE, 1.0, false);
     h.run();
     h
 }
 
-fn click(h: &mut Harness<'static, App>, name: &str) {
+pub(super) fn click(h: &mut Harness<'static, App>, name: &str) {
     h.get_by_role_and_label(Role::Button, name).click();
     h.run();
 }
 
-fn publish() -> Vec<project_transfer::input_types::TypedInput> {
+pub(super) fn publish() -> Vec<project_transfer::input_types::TypedInput> {
     vec![typed("INPUT_NOTES", "file"), typed("INPUT_SHOTS", "files")]
 }
 
@@ -145,13 +147,24 @@ fn files_are_chosen_listed_and_taken_off_before_the_run() {
     );
     // With one chosen, the button says the next replaces it.
     h.get_by_role_and_label(Role::Button, "Choose another file… for Notes");
-    h.get_by_label("notes.md · 6 bytes");
-    h.get_by_label("a.png · 1.5 KB");
-    h.get_by_label("b.png · 20 bytes");
-    h.get_by_label_contains("2 files, 1.5 KB. Any number of files, up to 100 and 1.0 GB in all.");
+    until_read(&mut h, &fake.snapshot().previews);
+    for (name, what) in [
+        ("notes.md", "Text, 1 line · 6 bytes"),
+        ("a.png", "Can't be shown here · 1.5 KB"),
+        ("b.png", "Can't be shown here · 20 bytes"),
+    ] {
+        h.get_by_label(name);
+        h.get_by_label(what);
+    }
+    h.get_by_label_contains("Any number of files, up to 100 and 1.0 GB in all.");
+    // Over the list, which many files make long.
+    let total = h.get_by_label("2 files, 1.5 KB").rect();
+    let button = h.get_by_label("Add files… for Shots").rect();
+    assert!(total.left() > button.right() && button.y_range().contains(total.center().y));
     click(&mut h, "Remove a.png from Shots");
-    assert!(h.query_by_label("a.png · 1.5 KB").is_none());
-    h.get_by_label_contains("1 file, 20 bytes.");
+    assert!(h.query_by_label("a.png").is_none());
+    // Its card says how large a single one is.
+    assert!(h.query_by_label_contains("1 file, ").is_none());
 
     click_last_button(&mut h, "Run Release");
     let sent = fake.actions();
@@ -207,14 +220,17 @@ fn files_of_the_same_name_say_where_they_are() {
         .unwrap()
         .to_string_lossy()
         .into_owned();
-    h.get_by_label(&format!("a.png · 1.5 KB · in {here}"));
-    h.get_by_label("A.png · 20 bytes · in old");
+    until_read(&mut h, &fake.snapshot().previews);
+    let none = "Can't be shown here";
+    h.get_by_label(&format!("{none} · 1.5 KB · in {here}"));
+    h.get_by_label(&format!("{none} · 20 bytes · in old"));
     // The whole path, for a keyboard and a screen reader too.
     let remove = h.get_by_label("Remove A.png in old from Shots");
     let told = remove.accesskit_node().description().unwrap_or_default();
     assert_eq!(told, again.display().to_string());
     click(&mut h, "Remove A.png in old from Shots");
-    h.get_by_label("a.png · 1.5 KB");
+    h.get_by_label("a.png");
+    h.get_by_label(&format!("{none} · 1.5 KB"));
 }
 
 #[test]
@@ -229,6 +245,7 @@ fn a_file_that_went_after_it_was_chosen_keeps_the_command_from_running() {
     open_run(&mut h);
     click(&mut h, "Choose a file… for Notes");
     click(&mut h, "Add files… for Shots");
+    until_read(&mut h, &fake.snapshot().previews);
     std::fs::remove_file(&a).unwrap();
     click_last_button(&mut h, "Run Release");
     assert!(fake.actions().is_empty());
@@ -270,6 +287,7 @@ fn files_for_another_computer_are_sent_with_the_run() {
         "The values and copies of the files go to Desktop Swift Heron, which runs the command \
          with them.",
     );
+    until_read(&mut h, &fake.snapshot().previews);
     click_last_button(&mut h, "Run API token");
     let project = fake.snapshot().projects[0].id;
     assert_eq!(
@@ -312,6 +330,7 @@ fn names_are_held_to_the_rules_of_the_computer_that_runs_the_command() {
         "con.md` has a name Windows keeps for a device, and the command runs on Windows. Rename \
          the file, then try again.",
     );
+    until_read(&mut h, &fake.snapshot().previews);
     click_last_button(&mut h, "Run API token");
     assert!(fake.actions().is_empty());
 }

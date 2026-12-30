@@ -17,6 +17,7 @@ mod described;
 mod found;
 mod general;
 mod groups;
+mod history_files;
 mod ignore;
 mod inputs;
 mod last_started;

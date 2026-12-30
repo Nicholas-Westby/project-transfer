@@ -4,6 +4,7 @@
 //! its commands has one only while it runs (`chain_steps`).
 
 use super::chain_steps::{Halt, Steps};
+use super::history_files::{Files, PastFile, Seen};
 use super::run_clock::timed;
 use super::runs::Reservation;
 use super::state::{CommandRun, RunStatus};
@@ -30,6 +31,8 @@ pub(super) struct ChainRun {
     pub(super) clock: RunClock,
     /// Its place in the history, which keeps what every part of it prints.
     pub(super) entry: Uuid,
+    /// What the history has of the files in `args`, once it runs.
+    pub(super) files: Vec<PastFile>,
 }
 
 impl ChainRun {
@@ -66,6 +69,9 @@ pub(super) struct Asking {
     /// The files that came with the run, which go when it does. Each time
     /// a command runs, it gets copies of its own.
     pub(super) _files: Option<RunFolder>,
+    /// What this computer's user saw of them before they approved the run,
+    /// until it starts.
+    pub(super) seen: Seen,
 }
 
 impl Core {
@@ -115,6 +121,7 @@ impl Core {
                 asker: None,
                 clock: shown.clock.clone(),
                 entry: Uuid::new_v4(),
+                files: Vec::new(),
             };
             (c.label.clone(), run)
         };
@@ -141,7 +148,7 @@ impl Core {
     /// long it took.
     pub(super) fn run_steps(
         &self,
-        run: ChainRun,
+        mut run: ChainRun,
         held: Reservation,
         ended: impl FnOnce(&RunStatus, Option<Duration>) + Send + 'static,
     ) {
@@ -149,9 +156,12 @@ impl Core {
             .starts
             .record(run.project.id, run.id, std::time::Instant::now());
         run.clock.start();
+        let mut files = Files::of_chain(&mut run);
+        run.files.clone_from(&files.listed);
         let record = super::PastRun::chain(&run).track(&self.ui, &run.clock);
         let core = self.clone();
         tokio::spawn(async move {
+            files.keep(&core.ui).await;
             let chain = run
                 .project
                 .commands

@@ -7,8 +7,9 @@ use crate::api_support::api;
 use crate::core_support::{wait, wait_soon};
 use crate::remote_support::*;
 use project_transfer::command_text::CommandText;
-use project_transfer::core::{Action, RunStatus};
+use project_transfer::core::{Action, Kept, RunStatus};
 use project_transfer::input_types::{InputType, TypedInput};
+use project_transfer::run_files::Look;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -103,11 +104,26 @@ fn a_run_gets_copies_of_the_askers_files_which_go_when_it_ends() {
         ),
     ] {
         let past = history.recent(garden, row).next().unwrap();
-        assert_eq!(past.parameters.len(), 3);
+        assert!(past.parameters.is_empty(), "{:?}", past.parameters);
+        assert_eq!(past.files.len(), 3);
         for path in shots.iter().chain([&body]) {
             let name = path.file_name().unwrap().to_string_lossy();
-            assert!(past.parameters.iter().any(|(_, value)| *value == name));
+            assert!(past.files.iter().any(|f| f.name == name));
         }
+    }
+    // What each computer keeps of them doesn't go with the copies.
+    for (core, row) in [
+        (&pair.host, Row::Here(pr)),
+        (&pair.sandbox, Row::There(pair.host_id, pr)),
+    ] {
+        wait(core, "a preview of the text", |s| {
+            let past = s.history.recent(garden, row).next().unwrap();
+            let body = past.files.iter().find(|f| f.name == "pr.md").unwrap();
+            let Kept::Preview(shown) = body.kept() else {
+                return false;
+            };
+            matches!(&shown.look, Look::Text(e) if e.text == "# Fix the login page")
+        });
     }
     // How many and how much, and none of their names.
     wait(&pair.host, "the host to say what came", |s| {

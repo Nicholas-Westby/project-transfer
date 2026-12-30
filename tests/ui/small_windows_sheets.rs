@@ -7,7 +7,7 @@ use super::small_windows_screens::Screen;
 use crate::ui_support::compact::crowded;
 use crate::ui_support::nested::deep;
 use crate::ui_support::remote::{self, DESKTOP, LAPTOP};
-use crate::ui_support::{chains, proposals, seed};
+use crate::ui_support::{chains, proposals, run_files, seed};
 use project_transfer::core::{Approval, Given, Supplied, UiState};
 use project_transfer::notifications::{Kind, Notification, Received};
 use std::sync::Arc;
@@ -17,17 +17,14 @@ use uuid::Uuid;
 fn approval(s: &mut UiState) {
     let p = &s.projects[0];
     let mut ask = Approval::new(DESKTOP, "Desktop Swift Heron", p, &p.commands[0]);
-    let files = (1..=4).map(|n| (format!("plan of the garden, sheet {n}.png"), 214_300));
     let long = "Moves the garden to the new server.\n".repeat(6);
-    ask.supplied = [
-        ("Notes", Given::Value(long)),
-        ("Plans", Given::Files(files.collect())),
-    ]
-    .map(|(name, given)| Supplied {
-        name: name.into(),
-        given,
-    })
-    .into();
+    ask.supplied = vec![
+        Supplied {
+            name: "Notes".into(),
+            given: Given::Value(long),
+        },
+        run_files::supplied("Plans", &run_files::release()),
+    ];
     s.approvals.push(ask.into());
 }
 
@@ -79,7 +76,16 @@ pub(super) const SCREENS: &[Screen] = &[
     Screen {
         name: "a run to approve",
         set: approval,
-        open: &["Show input values and file names"],
+        open: &["Show input values and files"],
+    },
+    Screen {
+        name: "a run to approve with a text and a picture open",
+        set: approval,
+        open: &[
+            "Show input values and files",
+            "View release-notes.md for Plans",
+            "View login.png for Plans",
+        ],
     },
     Screen {
         name: "Organize",

@@ -481,6 +481,7 @@ GlobSet
 GlobSetBuilder
 GrantKind
 GrantUse
+GrayImage
 GreenScreen
 GroupEdit
 GroupKind
@@ -805,6 +806,7 @@ PartGone
 PartialEq
 PartialOrd
 PasswordInput
+PastFile
 PastRun
 PathBuf
 PathShape
@@ -1127,6 +1129,7 @@ SubjectPublicKeyInfo
 SubscriberExt
 SubscriberInitExt
 SuggestPaths
+SuppliedFile
 SyncChoice
 SyncDetails
 SyncProject

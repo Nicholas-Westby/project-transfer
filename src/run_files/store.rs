@@ -230,6 +230,12 @@ impl RunFolder {
         each.collect()
     }
 
+    /// Each file with where its copy is.
+    pub fn copies(&self) -> impl Iterator<Item = (&SentFile, PathBuf)> {
+        let each = self.sent.iter();
+        each.filter_map(|f| Some((f, self.place_of(f)?)))
+    }
+
     /// Where `f`, one of the files announced, goes.
     pub(super) fn place_of(&self, f: &SentFile) -> Option<PathBuf> {
         let input = self.inputs.iter().find(|i| i.var == f.var)?;

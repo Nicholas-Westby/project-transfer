@@ -78,13 +78,16 @@ fn a_file_with_a_long_name_can_still_be_taken_off() {
             let mut h = build(fake, Box::new(picker), size, 1.0, false);
             click(&mut h, "Run Release");
             click(&mut h, "Add files… for Shots");
-            let (text, remove) = (
-                format!("{name} · 6 bytes"),
-                format!("Remove {name} from Shots"),
+            let remove = format!("Remove {name} from Shots");
+            let (text, at) = (h.get_by_label(name).rect(), h.get_by_label(&remove).rect());
+            assert!(
+                at.left() >= text.right() - SLACK,
+                "{remove} at {at} by {name} at {text}"
             );
-            beside(&h, &text, &remove);
-            end(&h, "Run Release", &[&text, &remove])
+            (end(&h, "Run Release", &[name, &remove]), at)
         });
+        // The button too is where it is for a short name, and not after the
+        // last line of a long one.
         assert_eq!(ends[0], ends[1], "{size:?}");
     }
 }

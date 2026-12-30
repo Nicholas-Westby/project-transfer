@@ -4,6 +4,7 @@
 //! who asked, and that user can stop it. A chain goes by the same checks and
 //! takes its turn the same way, and then runs as `remote_chain` has it.
 
+use super::history_files::{Files, PastFile, Seen};
 use super::remote_checks::{Allowed, Asker};
 use super::run_clock::timed;
 use super::state::{CommandRun, RunStatus};
@@ -62,7 +63,8 @@ impl Core {
         run: &RunOf,
         mut files: Option<RunFolder>,
     ) -> Result<RemoteRun, Refusal> {
-        let mut approved: Option<Arc<Approval>> = None;
+        let mut approved: Option<(Arc<Approval>, Seen)> = None;
+        let mut read = None;
         loop {
             // Listening before looking, so a run that ends in between
             // isn't missed.
@@ -70,11 +72,11 @@ impl Core {
             tokio::pin!(ended);
             ended.as_mut().enable();
             {
-                let _starting = self.shared.starts.gate.lock().await;
+                let starting = self.shared.starts.gate.lock().await;
                 // Read again each turn: its user may have changed it since.
                 let allowed = self.allowed(who, run).await?;
                 let steps = allowed.steps.as_ref();
-                if let Some(shown) = &approved
+                if let Some((shown, _)) = &approved
                     && !shown.unchanged(&allowed.project, &allowed.command, steps)
                 {
                     return Err(super::approval::changed());
@@ -87,22 +89,28 @@ impl Core {
                         let mut request = Approval::new(who.id, who.name, p, c).with_steps(steps);
                         request.supply(&run.inputs, files.as_ref());
                         // Do not hold the global start lock while someone reads.
-                        drop(_starting);
+                        drop(starting);
                         let request = Arc::new(request);
-                        self.approve(request.clone()).await?;
-                        approved = Some(request);
+                        let seen = self.approve(request.clone()).await?;
+                        approved = Some((request, seen));
                         continue;
                     }
-                    return match env {
-                        Some(env) => self.start(who, allowed, env, files),
-                        None => Ok(self.start_chain(
-                            who,
-                            allowed,
-                            approved.is_some(),
-                            &run.inputs,
-                            files,
-                        )),
+                    let Some(env) = env else {
+                        let seen = approved.map(|(_, seen)| seen);
+                        return Ok(self.start_chain(who, allowed, seen, &run.inputs, files));
                     };
+                    let mut past = read.take().unwrap_or_else(|| {
+                        let seen = approved.as_ref().map(|(_, seen)| seen.as_slice());
+                        Files::sent(files.as_ref(), seen.unwrap_or_default())
+                    });
+                    if !past.unread.is_empty() {
+                        // Nor while the disk is read: every start waits for it.
+                        drop(starting);
+                        past.keep(&self.ui).await;
+                        read = Some(past);
+                        continue;
+                    }
+                    return self.start(who, allowed, env, files, past.listed);
                 }
             }
             ended.await;
@@ -116,6 +124,7 @@ impl Core {
         job: Allowed,
         env: Vec<(String, String)>,
         files: Option<RunFolder>,
+        past: Vec<PastFile>,
     ) -> Result<RemoteRun, Refusal> {
         let Allowed {
             command,
@@ -131,7 +140,8 @@ impl Core {
             format!("Requested by {}", who.name),
             &env,
             files.as_ref(),
-        );
+        )
+        .with_files(past);
         let id = project.id;
         let (cmd, label, project) = (command.id, command.label.clone(), project.name);
         let (tx, rx) = commands::ahead();

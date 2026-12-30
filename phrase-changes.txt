@@ -53,6 +53,7 @@
 +GetObjectW
 +GetThumbnail
 +GifEncoder
++GrayImage
 +GStreamer
 +GStreamer's
 +HasIt
@@ -87,6 +88,7 @@
 +NSError
 +OpenEXR
 +Order32Big
++PastFile
 +PersistError
 +PngEncoder
 +PopupCloseBehavior
@@ -118,6 +120,7 @@
 +sRGB
 +StillPart
 +StorageFull
++SuppliedFile
 +TiffEncoder
 +ToldThere
 +TooLarge

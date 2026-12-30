@@ -162,6 +162,18 @@ pub fn stand(ui: &Ui, picture: &Picture, name: &str, well: Rect) {
     shown(ui, picture, name, placed(ui, own(picture), well));
 }
 
+/// Draws `picture` as small as goes in `rect`, for a card that says beside
+/// it what it is.
+pub fn small(ui: &Ui, picture: &Picture, rect: Rect) {
+    let size = fit(own(picture), rect.size() - Vec2::splat(4.0));
+    let at = rect.center() - size / 2.0;
+    let at = Rect::from_min_size(at.round_to_pixels(ui.pixels_per_point()), size);
+    draw(ui.painter(), picture, at, 0);
+    if let Some(moment) = words::moment(picture) {
+        stands_still(ui, at, moment);
+    }
+}
+
 /// Draws `picture` in `at`, which a screen reader calls `name`.
 fn shown(ui: &Ui, picture: &Picture, name: &str, at: Rect) {
     draw(ui.painter(), picture, at, 0);
@@ -177,6 +189,14 @@ fn named(ui: &Ui, at: Rect, salt: &str, said: &str) {
     let id = ui.scope_id().with(("a picture", salt));
     let r = ui.interact(at, id, Sense::hover());
     r.widget_info(|| WidgetInfo::labeled(Role::Image, true, said));
+}
+
+/// One picture, called `name`, in at most `room` points of height.
+pub fn one(ui: &mut Ui, picture: &Picture, name: &str, room: f32) {
+    let room = vec2(ui.available_width(), room.max(LEAST));
+    let size = vec2(room.x, tall(own(picture), room));
+    let (well, _) = ui.allocate_exact_size(size, Sense::hover());
+    stand(ui, picture, name, well);
 }
 
 /// How tall `picture` is in the viewer with what it stands in, in at most

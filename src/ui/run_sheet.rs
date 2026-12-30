@@ -6,6 +6,7 @@
 
 use super::command_editor::{DESCRIPTION_HEIGHT, SCRIPT_HEIGHT};
 use super::commands_view::os_name;
+use super::input_files::Chooser;
 use super::input_values::{Judge, Values};
 use super::theme::{self, Palette};
 use super::widgets::mono;
@@ -60,7 +61,10 @@ impl App {
             primary.and_then(|f| f.local_path.clone())
         });
         let judge = Judge::Here(folder.as_deref());
-        let picker = &*self.picker;
+        let chooser = Chooser {
+            picker: &*self.picker,
+            previews: &s.previews,
+        };
         let check = must_confirm(&c);
         // Typed values aren't lost to a stray click outside or Escape.
         let blank = d.values.blank();
@@ -92,7 +96,7 @@ impl App {
                 // Drawn from the text as it is now, which is the text that
                 // runs, and held to the types it has now.
                 d.values
-                    .boxes(ui, &c.line, &c.input_types, judge, picker, &[]);
+                    .boxes(ui, &c.line, &c.input_types, judge, chooser, &[]);
             });
             dialogs::button_row(ui, &format!("Run {}", c.label), false, true)
         });

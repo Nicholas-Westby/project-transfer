@@ -36,12 +36,28 @@
 +12s30ms
 +13m-settings-backup
 +14ftypqt
++16-approval-alone
++16-approval-inputs-smallest
++16-approval-long
++16-approval-long-light
++16-approval-picture
++16-approval-picture-light
++16-approval-text
++16-approval-text-light
++16-history-files
++16-history-files-dropped
++16-history-files-light
++16-history-files-small
++16-history-files-smallest
++16-history-files-text
 +16-history-newer
 +16u-nested
 +16v-nested-folded-compact-light
 +16w-nested-all-folded-150
 +16x-nested-organize
 +16y-nested-organize-150
++17n-run-files-long-text
++17n-run-files-long-text-light
 +18ftyp
 +18ftypavif
 +18ftypheic
@@ -153,6 +169,7 @@
 +8bit
 +8bps
 +8e
++8mb
 +9f
 +a-token
 +a1e261c37bfe
@@ -171,6 +188,7 @@
 +asf
 +asm
 -assignment
++attributes
 -automatically
 +avi
 +avidemux
@@ -187,6 +205,7 @@
 +behavior
 +benchmark
 +berlin
++bf
 +billionths
 +birdsong
 +bitmap
@@ -199,6 +218,7 @@
 +bmi
 +bmp
 +bmx
++bomb
 +bookshelf
 +broadcast
 +bui
@@ -215,7 +235,9 @@
 +cellar-log
 +cfcg
 +cg
++chart
 +city
++cjs
 +close-to-restore
 +cloud-atlas
 +clsctx
@@ -236,6 +258,7 @@
 +d7
 +d8
 +d9
++dataless
 +day's
 +dc
 +decodebin
@@ -272,6 +295,7 @@
 +ete
 +europe
 +eve
++excerpt
 -exclusive
 +expecting
 +exr
@@ -284,6 +308,7 @@
 +faintly
 +fakesink
 +fat
++fdp
 +field-notes
 +filesrc
 +find's
@@ -296,10 +321,12 @@
 +flv
 +formatted
 +fpath
++friday
 +from-the-profile
 +ftyp
 +fujifilmccd-raw
 +für
++gardener
 +gdi
 +gen
 +generator
@@ -332,6 +359,7 @@
 +hevx
 +hif
 -higher
++hills
 +hresult
 +hushed-43
 +icc
@@ -377,6 +405,7 @@
 +longs
 +loosened
 +loosens
++lua
 +luma
 +luma8
 +lychee
@@ -392,13 +421,16 @@
 +mdat
 +mdhd
 +mdia
++mebibyte
 +megapixels
 +mend
 +mhlr
 +mif1
++millions
 +minf
 +mistyped
 +mjpg
++mjs
 +mkv
 +mm
 +module's
@@ -409,6 +441,7 @@
 +mown
 +moxcms
 +mp4
++mp42isom
 +mpe
 +mpeg
 +mpegs
@@ -460,6 +493,7 @@
 +phones
 +photo-diary
 +photoshop
++php
 +picture's
 +pixel-aspect-ratio
 -plainest
@@ -484,6 +518,7 @@
 +psb
 +psd
 +psexecutionpolicypreference
++psm1
 +psmodulepath
 +python
 +ql
@@ -520,6 +555,8 @@
 +secret's
 +see-through
 +seed-swap
++set-content
++sf
 +shared-secrets
 +shared-to
 +shared-too
@@ -529,6 +566,9 @@
 +shared-tools-and-scripts
 +shared-tools-and-scripts-for-every-repository-of-the-allotment
 +shellopts
++shot-0
++shot-1
++shot-12
 -show-requests
 +shrunk
 +sign-in-page
@@ -539,6 +579,7 @@
 +slight
 +soil-sensor
 +sourc
++spoil
 +sq
 -sqlite
 +squares
@@ -573,6 +614,7 @@
 +team
 +thd
 +theora
++thumb
 +thumbnail
 +thumbnailid
 +thumbnailing
@@ -599,6 +641,8 @@
 +uninitialize
 +unwanted
 +uped
+-uploaded
++vbs
 +verbatim
 +verdict
 +vide

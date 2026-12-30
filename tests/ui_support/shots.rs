@@ -12,6 +12,7 @@ mod file_grants;
 mod files;
 mod groups;
 mod help_search;
+mod history;
 pub mod home;
 mod ignores;
 mod inputs;
@@ -278,6 +279,7 @@ pub fn all(dir: &Path) {
     scratchpad::low(dir);
     note_versions::all(dir);
     approvals::all(dir);
+    history::all(dir);
     commands::all(dir);
     organize::all(dir);
     compact::all(dir);

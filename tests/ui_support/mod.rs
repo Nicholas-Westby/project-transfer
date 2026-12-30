@@ -24,6 +24,7 @@ pub mod proposals;
 pub mod proposed;
 pub mod recovery;
 pub mod remote;
+pub mod run_files;
 pub mod secrets;
 pub mod seed;
 pub mod shots;

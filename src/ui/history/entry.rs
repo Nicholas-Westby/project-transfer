@@ -3,11 +3,10 @@
 
 use super::Draft;
 use crate::core::{Outcome, PastRun};
-use crate::proposals::fold::Reader;
-use crate::ui::proposal::text;
+use crate::ui::file_preview::Opened;
 use crate::ui::run_status::tick;
 use crate::ui::theme::Palette;
-use crate::ui::{links, rows, said, widgets};
+use crate::ui::{history_inputs, links, rows, said, widgets};
 use crate::units::{run_clock, run_time};
 use egui::{Response, RichText, Ui};
 use time::{OffsetDateTime, UtcOffset};
@@ -45,6 +44,7 @@ const LEAST_SOURCE: f32 = 130.;
 
 /// Draws `run`, and returns the first of its buttons.
 pub(super) fn entry(ui: &mut Ui, run: &PastRun, n: usize, d: &mut Draft) -> Option<Response> {
+    let top = ui.cursor().top();
     head(ui, run);
     let pal = Palette::of(ui.ctx());
     let of = format!("run {n} at {}", date_time(run.at_ms));
@@ -53,7 +53,7 @@ pub(super) fn entry(ui: &mut Ui, run: &PastRun, n: usize, d: &mut Draft) -> Opti
     let source = |ui: &mut Ui| _ = widgets::muted(ui, &run.source);
     let shows = |ui: &mut Ui| {
         ui.spacing_mut().item_spacing.x = links::gap(ui);
-        if !run.parameters.is_empty() {
+        if !run.parameters.is_empty() || !run.files.is_empty() {
             let open = d.reveal == Some(run.id);
             let label = if open { "Hide inputs" } else { "Show inputs" };
             let b = said::named(
@@ -66,6 +66,7 @@ pub(super) fn entry(ui: &mut Ui, run: &PastRun, n: usize, d: &mut Draft) -> Opti
             {
                 opened = show && !open;
                 d.reveal = show.then_some(run.id);
+                d.opened = Opened::default();
             }
             first = Some(b);
         } else if !run.truncated {
@@ -86,19 +87,10 @@ pub(super) fn entry(ui: &mut Ui, run: &PastRun, n: usize, d: &mut Draft) -> Opti
     let row = rows::Ends::new(ui, ("run", run.id)).wrap();
     row.least(LEAST_SOURCE).show(ui, source, shows);
     if d.reveal == Some(run.id) {
-        let inputs = egui::Frame::new()
-            .fill(pal.field)
-            .inner_margin(10)
-            .corner_radius(5)
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                for (var, value) in &run.parameters {
-                    let line = format!("{var} = {value}");
-                    text::words(ui, &text::folded(ui, &line, Reader::Person));
-                }
-            });
-        if opened && inputs.response.rect.bottom() > ui.clip_rect().bottom() {
-            inputs.response.scroll_to_me(Some(egui::Align::Min));
+        let inputs = history_inputs::show(ui, run, &mut d.opened);
+        if opened {
+            // Which run it is and what hides them again stay over them.
+            ui.scroll_to_rect(inputs.rect.with_min_y(top), None);
         }
     }
     if run.truncated {

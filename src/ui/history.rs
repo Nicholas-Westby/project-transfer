@@ -1,5 +1,6 @@
 //! A command's session history. Reveal one run's parameters or output at a
 //! time, and hide the parameters when the window goes into the background.
+use super::file_preview::Opened;
 use super::theme::Palette;
 use super::tips::Tips as _;
 use super::{App, Sheet, between, dialogs, focus, history_output, rows, said, widgets};
@@ -18,7 +19,9 @@ pub struct Draft {
     row: Row,
     label: String,
     in_list: bool,
+    /// The run whose inputs show, and which of its files show in place.
     reveal: Option<Uuid>,
+    opened: Opened,
     /// The runs in the list. Newer ones wait for its user: each would push
     /// the rest down from under the pointer.
     listed: Vec<Uuid>,
@@ -80,6 +83,7 @@ impl App {
                 label: whole,
                 in_list,
                 reveal: None,
+                opened: Opened::default(),
                 listed: Vec::new(),
                 output: None,
                 clearing: false,
@@ -116,7 +120,7 @@ impl App {
                 }
                 widgets::muted(
                     ui,
-                    "Newest first. History clears when you quit. Inputs, file names and output stay hidden until you show them.",
+                    "Newest first. History clears when you quit. Inputs, files and output stay hidden until you show them.",
                 );
                 let mut keyboard = newer(ui, &mut d, &all);
                 let mut apart = false;

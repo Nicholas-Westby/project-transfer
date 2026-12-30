@@ -101,7 +101,10 @@ or dot. Quote paths in scripts.
 **File** gives the script a path to a temporary copy. **Files** gives it a
 folder of copies. For example, `cp -R "$INPUT_SHOTS"/. docs/shots/` keeps
 the chosen files after the command exits. The app removes the temporary
-folder at the end of the run. On Windows a file's name is read that second
+folder at the end of the run. The sheet that asks for the inputs shows each
+chosen file with a small picture of it, and **View** opens a text or a
+picture in place. A computer that has to approve the run can look at the
+files it got in the same way. On Windows a file's name is read that second
 way too: one that a program reading in the code page would get as a path
 out of the temporary folder, such as a name of full-width dots and
 backslashes, is refused.

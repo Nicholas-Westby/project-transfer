@@ -2,6 +2,7 @@
 //! reading what the command prints. The other computer decides whether it
 //! runs; this side only names the command and gives values for its inputs.
 
+use super::history_files::Files;
 use super::run_clock::timed;
 use super::state::{CommandRun, RunStatus};
 use super::{Core, lock};
@@ -189,7 +190,10 @@ impl Core {
             s.remote_runs.insert(key, shown);
         });
         let by = self.started_here(key, &name);
-        let record = super::PastRun::remote(&ask, by).track(&self.ui, &clock);
+        let mut files = Files::asked(&ask);
+        let record = super::PastRun::remote(&ask, by)
+            .with_files(files.listed.clone())
+            .track(&self.ui, &clock);
         self.ui.info(match gated {
             true => format!("Asked {name} to run {label}. Someone there has to approve it first."),
             false => format!("Running {label} on {name}."),
@@ -197,6 +201,7 @@ impl Core {
         let core = self.clone();
         tokio::spawn(async move {
             let ui = core.ui.clone();
+            files.keep(&ui).await;
             let shown = |event| {
                 record.told(&event);
                 // That computer has just said anew what it runs, and how.

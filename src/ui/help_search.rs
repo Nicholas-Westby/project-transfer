@@ -89,13 +89,13 @@ const GUIDE: &[(&str, &str, &str)] = &[
     ),
     (
         "Remote commands and approvals",
-        "gated proposal revise script chain",
-        "Edit a command to choose who can run it. Tick Require approval for every remote run to review each request. For proposed Push files or Pull files, choose Revise before accepting. General push and pull permissions still apply independently.",
+        "gated proposal revise script chain look inside files preview",
+        "Edit a command to choose who can run it. Tick Require approval for every remote run to review each request. In a request, tick Show input values and files to see what came with it: View opens a text, a picture or a still from a video before you decide. For proposed Push files or Pull files, choose Revise before accepting. General push and pull permissions still apply independently.",
     ),
     (
         "Command inputs",
-        "required optional empty type validate variable value number date ip address file",
-        "Write a variable that starts with INPUT_, such as \"$INPUT_NOTES\", in a command's script and the command asks for it each time it runs. In the command's editor, choose a type for each input under Asks when it runs. Tick Required for one that must not be left empty. Most types take no empty value, so their inputs are always required. The computer that runs the command checks every value before the script starts.",
+        "required optional empty type validate variable value number date ip address file preview picture",
+        "Write a variable that starts with INPUT_, such as \"$INPUT_NOTES\", in a command's script and the command asks for it each time it runs. In the command's editor, choose a type for each input under Asks when it runs. Tick Required for one that must not be left empty. Most types take no empty value, so their inputs are always required. The computer that runs the command checks every value before the script starts. Each file you choose shows with a small picture of it, and View opens a text or a picture in place.",
     ),
     (
         "Chains",
@@ -110,7 +110,7 @@ const GUIDE: &[(&str, &str, &str)] = &[
     (
         "Run history and run times",
         "log past runs output printed duration how long timer clock elapsed seconds milliseconds",
-        "Choose History beside a command to see its runs since the app opened: who asked for each, when it started, how long it took and how it ended. The time is the command's own, without the wait for approval, for an earlier run or for files. The line under a command's output shows it too, with a clock while the command runs, and so does the entry in Activity once the run ended. Show inputs reveals the values of one run, and Show output opens what it printed, which Copy output puts on the clipboard. Of a long output the end is kept. Quitting the app clears the history.",
+        "Choose History beside a command to see its runs since the app opened: who asked for each, when it started, how long it took and how it ended. The time is the command's own, without the wait for approval, for an earlier run or for files. The line under a command's output shows it too, with a clock while the command runs, and so does the entry in Activity once the run ended. Show inputs reveals the values of one run and small previews of its files, and Show output opens what it printed, which Copy output puts on the clipboard. Of a long output the end is kept, and older runs lose their previews first. Quitting the app clears the history.",
     ),
     (
         "Scratchpad",

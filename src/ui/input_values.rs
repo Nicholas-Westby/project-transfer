@@ -3,8 +3,8 @@
 //! its box once the box is left, and under every box once Run was clicked;
 //! the sheet then stays open instead of running.
 
-use super::input_files::{self, files_box};
-use super::picker::FolderPicker;
+use super::file_preview::Opened;
+use super::input_files::{self, Chooser, files_box};
 use super::theme::Palette;
 use super::value_box::{Shown, small, value_box};
 use super::widgets;
@@ -25,6 +25,8 @@ pub struct Values {
     pub typed: BTreeMap<String, String>,
     /// The files chosen for each input that takes files, by variable.
     pub files: BTreeMap<String, Vec<PathBuf>>,
+    /// Which of them show in place.
+    opened: BTreeMap<String, Opened>,
     /// What looking at them found, kept until they change: not looked at
     /// again for each frame.
     looked: Option<Looked>,
@@ -140,14 +142,14 @@ impl Values {
     }
 
     /// A box for each input of `line`; one that takes files has a button
-    /// that opens `picker`.
-    pub fn boxes(
+    /// that opens the picker of `chooser`.
+    pub(super) fn boxes(
         &mut self,
         ui: &mut Ui,
         line: &str,
         types: &[TypedInput],
         judge: Judge,
-        picker: &dyn FolderPicker,
+        chooser: Chooser,
         earlier: &[Values],
     ) {
         // What no value gets past, said once above them all. Another
@@ -169,6 +171,7 @@ impl Values {
                 let chosen = self.files.entry(input.var.clone()).or_default();
                 if chosen != files {
                     chosen.clone_from(files);
+                    self.opened.remove(&input.var);
                 }
             }
         }
@@ -201,8 +204,11 @@ impl Values {
                         .collect(),
                     sizes: &sizes,
                 };
-                let chosen = self.files.entry(input.var.clone()).or_default();
-                files_box(ui, input, takes, chosen, picker, shown)
+                let chosen = input_files::Chosen {
+                    files: self.files.entry(input.var.clone()).or_default(),
+                    opened: self.opened.entry(input.var.clone()).or_default(),
+                };
+                files_box(ui, input, takes, chosen, chooser, shown)
             } else {
                 let value = self.typed.entry(input.var.clone()).or_default();
                 if let Some(first) = first

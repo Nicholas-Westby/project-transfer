@@ -3,8 +3,8 @@
 //! and on a paired computer that may run it.
 
 use super::chain_outline::frame;
+use super::input_files::Chooser;
 use super::input_values::{Judge, Values};
-use super::picker::FolderPicker;
 use super::theme::Palette;
 use super::widgets;
 use crate::chain::{Args, Before, Chain, Item, Repeat, Shown, number};
@@ -81,12 +81,12 @@ impl StepValues {
     }
 
     /// The boxes of the step at `n` among all of them.
-    fn boxes(&mut self, ui: &mut Ui, n: usize, c: &Shown, judge: Judge, picker: &dyn FolderPicker) {
+    fn boxes(&mut self, ui: &mut Ui, n: usize, c: &Shown, judge: Judge, chooser: Chooser) {
         let Some((values, earlier)) = self.0.get_mut(..=n).and_then(|v| v.split_last_mut()) else {
             return;
         };
         let judge = judge_of(c, judge);
-        values.boxes(ui, &c.line, &c.input_types, judge, picker, earlier);
+        values.boxes(ui, &c.line, &c.input_types, judge, chooser, earlier);
     }
 }
 
@@ -106,12 +106,12 @@ pub(super) fn steps_with_boxes(
     chain: &Chain<Shown>,
     values: &mut StepValues,
     (judge, os): (Judge, Os),
-    picker: &dyn FolderPicker,
+    chooser: Chooser,
 ) {
     let mut at = 0;
     let mut each = |ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown| {
         step(ui, number, repeat, c, os);
-        values.boxes(ui, at, c, judge, picker);
+        values.boxes(ui, at, c, judge, chooser);
         at += 1;
     };
     list(ui, &chain.steps, "", &mut each, &|ui, name| {

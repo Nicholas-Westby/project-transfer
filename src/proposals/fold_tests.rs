@@ -262,3 +262,24 @@ fn lines_are_counted_and_the_marked_ones_told() {
     assert!(!line(1, vec![text("a")]).marked());
     assert!(l.marked());
 }
+
+/// A file can hold any, such as one that moves the cursor in a terminal, and
+/// a tab is a space like others.
+#[test]
+fn a_control_character_shows_as_its_code() {
+    assert_eq!(
+        words("a\u{1b}[8mb\r\n\tc\u{8}\u{8}"),
+        vec![
+            line(
+                1,
+                vec![
+                    text("a"),
+                    marker("‹U+001B›"),
+                    text("[8mb"),
+                    marker("‹U+000D›")
+                ]
+            ),
+            line(2, vec![text("\tc"), marker("‹2 × U+0008›")]),
+        ]
+    );
+}

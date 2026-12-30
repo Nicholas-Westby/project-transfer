@@ -3,6 +3,7 @@
 
 use super::Core;
 use super::commands::live_command;
+use super::history_files::Files;
 use super::pull_files::{Not, not_for};
 use super::run_clock::timed;
 use super::run_files_here::with_files;
@@ -16,6 +17,9 @@ use crate::run_files::{self, RunFolder};
 use crate::transfer::projects::update_projects;
 use anyhow::{Context, bail};
 use std::path::PathBuf;
+
+/// The files its user chose for each input that takes some.
+type Chosen = Vec<(String, Vec<PathBuf>)>;
 
 /// What a run here needs, read while no other start of it can begin.
 struct Ready {
@@ -32,7 +36,7 @@ impl Core {
         cmd: CommandId,
         confirmed: Option<String>,
         values: Vec<(String, String)>,
-        files: Vec<(String, Vec<PathBuf>)>,
+        files: Chosen,
     ) -> anyhow::Result<()> {
         let starting = self.shared.starts.gate.lock().await;
         if self.runs.running(cmd) {
@@ -56,6 +60,10 @@ impl Core {
             let copied = core
                 .files_here(cmd, &ready.command, &files, &copying.stop)
                 .await;
+            // Read before the lock below, which every other start waits for.
+            let folder = copied.as_ref().ok().and_then(Option::as_ref);
+            let mut past = folder.map(|f| Files::chosen(f, &files)).unwrap_or_default();
+            past.keep(&core.ui).await;
             let started = async {
                 let _starting = core.shared.starts.gate.lock().await;
                 let Some(folder) = copied? else {
@@ -74,7 +82,7 @@ impl Core {
                          it again."
                     );
                 }
-                core.start_here(id, cmd, now, values, Some((folder, copying)))
+                core.start_here(id, cmd, now, values, Some((folder, copying, past)))
                     .await
             };
             let status = match started.await {
@@ -168,13 +176,17 @@ impl Core {
         cmd: CommandId,
         ready: Ready,
         values: Vec<(String, String)>,
-        files: Option<(RunFolder, Reservation)>,
+        files: Option<(RunFolder, Reservation, Files)>,
     ) -> anyhow::Result<bool> {
         let Ready {
             command,
             cwd,
             project,
         } = ready;
+        let (files, past) = match files {
+            Some((folder, copying, past)) => (Some((folder, copying)), past.listed),
+            None => (None, Vec::new()),
+        };
         let values = match &files {
             Some((folder, _)) => with_files(&values, folder),
             None => values,
@@ -208,6 +220,7 @@ impl Core {
         let (tx, rx) = std::sync::mpsc::channel();
         let record =
             super::PastRun::here(id, cmd, "You".into(), &env, files.as_ref().map(|f| &f.0))
+                .with_files(past)
                 .track(&self.ui, &clock);
         let env = self.environment(&command, env);
         let running = match commands::run_with_input(&command.line, &cwd, &env, tx, true) {

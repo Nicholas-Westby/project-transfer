@@ -286,22 +286,26 @@ must not overlap the recovery folder.
   pauses between its repeats. The line under a command's output shows it
   too, with a clock while the command runs, and so does the entry in
   **Activity** once the run ended. **Show inputs**
-  reveals the values supplied for one run and the names of files. **Show
+  reveals the values supplied for one run and its files, and **View** beside
+  a file a preview: the start of a text or a small picture. **Show
   output** opens what it printed, so far if it still runs, and **Copy
   output** there puts it on the clipboard. Treat both as sensitive: the
   inputs hide again when the window goes into the background, and an output
-  shows until you go back to the history. File contents, saved
+  shows until you go back to the history. Saved
   configuration values and interactive replies stay out of history, unless
   the command prints them. **Clear history** removes the entries for that
   command. Quitting clears all history. It lives in memory only, up to 50
   runs per command, 512 overall and 64 KiB of inputs per run. Of a long
   output it keeps the last 2,000 lines, up to 1 MiB. Once all output
   together passes 16 MiB, the oldest runs lose theirs. The history says when
-  some of it is gone.
+  some of it is gone. Previews go the same way: the first 12 files of a run
+  have one, and past 32 MiB for all, the oldest go.
 - **Inputs** such as `$INPUT_VERSION` prompt at run time. Choose an
   [input type](docs/inputs.md) for validation or to pass files. Tick
   **Required** for one that must not be left empty: the command doesn't
-  start without it, wherever it is run from.
+  start without it, wherever it is run from. Files you choose show with a
+  small picture of each, and **View** opens one in place, to check what you
+  send.
 - **Saved values** such as `$CONFIG_SERVER` or `$env:CONFIG_SERVER` on
   PowerShell are set in the command editor for each project. Callers
   cannot supply or read them through the API. The app stores them in
@@ -366,7 +370,9 @@ must not overlap the recovery folder.
   commands of other projects too: a computer that may push to one of those
   can change the files such a step runs. Review scripts and
   grant access only to computers you trust. Tick **Require approval for
-  every remote run** to review the request on the host. **Approve once**
+  every remote run** to review the request on the host. Tick **Show input
+  values and files** in it to see what came: **View** opens a text, a picture
+  or a still from a video before you allow the run. **Approve once**
   covers the entire chain, including retries, for that run. When the chain
   starts without approval, gated steps still ask each time. A denial,
   timeout or disconnection cancels the request. **Settings → Advanced → Remote commands**

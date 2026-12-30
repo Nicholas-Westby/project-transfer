@@ -1,19 +1,22 @@
-//! Recent runs are private to this window. Keep parameters and output out
-//! of Debug, the log, backups and the wire, and share them across frame
-//! snapshots.
+//! Recent runs are private to this window. Keep parameters, files and
+//! output out of Debug, the log, backups and the wire, and share them
+//! across frame snapshots.
+use super::history_files::{Kept, PastFile, Slot};
 use super::run_output::{RunOutput, TOTAL};
 use super::{OutputLine, RunClock, RunStatus};
 use super::{chain_run::ChainRun, remote_calls::RemoteAsk};
 use crate::model::{CommandId, InstanceId, ProjectId, groups::Row};
-use crate::run_files::RunFolder;
+use crate::run_files::{Preview, RunFolder};
 use crate::transfer::projects::now_ms;
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 use uuid::Uuid;
 
 const PER_COMMAND: usize = 50;
 const RUNS: usize = 512;
 const BYTES: usize = 64 * 1024;
+/// The most that the previews of all files take.
+const PREVIEWED: usize = 32 * 1024 * 1024;
 
 #[derive(Clone, Default)]
 pub struct History {
@@ -64,6 +67,8 @@ pub struct PastRun {
     pub clock: RunClock,
     pub outcome: Outcome,
     pub parameters: Vec<(String, String)>,
+    /// What went with it besides. Their names count towards the same limit.
+    pub files: Vec<PastFile>,
     pub truncated: bool,
     room: usize,
     pub output: RunOutput,
@@ -80,25 +85,42 @@ impl PastRun {
             clock: RunClock::default(),
             outcome: Outcome::Running,
             parameters: vec![],
+            files: vec![],
             truncated: false,
             room: BYTES,
             output: RunOutput::default(),
         }
     }
 
-    pub fn parameter(&mut self, key: &str, value: &str) {
+    /// Whether there is room for an input `key` with `value`, which is taken
+    /// then.
+    fn takes(&mut self, key: &str, value: &str) -> bool {
         // Bound the allocation overhead of many tiny inputs as well.
         let need = key.len() + value.len() + 64;
-        if self.truncated || need > self.room {
-            self.truncated = true;
-            return;
+        self.truncated |= need > self.room;
+        if !self.truncated {
+            self.room -= need;
         }
-        self.room -= need;
-        self.parameters.push((key.into(), value.into()));
+        !self.truncated
+    }
+
+    pub fn parameter(&mut self, key: &str, value: &str) {
+        if self.takes(key, value) {
+            self.parameters.push((key.into(), value.into()));
+        }
+    }
+
+    pub fn with_files(mut self, files: Vec<PastFile>) -> Self {
+        for file in files {
+            if self.takes(&file.input, &file.name) {
+                self.files.push(file);
+            }
+        }
+        self
     }
 
     /// Supplied inputs before merging the host's environment. Never
-    /// retain a temporary path or the contents of an uploaded file.
+    /// retain a temporary path.
     pub(super) fn here(
         project: ProjectId,
         command: CommandId,
@@ -114,9 +136,6 @@ impl PastRun {
                 run.parameter(k, v);
             }
         }
-        for file in folder.into_iter().flat_map(RunFolder::files) {
-            run.parameter(&file.var, &file.name);
-        }
         run
     }
 
@@ -127,9 +146,6 @@ impl PastRun {
             if !ask.files.iter().any(|f| f.var == *k) {
                 run.parameter(k, v);
             }
-        }
-        for file in &ask.files {
-            run.parameter(&file.var, &file.name);
         }
         run
     }
@@ -145,18 +161,8 @@ impl PastRun {
                     run.parameter(&crate::chain::key(&n, var), value);
                 }
             }
-            for (var, paths) in &args.files {
-                if !named(var) {
-                    continue;
-                }
-                for path in paths {
-                    if let Some(name) = path.file_name() {
-                        run.parameter(&crate::chain::key(&n, var), &name.to_string_lossy());
-                    }
-                }
-            }
         }
-        run
+        run.with_files(c.files.clone())
     }
 }
 
@@ -177,6 +183,34 @@ impl History {
         drop_oldest(all, PER_COMMAND, |r| (r.project, r.row) == of);
         drop_oldest(all, RUNS, |_| true);
         self.count();
+        // Previews can be there before the run is.
+        self.fit_previews();
+    }
+
+    /// What there is of a file from now on.
+    pub(super) fn keep_file(&mut self, file: &Slot, preview: Option<Preview>) {
+        file.set(preview.map_or(Kept::Nothing, |p| Kept::Preview(p.into())));
+        self.fit_previews();
+    }
+
+    /// Drops the previews of the oldest runs while all of them take too much.
+    fn fit_previews(&self) {
+        let mut counted = HashSet::new();
+        let mut left = PREVIEWED;
+        let mut full = false;
+        for file in self.runs.iter().flat_map(|r| &r.files) {
+            let Some((bytes, which)) = file.takes() else {
+                continue;
+            };
+            if !counted.insert(which) {
+                continue;
+            }
+            full |= bytes > left;
+            match full {
+                true => file.drop_preview(),
+                false => left -= bytes,
+            }
+        }
     }
 
     pub fn finish(&mut self, id: Uuid, outcome: Outcome) {
@@ -250,6 +284,9 @@ fn drop_oldest(all: &mut VecDeque<Arc<PastRun>>, most: usize, among: impl Fn(&Pa
     }
 }
 
+#[cfg(test)]
+#[path = "history_kept_tests.rs"]
+mod kept_tests;
 #[cfg(test)]
 #[path = "history_tests.rs"]
 mod tests;

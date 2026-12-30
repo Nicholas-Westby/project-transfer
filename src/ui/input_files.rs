@@ -1,18 +1,33 @@
 //! An input that takes files, in a run sheet: a button that opens the
-//! system's file picker, and the files chosen, each with its size and a
-//! button that takes it off the list. What is wrong with them is said
+//! system's file picker, and the files chosen, each with what shows of it
+//! and a button that takes it off the list. What is wrong with them is said
 //! under them; the command gets copies, so the files themselves are safe.
 
+use super::file_preview::{self, Card, Known, Opened};
 use super::picker::FolderPicker;
 use super::theme::Palette;
 use super::value_box::caption;
-use super::{links, rows, said, tips, widgets};
+use super::{links, said, tips, widgets};
 use crate::command_inputs::Input;
 use crate::input_types::Files;
-use crate::run_files::{MAX_BYTES, MAX_FILES, Problem};
+use crate::pictures::still::By;
+use crate::run_files::{MAX_BYTES, MAX_FILES, Previews, Problem};
 use crate::units;
 use egui::{Align, Label, Response, RichText, Ui};
 use std::path::{Path, PathBuf};
+
+/// What a sheet chooses files with, and shows them by.
+#[derive(Clone, Copy)]
+pub(super) struct Chooser<'a> {
+    pub picker: &'a dyn FolderPicker,
+    pub previews: &'a Previews,
+}
+
+/// The files chosen for an input, and which of them show in place.
+pub(super) struct Chosen<'a> {
+    pub files: &'a mut Vec<PathBuf>,
+    pub opened: &'a mut Opened,
+}
 
 /// What a box shows besides the files this frame.
 pub(super) struct Shown<'a> {
@@ -34,8 +49,11 @@ pub(super) fn files_box(
     ui: &mut Ui,
     input: &Input,
     takes: Files,
-    chosen: &mut Vec<PathBuf>,
-    picker: &dyn FolderPicker,
+    Chosen {
+        files: chosen,
+        opened,
+    }: Chosen,
+    Chooser { picker, previews }: Chooser,
     shown: Shown,
 ) -> bool {
     let pal = Palette::of(ui.ctx());
@@ -47,9 +65,16 @@ pub(super) fn files_box(
         (Files::One, false) => ("Choose another file…", format!("Choose a file for {name}")),
         (Files::AtLeastOne | Files::Any, _) => ("Add files…", format!("Choose files for {name}")),
     };
-    let button = ui.button(words);
+    let total = total(chosen, shown.sizes);
+    let button = ui.horizontal_wrapped(|ui| {
+        let button = ui.button(words);
+        if let Some(total) = total {
+            widgets::small_muted(ui, total);
+        }
+        button
+    });
     // Two inputs that take files would have two of each otherwise.
-    let button = said::named(button, &format!("{words} for {name}"));
+    let button = said::named(button.inner, &format!("{words} for {name}"));
     if takes != Files::Any {
         // A button can't be a required field, so it says so in words.
         ui.ctx()
@@ -74,38 +99,16 @@ pub(super) fn files_box(
             }
         }
     }
-    let mut remove = None;
-    let names: Vec<String> = chosen.iter().map(|p| name_of(p)).collect();
-    let places = places(chosen, &names);
-    for (i, path) in chosen.iter().enumerate() {
-        let file = &names[i];
-        let size = (shown.sizes)(path).map(units::size);
-        let at = places[i].as_ref().map(|p| format!("in {p}"));
-        let text = [Some(file.clone()), size, at.clone()];
-        let text = text.into_iter().flatten().collect::<Vec<_>>().join(" · ");
-        let row = rows::Ends::new(ui, (name, "file", i)).wrap();
-        let (_, clicked) = row.show(
-            ui,
-            |ui| {
-                let r = ui.label(RichText::new(text).color(pal.ink));
-                tips::tip(r, path.display().to_string());
-            },
-            |ui| {
-                let r = links::quiet(ui, "Remove", Some(pal.removed));
-                let which = at.map_or_else(|| file.clone(), |at| format!("{file} {at}"));
-                let named = format!("Remove {which} from {name}");
-                // Where the file is, for a keyboard and a screen reader too.
-                let r = tips::tip(said::named(r, &named), path.display().to_string());
-                r.clicked()
-            },
-        );
-        if clicked {
-            remove = Some(i);
-        }
-    }
-    if let Some(i) = remove {
-        chosen.remove(i);
+    let list = Chosen {
+        files: chosen,
+        opened,
+    };
+    if let Some(remove) = cards(ui, name, list, previews, shown.sizes) {
         changed = true;
+        // The last file takes its button with it.
+        if chosen.is_empty() && remove.has_focus() {
+            button.request_focus();
+        }
     }
     let lacking = match takes {
         Files::One => Some("Choose a file."),
@@ -118,8 +121,8 @@ pub(super) fn files_box(
         None => shown.problems.iter().map(|p| p.text.clone()).collect(),
     };
     if wrong.is_empty() {
-        let about = about(takes, chosen.len(), &chosen_bytes(chosen, shown.sizes));
-        ui.add(Label::new(RichText::new(about).small().color(pal.muted())).wrap());
+        let about = Label::new(RichText::new(about(takes)).small().color(pal.muted()));
+        ui.add(about.wrap());
         return changed;
     }
     for why in wrong {
@@ -131,6 +134,55 @@ pub(super) fn files_box(
         }
     }
     changed
+}
+
+/// The files chosen for the input called `name`. The button that took one
+/// off the list, if one did.
+fn cards(
+    ui: &mut Ui,
+    name: &str,
+    chosen: Chosen,
+    previews: &Previews,
+    sizes: &dyn Fn(&Path) -> Option<u64>,
+) -> Option<Response> {
+    let removed = Palette::of(ui.ctx()).removed;
+    let mut remove = None;
+    let mut above: Option<Response> = None;
+    let names: Vec<String> = chosen.files.iter().map(|p| name_of(p)).collect();
+    let places = places(chosen.files, &names);
+    for (i, path) in chosen.files.iter().enumerate() {
+        ui.add_space(if i == 0 { 4.0 } else { 6.0 });
+        let at = places[i].as_ref().map(|p| format!("in {p}"));
+        let card = Card {
+            name: &names[i],
+            of: name,
+            size: sizes(path),
+            place: at.as_deref(),
+            path: Some(path),
+            known: Known::of(ui, previews, (path, By::User), i, chosen.opened),
+        };
+        let r = file_preview::card_with(ui, i, &card, chosen.opened, |ui| {
+            let r = links::quiet(ui, "Remove", Some(removed));
+            let named = format!("Remove {} from {name}", card.which());
+            // Where the file is, for a keyboard and a screen reader too.
+            tips::tip(said::named(r, &named), path.display().to_string())
+        });
+        if r.clicked() {
+            remove = Some((i, r.clone(), above.take()));
+        }
+        above = Some(r);
+    }
+    let (i, button, above) = remove?;
+    chosen.files.remove(i);
+    chosen.opened.removed(i);
+    // The button of the next file takes its place, if there is one.
+    if i == chosen.files.len()
+        && button.has_focus()
+        && let Some(above) = above
+    {
+        above.request_focus();
+    }
+    Some(button)
 }
 
 /// Where each file is, for those whose names clash, which is what renaming
@@ -166,20 +218,24 @@ fn name_of(path: &Path) -> String {
     )
 }
 
-/// What the files come to, once each one's size is known.
-fn chosen_bytes(chosen: &[PathBuf], sizes: &dyn Fn(&Path) -> Option<u64>) -> Option<u64> {
-    chosen.iter().map(|p| sizes(p)).sum()
+/// "3 files, 2.4 MB", without their size until each one's is known. It goes
+/// beside the button over them, as many of them show a good way down.
+/// Nothing for a single one: its card says as much.
+fn total(chosen: &[PathBuf], sizes: &dyn Fn(&Path) -> Option<u64>) -> Option<String> {
+    if chosen.len() < 2 {
+        return None;
+    }
+    let files = widgets::plural(chosen.len() as u64, "file", "files");
+    let bytes: Option<u64> = chosen.iter().map(|p| sizes(p)).sum();
+    Some(match bytes {
+        Some(bytes) => format!("{files}, {}", units::size(bytes)),
+        None => files,
+    })
 }
 
-/// What the input takes, and what is chosen for it.
-fn about(takes: Files, count: usize, bytes: &Option<u64>) -> String {
+/// What the input takes, and what becomes of that.
+fn about(takes: Files) -> String {
     let most = units::size(MAX_BYTES);
-    let files = widgets::plural(count as u64, "file", "files");
-    let so_far = match (count, bytes) {
-        (0, _) => String::new(),
-        (_, Some(b)) => format!("{files}, {}. ", units::size(*b)),
-        (_, None) => format!("{files}. "),
-    };
     let number = match takes {
         Files::One => {
             return format!(
@@ -191,8 +247,8 @@ fn about(takes: Files, count: usize, bytes: &Option<u64>) -> String {
         Files::Any => "Any number of files",
     };
     format!(
-        "{so_far}{number}, up to {MAX_FILES} and {most} in all. The command gets a folder with \
-         copies of them, removed when the command ends."
+        "{number}, up to {MAX_FILES} and {most} in all. The command gets a folder with copies \
+         of them, removed when the command ends."
     )
 }
 

@@ -4,6 +4,7 @@
 //! computer's user sees the run and can stop it, as with any command.
 
 use super::chain_run::{Asking, ChainRun};
+use super::history_files::Seen;
 use super::remote_checks::{Allowed, Asker};
 use super::remote_host::{LINES_AHEAD, files_said};
 use super::run_clock::timed;
@@ -16,12 +17,14 @@ use tracing::info;
 use uuid::Uuid;
 
 impl Core {
-    /// Nothing here waits, so a chain that started is always listed.
+    /// Nothing here waits, so a chain that started is always listed. It
+    /// runs with `approved` once this computer's user allowed it, which is
+    /// what they saw of the files.
     pub(super) fn start_chain(
         &self,
         who: &Asker<'_>,
         job: Allowed,
-        approved: bool,
+        approved: Option<Seen>,
         inputs: &[(String, String)],
         files: Option<RunFolder>,
     ) -> RemoteRun {
@@ -59,14 +62,16 @@ impl Core {
             id,
             steps,
             asker: Some(Asking {
-                approved,
+                approved: approved.is_some(),
                 name: asker.clone(),
                 id: who.id,
                 out,
                 _files: files,
+                seen: approved.unwrap_or_default(),
             }),
             clock,
             entry: Uuid::new_v4(),
+            files: Vec::new(),
         };
         let ui = self.ui.clone();
         self.run_steps(run, held, move |status, took| {
