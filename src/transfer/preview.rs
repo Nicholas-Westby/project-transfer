@@ -43,6 +43,10 @@ pub struct Preview {
     /// Nobody looks this over before it runs (`unattended`), so where the
     /// other computer keeps a folder places none here.
     pub unseen: bool,
+    /// It is between folders that both computers have in place, and changes
+    /// nothing of the project besides its files: no folder of it, no name and
+    /// no description.
+    pub in_place: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -65,6 +69,9 @@ pub struct FolderPreview {
     /// The computer written to has this folder as the project's already.
     /// Running is what records a new one there, also with nothing to copy.
     pub dest_set_up: bool,
+    /// The files come from a disk that keeps no executable bit, so each goes
+    /// with the one that the copy it replaces has.
+    pub no_exec: bool,
     pub plan: Plan,
     /// (rel, reason) for names the destination cannot hold.
     pub skipped: Vec<(String, String)>,
@@ -99,6 +106,16 @@ pub struct FolderPreview {
     /// `newer`. A transfer nobody looks over names these in its answer
     /// (`unattended`). Shared, as it grows with the folder.
     pub unproven: Arc<BTreeSet<String>>,
+    /// The added files and links that both computers held as they are here:
+    /// the receiving one has them no more, so its user, or another transfer,
+    /// removed them there. A chain's step doesn't bring them back unless it
+    /// may undo what was changed there. Shared, as `unproven` is.
+    pub brings_back: Arc<BTreeSet<String>>,
+    /// The files that the receiving computer made programs since, or no
+    /// programs any more. They stay that when their content goes: only a line
+    /// that is `newer` too and gets ticked takes all of a file. Shared, as
+    /// `unproven` is.
+    pub own_bit: Arc<BTreeSet<String>>,
     /// The added files that take the place of one the receiving computer
     /// has under another spelling, as its disk holds one of the two names:
     /// each by its path, with that of the file it replaces. Shared, as the

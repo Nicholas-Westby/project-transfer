@@ -8,10 +8,10 @@ use super::Failed;
 use super::prepare::prepare_with;
 use super::preview::{Preview, TransferRequest};
 use super::theirs::Stage;
-use crate::manifest::Change;
+use crate::manifest::{Change, Kind};
 use crate::net::{Connection, Shared};
-use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet};
 
 /// A path the transfer replaces or removes on the receiving computer
 /// although nothing shows that the other computer ever had what is
@@ -40,14 +40,16 @@ pub struct OnlyHere {
 /// computer goes under its Projects folder: where the other computer
 /// keeps it is that computer's word, and under home it could name a
 /// folder this computer's programs start from. `told` hears whether
-/// someone there has to approve it.
+/// someone there has to approve it. Once that is done, and before either
+/// copy is read, `ready` is waited for.
 pub async fn prepare_unseen(
     conn: &mut Connection,
     shared: &Shared,
     req: TransferRequest,
     told: impl Fn(Stage),
+    ready: impl Future<Output = ()>,
 ) -> anyhow::Result<Preview> {
-    prepare_with(conn, shared, req, Default::default(), false, told).await
+    prepare_with(conn, shared, req, Default::default(), false, told, ready).await
 }
 
 /// Ticks every line of `p`, so that running it leaves the receiving
@@ -56,12 +58,36 @@ pub async fn prepare_unseen(
 pub fn whole(p: &mut Preview) -> Vec<OnlyHere> {
     for f in &mut p.folders {
         f.unticked.clear();
+        f.own_bit = Default::default();
+    }
+    only_here(p)
+}
+
+/// The same, but for the files that the receiving computer made programs, or
+/// no programs any more: they stay that, and only their content goes.
+pub fn whole_but_programs(p: &mut Preview) -> Vec<OnlyHere> {
+    for f in &mut p.folders {
+        let stays = |rel: &String| f.own_bit.contains(rel) && !f.unproven.contains(rel);
+        f.unticked = f.newer.iter().filter(|r| stays(r)).cloned().collect();
     }
     only_here(p)
 }
 
 /// The ticked lines of `p` that take what only the receiving computer had.
 pub fn only_here(p: &Preview) -> Vec<OnlyHere> {
+    taking(p, |_, unproven| unproven)
+}
+
+/// The other ticked lines of `p` that take a file or folder from the
+/// receiving computer for good, told the same way: both had it, and the
+/// sending one has nothing of that kind there any more.
+pub fn both_had(p: &Preview) -> Vec<OnlyHere> {
+    taking(p, |for_good, unproven| for_good && !unproven)
+}
+
+/// The ticked lines of `p` that `picks` picks: by whether what is there goes
+/// for good, and by whether only the receiving computer had it.
+fn taking(p: &Preview, picks: impl Fn(bool, bool) -> bool) -> Vec<OnlyHere> {
     let mut all = Vec::new();
     for f in &p.folders {
         // Each folder that goes for what a line writes, by that line's
@@ -71,9 +97,16 @@ pub fn only_here(p: &Preview) -> Vec<OnlyHere> {
         let folders: HashMap<&str, &str> = folders
             .filter_map(|r| Some((f.writer_of(r)?, r.rel.as_str())))
             .collect();
-        let unproven = |c: &&Change| f.unproven.contains(c.rel());
-        for c in f.chosen().filter(unproven) {
+        for c in f.chosen() {
             let line = c.rel();
+            let for_good = match c {
+                Change::RemoveFile(_) | Change::RemoveDir { .. } => true,
+                Change::Replace { entry } if entry.kind == Kind::Dir => true,
+                _ => folders.contains_key(line),
+            };
+            if !picks(for_good, f.unproven.contains(line)) {
+                continue;
+            }
             let (rel, is_dir) = match c {
                 Change::RemoveDir { .. } => (line, true),
                 Change::Add(_) | Change::Replace { .. } => match folders.get(line) {
@@ -139,6 +172,33 @@ pub fn taken(all: &[OnlyHere], failed: &Failed) -> Vec<OnlyHere> {
     told
 }
 
+/// What `p` brings back to the receiving computer, where it was removed
+/// (`FolderPreview::brings_back`), apart from what `failed`: the name of its
+/// folder and its path. A folder that comes back stands for all in it, and
+/// ends with a slash, as does a repository's own.
+pub fn brought_back(p: &Preview, failed: &Failed) -> Vec<(String, String)> {
+    let mut all: Vec<(String, String)> = Vec::new();
+    for f in p.folders.iter().filter(|f| !f.brings_back.is_empty()) {
+        // One folder's lines need not stand together.
+        let mut told = HashSet::new();
+        let made = |c: &Change| matches!(c, Change::Add(e) if e.kind == Kind::Dir);
+        let made: HashSet<&str> = f.chosen().filter(|c| made(c)).map(Change::rel).collect();
+        for c in f.chosen().filter(|c| f.brings_back.contains(c.rel())) {
+            let rel = c.rel();
+            if failed.at(&f.name, rel).is_some() {
+                continue;
+            }
+            let mut above = rel.match_indices('/').map(|(i, _)| &rel[..i]);
+            let whole = above.find(|dir| made.contains(dir)).or(repository(rel));
+            if told.insert(whole.unwrap_or(rel)) {
+                let path = whole.map_or(rel.to_string(), |dir| format!("{dir}/"));
+                all.push((f.name.clone(), path));
+            }
+        }
+    }
+    all
+}
+
 /// The repository's own folder that `rel` is or is in: up to its `.git`.
 fn repository(rel: &str) -> Option<&str> {
     let mut end = 0;
@@ -158,3 +218,6 @@ mod part_tests;
 #[cfg(test)]
 #[path = "unattended_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "unattended_told_tests.rs"]
+mod told_tests;

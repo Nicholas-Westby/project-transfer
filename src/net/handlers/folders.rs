@@ -89,6 +89,7 @@ pub(super) fn not_set_up() -> FolderScan {
         set_up: false,
         os: Os::current(),
         baseline: None,
+        baseline_at: None,
     }
 }
 

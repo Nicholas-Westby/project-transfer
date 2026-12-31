@@ -129,7 +129,9 @@ async fn without_the_last_transfers_baseline_a_removal_counts_as_new() {
 async fn an_unreadable_baseline_counts_a_removal_as_new() {
     let (a, b, p) = removed_here_after_a_push().await;
     let kept = a.shared.store.root().join("baselines");
-    std::fs::write(kept.join(format!("{}.json", p.id)), "{ not json").unwrap();
+    let kept = kept.join(format!("{}/{}.json", p.id, b.id().await));
+    assert!(kept.is_file());
+    std::fs::write(kept, "{ not json").unwrap();
     let (_, choice) = sync_preview(&a, &b, p.id).await;
     assert_eq!((choice.tally.there, choice.tally.unrecorded), (1, 1));
 }
@@ -161,6 +163,59 @@ async fn a_file_that_failed_to_travel_is_sent_again() {
     assert_eq!(preview.counts().added, 1);
 }
 
+/// The files of a folder that a transfer leaves out, as the drive it is on
+/// was away, are as the transfer before left them.
+#[tokio::test]
+async fn a_folder_that_was_away_keeps_its_record() {
+    let (a, b) = pair_full().await;
+    let (app, docs) = (a.project_dir("app"), a.project_dir("docs"));
+    write(&app, "main.rs", "fn main() {}");
+    write(&docs, "guide.md", "read me");
+    write(&docs, "old.md", "out of date");
+    let p = a
+        .add_project("Garden", &[("app", &app), ("docs", &docs)])
+        .await;
+    push(&a, &b, p.id, false).await;
+    let away = a.root().join("drive");
+    std::fs::rename(&docs, &away).unwrap();
+    write(&app, "main.rs", "fn main() { run() }");
+    push(&a, &b, p.id, false).await;
+    std::fs::rename(&away, &docs).unwrap();
+    std::fs::remove_file(docs.join("old.md")).unwrap();
+    let (_, choice) = sync_preview(&a, &b, p.id).await;
+    assert_eq!((choice.tally.here, choice.tally.removed_here), (1, 1));
+    assert_eq!(choice.direction, Direction::Push);
+}
+
+/// A program went on writing to a file between the preview and its turn, so
+/// what both hold of it is what went, not what the preview had.
+#[tokio::test]
+async fn a_file_that_grew_before_it_went_is_no_change_of_either() {
+    for direction in [Direction::Push, Direction::Pull] {
+        let (a, b, p) = one_file_pushed().await;
+        let (here, there) = (a.project_dir("app"), b.dev().join("app"));
+        let (from, to) = match direction {
+            Direction::Push => (&here, &there),
+            Direction::Pull => (&there, &here),
+        };
+        write(from, "notes.md", "first, second");
+        let mut conn = a.open(&b).await;
+        let req = a.request(&b, p.id, direction).await;
+        let preview = transfer::prepare(&mut conn, &a.shared, req).await.unwrap();
+        write(from, "notes.md", "first, second, third");
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        let ran = transfer::execute(&mut conn, &a.shared, preview, tx, Default::default());
+        assert_eq!(ran.await.unwrap().files, 1);
+        // Changed on one of them alone, at a time that says it is older.
+        write(to, "notes.md", "from the other one");
+        set_mtime(&to.join("notes.md"), 1_500_000_000_000);
+        let (_, choice) = sync_preview(&a, &b, p.id).await;
+        let there_alone = direction == Direction::Push;
+        let one = (u64::from(!there_alone), u64::from(there_alone));
+        assert_eq!((choice.tally.here, choice.tally.there), one);
+    }
+}
+
 /// Matched by name, the project takes the other computer's id, so nothing
 /// reads what was kept under its old one.
 #[tokio::test]
@@ -171,14 +226,11 @@ async fn a_project_matched_by_name_drops_what_it_kept_under_its_old_id() {
     write(&there, "b.txt", "made on the other computer");
     let p = a.add_project("Garden", &[("app", &here)]).await;
     let theirs = b.add_project("Garden", &[("app", &there)]).await;
-    let old = Baselines {
-        peer: b.id().await,
-        at_ms: 1,
-        folders: Default::default(),
-    };
+    let old = Baselines::none(b.id().await);
     a.shared.store.save_baselines(p.id, &old).unwrap();
     push(&a, &b, p.id, false).await;
     assert!(a.project(theirs.id).await.is_some(), "matched by name");
-    assert_eq!(a.shared.store.load_baselines(p.id).unwrap(), None);
-    assert!(a.shared.store.load_baselines(theirs.id).unwrap().is_some());
+    let kept = |project| a.shared.store.load_baselines(project, old.peer).unwrap();
+    assert_eq!(kept(p.id), None);
+    assert!(kept(theirs.id).is_some());
 }

@@ -8,12 +8,12 @@ use super::preview::LeftOut;
 use super::sides::Sides;
 use super::{ignored, safe_join};
 use crate::ignore_rules::{Active, IgnoreSpec, Matcher};
-use crate::manifest::{Kind, Manifest, compose_for, hash_file, scan_with};
+use crate::manifest::{Entry, Kind, Manifest, compose_for, hash_file, scan_with};
 use crate::model::{FolderId, Os, ProjectId};
 use crate::net::Connection;
 use crate::protocol::{FolderScan, Request, Response};
 use anyhow::Context;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::Instant;
 use tracing::info;
@@ -86,7 +86,7 @@ impl Ctx<'_> {
             check: self.check,
         };
         match self.conn.request(&req).await? {
-            Response::Manifest(mut s) => {
+            Response::Manifest(s) => {
                 // Older peers silently skip unknown fields. Never compare
                 // a filtered copy with one that missed its conditions.
                 if self.matcher.has_conditions() && s.exists && s.manifest.conditions.is_none() {
@@ -103,7 +103,6 @@ impl Ctx<'_> {
                     self.matcher = Matcher::new(&spec)?;
                 }
                 self.conn.set_peer_os(s.os);
-                exec_between(&mut s.manifest, Os::current(), s.os);
                 Ok(s)
             }
             other => Err(unexpected(self.conn, "the folder scan", other)),
@@ -129,11 +128,9 @@ impl Ctx<'_> {
         // Counts no ignored folder up front, unlike a scan for another
         // computer: a pull counts those it needs here by any name, and a
         // push never reads the counts of the copy it sends.
-        let mut m = tokio::task::spawn_blocking(move || scan_with(&root, &matcher, compose, known))
+        tokio::task::spawn_blocking(move || scan_with(&root, &matcher, compose, known))
             .await?
-            .with_context(|| format!("Could not read {shown}"))?;
-        exec_between(&mut m, Os::current(), other);
-        Ok(m)
+            .with_context(|| format!("Could not read {shown}"))
     }
 
     async fn remote_hashes(
@@ -211,15 +208,31 @@ impl Ctx<'_> {
 
 /// Windows keeps no executable bit, so its scans say no file runs. Next to
 /// one, every script on a Mac would look changed on every transfer and
-/// count for Sync, so when either computer runs Windows `m` loses the bit.
-fn exec_between(m: &mut Manifest, a: Os, b: Os) {
-    if a == Os::Windows || b == Os::Windows {
+/// count for Sync, so when either computer runs Windows both copies lose
+/// the bit. A copy on a disk that keeps none (`Manifest::no_exec`) takes
+/// the other one's, with which its files are sent then.
+pub(super) fn exec_between(a: &mut Manifest, b: &mut Manifest, os: [Os; 2]) {
+    fn give(m: &mut Manifest, runs: impl Fn(&str) -> bool) {
         for e in &mut m.entries {
             if let Kind::File { exec, .. } = &mut e.kind {
-                *exec = false;
+                *exec = runs(&e.rel);
             }
         }
     }
+    if os.contains(&Os::Windows) {
+        give(a, |_| false);
+        give(b, |_| false);
+        return;
+    }
+    let (from, to) = match (a.no_exec, b.no_exec) {
+        (true, false) => (b, a),
+        (false, true) => (a, b),
+        // Neither says of any file that it runs, or both do as it is.
+        _ => return,
+    };
+    let runs = |e: &&Entry| matches!(e.kind, Kind::File { exec: true, .. });
+    let all: HashSet<&str> = from.entries.iter().filter(runs).map(|e| &*e.rel).collect();
+    give(to, |rel| all.contains(rel));
 }
 
 async fn local_hashes(root: PathBuf, paths: Vec<String>) -> HashMap<String, String> {

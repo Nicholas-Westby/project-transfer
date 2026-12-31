@@ -10,9 +10,12 @@ use crate::protocol::{ProjectSummary, Request, Response};
 use crate::transfer::check::{self, Found, Known};
 use crate::transfer::listed::Listing;
 use crate::transfer::projects::now_ms;
+use anyhow::anyhow;
 use std::collections::VecDeque;
+use std::iter::once;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tokio::time::timeout;
 use tracing::{debug, info};
 
 /// A check that takes longer is given up, so a folder on a drive that
@@ -21,6 +24,10 @@ const LIMIT: Duration = Duration::from_secs(30 * 60);
 
 const TOO_LONG: &str = "Comparing the two copies took more than 30 minutes, so it stopped. A \
                         folder on either computer may be on a drive that stopped answering.";
+
+/// How long the other computer may take to say what it has. One that hangs
+/// would hold up the checks with every other one too.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(20);
 
 /// A connection for a round, and the other computer's projects.
 type Open = (Connection, Vec<ProjectSummary>);
@@ -37,14 +44,21 @@ impl Core {
         self.ui
             .update(|s| s.changes.checking = list.front().copied());
         let (mut checked, mut retried) = (0, None);
-        if let Some((mut conn, mut theirs)) = self.open_round(peer, &name, &list).await {
+        let open = tokio::select! {
+            open = self.open_round(peer, &name, &list) => open,
+            () = self.watcher.stop.notified() => {
+                self.later(list.drain(..));
+                None
+            }
+        };
+        if let Some((mut conn, mut theirs)) = open {
             while let Some(p) = self.next(&mut list) {
                 let (watching, covered) = self.watching(peer, p);
                 if !watching {
                     break;
                 }
                 if self.busy() {
-                    self.later(p, &mut list);
+                    self.later(once(p).chain(list.drain(..)));
                     break;
                 }
                 if !covered {
@@ -55,7 +69,7 @@ impl Core {
                 let result = tokio::select! {
                     r = tokio::time::timeout(LIMIT, looked) => r,
                     _ = self.watcher.stop.notified() => {
-                        self.later(p, &mut list);
+                        self.later(once(p).chain(list.drain(..)));
                         break;
                     }
                 };
@@ -125,10 +139,9 @@ impl Core {
         }
     }
 
-    /// Asks again for `p` and the rest of `list`, which a transfer or a
-    /// change of computer stopped.
-    fn later(&self, p: ProjectId, list: &mut VecDeque<ProjectId>) {
-        let rest = std::iter::once(p).chain(list.drain(..));
+    /// Asks again for the `rest` of a round that a transfer or a change of
+    /// computer stopped.
+    fn later(&self, rest: impl Iterator<Item = ProjectId>) {
         lock(&self.watcher.asks).projects.extend(rest);
     }
 
@@ -153,7 +166,8 @@ impl Core {
     /// folders can only be scanned while it lets this one push or pull.
     async fn open_for_checks(&self, peer: InstanceId, name: &str) -> anyhow::Result<Open> {
         let mut conn = self.connect(peer).await.map_err(lost)?;
-        match conn.request(&Request::Status).await? {
+        let answer = timeout(ANSWERS_WITHIN, conn.request(&Request::Status)).await;
+        match answer.map_err(|_| lost(anyhow!("{name} doesn't answer.")))?? {
             Response::Status {
                 allows, projects, ..
             } if allows.may_push_to_me || allows.may_pull_from_me => Ok((conn, projects)),

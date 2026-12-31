@@ -44,7 +44,8 @@ pub struct Manifest {
     /// Files inside the folders in `ignored_dirs` are added once counted.
     pub ignored_in_dir: BTreeMap<String, u64>,
     /// How many of those the system or this app dropped there by itself
-    /// (`ignore_rules::is_clutter`), under each directory the same way.
+    /// (`ignore_rules::is_clutter`), or are pipes, sockets and the like, under
+    /// each directory the same way.
     /// Only the computer that scanned asks, so it is never sent.
     #[serde(skip)]
     pub clutter_in_dir: BTreeMap<String, u64>,
@@ -61,6 +62,10 @@ pub struct Manifest {
     /// go with a folder that is removed. Sorted.
     #[serde(default)]
     pub not_utf8: Vec<String>,
+    /// The disk keeps no executable bit (`exec_bit`), so that no file is
+    /// listed with one, as on Windows. Older versions don't say.
+    #[serde(default)]
+    pub no_exec: bool,
     /// Temp files an unfinished transfer left, as paths on this computer,
     /// for the next transfer into the folder to remove. Never sent.
     #[serde(skip)]
@@ -91,6 +96,7 @@ impl Change {
 
 mod compare;
 mod conditions;
+mod exec_bit;
 mod scan;
 mod spelling;
 

@@ -84,7 +84,8 @@ pub struct Holdable {
 
 /// Takes out of `plan` what the destination can't hold: names with a
 /// backslash always, names Windows forbids and symlinks when it is Windows,
-/// all but one of the names its disk takes for one (`clashes::behind`), and
+/// all but one of the names its disk takes for one (`clashes::behind`),
+/// files under the name of an ignored folder there (`clashes::ignored`), and
 /// names that aren't valid UTF-8, which can't travel.
 ///
 /// Some removals are left in place: names with a backslash, which can't be
@@ -108,6 +109,7 @@ pub fn drop_unholdable(
 ) -> Holdable {
     let behind = clashes::behind(src, dst, dest_os);
     let beside = clashes::beside(src, dst, src_os);
+    let ignored = clashes::ignored(dst, dest_os);
     let stays_behind = |rel: &str| {
         let mut all = above(rel).chain([rel]);
         !behind.is_empty() && all.any(|r| behind.contains_key(r))
@@ -201,7 +203,9 @@ pub fn drop_unholdable(
         let reason = if let Some(top) = skipped_tops.iter().find(|t| within(&rel, t)) {
             Some(format!("It is inside `{top}`, which was skipped."))
         } else {
-            own_reason(entry, dest_os).or_else(|| behind.get(rel.as_str()).cloned())
+            own_reason(entry, dest_os)
+                .or_else(|| behind.get(rel.as_str()).cloned())
+                .or_else(|| ignored(entry))
         };
         match reason {
             Some(why) => {

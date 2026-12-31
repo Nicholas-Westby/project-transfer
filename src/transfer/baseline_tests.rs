@@ -1,6 +1,6 @@
 use super::*;
 use crate::ignore_rules::IgnoreSpec;
-use crate::manifest::Entry;
+use crate::manifest::{Entry, Plan};
 
 fn file(rel: &str, size: u64, mtime_ms: i64) -> Entry {
     Entry {
@@ -108,6 +108,113 @@ fn a_file_left_as_it_was_keeps_what_both_held_before() {
         ..f
     };
     assert_eq!(settled(&all, &HashSet::new()), all.baseline.to_vec());
+}
+
+/// A push that broke off with four of its lines on their way.
+#[test]
+fn what_was_on_its_way_is_held_apart() {
+    let new = |rel: &str| fingerprint(rel, 2, 200);
+    let old = |rel: &str| fingerprint(rel, 1, 100);
+    let changes = vec![
+        Change::Update {
+            entry: file("a.md", 2, 200),
+            dest_newer: false,
+        },
+        Change::Add(file("b.md", 2, 200)),
+        Change::RemoveFile("c.md".into()),
+        Change::RemoveDir {
+            rel: "old".into(),
+            files: 2,
+            ignored: 0,
+        },
+        Change::RemoveFile("later.md".into()),
+    ];
+    let had = ["a.md", "c.md", "old/x.md", "old/y.md", "later.md"];
+    let f = FolderPreview {
+        plan: crate::manifest::Plan {
+            changes,
+            needs_hash: vec![],
+        },
+        baseline: vec![new("a.md"), new("b.md"), new("same.md")].into(),
+        before: had.map(|rel| (rel.to_string(), old(rel))).to_vec().into(),
+        ..Default::default()
+    };
+    let unsure = HashSet::from(["a.md", "b.md", "c.md", "old"]);
+    let failed = unsure.iter().copied().chain(["later.md"]).collect();
+    let mut held = settled(&f, &failed);
+    // One of them changed between the preview and its turn.
+    let sent = HashMap::from([("b.md".to_string(), fingerprint("b.md", 3, 300))]);
+    let mut apart = underway(&mut held, &f, &unsure, &sent);
+    let mut want = vec![new("a.md"), sent["b.md"]];
+    want.extend(had[..4].iter().map(|rel| old(rel)));
+    apart.sort_unstable();
+    want.sort_unstable();
+    assert_eq!(apart, want);
+    held.sort_unstable();
+    let mut want = vec![new("same.md"), old("later.md")];
+    want.sort_unstable();
+    assert_eq!(held, want);
+    assert!(underway(&mut held, &f, &HashSet::new(), &sent).is_empty());
+}
+
+fn runs(rel: &str, size: u64) -> Entry {
+    Entry {
+        rel: rel.into(),
+        kind: Kind::File {
+            size,
+            mtime_ms: 7,
+            exec: true,
+        },
+    }
+}
+
+/// Which files are programs is on record beside the files, and both computers
+/// work it out alike.
+#[test]
+fn a_record_tells_programs_from_other_files() {
+    assert_eq!(program_fingerprint("run.sh"), 0xec5e_c5c9_1c0a_847d);
+    let src = Manifest {
+        entries: vec![file("plan.md", 1, 7), runs("run.sh", 2)],
+        ..Default::default()
+    };
+    let both: Baseline = expected(&src, None, &[]).into_iter().collect();
+    assert!(both.program_of("run.sh").is_some());
+    assert!(both.program_of("plan.md").is_none());
+    assert_eq!(both.files(), 2, "none counts twice");
+    let known = both.fingerprint_of("run.sh", 2, 7);
+    assert_eq!(known, print_of(&file("run.sh", 2, 7)), "as it always was");
+}
+
+/// One that is left as it was, or whose transfer broke off, tells no more of
+/// that than of the rest of it.
+#[test]
+fn a_program_left_as_it_was_stays_one_on_record() {
+    let was = file("run.sh", 1, 7);
+    let update = |entry| Change::Update {
+        entry,
+        dest_newer: false,
+    };
+    let f = |now: Entry, was: Entry| FolderPreview {
+        plan: Plan {
+            changes: vec![update(now.clone())],
+            ..Default::default()
+        },
+        baseline: prints_of(&now).collect(),
+        before: prints_of(&was).map(|p| ("run.sh".to_owned(), p)).collect(),
+        ..Default::default()
+    };
+    let sorted = |all: Vec<u64>| all.into_iter().collect::<std::collections::BTreeSet<_>>();
+    let of = |e: &Entry| sorted(prints_of(e).collect());
+    let failed = HashSet::from(["run.sh"]);
+    for (now, was) in [(runs("run.sh", 1), was.clone()), (was, runs("run.sh", 1))] {
+        let f = f(now.clone(), was.clone());
+        assert_eq!(sorted(settled(&f, &HashSet::new())), of(&now));
+        assert_eq!(sorted(settled(&f, &failed)), of(&was));
+        let mut held = settled(&f, &HashSet::new());
+        let unsure = underway(&mut held, &f, &failed, &HashMap::new());
+        assert!(held.is_empty());
+        assert_eq!(sorted(unsure), &of(&now) | &of(&was));
+    }
 }
 
 fn link(rel: &str, target: &str) -> Entry {

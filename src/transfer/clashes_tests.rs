@@ -34,6 +34,29 @@ fn of_two_names_a_mac_takes_for_one_the_second_stays_behind() {
     }
 }
 
+/// What the ignore list leaves out stays as it is, and no line of a preview
+/// would name it.
+#[test]
+fn a_file_never_takes_the_place_of_an_ignored_folder() {
+    let src = man(
+        vec![f("Dist"), f("dist.txt"), d("lib"), link("lib/out")],
+        &[],
+    );
+    let dst = |dirs: &[&str]| Manifest {
+        ignored_dirs: dirs.iter().map(|d| d.to_string()).collect(),
+        ..man(vec![d("lib")], &[])
+    };
+    let on = |dirs: &[&str], os| holdable(&src, &dst(dirs), Os::Linux, os);
+    let h = on(&["Dist", "lib/out"], Os::Linux);
+    assert_eq!(rels(&h.plan), ["dist.txt"]);
+    assert_eq!(names(&h.skipped), ["Dist", "lib/out"]);
+    // By the rules of the disk it would go to.
+    assert_eq!(names(&on(&["dist"], Os::MacOs).skipped), ["Dist"]);
+    assert!(on(&["dist"], Os::Linux).skipped.is_empty());
+    // Inside a folder that goes all the same, it is counted there.
+    assert!(on(&["dist/x"], Os::MacOs).skipped.is_empty());
+}
+
 /// It came first there. Written over, it would look removed on that
 /// computer, and the next transfer back would remove it on this one.
 #[test]

@@ -4,18 +4,22 @@
 use super::Core;
 use super::peers::can_do;
 use crate::model::{InstanceId, Permissions};
-use crate::net::{NotThePairedComputer, OlderVersion, may_ask};
+use crate::net::{Connection, NotThePairedComputer, OlderVersion, may_ask};
 use crate::protocol::{Request, Response};
 use crate::remote_commands::pull_offers;
 use crate::transfer::link::as_seen_here;
 use crate::transfer::projects::now_ms;
-use anyhow::bail;
+use anyhow::{anyhow, bail};
 use std::collections::HashMap;
 use std::time::Duration;
+use tokio::time::timeout;
 use tracing::info;
 
 /// How often the selected peer is asked for its status.
 pub const POLL_EVERY: Duration = Duration::from_secs(5);
+/// How long it may take over all of its answers. One that hangs would keep
+/// this from asking any other.
+const WITHIN: Duration = Duration::from_secs(20);
 
 impl Core {
     pub(super) async fn poll_loop(self) {
@@ -32,8 +36,7 @@ impl Core {
     }
 
     async fn poll(&self, id: InstanceId) {
-        let result = async {
-            let mut conn = self.connect(id).await?;
+        let asked = async |mut conn: Connection| {
             let (allows, list, reachable, offered) = match conn.request(&Request::Status).await? {
                 Response::Status {
                     allows,
@@ -79,6 +82,11 @@ impl Core {
             let local = self.shared.projects.read().await;
             let remote = as_seen_here(&local, &list, remote);
             Ok((allows, remote, reachable, offered))
+        };
+        let result = async {
+            let answers = asked(self.connect(id).await?);
+            let slow = || anyhow!("it didn't answer within {} seconds", WITHIN.as_secs());
+            timeout(WITHIN, answers).await.map_err(|_| slow())?
         }
         .await;
         let was_online = self.ui.lock().peer(id).is_some_and(|v| v.online);
@@ -188,7 +196,6 @@ fn granted_sentence(name: &str, g: Permissions) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use anyhow::anyhow;
 
     #[test]
     fn a_failed_poll_is_reported_once_and_only_when_it_tells_something() {

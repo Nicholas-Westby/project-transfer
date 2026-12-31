@@ -107,15 +107,14 @@ fn delete_project_forgets_it_but_keeps_the_files() {
     let p = f.create("Garden", "app");
     std::fs::write(f.folder("app").join("keep.txt"), "x").unwrap();
     let kept = crate::model::Baselines {
-        peer: uuid::Uuid::new_v4(),
-        at_ms: 1,
         folders: [(p.folders[0].id, vec![7])].into(),
+        ..crate::model::Baselines::none(uuid::Uuid::new_v4())
     };
     f.store().save_baselines(p.id, &kept).unwrap();
     f.act(Action::DeleteProject(p.id));
     assert!(f.core.state().projects.is_empty());
     assert!(f.store().load_projects().unwrap().is_empty());
-    assert_eq!(f.store().load_baselines(p.id).unwrap(), None);
+    assert_eq!(f.store().load_baselines(p.id, kept.peer).unwrap(), None);
     assert_eq!(
         std::fs::read_to_string(f.folder("app").join("keep.txt")).unwrap(),
         "x"

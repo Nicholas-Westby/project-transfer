@@ -1,7 +1,7 @@
 use super::*;
 use crate::ignore_rules::IgnoreSpec;
 use crate::manifest::compare;
-use crate::transfer::baseline::fingerprint;
+use crate::transfer::baseline::{fingerprint, prints_of};
 
 pub(super) fn file(rel: &str, size: u64, mtime_ms: i64) -> Entry {
     Entry {
@@ -31,13 +31,7 @@ pub(super) fn man(mut entries: Vec<Entry>) -> Manifest {
 
 /// What both held: each of `files` as it was then.
 pub(super) fn held(files: &[Entry]) -> Baseline {
-    files
-        .iter()
-        .map(|e| match e.kind {
-            Kind::File { size, mtime_ms, .. } => fingerprint(&e.rel, size, mtime_ms),
-            _ => unreachable!(),
-        })
-        .collect()
+    files.iter().flat_map(prints_of).collect()
 }
 
 pub(super) fn newer(src: &Manifest, dst: &Manifest, both: Option<&Baseline>) -> Vec<String> {
@@ -120,6 +114,45 @@ fn a_folder_counts_when_anything_inside_changed_there() {
     ]);
     let both = held(&was);
     assert_eq!(newer(&src, &dst, Some(&both)), ["kept.md", "old"]);
+}
+
+/// Whoever made it a program, or no program any more, did so since both held
+/// it, and what the other one did to its text goes without that.
+#[test]
+fn a_program_is_what_the_computer_that_changed_it_says() {
+    let run = |size, exec| Entry {
+        rel: ".git/hooks/pre-commit".into(),
+        kind: Kind::File {
+            size,
+            mtime_ms: 1,
+            exec,
+        },
+    };
+    let look = |was: Option<bool>, src: Entry, dst: Entry| {
+        let (src, dst) = (man(vec![src]), man(vec![dst]));
+        let both = was.map(|exec| held(&[run(1, exec)]));
+        let read = Read {
+            dst: &dst,
+            both: both.as_ref(),
+            own: None,
+            usual: None,
+            dest_os: Os::Linux,
+        };
+        let found = find(&compare(&src, &dst), &read);
+        assert!(found.unproven.is_empty() || both.is_none());
+        (found.newer.len(), found.own_bit.len())
+    };
+    for bit in [true, false] {
+        let (as_it_was, other) = (run(1, bit), run(1, !bit));
+        // By the receiving computer, and by the sending one.
+        assert_eq!(look(Some(bit), as_it_was.clone(), other.clone()), (1, 1));
+        assert_eq!(look(Some(!bit), as_it_was.clone(), other.clone()), (0, 0));
+        // With other text from the sending one.
+        assert_eq!(look(Some(bit), run(2, bit), other.clone()), (0, 1));
+        assert_eq!(look(Some(!bit), run(2, bit), other.clone()), (0, 0));
+        assert_eq!(look(None, run(2, bit), other), (0, 0), "nothing tells");
+        assert_eq!(look(Some(bit), run(2, bit), as_it_was), (0, 0));
+    }
 }
 
 #[test]

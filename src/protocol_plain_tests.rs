@@ -295,6 +295,7 @@ fn what_is_not_a_name_arrives_as_it_was_sent() {
         set_up: true,
         os: Os::MacOs,
         baseline: None,
+        baseline_at: None,
     });
     assert_eq!(scan.clone().made_plain(None), scan);
     let refused = Response::Refused {

@@ -45,9 +45,8 @@ fn held(p: &Project) -> Baselines {
         _ => None,
     });
     Baselines {
-        peer: uuid::Uuid::from_u128(3),
-        at_ms: 0,
         folders: [(p.folders[0].id, prints.collect())].into(),
+        ..Baselines::none(uuid::Uuid::from_u128(3))
     }
 }
 

@@ -236,15 +236,36 @@ pub struct TransferRecord {
 }
 
 /// What both computers held when a transfer this computer started ended,
-/// for the next sync between them: each folder's files as fingerprints
-/// (see `transfer::baseline`). Kept in `baselines/<project id>.json` rather
-/// than with the project, as it grows with the folders.
+/// for the next one between them: each folder's files as fingerprints
+/// (see `transfer::baseline`). Kept in a file of its own for each computer
+/// rather than with the project, as it grows with the folders.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Baselines {
     pub peer: InstanceId,
     /// The `at_ms` of the transfer's record, which a later transfer replaces.
     pub at_ms: i64,
     pub folders: HashMap<FolderId, Vec<u64>>,
+    /// Where each of them was then, on this computer and on `peer`. Missing
+    /// from older versions.
+    #[serde(default)]
+    pub places: HashMap<FolderId, [String; 2]>,
+    /// Files that a transfer was bringing to this computer and to `peer`, or
+    /// taking away from it, as it broke off. Nobody knows whether they went:
+    /// only what that computer has now is held by both.
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub underway: HashMap<FolderId, [Vec<u64>; 2]>,
+}
+
+impl Baselines {
+    pub fn none(peer: InstanceId) -> Baselines {
+        Baselines {
+            peer,
+            at_ms: 0,
+            folders: HashMap::new(),
+            places: HashMap::new(),
+            underway: HashMap::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

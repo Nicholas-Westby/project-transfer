@@ -1,19 +1,20 @@
 //! Applying a confirmed preview: folders first, then files, times, removals.
 
-use super::baseline;
+use super::baseline::Settled;
 use super::commands::swap_commands;
-use super::home::{hints_for, resolve};
-use super::prepare::{check_peer, local_project, unexpected};
+use super::home::hints_for;
+use super::prepare::{check_peer, local_project};
 use super::preview::{FolderPreview, Preview};
-use super::projects::{StartedBy, adopt, record_transfer, update_projects, wire_project};
+use super::projects::{StartedBy, record_transfer, wire_project};
+use super::recorded::Held;
 use super::theirs;
 use super::{Applier, Cancelled, Progress, Summary, clear_leftovers};
 use crate::manifest::{Change, Entry, Kind};
-use crate::model::{Direction, Folder, Project};
+use crate::model::{Direction, FolderId};
 use crate::net::{Connection, Shared};
-use crate::protocol::{Request, Response};
+use crate::protocol::Request;
 use anyhow::Context;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::Instant;
 use tokio::sync::mpsc::UnboundedSender;
@@ -22,6 +23,7 @@ use tracing::warn;
 
 mod ops;
 mod plan;
+mod records;
 mod report;
 mod respell;
 mod stream;
@@ -30,7 +32,7 @@ mod window;
 use super::Op;
 use plan::{content, is_dir_change, totals, written_rel};
 use report::log_done;
-use window::{Awaiting, Counts};
+use window::{Awaiting, Counts, unless};
 
 pub async fn execute(
     conn: &mut Connection,
@@ -50,10 +52,26 @@ pub async fn execute(
         direction: preview.request.direction,
         here: String::new(),
         folder: String::new(),
+        no_exec: false,
+        own_bit: Default::default(),
         in_flight: Default::default(),
         going: HashSet::new(),
+        both: HashMap::new(),
+        at: None,
+        went: HashSet::new(),
+        sent: HashMap::new(),
     };
     let result = run.all(shared, &preview).await;
+    if let Err(e) = &result {
+        run.hear_out().await;
+        run.keep_part(shared, &preview).await;
+        // The peer works through everything already sent, and mid-file it
+        // waits for the rest. It discards what it has not finished once the
+        // connection ends.
+        if e.is::<Cancelled>() {
+            run.conn.close().await;
+        }
+    }
     let mut s = run.summary;
     s.took_ms = started.elapsed().as_millis() as u64;
     s.unticked = preview.counts().unticked;
@@ -82,11 +100,24 @@ struct Run<'a> {
     here: String,
     /// Its name, which each of its failures is told by.
     folder: String,
+    /// See `FolderPreview::no_exec`.
+    no_exec: bool,
+    /// The current folder's files that stay a program, or none, as they are
+    /// where they go: see `FolderPreview::own_bit`.
+    own_bit: BTreeSet<String>,
     /// Requests sent whose answers have not been read, oldest first.
     in_flight: std::collections::VecDeque<Awaiting>,
     /// The current folder's lines that put a file or link where the other
     /// computer has a folder, in a push. See `Awaiting::Answer::part_gone`.
     going: HashSet<String>,
+    /// What both computers hold of each folder that is done.
+    both: HashMap<FolderId, Settled>,
+    /// The current folder, and its lines that went so far.
+    at: Option<FolderId>,
+    went: HashSet<String>,
+    /// Its files on their way or arrived, each with its fingerprint as it was
+    /// sent.
+    sent: HashMap<String, u64>,
 }
 
 /// Where the current folder's files come from and go to.
@@ -125,20 +156,20 @@ impl Run<'_> {
         });
         self.check_cancel()?;
         let project = match req.direction {
-            Direction::Push => local_project(shared, req.project)
+            Direction::Pull if !preview.in_place => self.take_in_project(shared, preview).await?,
+            Direction::Push | Direction::Pull => local_project(shared, req.project)
                 .await
                 .context("This project is no longer on this computer.")?,
-            Direction::Pull => self.take_in_project(shared, preview).await?,
         };
         let pf = shared.settings.read().await.projects_folder.clone();
         let hints = hints_for(&project, &pf, shared.home.as_deref());
-        let mut both = HashMap::new();
         let carrier = preview.description_folder();
         for fp in &preview.folders {
             // Beginning a folder makes it there and records it as the project's.
             let idle = req.only_chosen && fp.chosen().next().is_none();
             if idle && carrier != Some(fp.folder) {
-                both.insert(fp.folder, baseline::settled(fp, &HashSet::new()));
+                let as_it_is = self.settled(fp, &HashSet::new());
+                self.both.insert(fp.folder, as_it_is);
                 continue;
             }
             let side = match req.direction {
@@ -193,20 +224,24 @@ impl Run<'_> {
                 }
             };
             let before = self.summary.failures.len();
+            (self.at, self.went) = (Some(fp.folder), HashSet::new());
             self.folder(&side, fp).await?;
             // Every answer about the folder is in by now.
             let failed = self.summary.failures[before..].iter();
             let failed = failed.map(|f| f.rel.as_str()).collect();
-            both.insert(fp.folder, baseline::settled(fp, &failed));
+            let now = self.settled(fp, &failed);
+            self.both.insert(fp.folder, now);
+            self.sent.clear();
         }
         // General permission may have been withdrawn since the preview.
         // A scoped grant alone never permits exchanging commands.
         let files_only = preview.no_commands()
-            || theirs::status(self.conn)
+            || unless(self.cancel, theirs::status(self.conn))
                 .await?
                 .files_only(req.project, req.direction);
         if !files_only {
-            swap_commands(self.conn, shared, req.project).await?;
+            let swap = swap_commands(self.conn, shared, req.project);
+            unless(self.cancel, swap).await?;
         }
         let end = match req.direction {
             Direction::Push => Request::EndPush,
@@ -216,79 +251,16 @@ impl Run<'_> {
             },
         };
         self.expect_ok(&end, "the end of the transfer").await?;
+        let held = Held::of(preview, std::mem::take(&mut self.both));
         record_transfer(
             shared,
             req.project,
             req.peer,
             req.direction,
             self.summary.files,
-            StartedBy::Here(both),
+            StartedBy::Here(held),
         )
         .await
-    }
-
-    /// Records the pulled project here before writing, keeping existing paths
-    /// and giving new folders the paths the preview showed.
-    async fn take_in_project(
-        &mut self,
-        shared: &Shared,
-        preview: &Preview,
-    ) -> anyhow::Result<Project> {
-        let id = preview.request.project;
-        let info = match self
-            .conn
-            .request(&Request::ProjectInfo { project: id })
-            .await?
-        {
-            Response::ProjectInfo(Some(i)) => i,
-            other => return Err(unexpected(self.conn, "the project request", other)),
-        };
-        let hints: HashMap<_, _> = info
-            .folders
-            .iter()
-            .filter_map(|f| {
-                Some((
-                    f.id,
-                    resolve(shared.home.as_deref(), f.home_hint.as_deref()?)?,
-                ))
-            })
-            .collect();
-        let incoming = Project {
-            id,
-            name: info.name,
-            folders: info
-                .folders
-                .into_iter()
-                .map(|f| Folder {
-                    id: f.id,
-                    name: f.name,
-                    local_path: None,
-                })
-                .collect(),
-            primary: info.primary,
-            commands: Vec::new(),
-            last_transfer: None,
-            description: match preview.request.only_chosen && !preview.description {
-                true => Default::default(),
-                false => info.description,
-            },
-        };
-        let goes = |f: &&FolderPreview| !preview.request.only_chosen || f.chosen().next().is_some();
-        let chosen: HashMap<_, _> = preview
-            .folders
-            .iter()
-            .filter(goes)
-            .map(|f| (f.folder, PathBuf::from(&f.dest_path)))
-            .collect();
-        let pf = shared.settings.read().await.projects_folder.clone();
-        // Where the other computer keeps a folder places none here unseen,
-        // nor one that nothing was ticked in.
-        let place = !preview.unseen && !preview.request.only_chosen;
-        let hints = place.then_some(&hints);
-        update_projects(shared, |all| adopt(all, &incoming, &pf, &chosen, hints)).await?;
-        local_project(shared, id)
-            .await
-            .context("The project could not be recorded.")
     }
 
     async fn folder(&mut self, side: &Side, fp: &FolderPreview) -> anyhow::Result<()> {
@@ -297,6 +269,8 @@ impl Run<'_> {
             Side::Pull(a, ..) => a.root().display().to_string(),
         };
         self.folder = fp.name.clone();
+        self.no_exec = fp.no_exec;
+        self.own_bit = fp.own_bit.difference(&fp.newer).cloned().collect();
         // A pull's own disk says how far a removal got.
         self.going = match side {
             Side::Push(_) => {
@@ -319,7 +293,7 @@ impl Run<'_> {
                     let op = Op::Symlink(target);
                     self.simple(side, &e.rel, op, Counts::File(0)).await?
                 }
-                _ => self.file(side, &e.rel).await?,
+                _ => self.file(side, e).await?,
             }
         }
         // Content lands before times and removals, as it always has.

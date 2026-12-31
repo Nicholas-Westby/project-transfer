@@ -47,6 +47,7 @@ pub(super) fn preview(direction: Direction, changes: Vec<Change>) -> Preview {
         sync: None,
         files_only: false,
         unseen: false,
+        in_place: false,
     }
 }
 

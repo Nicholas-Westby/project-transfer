@@ -49,6 +49,7 @@ fn pull(folders: Vec<FolderPreview>) -> Preview {
         sync: None,
         files_only: true,
         unseen: true,
+        in_place: false,
     }
 }
 

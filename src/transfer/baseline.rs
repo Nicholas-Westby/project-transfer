@@ -8,11 +8,7 @@
 use super::preview::{FolderPreview, under_any};
 use crate::ignore_rules::Matcher;
 use crate::manifest::{Change, Entry, Kind, Manifest};
-use crate::model::{FolderId, InstanceId, Project, ProjectId};
-use crate::net::Shared;
-use crate::protocol::FolderScan;
 use std::collections::{HashMap, HashSet};
-use tracing::warn;
 
 /// One folder's files as both computers held them when their last
 /// transfer ended.
@@ -37,6 +33,33 @@ impl Baseline {
     pub fn link_fingerprint_of(&self, rel: &str, target: &str) -> Option<u64> {
         let fp = link_fingerprint(rel, target);
         self.0.contains(&fp).then_some(fp)
+    }
+
+    /// The fingerprint that says so, if both computers held `rel` as a
+    /// program. A record from a version that kept none holds none.
+    pub(super) fn program_of(&self, rel: &str) -> Option<u64> {
+        let fp = program_fingerprint(rel);
+        self.0.contains(&fp).then_some(fp)
+    }
+
+    pub(super) fn all(&self) -> impl Iterator<Item = u64> + '_ {
+        self.0.iter().copied()
+    }
+
+    /// Takes in what another record holds.
+    pub(super) fn add(&mut self, other: Baseline) {
+        self.0.extend(other.0);
+    }
+
+    /// How many files and links both held.
+    pub(super) fn files(&self) -> usize {
+        self.0.iter().filter(|p| !is_program(**p)).count()
+    }
+}
+
+impl Extend<u64> for Baseline {
+    fn extend<I: IntoIterator<Item = u64>>(&mut self, it: I) {
+        self.0.extend(it);
     }
 }
 
@@ -74,6 +97,27 @@ pub fn link_fingerprint(rel: &str, target: &str) -> u64 {
     u64::from_le_bytes(first)
 }
 
+/// The upper bits of what says that a file is a program.
+const PROGRAM: u64 = 0x00ec_5ec5;
+const BELOW: u32 = 40;
+
+/// That the file `rel` is a program, as its executable bit says, whatever is
+/// in it: beside the file's own fingerprint, so that a version that keeps
+/// no such thing reads past it as it does past a link's.
+fn program_fingerprint(rel: &str) -> u64 {
+    let mut h = blake3::Hasher::new_derive_key("Project Transfer baseline: a program");
+    h.update(rel.as_bytes());
+    let mut first = [0u8; 8];
+    first.copy_from_slice(&h.finalize().as_bytes()[..8]);
+    PROGRAM << BELOW | u64::from_le_bytes(first) >> (u64::BITS - BELOW)
+}
+
+/// Whether `print` is one of those. One in millions of the others looks like
+/// it, which costs a count one file.
+pub(super) fn is_program(print: u64) -> bool {
+    print >> BELOW == PROGRAM
+}
+
 /// The fingerprint of `e`, if it is a file or a link.
 pub(super) fn print_of(e: &Entry) -> Option<u64> {
     match &e.kind {
@@ -81,6 +125,16 @@ pub(super) fn print_of(e: &Entry) -> Option<u64> {
         Kind::Symlink { target } => Some(link_fingerprint(&e.rel, target)),
         Kind::Dir => None,
     }
+}
+
+fn program(e: &Entry) -> Option<u64> {
+    let runs = matches!(e.kind, Kind::File { exec: true, .. });
+    runs.then(|| program_fingerprint(&e.rel))
+}
+
+/// All that a record holds of `e`.
+pub(super) fn prints_of(e: &Entry) -> impl Iterator<Item = u64> + use<> {
+    print_of(e).into_iter().chain(program(e))
 }
 
 /// The fingerprints of the files and links a transfer from `src` leaves
@@ -100,8 +154,16 @@ pub(super) fn expected(
     src.entries
         .iter()
         .filter(|e| e.kind != Kind::Dir && arrives(&e.rel))
-        .filter_map(print_of)
+        .flat_map(prints_of)
         .collect()
+}
+
+/// What a transfer leaves of a folder on both computers.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Settled {
+    pub(super) held: Vec<u64>,
+    /// See `Baselines::underway`, for the computer that the transfer goes to.
+    pub(super) underway: Vec<u64>,
 }
 
 /// `f.baseline` as the transfer leaves it. The files and links of a change
@@ -125,7 +187,7 @@ pub(super) fn settled(f: &FolderPreview, failed: &HashSet<&str>) -> Vec<u64> {
             Change::RemoveFile(_) | Change::RemoveDir { .. } => None,
         })
         .filter(|e| left(&e.rel))
-        .filter_map(print_of)
+        .flat_map(prints_of)
         .collect();
     let kept = f.before.iter().filter(|(rel, _)| left(rel));
     f.baseline
@@ -136,93 +198,59 @@ pub(super) fn settled(f: &FolderPreview, failed: &HashSet<&str>) -> Vec<u64> {
         .collect()
 }
 
-/// Which computer keeps what both held when their last transfer ended.
-pub(super) enum KeptBy {
-    /// This one, which started it: each folder's baseline.
-    Here(HashMap<FolderId, Vec<u64>>),
-    /// The other one, which sends it with each folder's scan.
-    There,
-    /// Neither, or the project moved with another computer since.
-    Nobody,
-}
-
-impl KeptBy {
-    /// Who keeps the record of the last transfer of `local` with `peer`,
-    /// as long as neither moved the project with another computer since:
-    /// `with_you` is the other computer's word on that. The computer that
-    /// started the transfer keeps it.
-    pub(super) async fn find(
-        shared: &Shared,
-        local: Option<&Project>,
-        peer: InstanceId,
-        with_you: bool,
-    ) -> KeptBy {
-        let last = local
-            .and_then(|p| Some((p.id, p.last_transfer.as_ref()?)))
-            .filter(|(_, t)| t.peer == peer && with_you);
-        match last {
-            Some((id, t)) if !t.by_peer => {
-                KeptBy::Here(stored(shared, id, peer).await.unwrap_or_default())
-            }
-            Some(_) => KeptBy::There,
-            None => KeptBy::Nobody,
+/// Puts in `held`, which `settled` made of `f`, what was `sent` in place of
+/// what the preview had: a file can change in between, such as a log, and by
+/// the old fingerprint its next change would read as one of both computers.
+pub(super) fn as_sent(
+    held: &mut Vec<u64>,
+    f: &FolderPreview,
+    failed: &HashSet<&str>,
+    sent: &HashMap<String, u64>,
+) {
+    let entry = |c: &Change| match c {
+        Change::Add(e) | Change::Update { entry: e, .. } | Change::Replace { entry: e } => {
+            Some((print_of(e)?, sent.get(&e.rel).copied()?))
+                .filter(|(was, now)| was != now && !failed.contains(&*e.rel))
         }
-    }
-
-    /// One folder's record, given its scan on the other computer.
-    pub(super) fn folder(&self, id: FolderId, scan: &FolderScan) -> Option<Baseline> {
-        match self {
-            KeptBy::Here(folders) => folders.get(&id).map(|b| b.iter().copied().collect()),
-            KeptBy::There => scan.baseline.as_ref().map(|b| b.iter().copied().collect()),
-            KeptBy::Nobody => None,
-        }
-    }
-
-    /// This computer's own record of its last transfer of `local` with
-    /// `peer`, if it started that one, where the two share no record any
-    /// more: the other computer moved the project with another since.
-    /// What that computer has now may differ, but a file here that is
-    /// still as this record has it is one it had too (`newer::Read::own`).
-    pub(super) async fn own(
-        &self,
-        shared: &Shared,
-        local: Option<&Project>,
-        peer: InstanceId,
-    ) -> HashMap<FolderId, Vec<u64>> {
-        match (self, local) {
-            (KeptBy::Nobody, Some(p)) => stored(shared, p.id, peer).await.unwrap_or_default(),
-            _ => HashMap::new(),
-        }
-    }
-}
-
-/// Each folder's baseline from this computer's last transfer of `project`,
-/// if this computer started it and it was with `peer`. The computer that
-/// answered a transfer keeps none.
-pub async fn stored(
-    shared: &Shared,
-    project: ProjectId,
-    peer: InstanceId,
-) -> Option<HashMap<FolderId, Vec<u64>>> {
-    let at = {
-        let projects = shared.projects.read().await;
-        let t = projects
-            .iter()
-            .find(|p| p.id == project)?
-            .last_transfer
-            .as_ref()?;
-        (!t.by_peer && t.peer == peer).then_some(t.at_ms)?
+        _ => None,
     };
-    match shared.store.load_baselines(project) {
-        // Older ones belong to transfers since replaced.
-        Ok(Some(b)) if b.peer == peer && b.at_ms == at => Some(b.folders),
-        Ok(_) => None,
-        Err(e) => {
-            // Without it, a sync infers no removals until the next transfer.
-            warn!("{e:#}");
-            None
+    let other: HashMap<u64, u64> = f.chosen().filter_map(entry).collect();
+    if !other.is_empty() {
+        for print in held {
+            *print = other.get(print).copied().unwrap_or(*print);
         }
     }
+}
+
+/// Takes out of `held` what nobody knows of: of the lines in `unsure`, which
+/// were on their way as the transfer broke off or took a part of a folder
+/// along, both what both held before and what was `sent`.
+pub(super) fn underway(
+    held: &mut Vec<u64>,
+    f: &FolderPreview,
+    unsure: &HashSet<&str>,
+    sent: &HashMap<String, u64>,
+) -> Vec<u64> {
+    if unsure.is_empty() {
+        return Vec::new();
+    }
+    let under = |rel: &str| under_any(rel, |p| unsure.contains(p));
+    let before = f.before.iter().filter(|(rel, _)| under(rel));
+    let new = f.chosen().filter(|c| unsure.contains(c.rel()));
+    let new = new.filter_map(|c| match c {
+        Change::Add(e)
+        | Change::Update { entry: e, .. }
+        | Change::Replace { entry: e }
+        | Change::TimestampOnly(e) => Some(e),
+        Change::RemoveFile(_) | Change::RemoveDir { .. } => None,
+    });
+    let new = new.flat_map(|e| {
+        let print = sent.get(&e.rel).copied().or_else(|| print_of(e));
+        print.into_iter().chain(program(e))
+    });
+    let all: HashSet<u64> = before.map(|(_, print)| *print).chain(new).collect();
+    held.retain(|print| !all.contains(print));
+    all.into_iter().collect()
 }
 
 #[cfg(test)]

@@ -29,6 +29,8 @@ pub mod manifest;
 pub mod merge;
 pub mod missing_library;
 pub mod model;
+#[cfg(any(target_os = "linux", test))]
+mod mounts;
 pub mod naming;
 pub mod nap;
 mod narration;

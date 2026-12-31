@@ -2,7 +2,7 @@
 //! on each side and its files counted for the side that changed them. Sync
 //! picks its way from it, and a check for changes (`check`) shows it.
 
-use super::baseline::{Baseline, KeptBy};
+use super::baseline::Baseline;
 use super::changed::Paths;
 use super::check::Known;
 use super::home::home_hint;
@@ -10,7 +10,8 @@ use super::link;
 use super::look_folders::{Both, folders};
 use super::prepare::unexpected;
 use super::preview::TransferRequest;
-use super::scans::{Ask, Ctx, Hashes, Scans};
+use super::records::KeptBy;
+use super::scans::{Ask, Ctx, Hashes, Scans, exec_between};
 use super::sync_count::{Tally, tally_folder};
 use crate::ignore_rules::{IgnoreSpec, Matcher};
 use crate::manifest::{Kind, Manifest, compare, compose_for};
@@ -197,10 +198,11 @@ impl Look<'_> {
             None => None,
         };
         // "Send everything" changes what moves, not which way.
-        let paired = ctx.matcher.for_pair(
-            here.as_mut().unwrap_or(&mut Manifest::default()),
-            &mut remote.manifest,
-        );
+        let mut none = Manifest::default();
+        let mine = here.as_mut().unwrap_or(&mut none);
+        let paired = ctx.matcher.for_pair(mine, &mut remote.manifest);
+        let os = (Os::current(), remote.os);
+        exec_between(mine, &mut remote.manifest, os.into());
         // Its default location could hold an unrelated copy.
         let there = (remote.set_up && remote.exists).then_some(&remote.manifest);
         let mut same = HashSet::new();
@@ -232,7 +234,6 @@ impl Look<'_> {
                 ctx.scans.hashes.insert(f.id, hashes);
             }
         }
-        let os = (Os::current(), remote.os);
         let both: Option<Baseline> = self.kept_by.folder(f.id, &remote);
         let both = both.as_ref();
         match &paired.usual() {

@@ -67,6 +67,31 @@ async fn a_pull_counts_the_ignored_files_a_removed_folder_takes() {
     assert!(!mine.join("old").exists());
 }
 
+/// Written, it would take the folder's place with no word of what was in it.
+#[tokio::test]
+async fn a_file_with_the_name_of_an_ignored_folder_stays_behind() {
+    let (a, b) = pair_full().await;
+    let src = a.project_dir("app");
+    write(&src, "keep.txt", "k");
+    let p = a.add_project("Garden", &[("app", &src)]).await;
+    push(&a, &b, p.id, false).await;
+    let dest = b.dev().join("app");
+    write(&dest, "node_modules/x/1.js", "1");
+    write(&src, "node_modules", "a file");
+    write(&src, "keep.txt", "changed");
+    let (preview, done) = push(&a, &b, p.id, false).await;
+    let skipped = &preview.folders[0].skipped;
+    assert_eq!(skipped.len(), 1, "{skipped:?}");
+    assert_eq!(skipped[0].0, "node_modules");
+    assert!(skipped[0].1.starts_with("An ignored folder has this name"));
+    assert_eq!((done.files, done.failures.len()), (1, 0));
+    assert_eq!(read(&dest, "node_modules/x/1.js"), "1");
+    // The other way round there is no such file, and it stays.
+    let (preview, done) = pull(&a, &b, p.id).await;
+    assert_eq!(done.files, 0, "{:?}", preview.folders[0].plan.changes);
+    assert_eq!(read(&dest, "node_modules/x/1.js"), "1");
+}
+
 /// A folder both copies have keeps its ignored folders, so nothing looks
 /// inside them: here one can't be read at all.
 #[cfg(unix)]

@@ -25,6 +25,10 @@ pub struct FolderScan {
     /// transfer. Older versions never send it.
     #[serde(default)]
     pub baseline: Option<Vec<u64>>,
+    /// Where the folder was then, on the asking computer and on this one.
+    /// Older versions don't say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub baseline_at: Option<[String; 2]>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]

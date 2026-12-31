@@ -97,8 +97,8 @@ impl Core {
         for cmd in chains {
             self.runs.stop(cmd);
         }
-        // What both computers held after its last transfer; nothing reads
-        // it now.
+        // What it and other computers held after its transfers; nothing
+        // reads it now.
         if let Err(e) = self.shared.store.remove_baselines(id) {
             tracing::warn!("{e:#}");
         }

@@ -2,7 +2,7 @@
 //! which of them a transfer copies, and which of them it leaves alone.
 
 use super::unholdable::own_reason;
-use crate::manifest::Manifest;
+use crate::manifest::{Entry, Kind, Manifest};
 use crate::model::Os;
 use crate::plain::fold;
 use std::collections::{HashMap, HashSet};
@@ -131,6 +131,21 @@ pub(super) fn beside<'a>(src: &Manifest, dst: &'a Manifest, os: Os) -> HashMap<&
         stay.remove(e.rel.as_str());
     }
     stay
+}
+
+/// Tells why a file or link of the other computer stays behind where `dst`,
+/// on a disk of `os`, has an ignored folder under its name: writing it would
+/// remove the folder with all that is in it, which no preview counts.
+pub(super) fn ignored(dst: &Manifest, os: Os) -> impl Fn(&Entry) -> Option<String> {
+    let dirs: HashSet<String> = dst.ignored_dirs.iter().map(|d| on_disk(d, os)).collect();
+    move |e| {
+        let taken = !dirs.is_empty() && e.kind != Kind::Dir && dirs.contains(&on_disk(&e.rel, os));
+        taken.then(|| {
+            "An ignored folder has this name where it would go, and it stays. Rename one of the \
+             two to copy this."
+                .to_owned()
+        })
+    }
 }
 
 /// How `rel` differs from `other`, to begin a sentence with.

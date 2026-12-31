@@ -31,8 +31,10 @@ mod prepare;
 mod preview;
 pub mod projects;
 mod recorded;
+pub(crate) mod records;
 mod replaced;
 mod respelled;
+mod rounded;
 mod scans;
 pub mod seen;
 mod sides;
@@ -60,7 +62,9 @@ pub use preview::{Counts, FolderPreview, Ignored, LeftOut, Preview, Replaced, Tr
 pub use replaced::replaced_folders;
 pub use sync::prepare_sync;
 pub use theirs::Stage;
-pub use unattended::{OnlyHere, only_here, prepare_unseen, taken, whole};
+pub use unattended::{
+    OnlyHere, both_had, brought_back, only_here, prepare_unseen, taken, whole, whole_but_programs,
+};
 pub use unholdable::drop_unholdable;
 
 use crate::net::Place;

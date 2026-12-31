@@ -18,12 +18,11 @@ pub(super) struct Read<'a> {
     pub(super) dst: &'a Manifest,
     /// What both held when their last transfer ended, if either kept it.
     pub(super) both: Option<&'a Baseline>,
-    /// The receiving computer's own record of its last transfer with the
-    /// other one, where `both` is missing only because the other computer
-    /// moved the project with another since. It doesn't say which side
-    /// changed a file since, so no tick goes by it. It does show that the
-    /// other computer had a file that is still as it was then, which is
-    /// all `unproven` asks.
+    /// What either still has on record of an earlier transfer between the
+    /// two, as where one of them moved the project with another computer
+    /// since. It doesn't say which side changed a file since, so no tick
+    /// goes by it. It does show that the sending computer had a file that is
+    /// still as it was then, which is all `unproven` asks.
     pub(super) own: Option<&'a Baseline>,
     /// With "Send everything", the usual ignore list: what it leaves out
     /// never moved between them, so nothing records it.
@@ -43,6 +42,10 @@ pub(super) struct Found {
     pub(super) unproven: BTreeSet<String>,
     /// See `FolderPreview::over`.
     pub(super) over: BTreeMap<String, String>,
+    /// See `FolderPreview::brings_back`.
+    pub(super) brings_back: BTreeSet<String>,
+    /// See `FolderPreview::own_bit`.
+    pub(super) own_bit: BTreeSet<String>,
 }
 
 /// What the record of the last transfer says of one copy of a file or
@@ -85,6 +88,10 @@ impl Was {
 /// of a name does that too: a file or link is written over, and a folder
 /// goes with all that is in it unless what is added is a folder, which only
 /// renames it.
+///
+/// A file that the receiving computer made a program, or no program any more,
+/// is newer there where the two differ in nothing else. Such a hook in a
+/// repository is too.
 pub(super) fn find(plan: &Plan, read: &Read) -> Found {
     let mut seen = HashMap::new();
     let mut found = Found::default();
@@ -120,13 +127,32 @@ pub(super) fn find(plan: &Plan, read: &Read) -> Found {
             }
         };
         let touched = mine.into_iter().zip([mine_was]);
-        for (e, w) in touched.chain(theirs.into_iter().zip(theirs_was.iter().copied())) {
-            found.before.extend(w.held().map(|fp| (e.rel.clone(), fp)));
+        let of_theirs = theirs.iter().copied().zip(theirs_was.iter().copied());
+        for (e, w) in touched.chain(of_theirs) {
+            let program = read.both.and_then(|b| b.program_of(&e.rel));
+            let held = w.held().into_iter().chain(program);
+            found.before.extend(held.map(|fp| (e.rel.clone(), fp)));
         }
         let in_repository = rel.split('/').any(|part| part == ".git");
-        if let Change::Add(e) = c
-            && let Some(over) = names.under(e, read, &mut seen)
+        let mut bit_alone = false;
+        if let (Change::Update { entry, .. }, Some(theirs)) = (c, theirs.first())
+            && changed_its_bit(read, entry, theirs)
         {
+            found.own_bit.insert(rel.to_string());
+            bit_alone = stamp(entry) == stamp(theirs);
+        }
+        let over = match c {
+            Change::Add(e) => names.under(e, read, &mut seen),
+            _ => None,
+        };
+        if let Change::Add(e) = c
+            && over.is_none()
+            && e.kind != Kind::Dir
+            && !lost(read, e, mine_was, &mut seen)
+        {
+            found.brings_back.insert(rel.to_string());
+        }
+        if let Some(over) = over {
             (newer, unproven) = (over.newer, over.unproven);
             // By this line, which says whether they stay: none has the name
             // as it is spelled there.
@@ -141,11 +167,26 @@ pub(super) fn find(plan: &Plan, read: &Read) -> Found {
         if unproven {
             found.unproven.insert(rel.to_string());
         }
-        if newer && !in_repository {
+        if newer && !in_repository || bit_alone {
             found.newer.insert(rel.to_string());
         }
     }
     found
+}
+
+/// Whether `theirs` was made a program on the receiving computer, or no
+/// program any more, since both held it: `mine` is as it was then.
+fn changed_its_bit(read: &Read, mine: &Entry, theirs: &Entry) -> bool {
+    let runs = |e: &Entry| matches!(e.kind, Kind::File { exec: true, .. });
+    let ran = |b: &Baseline| b.program_of(&theirs.rel).is_some();
+    runs(mine) != runs(theirs) && read.both.is_some_and(|b| ran(b) != runs(theirs))
+}
+
+fn stamp(e: &Entry) -> Option<(u64, i64)> {
+    match e.kind {
+        Kind::File { size, mtime_ms, .. } => Some((size, mtime_ms)),
+        _ => None,
+    }
 }
 
 /// Whether the receiving computer's copy of a file is the newer one, by what
@@ -233,3 +274,7 @@ mod unproven_tests;
 #[cfg(test)]
 #[path = "newer_link_tests.rs"]
 mod link_tests;
+
+#[cfg(test)]
+#[path = "newer_back_tests.rs"]
+mod back_tests;

@@ -61,6 +61,29 @@ pub(super) fn told(all: &[OnlyHere]) -> Vec<(&str, bool, bool)> {
         .collect()
 }
 
+/// Whether a file runs there is what was changed there: that stays unless all
+/// of it is to go over.
+#[test]
+fn a_program_stays_one_unless_everything_goes() {
+    let changes = ["run.sh", "build.sh", "plan.md"].map(update).to_vec();
+    let mut f = folder("web", changes, &["run.sh", "plan.md"], &["plan.md"]);
+    f.own_bit = set(&["run.sh", "build.sh", "plan.md"]).into();
+    let went = |p: &Preview| -> Vec<String> {
+        let chosen = p.folders[0].chosen();
+        chosen.map(|c| c.rel().to_owned()).collect()
+    };
+    let mut p = pull(vec![f]);
+    assert_eq!(
+        told(&whole_but_programs(&mut p)),
+        [("plan.md", false, false)]
+    );
+    assert_eq!(went(&p), ["build.sh", "plan.md"], "one has new text too");
+    assert_eq!(p.folders[0].own_bit.len(), 3);
+    whole(&mut p);
+    assert_eq!(went(&p), ["run.sh", "build.sh", "plan.md"]);
+    assert!(p.folders[0].own_bit.is_empty());
+}
+
 pub(super) fn failed(folder: &str, rel: &str) -> Failure {
     Failure {
         folder: folder.into(),
@@ -94,6 +117,7 @@ pub(super) fn pull(folders: Vec<FolderPreview>) -> Preview {
         sync: None,
         files_only: true,
         unseen: true,
+        in_place: false,
     }
 }
 

@@ -1,8 +1,8 @@
 //! The read-only checks share one scanner. Transfer status exchanges only
 //! a summary and a direction. Compare project has its own grant for paths
 //! and fingerprints. Neither lets a peer choose what this computer reads.
-use super::baseline::Baseline;
 use super::inventory::{self, Inventory, Unfit};
+use super::records::{Whose, held};
 use super::sync_count::{SyncChoice, Tally};
 use crate::ignore_rules::{IgnoreSpec, Matcher};
 use crate::manifest::{self, Kind};
@@ -44,11 +44,8 @@ pub(crate) async fn summarize(
         let _slot = slot;
         let last = p.last_transfer.as_ref().filter(|r| r.peer == peer);
         let baseline = last.filter(|t| !t.by_peer).and_then(|t| {
-            store
-                .load_baselines(p.id)
-                .ok()
-                .flatten()
-                .filter(|b| b.peer == peer && b.at_ms == t.at_ms)
+            let kept = store.load_baselines(p.id, peer).ok().flatten();
+            kept.filter(|b| b.at_ms == t.at_ms)
         });
         for root in p.folders.iter().filter_map(|f| f.local_path.as_ref()) {
             store.recovery.check_root(root)?;
@@ -109,10 +106,8 @@ fn scan(
             .as_mut()
             .map(|list| list.folder(&f.name))
             .transpose()?;
-        let recorded = baseline
-            .and_then(|b| b.folders.get(&f.id))
-            .map_or(&[][..], Vec::as_slice);
-        let before: Baseline = recorded.iter().copied().collect();
+        let before = baseline.and_then(|b| held(b, f.id, &m, Whose::Mine));
+        let before = before.unwrap_or_default();
         let (mut same, mut fresh) = (0u64, 0u64);
         for e in m.entries {
             ensure!(!cancel.is_cancelled(), "Status check cancelled.");
@@ -175,7 +170,7 @@ fn scan(
         // An edited file is new as it is and gone as it was, and the record
         // holds no paths to pair the two by. Counted once, as a sync counts
         // it: both would let one edit outvote whatever the other side did.
-        let gone = (recorded.len() as u64).saturating_sub(same);
+        let gone = (before.files() as u64).saturating_sub(same);
         changes += fresh.max(gone);
     }
     Ok(Summary {

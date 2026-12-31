@@ -28,6 +28,7 @@ pub(crate) fn scan_with(
     if std::fs::symlink_metadata(root).is_err() {
         return Ok(m);
     }
+    m.no_exec = !super::exec_bit::kept_at(root);
     // Every existing ancestor directory of a file gets its ignored count.
     let mut chain = vec![String::new()];
     walk(root, "", matcher, compose, &mut m, &mut chain)?;
@@ -158,6 +159,9 @@ impl Child {
     ) -> anyhow::Result<()> {
         let Self { item, meta, child } = self;
         let ft = meta.file_type();
+        // A pipe, a socket or a device, which a program made for itself.
+        // There is nothing in it to copy or to lose.
+        let bare = !(ft.is_dir() || ft.is_file() || ft.is_symlink());
         if ft.is_dir() {
             if ignored {
                 m.ignored_dirs.push(child);
@@ -170,12 +174,12 @@ impl Child {
             chain.push(child.clone());
             walk(&item.path(), &child, matcher, compose, m, chain)?;
             chain.pop();
-        } else if ignored {
+        } else if ignored || bare {
             if child.ends_with(TEMP_SUFFIX) {
                 m.leftovers.push(item.path());
             }
             bump(&mut m.ignored_in_dir, chain, 1);
-            if is_clutter(child.rsplit('/').next().unwrap_or(&child)) {
+            if bare || is_clutter(child.rsplit('/').next().unwrap_or(&child)) {
                 bump(&mut m.clutter_in_dir, chain, 1);
             }
         } else if ft.is_symlink() {
@@ -192,7 +196,7 @@ impl Child {
                 kind: Kind::File {
                     size: meta.len(),
                     mtime_ms: mtime_ms(&meta),
-                    exec: is_exec(&meta),
+                    exec: !m.no_exec && is_exec(&meta),
                 },
             });
         }

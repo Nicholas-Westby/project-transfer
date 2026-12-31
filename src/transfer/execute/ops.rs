@@ -1,6 +1,6 @@
 //! Small changes (folders, links, times, removals) on either side.
 
-use super::window::{Awaiting, Counts};
+use super::window::{Awaiting, Counts, unless};
 use super::{Run, Side};
 use crate::protocol::{Request, Response};
 use crate::transfer::Op;
@@ -10,7 +10,7 @@ impl Run<'_> {
     pub(super) async fn expect_ok(&mut self, req: &Request, what: &str) -> anyhow::Result<()> {
         // Answers come in order; one still on its way would be read as this one's.
         debug_assert!(self.in_flight.is_empty());
-        match self.conn.request(req).await? {
+        match unless(self.cancel, self.conn.request(req)).await? {
             Response::Ok => Ok(()),
             other => Err(unexpected(self.conn, what, other)),
         }
@@ -44,7 +44,7 @@ impl Run<'_> {
                     },
                 };
                 self.room(side).await?;
-                self.conn.send(&req).await?;
+                unless(self.cancel, self.conn.send(&req)).await?;
                 self.in_flight.push_back(Awaiting::Answer {
                     rel: rel.into(),
                     counts,
@@ -53,7 +53,7 @@ impl Run<'_> {
                 });
             }
             Side::Pull(a, ..) => match op.apply(a, rel) {
-                Ok(()) => self.count(counts),
+                Ok(()) => self.count(rel, counts),
                 Err(e) => self.fail_here(rel, e.why, e.part_gone),
             },
         }

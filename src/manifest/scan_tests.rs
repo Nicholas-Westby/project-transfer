@@ -159,6 +159,26 @@ fn symlinks_are_recorded_not_followed() {
     assert!(matches!(sh.kind, Kind::File { exec: true, .. }));
 }
 
+/// Programs make them for themselves. One that was listed as a file kept a
+/// transfer waiting for good: whoever opens a pipe waits until someone
+/// writes to it.
+#[cfg(unix)]
+#[test]
+fn a_pipe_or_a_socket_is_no_file() {
+    let t = tempfile::tempdir().unwrap();
+    write(t.path(), "a/plan.md", "one");
+    let at = |name| t.path().join("a").join(name);
+    let pipe = std::ffi::CString::new(at("pipe").to_str().unwrap()).unwrap();
+    // SAFETY: it reads the path, which ends with a zero.
+    assert_eq!(unsafe { libc::mkfifo(pipe.as_ptr(), 0o600) }, 0);
+    let _socket = std::os::unix::net::UnixListener::bind(at("socket")).unwrap();
+    let m = scan(t.path(), &matcher(), false).unwrap();
+    let rels: Vec<_> = m.entries.iter().map(|e| e.rel.as_str()).collect();
+    assert_eq!(rels, ["a", "a/plan.md"]);
+    // They go with their folder, as what is ignored does.
+    assert_eq!(m.ignored_in_dir.get("a"), Some(&2));
+}
+
 /// A folder and a file in it, both stored decomposed, are listed as stored
 /// unless the scan composes, and then by their composed names, so the
 /// file's path is built on the composed folder name.

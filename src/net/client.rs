@@ -19,6 +19,8 @@ const CONNECT_WAIT: Duration = Duration::from_secs(10);
 /// How long a relay may take to agree or refuse. It stops looking for the
 /// target sooner, so its own refusal arrives first.
 const RELAY_WAIT: Duration = Duration::from_secs(15);
+/// How long the end of a connection may take to go out.
+const CLOSE_WAIT: Duration = Duration::from_secs(1);
 
 /// Another computer answers where a paired one was expected: the address now
 /// belongs to someone else, or the paired computer was set up again. Not a
@@ -274,9 +276,10 @@ impl Connection {
     }
 
     /// Ends the connection, so a peer waiting for the rest of a file stops
-    /// waiting and discards it.
+    /// waiting and discards it. One that hangs reads nothing more, and is
+    /// left to notice by itself.
     pub async fn close(&mut self) {
-        let _ = self.stream.shutdown().await;
+        let _ = timeout(CLOSE_WAIT, self.stream.shutdown()).await;
     }
 
     pub async fn send_raw(&mut self, bytes: &[u8]) -> anyhow::Result<()> {

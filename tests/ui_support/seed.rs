@@ -373,6 +373,7 @@ pub fn sample_preview(s: &UiState) -> Preview {
         sync: None,
         files_only: false,
         unseen: false,
+        in_place: false,
     }
 }
 

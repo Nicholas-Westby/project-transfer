@@ -125,6 +125,7 @@
 0x005f59
 0x00634f
 0x00697f
+0x00ec
 0x01
 0x0100
 0x02
@@ -251,6 +252,7 @@
 0x4e
 0x4f
 0x4i32
+0x5
 0x5054
 0x52
 0x5342bc
@@ -392,6 +394,7 @@
 0xe9
 0xea
 0xec
+0xec5e
 0xed
 0xedb8
 0xedf0fa
@@ -685,6 +688,7 @@
 1bca0
 1bca3
 1c
+1c0a
 1ce4
 1d00
 1d04
@@ -1145,6 +1149,7 @@
 5c
 5d1f8c3a
 5e3
+5ec5
 5m
 5m0s
 5m0s400ms
@@ -1232,6 +1237,7 @@
 7z
 80theora
 82e9ff
+847d
 850-entry
 864b05
 86e07a
@@ -1531,6 +1537,7 @@ ample
 an
 ana
 anabel
+aname
 ancestor
 ancestors
 anchor
@@ -1733,6 +1740,7 @@ attr
 attribute
 attributes
 attribution
+attrlist
 au
 audible
 audience
@@ -1964,6 +1972,7 @@ birdsong
 bison
 bit
 bitmap
+bitmapcount
 bitmapinfo
 bitmapinfoheader
 bitrate
@@ -2166,6 +2175,7 @@ c2d5c8
 c3
 c41d7e08
 c5
+c5c9
 c6e5ff
 c9
 ca
@@ -2210,6 +2220,7 @@ canonicalize
 cant
 canvas
 cap
+capabilities
 capable
 capacity
 capital
@@ -3208,6 +3219,7 @@ dll
 dlopen
 dlsym
 dm
+dmask
 dnd
 dnf
 dng
@@ -3301,6 +3313,7 @@ dropdown
 dropped
 dropping
 drops
+drvfs
 dry
 dry-run
 ds
@@ -3965,6 +3978,7 @@ flat
 flate2
 flatten
 flattened
+flavor
 flaw
 flaws
 flick
@@ -3987,6 +4001,8 @@ flushing
 flv
 fly
 flˈæk
+fmask
+fmode
 fmt
 fn
 fname
@@ -4205,6 +4221,7 @@ gestures
 get
 get-content
 get-item
+getattrlist
 getfsstat
 gethostname
 getpwuid
@@ -4214,6 +4231,7 @@ getuid
 gh
 ghost
 ghp
+gid
 gif
 gif89a
 gigabyte
@@ -4496,6 +4514,7 @@ hexdigit
 hexgrad
 hexgrad's
 hfs
+hfsplus
 hi
 hicolor
 hid
@@ -4583,6 +4602,7 @@ human-readable
 humble
 hundred
 hundreds
+hundredth
 hundredths
 hung
 hunt
@@ -5649,6 +5669,7 @@ mixing
 mjpg
 mjs
 mkdir
+mkfifo
 mklink
 mkv
 ml
@@ -5914,6 +5935,7 @@ no-such-kind
 no-such-program
 no-verify
 no-walk
+noatime
 noble
 nobody
 nobody's
@@ -5938,6 +5960,7 @@ non-infringement
 non-joiner
 non-loopback
 non-zero
+nonblock
 nonblocking
 nonce
 nonces
@@ -6219,6 +6242,7 @@ out-string
 outbound
 outbox
 outcome
+outdated
 outer
 outermost
 outgoing
@@ -7204,6 +7228,7 @@ reminds
 remote
 remotely
 remotes
+remount-ro
 removable
 removal
 removals
@@ -7639,9 +7664,12 @@ scrolled
 scrolling
 scrolls
 sd
+sda2
 sdb1
 sdc1
+sdd1
 sddl
+sde2
 sdk
 sdk's
 se
@@ -7873,6 +7901,7 @@ show's
 show-window
 showed
 shower
+showexec
 showing
 shown
 shows
@@ -9294,6 +9323,7 @@ verified
 verifier
 verify
 verifying
+vers
 version
 version's
 versioned
@@ -9361,6 +9391,8 @@ voices
 voices-v1
 void
 voip
+vol
+volattr
 volume
 volume's
 volumes

@@ -52,6 +52,7 @@ fn preview(s: &UiState, project: u128, direction: Direction, f: FolderPreview) -
         sync: None,
         files_only: false,
         unseen: false,
+        in_place: false,
     }
 }
 

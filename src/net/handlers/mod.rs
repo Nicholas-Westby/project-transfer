@@ -9,11 +9,11 @@ use crate::manifest::compose_for;
 use crate::model::{FolderId, Os, Peer, ProjectId};
 use crate::protocol::{FolderScan, Request, Response, write_msg};
 use crate::remote_commands::PULL_FILES;
-use crate::transfer::baseline;
 use crate::transfer::commands::{exchange_commands, taken_in};
 use crate::transfer::home::resolve;
 use crate::transfer::ignored;
 use crate::transfer::projects::default_path;
+use crate::transfer::records;
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -419,12 +419,10 @@ async fn manifest(
     let leftovers = std::mem::take(&mut manifest.leftovers);
     state.leftovers.insert((project, folder), leftovers);
     state.peer_os = listing.from_os;
-    let baseline = if listing.want_baseline {
-        let kept = baseline::stored(ctx.shared, project, ctx.peer.id).await;
-        kept.and_then(|mut folders| folders.remove(&folder))
-    } else {
-        None
-    };
+    let of = (project, folder);
+    let asked = listing.want_baseline;
+    let kept = asked.then(|| records::told(ctx.shared, of, ctx.peer.id, &manifest));
+    let (baseline, baseline_at) = kept.flatten().unzip();
     Response::Manifest(FolderScan {
         manifest,
         path: root.display().to_string(),
@@ -432,5 +430,6 @@ async fn manifest(
         set_up,
         os: Os::current(),
         baseline,
+        baseline_at: baseline_at.flatten(),
     })
 }

@@ -21,12 +21,30 @@ fn script(exec: bool) -> Manifest {
 #[test]
 fn a_script_is_unchanged_next_to_a_copy_on_windows() {
     let (mut mac, mut pc) = (script(true), script(false));
-    exec_between(&mut mac, Os::MacOs, Os::MacOs);
+    exec_between(&mut mac, &mut pc, [Os::MacOs; 2]);
     assert_eq!(compare(&mac, &pc).changes.len(), 1, "two Macs keep the bit");
-    for m in [&mut mac, &mut pc] {
-        exec_between(m, Os::MacOs, Os::Windows);
-    }
+    exec_between(&mut mac, &mut pc, [Os::MacOs, Os::Windows]);
     assert!(compare(&mac, &pc).changes.is_empty());
+}
+
+/// Whichever computer has it. What goes from there then has the bit of the
+/// other copy.
+#[test]
+fn a_script_is_unchanged_next_to_a_copy_on_a_disk_without_the_bit() {
+    for swapped in [false, true] {
+        let (mut mac, mut stick) = (script(true), script(false));
+        stick.no_exec = true;
+        let mut both = [&mut mac, &mut stick];
+        if swapped {
+            both.reverse();
+        }
+        let [a, b] = both;
+        // A preview after a look goes through it again.
+        exec_between(a, b, [Os::MacOs, Os::Linux]);
+        exec_between(a, b, [Os::MacOs, Os::Linux]);
+        assert!(compare(&mac, &stick).changes.is_empty());
+        assert_eq!(stick.entries, script(true).entries);
+    }
 }
 
 /// Studio, whose version reads the rules it gets letter by letter and says
@@ -45,6 +63,7 @@ fn older(root: PathBuf) -> Connection {
             set_up: true,
             os: Os::current(),
             baseline: None,
+            baseline_at: None,
         });
         (serde_json::to_value(scan).unwrap(), Vec::new())
     })

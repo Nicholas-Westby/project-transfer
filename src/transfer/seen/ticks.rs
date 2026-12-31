@@ -2,7 +2,7 @@
 //! them (`Seen`): what they ticked there, as far as it is still true, and
 //! nothing that the other computer did in the meantime.
 
-use super::super::baseline::print_of;
+use super::super::baseline::{is_program, print_of};
 use super::super::changed::Edit;
 use super::super::chosen::{line_of, repository};
 use super::super::preview::{FolderPreview, Preview, under_any};
@@ -148,7 +148,7 @@ pub(super) struct Before<'a>(Vec<(&'a str, u64)>);
 impl<'a> Before<'a> {
     pub(super) fn of(f: &'a FolderPreview) -> Before<'a> {
         let all = f.before.iter().map(|(rel, print)| (&rel[..], *print));
-        let mut all: Vec<_> = all.collect();
+        let mut all: Vec<_> = all.filter(|(_, print)| !is_program(*print)).collect();
         all.sort_unstable();
         Before(all)
     }

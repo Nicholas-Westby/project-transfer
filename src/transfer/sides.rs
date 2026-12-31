@@ -6,7 +6,8 @@ use super::baseline::{self, Baseline};
 use super::newer;
 use super::preview::{FolderPreview, Ignored};
 use super::replaced::replaced_folders;
-use super::scans::Ctx;
+use super::rounded;
+use super::scans::{Ctx, exec_between};
 use super::unholdable::drop_unholdable;
 use crate::manifest::{Manifest, compare, resolve_hashes};
 use crate::model::{FolderId, Os};
@@ -34,6 +35,7 @@ pub(super) struct Sides {
 impl Ctx<'_> {
     pub(super) async fn plan(&mut self, mut s: Sides) -> anyhow::Result<FolderPreview> {
         let ignore = self.matcher.for_pair(&mut s.src.0, &mut s.dst.0);
+        exec_between(&mut s.src.0, &mut s.dst.0, [s.src_os, s.dest_os]);
         self.count_ignored(&mut s).await?;
         // The scan here noted them; the other computer keeps its own.
         let leftovers = if s.local_is_src {
@@ -43,6 +45,7 @@ impl Ctx<'_> {
         };
         let (src, dst) = (&s.src.0, &s.dst.0);
         let mut plan = compare(src, dst);
+        let mut near = Manifest::default();
         if !plan.needs_hash.is_empty() {
             let (local, remote) = self
                 .hashes(s.folder, s.local_root.clone(), &plan.needs_hash)
@@ -52,6 +55,7 @@ impl Ctx<'_> {
             } else {
                 resolve_hashes(plan, &remote, &local)
             };
+            near = rounded::leave(&mut plan, dst);
         }
         info!(
             "preview of {}: {} ({} entries) against {} ({} entries): {} changes",
@@ -67,7 +71,8 @@ impl Ctx<'_> {
         replaced.extend(held.replaced);
 
         let usual = ignore.usual();
-        let baseline = baseline::expected(src, usual.as_ref(), &held.skipped);
+        let expected = |m| baseline::expected(m, usual.as_ref(), &held.skipped);
+        let baseline = [expected(src), expected(&near)].concat();
         let read = newer::Read {
             dst,
             both: s.before.as_ref(),
@@ -85,6 +90,7 @@ impl Ctx<'_> {
             // `prepare` knows whose the folder was.
             unclaimed: false,
             dest_set_up: false,
+            no_exec: src.no_exec,
             plan: held.plan,
             skipped: held.skipped,
             left_in_place: held.left_in_place,
@@ -95,6 +101,8 @@ impl Ctx<'_> {
             held: Default::default(),
             newer: found.newer,
             unproven: found.unproven.into(),
+            brings_back: found.brings_back.into(),
+            own_bit: found.own_bit.into(),
             over: found.over.into(),
             renamed: held.renamed.into(),
             before: found.before.into(),

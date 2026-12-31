@@ -1,9 +1,9 @@
 //! Building the preview: scan both sides, compare, hash only what is unclear.
 
-use super::baseline::KeptBy;
 use super::places::{self, Placing};
 use super::preview::{FolderPreview, Preview, TransferRequest};
 use super::projects::check_names_for;
+use super::records::Records;
 use super::scans::{Ask, Ctx, Scans};
 use super::sides::Sides;
 use super::theirs::{Stage, status};
@@ -50,7 +50,7 @@ pub async fn prepare(
     shared: &Shared,
     req: TransferRequest,
 ) -> anyhow::Result<Preview> {
-    prepare_with(conn, shared, req, Scans::default(), true, |_| {}).await
+    prepare_with(conn, shared, req, Scans::default(), true, |_| {}, async {}).await
 }
 
 /// `prepare`, using what `scans` holds before reading anything again. The
@@ -58,7 +58,8 @@ pub async fn prepare(
 /// answers about folders it has not set up depend on. Without `hinted`,
 /// a folder new to this computer goes under the Projects folder, wherever
 /// the other computer keeps it (`unattended::prepare_unseen`). `told` hears
-/// whether someone there has to approve it.
+/// whether someone there has to approve it. Once that is done, and before
+/// either copy is read, `ready` is waited for.
 pub(super) async fn prepare_with(
     conn: &mut Connection,
     shared: &Shared,
@@ -66,23 +67,29 @@ pub(super) async fn prepare_with(
     mut scans: Scans,
     hinted: bool,
     told: impl Fn(Stage),
+    ready: impl Future<Output = ()>,
 ) -> anyhow::Result<Preview> {
     check_peer(conn, &req)?;
     let status = status(conn).await?;
     let peer = conn.peer_name().to_string();
-    // The preview works on the projects as they will be once a match with
-    // the other computer's project is saved, which only running it does.
-    let mut projects = shared.projects.read().await.clone();
     let mut warnings = Vec::new();
     // Under the id the other computer has for it, which a project matched
     // by name only takes on below: that computer answers by its own ids.
-    let mine = projects.iter().find(|p| p.id == req.project);
-    let there = mine.and_then(|p| link::counterpart(&projects, p, &status.projects));
+    let there = {
+        let projects = shared.projects.read().await;
+        let mine = projects.iter().find(|p| p.id == req.project);
+        mine.and_then(|p| link::counterpart(&projects, p, &status.projects))
+    };
     let there = there.unwrap_or(req.project);
     status.check(&peer, req.direction, there)?;
     status
         .approve_files(conn, there, req.direction, &told)
         .await?;
+    ready.await;
+    // The preview works on the projects as they will be once a match with
+    // the other computer's project is saved, which only running it does.
+    // Read only now, as either wait can have been long.
+    let mut projects = shared.projects.read().await.clone();
     let files_only = status.files_only(there, req.direction);
     let theirs = status.projects;
     let local_id = req.project;
@@ -128,8 +135,8 @@ pub(super) async fn prepare_with(
                 other => return Err(unexpected(ctx.conn, "the project request", other)),
             };
             let with_you = info.as_ref().is_some_and(|i| i.last_with_you);
-            let kept_by = KeptBy::find(shared, Some(&p), req.peer, with_you).await;
-            ctx.want_baseline = matches!(kept_by, KeptBy::There);
+            let records = Records::find(shared, Some(&p), req.peer, with_you, !hinted).await;
+            ctx.want_baseline = records.asks();
             description = !files_only
                 && p.description
                     .replaces(&info.map(|i| i.description).unwrap_or_default());
@@ -169,10 +176,10 @@ pub(super) async fn prepare_with(
                 let mine = ctx
                     .local_scan(root.clone(), remote.os, remote.manifest.conditions.as_ref())
                     .await?;
+                let [before, own] = records.of(f.id, &root, &remote);
                 let side = Sides {
-                    before: kept_by.folder(f.id, &remote),
-                    // Read only for a pull nobody looks over.
-                    own: None,
+                    before,
+                    own,
                     folder: f.id,
                     name: f.name.clone(),
                     src: (mine, root.display().to_string()),
@@ -206,9 +213,10 @@ pub(super) async fn prepare_with(
             places::check_names(&info)?;
             let mine = local.as_ref().map(|p| p.description.clone());
             description = info.description.replaces(&mine.unwrap_or_default());
-            let kept_by = KeptBy::find(shared, local.as_ref(), req.peer, info.last_with_you).await;
-            let own = kept_by.own(shared, local.as_ref(), req.peer).await;
-            ctx.want_baseline = matches!(kept_by, KeptBy::There);
+            let with_you = info.last_with_you;
+            let local_now = local.as_ref();
+            let records = Records::find(shared, local_now, req.peer, with_you, !hinted).await;
+            ctx.want_baseline = records.asks();
             let multi = info.folders.len() > 1;
             let placing = Placing {
                 projects: &projects,
@@ -251,9 +259,10 @@ pub(super) async fn prepare_with(
                     ctx.warnings
                         .push(unclaimed(&at, &settings.name, req.only_chosen));
                 }
+                let [before, own] = records.of(rf.id, &dest, &remote);
                 let side = Sides {
-                    before: kept_by.folder(rf.id, &remote),
-                    own: own.get(&rf.id).map(|b| b.iter().copied().collect()),
+                    before,
+                    own,
                     folder: rf.id,
                     name: placed.known.map_or(rf.name.clone(), |f| f.name.clone()),
                     src: (remote.manifest, remote.path),
@@ -305,6 +314,7 @@ pub(super) async fn prepare_with(
         sync: None,
         files_only,
         unseen: !hinted,
+        in_place: false,
     })
 }
 
