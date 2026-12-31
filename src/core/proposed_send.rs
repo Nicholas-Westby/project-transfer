@@ -29,6 +29,8 @@ pub(super) struct Reached {
     /// Whether it takes options and ignore rules, which an older version
     /// doesn't.
     pub options: bool,
+    /// Whether it takes a reason, for which an older version has a note.
+    pub reasons: bool,
     /// How its user likes proposed commands to be made.
     pub preferences: String,
 }
@@ -62,6 +64,7 @@ impl Core {
                 proposals: true,
                 command_groups,
                 proposal_options,
+                proposal_reasons,
                 proposal_preferences,
                 ..
             } => Ok(Reached {
@@ -70,6 +73,7 @@ impl Core {
                 offered: remote_commands.unwrap_or_default(),
                 groups: command_groups,
                 options: proposal_options,
+                reasons: proposal_reasons,
                 preferences: proposal_preferences,
             }),
             Response::Status { .. } => bail!(

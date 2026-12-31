@@ -1,16 +1,20 @@
 //! What a proposal's words may be. Each is shown to a person who decides
 //! by what they read, so nothing in it may hide from them. No part holds a
-//! control character. A name, a note, an input's name and a type's name
+//! control character. A name, a reason, an input's name and a type's name
 //! are one line, hold nothing that shows nothing (`chars::hides`) and no
 //! more than two marks on a character. What runs and a description may
 //! have several lines and hold either, which the sheet shows as its code
 //! or as how many (`fold`).
 
 use super::chars::{MAX_MARKS, hides, is_mark, odd_space, shows_nothing, stacked, unseen};
+use unicode_normalization::UnicodeNormalization;
 
 /// Where it shows in a row of the sheet.
 pub const MAX_LABEL_CHARS: usize = 100;
-/// A line, not a letter: the program's words never crowd out the command.
+/// One or two sentences, not a letter: the program's words never crowd out
+/// the command.
+pub const MAX_REASON_CHARS: usize = 300;
+/// What a computer with an older version takes in place of a reason.
 pub const MAX_NOTE_CHARS: usize = 120;
 /// As much as a person can read through before saying yes to it.
 pub const MAX_TEXT_BYTES: usize = 16 * 1024;
@@ -81,8 +85,20 @@ pub fn long_label(label: &str) -> Option<String> {
 /// A command's name as it is kept: one space between its words, so that
 /// no two names differ by spaces alone.
 pub fn tidy_label(label: &str) -> String {
-    let words: Vec<&str> = label.split(' ').filter(|w| !w.is_empty()).collect();
+    single_spaced(label)
+}
+
+/// `text` with one space between its words. More would set some of them
+/// apart from the rest, as if somebody else said them.
+pub fn single_spaced(text: &str) -> String {
+    let words: Vec<&str> = text.split(' ').filter(|w| !w.is_empty()).collect();
     words.join(" ")
+}
+
+/// How long `text` is with each character in its usual form: one sign can
+/// stand for a whole sentence, and a few hundred of them fill a sheet.
+fn length(text: &str) -> usize {
+    text.nfkc().count().max(text.chars().count())
 }
 
 /// A command's text as it is kept: line ends made plain, as the editor
@@ -131,15 +147,30 @@ pub fn description(description: &str) -> Option<String> {
     hidden(description.trim(), "The description", true)
 }
 
-/// What is wrong with the program's note, if anything. A change needs one.
-pub fn note(note: &str, needed: bool) -> Option<String> {
-    let note = note.trim();
-    if note.is_empty() {
-        return needed.then(|| {
-            "There is no note. Say in \"note\" what you changed and why, in one line.".into()
-        });
+/// What a change without a reason is told. The sheet shows what changes, so
+/// a program that says only that has told its user nothing.
+pub const NO_REASON: &str = "Its user reads why you propose this before they decide. Say it in \
+    \"reason\", in one or two sentences: why it is needed, not what changes, which they see.";
+
+/// What is wrong with the program's reason, if anything. A change needs one.
+pub fn reason(reason: &str, needed: bool) -> Option<String> {
+    let reason = reason.trim();
+    if reason.is_empty() {
+        return needed.then(|| NO_REASON.into());
     }
-    if note.chars().count() > MAX_NOTE_CHARS {
+    if length(reason) > MAX_REASON_CHARS {
+        return Some(format!(
+            "The reason is over {MAX_REASON_CHARS} characters. Keep it to one or two sentences."
+        ));
+    }
+    hidden(reason, "The reason", false)
+}
+
+/// What is wrong with the note of a program on an older version, if
+/// anything.
+pub fn note(note: &str) -> Option<String> {
+    let note = note.trim();
+    if length(note) > MAX_NOTE_CHARS {
         return Some(format!(
             "The note is over {MAX_NOTE_CHARS} characters. Keep it to one short line."
         ));

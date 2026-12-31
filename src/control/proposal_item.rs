@@ -6,6 +6,7 @@ use super::proposal_inputs::inputs;
 use super::proposal_options::{SentOptions, SentRules};
 use crate::chain::Chain;
 use crate::model::{CommandId, ProjectId};
+use crate::proposals::text::NO_REASON;
 use crate::proposals::{IgnoreEdit, Named, Options, Proposed, ProposedItem, item_words};
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -16,7 +17,8 @@ use uuid::Uuid;
 pub struct ItemBody {
     /// The project on the other computer, by name or id.
     pub project: String,
-    pub note: String,
+    /// Why the program proposes it.
+    pub reason: String,
     pub what: WhatBody,
     pub options: Options,
 }
@@ -57,7 +59,10 @@ pub enum WhatBody {
 struct SentItem {
     project: String,
     #[serde(default)]
-    note: String,
+    reason: Option<String>,
+    /// What `reason` was called at first.
+    #[serde(default)]
+    note: Option<String>,
     #[serde(default)]
     name: Option<String>,
     #[serde(default)]
@@ -92,28 +97,28 @@ impl ItemBody {
             return Err("An item is an object, such as {\"project\": ..., \"name\": ...}.".into());
         };
         let more_than = |taken: &[&str]| {
-            let known = |k: &str| matches!(k, "project" | "note") || taken.contains(&k);
+            let known = |k: &str| matches!(k, "project" | "reason" | "note") || taken.contains(&k);
             fields.keys().any(|k| !known(k))
         };
         if let Some(edits) = fields.get("groups")
             && (more_than(&["groups"]) || !edits.is_array())
         {
             return Err(
-                "A group item takes only project, note and an array of edits in groups.".into(),
+                "A group item takes only project, reason and an array of edits in groups.".into(),
             );
         }
         if fields.contains_key("ignores") && more_than(&["ignores"]) {
-            return Err("An item with ignore rules takes only project, note and ignores.".into());
+            return Err("An item with ignore rules takes only project, reason and ignores.".into());
         }
         if fields.contains_key("delete") && more_than(&["delete"]) {
-            return Err("A deletion takes only project, delete and note.".into());
+            return Err("A deletion takes only project, delete and reason.".into());
         }
         if let Some(push) = fields.get("push_files")
             && (push != true || more_than(&["push_files", "require_approval"]))
         {
             return Err(
                 "To propose Push files, give only project, push_files set to true and an \
-                 optional note or require_approval."
+                 optional reason or require_approval."
                     .into(),
             );
         }
@@ -129,9 +134,13 @@ impl ItemBody {
             run_directly: sent.run_directly,
             group: sent.group.take(),
         };
+        let changes = sent.change.is_some()
+            || sent.delete.is_some()
+            || sent.groups.is_some()
+            || sent.ignores.is_some();
         let item = ItemBody {
             project: sent.project.clone(),
-            note: sent.note.clone(),
+            reason: reason(sent.reason.take(), sent.note.take(), changes)?,
             options: options.read(sent.change.is_some())?,
             what: what(sent)?,
         };
@@ -202,10 +211,23 @@ impl ItemBody {
         };
         ProposedItem {
             project,
-            note: self.note.clone(),
+            note: String::new(),
+            reason: self.reason.clone(),
             what,
             options: self.options.clone(),
         }
+    }
+}
+
+/// The reason a program gives. A `note`, as this was called while it could
+/// say no more than what changes, still does for something new.
+fn reason(reason: Option<String>, note: Option<String>, changes: bool) -> Result<String, String> {
+    match (reason, note) {
+        (Some(_), Some(_)) => {
+            Err("\"reason\" has taken the place of \"note\". Give only \"reason\".".into())
+        }
+        (None, Some(_)) if changes => Err(NO_REASON.into()),
+        (reason, note) => Ok(reason.or(note).unwrap_or_default()),
     }
 }
 

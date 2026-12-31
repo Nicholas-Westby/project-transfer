@@ -12,6 +12,7 @@ fn waiting(what: What) -> Item {
         options: Default::default(),
         project: site().id,
         note: String::new(),
+        reason: String::new(),
         what,
         state: State::Waiting,
         problem: None,

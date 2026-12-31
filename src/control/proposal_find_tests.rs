@@ -100,6 +100,7 @@ fn find_there(items: Value, both: Option<Vec<Held>>, options: bool) -> Found {
         offered: &offered,
         both: both.as_deref(),
         options,
+        reasons: options,
     };
     find(&body.items, &there)
 }
@@ -112,9 +113,9 @@ fn a_move_it_would_turn_away_says_what_to_do_first() {
         let items = json!([
             {"project": "garden-planner", "name": "Tag release", "command": "git tag v1"},
             {"project": "garden-planner", "change": "API token", "name": "Short token",
-             "note": "It is short."},
+             "reason": "It is short."},
             {"project": "Site", "name": "Publish", "command": "./publish.sh"},
-            {"project": "garden-planner", "note": "Tidy up.", "groups": [
+            {"project": "garden-planner", "reason": "Tidy up.", "groups": [
                 {"action": "move", "command": "Tag release", "group": "Release"},
                 {"action": "move", "command": command, "group": "Release"},
                 {"action": "move", "command": "API token", "group": "Release"}
@@ -164,7 +165,7 @@ fn each_item_finds_its_project_and_the_command_it_changes() {
     let found = there_find(json!([
         {"project": "Garden-Planner", "name": "Tag release", "command": "git tag v1"},
         {"project": "garden-planner", "change": "api token", "command": "./token.sh --ttl 15m",
-         "note": "Shorter tokens."},
+         "reason": "Shorter tokens."},
         {"project": "00000000-0000-0000-0000-00000000000b", "pull_files": true}
     ]))
     .unwrap();
@@ -191,8 +192,8 @@ fn each_item_finds_its_project_and_the_command_it_changes() {
 fn what_isnt_there_is_said_for_each_item() {
     let problems = there_find(json!([
         {"project": "Garden", "name": "Tag", "command": "git tag v1"},
-        {"project": "garden-planner", "change": "Pull files", "command": "x", "note": "n"},
-        {"project": "Site", "change": "Lint", "command": "x", "note": "n"}
+        {"project": "garden-planner", "change": "Pull files", "command": "x", "reason": "n"},
+        {"project": "Site", "change": "Lint", "command": "x", "reason": "n"}
     ]))
     .unwrap_err();
     let said: Vec<&str> = problems.iter().map(|p| p.problem.as_str()).collect();
@@ -253,10 +254,31 @@ fn an_older_computer_is_sent_nothing_it_would_drop() {
             "{why}"
         );
     }
-    let rules = json!({"project": "garden-planner", "note": "Build output.",
+    let rules = json!({"project": "garden-planner", "reason": "Build output.",
                        "ignores": {"add": ["coverage/"]}});
     let why = told(rules).unwrap_err();
     assert!(why.contains("takes no proposed ignore rules"), "{why}");
+}
+
+/// It would refuse a change without a note, and says nothing of a reason.
+#[test]
+fn an_older_computer_gets_the_reason_as_its_note() {
+    let change = |reason: &str| {
+        json!([{"project": "garden-planner", "change": "API token", "name": "Token",
+                "reason": reason}])
+    };
+    let why = "Tokens last 15 minutes now.";
+    let words = |options: bool| {
+        let found = find_there(change(why), Some(vec![]), options).unwrap();
+        let sent = found[0].0.clone();
+        (sent.reason, sent.note)
+    };
+    assert_eq!(words(true), (why.to_string(), String::new()));
+    assert_eq!(words(false), (String::new(), why.to_string()));
+    let long = change(&"x".repeat(MAX_NOTE_CHARS + 1));
+    assert!(find_there(long.clone(), Some(vec![]), true).is_ok());
+    let refused = find_there(long, Some(vec![]), false).unwrap_err();
+    assert!(refused[0].problem.contains("a reason of at most 120"));
 }
 
 /// Whether a change is to a command or to a chain shows once it is found,
@@ -264,9 +286,9 @@ fn an_older_computer_is_sent_nothing_it_would_drop() {
 #[test]
 fn a_change_is_to_a_chain_where_that_is_what_it_names() {
     let found = there_find(json!([
-        {"project": "Site", "change": "Release", "chain": [{"run": "Deploy"}], "note": "n"},
-        {"project": "Site", "change": "Release", "name": "Ship", "note": "n"},
-        {"project": "Site", "change": "Deploy", "name": "Ship it", "note": "n"},
+        {"project": "Site", "change": "Release", "chain": [{"run": "Deploy"}], "reason": "n"},
+        {"project": "Site", "change": "Release", "name": "Ship", "reason": "n"},
+        {"project": "Site", "change": "Deploy", "name": "Ship it", "reason": "n"},
         {"project": "Site", "name": "Nightly", "chain": [{"run": "Deploy"}]}
     ]))
     .unwrap();
@@ -296,9 +318,9 @@ fn a_change_is_to_a_chain_where_that_is_what_it_names() {
 #[test]
 fn a_command_takes_no_steps_and_a_chain_no_text() {
     let problems = there_find(json!([
-        {"project": "Site", "change": "Release", "command": "make", "note": "n"},
-        {"project": "Site", "change": "Release", "inputs": {"TAG": "line"}, "note": "n"},
-        {"project": "Site", "change": "Deploy", "chain": [{"run": "Deploy"}], "note": "n"}
+        {"project": "Site", "change": "Release", "command": "make", "reason": "n"},
+        {"project": "Site", "change": "Release", "inputs": {"TAG": "line"}, "reason": "n"},
+        {"project": "Site", "change": "Deploy", "chain": [{"run": "Deploy"}], "reason": "n"}
     ]))
     .unwrap_err();
     let said: Vec<&str> = problems.iter().map(|p| p.problem.as_str()).collect();

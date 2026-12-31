@@ -119,7 +119,7 @@ fn a_program_proposes_a_chain_with_a_new_command_in_it() {
     let host = pair.host.state().me.name.clone();
     let api = api(&pair.sandbox);
     let items = json!([
-        {"project": "garden", "name": "Is it up", "command": "echo up", "note": "Looks."},
+        {"project": "garden", "name": "Is it up", "command": "echo up", "reason": "Looks."},
         {
             "project": "garden",
             "name": "Ship",
@@ -130,7 +130,7 @@ fn a_program_proposes_a_chain_with_a_new_command_in_it() {
                     {"run": "Is it up", "repeat": {"until": "passes", "times": 5, "wait_seconds": 1}},
                 ]},
             ],
-            "note": "One run in place of two.",
+            "reason": "One run in place of two.",
         },
     ]);
     let (status, answer) = propose(&api, json!({ "items": items }));
@@ -189,7 +189,7 @@ fn a_program_changes_and_deletes_a_chain_once_its_user_accepts() {
     let both = pair.offered_chain(garden, "Both", chain([step(build)]));
     let api = api(&pair.sandbox);
     let change = json!({"project": "garden", "change": "Both", "name": "Check",
-        "chain": [{"run": "Build"}, {"run": "Test"}], "note": "Runs the tests too."});
+        "chain": [{"run": "Build"}, {"run": "Test"}], "reason": "Runs the tests too."});
 
     // Rejected, it stays as it was.
     let id = proposed(&api, json!({ "items": [change] }));
@@ -217,9 +217,9 @@ fn a_program_changes_and_deletes_a_chain_once_its_user_accepts() {
 
     // A text is no change to a chain, nor steps one to a command.
     let slips = [
-        json!({"project": "garden", "change": "Check", "command": "make", "note": "n"}),
-        json!({"project": "garden", "change": "Check", "chain": [{"run": "Check"}], "note": "n"}),
-        json!({"project": "garden", "name": "Nightly", "chain": [{"run": "Lint"}], "note": "n"}),
+        json!({"project": "garden", "change": "Check", "command": "make", "reason": "n"}),
+        json!({"project": "garden", "change": "Check", "chain": [{"run": "Check"}], "reason": "n"}),
+        json!({"project": "garden", "name": "Nightly", "chain": [{"run": "Lint"}], "reason": "n"}),
     ];
     let wants = [
         "is a chain on",
@@ -236,7 +236,7 @@ fn a_program_changes_and_deletes_a_chain_once_its_user_accepts() {
 
     proposed(
         &api,
-        json!({"items": [{"project": "garden", "delete": "Check", "note": "Unused."}]}),
+        json!({"items": [{"project": "garden", "delete": "Check", "reason": "Unused."}]}),
     );
     let r = waiting(&pair.host);
     decide(&pair.host, &r, &[0], "");

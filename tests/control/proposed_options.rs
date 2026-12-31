@@ -20,7 +20,7 @@ fn asks() -> Value {
         "project": "garden",
         "name": "Tag release",
         "command": "echo tagged",
-        "note": "For the release script.",
+        "reason": "For the release script.",
         "require_approval": true,
         "rate_limit_seconds": 300,
         "hide_script": true,
@@ -99,10 +99,10 @@ fn a_command_without_runs_of_its_own_runs_as_a_step() {
     let api = api(&pair.sandbox);
     let step = json!({
         "project": "garden", "name": "Stamp", "command": "echo stamped",
-        "note": "A step of the release.", "run_directly": false,
+        "reason": "A step of the release.", "run_directly": false,
     });
     let chain = json!({
-        "project": "garden", "name": "Release", "note": "The whole release.",
+        "project": "garden", "name": "Release", "reason": "The whole release.",
         "chain": [{"run": "Stamp"}],
     });
     proposed(&api, json!({"items": [step, chain]}));
@@ -145,7 +145,7 @@ fn what_an_option_cannot_be_is_said_by_its_name() {
     let garden = project(&pair.host, dh.path(), "garden");
     pair.offered(garden, "Check", "echo checking");
     let api = api(&pair.sandbox);
-    let change = |field: &str, value: Value| json!({"project": "garden", "change": "Check", "note": "Better.", (field): value});
+    let change = |field: &str, value: Value| json!({"project": "garden", "change": "Check", "reason": "Better.", (field): value});
     let new = |field: &str, value: Value| {
         let mut item = new_one("garden", "Lint");
         item[field] = value;

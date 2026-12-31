@@ -1,12 +1,12 @@
 //! One item of a proposal in its sheet: what it would add or change, in
-//! full, where it would run and for whom, and the other computer's note in
-//! a frame that says whose words they are. While more than one item waits
+//! full, where it would run and for whom, and why the other computer asks,
+//! in a frame that says whose words they are. While more than one item waits
 //! it has Reject and Accept of its own. Its heading is in `batch`.
 
 use super::super::preview_view::ticks;
-use super::super::said;
 use super::super::scroll::LINE;
 use super::super::theme::Palette;
+use super::super::{said, widgets};
 use super::accept::{Stop, accept, pressed, settled};
 use super::parts::{pull_files, theirs};
 use super::review::Review;
@@ -94,12 +94,7 @@ pub fn card(
     let top = ui.cursor().top();
     ui.add_space(2.0);
     decided(ui, a, item);
-    if !item.note.is_empty() {
-        theirs(ui, &format!("Note from {}", a.from_name), |ui| {
-            let ink = Palette::of(ui.ctx()).ink;
-            ui.add(Label::new(RichText::new(&item.note).color(ink)).wrap());
-        });
-    }
+    why(ui, a, item);
     if let Some(problem) = &item.problem {
         let r = ui.add(Label::new(ticks(problem, Palette::of(ui.ctx()).removed)).wrap());
         said::error(ui, &r);
@@ -123,7 +118,7 @@ pub fn card(
                 .and_then(|id| command(&s.projects, item, id))
                 .is_some_and(|c| c.linked_to.is_some())
             {
-                super::super::widgets::caution(
+                widgets::caution(
                     ui,
                     "Saving updates this chain in every linked project. Remote runs in those projects pause if the steps change.",
                 );
@@ -190,6 +185,33 @@ pub fn card(
         stop,
         bottom,
         in_sight,
+    }
+}
+
+/// Why the program there proposes `item`, in its words. One on an older
+/// version has only a short note for it, which may say only what changes.
+fn why(ui: &mut Ui, a: &Asked, item: &Item) {
+    let ink = Palette::of(ui.ctx()).ink;
+    for (what, words) in [("Reason", &item.reason), ("Note", &item.note)] {
+        if !words.is_empty() {
+            theirs(ui, &format!("{what} from {}", a.from_name), |ui| {
+                ui.add(Label::new(RichText::new(words).color(ink)).wrap());
+            });
+        }
+    }
+    let new = matches!(
+        item.what,
+        What::New(_) | What::NewChain(_) | What::PullFiles | What::PushFiles
+    );
+    if item.state.waiting() && item.reason.is_empty() && !new {
+        let from = a.from_name;
+        widgets::small_muted(
+            ui,
+            format!(
+                "Project Transfer on {from} is an older version, which sends a short note in \
+                 place of a reason."
+            ),
+        );
     }
 }
 

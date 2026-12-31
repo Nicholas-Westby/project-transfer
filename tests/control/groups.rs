@@ -63,7 +63,7 @@ fn groups_share_the_review_with_new_commands_and_change_only_the_host_layout() {
         json!({"items":[
             new_one("garden", "Build"),
             {"project":"garden","name":"Release","chain":[{"run":"Build"}]},
-            {"project":"garden","note":"Keep release tools together","groups":[
+            {"project":"garden","reason":"Keep release tools together","groups":[
                 {"action":"create","group":"Test"},
                 {"action":"create","group":"Release tools"},
                 {"action":"move","group":"Release tools","command":"Release"},
@@ -94,7 +94,7 @@ fn groups_share_the_review_with_new_commands_and_change_only_the_host_layout() {
     assert_eq!(order.groups[1].rows, [Row::Here(check)]);
     assert!(order.alphabetical);
     assert!(pair.sandbox.state().me.command_order.is_empty());
-    let r = json!({"items":[{"project":"garden","note":"Remove unused group","groups":[{"action":"delete","group":"Checks"}]}]});
+    let r = json!({"items":[{"project":"garden","reason":"Remove unused group","groups":[{"action":"delete","group":"Checks"}]}]});
     let id = proposed(&api, r.clone());
     decide(&pair.host, &waiting(&pair.host), &[], "Keep it");
     assert_eq!(asked(&api, &id)["items"][0]["state"], "rejected");
@@ -122,7 +122,7 @@ fn host_rejects_invalid_or_stale_group_edits() {
     let garden = project(&pair.host, dh.path(), "garden");
     let private = command(&pair.host, garden, "Private", "echo private");
     let api = api(&pair.sandbox);
-    let req = |edit| json!({"items":[{"project":"garden","note":"Simplify","groups":[edit]}]});
+    let req = |edit| json!({"items":[{"project":"garden","reason":"Simplify","groups":[edit]}]});
     for edit in [
         json!({"action":"create","group":"Ungrouped"}),
         json!({"action":"create","group":"T\u{200b}est"}),
@@ -181,7 +181,7 @@ fn a_position_past_the_end_is_the_end_and_counts_nothing_out() {
     pair.host.settle();
     let api = api(&pair.sandbox);
     let req = |position: usize| {
-        json!({"items":[{"project":"garden","note":"Tidy","groups":[
+        json!({"items":[{"project":"garden","reason":"Tidy","groups":[
             {"action":"move","group":"Build","command":check,"position":position},
             {"action":"reorder","group":"Build","position":position}
         ]}]})
@@ -222,7 +222,7 @@ fn group_edits_wait_for_the_command_and_never_apply_partly() {
         &api,
         json!({"items":[
             new_one("garden","Build"),
-            {"project":"garden","note":"Group the new command","groups":[
+            {"project":"garden","reason":"Group the new command","groups":[
                 {"action":"create","group":"Build tools"},
                 {"action":"move","command":"Build","group":"Build tools"}
             ]}

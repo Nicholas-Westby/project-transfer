@@ -19,7 +19,7 @@ fn an_input_proposed_as_required_is_shown_saved_and_held_to() {
     let publish = json!({"project": "garden", "name": "Publish",
         "command": "echo \"$INPUT_NOTES by $INPUT_REVIEWER\"",
         "inputs": {"NOTES": {"type": "text", "required": true}, "REVIEWER": "text"},
-        "note": "Notes are part of every release."});
+        "reason": "Notes are part of every release."});
     proposed(&api, json!({ "items": [publish] }));
 
     let r = waiting(&pair.host);

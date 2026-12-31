@@ -28,6 +28,7 @@ fn chained(label: &str, steps: Chain<Named>) -> ProposedItem {
         options: Default::default(),
         project: SITE,
         note: String::new(),
+        reason: String::new(),
         what: Proposed::NewChain {
             label: label.into(),
             description: " All of it. ".into(),
@@ -40,7 +41,8 @@ fn rechained(steps: Option<Chain<Named>>, label: Option<&str>) -> ProposedItem {
     ProposedItem {
         options: Default::default(),
         project: SITE,
-        note: "One more step.".into(),
+        note: String::new(),
+        reason: "One more step.".into(),
         what: Proposed::ChangeChain {
             command: RELEASE,
             label: label.map(String::from),
@@ -150,7 +152,8 @@ fn a_step_that_names_no_command_to_run_is_said_with_its_number() {
     let delete = ProposedItem {
         options: Default::default(),
         project: SITE,
-        note: "Unused.".into(),
+        note: String::new(),
+        reason: "Unused.".into(),
         what: Proposed::Delete { command: TOKEN },
     };
     let gone = [delete, chained("Nightly", chain([runs("API token")]))];
@@ -164,7 +167,8 @@ fn a_proposal_cannot_delete_a_step_in_either_order() {
     let delete = ProposedItem {
         options: Default::default(),
         project: SITE,
-        note: "Retire it.".into(),
+        note: String::new(),
+        reason: "Retire it.".into(),
         what: Proposed::Delete { command: TOKEN },
     };
     for item in [add, edit] {

@@ -134,13 +134,13 @@ fn stacked_marks_and_a_wall_of_one_character_show_as_how_many() {
     h.get_by_label("78 stacked marks");
 }
 
-/// The other computer's note and description are each a group named by
+/// The other computer's reason and description are each a group named by
 /// whose words they are, so a screen reader says so on the way in.
 #[test]
 fn the_other_computers_words_are_groups_named_by_whose_they_are() {
     let h = ui_harness(with(proposals::new_one));
     for whose in [
-        "Note from Desktop Swift Heron",
+        "Reason from Desktop Swift Heron",
         "Description from Desktop Swift Heron",
     ] {
         h.get(By::new().role(Role::Group).label(whose));

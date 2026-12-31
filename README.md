@@ -416,9 +416,11 @@ must not overlap the recovery folder.
   for a command or chain to finish on a paired computer.
   Proposals require approval on the host. A program can ask for a new command
   with its settings: approval for every run, a rate limit, a hidden script,
-  no direct runs, or a group. Choose **Revise** before accepting
-  to change the script, settings, or who can run it directly. Under
-  **Settings → General → Proposed commands**, write down how you like
+  no direct runs, or a group. You see them under the command's name, the rate
+  limit also where there is none. Each change to a command says why the
+  program wants it, in a frame that names its computer. Choose **Revise**
+  before accepting to change the script, settings, or who can run it directly.
+  Under **Settings → General → Proposed commands**, write down how you like
   commands to be named, grouped and written: programs on paired computers
   get that to read before they propose. For **Push
   files** and **Pull files**, choose **Revise → Require approval for every

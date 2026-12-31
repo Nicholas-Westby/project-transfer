@@ -15,7 +15,7 @@ fn only_the_host_can_gate_a_proposed_transfer_and_approval_is_enforced() {
         let api = api(&pair.sandbox);
         proposed(
             &api,
-            json!({"items":[{"project":"garden", (kind):true, "note":"Share the report."}]}),
+            json!({"items":[{"project":"garden", (kind):true, "reason":"Share the report."}]}),
         );
         let r = waiting(&pair.host);
         let base = shown(&r, 0, &pair.host.state().projects, &[]).unwrap();

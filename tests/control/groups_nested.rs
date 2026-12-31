@@ -63,7 +63,7 @@ fn a_program_makes_moves_and_deletes_groups_in_groups_here() {
 }
 
 fn groups(changes: Value) -> Value {
-    json!({"items": [{"project": "garden", "note": "Tidier.", "groups": changes}]})
+    json!({"items": [{"project": "garden", "reason": "Tidier.", "groups": changes}]})
 }
 
 /// The layout the host's user has, by whole names.

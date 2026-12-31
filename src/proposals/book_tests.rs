@@ -16,7 +16,8 @@ fn received(from: InstanceId, state: State, done_at_ms: Option<i64>) -> Received
         items: vec![Item {
             options: Default::default(),
             project: Uuid::from_u128(9),
-            note: "For releases.".into(),
+            note: String::new(),
+            reason: "For releases.".into(),
             what: What::PullFiles,
             state,
             problem: Some("not kept".into()),
@@ -102,7 +103,7 @@ fn a_book_is_kept_and_read_back_without_what_is_only_for_now() {
     assert_eq!(back.sent, book.sent);
     let r = &back.received[0];
     assert_eq!(
-        (r.id, r.items[0].note.as_str()),
+        (r.id, r.items[0].reason.as_str()),
         (book.received[0].id, "For releases.")
     );
     assert_eq!(r.items[0].problem, None);
@@ -188,5 +189,8 @@ fn a_decided_proposal_read_back_keeps_only_what_is_said_of_it() {
     book.save(dir.path()).unwrap();
     let back = Book::load(dir.path());
     let r = &back.received[0];
-    assert_eq!((r.items[0].note.as_str(), r.done_at_ms), ("", Some(5_000)));
+    assert_eq!(
+        (r.items[0].reason.as_str(), r.done_at_ms),
+        ("", Some(5_000))
+    );
 }

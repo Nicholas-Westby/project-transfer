@@ -47,7 +47,7 @@ fn a_new_command_shows_in_full_and_the_other_computers_words_in_frames() {
     let h = ui_harness(with(proposals::new_one));
     h.get_by_label("Desktop Swift Heron proposes a new command: Tag release");
     h.get_by_label("New command: Tag release in garden-planner");
-    label(&h, "Note from Desktop Swift Heron");
+    label(&h, "Reason from Desktop Swift Heron");
     h.get_by_label("For the release script, so it can tag without a login here.");
     label(&h, "Description from Desktop Swift Heron");
     h.get_by_label("Tags the release and pushes the tag.");
@@ -58,6 +58,8 @@ fn a_new_command_shows_in_full_and_the_other_computers_words_in_frames() {
     h.get_by_label_contains("Inputs, INPUT_VERSION: One line of text, required. Text on one");
     h.get_by_label("Runs in: /Users/jdoe/Dev/garden-planner/app");
     h.get_by_label("Runs for: Desktop Swift Heron");
+    // Also that it has none, or its user would have to open Revise for it.
+    h.get_by_label("Rate limit: none");
     h.get_by_label_contains(
         "As proposed, this command runs on this computer whenever Desktop Swift Heron",
     );
@@ -72,6 +74,9 @@ fn a_change_shows_before_and_after_in_words_and_signs() {
     h.get_by_label("Desktop Swift Heron proposes a change to Deploy preview");
     h.get_by_label("Change to Deploy preview in garden-planner");
     h.get_by_label("Name: changed");
+    label(&h, "Reason from Desktop Swift Heron");
+    h.get_by_label("The checklist asks for a release build, and for a wait until it is up.");
+    h.get_by_label("Rate limit: none");
     h.get_by_label("Before: Deploy preview");
     h.get_by_label("After: Deploy staging");
     h.get_by_label("Command text: changed, 3 lines before and 3 lines after");
@@ -93,6 +98,30 @@ fn a_change_shows_before_and_after_in_words_and_signs() {
     let after = shown(&s.proposals[0], 0, &s.projects, &s.me.input_types).unwrap();
     assert_eq!(after.after.line, DEPLOY_AFTER);
     assert_eq!(after.after.label, "Deploy staging");
+}
+
+/// So that a change without one isn't taken for something this app left out.
+#[test]
+fn a_change_from_an_older_version_says_that_it_asks_for_no_reason() {
+    let old = |s: &mut UiState| {
+        proposals::change_one(s);
+        let item = &mut s.proposals[0].items[0];
+        item.note = std::mem::take(&mut item.reason);
+    };
+    let h = ui_harness(with(old));
+    label(&h, "Note from Desktop Swift Heron");
+    assert!(
+        h.query_by_label("Reason from Desktop Swift Heron")
+            .is_none()
+    );
+    let older = "is an older version, which sends a short note in place of a reason.";
+    h.get_by_label_contains(older);
+    // Something new says what it is for by what it does.
+    let h = ui_harness(with(|s| {
+        proposals::new_one(s);
+        s.proposals[0].items[0].reason.clear();
+    }));
+    assert!(h.query_by_label_contains(older).is_none());
 }
 
 /// A new description is the other computer's words, in a frame that says

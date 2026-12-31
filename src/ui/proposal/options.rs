@@ -17,21 +17,23 @@ use std::num::NonZeroU32;
 
 const LOOSE: &str = "Ungrouped";
 
-/// What an item asks for besides its text. For a change to `now`, only
-/// what it changes.
+/// What an item asks for besides its text, over that text, which can be
+/// long. For a change to `now`, only what it changes, and how often it may
+/// start either way: a run that is refused for that is the first its user
+/// would hear of it.
 pub fn facts(ui: &mut Ui, a: &Asked, item: &Item, now: Option<&Command>, shown: &Shown) {
     let (before, after) = (shown.before.as_ref(), &shown.after);
     if item.options.approval && !now.is_some_and(remote_commands::gated) {
         let was = now.map(|_| "not needed");
         part(ui, "Approval", was, "you approve each run");
     }
-    let rate = |n: Option<NonZeroU32>| n.map_or("none".to_string(), command_fields::rate);
-    if before.is_none_or(|b| b.minimum_s != after.minimum_s)
-        && (after.minimum_s.is_some() || before.is_some())
-    {
-        let was = before.map(|b| rate(b.minimum_s));
-        part(ui, "Rate limit", was.as_deref(), &rate(after.minimum_s));
-    }
+    // In small letters, as all that stands in this list.
+    let rate = |n: Option<NonZeroU32>| match n {
+        Some(n) => command_fields::rate(n).replacen('O', "o", 1),
+        None => "none".to_string(),
+    };
+    let was = before.map(|b| rate(b.minimum_s));
+    part(ui, "Rate limit", was.as_deref(), &rate(after.minimum_s));
     if after.local.hidden && !before.is_some_and(|b| b.local.hidden) {
         let was = before.map(|_| "other computers can read it");
         part(ui, "Script", was, "hidden from other computers");

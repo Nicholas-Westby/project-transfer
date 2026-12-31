@@ -147,7 +147,7 @@ pub fn marker(ui: &Ui, r: &Response, name: &str) {
 }
 
 /// `ui`, a frame round words that belong together, such as another
-/// computer's note: a group named by `by`, the words that head it.
+/// computer's reason: a group named by `by`, the words that head it.
 pub fn group(ui: &Ui, by: &Response) {
     let by = by.id.accesskit_id();
     ui.ctx().accesskit_node_builder(ui.unique_id(), |n| {

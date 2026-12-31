@@ -46,7 +46,7 @@ fn a_new_command_says_each_option_it_comes_with() {
     let fake = with(with_options);
     let mut h = ui_harness(fake.clone());
     h.get_by_label("Approval: you approve each run");
-    h.get_by_label("Rate limit: Once every 5 minutes");
+    h.get_by_label("Rate limit: once every 5 minutes");
     h.get_by_label("Script: hidden from other computers");
     h.get_by_label("Group: Build > Release, which is new");
     h.get_by_label_contains("can ask to run this command on this computer, and you approve each");
@@ -90,7 +90,7 @@ fn a_change_says_what_it_makes_stricter_as_before_and_after() {
     let h = ui_harness(with(stricter));
     for (part, before, after) in [
         ("Approval", "not needed", "you approve each run"),
-        ("Rate limit", "none", "Once every minute"),
+        ("Rate limit", "none", "once every minute"),
         (
             "Script",
             "other computers can read it",

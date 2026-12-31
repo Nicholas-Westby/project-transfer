@@ -11,9 +11,15 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct ProposedItem {
     pub project: ProjectId,
-    /// What the program says it is for, or what it changed, on one line.
-    #[serde(default)]
+    /// What a program on an older version says it is for, or what it
+    /// changed, on one line. The reason, for a receiver of such a version.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// Why the program proposes it, on one line. Only for a receiver that
+    /// knows it (`Status::proposal_reasons`): an older one takes a change
+    /// with a `note` alone.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub reason: String,
     pub what: Proposed,
     /// Only for a receiver that knows them (`Status::proposal_options`):
     /// an older one would leave them out and say nothing.

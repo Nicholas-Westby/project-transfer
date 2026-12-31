@@ -27,6 +27,7 @@ fn sent(given: &str, projects: &[ProjectSummary], options: bool) -> Result<Propo
         offered: &[],
         both: Some(&[]),
         options,
+        reasons: options,
     };
     match find(&body.unwrap_or_else(|_| panic!("{given}")).items, &there) {
         Ok(mut found) => Ok(found.remove(0).0),

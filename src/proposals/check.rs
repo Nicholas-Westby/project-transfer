@@ -49,7 +49,10 @@ pub fn words(item: &ProposedItem) -> Option<String> {
             | Proposed::Groups(_)
             | Proposed::Ignores(_)
     );
-    let odd = text::note(&item.note, changes).or_else(|| item.options.problem(&item.what));
+    // A note is all the reason that a program on an older version can give.
+    let odd = text::reason(&item.reason, changes && item.note.trim().is_empty())
+        .or_else(|| text::note(&item.note))
+        .or_else(|| item.options.problem(&item.what));
     if odd.is_some() {
         return odd;
     }
@@ -236,7 +239,8 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
     }
     Ok(Item {
         project: p.id,
-        note: item.note.trim().to_string(),
+        note: text::single_spaced(&item.note),
+        reason: text::single_spaced(&item.reason),
         what,
         options: item.options.clone(),
         state: State::Waiting,

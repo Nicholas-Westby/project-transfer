@@ -40,7 +40,7 @@ fn a_paired_computer_runs_what_has_a_secret_and_never_hears_of_it() {
     // A program there proposes a change of the text, which it read. What
     // the command gets stays its user's to say.
     let change = json!({
-        "project": "garden", "change": "Lint", "note": "Say more.",
+        "project": "garden", "change": "Lint", "reason": "Say more.",
         "command": format!("echo \"now {} letters\"", length("TOKEN")),
     });
     proposed(&api, json!({"items": [change]}));

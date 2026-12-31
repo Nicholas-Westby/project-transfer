@@ -10,7 +10,8 @@ fn a_proposal_reads_back_as_it_was_sent() {
         ProposedItem {
             options: Default::default(),
             project: Uuid::from_u128(1),
-            note: "For releases.".into(),
+            note: String::new(),
+            reason: "For releases.".into(),
             what: Proposed::New {
                 label: "Tag release".into(),
                 line: "git tag \"$INPUT_TAG\"".into(),
@@ -21,7 +22,8 @@ fn a_proposal_reads_back_as_it_was_sent() {
         ProposedItem {
             options: Default::default(),
             project: Uuid::from_u128(1),
-            note: "Shorter tokens.".into(),
+            note: String::new(),
+            reason: "Shorter tokens.".into(),
             what: Proposed::Change {
                 command: Uuid::from_u128(2),
                 label: None,
@@ -34,6 +36,7 @@ fn a_proposal_reads_back_as_it_was_sent() {
             options: Default::default(),
             project: Uuid::from_u128(1),
             note: String::new(),
+            reason: String::new(),
             what: Proposed::PullFiles,
         },
     ];

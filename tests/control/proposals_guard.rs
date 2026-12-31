@@ -46,7 +46,7 @@ fn an_accept_that_no_longer_matches_what_showed_is_refused() {
     let deploy = pair.offered(garden, "Deploy", "echo before");
     let api = api(&pair.sandbox);
     let change = json!({"project": "garden", "change": "Deploy", "command": "echo after",
-        "note": "New text."});
+        "reason": "New text."});
     proposed(&api, json!({ "items": [change] }));
     let r = waiting(&pair.host);
     let then = pair.host.state();
@@ -93,7 +93,7 @@ fn tag(pattern: &str, valid: &str, invalid: &str) -> CustomType {
 
 fn tagging() -> serde_json::Value {
     json!({"items": [{"project": "garden", "name": "Tag", "command": "echo \"tag $INPUT_TAG\"",
-        "inputs": {"TAG": "Release tag"}, "note": "Tags."}]})
+        "inputs": {"TAG": "Release tag"}, "reason": "Tags."}]})
 }
 
 #[test]
@@ -181,7 +181,7 @@ fn an_accepted_pull_files_lets_the_program_pull_that_project() {
     let garden = project(&pair.host, dh.path(), "garden");
     std::fs::write(dh.path().join("src/garden/plan.txt"), "beds").unwrap();
     let api = api(&pair.sandbox);
-    let ask = json!({"project": "garden", "pull_files": true, "note": "To read the plan."});
+    let ask = json!({"project": "garden", "pull_files": true, "reason": "To read the plan."});
     let id = proposed(&api, json!({ "items": [ask] }));
     let r = waiting(&pair.host);
     let (status, _) = api.run(json!({ "command": "Pull files" }));
@@ -207,13 +207,13 @@ fn deletion_needs_consent_to_the_current_offered_command() {
     let garden = project(&pair.host, dh.path(), "garden");
     let deploy = pair.offered(garden, "Deploy", "echo before");
     let api = api(&pair.sandbox);
-    let delete = json!({"project": "garden", "delete": "Deploy", "note": "Retired."});
+    let delete = json!({"project": "garden", "delete": "Deploy", "reason": "Retired."});
     for bad in [
         json!({"items":[delete, delete]}),
         json!({"items":[{"project":"garden","delete":"Deploy"}]}),
-        json!({"items":[{"project":"garden","delete":"Deploy","command":"oops","note":"Retired."}]}),
-        json!({"items":[{"project":"garden","delete":"Unknown","note":"Retired."}]}),
-        json!({"items":[delete,{"project":"garden","change":"Deploy","command":"new","note":"Changed."}]}),
+        json!({"items":[{"project":"garden","delete":"Deploy","command":"oops","reason":"Retired."}]}),
+        json!({"items":[{"project":"garden","delete":"Unknown","reason":"Retired."}]}),
+        json!({"items":[delete,{"project":"garden","change":"Deploy","command":"new","reason":"Changed."}]}),
     ] {
         let (status, body) = propose(&api, bad);
         assert_eq!(status, 400, "{body}");
@@ -263,7 +263,7 @@ fn a_push_grant_requires_the_hosts_approval_and_is_project_specific() {
     project(&pair.sandbox, ds.path(), "garden");
     std::fs::write(ds.path().join("src/garden/report"), "report").unwrap();
     let api = api(&pair.sandbox);
-    let ask = json!({"project":"garden", "push_files":true,"note":"Send a report."});
+    let ask = json!({"project":"garden", "push_files":true,"reason":"Send a report."});
     for bad in [
         json!({"items":[ask,ask]}),
         json!({"items":[{"project":"garden","push_files":true,"pull_files":true}]}),

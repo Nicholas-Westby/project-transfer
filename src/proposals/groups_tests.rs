@@ -40,7 +40,8 @@ fn asked(
     let item = ProposedItem {
         options: Default::default(),
         project: SITE,
-        note: "So releases are together.".into(),
+        note: String::new(),
+        reason: "So releases are together.".into(),
         what: Proposed::Groups(edits),
     };
     let here = Here {
@@ -190,7 +191,8 @@ fn a_move_names_every_new_command_it_waits_for() {
     let item = |what: Proposed| ProposedItem {
         options: Default::default(),
         project: SITE,
-        note: "So releases are together.".into(),
+        note: String::new(),
+        reason: "So releases are together.".into(),
         what,
     };
     let new = |label: &str| {

@@ -55,7 +55,8 @@ pub fn tag_release() -> Item {
     Item {
         options: Default::default(),
         project: garden(),
-        note: "For the release script, so it can tag without a login here.".into(),
+        note: String::new(),
+        reason: "For the release script, so it can tag without a login here.".into(),
         what: What::New(NewCommand {
             label: "Tag release".into(),
             line: "git tag \"v$INPUT_VERSION\"\ngit push origin \"v$INPUT_VERSION\"".into(),
@@ -71,7 +72,8 @@ pub fn deploy_change() -> Item {
     Item {
         options: Default::default(),
         project: garden(),
-        note: "Builds for release and waits for the deploy, as the checklist asks.".into(),
+        note: String::new(),
+        reason: "The checklist asks for a release build, and for a wait until it is up.".into(),
         what: What::Change(Change {
             command: DEPLOY,
             label: Some("Deploy staging".into()),
@@ -84,12 +86,13 @@ pub fn deploy_change() -> Item {
     }
 }
 
-/// `what` for garden-planner, waiting, with the note `why`.
+/// `what` for garden-planner, waiting, with the reason `why`.
 pub fn waits(what: What, why: &str) -> Item {
     Item {
         options: Default::default(),
         project: garden(),
-        note: why.into(),
+        note: String::new(),
+        reason: why.into(),
         what,
         state: State::Waiting,
         problem: None,
@@ -142,7 +145,8 @@ pub fn ten(s: &mut UiState) {
         .map(|n| Item {
             options: Default::default(),
             project: garden(),
-            note: format!("{n} before each push from Desktop Swift Heron."),
+            note: String::new(),
+            reason: format!("{n} before each push from Desktop Swift Heron."),
             what: What::New(NewCommand {
                 label: n.to_string(),
                 line: format!("make {}", n.to_lowercase().replace(' ', "-")),
@@ -157,7 +161,8 @@ pub fn ten(s: &mut UiState) {
     items.push(Item {
         options: Default::default(),
         project: Uuid::from_u128(11),
-        note: "So the tide data can be read on Desktop Swift Heron.".into(),
+        note: String::new(),
+        reason: "So the tide data can be read on Desktop Swift Heron.".into(),
         what: What::PullFiles,
         state: State::Waiting,
         problem: None,
@@ -196,7 +201,7 @@ pub fn padded(s: &mut UiState) {
         n.description = "Builds it.\u{202E}Command text, 1 line".into();
         n.types = Vec::new();
     }
-    item.note = "Run it before each release.".into();
+    item.reason = "Run it before each release.".into();
     s.proposals.push(proposal(ONE, vec![item]));
 }
 
@@ -275,6 +280,7 @@ fn group_request(s: &mut UiState, mixed: bool) {
             options: Default::default(),
             project: garden(),
             note: String::new(),
+            reason: String::new(),
             what: Proposed::New {
                 label: "Package".into(),
                 line: "cargo package".into(),
@@ -286,7 +292,8 @@ fn group_request(s: &mut UiState, mixed: bool) {
     proposed.push(ProposedItem {
         options: Default::default(),
         project: garden(),
-        note: "Keep the release tools together.".into(),
+        note: String::new(),
+        reason: "Keep the release tools together.".into(),
         what: Proposed::Groups(vec![
             Change::Create {
                 group: "Release tools".into(),

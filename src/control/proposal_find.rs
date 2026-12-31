@@ -9,7 +9,7 @@ use super::proposal_body::{ItemBody, WhatBody};
 use super::proposal_moves::moves;
 use super::proposal_steps::own_or_known;
 use crate::model::Peer;
-use crate::proposals::{Held, ItemProblem, Kind, ProposedItem, SentItem, State};
+use crate::proposals::{Held, ItemProblem, Kind, MAX_NOTE_CHARS, ProposedItem, SentItem, State};
 use crate::protocol::{ProjectSummary, RemoteCommand};
 use crate::remote_commands::{PULL_FILES_LABEL, PUSH_FILES_LABEL};
 use serde_json::json;
@@ -81,6 +81,9 @@ pub struct There<'a> {
     /// projects. An older version would leave out the options and the
     /// steps' projects and say nothing, and can't read the rules.
     pub options: bool,
+    /// Whether it takes a reason. An older version has a shorter note for
+    /// it.
+    pub reasons: bool,
 }
 
 /// Each item as it travels and as this computer keeps it, or what is
@@ -194,6 +197,15 @@ fn one(
     let of = (command.unwrap_or(Uuid::nil()), kind == Kind::ChangeChain);
     let mut wire = item.proposed(p.id, of);
     own_or_known(&mut wire.what, p, there)?;
+    if !there.reasons {
+        if wire.reason.chars().count() > MAX_NOTE_CHARS {
+            return Err(format!(
+                "The version of Project Transfer on {name} takes a reason of at most \
+                 {MAX_NOTE_CHARS} characters. Say it in fewer words."
+            ));
+        }
+        wire.note = std::mem::take(&mut wire.reason);
+    }
     Ok((wire, sent))
 }
 

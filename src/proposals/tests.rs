@@ -166,6 +166,7 @@ fn what_the_proposing_computer_hears_is_each_items_state_and_the_reply() {
             options: Default::default(),
             project: Uuid::from_u128(9),
             note: String::new(),
+            reason: String::new(),
             what: What::PullFiles,
             state: State::Rejected,
             problem: None,
@@ -194,7 +195,8 @@ fn a_proposal_done_with_keeps_only_what_is_said_of_it() {
     let lint = Item {
         options: Default::default(),
         project: Uuid::from_u128(9),
-        note: "So it lints.".into(),
+        note: String::new(),
+        reason: "So it lints.".into(),
         what: What::New(NewCommand {
             label: "Lint".into(),
             line: "make lint\n".repeat(1000),
@@ -216,7 +218,7 @@ fn a_proposal_done_with_keeps_only_what_is_said_of_it() {
     r.finish(70);
     assert_eq!(r.done_at_ms, Some(70));
     let item = &r.items[0];
-    assert_eq!((item.note.as_str(), item.state), ("", State::Withdrawn));
+    assert_eq!((item.reason.as_str(), item.state), ("", State::Withdrawn));
     let What::New(n) = &item.what else { panic!() };
     assert_eq!(
         (n.label.as_str(), n.line.as_str(), n.description.as_str()),
@@ -253,6 +255,7 @@ fn a_new_command_goes_by_the_name_it_was_saved_by() {
             options: Default::default(),
             project: own,
             note: String::new(),
+            reason: String::new(),
             what: What::New(NewCommand {
                 label: "Lint".into(),
                 line: "make lint".into(),

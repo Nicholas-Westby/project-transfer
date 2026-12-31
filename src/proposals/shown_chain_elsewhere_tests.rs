@@ -18,6 +18,7 @@ fn waiting(project: ProjectId, what: What) -> Item {
         options: Default::default(),
         project,
         note: String::new(),
+        reason: String::new(),
         what,
         state: State::Waiting,
         problem: None,

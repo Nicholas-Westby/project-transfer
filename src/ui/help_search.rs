@@ -93,6 +93,11 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Edit a command to choose who can run it. Tick Require approval for every remote run to review each request. In a request, tick Show input values and files to see what came with it: View opens a text, a picture or a still from a video before you decide. For proposed Push files or Pull files, choose Revise before accepting. General push and pull permissions still apply independently.",
     ),
     (
+        "Proposed commands",
+        "suggested assistant ai reason why rate limit approve accept reject revise preferences",
+        "A program on a paired computer can propose commands, or changes to them. Nothing changes until you accept. Each proposed change says why the program wants it, in that computer's own words, and under the name are its rate limit and whether you approve each run. Revise changes anything before you accept. Settings → General → Proposed commands has a place to write down how you like commands to be named and written, which those programs read first.",
+    ),
+    (
         "Command inputs",
         "required optional empty type validate variable value number date ip address file preview picture",
         "Write a variable that starts with INPUT_, such as \"$INPUT_NOTES\", in a command's script and the command asks for it each time it runs. In the command's editor, choose a type for each input under Asks when it runs. Tick Required for one that must not be left empty. Most types take no empty value, so their inputs are always required. The computer that runs the command checks every value before the script starts. Each file you choose shows with a small picture of it, and View opens a text or a picture in place.",

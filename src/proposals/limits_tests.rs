@@ -15,6 +15,7 @@ fn one(from: InstanceId, at_ms: i64, state: State) -> Received {
             options: Default::default(),
             project: uuid::Uuid::nil(),
             note: String::new(),
+            reason: String::new(),
             what: What::PullFiles,
             state,
             problem: None,

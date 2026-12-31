@@ -19,6 +19,7 @@ use egui::Ui;
 pub fn new(ui: &mut Ui, a: &Asked, p: &Project, item: &Item, n: &NewCommand, shown: &Shown) {
     fact(ui, "Project", &p.name, false);
     part(ui, "Name", None, &n.label);
+    options::facts(ui, a, item, None, shown);
     description(ui, a.from_name, None, &n.description);
     let lines_now = lines_said(lines(&n.line));
     widgets::muted(ui, format!("Command text, {lines_now}"));
@@ -26,7 +27,6 @@ pub fn new(ui: &mut Ui, a: &Asked, p: &Project, item: &Item, n: &NewCommand, sho
     inputs(ui, None, &shown.after, &shown.gone);
     runs_in(ui, p);
     options::runs_for(ui, a.from_name, item, false);
-    options::facts(ui, a, item, None, shown);
     options::runs(ui, a, item, false);
     options::secrets_left_out(ui, a, &shown.after);
 }
@@ -55,6 +55,7 @@ pub fn change(ui: &mut Ui, a: &Asked, p: &Project, item: &Item, c: &Change, show
     }
     fact(ui, "Project", &p.name, false);
     part(ui, "Name", Some(&before.label), &after.label);
+    options::facts(ui, a, item, Some(now), shown);
     let (was, will) = (&before.description, &after.description);
     description(ui, a.from_name, Some(was), will);
     let (n, m) = (lines(&before.line), lines(&after.line));
@@ -82,7 +83,6 @@ pub fn change(ui: &mut Ui, a: &Asked, p: &Project, item: &Item, c: &Change, show
     };
     let names: Vec<String> = ticked.iter().map(named).collect();
     fact(ui, "Runs for", &name_list(&names), false);
-    options::facts(ui, a, item, Some(now), shown);
     if before.line != after.line {
         options::secrets_left_out(ui, a, after);
     }

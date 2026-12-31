@@ -242,7 +242,8 @@ fn accepting_a_chain_deletion_stops_a_local_run_between_steps() {
     let item = ProposedItem {
         options: Default::default(),
         project: p.id,
-        note: "Retire this chain.".into(),
+        note: String::new(),
+        reason: "Retire this chain.".into(),
         what: Proposed::Delete { command: h.release },
     };
     let runtime = f.core.runtime.as_ref().unwrap();

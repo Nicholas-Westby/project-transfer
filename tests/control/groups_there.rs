@@ -49,7 +49,7 @@ fn listed(api: &Api, computer: &str) -> (u16, Value) {
 }
 
 fn edits(project: &str, groups: Value) -> Value {
-    json!({"items": [{"project": project, "note": "Keep releases together.", "groups": groups}]})
+    json!({"items": [{"project": project, "reason": "Keep releases together.", "groups": groups}]})
 }
 
 #[test]

@@ -28,7 +28,7 @@ pub fn new_one(project: &str, name: &str) -> Value {
         "project": project,
         "name": name,
         "command": format!("echo {}", name.to_lowercase().replace(' ', "-")),
-        "note": format!("So {name} can run there."),
+        "reason": format!("So {name} can run there."),
     })
 }
 

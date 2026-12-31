@@ -28,7 +28,7 @@ fn a_program_proposes_a_command_the_user_accepts_and_then_it_runs() {
             "command": "echo \"tagged v$INPUT_VERSION\"",
             "description": "Tags the release.",
             "inputs": {"VERSION": "line"},
-            "note": "For the release script.",
+            "reason": "For the release script.",
         }]}),
     );
     assert_eq!(status, 202, "{answer}");
@@ -132,7 +132,7 @@ fn an_accepted_change_runs_as_changed_and_keeps_who_may_run_it() {
         "change": "deploy",
         "command": "echo \"deploying $INPUT_TAG\"",
         "inputs": {"TAG": "release tag"},
-        "note": "Deploys the tag it is given, as the checklist asks.",
+        "reason": "Deploys the tag it is given, as the checklist asks.",
     }]});
     let (status, answer) = propose(&api, change);
     assert_eq!(status, 202, "{answer}");
@@ -189,7 +189,7 @@ fn a_rejected_proposal_changes_nothing_and_the_reply_reaches_the_program() {
         &api,
         json!({"items": [
             new_one("garden", "Lint"),
-            {"project": "garden", "change": "Deploy", "command": "echo after", "note": "Shorter."},
+            {"project": "garden", "change": "Deploy", "command": "echo after", "reason": "Shorter."},
         ]}),
     );
     let r = waiting(&pair.host);

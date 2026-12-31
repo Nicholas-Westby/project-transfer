@@ -2,7 +2,7 @@
 //! its name, the inputs with their types and what each takes, and for a
 //! change, what each part it changes is now and would be. What changes is
 //! said in words and marked with a sign; its colour is only a second sign
-//! of it. What the other computer wrote in its own words, a note or a
+//! of it. What the other computer wrote in its own words, a reason or a
 //! description, is in a frame that says whose words they are. Where a
 //! command would run, and what Pull files would give.
 
@@ -83,7 +83,7 @@ fn or_none(text: &str) -> &str {
     }
 }
 
-/// Words the other computer wrote, such as its note: inside a frame
+/// Words the other computer wrote, such as its reason: inside a frame
 /// headed with whose they are, a group named so to a screen reader, so
 /// that nothing in them can pass for the app's own words or close what
 /// holds them.

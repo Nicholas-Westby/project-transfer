@@ -77,7 +77,8 @@ pub fn item(project: ProjectId, what: Proposed) -> ProposedItem {
     ProposedItem {
         options: Default::default(),
         project,
-        note: "One run in place of two.".into(),
+        note: String::new(),
+        reason: "One run in place of two.".into(),
         what,
     }
 }

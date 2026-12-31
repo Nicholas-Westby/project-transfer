@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 /// `chain` as the new chain `name` of `project`.
 fn new_chain(project: &str, name: &str, chain: Value) -> Value {
-    json!({"project": project, "name": name, "chain": chain, "note": "One run for all of it."})
+    json!({"project": project, "name": name, "chain": chain, "reason": "One run for all of it."})
 }
 
 /// Why a chain of `project` with the one step `step` is refused.
@@ -117,7 +117,7 @@ fn a_program_proposes_a_chain_that_runs_in_another_project() {
     // What it reads of a chain is what it can send.
     let listed = steps_listed(&api);
     assert_eq!(listed[1]["steps"][0]["project"], "tools");
-    let change = |steps: Value| json!({"items": [{"project": "site", "change": "Release", "chain": steps, "note": "n"}]});
+    let change = |steps: Value| json!({"items": [{"project": "site", "change": "Release", "chain": steps, "reason": "n"}]});
     let (status, answer) = propose(&api, change(listed.clone()));
     let same = "It changes nothing: `Release` is like that already.";
     assert_eq!(
@@ -182,7 +182,7 @@ fn a_chain_and_a_new_command_of_another_project_are_accepted_at_once() {
         "project": "tools",
         "name": "Lint",
         "command": "echo linted > here",
-        "note": "For the chain.",
+        "reason": "For the chain.",
         "run_directly": false,
         "rate_limit_seconds": 60,
     });

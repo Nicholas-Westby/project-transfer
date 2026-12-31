@@ -43,7 +43,7 @@ fn a_name_or_a_note_holds_nothing_that_shows_nothing() {
             why.starts_with("The name has a character that doesn't show"),
             "{why}"
         );
-        let why = note(&format!("Fixes{c} it"), false).unwrap_or_else(|| panic!("{code}"));
+        let why = reason(&format!("Fixes{c} it"), false).unwrap_or_else(|| panic!("{code}"));
         assert!(why.contains(&code), "{why}");
         let var = [("INPUT_X".to_string(), format!("line{c}"))];
         assert!(inputs(&var).is_some(), "{code} in a type's name");
@@ -97,14 +97,22 @@ fn a_description_is_as_long_as_the_editor_takes() {
 }
 
 #[test]
-fn a_note_is_one_short_line_and_a_change_needs_one() {
-    assert_eq!(note("", false), None);
-    let why = note("  ", true).unwrap();
-    assert!(why.contains("\"note\""), "{why}");
-    assert_eq!(note("Tokens expire after 15 minutes now.", true), None);
-    assert!(note("one\ntwo", false).unwrap().contains("line break"));
+fn a_reason_is_a_sentence_or_two_and_a_change_needs_one() {
+    assert_eq!(reason("", false), None);
+    let why = reason("  ", true).unwrap();
+    assert!(why.contains("\"reason\"") && why.contains("why"), "{why}");
+    assert_eq!(reason("Tokens expire after 15 minutes now.", true), None);
+    assert!(reason("one\ntwo", false).unwrap().contains("line break"));
+    let long = "x".repeat(MAX_REASON_CHARS + 1);
+    assert!(reason(&long, true).unwrap().contains("over 300"));
+}
+
+#[test]
+fn a_note_of_an_older_version_is_one_short_line() {
+    assert_eq!(note(""), None);
+    assert!(note("one\ntwo").unwrap().contains("line break"));
     let long = "x".repeat(MAX_NOTE_CHARS + 1);
-    assert!(note(&long, false).unwrap().contains("over 120"));
+    assert!(note(&long).unwrap().contains("over 120"));
 }
 
 #[test]
@@ -120,17 +128,17 @@ fn a_reply_travels_on_one_line_without_what_hides() {
 }
 
 /// Marks stacked on a letter draw over the lines around it: a name, a
-/// note and an input's or a type's name hold at most two on one.
+/// reason and an input's or a type's name hold at most two on one.
 #[test]
-fn a_name_or_a_note_has_at_most_two_marks_on_a_character() {
+fn a_name_or_a_reason_has_at_most_two_marks_on_a_character() {
     let zalgo = format!("Deploy{}", "\u{301}\u{346}".repeat(40));
     let why = label(&zalgo).unwrap();
     assert!(
         why.starts_with("The name has 80 marks stacked on one character."),
         "{why}"
     );
-    let why = note(&format!("Fixes{}", "\u{301}".repeat(3)), false).unwrap();
-    assert!(why.starts_with("The note has 3 marks"), "{why}");
+    let why = reason(&format!("Fixes{}", "\u{301}".repeat(3)), false).unwrap();
+    assert!(why.starts_with("The reason has 3 marks"), "{why}");
     let var = [(
         "INPUT_X".to_string(),
         format!("line{}", "\u{301}".repeat(3)),

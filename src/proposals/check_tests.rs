@@ -93,7 +93,8 @@ pub(in crate::proposals) fn new(label: &str, line: &str, inputs: &[(&str, &str)]
     ProposedItem {
         options: Default::default(),
         project: SITE,
-        note: "So the bot can tag releases.".into(),
+        note: String::new(),
+        reason: "So the bot can tag releases.".into(),
         what: Proposed::New {
             label: label.into(),
             line: line.into(),
@@ -110,7 +111,8 @@ pub(in crate::proposals) fn change(command: Uuid, line: Option<&str>, note: &str
     ProposedItem {
         options: Default::default(),
         project: SITE,
-        note: note.into(),
+        note: String::new(),
+        reason: note.into(),
         what: Proposed::Change {
             command,
             label: None,
@@ -138,7 +140,7 @@ fn a_new_command_is_kept_tidied_with_this_computers_own_types() {
     let kept = check(&[item], &[site()]).unwrap();
     assert_eq!(kept.len(), 1);
     assert_eq!(kept[0].state, State::Waiting);
-    assert_eq!(kept[0].note, "So the bot can tag releases.");
+    assert_eq!(kept[0].reason, "So the bot can tag releases.");
     let What::New(n) = &kept[0].what else {
         panic!("{:?}", kept[0].what)
     };
@@ -158,6 +160,20 @@ fn a_new_command_is_kept_tidied_with_this_computers_own_types() {
         ],
     };
     assert_eq!(*n, want);
+}
+
+/// All that a program on an older version can say.
+#[test]
+fn a_note_does_where_an_older_version_gives_no_reason() {
+    let mut item = change(TOKEN, Some("./token.sh"), "");
+    let why = problems(check(std::slice::from_ref(&item), &[site()]));
+    assert!(why[0].1.contains("\"reason\""), "{why:?}");
+    item.note = " Asks for no environment. ".into();
+    let kept = check(&[item], &[site()]).unwrap();
+    assert_eq!(
+        (&*kept[0].note, &*kept[0].reason),
+        ("Asks for no environment.", "")
+    );
 }
 
 #[test]
@@ -235,7 +251,7 @@ fn a_change_is_to_a_command_this_computer_runs_for_the_one_proposing() {
 #[test]
 fn a_change_says_what_changed_and_changes_something() {
     let said = problems(check(&[change(TOKEN, Some("./x.sh"), "")], &[site()]));
-    assert!(said[0].1.contains("\"note\""), "{}", said[0].1);
+    assert!(said[0].1.contains("\"reason\""), "{}", said[0].1);
     let same = change(TOKEN, Some("./token.sh \"$INPUT_ENV\""), "Same.");
     let said = problems(check(&[same], &[site()]));
     assert!(said[0].1.starts_with("It changes nothing"), "{}", said[0].1);
@@ -291,6 +307,7 @@ fn pull_files_is_asked_for_once_where_there_is_none() {
         options: Default::default(),
         project: SITE,
         note: String::new(),
+        reason: String::new(),
         what: Proposed::PullFiles,
     };
     let kept = check(std::slice::from_ref(&ask), &[site()]).unwrap();

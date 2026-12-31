@@ -18,14 +18,14 @@ fn a_new_command_reads_with_its_inputs_by_their_variables() {
             "name": "Tag release",
             "command": "git tag \"$INPUT_TAG\" && git push origin \"$INPUT_TAG\"",
             "inputs": {"TAG": "line", "INPUT_REMOTE": "Release tag"},
-            "note": "So I can tag releases once the tests pass."
+            "reason": "So I can tag releases once the tests pass."
         }]
     }))
     .unwrap();
     assert_eq!(body.computer.as_deref(), Some("Desktop"));
     let item = &body.items[0];
     assert_eq!(item.project, "garden-planner");
-    assert_eq!(item.note, "So I can tag releases once the tests pass.");
+    assert_eq!(item.reason, "So I can tag releases once the tests pass.");
     let WhatBody::New {
         name,
         inputs,
@@ -45,12 +45,12 @@ fn a_new_command_reads_with_its_inputs_by_their_variables() {
 }
 
 #[test]
-fn a_change_names_its_command_and_says_what_changed() {
+fn a_change_names_its_command_and_says_why() {
     let body = read(json!({"items": [{
         "project": "garden-planner",
         "change": "API token",
         "command": "./scripts/token.sh --ttl 15m \"$INPUT_ENVIRONMENT\"",
-        "note": "Tokens last 15 minutes now."
+        "reason": "Tokens last 15 minutes now."
     }]}))
     .unwrap();
     assert_eq!(body.computer, None);
@@ -67,14 +67,55 @@ fn a_change_names_its_command_and_says_what_changed() {
         (change.as_str(), name, command.is_some()),
         ("API token", &None, true)
     );
-    let said = read(json!({"items": [{"project": "p", "change": "API token", "command": "x"}]}));
-    let said = said.unwrap_err();
-    assert!(said.starts_with("items[0]: There is no note."), "{said}");
-    assert!(said.ends_with("GET /v1/help shows a proposal."), "{said}");
+    assert_eq!(body.items[0].reason, "Tokens last 15 minutes now.");
+}
+
+/// Also one that says what changes in `note`, as this was called at first:
+/// its user sees that, and not why.
+#[test]
+fn whatever_changes_what_is_there_needs_a_reason() {
+    let changes = [
+        json!({"change": "API token", "command": "x"}),
+        json!({"change": "Release", "chain": [{"run": "Build"}]}),
+        json!({"delete": "Old build"}),
+        json!({"groups": [{"action": "create", "group": "Build"}]}),
+        json!({"ignores": {"add": ["coverage/"]}}),
+    ];
+    for item in changes {
+        for given in [None, Some("note")] {
+            let mut item = item.clone();
+            item["project"] = json!("p");
+            if let Some(field) = given {
+                item[field] = json!("Adds a step.");
+            }
+            let said = read(json!({ "items": [item] })).unwrap_err();
+            assert!(said.starts_with("items[0]: Its user reads why"), "{said}");
+            assert!(said.contains("\"reason\""), "{said}");
+            assert!(said.ends_with("?topic=propose shows a proposal."), "{said}");
+        }
+        let mut item = item.clone();
+        (item["project"], item["reason"]) = (json!("p"), json!("CI asks for it."));
+        assert!(read(json!({ "items": [item] })).is_ok());
+    }
 }
 
 #[test]
-fn pull_files_takes_nothing_but_its_project_and_a_note() {
+fn something_new_takes_a_reason_and_goes_without_one() {
+    let new = |more: Value| {
+        let mut item = json!({"project": "p", "name": "Lint", "command": "make lint"});
+        let more = more.as_object().unwrap().clone();
+        item.as_object_mut().unwrap().extend(more);
+        read(json!({ "items": [item] })).map(|b| b.items[0].reason.clone())
+    };
+    assert_eq!(new(json!({})).unwrap(), "");
+    assert_eq!(new(json!({"reason": "For CI."})).unwrap(), "For CI.");
+    assert_eq!(new(json!({"note": "For CI."})).unwrap(), "For CI.");
+    let both = new(json!({"note": "For CI.", "reason": "For CI."})).unwrap_err();
+    assert!(both.contains("Give only \"reason\"."), "{both}");
+}
+
+#[test]
+fn pull_files_takes_nothing_but_its_project_and_a_reason() {
     let body = read(json!({"items": [{"project": "p", "pull_files": true}]})).unwrap();
     assert_eq!(body.items[0].what, WhatBody::PullFiles);
     let said = read(json!({"items": [{"project": "p", "pull_files": true, "name": "x"}]}));
@@ -191,12 +232,12 @@ fn a_chain_is_proposed_with_its_steps_in_place_of_a_text() {
         "project": "garden-planner",
         "name": "Release",
         "chain": [{"run": "Build"}, {"group": "Ship", "steps": [{"run": "Deploy"}]}],
-        "note": "One run for all of it."
+        "reason": "One run for all of it."
     }, {
         "project": "garden-planner",
         "change": "Nightly",
         "chain": [{"run": "Build"}],
-        "note": "Builds only."
+        "reason": "Builds only."
     }]}))
     .unwrap();
     let WhatBody::NewChain { name, chain, .. } = &body.items[0].what else {

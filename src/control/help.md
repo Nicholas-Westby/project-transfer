@@ -243,7 +243,7 @@ A project's own built-in commands run with `POST /v1/run`, without inputs:
 
 ## Propose commands
 
-You can propose commands, chains, command groups and ignore rules to a paired computer, and edits of what it offers you. Nothing changes there until its user accepts. They see each item in full with your note, can revise it, and may reply.
+You can propose commands, chains, command groups and ignore rules to a paired computer, and edits of what it offers you. Nothing changes there until its user accepts. They see each item in full with your reason, can revise it, and may reply.
 
 Read `proposal_preferences` in `GET /v1/commands` first. It is what that computer's user wrote about how they like commands: their names, groups or languages, say. Follow it in what you propose to that computer.
 
@@ -251,12 +251,12 @@ Read `proposal_preferences` in `GET /v1/commands` first. It is what that compute
 
 Here the file proposes a new command and a change to `API token`:
 
-    {"computer": "Desktop Swift Heron", "items": [{"project": "garden-planner", "name": "Tag release", "command": "git tag \"v$INPUT_VERSION\" && git push origin \"v$INPUT_VERSION\"", "description": "Tags the release and pushes the tag.", "inputs": {"INPUT_VERSION": "line"}, "group": "Release", "require_approval": true, "note": "For the release script, so it can tag without a login there."}, {"project": "garden-planner", "change": "API token", "command": "./scripts/token.sh --staging \"$INPUT_ENVIRONMENT\"", "note": "Asks the staging API: the production token no longer works there."}]}
+    {"computer": "Desktop Swift Heron", "items": [{"project": "garden-planner", "name": "Tag release", "command": "git tag \"v$INPUT_VERSION\" && git push origin \"v$INPUT_VERSION\"", "description": "Tags the release and pushes the tag.", "inputs": {"INPUT_VERSION": "line"}, "group": "Release", "require_approval": true, "reason": "For the release script, so it can tag without a login there."}, {"project": "garden-planner", "change": "API token", "command": "./scripts/token.sh --staging \"$INPUT_ENVIRONMENT\"", "reason": "The production token no longer works for staging, so previews fail to start."}]}
 
 `items`: 1 to 10. Each has a `project` there and a `note`, one line of at most 120 characters that says what it is for or what changed, and why. Besides that, each is one of these:
 
 - A new command: `name` and `command`, and if you like `description`, `inputs` and options.
-- A new chain: `name` and `chain`, and if you like `description` and options, such as `{"project":"garden-planner","name":"Release","chain":[{"run":"Test","repeat":{"until":"passes","times":3,"wait_seconds":5}},{"group":"Ship","steps":[{"run":"Build"},{"run":"Deploy"}]},{"run":"Roll back","if":"any_failed"}],"note":"One run in place of four."}`.
+- A new chain: `name` and `chain`, and if you like `description` and options, such as `{"project":"garden-planner","name":"Release","chain":[{"run":"Test","repeat":{"until":"passes","times":3,"wait_seconds":5}},{"group":"Ship","steps":[{"run":"Build"},{"run":"Deploy"}]},{"run":"Roll back","if":"any_failed"}],"reason":"Each release took four runs by hand."}`.
 - A change to a command or chain that this computer can run: `change`, its name or id, and any of `name`, `command`, `description`, `inputs` and `chain`. What you leave out stays.
 - `"delete": "Old build"`: removes a command or chain that this computer can run, for everyone there.
 - `"pull_files": true` or `"push_files": true`: lets this computer copy the project's files from there, or replace and delete them there.
@@ -344,13 +344,13 @@ A group in another one goes by the whole way to it, `Build > Release`, also to `
 - Without a `position`, counted from 1, a row goes last. The group `Ungrouped` takes a row out of its group. What is in a deleted group goes up a level.
 - For a paired computer, propose the same edits, 1 to 32 of them, in an item's `groups`, after the items that add the commands they move:
 
-    {"computer":"Desktop Swift Heron","items":[{"project":"garden-planner","name":"Lint","command":"cargo clippy"},{"project":"garden-planner","note":"Keep build checks together.","groups":[{"action":"create","group":"Checks"},{"action":"move","command":"Lint","group":"Checks","position":1}]}]}
+    {"computer":"Desktop Swift Heron","items":[{"project":"garden-planner","name":"Lint","command":"cargo clippy"},{"project":"garden-planner","reason":"The build checks are spread over the list.","groups":[{"action":"create","group":"Checks"},{"action":"move","command":"Lint","group":"Checks","position":1}]}]}
 
 ## Ignore rules
 
 `GET /v1/ignores`, with a `computer` as above, lists what a paired computer leaves out of the transfers it starts: `ignores` of each project both have, and with them, in `all_projects`, the rules for every project. Propose edits of a project's own:
 
-    {"project":"garden-planner","note":"Leave out test reports.","ignores":{"add":["coverage/",{"pattern":"gen/","alongside":"*.proto"}],"remove":["tmp/"]}}
+    {"project":"garden-planner","reason":"Test reports are made anew on each computer.","ignores":{"add":["coverage/",{"pattern":"gen/","alongside":"*.proto"}],"remove":["tmp/"]}}
 
 A pattern is `*.log`, `exports/` for a folder, or `/exports/` for one at the top of the project's folder. With `alongside` it goes only where a file of that name is in the same folder.
 

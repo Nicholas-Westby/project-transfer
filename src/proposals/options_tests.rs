@@ -29,7 +29,8 @@ fn with(mut item: ProposedItem, options: Options) -> ProposedItem {
 fn of(what: Proposed) -> ProposedItem {
     ProposedItem {
         project: SITE,
-        note: "So the bot can work.".into(),
+        note: String::new(),
+        reason: "So the bot can work.".into(),
         what,
         options: Options::default(),
     }

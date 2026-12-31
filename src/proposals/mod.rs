@@ -51,8 +51,8 @@ pub use revision::Revision;
 pub use sent::{Kind, Sent, SentItem};
 pub use shown_chain::{Lets, ShownChain, placed};
 pub use text::{
-    MAX_LABEL_CHARS, MAX_NOTE_CHARS, MAX_PREFERENCES_CHARS, MAX_REPLY_CHARS, MAX_TEXT_BYTES,
-    long_label, tidy, tidy_label, tidy_preferences, tidy_reply,
+    MAX_LABEL_CHARS, MAX_NOTE_CHARS, MAX_PREFERENCES_CHARS, MAX_REASON_CHARS, MAX_REPLY_CHARS,
+    MAX_TEXT_BYTES, long_label, tidy, tidy_label, tidy_preferences, tidy_reply,
 };
 pub use types::{current, required_name, resolve, type_names};
 pub use wire::{Answer, Heard, ItemProblem, Named, Proposed, ProposedItem};
@@ -174,9 +174,13 @@ pub enum What {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Item {
     pub project: ProjectId,
-    /// The other computer's words about it, on one line.
+    /// The other computer's words about it, on one line, where that is an
+    /// older version, which asks programs for no reason.
     #[serde(default)]
     pub note: String,
+    /// Why the program there proposes it, on one line.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub reason: String,
     pub what: What,
     #[serde(default, skip_serializing_if = "Options::is_empty")]
     pub options: Options,
@@ -284,6 +288,7 @@ impl Received {
         self.done_at_ms.get_or_insert(now_ms);
         for item in &mut self.items {
             item.note.clear();
+            item.reason.clear();
             item.options = Options::default();
             match &mut item.what {
                 What::Groups(plan) => *plan = Default::default(),

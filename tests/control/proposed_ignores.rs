@@ -36,7 +36,7 @@ fn both(dh: &Path, ds: &Path) -> (Pair, Api, ProjectId) {
 fn asks() -> Value {
     json!({"items": [{
         "project": "garden",
-        "note": "Coverage reports are made anew on each computer.",
+        "reason": "Coverage reports are made anew on each computer.",
         "ignores": {
             "add": ["coverage/", {"pattern": "gen/", "alongside": "*.proto"}],
             "remove": ["tmp/"],
@@ -150,7 +150,7 @@ fn rules_a_program_gets_wrong_are_said_before_anyone_sees_them() {
         (json!({"add": [{"pattern": "bin/"}]}), "alongside"),
         (json!({"plus": ["a/"]}), "plus"),
     ] {
-        let item = json!({"project": "garden", "note": "Tidy.", "ignores": rules});
+        let item = json!({"project": "garden", "reason": "Tidy.", "ignores": rules});
         let (status, answer) = propose(&api, json!({"items": [item]}));
         let why = answer["error"].as_str().unwrap_or_default();
         assert!(status == 400 && why.contains(says), "{rules}: {answer}");

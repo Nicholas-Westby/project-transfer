@@ -35,6 +35,7 @@ pub fn chain(
     let (before, after) = (shown.before.as_ref(), &shown.after);
     fact(ui, "Project", &p.name, false);
     part(ui, "Name", before.map(|b| b.label.as_str()), &after.label);
+    options::facts(ui, a, item, now, shown);
     let was = before.map(|b| b.description.as_str());
     description(ui, a.from_name, was, &after.description);
     match &c.before {
@@ -63,13 +64,11 @@ pub fn chain(
     runs_at(ui, rest, (&p.name, folder_of(p)));
     if before.is_none() {
         options::runs_for(ui, a.from_name, item, true);
-        options::facts(ui, a, item, None, shown);
         options::runs(ui, a, item, true);
         lets_run(ui, a, &c.lets);
         return;
     }
     runs_for(ui, a, &c.lets);
-    options::facts(ui, a, item, now, shown);
     lets_run(ui, a, &c.lets);
     others_push(ui, a, p, (item, now), &c.lets);
 }

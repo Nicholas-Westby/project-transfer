@@ -36,6 +36,7 @@ fn tagging(then: CustomType) -> Item {
         options: Default::default(),
         project: Uuid::from_u128(1),
         note: String::new(),
+        reason: String::new(),
         what: What::New(NewCommand {
             label: "Tag".into(),
             line: "git tag \"$INPUT_TAG\"".into(),

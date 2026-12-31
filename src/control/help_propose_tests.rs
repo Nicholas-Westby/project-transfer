@@ -9,7 +9,7 @@ use crate::control::proposal_item::ItemBody;
 use crate::control::proposal_said::{answer, later, taken};
 use crate::model::Os;
 use crate::proposals::{
-    ASK_AGAIN_SECS, KEEP_DECIDED_MS, Later, MAX_ITEMS, MAX_LABEL_CHARS, MAX_NOTE_CHARS,
+    ASK_AGAIN_SECS, KEEP_DECIDED_MS, Later, MAX_ITEMS, MAX_LABEL_CHARS, MAX_REASON_CHARS,
     MAX_TEXT_BYTES, PER_HOUR, Sent, SentItem, State,
 };
 use crate::protocol::{ProjectSummary, RemoteCommand};
@@ -55,6 +55,7 @@ fn there<'a>(projects: &'a [ProjectSummary], offered: &'a [RemoteCommand]) -> Th
         offered,
         both: Some(&[]),
         options: true,
+        reasons: true,
     }
 }
 
@@ -200,7 +201,7 @@ fn the_options_shown_are_ones_the_api_reads() {
     assert!(run && o.group == "Build > Release", "{o:?}");
     assert_eq!(o.every_s.map(|s| s.get()), Some(60));
     assert_eq!(shown.len(), 5, "{shown:?}");
-    let change = "\"change\": \"API token\", \"note\": \"Safer.\"";
+    let change = "\"change\": \"API token\", \"reason\": \"Safer.\"";
     let taken = |option: &&&str| read(&format!("{change}, {option}")).is_ok();
     assert_eq!(shown.iter().filter(taken).count(), 3);
     assert!(part.contains("A change takes the first three, "));
@@ -224,7 +225,7 @@ fn the_limits_the_part_gives_are_the_ones_in_force() {
     let says = |words: String| assert!(part.contains(&words), "{words}");
     says(format!("`items`: 1 to {MAX_ITEMS}."));
     says(format!("at most {PER_HOUR} in an hour"));
-    says(format!("at most {MAX_NOTE_CHARS} characters"));
+    says(format!("at most {MAX_REASON_CHARS} characters"));
     says(format!("At most {} KiB.", MAX_TEXT_BYTES / 1024));
     says(format!("one line of at most {MAX_LABEL_CHARS} characters"));
     says(format!(
@@ -238,13 +239,16 @@ fn the_limits_the_part_gives_are_the_ones_in_force() {
 #[test]
 fn what_the_part_says_of_characters_holds() {
     use crate::proposals::fold::{Reader, fold};
-    use crate::proposals::text::{label, note};
+    use crate::proposals::text::{label, reason};
     let part = part();
     let says = |words: &str| assert!(part.contains(words), "{words}");
-    says("Names and notes can't hold one that shows nothing");
+    says("Names and reasons can't hold one that shows nothing");
     for hides in ['\u{200B}', '\u{200F}', '\u{E000}', '\u{0378}'] {
         assert!(label(&format!("Lint{hides}")).is_some(), "{hides:?}");
-        assert!(note(&format!("Lints.{hides}"), true).is_some(), "{hides:?}");
+        assert!(
+            reason(&format!("Lints.{hides}"), true).is_some(),
+            "{hides:?}"
+        );
     }
     says("such as ‹U+201D› for a curly quote");
     let quoted = fold("echo \u{201D}a", Reader::Shell)[0].text();

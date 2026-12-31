@@ -157,7 +157,7 @@ fn items_that_cant_be_shown_are_turned_away_with_what_to_fix() {
     command(&pair.host, garden, "Secret", "echo secret");
     let host = pair.host.state().me.name.clone();
     let api = api(&pair.sandbox);
-    let change = |of: &str, note: &str| json!({"project": "garden", "change": of, "command": "echo changed", "note": note});
+    let change = |of: &str, why: &str| json!({"project": "garden", "change": of, "command": "echo changed", "reason": why});
     let bell = json!({"project": "garden", "name": "Tag\u{7}release", "command": "echo"});
     let typed = json!({"project": "garden", "name": "Tag", "command": "echo \"$INPUT_TAG\"",
         "inputs": {"TAG": "Release tag"}});
@@ -170,7 +170,7 @@ fn items_that_cant_be_shown_are_turned_away_with_what_to_fix() {
         (
             json!({"items": [change("Deploy", "")]}),
             400,
-            "items[0]: There is no note.".into(),
+            "items[0]: Its user reads why you propose this before they decide.".into(),
         ),
         (
             json!({"items": [{"project": "garden", "nmae": "Lint"}]}),
@@ -196,7 +196,7 @@ fn items_that_cant_be_shown_are_turned_away_with_what_to_fix() {
                 "items[0] (`Secret`): {host} doesn't run a command named `Secret` in `garden` for this computer"
             ),
         ),
-        // Nothing that shows nothing, in a name or a note.
+        // Nothing that shows nothing, in a name or a reason.
         (
             json!({"items": [{"project": "garden", "name": "Li\u{200D}nt", "command": "make lint"}]}),
             400,
@@ -205,7 +205,7 @@ fn items_that_cant_be_shown_are_turned_away_with_what_to_fix() {
         (
             json!({"items": [change("Deploy", "Shorter.\u{202E}")]}),
             400,
-            "items[0]: The note has a character that doesn't show, U+202E.".into(),
+            "items[0]: The reason has a character that doesn't show, U+202E.".into(),
         ),
         // What only the host can tell, it says: a name like one there.
         (

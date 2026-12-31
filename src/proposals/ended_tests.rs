@@ -7,6 +7,7 @@ fn proposal(n: u128, states: &[State]) -> Received {
         options: Default::default(),
         project: Uuid::from_u128(9),
         note: String::new(),
+        reason: String::new(),
         what: What::PullFiles,
         state: *state,
         problem: None,

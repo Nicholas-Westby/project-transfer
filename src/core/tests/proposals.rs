@@ -12,7 +12,8 @@ fn lint() -> ProposedItem {
     ProposedItem {
         options: Default::default(),
         project: crate::model::ProjectId::new_v4(),
-        note: "So it lints.".into(),
+        note: String::new(),
+        reason: "So it lints.".into(),
         what: Proposed::New {
             label: "Lint".into(),
             line: "make lint".into(),
@@ -233,7 +234,8 @@ fn revising_a_linked_change_can_revoke_the_proposer_while_preserving_other_grant
     let item = ProposedItem {
         options: Default::default(),
         project,
-        note: "Use a release build".into(),
+        note: String::new(),
+        reason: "Use a release build".into(),
         what: Proposed::Change {
             command,
             label: None,

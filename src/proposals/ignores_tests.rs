@@ -19,7 +19,8 @@ fn edit(add: &[&str], remove: &[&str]) -> IgnoreEdit {
 fn asks(edit: IgnoreEdit) -> ProposedItem {
     ProposedItem {
         project: SITE,
-        note: "Build output only slows transfers down.".into(),
+        note: String::new(),
+        reason: "Build output only slows transfers down.".into(),
         what: Proposed::Ignores(edit),
         options: Default::default(),
     }
