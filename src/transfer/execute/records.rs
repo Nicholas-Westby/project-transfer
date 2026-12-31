@@ -108,6 +108,7 @@ impl Run<'_> {
             };
         }
         baseline::as_sent(&mut held, fp, failed, &self.sent);
+        baseline::by_own_time(&mut held, fp, failed, &self.own_times);
         let unsure = self.in_flight.iter().filter_map(|a| match a {
             Awaiting::Answer { rel, .. } => Some(rel.as_str()),
             Awaiting::File { .. } => None,

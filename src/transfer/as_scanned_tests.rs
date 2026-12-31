@@ -64,7 +64,7 @@ impl Folder {
     fn write(&self, rel: &str, text: &str) -> io::Result<()> {
         let mut file = self.applier.begin_file(rel)?;
         file.write(text.as_bytes())?;
-        file.finish(1_700_000_000_000, None)
+        file.finish(1_700_000_000_000, None).map(drop)
     }
 }
 
@@ -282,7 +282,7 @@ fn a_save_while_a_version_is_kept_stays() {
     fn write(a: &Applier, rel: &str) -> io::Result<()> {
         let mut file = a.begin_file(rel)?;
         file.write(b"from there")?;
-        file.finish(1_700_000_000_000, None)
+        file.finish(1_700_000_000_000, None).map(drop)
     }
     let steps: &[(&str, Step)] = &[
         ("a file over it", |a| write(a, "trip/film.bin")),

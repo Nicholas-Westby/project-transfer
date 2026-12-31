@@ -10,6 +10,10 @@ use crate::ignore_rules::Matcher;
 use crate::manifest::{Change, Entry, Kind, Manifest};
 use std::collections::{HashMap, HashSet};
 
+mod marks;
+
+pub(super) use marks::{is_mark, twice};
+
 /// One folder's files as both computers held them when their last
 /// transfer ended.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -38,7 +42,7 @@ impl Baseline {
     /// The fingerprint that says so, if both computers held `rel` as a
     /// program. A record from a version that kept none holds none.
     pub(super) fn program_of(&self, rel: &str) -> Option<u64> {
-        let fp = program_fingerprint(rel);
+        let fp = marks::program(rel);
         self.0.contains(&fp).then_some(fp)
     }
 
@@ -58,7 +62,7 @@ impl Baseline {
 
     /// How many files and links both held.
     pub(super) fn files(&self) -> usize {
-        self.0.iter().filter(|p| !is_program(**p)).count()
+        marks::files(self.0.iter().copied())
     }
 }
 
@@ -102,27 +106,6 @@ pub fn link_fingerprint(rel: &str, target: &str) -> u64 {
     u64::from_le_bytes(first)
 }
 
-/// The upper bits of what says that a file is a program.
-const PROGRAM: u64 = 0x00ec_5ec5;
-const BELOW: u32 = 40;
-
-/// That the file `rel` is a program, as its executable bit says, whatever is
-/// in it: beside the file's own fingerprint, so that a version that keeps
-/// no such thing reads past it as it does past a link's.
-fn program_fingerprint(rel: &str) -> u64 {
-    let mut h = blake3::Hasher::new_derive_key("Project Transfer baseline: a program");
-    h.update(rel.as_bytes());
-    let mut first = [0u8; 8];
-    first.copy_from_slice(&h.finalize().as_bytes()[..8]);
-    PROGRAM << BELOW | u64::from_le_bytes(first) >> (u64::BITS - BELOW)
-}
-
-/// Whether `print` is one of those. One in millions of the others looks like
-/// it, which costs a count one file.
-pub(super) fn is_program(print: u64) -> bool {
-    print >> BELOW == PROGRAM
-}
-
 /// The fingerprint of `e`, if it is a file or a link.
 pub(super) fn print_of(e: &Entry) -> Option<u64> {
     match &e.kind {
@@ -134,7 +117,7 @@ pub(super) fn print_of(e: &Entry) -> Option<u64> {
 
 fn program(e: &Entry) -> Option<u64> {
     let runs = matches!(e.kind, Kind::File { exec: true, .. });
-    runs.then(|| program_fingerprint(&e.rel))
+    runs.then(|| marks::program(&e.rel))
 }
 
 /// All that a record holds of `e`.
@@ -151,16 +134,48 @@ pub(super) fn expected(
     usual: Option<&Matcher>,
     skipped: &[(String, String)],
 ) -> Vec<u64> {
+    let counted = counted(src, usual, skipped);
+    counted.flat_map(prints_of).collect()
+}
+
+/// The same of the files in `near`, which are where the transfer goes by a
+/// time that the disk there made of the one in `src` (`rounded`).
+pub(super) fn expected_there(
+    near: &Manifest,
+    usual: Option<&Matcher>,
+    skipped: &[(String, String)],
+) -> Vec<u64> {
+    let counted = counted(near, usual, skipped);
+    let both = counted.flat_map(|e| prints_of(e).chain([twice(&e.rel)]));
+    both.collect()
+}
+
+/// The same of the files that `m` lists by the time they were sent with
+/// (`Manifest::own_times`): those that are `alike` on both computers.
+pub(super) fn of_own_times(m: &Manifest, alike: impl Fn(&Entry) -> bool) -> Vec<u64> {
+    let prints = |(rel, own): (&String, &i64)| {
+        let i = m.entries.binary_search_by(|e| e.rel.cmp(rel)).ok()?;
+        let Kind::File { size, .. } = m.entries[i].kind else {
+            return None;
+        };
+        alike(&m.entries[i]).then(|| [fingerprint(rel, size, *own), twice(rel)])
+    };
+    m.own_times.iter().filter_map(prints).flatten().collect()
+}
+
+/// The files and links in `m` that a record is of.
+fn counted<'a>(
+    m: &'a Manifest,
+    usual: Option<&'a Matcher>,
+    skipped: &'a [(String, String)],
+) -> impl Iterator<Item = &'a Entry> {
     let skipped: HashSet<&str> = skipped.iter().map(|(rel, _)| rel.as_str()).collect();
     let mut seen = HashMap::new();
     let mut usual_keeps =
-        |rel: &str| usual.is_none_or(|u| !u.leaves_out_with(rel, false, &mut seen));
-    let mut arrives = |rel: &str| !skipped.contains(rel) && usual_keeps(rel);
-    src.entries
-        .iter()
-        .filter(|e| e.kind != Kind::Dir && arrives(&e.rel))
-        .flat_map(prints_of)
-        .collect()
+        move |rel: &str| usual.is_none_or(|u| !u.leaves_out_with(rel, false, &mut seen));
+    let mut arrives = move |rel: &str| !skipped.contains(rel) && usual_keeps(rel);
+    let all = m.entries.iter();
+    all.filter(move |e| e.kind != Kind::Dir && arrives(&e.rel))
 }
 
 /// What a transfer leaves of a folder on both computers.
@@ -169,6 +184,17 @@ pub(super) struct Settled {
     pub(super) held: Vec<u64>,
     /// See `Baselines::underway`, for the computer that the transfer goes to.
     pub(super) underway: Vec<u64>,
+}
+
+/// What `c` puts in place where the transfer goes.
+fn new(c: &Change) -> Option<&Entry> {
+    match c {
+        Change::Add(e)
+        | Change::Update { entry: e, .. }
+        | Change::Replace { entry: e }
+        | Change::TimestampOnly(e) => Some(e),
+        Change::RemoveFile(_) | Change::RemoveDir { .. } => None,
+    }
 }
 
 /// `f.baseline` as the transfer leaves it. The files and links of a change
@@ -184,13 +210,7 @@ pub(super) fn settled(f: &FolderPreview, failed: &HashSet<&str>) -> Vec<u64> {
         .plan
         .changes
         .iter()
-        .filter_map(|c| match c {
-            Change::Add(e)
-            | Change::Update { entry: e, .. }
-            | Change::Replace { entry: e }
-            | Change::TimestampOnly(e) => Some(e),
-            Change::RemoveFile(_) | Change::RemoveDir { .. } => None,
-        })
+        .filter_map(new)
         .filter(|e| left(&e.rel))
         .flat_map(prints_of)
         .collect();
@@ -227,6 +247,30 @@ pub(super) fn as_sent(
     }
 }
 
+/// Adds to `held`, which `settled` made of `f`, the files that arrived and
+/// that the disk there has by a time of its `own`, each by its fingerprint
+/// with that one. By the time it was sent with alone, a change of the other
+/// copy would later read as one of both computers.
+pub(super) fn by_own_time(
+    held: &mut Vec<u64>,
+    f: &FolderPreview,
+    failed: &HashSet<&str>,
+    own: &HashMap<String, u64>,
+) {
+    if own.is_empty() {
+        return;
+    }
+    let on_record: HashSet<u64> = f.baseline.iter().copied().collect();
+    let went = f.chosen().filter_map(new).filter(|e| {
+        let failed = under_any(&e.rel, |p| failed.contains(p));
+        !failed && print_of(e).is_some_and(|print| on_record.contains(&print))
+    });
+    held.extend(went.flat_map(|e| {
+        let print = own.get(&e.rel).copied();
+        print.into_iter().flat_map(|print| [print, twice(&e.rel)])
+    }));
+}
+
 /// Takes out of `held` what nobody knows of: of the lines in `unsure`, which
 /// were on their way as the transfer broke off or took a part of a folder
 /// along, both what both held before and what was `sent`.
@@ -242,14 +286,7 @@ pub(super) fn underway(
     let under = |rel: &str| under_any(rel, |p| unsure.contains(p));
     let before = f.before.iter().filter(|(rel, _)| under(rel));
     let new = f.chosen().filter(|c| unsure.contains(c.rel()));
-    let new = new.filter_map(|c| match c {
-        Change::Add(e)
-        | Change::Update { entry: e, .. }
-        | Change::Replace { entry: e }
-        | Change::TimestampOnly(e) => Some(e),
-        Change::RemoveFile(_) | Change::RemoveDir { .. } => None,
-    });
-    let new = new.flat_map(|e| {
+    let new = new.filter_map(self::new).flat_map(|e| {
         let print = sent.get(&e.rel).copied().or_else(|| print_of(e));
         print.into_iter().chain(program(e))
     });

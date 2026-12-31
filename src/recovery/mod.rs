@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 pub(crate) use capture::{Capture, STOPPED};
-pub(crate) use spare::Spare;
+pub(crate) use spare::{Spare, Stamp, stamp};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Preferences {

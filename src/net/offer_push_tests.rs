@@ -35,6 +35,7 @@ async fn a_push_offer_binds_every_write_to_one_existing_folder_until_revoked() {
         only: false,
         pass: None,
         bound: false,
+        own_times: false,
     };
     d.refused(begin(DATA, &base)).await;
     d.refused(begin(APP, &d.dir.path().join("other"))).await;

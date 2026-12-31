@@ -3,6 +3,7 @@
 //! take that only that computer has.
 
 use super::baseline::{self, Baseline};
+use super::check::stamp;
 use super::newer;
 use super::preview::{FolderPreview, Ignored};
 use super::replaced::replaced_folders;
@@ -85,8 +86,13 @@ impl Ctx<'_> {
         replaced.extend(held.replaced);
 
         let usual = ignore.usual();
-        let expected = |m| baseline::expected(m, usual.as_ref(), &held.skipped);
-        let baseline = [expected(src), expected(&near)].concat();
+        let (usually, skipped) = (usual.as_ref(), &held.skipped[..]);
+        let baseline = [
+            baseline::expected(src, usually, skipped),
+            baseline::expected_there(&near, usually, skipped),
+            baseline::of_own_times(dst, |e| stamp(&e.rel, src) == stamp(&e.rel, dst)),
+        ]
+        .concat();
         let read = newer::Read {
             dst,
             both: s.before.as_ref(),

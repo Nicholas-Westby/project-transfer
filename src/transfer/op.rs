@@ -3,6 +3,7 @@
 
 use super::Applier;
 use super::part_gone::part_gone;
+use crate::recovery::Stamp;
 
 #[derive(Clone, Copy)]
 pub enum Op<'a> {
@@ -21,13 +22,15 @@ pub struct NotMade {
 
 impl Op<'_> {
     /// Applies it under `a`. A failure says which step failed, since the
-    /// same disk error means different things for each.
-    pub fn apply(self, a: &Applier, rel: &str) -> Result<(), NotMade> {
+    /// same disk error means different things for each. Returns what
+    /// `Applier::set_mtime` does.
+    pub fn apply(self, a: &Applier, rel: &str) -> Result<Option<Stamp>, NotMade> {
+        let none = |()| None;
         let (step, done) = match self {
-            Op::MakeDir => ("create the folder", a.make_dir(rel)),
-            Op::Symlink(target) => ("create the link", a.make_symlink(rel, target)),
+            Op::MakeDir => ("create the folder", a.make_dir(rel).map(none)),
+            Op::Symlink(target) => ("create the link", a.make_symlink(rel, target).map(none)),
             Op::SetMtime(ms) => ("set its modified time", a.set_mtime(rel, ms)),
-            Op::Remove(is_dir) => ("remove it", a.remove(rel, is_dir)),
+            Op::Remove(is_dir) => ("remove it", a.remove(rel, is_dir).map(none)),
         };
         done.map_err(|e| NotMade {
             why: format!("Could not {step}: {e}"),

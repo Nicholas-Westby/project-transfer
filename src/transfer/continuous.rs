@@ -262,3 +262,7 @@ pub async fn on(shared: &Shared, order: &Order, seen: u64, wait: u32) -> Request
 #[cfg(test)]
 #[path = "continuous/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "continuous/rounded_tests.rs"]
+mod rounded_tests;

@@ -5,6 +5,8 @@ use super::push::Incoming;
 use crate::model::{FolderId, ProjectId};
 use crate::net::Writing;
 use crate::net::continuous::{OfPass, Steps};
+use crate::protocol::Response;
+use crate::recovery::Stamp;
 use crate::transfer::{Applier, Op, PendingFile};
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
@@ -39,12 +41,14 @@ pub struct PushState {
     /// Set for a pass of a continuous push that is on here.
     pub(super) pass: Option<OfPass>,
     pub(super) steps: Steps,
+    /// See `Request::BeginPush`.
+    pub(super) own_times: bool,
 }
 
 impl PushState {
-    /// Makes one of its small changes here, and counts it. Fails with a
-    /// sentence for the other computer.
-    pub(super) fn apply(&mut self, rel: &str, op: Op<'_>) -> Result<(), String> {
+    /// Makes one of its small changes here, and counts it. Returns what the
+    /// other computer hears of it, and fails with a sentence for it.
+    pub(super) fn apply(&mut self, rel: &str, op: Op<'_>) -> Result<Response, String> {
         let steps = self.steps.clone();
         let _step = steps.step();
         if let Some(why) = self.ended() {
@@ -65,25 +69,34 @@ impl PushState {
             Op::Symlink(_) => self.came(rel, 0),
             _ => {}
         }
-        done
+        done.map(|own| self.made(own))
     }
 
-    /// Gives a file that is all here its name, and counts it.
+    /// Gives a file that is all here its name, and counts it. As `apply`.
     pub(super) fn finish(
         &mut self,
         pending: PendingFile,
         file: &Incoming<'_>,
         exec: Option<bool>,
-    ) -> Result<(), String> {
+    ) -> Result<Response, String> {
         let steps = self.steps.clone();
         let _step = steps.step();
         if let Some(why) = self.ended() {
             return Err(why.into());
         }
         let done = pending.finish(file.mtime_ms, exec);
-        done.map_err(|e| format!("Could not write it: {e}"))?;
+        let own = done.map_err(|e| format!("Could not write it: {e}"))?;
         self.came(file.rel, file.size);
-        Ok(())
+        Ok(self.made(own))
+    }
+
+    /// What the other computer hears of a change that was made, which left
+    /// the file on this disk as `own` where not as it was sent.
+    fn made(&self, own: Option<Stamp>) -> Response {
+        match own.filter(|_| self.own_times) {
+            Some((size, mtime_ms)) => Response::OwnTime { size, mtime_ms },
+            None => Response::Ok,
+        }
     }
 
     /// A file or link arrived, a file with so many bytes.

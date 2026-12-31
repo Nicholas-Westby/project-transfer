@@ -64,7 +64,7 @@ pub async fn put_file<S: AsyncRead + Unpin>(
             None => Err(NO_PUSH.into()),
         };
         match done {
-            Ok(()) => return Ok(Response::Ok),
+            Ok(made) => return Ok(made),
             Err(why) => problem = Some(why),
         }
     }

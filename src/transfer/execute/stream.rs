@@ -190,9 +190,9 @@ impl Run<'_> {
             let own = none || self.own_bit.contains(rel);
             let exec = (!own).then_some(exec);
             match self.finish_here(p, mtime_ms, exec).await {
-                Ok(()) => {
+                Ok(own) => {
                     self.going_as(rel, size, mtime_ms);
-                    self.count(rel, Counts::File(size));
+                    self.count(rel, Counts::File(size), own);
                 }
                 Err(e) => self.fail_here(rel, format!("Could not write it: {e}"), part_gone(&e)),
             }

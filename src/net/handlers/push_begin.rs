@@ -22,6 +22,7 @@ pub(super) struct Landing<'a> {
     pub(super) only: bool,
     pub(super) pass: Option<uuid::Uuid>,
     pub(super) bound: bool,
+    pub(super) own_times: bool,
 }
 
 pub(super) async fn begin(
@@ -38,6 +39,7 @@ pub(super) async fn begin(
         only,
         pass,
         bound,
+        own_times,
     } = landing;
     // Folder names become folder names here; the project's name is a label.
     for f in &project.folders {
@@ -241,6 +243,7 @@ pub(super) async fn begin(
         used,
         pass,
         steps,
+        own_times,
     });
     Response::Ok
 }

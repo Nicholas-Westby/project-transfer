@@ -5,6 +5,7 @@
 use super::{Run, run};
 use crate::manifest::Change;
 use crate::net::{Connection, Shared};
+use crate::recovery::Stamp;
 use crate::transfer::continuous::Pass;
 use crate::transfer::op::{NotMade, Op};
 use crate::transfer::preview::{FolderPreview, Preview};
@@ -82,7 +83,7 @@ impl Run<'_> {
         a: &Applier,
         rel: &str,
         op: Op<'_>,
-    ) -> Result<(), NotMade> {
+    ) -> Result<Option<Stamp>, NotMade> {
         if self.pass.is_none() || !matches!(op, Op::Remove(true)) {
             return op.apply(a, rel);
         }
@@ -104,7 +105,7 @@ impl Run<'_> {
         file: PendingFile,
         mtime_ms: i64,
         exec: Option<bool>,
-    ) -> io::Result<()> {
+    ) -> io::Result<Option<Stamp>> {
         if self.pass.is_none() {
             return file.finish(mtime_ms, exec);
         }

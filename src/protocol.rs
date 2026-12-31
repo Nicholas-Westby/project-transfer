@@ -222,6 +222,10 @@ pub enum Request {
         /// (`transfer::as_scanned::Bound`). An older version writes over all.
         #[serde(default)]
         bound: bool,
+        /// The sender knows `Response::OwnTime`. An older version doesn't
+        /// say so, and gets `Ok`.
+        #[serde(default)]
+        own_times: bool,
     },
     /// Followed by `size` raw bytes.
     PutFile {

@@ -172,7 +172,7 @@ fn runs(rel: &str, size: u64) -> Entry {
 /// work it out alike.
 #[test]
 fn a_record_tells_programs_from_other_files() {
-    assert_eq!(program_fingerprint("run.sh"), 0xec5e_c5c9_1c0a_847d);
+    assert_eq!(marks::program("run.sh"), 0xec5e_c5c9_1c0a_847d);
     let src = Manifest {
         entries: vec![file("plan.md", 1, 7), runs("run.sh", 2)],
         ..Default::default()

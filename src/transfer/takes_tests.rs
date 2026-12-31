@@ -10,7 +10,7 @@ use tokio_util::sync::CancellationToken;
 fn write(a: &Applier, rel: &str) -> io::Result<()> {
     let mut file = a.begin_file(rel)?;
     file.write(b"from there")?;
-    file.finish(1_700_000_000_000, None)
+    file.finish(1_700_000_000_000, None).map(drop)
 }
 
 /// Its user deleted it, or a program that saves by taking the old file away
@@ -146,7 +146,7 @@ fn nothing_gets_its_name_or_goes_once_a_pass_is_over() {
     file.write(b"from there").unwrap();
     over.cancel();
     let why = [
-        file.finish(1_700_000_000_000, None),
+        file.finish(1_700_000_000_000, None).map(drop),
         f.applier.remove("a.md", false),
         f.applier.make_dir("plan.md"),
     ];

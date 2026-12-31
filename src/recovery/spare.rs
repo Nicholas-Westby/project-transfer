@@ -76,7 +76,9 @@ impl Spare {
 
     /// Gives files in `m`, a scan of `root`, the time that a pass sent them
     /// with, while they are as it left them. By the disk's own, each would
-    /// pass for one that was changed here since.
+    /// pass for one that was changed here since, where the answer that told
+    /// of that one never came. It goes beside, for the record of what both
+    /// hold.
     pub(crate) fn times_as_sent(&self, root: &Path, m: &mut Manifest) {
         for (path, done) in self.lock().iter() {
             let (Some(wrote), Some(sent)) = (done.wrote, done.sent_ms) else {
@@ -92,6 +94,7 @@ impl Spare {
                 && let Kind::File { size, mtime_ms, .. } = &mut m.entries[i].kind
                 && (*size, *mtime_ms) == wrote
             {
+                m.own_times.insert(rel, *mtime_ms);
                 *mtime_ms = sent;
             }
         }
@@ -99,7 +102,7 @@ impl Spare {
 }
 
 /// The disk can round the time that a file was given.
-pub(super) fn stamp(path: &Path) -> Option<Stamp> {
+pub(crate) fn stamp(path: &Path) -> Option<Stamp> {
     let m = path.symlink_metadata().ok().filter(|m| m.is_file())?;
     Some((m.len(), mtime_ms(&m)))
 }

@@ -4,13 +4,13 @@
 //! The rest is worth keeping only while the app runs.
 
 use super::super::AsScanned;
-use super::super::baseline::{Baseline, fingerprint, print_of, prints_of};
+use super::super::baseline::{Baseline, fingerprint, of_own_times, print_of, prints_of, twice};
 use super::super::check::{Known, stamp};
 use super::super::recorded::Held;
 use super::super::records::OnRecord;
 use super::broke::{Asked, Late};
 use super::gone::Gone;
-use crate::manifest::{Kind, Manifest, Reads};
+use crate::manifest::{Entry, Kind, Manifest, Reads};
 use crate::model::{Baselines, Direction, FolderId, InstanceId};
 use crate::recovery::Spare;
 use std::collections::{HashMap, HashSet};
@@ -210,6 +210,10 @@ impl Kept {
             };
             now.extend(copies.same.iter().filter_map(print));
         }
+        now.extend(copies.same.iter().map(|rel| twice(rel)));
+        let held = |e: &Entry| print_of(e).is_some_and(|print| now.contains(&print));
+        let by_own = to.map(|to| of_own_times(to, held));
+        now.extend(by_own.into_iter().flatten());
         let now: Baseline = now.into_iter().collect();
         if let Some(own) = own.filter(|_| left_out) {
             // What was under way is settled once its files are to be seen.

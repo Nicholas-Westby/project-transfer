@@ -905,6 +905,7 @@ OwnedHandle
 OwnedReadHalf
 OwnedWriteHalf
 OwnRunShowsOutput
+OwnTime
 P384Key
 P384Public
 PaDrain

@@ -143,6 +143,7 @@ async fn a_push_that_writes_one_spelling_and_removes_another_keeps_the_file() {
         only: false,
         pass: None,
         bound: false,
+        own_times: false,
     };
     assert_eq!(conn.request(&begin).await.unwrap(), Response::Ok);
     let put = Request::PutFile {

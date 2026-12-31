@@ -1,4 +1,4 @@
-use super::spare::{Stamp, stamp};
+use super::spare::Stamp;
 use super::{History, Spare, Version, disk};
 use crate::ignore_rules::TEMP_SUFFIX;
 use std::fs::{self, File};
@@ -61,14 +61,8 @@ impl Capture {
         Self { over, ..self }
     }
 
-    /// The finished file at `tmp`, for `wrote` once it has its name. Only a
-    /// pass needs it.
-    pub(crate) fn stamp(&self, tmp: &Path) -> Option<Stamp> {
-        self.spare.as_ref().and_then(|_| stamp(tmp))
-    }
-
     /// A file of the transfer is in place at `path`, with the time it was to
-    /// have.
+    /// have. Kept only of a pass, as the ones after it go by it.
     pub(crate) fn wrote(&self, path: &Path, stamp: Option<Stamp>, mtime_ms: i64) {
         if let Some(s) = &self.spare {
             s.wrote(path, stamp, mtime_ms);

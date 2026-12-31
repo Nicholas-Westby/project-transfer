@@ -4,7 +4,9 @@
 
 use super::{Run, Side};
 use crate::protocol::Response;
+use crate::recovery::Stamp;
 use crate::transfer::Cancelled;
+use crate::transfer::baseline::fingerprint;
 use crate::transfer::prepare::unexpected;
 use std::time::Duration;
 use tokio::time::{Instant, timeout_at};
@@ -45,6 +47,16 @@ pub(super) enum Counts {
     Removal,
     /// What only sees to a name.
     Nothing,
+}
+
+/// Whether `answer` says that a change was made, and how the disk there has
+/// the file where not as it was sent.
+fn made(answer: &Response) -> Option<Option<Stamp>> {
+    match *answer {
+        Response::Ok => Some(None),
+        Response::OwnTime { size, mtime_ms } => Some(Some((size, mtime_ms))),
+        _ => None,
+    }
 }
 
 /// `work` on the connection, given up once the transfer is cancelled: a
@@ -115,9 +127,11 @@ impl Run<'_> {
             return None;
         };
         match answer {
-            Response::Ok => self.count(&rel, counts),
             Response::Refused { reason } => self.fail_there(&rel, reason, part_gone),
-            other => return Some((what, other)),
+            answer => match made(&answer) {
+                Some(own) => self.count(&rel, counts, own),
+                None => return Some((what, answer)),
+            },
         }
         None
     }
@@ -129,10 +143,13 @@ impl Run<'_> {
     pub(super) async fn hear_out(&mut self) {
         let until = Instant::now() + HEARS;
         while let Some(Awaiting::Answer { .. }) = self.in_flight.front() {
-            let next = timeout_at(until, self.conn.recv()).await;
-            let Ok(Ok(answer @ (Response::Ok | Response::Refused { .. }))) = next else {
+            let Ok(Ok(answer)) = timeout_at(until, self.conn.recv()).await else {
                 return;
             };
+            let told = matches!(answer, Response::Refused { .. }) || made(&answer).is_some();
+            if !told {
+                return;
+            }
             if let Some(asked) = self.in_flight.pop_front() {
                 self.answered(asked, answer);
             }
@@ -144,9 +161,14 @@ impl Run<'_> {
         unless(self.cancel, self.conn.recv()).await
     }
 
-    /// The line of `rel` went.
-    pub(super) fn count(&mut self, rel: &str, c: Counts) {
+    /// The line of `rel` went, and left the file there as `own` where not as
+    /// it was sent.
+    pub(super) fn count(&mut self, rel: &str, c: Counts, own: Option<Stamp>) {
         self.went.insert(rel.to_owned());
+        if let Some((size, mtime_ms)) = own {
+            let print = fingerprint(rel, size, mtime_ms);
+            self.own_times.insert(rel.to_owned(), print);
+        }
         match c {
             Counts::File(bytes) => {
                 self.summary.files += 1;

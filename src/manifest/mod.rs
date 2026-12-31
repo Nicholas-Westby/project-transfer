@@ -71,6 +71,11 @@ pub struct Manifest {
     /// the folder was replaced during the scan. Older versions don't say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub number: Option<Number>,
+    /// For a pass of a continuous push or pull: the files listed by the time
+    /// that one sent them with, each by the one that the disk has instead
+    /// (`Spare::times_as_sent`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub own_times: BTreeMap<String, i64>,
     /// Temp files an unfinished transfer left, as paths on this computer,
     /// for the next transfer into the folder to remove. Never sent.
     #[serde(skip)]

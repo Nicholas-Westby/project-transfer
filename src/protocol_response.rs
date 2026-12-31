@@ -178,6 +178,13 @@ pub enum Response {
     /// decided.
     ProposalState(Option<Heard>),
     Ok,
+    /// `Ok` to a `PutFile` or `SetMtime` where the disk has the file by
+    /// another time than it was sent with: one with FAT can't hold every one.
+    /// Only for a push that asks for it (`BeginPush::own_times`).
+    OwnTime {
+        size: u64,
+        mtime_ms: i64,
+    },
     Refused {
         reason: String,
     },

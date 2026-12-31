@@ -257,6 +257,7 @@ fn a_scan_and_a_pushed_project_name_their_project_and_folders_alike() {
         only: false,
         pass: None,
         bound: false,
+        own_times: false,
     };
     let Request::BeginPush {
         project,

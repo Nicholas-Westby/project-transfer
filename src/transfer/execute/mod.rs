@@ -74,6 +74,7 @@ async fn run(
         at: None,
         went: HashSet::new(),
         sent: HashMap::new(),
+        own_times: HashMap::new(),
         pass,
     };
     let result = run.all(shared, &preview).await;
@@ -141,6 +142,9 @@ struct Run<'a> {
     /// Its files on their way or arrived, each with its fingerprint as it was
     /// sent.
     sent: HashMap<String, u64>,
+    /// Those that the disk they went to has by a time of its own, each with
+    /// its fingerprint by that one.
+    own_times: HashMap<String, u64>,
     /// Set for a pass of a continuous push or pull.
     pass: Option<&'a mut Pass>,
 }
@@ -221,6 +225,7 @@ impl Run<'_> {
                         only: req.only_chosen,
                         pass: self.pass_id(),
                         bound: fp.bound == Bound::There,
+                        own_times: true,
                     };
                     self.expect_ok(&begin, "the start of the push").await?;
                     Side::Push(PathBuf::from(&fp.source_path))
@@ -249,6 +254,7 @@ impl Run<'_> {
             };
             let before = self.summary.failures.len();
             (self.at, self.went) = (Some(fp.folder), HashSet::new());
+            self.own_times.clear();
             self.folder(&side, fp).await?;
             // Every answer about the folder is in by now.
             let failed = self.summary.failures[before..].iter();

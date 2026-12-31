@@ -3,7 +3,7 @@
 //! leaves unticked, and what both held of each file a change touches,
 //! which a file left as it was keeps in the next baseline.
 
-use super::baseline::Baseline;
+use super::baseline::{Baseline, twice};
 use crate::ignore_rules::Matcher;
 use crate::manifest::{Change, Entry, Kind, Manifest, Plan};
 use crate::model::Os;
@@ -136,13 +136,20 @@ pub(super) fn find(plan: &Plan, read: &Read) -> Found {
             let held = w.held().into_iter().chain(program);
             found.before.extend(held.map(|fp| (e.rel.clone(), fp)));
         }
+        // Neither copy changed. By two times where one of the disks can't
+        // hold the other's (`rounded`).
+        let theirs_held = theirs_was.first().and_then(|w| w.held());
+        let as_held = mine_was.held().zip(theirs_held);
+        if as_held.is_some_and(|(mine, theirs)| mine != theirs) {
+            found.before.push((rel.to_string(), twice(rel)));
+        }
         let in_repository = rel.split('/').any(|part| part == ".git");
         let mut bit_alone = false;
         if let (Change::Update { entry, .. }, Some(theirs)) = (c, theirs.first())
             && changed_its_bit(read, entry, theirs)
         {
             found.own_bit.insert(rel.to_string());
-            bit_alone = stamp(entry) == stamp(theirs);
+            bit_alone = as_held.is_some() || stamp(entry) == stamp(theirs);
         }
         let over = match c {
             Change::Add(e) => names.under(e, read, &mut seen),

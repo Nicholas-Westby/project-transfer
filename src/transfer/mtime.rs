@@ -37,7 +37,20 @@ fn open(path: &Path) -> io::Result<File> {
 /// Through an open file, since setting a time by its path alone
 /// (`std::fs::set_times`) takes Rust 1.99.
 pub(super) fn set(path: &Path, mtime_ms: i64) -> io::Result<()> {
+    #[cfg(test)]
+    let mtime_ms = as_fat(path, mtime_ms);
     open(path)?.set_modified(at(mtime_ms)?)
+}
+
+/// Tests run on a disk that keeps every time. In a folder of this name they
+/// get what one with FAT makes of it.
+#[cfg(test)]
+pub(super) const FAT: &str = "a disk with FAT";
+
+#[cfg(test)]
+fn as_fat(path: &Path, mtime_ms: i64) -> i64 {
+    let on_it = path.components().any(|c| c.as_os_str() == FAT);
+    mtime_ms - if on_it { mtime_ms.rem_euclid(2000) } else { 0 }
 }
 
 #[cfg(test)]

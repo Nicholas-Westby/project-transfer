@@ -65,6 +65,7 @@ async fn paired_without_push_is_refused_for_begin_push() {
         only: false,
         pass: None,
         bound: false,
+        own_times: false,
     };
     let reason = refusal(conn.request(&begin).await.unwrap());
     assert!(reason.contains("push"), "{reason}");

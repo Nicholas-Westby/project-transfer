@@ -5,10 +5,12 @@ use super::case::{match_accents, match_case};
 use super::mtime;
 use super::part_gone::mark;
 use super::paths::{invalid, safe_join};
+use super::rounded::is_near;
 use super::takes::Takes;
 use super::unlink::{make_writable, unlink};
 use crate::ignore_rules::TEMP_SUFFIX;
 use crate::manifest::is_exec;
+use crate::recovery::{Stamp, stamp};
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -191,14 +193,19 @@ impl Applier {
         }
     }
 
-    pub fn set_mtime(&self, rel: &str, mtime_ms: i64) -> io::Result<()> {
+    /// Returns the file as the disk has it where that is by another time, as
+    /// `PendingFile::finish` does.
+    pub fn set_mtime(&self, rel: &str, mtime_ms: i64) -> io::Result<Option<Stamp>> {
         let path = safe_join(&self.root, rel)?;
         self.takes.may_write(&path)?;
         if !std::fs::symlink_metadata(&path)?.is_file() {
             return Err(invalid(format!("\"{rel}\" is not a file")));
         }
         make_writable(&path);
-        mtime::set(&path, mtime_ms)
+        mtime::set(&path, mtime_ms)?;
+        // It has its name, so its user can save it just then. That is no
+        // time that a disk made of this one.
+        Ok(stamp(&path).filter(|(_, at)| *at != mtime_ms && is_near(*at, mtime_ms)))
     }
 
     /// Removes a file, link or whole folder; `is_dir` is the sender's view
@@ -228,8 +235,10 @@ impl PendingFile {
     }
 
     /// `exec` None keeps the bit of the file this one replaces, for a sender
-    /// that can't say whether it runs; a file new here gets none.
-    pub fn finish(self, mtime_ms: i64, exec: Option<bool>) -> io::Result<()> {
+    /// that can't say whether it runs; a file new here gets none. Returns the
+    /// file as the disk has it where that is by another time: one with FAT
+    /// can't hold every one.
+    pub fn finish(self, mtime_ms: i64, exec: Option<bool>) -> io::Result<Option<Stamp>> {
         self.finish_by(mtime_ms, exec, |tmp, dest| std::fs::rename(tmp, dest))
     }
 
@@ -240,7 +249,7 @@ impl PendingFile {
         mtime_ms: i64,
         exec: Option<bool>,
         name: impl FnOnce(&Path, &Path) -> io::Result<()>,
-    ) -> io::Result<()> {
+    ) -> io::Result<Option<Stamp>> {
         let file = self
             .file
             .take()
@@ -253,8 +262,7 @@ impl PendingFile {
         drop(file);
         // Set after closing so no later write can move it.
         mtime::set(&self.tmp, mtime_ms)?;
-        let recovery = self.takes.recovery.as_deref();
-        let stamp = recovery.and_then(|r| r.stamp(&self.tmp));
+        let own = stamp(&self.tmp);
         let was_folder = self.takes.make_room(&self.dest)?;
         make_writable(&self.dest);
         // With the folder gone, a failure leaves neither it nor the file.
@@ -262,10 +270,10 @@ impl PendingFile {
         name(&self.tmp, &self.dest).map_err(failed)?;
         match_case(&self.dest);
         self.takes.written.note(&self.dest);
-        if let Some(r) = recovery {
-            r.wrote(&self.dest, stamp, mtime_ms);
+        if let Some(r) = self.takes.recovery.as_deref() {
+            r.wrote(&self.dest, own, mtime_ms);
         }
-        Ok(())
+        Ok(own.filter(|(_, at)| *at != mtime_ms))
     }
 }
 
