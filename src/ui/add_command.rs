@@ -3,7 +3,7 @@
 //! or one the app has built in (`pull_files`). Its list of shared commands
 //! (`shared_list`) is where they are edited and deleted too.
 
-use super::chain_remote::edit_reaches;
+use super::chain_reaches::edit_reaches;
 use super::command_editor::{command_fields, linked_note, links_run, share_box};
 use super::remote_box::remote_box;
 use super::secret_draft::SecretDraft;

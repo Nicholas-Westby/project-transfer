@@ -5,7 +5,7 @@
 use super::chains::{BUILD, DEPLOY, RELEASE, TEST, add, command, offered_as, with_commands};
 use super::proposals::{ONE, proposal, waits};
 use super::remote::{DESKTOP, LAPTOP};
-use crate::chain_support::{again, chain, group, on, step};
+use crate::chain_support::{again, as_proposed, chain, group, on, step};
 use project_transfer::chain::{Chain, CommandRef, Until, When};
 use project_transfer::core::UiState;
 use project_transfer::model::{Command, Folder, InstanceId, Project, ProjectId};
@@ -123,7 +123,7 @@ pub fn proposed_change(s: &mut UiState) {
     let own = chain([on(When::Always, step(TEST)), step(BUILD)]);
     let release = command(RELEASE, "Release", "");
     add(&mut s.projects, release, own.clone(), &[DESKTOP, LAPTOP]);
-    let mut steps = own.map(|_, c| Ok::<_, ()>(Runs::Command(c.id))).unwrap();
+    let mut steps = as_proposed(&own);
     let announce = step(Runs::Elsewhere(of_tools(ANNOUNCE)));
     steps.steps.push(announce);
     let change = What::ChangeChain(ChainChange {

@@ -126,9 +126,9 @@ pub(in crate::proposals) fn plan(
             }
         }
         let (me, project) = (here.me, &p.name);
-        return Err(match matches[..] {
+        return Err(match &matches[..] {
             [target] => {
-                targets.push(target);
+                targets.push(target.clone());
                 continue;
             }
             [] if any => format!(

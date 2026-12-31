@@ -2,7 +2,7 @@
 //! commands it runs, and what it means for that project that it runs them.
 
 use super::review::hash;
-use super::{Chain, CommandRef};
+use super::{Chain, CommandRef, Does};
 use crate::model::{Command, CommandId, LocalShare, Project, ProjectId, SharedCommand};
 use crate::remote_commands;
 use std::collections::HashSet;
@@ -70,6 +70,16 @@ pub fn others_run_in(all: &[Project], project: ProjectId) -> bool {
     used.any(|u| remote_commands::runs_for_others(u.chain))
 }
 
+/// Whether other computers may run a chain of `p`, be it paused for now or
+/// not, that reads or writes the project's files with a paired computer.
+pub fn copied_for_others(p: &Project) -> bool {
+    let reads = |c: &Command| {
+        let chain = c.chain.iter().flat_map(Chain::built_ins);
+        remote_commands::runs_for_others(c) && chain.into_iter().any(|b| b.with.is_some())
+    };
+    p.commands.iter().any(reads)
+}
+
 /// A project took the id `to` in place of `from` (`transfer::link`): the
 /// chains that run its commands go on naming them. What their user allowed
 /// stays so, and one that waits for its user still does.
@@ -85,7 +95,7 @@ pub fn follow_link(all: &mut [Project], from: ProjectId, to: ProjectId) {
         for c in &mut p.commands {
             let Some(chain) = &mut c.chain else { continue };
             let was = hash(chain);
-            chain.each_mut(moved);
+            chain.each_mut(|does| does.command_mut().into_iter().for_each(&moved));
             let Some(r) = &mut c.remote else { continue };
             if r.allowed_hash == was {
                 r.allowed_hash = hash(chain);
@@ -100,8 +110,10 @@ pub fn follow_link(all: &mut [Project], from: ProjectId, to: ProjectId) {
 pub fn library_follows(library: &mut [SharedCommand], from: ProjectId, to: ProjectId) {
     for s in library {
         if let Some(LocalShare::Chain(chain)) = &mut s.local {
-            chain.each_mut(|c| {
-                if c.project == Some(from) {
+            chain.each_mut(|does| {
+                if let Does::Command(c) = does
+                    && c.project == Some(from)
+                {
                     c.project = Some(to);
                 }
             });

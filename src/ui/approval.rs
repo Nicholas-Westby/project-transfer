@@ -5,7 +5,7 @@ use super::proposal::{parts, text};
 use super::theme::Palette;
 use super::{App, chain_view, dialogs, tick_mark, widgets};
 use crate::core::{Action, Approval, Given, Supplied, SuppliedFile, UiState};
-use crate::model::Os;
+
 use crate::pictures::still::By;
 use crate::proposals::fold::Reader;
 use crate::remote_commands::{self, PULL_FILES, PUSH_FILES};
@@ -158,7 +158,7 @@ fn review(ui: &mut Ui, ask: &Approval, shown: &mut Shown, previews: &Previews) {
             ui,
             &chain.steps,
             "",
-            &mut |ui, n, r, c| chain_view::step(ui, n, r, c, Os::current()),
+            &mut |ui, n, r, c| chain_view::step(ui, n, r, c, chain_view::On::here()),
             &|ui, name| {
                 ui.strong(name);
             },

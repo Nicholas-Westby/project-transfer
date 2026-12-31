@@ -107,10 +107,7 @@ fn only_texts_of_its_own_commands_are_kept_and_none_without_a_computer() {
 fn a_computer_is_let_run_what_it_could_not_by_itself() {
     let p = garden();
     let steps = p.commands[3].chain.clone().unwrap();
-    let new = |who| -> Vec<String> {
-        let new = steps.new_to(&[], &p, who);
-        new.iter().map(Found::title).collect()
-    };
+    let new = |who| steps.new_to(&[], &p, who);
     assert_eq!(new(LAPTOP), ["Deploy"]);
     assert_eq!(new(STUDIO), ["Build", "Deploy"]);
 }

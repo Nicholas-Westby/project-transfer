@@ -19,6 +19,7 @@ pub mod chain_editor;
 mod chain_moves;
 mod chain_outline;
 mod chain_pick;
+mod chain_reaches;
 mod chain_remote;
 pub mod chain_review;
 mod chain_view;

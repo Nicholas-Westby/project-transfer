@@ -3,7 +3,8 @@
 //! one of another project that the proposing computer may know of, or a
 //! new one an earlier item of the same proposal adds. It need not be one
 //! that runs for that computer. This computer's user sees every step with
-//! the text it has now.
+//! the text it has now. What the app does itself is with the proposing
+//! computer, as no other one is told of.
 
 mod find;
 
@@ -11,14 +12,14 @@ use super::check::Here;
 use super::parts::free_name;
 use super::text::{self, tidy_label};
 use super::{Item, Named, Received, What};
-use crate::chain::{Chain, CommandRef};
+use crate::chain::{BuiltIn, Chain, CommandRef, Does};
 use crate::model::{Command, CommandId, Project, ProjectId};
 use find::found;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
 /// What a step of a proposed chain runs, as this computer found it.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum Runs {
     /// A command the chain's own project has.
     Command(CommandId),
@@ -27,6 +28,8 @@ pub enum Runs {
     Item(usize),
     /// A command another project has.
     Elsewhere(CommandRef),
+    /// None: the app here does it itself.
+    BuiltIn(BuiltIn),
 }
 
 /// A new chain as it would be saved here.
@@ -73,7 +76,7 @@ pub(super) fn new(
     Ok(NewChain {
         label,
         description: description.trim().to_string(),
-        steps: found(p, steps, here, earlier)?,
+        steps: found((p, None), steps, here, earlier)?,
     })
 }
 
@@ -93,7 +96,9 @@ pub(super) fn change(
     here: &Here,
     earlier: &[Item],
 ) -> Result<ChainChange, String> {
-    let steps = wanted.steps.map(|s| found(p, s, here, earlier));
+    let steps = wanted
+        .steps
+        .map(|s| found((p, c.chain.as_ref()), s, here, earlier));
     let change = ChainChange {
         command: c.id,
         label: wanted.label.map(tidy_label),
@@ -119,10 +124,11 @@ pub(super) fn change(
 
 /// The steps of a chain the project has, as a proposal has them.
 pub(super) fn placed_now(chain: &Chain) -> Chain<Runs> {
-    let runs = chain.map(|_, which| {
-        Ok::<_, std::convert::Infallible>(match which.project {
-            None => Runs::Command(which.id),
-            Some(_) => Runs::Elsewhere(*which),
+    let runs = chain.map(|_, does| {
+        Ok::<_, std::convert::Infallible>(match does {
+            Does::Command(which) if which.project.is_none() => Runs::Command(which.id),
+            Does::Command(which) => Runs::Elsewhere(*which),
+            Does::BuiltIn(b) => Runs::BuiltIn(b.clone()),
         })
     });
     runs.unwrap_or_else(|never| match never {})
@@ -153,14 +159,14 @@ pub(super) fn check_deletion(
     let Some(steps) = steps_of(all, own, other) else {
         return Ok(());
     };
-    let runs = |runs: Runs| match runs {
-        Runs::Command(id) => Some((own, id)),
+    let runs = |runs: &Runs| match runs {
+        Runs::Command(id) => Some((own, *id)),
         Runs::Elsewhere(which) => Some((which.of(own), which.id)),
-        // A new one, which no item can delete yet.
-        Runs::Item(_) => None,
+        // A new one, which no item can delete yet, or no command.
+        Runs::Item(_) | Runs::BuiltIn(_) => None,
     };
     let mut each = steps.numbered().into_iter();
-    if let Some((step, _)) = each.find(|(_, s)| runs(s.command) == Some(gone)) {
+    if let Some((step, _)) = each.find(|(_, s)| runs(&s.command) == Some(gone)) {
         return Err(format!(
             "Step {step} runs `{label}`, which another item of the proposal deletes. Leave out one \
              of the two."
@@ -193,10 +199,10 @@ pub fn projects_run_in(r: &Received, item: &Item, all: &[Project]) -> Vec<Projec
         return projects;
     };
     for (_, step) in steps.numbered() {
-        let of = match step.command {
-            Runs::Command(_) => item.project,
+        let of = match &step.command {
+            Runs::Command(_) | Runs::BuiltIn(_) => item.project,
             Runs::Elsewhere(which) => which.of(item.project),
-            Runs::Item(at) => r.items.get(at).map_or(item.project, |i| i.project),
+            Runs::Item(at) => r.items.get(*at).map_or(item.project, |i| i.project),
         };
         if !projects.contains(&of) {
             projects.push(of);

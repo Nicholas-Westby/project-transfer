@@ -70,6 +70,7 @@ impl Core {
                 s.file_view = None;
             });
             self.stop_checks();
+            self.give_way();
             g
         };
         tokio::spawn(self.clone().compare_all(req, generation, shown));
@@ -86,6 +87,7 @@ impl Core {
         shown: HashMap<ProjectId, Direction>,
     ) {
         let peer = self.peer_name(req.peer);
+        self.aside_gone().await;
         let mut conn = match self.connect(req.peer).await {
             Ok(conn) => conn,
             Err(e) => return self.fail_batch(generation, &peer, Stopped::of(&lost(e), false)),

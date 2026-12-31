@@ -92,13 +92,12 @@ fn after_a_removal_the_keyboard_is_on_what_is_next_to_it() {
 }
 
 /// So that pressing Enter twice, to look at a menu and leave it, changes
-/// nothing.
+/// nothing. The one of a step's command is in `chains_elsewhere_menu`.
 #[test]
 fn a_menu_opens_on_what_is_chosen() {
     for (chosen, tag) in [
         ("If any earlier step or group failed", "step 3"),
         ("Until it passes", "step 1"),
-        ("Roll back", "step 3"),
     ] {
         let mut h = editor();
         let opener = format!("{chosen} for {tag}");

@@ -1,7 +1,7 @@
 //! A proposed command in its sheet: a new one, a change to one with what
 //! it is now beside it, or one to delete, then where it runs and for whom.
 
-use super::super::chain_remote::{deletion_reaches, edit_reaches};
+use super::super::chain_reaches::{deletion_reaches, edit_reaches};
 use super::super::{between, widgets};
 use super::item::Asked;
 use super::options;

@@ -1,6 +1,6 @@
 use super::*;
-use crate::chain::Ready;
 use crate::chain::testing::{chain, command, group, step};
+use crate::chain::{BuiltIn, Ready};
 use crate::input_types::{InputType, TypedInput};
 
 fn release() -> Chain<Shown> {
@@ -68,6 +68,85 @@ fn a_chain_is_listed_step_by_step_with_what_each_runs() {
     assert_eq!(given, ["1.INPUT_TAG", "1", "Tag", "name"]);
 }
 
+/// What the app does itself has no script to read, and says so in words.
+#[test]
+fn a_built_in_step_is_listed_and_written_by_its_word() {
+    let id = uuid::Uuid::from_u128;
+    let push = BuiltIn {
+        over: true,
+        ..BuiltIn::with(Task::PushFiles, id(7), "Laptop")
+    };
+    let steps: Chain<Shown> = chain([
+        step(BuiltIn::alone(Task::Environment).shown()),
+        step(push.shown()),
+    ]);
+    let listed = steps_listed(&steps);
+    assert_eq!(
+        listed[0],
+        json!({
+            "step": "1",
+            "built_in": "environment",
+            "description": BuiltIn::alone(Task::Environment).about(),
+        })
+    );
+    assert_eq!(
+        listed[1],
+        json!({
+            "step": "2",
+            "built_in": "push_files",
+            "computer": "Laptop",
+            "replace_changes": true,
+            "description": push.about(),
+            "if": "all_passed",
+        })
+    );
+
+    let read = read(&json!([
+        {"built_in": "pull_files"},
+        {"built_in": "push_files", "computer": " Laptop ", "replace_changes": true},
+    ]));
+    let read = read.unwrap();
+    let asked: Vec<_> = read
+        .numbered()
+        .into_iter()
+        .map(|(_, s)| s.command.built_in.clone().unwrap())
+        .collect();
+    let with = |task, with: Option<&str>, over| NamedTask {
+        task,
+        with: with.map(String::from),
+        over,
+    };
+    assert_eq!(
+        asked,
+        [
+            with(Task::PullFiles, None, false),
+            with(Task::PushFiles, Some("Laptop"), true)
+        ]
+    );
+}
+
+#[test]
+fn a_built_in_step_takes_only_what_it_can_use() {
+    let why = |step: Value| super::read(&json!([step])).unwrap_err();
+    let unknown = why(json!({"built_in": "restore"}));
+    assert_eq!(
+        unknown,
+        "The \"built_in\" of step 1 of the chain is one of \"push_files\", \"pull_files\", \
+         \"compare_project\", \"transfer_status\", \"environment\" or \"backup\"."
+    );
+    let both = why(json!({"built_in": "backup", "run": "Build"}));
+    assert!(both.contains("takes no \"run\""), "{both}");
+    let over = why(json!({"built_in": "backup", "replace_changes": true}));
+    assert!(over.starts_with("Only push_files and pull_files"), "{over}");
+    let with = why(json!({"built_in": "environment", "computer": "Laptop"}));
+    assert!(with.contains("Leave out \"computer\""), "{with}");
+    let none = why(json!({"run": "Build", "computer": "Laptop"}));
+    assert!(
+        none.starts_with("Only a step with a \"built_in\""),
+        "{none}"
+    );
+}
+
 /// A program that read the list writes a chain the same way, without what
 /// only the list says.
 #[test]
@@ -94,8 +173,8 @@ fn a_chain_is_written_as_it_is_listed() {
     strip(&mut listed);
     let names = steps.map(|_, s| {
         Ok::<_, String>(Named {
-            name: s.label.clone(),
             project: s.project.clone(),
+            ..Named::from(s.label.as_str())
         })
     });
     let read = read(&listed).unwrap();
@@ -140,8 +219,9 @@ fn a_slip_is_said_with_the_step_it_is_in() {
         )),
         "The \"until\" of step 2.2 of the chain is one of \"passes\", \"fails\" or \"count\"."
     );
-    let neither = "Step 2.2 of the chain needs either the command it runs, by name or id, in \
-                   \"run\", or, for a group, the steps in it in \"steps\".";
+    let neither = "Step 2.2 of the chain needs the command it runs, by name or id, in \"run\", \
+                   what the app does itself in \"built_in\" or, for a group, the steps in it in \
+                   \"steps\".";
     for step in [
         json!({}),
         json!({"run": " "}),

@@ -201,9 +201,7 @@ fn a_change_that_puts_a_command_in_names_only_that_one() {
             unreachable!()
         };
         let back = project_transfer::chain::Chain { steps: vec![back] };
-        let back = back
-            .map(|_, c| Ok::<_, ()>(project_transfer::proposals::Runs::Command(c.id)))
-            .unwrap();
+        let back = crate::chain_support::as_proposed(&back);
         change.steps.as_mut().unwrap().steps.extend(back.steps);
     });
     assert!(shows(

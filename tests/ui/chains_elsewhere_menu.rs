@@ -24,6 +24,7 @@ type Window = Harness<'static, App>;
 const ADD: &str = "+ Add step for the chain";
 const FIELD: &str = "Search commands for the chain";
 const ON: &str = "From another project";
+const BUILT_IN: &str = "Built-in commands";
 
 /// A new chain in garden-planner, on a computer set up by `with`, with the
 /// menu for its first step open.
@@ -95,7 +96,7 @@ fn first(command: impl Into<CommandRef>) -> Item {
 fn this_projects_commands_are_there_at_once() {
     let (fake, mut h) = open(with_tools);
     let own = ["Install git hooks", "Fetch dependencies", "Test", "Build"];
-    let rest = ["Deploy", "Is it up", "Roll back", ON];
+    let rest = ["Deploy", "Is it up", "Roll back", ON, BUILT_IN];
     assert_eq!(offered(&h), [&own[..], &rest].concat());
     take(&mut h, "Build");
     assert!(offered(&h).is_empty(), "it closes");
@@ -104,15 +105,15 @@ fn this_projects_commands_are_there_at_once() {
 }
 
 #[test]
-fn a_project_with_few_commands_and_no_others_has_the_plain_menu() {
+fn a_project_with_few_commands_and_no_others_has_a_short_menu() {
     let fake = FakeBackend::seeded();
     let mut h = ui_harness(fake);
     for button in ["Add command", "Chain", ADD] {
         h.get_by_label(button).click_accesskit();
         h.run_ok();
     }
-    assert_eq!(offered(&h), ["Install git hooks", "Fetch dependencies"]);
-    assert!(h.query_by_label(FIELD).is_none());
+    let own = ["Install git hooks", "Fetch dependencies"];
+    assert_eq!(offered(&h), [&own[..], &[BUILT_IN]].concat());
 }
 
 #[test]
@@ -173,6 +174,8 @@ fn the_arrows_move_on_and_the_keyboard_stays_in_the_field() {
     assert_eq!(focused_name(&h), "Fetch dependencies");
     // On past the last command, to the way on and to what is there.
     press(&mut h, &[ArrowDown; 9]);
+    assert_eq!(focused_name(&h), BUILT_IN);
+    press(&mut h, &[ArrowUp]);
     assert_eq!(focused_name(&h), ON);
     press(&mut h, &[Enter, ArrowDown, ArrowDown]);
     assert_eq!(focused_name(&h), "Announce · shared-tools");
@@ -187,7 +190,7 @@ fn the_arrows_move_on_and_the_keyboard_stays_in_the_field() {
 fn escape_goes_back_the_way_it_came() {
     let (_, mut h) = open(with_many);
     press(&mut h, &[ArrowDown; 99]);
-    press(&mut h, &[Enter]);
+    press(&mut h, &[ArrowUp, Enter]);
     press(&mut h, &[ArrowDown, ArrowDown, Enter]);
     assert_eq!(offered(&h)[0], "beehive, back to the projects");
     typed(&mut h, "bui");
@@ -200,7 +203,7 @@ fn escape_goes_back_the_way_it_came() {
     press(&mut h, &[ArrowDown]);
     assert_eq!(focused_name(&h), "birdsong");
     press(&mut h, &[Escape]);
-    assert_eq!(offered(&h).last().unwrap(), ON);
+    assert_eq!(offered(&h)[offered(&h).len() - 2..], [ON, BUILT_IN]);
     press(&mut h, &[Escape]);
     assert!(offered(&h).is_empty());
     assert_eq!(focused_name(&h), ADD, "in the sheet still");

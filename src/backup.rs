@@ -4,7 +4,7 @@ mod offline;
 mod restore;
 #[cfg(test)]
 pub(crate) use offline::replace;
-pub(crate) use offline::{new_file, restore, save};
+pub(crate) use offline::{is_named_by_day, new_file, restore, save};
 pub(crate) use restore::{Finished, finish, stage};
 
 use crate::model::{
@@ -228,13 +228,19 @@ impl Archive {
             .context("This file isn't a Project Transfer backup, or not a whole one")
     }
 
-    pub(crate) fn export(mut self, store: &Store, path: &Path) -> anyhow::Result<()> {
+    pub(crate) fn export(self, store: &Store, path: &Path) -> anyhow::Result<()> {
         let dir = folder_of(path).canonicalize();
         let dir = dir.map_err(|e| unsaved(path, &e))?;
         ensure!(
             !dir.starts_with(store.root().canonicalize()?),
             "Choose a backup folder outside Project Transfer's data folder."
         );
+        self.kept(path)
+    }
+
+    /// `export` to a place that its user didn't choose, which can be in the
+    /// data folder.
+    pub(crate) fn kept(mut self, path: &Path) -> anyhow::Result<()> {
         // Only an internal rollback needs run confirmations or transfer
         // history. Include key fingerprints only for saved command grants.
         let mut grants = HashSet::new();

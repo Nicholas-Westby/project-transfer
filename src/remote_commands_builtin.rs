@@ -4,6 +4,7 @@
 //! that runs as any other command does.
 
 use super::{allowed, runs_for_others};
+use crate::chain::{BuiltIn, Task};
 use crate::commands::command_hash;
 use crate::model::{Command, CommandId, InstanceId, Os, Project, ProjectId, RemoteRuns};
 use crate::protocol::RemoteCommand;
@@ -81,6 +82,12 @@ pub fn environment(computers: &[InstanceId], now_ms: i64) -> Command {
     built_in_command(computers, now_ms, ENVIRONMENT, ENVIRONMENT_LABEL)
 }
 
+/// What a built-in step of a chain (`chain::BuiltIn`) runs as. No project
+/// has it.
+pub(crate) fn for_a_step(kind: &str, label: &str) -> Command {
+    built_in_command(&[], 0, kind, label)
+}
+
 fn built_in_command(computers: &[InstanceId], now_ms: i64, kind: &str, label: &str) -> Command {
     let mut ticked: Vec<InstanceId> = Vec::new();
     for id in computers {
@@ -143,6 +150,26 @@ pub fn may_push(projects: &[Project], project: ProjectId, computer: InstanceId) 
             .iter()
             .any(|c| builtin(c) == Some(PUSH_FILES) && allowed(projects, p, c, computer))
     })
+}
+
+/// Whether `computer` can have what `b`, a step of a chain of `p`, does
+/// done here without that chain. What this computer pushes to it, it can
+/// pull from here, and the other way round.
+pub fn allowed_step(all: &[Project], p: &Project, b: &BuiltIn, computer: InstanceId) -> bool {
+    let granted = |kinds: &[&str]| {
+        let mut commands = p.commands.iter();
+        commands
+            .any(|c| builtin(c).is_some_and(|k| kinds.contains(&k)) && allowed(all, p, c, computer))
+    };
+    let own = b.with.as_ref().is_none_or(|w| w.id == computer);
+    own && match b.task {
+        Task::PushFiles => granted(&[PULL_FILES]),
+        Task::PullFiles => granted(&[PUSH_FILES]),
+        Task::CompareProject => granted(&[COMPARE_PROJECT]),
+        Task::TransferStatus => granted(&[TRANSFER_STATUS, COMPARE_PROJECT]),
+        Task::Environment => granted(&[ENVIRONMENT]),
+        Task::Backup | Task::Unknown => false,
+    }
 }
 
 pub fn push_offers(offered: &[RemoteCommand]) -> Vec<ProjectId> {

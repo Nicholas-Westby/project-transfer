@@ -152,7 +152,8 @@ pub fn shown(
             }
             let steps = change.steps.clone().unwrap_or_else(|| placed_now(is));
             let computers = c.remote.as_ref().map(|r| r.computers.as_slice());
-            let who = (computers.unwrap_or_default(), &is.commands()[..]);
+            let had: Vec<_> = is.numbered().into_iter().map(|(_, s)| &s.command).collect();
+            let who = (computers.unwrap_or_default(), &had[..]);
             let mut chain = shown_chain(r, (projects, p), &steps, who, custom);
             chain.before = Some(steps_now(r, (projects, p), is));
             Some(Shown {
@@ -233,7 +234,13 @@ fn reviewed(
         let steps = c.after.numbered().into_iter();
         let folders = steps.map(|(_, s)| s.command.folder.as_deref().map(bytes));
         let folders: Vec<_> = folders.collect();
-        (&c.before, &c.after, &c.lets, &c.limits, folders)
+        // One that copies files does so in every folder of the project.
+        let copied = c.after.copies().then(|| {
+            let places = crate::chain::places(p);
+            places.map(|(id, at)| (id, at.map(bytes))).collect()
+        });
+        let copied: Vec<_> = copied.unwrap_or_default();
+        (&c.before, &c.after, &c.lets, &c.limits, folders, copied)
     });
     let parts = (project, affected, deletion, before, &s.hash, steps, options);
     let mut hash = blake3::Hasher::new();

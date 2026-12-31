@@ -149,6 +149,15 @@ pub fn capital(text: &str) -> String {
     }
 }
 
+/// A computer as it starts a sentence, given as "this computer" or by its
+/// name, which stays as its user wrote it.
+pub fn starting(computer: &str) -> String {
+    match computer {
+        "this computer" => capital(computer),
+        name => name.to_string(),
+    }
+}
+
 /// "1 second", "90 seconds".
 pub fn seconds(n: u32) -> String {
     match n {

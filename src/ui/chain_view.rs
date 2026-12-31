@@ -99,18 +99,35 @@ fn judge_of<'a>(c: &'a Shown, chain: Judge<'a>) -> Judge<'a> {
     }
 }
 
-/// `chain`, which runs on the system `os`, with a box for each value its
-/// steps ask for.
+/// Where a chain runs: on which system, and the name of the computer if it
+/// is another one.
+#[derive(Clone, Copy)]
+pub(super) struct On<'a> {
+    pub os: Os,
+    pub other: Option<&'a str>,
+}
+
+impl On<'_> {
+    pub fn here() -> On<'static> {
+        On {
+            os: Os::current(),
+            other: None,
+        }
+    }
+}
+
+/// `chain`, which runs `on` a computer, with a box for each value its steps
+/// ask for.
 pub(super) fn steps_with_boxes(
     ui: &mut Ui,
     chain: &Chain<Shown>,
     values: &mut StepValues,
-    (judge, os): (Judge, Os),
+    (judge, on): (Judge, On),
     chooser: Chooser,
 ) {
     let mut at = 0;
     let mut each = |ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown| {
-        step(ui, number, repeat, c, os);
+        step(ui, number, repeat, c, on);
         values.boxes(ui, at, c, judge, chooser);
         at += 1;
     };
@@ -167,11 +184,11 @@ pub(super) fn repeats(ui: &mut Ui, repeat: Option<Repeat>) {
     }
 }
 
-pub(super) fn step(ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown, os: Os) {
+pub(super) fn step(ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown, on: On) {
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new(format!("{number}   {}", c.title())).strong());
         repeats(ui, repeat);
-        if c.created_on != os {
+        if c.created_on != on.os && c.built_in.is_none() {
             widgets::small_muted(ui, format!("Made on {}", c.created_on.name()));
         }
     });
@@ -182,7 +199,13 @@ pub(super) fn step(ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown,
         widgets::small_muted(ui, &c.description);
     }
     let ink = Palette::of(ui.ctx()).ink;
-    ui.add(Label::new(widgets::mono(&c.line).color(ink)).wrap());
+    // What the app does itself is told in words, and a script as it is.
+    let text = match (&c.built_in, on.other) {
+        (Some(b), Some(other)) => RichText::new(b.about_on(other)).small(),
+        (Some(b), None) => RichText::new(b.about()).small(),
+        (None, _) => widgets::mono(&c.line),
+    };
+    ui.add(Label::new(text.color(ink)).wrap());
 }
 
 /// Where a step of another project runs, unlike the rest of its chain.

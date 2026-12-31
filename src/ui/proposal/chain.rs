@@ -13,7 +13,9 @@ use super::item::Asked;
 use super::options;
 use super::parts::{changed, description, fact, inputs, part, runs_at};
 use super::text;
-use crate::chain::{Before, Chain, CommandRef, Item, Repeat, Shown, Step, runs_in as folder_of};
+use crate::chain::{
+    Before, BuiltIn, Chain, CommandRef, Item, Repeat, Shown, Step, runs_in as folder_of,
+};
 use crate::command_inputs;
 use crate::command_text::CommandText;
 use crate::core::name_list;
@@ -108,6 +110,10 @@ fn step(ui: &mut Ui, number: &str, repeat: Option<Repeat>, c: &Shown, limit: Opt
     if c.line.is_empty() {
         return;
     }
+    if c.built_in.is_some() {
+        widgets::small_muted(ui, &c.line);
+        return;
+    }
     text::script(ui, &text::folded(ui, &c.line, Reader::Shell));
     if !command_inputs::inputs(&c.line).is_empty() {
         let text = CommandText::new(&c.label, &c.line).typed(c.input_types.clone());
@@ -182,7 +188,7 @@ fn computer(a: &Asked, l: &Lets) -> String {
 /// The steps as lines to compare, without their numbers: one that is put
 /// in moves every number after it. The app's words come first on a line,
 /// so that no name can pass for them, and a step's other project has a line
-/// of its own for the same reason.
+/// of its own for the same reason, as has whose changes it replaces.
 fn listed(chain: &Chain<Shown>) -> String {
     let mut lines = Vec::new();
     add(&mut lines, &chain.steps, 0);
@@ -206,6 +212,8 @@ fn add(lines: &mut Vec<String>, items: &[Item<Shown>], depth: usize) {
             Item::Step(s) => {
                 let of = s.command.project.iter();
                 lines.extend(of.map(|of| format!("{indent}    In the project: {of}")));
+                let over = s.command.built_in.as_ref().and_then(BuiltIn::goes_over);
+                lines.extend(over.map(|x| format!("{indent}    Replaces changes made on: {x}")));
             }
             Item::Group(g) => add(lines, &g.steps, depth + 1),
         }

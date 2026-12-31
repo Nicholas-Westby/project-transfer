@@ -8,9 +8,10 @@ use super::push_caution::push_cautions;
 use super::remote_box;
 use super::theme::Palette;
 use super::widgets::{self, code};
-use crate::chain::{self, Chain, Found, InChain};
+use crate::chain::{self, BuiltIn, Chain, Does, Task};
 use crate::core::{UiState, name_list};
-use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
+use crate::model::{Command, InstanceId, Project};
+use crate::remote_commands::{self as known, allowed, allowed_step};
 use egui::{Label, Ui};
 
 const WHAT_IT_MEANS: &str = "A ticked computer can run this chain on this computer whenever it \
@@ -52,7 +53,11 @@ pub(super) fn chain_box(
 pub(super) fn runs_commands_of(all: &[Project], p: &Project, steps: &Chain) -> String {
     let others = steps.projects(all, p).into_iter().skip(1);
     let others: Vec<String> = others.map(|p| p.name.clone()).collect();
-    let own = steps.commands().iter().any(|c| c.project.is_none());
+    let commands = steps.commands();
+    if commands.is_empty() && !steps.built_ins().is_empty() {
+        return "Runs built-in commands, one after another.".into();
+    }
+    let own = commands.iter().any(|c| c.project.is_none());
     let whose = match (own, others.is_empty()) {
         (_, true) => "this project".to_string(),
         (true, false) => format!("this project and of {}", name_list(&others)),
@@ -72,8 +77,7 @@ pub(super) fn lets_run(
 ) -> Vec<String> {
     for_each(ticked.iter().filter_map(|id| {
         let new = steps.new_to(&s.projects, p, *id);
-        let names = new.iter().map(Found::title);
-        Some((s.peer(*id)?.peer.name.clone(), names.collect()))
+        Some((s.peer(*id)?.peer.name.clone(), new))
     }))
 }
 
@@ -92,67 +96,6 @@ pub(super) fn for_each(all: impl Iterator<Item = (String, Vec<String>)>) -> Vec<
         lets(computers, &commands)
     });
     said.collect()
-}
-
-/// What saving other text for the commands that `which` picks, in a sheet
-/// of the project `at`, does to the chains that other computers run.
-pub(super) fn edit_reaches(
-    s: &UiState,
-    at: ProjectId,
-    which: impl Fn(&Project, &Command) -> bool,
-) -> Option<String> {
-    let mut chains: Vec<InChain> = Vec::new();
-    for p in &s.projects {
-        for c in p.commands.iter().filter(|c| which(p, c)) {
-            for u in chain::run_by_others(&s.projects, p.id, c.id) {
-                if !chains.iter().any(|x| x.is(&u)) {
-                    chains.push(u);
-                }
-            }
-        }
-    }
-    chains.sort_by_key(|u| u.project.id != at);
-    let mut computers: Vec<String> = Vec::new();
-    for id in chains
-        .iter()
-        .flat_map(|u| &u.chain.remote)
-        .flat_map(|r| &r.computers)
-    {
-        if let Some(v) = s.peer(*id)
-            && !computers.contains(&v.peer.name)
-        {
-            computers.push(v.peer.name.clone());
-        }
-    }
-    let chains: Vec<String> = chains.iter().map(|u| u.named(at, code)).collect();
-    let (chain, uses, it) = match chains.len() {
-        0 => return None,
-        1 => ("The chain", "uses", "it runs"),
-        _ => ("The chains", "use", "they run"),
-    };
-    Some(format!(
-        "{chain} {}, which {} can run on this computer, {uses} this command. Once this is \
-         saved, {it} the new text.",
-        name_list(&chains),
-        name_list(&computers)
-    ))
-}
-
-/// What deleting the command `id` of the project `p` does to the chains it
-/// is in.
-pub(super) fn deletion_reaches(s: &UiState, p: ProjectId, id: CommandId) -> Option<String> {
-    let chains = chain::with_command(&s.projects, p, id);
-    let names: Vec<String> = chains.iter().map(|u| u.named(p, code)).collect();
-    let (chain, uses, each) = match names.len() {
-        0 => return None,
-        1 => ("The chain", "uses", "the chain"),
-        _ => ("The chains", "use", "each chain"),
-    };
-    Some(format!(
-        "{chain} {} {uses} it, and won't run until you edit {each} to replace or remove that \
-         step.",
-        name_list(&names)
-    ))
 }
 
 /// "Laptop will be able to run 2 commands you haven't shared with it …"
@@ -178,27 +121,26 @@ pub(super) fn lets(names: &[String], new: &[String]) -> String {
     }
 }
 
-/// What deleting the project `p` does to the chains of others that run its
-/// commands.
-pub(super) fn project_deletion_reaches(s: &UiState, p: ProjectId) -> Option<String> {
-    let chains = chain::using_project(&s.projects, p);
-    let names: Vec<String> = chains.iter().map(|u| u.named(p, code)).collect();
-    let (chain, runs, each) = match names.len() {
-        0 => return None,
-        1 => ("The chain", "runs", "it"),
-        _ => ("The chains", "run", "each"),
+/// Under a step that is new to a chain of `p` that computers run already,
+/// as the box that says it for the whole chain can be out of sight.
+pub(super) fn newly_run(
+    s: &UiState,
+    p: &Project,
+    does: &Does,
+    ticked: &[InstanceId],
+) -> Option<String> {
+    let all = &s.projects;
+    let found = does
+        .command()
+        .and_then(|which| chain::member(all, p, which));
+    let title = match (does, found) {
+        (Does::BuiltIn(b), _) => b.title(),
+        (_, found) => found?.title(),
     };
-    Some(format!(
-        "{chain} {} {runs} commands of this project, and won't run until you edit {each} to \
-         replace or remove those steps.",
-        name_list(&names)
-    ))
-}
-
-/// Under a step added to a chain that computers run already, as the box
-/// that says it for the whole chain can be out of sight.
-pub(super) fn newly_run(s: &UiState, f: Found, ticked: &[InstanceId]) -> Option<String> {
-    let may = |id| crate::remote_commands::allowed(&s.projects, f.project, f.command, id);
+    let may = |id| match (does, found) {
+        (Does::BuiltIn(b), _) => allowed_step(all, p, b, id),
+        (_, found) => found.is_some_and(|f| allowed(all, f.project, f.command, id)),
+    };
     let names: Vec<String> = ticked
         .iter()
         .filter(|id| !may(**id))
@@ -212,7 +154,40 @@ pub(super) fn newly_run(s: &UiState, f: Found, ticked: &[InstanceId]) -> Option<
     Some(format!(
         "New for {}: the chain will run {} for {it}, which you haven't shared with {it}.",
         name_list(&names),
-        code(&f.title())
+        code(&title)
+    ))
+}
+
+/// Why a built-in step of a chain of `p` would fail as things are now, as
+/// far as this computer knows: the other one can change its mind.
+pub(super) fn turned_away(s: &UiState, p: &Project, b: &BuiltIn) -> Option<String> {
+    let with = b.with.as_ref()?;
+    let name = &with.name;
+    let Some(peer) = s.peer(with.id) else {
+        return Some(format!(
+            "{name} is no longer paired with this computer. Pair it again, or choose another step."
+        ));
+    };
+    let offers = |kind: &str| {
+        let mut offered = s.remote_commands.get(&with.id).into_iter().flatten();
+        offered.any(|c| c.project == p.id && c.builtin.as_deref() == Some(kind))
+    };
+    let granted = peer.peer.granted;
+    let push = granted.may_push_to_me || offers(known::PUSH_FILES);
+    let pull = granted.may_pull_from_me || offers(known::PULL_FILES);
+    let what = match b.task {
+        Task::PushFiles if !push => "push to it",
+        Task::PullFiles if !pull => "pull from it",
+        Task::CompareProject if !(push || pull || offers(known::COMPARE_PROJECT)) => {
+            "compare this project with its copy"
+        }
+        Task::TransferStatus if !(push || pull || offers(known::TRANSFER_STATUS)) => {
+            "check this project against its copy"
+        }
+        _ => return None,
+    };
+    Some(format!(
+        "{name} doesn't let this computer {what} now, so this step would fail. Allow it on {name}."
     ))
 }
 

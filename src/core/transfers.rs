@@ -62,14 +62,17 @@ impl Core {
                 // A file of the old preview may be gone from the new one.
                 s.file_view = None;
             });
-            // A transfer goes first: the check under way follows it. Once
-            // it is under way, so a check can't start in between.
+            // A transfer goes first: the check under way follows it, and so
+            // does what goes on aside of the window. Once it is under way,
+            // so neither can start in between.
             self.stop_checks();
+            self.give_way();
             g
         };
         let core = self.clone();
         tokio::spawn(async move {
             let result = async {
+                core.aside_gone().await;
                 let mut conn = core.connect(req.peer).await.map_err(lost)?;
                 let preview = if sync {
                     let (mut p, choice) =

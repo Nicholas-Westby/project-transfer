@@ -55,7 +55,7 @@ pub use text::{
     MAX_TEXT_BYTES, long_label, tidy, tidy_label, tidy_preferences, tidy_reply,
 };
 pub use types::{current, required_name, resolve, type_names};
-pub use wire::{Answer, Heard, ItemProblem, Named, Proposed, ProposedItem};
+pub use wire::{Answer, Heard, ItemProblem, Named, NamedTask, Proposed, ProposedItem};
 pub use words::{command_name, item_name, kinds_said, off};
 
 use crate::command_text::CommandText;

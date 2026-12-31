@@ -163,3 +163,23 @@ fn project_ignores_survive_a_backup_that_skips_settings() {
     assert_eq!(restored.conditional_ignores, local.conditional_ignores);
     assert_eq!(restored.project_ignores[&id], list);
 }
+
+/// Two chains can each be at a backup, and each says the name of its own.
+#[tokio::test(flavor = "multi_thread")]
+async fn backups_that_chains_make_at_once_are_files_of_their_own() {
+    let me = Fixture::new();
+    me.create("Garden", "garden");
+    let core = &me.core.core;
+    let made = || core.back_up_for_chain();
+    let (a, b, c, d) = tokio::join!(made(), made(), made(), made());
+    let all = [a, b, c, d].map(|path| path.unwrap());
+    let names: std::collections::HashSet<_> = all.iter().collect();
+    assert_eq!(names.len(), 4, "{all:?}");
+    assert!(all.iter().all(|path| path.is_file()), "{all:?}");
+    // The last of a day has the highest number, also once one is gone.
+    let folder = all[0].parent().unwrap();
+    let next = crate::backup::new_file(folder);
+    fs::remove_file(all.iter().min().unwrap()).unwrap();
+    assert_eq!(crate::backup::new_file(folder), next);
+    assert!(next.to_str().unwrap().ends_with("-5.json"), "{next:?}");
+}

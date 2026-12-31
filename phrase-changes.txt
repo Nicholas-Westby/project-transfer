@@ -13,12 +13,14 @@
 +DisplayVersion
 +DistributionName
 +dwLength
++ForAll
 +GetDriveTypeW
 +GetLogicalDrives
 +GetLogicalProcessorInformationEx
 +GetStdHandle
 +GetVolumeInformationW
 +GlobalMemoryStatusEx
++InParts
 +installationPath
 +installationVersion
 +IsWow64Process2
@@ -30,6 +32,7 @@
 +MemAvailable
 +MemFree
 +MemTotal
++NamedTask
 +PowerShellEngine
 +PowerShellVersion
 +ProcessorNameString

@@ -1,7 +1,7 @@
 //! Batches between the two cores: pairing, projects with files, and
 //! waiting for a batch's steps.
 
-use super::{ALL, start_pairing, wait};
+use super::{ALL, pairing_between, start, wait};
 use project_transfer::core::{Action, AppCore, Batch, BatchStep, TransferState};
 use project_transfer::model::{ProjectId, TransferKind};
 use project_transfer::transfer::BatchRequest;
@@ -10,10 +10,18 @@ use std::path::Path;
 /// A and B paired, each allowing the other everything, with B selected
 /// on A.
 pub fn paired(da: &Path, db: &Path) -> (AppCore, AppCore) {
-    let (a, b) = start_pairing(da, db);
+    pair(start(da), start(db))
+}
+
+/// The same for two that have started already.
+pub fn pair(a: AppCore, b: AppCore) -> (AppCore, AppCore) {
+    let (a, b) = pairing_between(a, b, ALL);
     b.act(Action::AnswerPair(Some(ALL)));
     a.act(Action::ConfirmPairCode(true));
     let (a_id, b_id) = (a.state().me.id, b.state().me.id);
+    // Only the selected one is asked how it is.
+    wait(&a, "A to list B", |s| s.peer(b_id).is_some());
+    a.act(Action::SelectPeer(b_id));
     wait(&a, "B to be online with its grants", |s| {
         s.peer(b_id)
             .is_some_and(|v| v.online && v.peer.granted == ALL)

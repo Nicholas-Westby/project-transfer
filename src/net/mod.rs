@@ -56,7 +56,7 @@ pub(crate) mod test_support;
 mod through_tests;
 
 pub use client::{Connection, NotThePairedComputer};
-pub use fault::{Disconnected, OnPeer, Place, lost, on_peer};
+pub use fault::{Disconnected, NotAllowed, OnPeer, Place, lost, on_peer};
 pub use gate::{NotApproved, Refusal, UNPAIRED, may_ask, refused, why_not};
 pub use handlers::note_files::NoteFiles;
 pub use handlers::proposals::{Ask, Asked};

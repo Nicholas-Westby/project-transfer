@@ -7,19 +7,23 @@
 //! (`Finder::commands`), and all else reads alike (`Finder::nowhere`):
 //! one that tried names could otherwise tell which projects and commands
 //! are here.
+//!
+//! A step that the app does itself is with the proposing computer, or it is
+//! one that the chain has already: that computer reads whom those are with.
 
 use super::super::check::Here;
-use super::super::{Item, Named, What, text};
+use super::super::{Item, Named, NamedTask, What, text};
 use super::Runs;
-use crate::chain::{Chain, CommandRef, eligible};
+use crate::chain::{BuiltIn, Chain, CommandRef, Task, eligible};
 use crate::model::{Command, CommandId, Project, ProjectId};
 use crate::plain::{names, same};
 use crate::remote_commands::allowed;
 use std::collections::HashSet;
 
-/// The chain of `p` with each command that `steps` names found.
+/// The chain of `p` with each command that `steps` names found. `was` is
+/// what they change, if there is such a chain.
 pub(super) fn found(
-    p: &Project,
+    (p, was): (&Project, Option<&Chain>),
     steps: &Chain<Named>,
     here: &Here,
     earlier: &[Item],
@@ -31,6 +35,7 @@ pub(super) fn found(
         p,
         here,
         earlier,
+        had: was.map(Chain::built_ins).unwrap_or_default(),
         read: match elsewhere {
             true => read_in_chains(here),
             false => HashSet::new(),
@@ -61,10 +66,15 @@ struct Finder<'a> {
     earlier: &'a [Item],
     /// `read_in_chains`.
     read: HashSet<(ProjectId, CommandId)>,
+    /// What the app does itself in the chain as it is.
+    had: Vec<&'a BuiltIn>,
 }
 
 impl<'a> Finder<'a> {
     fn one(&self, step: &str, named: &Named) -> Result<Runs, String> {
+        if let Some(asked) = &named.built_in {
+            return self.built_in(step, asked).map(Runs::BuiltIn);
+        }
         let name = named.name.trim();
         let Some(given) = &named.project else {
             return self.own(step, name);
@@ -89,6 +99,39 @@ impl<'a> Finder<'a> {
                 ))
             }
         }
+    }
+
+    fn built_in(&self, step: &str, asked: &NamedTask) -> Result<BuiltIn, String> {
+        let (task, me, here) = (asked.task, self.here.me, self.here);
+        if task == Task::Unknown {
+            return Err(format!(
+                "Step {step} is a built-in one that the version of Project Transfer on {me} \
+                 doesn't have. Ask {me}'s user to update it, or leave that step out."
+            ));
+        }
+        if !task.needs_computer() {
+            return Ok(BuiltIn::alone(task));
+        }
+        let given = asked.with.as_deref().map(str::trim);
+        let own = given.is_none_or(|name| names(name, here.who, here.from));
+        let with = match own {
+            true => Some((here.from, here.who)),
+            false => self.had.iter().find_map(|b| {
+                let with = b.with.as_ref()?;
+                (b.task == task && same(given?, &with.name))
+                    .then_some((with.id, with.name.as_str()))
+            }),
+        };
+        let Some((id, name)) = with else {
+            return Err(format!(
+                "Step {step} is with a computer that {me} takes no proposal for. A built-in step \
+                 is with the computer that proposes it: leave out \"computer\"."
+            ));
+        };
+        Ok(BuiltIn {
+            over: asked.over && task.copies(),
+            ..BuiltIn::with(task, id, name)
+        })
     }
 
     /// Whether the proposing computer may know of a command of `q` that a

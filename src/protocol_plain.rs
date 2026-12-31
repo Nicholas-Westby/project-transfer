@@ -125,6 +125,15 @@ fn steps_made_plain(items: &mut [Item<Shown>], within: &str) {
                     true => format!("Step {number}"),
                     false => name,
                 };
+                if let Some(with) = c.built_in.as_mut().and_then(|b| b.with.as_mut()) {
+                    let name = plain::name(&with.name);
+                    // Which computer that is, is no business of this one.
+                    with.id = Default::default();
+                    with.name = match name.is_empty() {
+                        true => "another computer".into(),
+                        false => name,
+                    };
+                }
                 c.project = c.project.as_deref().map(|project| {
                     let name = plain::name(project);
                     match name.is_empty() {

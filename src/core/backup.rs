@@ -1,10 +1,13 @@
-//! The local UI uses the same archive as the command line. Never run
-//! configuration commands through a peer or a chain.
+//! The local UI uses the same archive as the command line. No peer runs a
+//! configuration command. A chain can make a backup, in this computer's data
+//! folder alone (`chain_built_in`), and never restores one.
 use super::{Core, RunStatus, projects::project};
 use crate::backup::{self, Archive, Operation};
 use crate::model::{CommandId, ProjectId};
 use crate::transfer::projects::now_ms;
-use std::path::Path;
+use anyhow::Context;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 impl Core {
     pub(super) async fn run_configuration(
@@ -34,22 +37,43 @@ impl Core {
     }
 
     pub(super) async fn backup(&self, path: &Path, settings: bool) -> anyhow::Result<()> {
-        let prefs = self.shared.settings.read().await.clone();
-        let peers = self.shared.peers.read().await.clone();
-        let saved = {
-            // Read both under the same locks as update_commands.
-            let projects = self.shared.projects.read().await;
-            let library = self.shared.shared_commands.read().await;
-            let secrets = super::lock(&self.shared.secrets).clone();
-            let (projects, library) = (projects.clone(), library.clone());
-            Archive::capture(prefs, projects, library, secrets, &peers, settings)
-        };
+        let saved = self.captured(settings).await;
         saved.export(&self.shared.store, path)?;
         self.ui.info(format!(
             "Saved all project configuration and commands to {}.",
             path.display()
         ));
         Ok(())
+    }
+
+    /// How everything is set up now, with the settings where `settings`
+    /// says so.
+    async fn captured(&self, settings: bool) -> Archive {
+        let prefs = self.shared.settings.read().await.clone();
+        let peers = self.shared.peers.read().await.clone();
+        // Read both under the same locks as update_commands.
+        let projects = self.shared.projects.read().await;
+        let library = self.shared.shared_commands.read().await;
+        let secrets = super::lock(&self.shared.secrets).clone();
+        let (projects, library) = (projects.clone(), library.clone());
+        Archive::capture(prefs, projects, library, secrets, &peers, settings)
+    }
+
+    /// Makes a backup in the data folder, which only its user can read, as
+    /// nobody is there to choose a place while a chain runs. The newest of
+    /// these stay. Returns the file.
+    pub(super) async fn back_up_for_chain(&self) -> anyhow::Result<PathBuf> {
+        /// Two chains that are at it at once would take one name.
+        static TURN: Mutex<()> = Mutex::new(());
+        let folder = self.shared.store.root().join("backups");
+        std::fs::create_dir_all(&folder)
+            .with_context(|| format!("Could not create {}", folder.display()))?;
+        let now = self.captured(true).await;
+        let _turn = super::lock(&TURN);
+        let path = backup::new_file(&folder);
+        now.kept(&path)?;
+        drop_old(&folder, BACKUPS);
+        Ok(path)
     }
 
     /// Whether something goes on that a restore, which closes the app, would
@@ -115,3 +139,29 @@ impl Core {
         .await
     }
 }
+
+/// How many of the backups that chains made are kept.
+const BACKUPS: usize = 10;
+
+/// Removes all but the newest `keep` backups in `folder`, by when each was
+/// written. Anything else there isn't one, and stays.
+fn drop_old(folder: &Path, keep: usize) {
+    let Ok(found) = std::fs::read_dir(folder) else {
+        return;
+    };
+    let mut backups: Vec<_> = found
+        .flatten()
+        .filter(|f| backup::is_named_by_day(&f.file_name().to_string_lossy()))
+        .filter_map(|f| Some((f.metadata().ok()?.modified().ok()?, f.path())))
+        .collect();
+    backups.sort_by_key(|(written, _)| std::cmp::Reverse(*written));
+    for (_, path) in backups.into_iter().skip(keep) {
+        if let Err(e) = std::fs::remove_file(&path) {
+            tracing::warn!("could not remove the old backup {}: {e}", path.display());
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "backup_kept_tests.rs"]
+mod tests;

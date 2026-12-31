@@ -4,7 +4,7 @@
 
 use super::output_reveal::Panel;
 use super::run_slot::Last;
-use super::run_status::{color, status, status_untimed, tick};
+use super::run_status::{color, status_under, status_untimed, tick};
 use super::theme::{self, Palette};
 use super::widgets::{self, mono};
 use super::{focus, links, output_keyboard, rows, said};
@@ -94,7 +94,7 @@ fn foot(
 ) -> (Id, (Id, bool)) {
     let gap = links::gap(ui);
     let color = color(run, Palette::of(ui.ctx()));
-    let words = RichText::new(status(run, on)).small().color(color);
+    let words = RichText::new(status_under(run, on)).small().color(color);
     // With room for "Copied." from the start: the words would break anew at
     // the click that brings it.
     let buttons: f32 = [COPIED, "Copy output", "Hide output"]

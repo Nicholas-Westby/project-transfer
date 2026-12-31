@@ -3,7 +3,7 @@
 
 use super::prepare::unexpected;
 use crate::model::{CommandId, Direction, Permissions, ProjectId};
-use crate::net::{Connection, on_peer, refused};
+use crate::net::{Connection, NotAllowed, refused};
 use crate::protocol::{ProjectSummary, Request, Response};
 use crate::remote_commands::{pull_offers, push_offers};
 
@@ -117,18 +117,15 @@ impl Theirs {
         direction: Direction,
         project: ProjectId,
     ) -> anyhow::Result<()> {
-        if self.files_only(project, direction) {
+        let allowed = match direction {
+            Direction::Push => self.allows.may_push_to_me,
+            Direction::Pull => self.allows.may_pull_from_me,
+        };
+        if allowed || self.files_only(project, direction) {
             return Ok(());
         }
-        match direction {
-            Direction::Push if !self.allows.may_push_to_me => Err(on_peer(format!(
-                "{name} doesn't let this computer push to it. Allow pushing for it on {name}, then try again."
-            ))),
-            Direction::Pull if !self.allows.may_pull_from_me => Err(on_peer(format!(
-                "{name} doesn't let this computer pull from it. Allow pulling for it on {name}, then try again."
-            ))),
-            _ => Ok(()),
-        }
+        let by = name.into();
+        Err(NotAllowed { by, direction }.into())
     }
 }
 

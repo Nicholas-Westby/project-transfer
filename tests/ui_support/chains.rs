@@ -5,7 +5,7 @@
 
 use super::proposals::{ONE, proposal, waits};
 use super::remote::{DEPS, DESKTOP, HOOKS};
-use crate::chain_support::{again, chain, group, on, step};
+use crate::chain_support::{again, as_proposed, chain, group, on, step};
 use project_transfer::chain::{self as chains, Chain, Shown, Until, When};
 use project_transfer::core::UiState;
 use project_transfer::input_types::{InputType, TypedInput};
@@ -201,8 +201,7 @@ pub fn proposed_change(s: &mut UiState, others: &[InstanceId]) {
     let mut steps = release();
     *steps.steps[0].repeat_mut() = None;
     steps.steps.pop();
-    let steps = steps.map(|_, c| Ok::<_, ()>(Runs::Command(c.id)));
-    let steps = steps.unwrap();
+    let steps = as_proposed(&steps);
     let change = What::ChangeChain(ChainChange {
         command: RELEASE,
         label: None,

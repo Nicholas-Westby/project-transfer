@@ -2,7 +2,7 @@
 //! limits before this one shows it, as that computer may be changed to
 //! send anything.
 
-use super::{Chain, CommandRef, Group, Item, member, number};
+use super::{Chain, CommandRef, Does, Group, Item, Task, member, number};
 use crate::model::{Command, Project};
 use crate::units;
 
@@ -23,8 +23,9 @@ pub const MAX_WAIT_S: u32 = 3600;
 /// to reach is none.
 pub const MAX_RUNS: u64 = 10_000;
 
-/// Whether `c` can be a step. File transfers, other chains and deleted
-/// commands never are.
+/// Whether `c` can be a step. Other chains and deleted commands never are,
+/// and a step that does what a built-in command does goes by itself
+/// (`BuiltIn`), not by a row of the project.
 pub fn eligible(c: &Command) -> bool {
     !c.deleted && c.chain.is_none() && crate::remote_commands::builtin(c).is_none()
 }
@@ -35,14 +36,21 @@ impl Chain {
     /// about it.
     pub fn check(&self, all: &[Project], p: &Project) -> Result<(), String> {
         self.check_shape()?;
-        let gone = |(_, s): &(String, &super::Step)| member(all, p, s.command).is_none();
-        match self.numbered().into_iter().find(gone) {
-            Some((n, s)) => Err(format!(
-                "{}. Choose another command for it, or remove the step.",
-                why_gone(all, p, &n, s.command)
-            )),
-            None => Ok(()),
+        for (n, s) in self.numbered() {
+            let why = match &s.command {
+                Does::Command(which) if member(all, p, *which).is_none() => {
+                    why_gone(all, p, &n, *which)
+                }
+                Does::BuiltIn(b) if b.task == Task::Unknown => format!(
+                    "Step {n} does something that this version of Project Transfer doesn't have"
+                ),
+                _ => continue,
+            };
+            return Err(format!(
+                "{why}. Choose another command for it, or remove the step."
+            ));
         }
+        Ok(())
     }
 }
 

@@ -355,6 +355,18 @@ must not overlap the recovery folder.
   computer's library. Choose a linked chain to follow edits or a separate
   copy to make changes independently. New links reuse matching shared steps.
   Check each project's saved values and permissions before running.
+- Choose **Built-in commands** in a step's menu to have the app do a step
+  itself: push or pull the project's files, compare its two copies, check its
+  transfer status, list the environment or save a backup. Say which computer
+  it is with, such as "Build, then push to Laptop". A push or pull in a chain
+  shows no preview. If the computer the files go to has changes of its own,
+  such as files that were edited or removed there, nothing is copied and the
+  step fails. Tick **Replace changes made on** that computer to copy anyway.
+  The step's output names what it replaced or removed. A folder with no files
+  in it never empties the other copy. **Compare project** and **Transfer
+  status** fail when the copies differ, so a step that runs **If any earlier
+  step failed** can push them. Backups go to the `backups` folder in the app's
+  data folder, which keeps the newest 10.
 - A chain's step can also run a command of another project, such as one that
   keeps the scripts you use everywhere. Choose **From another project** below
   this project's commands, or type the command's name there. The step runs in

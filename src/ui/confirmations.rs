@@ -2,7 +2,7 @@
 //! is its own confirmation, and a command's run, which the run sheet
 //! confirms. Each is worded from the current state and sent only on confirm.
 
-use super::chain_remote::{deletion_reaches, project_deletion_reaches};
+use super::chain_reaches::{deletion_reaches, project_deletion_reaches};
 use super::deleted_row::Deleted;
 use super::{App, dialogs};
 use crate::core::{Action, UiState};

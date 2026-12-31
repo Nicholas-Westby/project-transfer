@@ -32,6 +32,18 @@ pub(super) fn status(run: &CommandRun, on: Option<&str>) -> String {
     }
 }
 
+/// `status` for right under the run's output, which ends with why a chain
+/// failed where a step of it said so.
+pub(super) fn status_under(run: &CommandRun, on: Option<&str>) -> String {
+    let said = |why: &str| run.lines.last().is_some_and(|l| l.text == why);
+    match (&run.status, run.clock.read()) {
+        (RunStatus::Failed(why), Some(took)) if said(why) => {
+            format!("Failed after {}", run_time(took))
+        }
+        _ => status(run, on),
+    }
+}
+
 /// `status` without how long the run has taken so far, for a screen reader
 /// with its keyboard on those words: it would read them out every second.
 pub(super) fn status_untimed(run: &CommandRun, on: Option<&str>) -> String {

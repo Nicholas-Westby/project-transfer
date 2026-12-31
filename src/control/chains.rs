@@ -3,8 +3,8 @@
 //! same things alike, so the list shows a program what to write.
 
 use super::commands::input_listed;
-use crate::chain::{Chain, Group, Item, Repeat, Shown, Step, Until, When, number};
-use crate::proposals::Named;
+use crate::chain::{Chain, Group, Item, Repeat, Shown, Step, Task, Until, When, number};
+use crate::proposals::{Named, NamedTask};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -17,23 +17,12 @@ fn listed(items: &[Item<Shown>], within: &str) -> Value {
     let each = items.iter().enumerate().map(|(n, item)| {
         let number = number(within, n);
         let mut entry = match item {
-            Item::Step(s) => json!({
-                "run": s.command.label,
-                "command": s.command.line,
-                "description": s.command.description,
-            }),
+            Item::Step(s) => step_listed(&s.command),
             Item::Group(g) => json!({
                 "group": g.name,
                 "steps": listed(&g.steps, &number),
             }),
         };
-        if let Item::Step(s) = item {
-            super::commands::hide_script(&mut entry, &s.command.line);
-            // Only a step that isn't of the chain's own project has one.
-            if let Some(project) = &s.command.project {
-                entry["project"] = json!(project);
-            }
-        }
         // The first one always runs.
         if n > 0 {
             entry["if"] = json!(item.when().word());
@@ -49,6 +38,30 @@ fn listed(items: &[Item<Shown>], within: &str) -> Value {
         entry
     });
     Value::Array(each.collect())
+}
+
+fn step_listed(c: &Shown) -> Value {
+    if let Some(b) = &c.built_in {
+        let mut entry = json!({ "built_in": b.task.word(), "description": c.line });
+        if let Some(with) = &b.with {
+            entry["computer"] = json!(with.name);
+        }
+        if b.over {
+            entry["replace_changes"] = json!(true);
+        }
+        return entry;
+    }
+    let mut entry = json!({
+        "run": c.label,
+        "command": c.line,
+        "description": c.description,
+    });
+    super::commands::hide_script(&mut entry, &c.line);
+    // Only a step that isn't of the chain's own project has one.
+    if let Some(project) = &c.project {
+        entry["project"] = json!(project);
+    }
+    entry
 }
 
 /// What every step of a chain asks for, each input by the name a run gives
@@ -72,6 +85,14 @@ struct SentStep {
     /// Of the command in `run`, where that isn't of the chain's own.
     #[serde(default)]
     project: Option<String>,
+    /// In place of `run`, for a step that the app does itself.
+    #[serde(default)]
+    built_in: Option<String>,
+    /// Whom that is with, where it isn't this computer.
+    #[serde(default)]
+    computer: Option<String>,
+    #[serde(default)]
+    replace_changes: Option<bool>,
     #[serde(default)]
     group: Option<String>,
     #[serde(default)]
@@ -143,11 +164,32 @@ fn read_step(given: &Value, n: usize, number: &str) -> Result<Item<Named>, Strin
              project its command is of, or leave it out for the chain's own."
         ));
     }
+    if let Some(word) = &sent.built_in {
+        let other = project.is_some() || sent.run.is_some();
+        if other || sent.group.is_some() || sent.steps.is_some() {
+            return Err(format!(
+                "Step {number} of the chain has a \"built_in\", so it takes no \"run\", \
+                 \"project\", \"group\" or \"steps\"."
+            ));
+        }
+        let asked = built_in(word, sent.computer, sent.replace_changes, number)?;
+        return Ok(Item::Step(Step {
+            command: asked.into(),
+            when,
+            repeat,
+        }));
+    }
+    if sent.computer.is_some() || sent.replace_changes.is_some() {
+        return Err(format!(
+            "Only a step with a \"built_in\" takes \"computer\" or \"replace_changes\", and step \
+             {number} of the chain has none."
+        ));
+    }
     match (sent.run, sent.group, sent.steps) {
         (Some(run), None, None) if !run.trim().is_empty() => Ok(Item::Step(Step {
             command: Named {
-                name: run.trim().to_string(),
                 project,
+                ..Named::from(run.trim())
             },
             when,
             repeat,
@@ -163,10 +205,41 @@ fn read_step(given: &Value, n: usize, number: &str) -> Result<Item<Named>, Strin
             repeat,
         })),
         _ => Err(format!(
-            "Step {number} of the chain needs either the command it runs, by name or id, in \
-             \"run\", or, for a group, the steps in it in \"steps\"."
+            "Step {number} of the chain needs the command it runs, by name or id, in \"run\", \
+             what the app does itself in \"built_in\" or, for a group, the steps in it in \
+             \"steps\"."
         )),
     }
+}
+
+fn built_in(
+    word: &str,
+    computer: Option<String>,
+    over: Option<bool>,
+    number: &str,
+) -> Result<NamedTask, String> {
+    let all = [&Task::WITH_A_COMPUTER[..], &Task::ALONE].concat();
+    let task = one_of(&all, Task::word, word).map_err(|all| {
+        format!("The \"built_in\" of step {number} of the chain is one of {all}.")
+    })?;
+    if over.is_some() && !task.copies() {
+        return Err(format!(
+            "Only push_files and pull_files take \"replace_changes\". Leave it out of step \
+             {number} of the chain."
+        ));
+    }
+    if computer.is_some() && !task.needs_computer() {
+        return Err(format!(
+            "Step {number} of the chain works on the computer that runs it alone. Leave out \
+             \"computer\"."
+        ));
+    }
+    let with = computer.map(|c| c.trim().to_string());
+    Ok(NamedTask {
+        task,
+        with: with.filter(|c| !c.is_empty()),
+        over: over.unwrap_or_default(),
+    })
 }
 
 /// The one of `all` that `word` stands for, or all their words.

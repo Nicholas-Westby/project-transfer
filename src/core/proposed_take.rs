@@ -97,6 +97,7 @@ impl Core {
                 projects: &projects,
                 custom: &settings.input_types,
                 from,
+                who: &from_name,
                 me: &me,
                 both: &both_have(&projects, held, between),
             };

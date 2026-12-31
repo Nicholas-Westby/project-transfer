@@ -2,7 +2,8 @@ use super::*;
 use crate::transfer::inventory::{Differences, Paths};
 
 fn printed(report: &Report) -> Vec<String> {
-    report.lines("Desk").into_iter().map(|l| l.text).collect()
+    let lines = report.lines("Desk", None).into_iter();
+    lines.map(|l| l.text).collect()
 }
 
 /// "Push" alone says it only to one who knows whose push it would be.

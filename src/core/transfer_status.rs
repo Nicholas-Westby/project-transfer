@@ -1,6 +1,7 @@
 //! The two read-only project checks share an approval and scan path.
 use super::{Core, Outcome, RunClock};
 use crate::control::commands::{Offered, pick};
+use crate::control::compare_said::HERE;
 use crate::control::http::Reply;
 use crate::control::run::{
     Collected, Ended, Reached, RunBody, never_started, not_run, result, still_comparing,
@@ -44,8 +45,21 @@ pub(super) enum Report {
 }
 
 impl Report {
-    /// `other` is the name of the computer asked.
-    pub(super) fn lines(&self, other: &str) -> Vec<Printed> {
+    /// Whether the check found both copies alike.
+    pub(super) fn same(&self) -> bool {
+        match self {
+            Self::Status(direction) => direction.is_none(),
+            Self::Compared(d) => {
+                let paths = d.here.count + d.there.count + d.different.count;
+                !d.missing && !d.description && paths == 0
+            }
+        }
+    }
+
+    /// `other` is the name of the computer asked. `me` is this one's, where
+    /// the lines are for a reader to whom it isn't "this computer".
+    pub(super) fn lines(&self, other: &str, me: Option<&str>) -> Vec<Printed> {
+        let here = me.unwrap_or(HERE);
         let line = |text: String| Printed {
             stderr: false,
             text,
@@ -56,10 +70,10 @@ impl Report {
                 let text = match direction {
                     None => "No transfer needed.".into(),
                     Some(Direction::Push) => format!(
-                        "Transfer needed. Likely direction is push, from this computer to {other}."
+                        "Transfer needed. Likely direction is push, from {here} to {other}."
                     ),
                     Some(Direction::Pull) => format!(
-                        "Transfer needed. Likely direction is pull, from {other} to this computer."
+                        "Transfer needed. Likely direction is pull, from {other} to {here}."
                     ),
                 };
                 vec![line(text)]
@@ -67,16 +81,18 @@ impl Report {
             Self::Compared(d) => {
                 let mut lines = vec![];
                 if d.missing {
-                    lines.push(line("This computer has no matching project.".into()));
+                    let who = crate::chain::starting(here);
+                    lines.push(line(format!("{who} has no matching project.")));
                 } else if d.description {
                     lines.push(line("The project descriptions differ.".into()));
                 }
-                // The app's own words for both: a computer may be named
-                // anything, "this computer" too.
+                // The app's own words for both, where there are any: a
+                // computer may be named anything, "this computer" too.
+                let there = me.map_or("the other computer", |_| other);
                 for (title, paths) in [
-                    ("Only on this computer", &d.here),
-                    ("Only on the other computer", &d.there),
-                    ("Different on both computers", &d.different),
+                    (format!("Only on {here}"), &d.here),
+                    (format!("Only on {there}"), &d.there),
+                    ("Different on both computers".into(), &d.different),
                 ] {
                     if paths.count > 0 {
                         let all = crate::units::count(paths.count);
@@ -112,11 +128,7 @@ impl Report {
             Self::Compared(d) => {
                 value["here"] = json!(!d.missing);
                 value["description_changed"] = json!(d.description);
-                value["same"] = json!(
-                    !d.missing
-                        && !d.description
-                        && d.here.count + d.there.count + d.different.count == 0
-                );
+                value["same"] = json!(self.same());
                 for (key, paths) in [
                     ("only_here", &d.here),
                     ("only_there", &d.there),
@@ -181,7 +193,7 @@ impl Core {
             }
         };
         let mut out = Collected::with_room(crate::control::run::OUTPUT_ROOM);
-        for line in report.lines(&cmd.computer_name) {
+        for line in report.lines(&cmd.computer_name, None) {
             record.print(line.stderr, line.text.as_str());
             out.push(line);
         }

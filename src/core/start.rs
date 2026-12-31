@@ -119,6 +119,7 @@ impl AppCore {
             incoming: Arc::new(Mutex::new(None)),
             outgoing: Arc::new(Mutex::new(None)),
             transfer: Arc::new(Mutex::new(transfers::Slot::default())),
+            aside: Default::default(),
             runs: Default::default(),
             remote_calls: Default::default(),
             silences: Default::default(),

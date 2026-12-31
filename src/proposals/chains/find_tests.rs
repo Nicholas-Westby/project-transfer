@@ -41,7 +41,7 @@ fn last(item: &Item) -> Runs {
     let What::NewChain(NewChain { steps, .. }) = &item.what else {
         panic!("{item:?}")
     };
-    steps.numbered().last().unwrap().1.command
+    steps.numbered().last().unwrap().1.command.clone()
 }
 
 const NOWHERE: &str = "Step 2.1 names no command of another project that Desktop tells this \

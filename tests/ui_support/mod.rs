@@ -5,6 +5,7 @@
 pub mod a11y;
 pub mod batch;
 pub mod built_in;
+pub mod chain_tasks;
 pub mod chains;
 pub mod compact;
 pub mod drawn;

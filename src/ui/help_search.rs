@@ -109,8 +109,13 @@ const GUIDE: &[(&str, &str, &str)] = &[
     ),
     (
         "Chains",
-        "sequence several steps groups repeat retry condition other another project common central scripts CHAIN_FOLDER",
+        "sequence several steps groups repeat retry condition other another project common central scripts CHAIN_FOLDER built-in push pull compare status backup environment",
         "Under Add command → Chain, choose commands to run one after another. Steps can stand in groups, repeat up to a limit and depend on how the ones before them went. A step can also run a command of another project: choose From another project in the step's menu, or type the command's name there. It runs in that project's folder, with the variable CHAIN_FOLDER set to the folder of the chain's own project, so scripts kept in one project can serve them all. Before a chain runs, you see each script, and the folder of each that runs elsewhere.",
+    ),
+    (
+        "Built-in steps in a chain",
+        "push files pull files compare project transfer status environment backup automatic deploy after build",
+        "In the menu of a chain's step, choose Built-in commands to have the app do a step itself: push or pull the project's files, compare the two copies, check which way they differ, list the environment or save a backup. A push or pull shows no preview. If the computer the files go to has changes of its own, nothing is copied and the step fails. Tick Replace changes made on that computer to copy anyway. Compare project and Transfer status fail when the copies differ, so a later step can run for that case alone.",
     ),
     (
         "Rate limits",

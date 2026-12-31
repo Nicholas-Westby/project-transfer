@@ -20,6 +20,8 @@ mod chains;
 mod chains_elsewhere;
 mod chains_elsewhere_kept;
 mod chains_held;
+mod chains_tasks;
+mod chains_waits;
 mod commands;
 mod ends_said;
 mod files;

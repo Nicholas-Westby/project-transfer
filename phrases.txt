@@ -454,6 +454,7 @@ FontFamily
 FontId
 FontProvider
 FontSelection
+ForAll
 ForegroundColor
 FrameCache
 FromFriendsOnly
@@ -556,6 +557,7 @@ initWithData
 initWithFileAtURL
 initWithTitle
 InnerResponse
+InParts
 InputType
 InputTypeId
 installationPath
@@ -692,6 +694,7 @@ MutexGuard
 mˌɑŋɡOdˌibˈi
 nA
 NamedGroup
+NamedTask
 NamedTempFile
 NameProblem
 NativeCommandError

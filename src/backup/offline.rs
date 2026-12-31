@@ -86,15 +86,31 @@ fn place(to: Option<&Path>) -> PathBuf {
     }
 }
 
-/// A name for a new backup in `folder`, by the day it is made.
+/// What the name of every backup named by its day begins with.
+const NAMED: &str = "project-transfer-";
+
+/// Whether `new_file` names files like this one.
+pub(crate) fn is_named_by_day(file: &str) -> bool {
+    let day = file
+        .strip_prefix(NAMED)
+        .and_then(|f| f.strip_suffix(".json"));
+    let numbers = |day: &str| day.split('-').all(|n| n.parse::<u32>().is_ok());
+    day.is_some_and(|day| (3..=4).contains(&day.split('-').count()) && numbers(day))
+}
+
+/// A name for a new backup in `folder`, by the day it is made. Of one day the
+/// last has the highest number, also where some of them are gone.
 pub(crate) fn new_file(folder: &Path) -> PathBuf {
     let now = OffsetDateTime::now_local().unwrap_or_else(|_| OffsetDateTime::now_utc());
-    let day = format!("project-transfer-{}", now.date());
-    let mut path = folder.join(format!("{day}.json"));
-    let mut n = 2;
-    while path.exists() {
-        path = folder.join(format!("{day}-{n}.json"));
-        n += 1;
-    }
-    path
+    let day = format!("{NAMED}{}", now.date());
+    let found = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    let number = |file: String| match file.strip_prefix(&day)?.strip_suffix(".json")? {
+        "" => Some(1),
+        n => n.strip_prefix('-')?.parse::<u32>().ok(),
+    };
+    let numbers = found.filter_map(|f| number(f.file_name().to_string_lossy().into_owned()));
+    folder.join(match numbers.max() {
+        None => format!("{day}.json"),
+        Some(last) => format!("{day}-{}.json", last.saturating_add(1)),
+    })
 }

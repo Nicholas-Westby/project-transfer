@@ -7,7 +7,7 @@
 //! they have looked it over and saved it.
 
 use super::review::hash;
-use super::{Chain, CommandRef, Found, InChain, member};
+use super::{Chain, CommandRef, Does, Found, InChain, member};
 use crate::input_types::TypedInput;
 use crate::model::{Command, CommandId, InstanceId, Project, ProjectId, RemoteRuns};
 use crate::remote_commands;
@@ -43,19 +43,23 @@ impl Chain {
             .collect()
     }
 
-    /// Those of its commands that `computer` can't run here on their own.
-    /// It runs them all the same by running the chain.
-    pub fn new_to<'a>(
-        &self,
-        all: &'a [Project],
-        p: &'a Project,
-        computer: InstanceId,
-    ) -> Vec<Found<'a>> {
-        let commands = self.commands().into_iter();
-        commands
-            .filter_map(|which| member(all, p, which))
-            .filter(|f| !remote_commands::allowed(all, f.project, f.command, computer))
-            .collect()
+    /// What it does that `computer` can't have done here without it, by
+    /// name. It has all of it done by running the chain.
+    pub fn new_to(&self, all: &[Project], p: &Project, computer: InstanceId) -> Vec<String> {
+        let mut names = Vec::new();
+        for (_, step) in self.numbered() {
+            let name = match &step.command {
+                Does::Command(which) => member(all, p, *which)
+                    .filter(|f| !remote_commands::allowed(all, f.project, f.command, computer))
+                    .map(|f| f.title()),
+                Does::BuiltIn(b) => {
+                    let may = remote_commands::allowed_step(all, p, b, computer);
+                    (!may).then(|| b.title())
+                }
+            };
+            names.extend(name.filter(|name| !names.contains(name)));
+        }
+        names
     }
 }
 

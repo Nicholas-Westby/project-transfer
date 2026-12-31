@@ -118,7 +118,7 @@ pub struct Failure {
     pub part_gone: bool,
 }
 
-/// Where each line that failed in a transfer did, by its folder's name
+/// Where each line that failed in a transfer went wrong, by its folder's name
 /// and its path. An answer asks this of every line it names, so it is
 /// made once and not read through for each.
 #[derive(Debug, Default)]

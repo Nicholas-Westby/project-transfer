@@ -2,11 +2,12 @@
 //! each project's own commands, never by matching a possibly ambiguous label.
 //! A step picked from another project is no script to share: it stays that
 //! project's command, which runs in that project's folder, in the library
-//! and wherever the chain is added.
+//! and wherever the chain is added. What the app does itself in a step, it
+//! does there for the project that the chain is added to.
 use super::commands::{live_command, new_command};
 use super::library::live_shared;
 use super::projects::{Edit, position};
-use crate::chain::{self, Chain, CommandRef};
+use crate::chain::{self, Chain, CommandRef, Does};
 use crate::model::{Command, LocalShare, Project, ProjectId, SharedCommand, SharedCommandId};
 use crate::remote_commands;
 use crate::shared_commands::stamp_after;
@@ -54,7 +55,9 @@ fn steps_now(library: &[SharedCommand], key: SharedCommandId) -> Vec<CommandRef>
         return Vec::new();
     };
     let steps = steps.numbered().into_iter();
-    steps.map(|(_, step)| step.command).collect()
+    steps
+        .filter_map(|(_, step)| step.command.command())
+        .collect()
 }
 
 pub(super) fn publish(
@@ -70,10 +73,11 @@ pub(super) fn publish(
     let key = c.linked_to.unwrap_or_else(SharedCommandId::new_v4);
     let now = steps_now(library, key);
     let mut turns: HashMap<_, usize> = HashMap::new();
-    let steps = chain.map(|_, which| {
-        if which.project.is_some() {
-            return Ok(*which);
-        }
+    let steps = chain.map(|_, does| {
+        let which = match does {
+            Does::Command(which) if which.project.is_none() => which,
+            _ => return Ok(does.clone()),
+        };
         let member = live_command(&mut all[at], which.id)?;
         let there = CommandRef {
             id: which.id,
@@ -89,8 +93,8 @@ pub(super) fn publish(
         let kind = kinds.clone().nth(*turn).or(kinds.next_back());
         *turn += 1;
         match kind {
-            Some(kind) if *kind == there => Ok(there),
-            _ => dependency(member, library).map(CommandRef::from),
+            Some(kind) if *kind == there => Ok(there.into()),
+            _ => dependency(member, library).map(Does::from),
         }
     })?;
     let saved = SharedCommand {
@@ -147,13 +151,16 @@ fn materialize(
     };
     steps.check_shape()?;
     let mut added = HashMap::new();
-    let chain = steps.map(|_, which| {
+    let chain = steps.map(|_, does| {
+        let Does::Command(which) = does else {
+            return Ok(does.clone());
+        };
         if let Some(project) = which.project {
-            return Ok(CommandRef::new(project, which.id, p.id));
+            return Ok(CommandRef::new(project, which.id, p.id).into());
         }
         let key = which.id;
         if let Some(id) = added.get(&key) {
-            return Ok(CommandRef::from(*id));
+            return Ok(Does::from(*id));
         }
         let script = live_shared(library, key)?;
         if script.line.trim().is_empty() || matches!(script.local, Some(LocalShare::Chain(_))) {
@@ -176,7 +183,7 @@ fn materialize(
             }
         };
         added.insert(key, id);
-        Ok(CommandRef::from(id))
+        Ok(Does::from(id))
     })?;
     chain.check(all, p)?;
     Ok(chain)

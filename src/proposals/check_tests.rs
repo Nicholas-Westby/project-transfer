@@ -83,6 +83,7 @@ pub(in crate::proposals) fn check(
         projects,
         custom: &custom,
         from: LAPTOP,
+        who: "Laptop",
         me: "Desktop",
         both: &[],
     };

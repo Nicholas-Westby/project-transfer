@@ -7,13 +7,18 @@ mod actions;
 mod alerts;
 mod approval;
 mod arrivals;
+mod aside;
 pub use approval::{Approval, Given, Supplied, SuppliedFile};
 mod backup;
 mod batch;
 mod batch_run;
 mod batch_state;
+mod chain_built_in;
 mod chain_command;
+mod chain_compare;
+mod chain_copy;
 mod chain_library;
+mod chain_names;
 mod chain_pieces;
 mod chain_run;
 mod chain_save;
@@ -172,6 +177,8 @@ struct Core {
     incoming: Arc<Mutex<Option<pairing::Incoming>>>,
     outgoing: Arc<Mutex<Option<pairing::Outgoing>>>,
     transfer: Arc<Mutex<transfers::Slot>>,
+    /// Transfers that have no place in the window take turns here.
+    aside: Arc<aside::Aside>,
     runs: runs::Runs,
     /// The runs under way on other computers.
     remote_calls: remote_calls::Calls,

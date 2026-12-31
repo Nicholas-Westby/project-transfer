@@ -6,11 +6,12 @@
 //! id into two projects, and the text and the folder of the wrong one would
 //! run.
 
-use super::{Repeat, Shown, Step, When, eligible, titled};
+use super::{BuiltIn, Repeat, Shown, Step, When, eligible, titled};
 use crate::model::{Command, CommandId, FolderId, Project, ProjectId};
 use crate::proposals::Runs;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -95,6 +96,7 @@ impl<'a> Found<'a> {
             from: self.from().map(String::from),
             primary: self.project.primary,
             folder: runs_in(self.project).map(PathBuf::from),
+            built_in: None,
         }
     }
 }
@@ -103,12 +105,15 @@ impl<'a> Found<'a> {
 /// same still when its turn comes.
 #[derive(Clone, Debug)]
 pub struct Ready {
+    /// For `built_in`, one that no project has and that has no script.
     pub command: Command,
     pub project: ProjectId,
     /// What that project is called, where it isn't the chain's own.
     pub from: Option<String>,
     pub primary: FolderId,
     pub folder: Option<PathBuf>,
+    /// What the app does for the step itself.
+    pub built_in: Option<BuiltIn>,
 }
 
 impl Ready {
@@ -120,31 +125,27 @@ impl Ready {
 }
 
 /// What stands for a command at a step, as the step is saved: as its
-/// `command`, and beside it the project of one that isn't the chain's own.
-/// An older version of the app reads past a field it doesn't know. It then
-/// finds no such command in the chain's project and says so, where another
-/// form of `command` would keep it from reading its projects at all.
+/// `command`, and beside it the project of one that isn't the chain's own,
+/// or what the app does itself. An older version of the app reads past a
+/// field it doesn't know. It then finds no such command in the chain's
+/// project and says so, where another form of `command` would keep it from
+/// reading its projects at all.
 pub trait Written: Sized {
-    type As: Serialize + DeserializeOwned;
+    type As: Serialize + DeserializeOwned + Clone;
     /// What stands for the project.
     type Of: Serialize + DeserializeOwned;
+    /// What stands for something built in.
+    type App: Serialize + DeserializeOwned;
 
-    fn written(&self) -> (&Self::As, Option<&Self::Of>);
-    fn read(command: Self::As, project: Option<Self::Of>) -> Self;
+    fn written(&self) -> InParts<'_, Self>;
+    fn read(command: Self::As, project: Option<Self::Of>, app: Option<Self::App>) -> Self;
 }
 
-impl Written for CommandRef {
-    type As = CommandId;
-    type Of = ProjectId;
-
-    fn written(&self) -> (&CommandId, Option<&ProjectId>) {
-        (&self.id, self.project.as_ref())
-    }
-
-    fn read(id: CommandId, project: Option<ProjectId>) -> CommandRef {
-        CommandRef { id, project }
-    }
-}
+type InParts<'a, W> = (
+    Cow<'a, <W as Written>::As>,
+    Option<&'a <W as Written>::Of>,
+    Option<&'a <W as Written>::App>,
+);
 
 /// For what says all there is to say of its command itself.
 macro_rules! written_alone {
@@ -152,12 +153,13 @@ macro_rules! written_alone {
         impl Written for $t {
             type As = $t;
             type Of = ProjectId;
+            type App = BuiltIn;
 
-            fn written(&self) -> (&$t, Option<&ProjectId>) {
-                (self, None)
+            fn written(&self) -> (Cow<'_, $t>, Option<&ProjectId>, Option<&BuiltIn>) {
+                (Cow::Borrowed(self), None, None)
             }
 
-            fn read(command: $t, _: Option<ProjectId>) -> $t {
+            fn read(command: $t, _: Option<ProjectId>, _: Option<BuiltIn>) -> $t {
                 command
             }
         }
@@ -168,10 +170,12 @@ written_alone!(Shown, Runs);
 
 /// `Step`, with what stands for its command in parts.
 #[derive(Serialize, Deserialize)]
-struct Parts<C, P> {
+struct Parts<C, P, B> {
     command: C,
     #[serde(default = "Option::default", skip_serializing_if = "Option::is_none")]
     project: Option<P>,
+    #[serde(default = "Option::default", skip_serializing_if = "Option::is_none")]
+    built_in: Option<B>,
     when: When,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     repeat: Option<Repeat>,
@@ -179,10 +183,11 @@ struct Parts<C, P> {
 
 impl<C: Written> Serialize for Step<C> {
     fn serialize<S: Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
-        let (command, project) = self.command.written();
+        let (command, project, built_in) = self.command.written();
         Parts {
             command,
             project,
+            built_in,
             when: self.when,
             repeat: self.repeat,
         }
@@ -192,9 +197,9 @@ impl<C: Written> Serialize for Step<C> {
 
 impl<'de, C: Written> Deserialize<'de> for Step<C> {
     fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Step<C>, D::Error> {
-        let parts = Parts::<C::As, C::Of>::deserialize(from)?;
+        let parts = Parts::<C::As, C::Of, C::App>::deserialize(from)?;
         Ok(Step {
-            command: C::read(parts.command, parts.project),
+            command: C::read(parts.command, parts.project, parts.built_in),
             when: parts.when,
             repeat: parts.repeat,
         })

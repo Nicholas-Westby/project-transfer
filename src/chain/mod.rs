@@ -1,7 +1,8 @@
 //! A chain runs a project's commands in order, and commands of this
 //! computer's other projects, each in the folder of its own project. A
-//! step is a command (`CommandRef`), or a group of steps, which counts as
-//! one step where it stands and passes when every step that ran in it did.
+//! step is a command (`CommandRef`), something the app does itself
+//! (`BuiltIn`), or a group of steps, which counts as one step where it
+//! stands and passes when every step that ran in it did.
 //! How the steps before it went says whether a step runs (`When`), and a
 //! step can run over again (`Repeat`), always up to a limit. No script is
 //! put together from names, values or output.
@@ -11,28 +12,33 @@
 //! person looks a chain over, here or on a paired computer that may run
 //! it. The chain itself never leaves this computer.
 
+mod built_in;
 mod check;
 mod command_ref;
+mod does;
 mod elsewhere;
 mod inputs;
 mod review;
 mod shared;
 mod words;
 
+pub use built_in::{BuiltIn, Task, With};
 pub use check::{
     MAX_DEPTH, MAX_NAME_CHARS, MAX_RUNS, MAX_STEPS, MAX_TIMES, MAX_WAIT_S, eligible, gone_title,
     why_gone,
 };
 pub use command_ref::{CommandRef, Found, Ready, Written, member, runs_in};
+pub use does::{Does, called, calls};
 pub use elsewhere::{
-    InChain, follow_link, forget_gone, library_follows, others_run_in, using_project,
+    InChain, copied_for_others, follow_link, forget_gone, library_follows, others_run_in,
+    using_project,
 };
 pub use inputs::{Sent, StepInput, key, name};
-pub use review::{Outline, Shown};
+pub use review::{Outline, Shown, places};
 pub use shared::{
     AllowedText, allow, changed, paused, run_by_others, text_edited, text_hash, with_command,
 };
-pub use words::{Before, capital, seconds, titled};
+pub use words::{Before, capital, seconds, starting, titled};
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -97,7 +103,7 @@ pub enum Until {
 
 /// `Written` says how it is saved.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Step<C = CommandRef> {
+pub struct Step<C = Does> {
     pub command: C,
     pub when: When,
     pub repeat: Option<Repeat>,
@@ -105,7 +111,7 @@ pub struct Step<C = CommandRef> {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(bound = "C: Written")]
-pub struct Group<C = CommandRef> {
+pub struct Group<C = Does> {
     /// What its user calls it, or nothing.
     pub name: String,
     pub when: When,
@@ -114,17 +120,17 @@ pub struct Group<C = CommandRef> {
     pub repeat: Option<Repeat>,
 }
 
-/// A step of a chain or a group: a command, or a group of steps.
+/// A step of a chain or a group: one thing to do, or a group of steps.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged, bound = "C: Written")]
-pub enum Item<C = CommandRef> {
+pub enum Item<C = Does> {
     Step(Step<C>),
     Group(Group<C>),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(bound = "C: Written")]
-pub struct Chain<C = CommandRef> {
+pub struct Chain<C = Does> {
     /// Saved as "groups", from when a chain was a list of groups of
     /// commands: those still load, and an older version of the app still
     /// reads a chain that is no more than that.
@@ -288,19 +294,6 @@ impl<C> Chain<C> {
             }
         }
         each(&mut self.steps, &mut f);
-    }
-}
-
-impl Chain {
-    /// Each of its commands once, in the order they first stand.
-    pub fn commands(&self) -> Vec<CommandRef> {
-        let mut all = Vec::new();
-        for (_, step) in self.numbered() {
-            if !all.contains(&step.command) {
-                all.push(step.command);
-            }
-        }
-        all
     }
 }
 

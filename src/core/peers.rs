@@ -55,6 +55,7 @@ impl Core {
                 s.changes = Default::default();
             }
         });
+        self.name_in_chains(&peers).await;
     }
 
     pub(super) async fn select_peer(&self, id: InstanceId) -> anyhow::Result<()> {

@@ -63,8 +63,8 @@ fn running(
 /// The step `name` of `project`, as a program names it.
 pub fn of(project: &str, name: &str) -> Named {
     Named {
-        name: name.into(),
         project: Some(project.into()),
+        ..Named::from(name)
     }
 }
 
@@ -92,6 +92,7 @@ pub fn asked(items: &[ProposedItem], projects: &[Project], both: &[ProjectId]) -
         projects,
         custom: &[],
         from: LAPTOP,
+        who: "Laptop",
         me: "Desktop",
         both,
     };

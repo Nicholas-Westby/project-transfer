@@ -1,5 +1,7 @@
 use super::*;
 use crate::chain::testing::{chain, command as made, project as garden, saved, step, tools};
+use crate::chain::{BuiltIn, Task, With};
+use crate::ui::chain_pick::built_in::why_not;
 
 fn elsewhere(n: u128, name: &str, labels: &[&str]) -> Project {
     let commands = labels.iter().zip(n * 10..);
@@ -23,8 +25,20 @@ fn projects() -> Vec<Project> {
     ]
 }
 
+fn from(all: &[Project]) -> Choices<'_> {
+    Choices {
+        all,
+        p: &all[0],
+        computers: &[],
+    }
+}
+
 fn at<'a>(all: &'a [Project], page: Page, text: &str) -> List<'a> {
-    List::new((all, &all[0]), page, text, None)
+    List::new(from(all), page, text, None)
+}
+
+fn takes(which: CommandRef) -> Goes {
+    Goes::Take(Pick::Command(which))
 }
 
 fn said(list: &List) -> Vec<String> {
@@ -35,10 +49,11 @@ fn said(list: &List) -> Vec<String> {
 fn this_projects_commands_come_first_and_the_others_are_one_step_on() {
     let all = projects();
     let list = at(&all, Page::Own, "");
-    assert_eq!(said(&list), ["Build", "Test", "From another project"]);
+    let rows = ["Build", "Test", "From another project", "Built-in commands"];
+    assert_eq!(said(&list), rows);
     assert_eq!((list.first(), list.headed), (0, false));
-    let on = list.end.last().unwrap().goes;
-    assert_eq!(on, Goes::To(Page::Others));
+    let on: Vec<_> = list.end.iter().map(|r| r.goes).collect();
+    assert_eq!(on, [Page::Others, Page::BuiltIn].map(Goes::To));
 
     let list = at(&all, Page::Others, "");
     assert_eq!(
@@ -62,7 +77,7 @@ fn this_projects_commands_come_first_and_the_others_are_one_step_on() {
     ];
     assert_eq!(said(&list), of_tools);
     let format = CommandRef::new(id, all[2].commands[0].id, all[0].id);
-    assert_eq!(list.rows[0].goes, Goes::Take(format));
+    assert_eq!(list.rows[0].goes, takes(format));
 }
 
 #[test]
@@ -82,11 +97,80 @@ fn a_project_without_commands_starts_at_the_others() {
     let mut all = projects();
     all[0].commands.clear();
     let list = at(&all, Page::Own, "");
-    assert_eq!(said(&list), ["Tools", "website"]);
+    assert_eq!(said(&list), ["Tools", "website", "Built-in commands"]);
     all.remove(1);
     let list = at(&all, Page::Own, "");
-    assert_eq!(said(&list), ["Format · Tools", "Lint · Tools"]);
+    let rows = ["Format · Tools", "Lint · Tools", "Built-in commands"];
+    assert_eq!(said(&list), rows);
     assert!(list.headed, "its name stands over them");
+}
+
+fn laptop() -> With {
+    With {
+        id: uuid::Uuid::from_u128(77),
+        name: "Laptop".into(),
+    }
+}
+
+#[test]
+fn what_the_app_does_itself_is_one_step_on_too() {
+    let (all, computers) = (projects(), [laptop()]);
+    let from = Choices {
+        computers: &computers,
+        ..from(&all)
+    };
+    let list = List::new(from, Page::BuiltIn, "", None);
+    let alone = ["Environment", "Backup"];
+    let with = [
+        "Push files to Laptop",
+        "Pull files from Laptop",
+        "Compare project with Laptop",
+        "Transfer status with Laptop",
+    ];
+    let back = "Built-in commands, back to this project's commands";
+    assert_eq!(said(&list), [&[back][..], &alone, &with].concat());
+    let heads: Vec<_> = list.rows.iter().map(|r| r.head.unwrap().1).collect();
+    assert_eq!(heads[..2], ["This computer"; 2]);
+    assert_eq!(heads[2..], ["Laptop"; 4]);
+    let push = Pick::BuiltIn(Task::PushFiles, Some(computers[0].id));
+    assert_eq!(list.rows[2].goes, Goes::Take(push));
+    let picked = from.picked(push);
+    assert_eq!(
+        picked,
+        BuiltIn::with(Task::PushFiles, computers[0].id, "Laptop").into()
+    );
+
+    // Typing finds them after what this project has, by other words too.
+    let found = |text: &str| said(&List::new(from, Page::Own, text, None));
+    assert_eq!(found("laptop push"), with[..1]);
+    assert_eq!(found("rust"), alone[..1]);
+    assert_eq!(found("deploy"), with[..1]);
+    assert_eq!(found("transfer"), [with[3], with[0], with[1]]);
+    let list = List::new(from, Page::Own, "backup", None);
+    assert_eq!(
+        (said(&list), list.headed),
+        (vec!["Backup".to_string()], true)
+    );
+    assert_eq!(list.rows[0].head.unwrap().1, "Built-in commands");
+    assert!(found("restore").is_empty());
+    assert!(why_not("rest").is_some_and(|why| why.contains("closes the app")));
+    assert_eq!(why_not("re"), None);
+
+    // What the step does now is in sight and marked, wherever it is from.
+    let list = List::new(from, Page::Own, "", Some(push));
+    let end: Vec<_> = list.end.iter().map(|r| (r.said(), &*r.detail)).collect();
+    assert_eq!(end[0], ("Push files to Laptop".to_string(), "Current"));
+}
+
+/// The first chain can come before the first command.
+#[test]
+fn without_any_command_the_built_in_ones_show_at_once() {
+    let mut all = projects();
+    all.truncate(1);
+    all[0].commands.clear();
+    let list = at(&all, Page::Own, "");
+    assert_eq!(said(&list), ["Environment", "Backup"]);
+    assert!(list.back.is_none() && list.headed);
 }
 
 #[test]
@@ -98,10 +182,11 @@ fn what_is_typed_finds_here_first_and_then_by_project() {
         found(Page::Own, " FORM "),
         ["Format · Tools", "Format pages · website"]
     );
-    // By the project's name too, with any words of the command's.
+    // By the project's name too, with any words of the command's. What only
+    // other words lead to comes last.
     assert_eq!(
         found(Page::Own, "tools"),
-        ["Format · Tools", "Lint · Tools"]
+        ["Format · Tools", "Lint · Tools", "Environment"]
     );
     assert_eq!(found(Page::Own, "web form"), ["Format pages · website"]);
     // As it is typed, and as a folder's name comes from a Mac.
@@ -150,21 +235,25 @@ fn a_long_list_of_what_was_found_elsewhere_says_how_many_more_there_are() {
 #[test]
 fn the_command_a_step_has_is_marked_and_in_sight() {
     let all = projects();
+    let now = |which| List::new(from(&all), Page::Own, "", Some(Pick::Command(which)));
     let own = CommandRef::from(all[0].commands[1].id);
-    let list = List::new((&all, &all[0]), Page::Own, "", Some(own));
-    let row = &list.rows[list.place(Goes::Take(own)).unwrap()];
-    assert_eq!((row.title, row.detail.as_str()), ("Test", "Current"));
+    let list = now(own);
+    let row = &list.rows[list.place(takes(own)).unwrap()];
+    assert_eq!((&*row.title, row.detail.as_str()), ("Test", "Current"));
     let format = CommandRef::new(all[2].id, all[2].commands[0].id, all[0].id);
-    let list = List::new((&all, &all[0]), Page::Own, "", Some(format));
+    let list = now(format);
     let end: Vec<_> = list.end.iter().map(|r| (r.said(), &*r.detail)).collect();
-    let want = [("Format · Tools", "Current"), ("From another project", "›")];
+    let want = [
+        ("Format · Tools", "Current"),
+        ("From another project", "›"),
+        ("Built-in commands", "›"),
+    ];
     assert_eq!(end, want.map(|(said, detail)| (said.to_string(), detail)));
-    assert_eq!(list.place(Goes::Take(format)), Some(2));
+    assert_eq!(list.place(takes(format)), Some(2));
     assert_eq!(list.end[0].shown(), "Format · Tools", "under no heading");
     // One that is gone has no row.
     let gone = CommandRef::new(all[2].id, uuid::Uuid::from_u128(1), all[0].id);
-    let list = List::new((&all, &all[0]), Page::Own, "", Some(gone));
-    assert_eq!(list.end.len(), 1);
+    assert_eq!(now(gone).end.len(), 2);
 }
 
 /// What serves one chain of a project serves its next one too.
@@ -177,7 +266,7 @@ fn projects_whose_commands_are_in_use_here_come_first() {
         .push(saved(9, "Release", chain([step(pages)])));
     all[2].folders[0].local_path = None;
     let list = at(&all, Page::Others, "");
-    let rows: Vec<_> = list.rows.iter().map(|r| (r.title, &*r.detail)).collect();
+    let rows: Vec<_> = list.rows.iter().map(|r| (&*r.title, &*r.detail)).collect();
     let want = [
         ("website", "Used here  ·  2 commands  ›"),
         ("Tools", "No folder here yet  ›"),

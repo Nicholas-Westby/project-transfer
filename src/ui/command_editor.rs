@@ -3,7 +3,7 @@
 //! which projects an edit reaches. The label, description and command boxes
 //! are in `command_fields`, and the box for remote runs in `remote_box`.
 
-use super::chain_remote::edit_reaches;
+use super::chain_reaches::edit_reaches;
 pub(super) use super::command_fields::{DESCRIPTION_HEIGHT, SCRIPT_HEIGHT, command_fields, named};
 use super::remote_box::{remote_box, same};
 use super::theme::Palette;

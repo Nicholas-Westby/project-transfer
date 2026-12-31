@@ -67,7 +67,7 @@ fn shared_chains_bind_by_library_id_and_keep_remote_grants_in_their_project() {
         .unwrap()
         .numbered()
         .iter()
-        .map(|(_, s)| s.command)
+        .filter_map(|(_, s)| s.command.command())
         .collect();
     assert_eq!(ids, [CommandRef::from(there.commands[1].id); 2]);
     h.me.act(Action::CopySharedCommand(target.id, key));

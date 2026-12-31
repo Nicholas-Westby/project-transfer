@@ -4,7 +4,8 @@
 //! a deployment.
 
 use super::chain_outline::outline;
-use super::chain_remote::{chain_box, newly_run, paused_note};
+use super::chain_pick::Choices;
+use super::chain_remote::{chain_box, newly_run, paused_note, turned_away};
 use super::command_editor::linked_note;
 use super::command_fields::{description_box, name_box};
 use super::remote_box::same;
@@ -12,7 +13,7 @@ use super::theme::Palette;
 use super::tick_mark::{self, choice_note, grouped};
 use super::tips::Tips as _;
 use super::{App, Sheet, dialogs, widgets};
-use crate::chain::{AllowedText, Chain, eligible};
+use crate::chain::{AllowedText, Chain, Does, With};
 use crate::command_text::name_problem;
 use crate::core::{Action, ChainEdit, UiState};
 use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
@@ -171,8 +172,7 @@ pub(super) fn body(
     let saved = d.id.and_then(|id| live(p, id));
     let was = saved.map(|(c, _)| c.label.as_str());
     let all = &s.projects;
-    // One without commands of its own can run other projects'.
-    let has_commands = all.iter().flat_map(|p| &p.commands).any(eligible);
+    let computers: Vec<With> = s.peers.iter().map(|v| With::of(&v.peer)).collect();
     dialogs::sheet_body(ui, |ui| {
         if let Some((c, _)) = saved
             && !d.remote.is_empty()
@@ -182,13 +182,6 @@ pub(super) fn body(
         name_box(ui, ("Chain name", "Build and publish"), &mut d.name, was);
         description_box(ui, &mut d.description, "Builds the app, then publishes it");
         widgets::next_label(ui, "Steps");
-        if !has_commands {
-            widgets::small_muted(
-                ui,
-                "A chain runs commands, and no project has one yet. Add one first.",
-            );
-            return;
-        }
         widgets::small_muted(
             ui,
             "Steps run in order. The menu above a step sets when it runs. The arrows move steps \
@@ -196,17 +189,21 @@ pub(super) fn body(
         );
         ui.add_space(4.0);
         // Only what the chain lets a computer run that it didn't before.
-        let (already, ticked) = (saved.map(|(_, chain)| chain.commands()), d.remote.clone());
-        outline(
-            ui,
-            (all, p),
-            &mut d.steps,
-            &mut d.limits,
-            &|which, found| {
-                let new = already.as_ref().is_none_or(|all| !all.contains(&which));
-                new.then(|| newly_run(s, found, &ticked)).flatten()
-            },
-        );
+        let already = saved.map(|(_, chain)| chain.numbered());
+        let had = |does: &Does| {
+            let mut steps = already.iter().flatten();
+            steps.any(|(_, s)| s.command == *does)
+        };
+        let ticked = d.remote.clone();
+        let from = Choices {
+            all,
+            p,
+            computers: &computers,
+        };
+        outline(ui, from, &mut d.steps, &mut d.limits, &|does| {
+            let fails = does.built_in().and_then(|b| turned_away(s, p, b));
+            fails.or_else(|| (!had(does)).then(|| newly_run(s, p, does, &ticked))?)
+        });
         d.note_shown(all, p);
         if let Some(key) = saved.and_then(|(c, _)| c.linked_to) {
             linked_note(ui, s, key);
@@ -233,9 +230,7 @@ pub(super) fn body(
         super::command_fields::rate_limit(ui, &mut d.minimum_s, super::command_fields::CHAIN_RATE);
         chain_box(ui, s, p, &d.steps, &mut d.remote, &mut d.gated);
     });
-    let problem = if !has_commands {
-        Some("Add a command first.".into())
-    } else if let Err(why) = d.steps.check(all, p) {
+    let problem = if let Err(why) = d.steps.check(all, p) {
         Some(why)
     } else if d.name.trim().is_empty() {
         Some("Give the chain a name.".into())

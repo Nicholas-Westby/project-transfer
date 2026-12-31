@@ -49,6 +49,7 @@ fn asked(
         projects: std::slice::from_ref(p),
         custom: &[],
         from: LAPTOP,
+        who: "Laptop",
         me: "Desktop",
         both,
     };
@@ -215,6 +216,7 @@ fn a_move_names_every_new_command_it_waits_for() {
             projects: std::slice::from_ref(&p),
             custom: &[],
             from: LAPTOP,
+            who: "Laptop",
             me: "Desktop",
             both: &[SITE],
         };

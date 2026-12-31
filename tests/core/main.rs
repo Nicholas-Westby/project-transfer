@@ -3,11 +3,16 @@
 //! One program: each file straight in `tests/` is linked into a program of
 //! its own, at some 80 MB.
 
+#[path = "../chain_support/mod.rs"]
+mod chain_support;
 #[path = "../core_support/mod.rs"]
 mod core_support;
 
 mod actions;
 mod agent_start;
+mod chain_copies;
+mod chain_tasks;
+mod chain_two;
 mod command_line;
 mod failures;
 mod listed;

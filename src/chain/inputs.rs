@@ -41,12 +41,23 @@ pub fn key(step: &str, var: &str) -> String {
     format!("{step}.{var}")
 }
 
+impl Shown {
+    /// What its script asks for. A built-in step has none: its `line` is in
+    /// words, which can hold a computer's name.
+    pub fn inputs(&self) -> Vec<Input> {
+        match self.built_in {
+            Some(_) => Vec::new(),
+            None => command_inputs::inputs(&self.line),
+        }
+    }
+}
+
 impl Chain<Shown> {
     /// Every input of every step, in the order they stand.
     pub fn inputs(&self) -> Vec<StepInput<'_>> {
         let mut all = Vec::new();
         for (step, s) in self.numbered() {
-            for input in command_inputs::inputs(&s.command.line) {
+            for input in s.command.inputs() {
                 all.push(StepInput {
                     step: step.clone(),
                     command: &s.command,

@@ -20,6 +20,14 @@ pub(super) fn own_or_known(
     let Some(steps) = steps_of(what) else {
         return Ok(());
     };
+    let mut each = steps.numbered().into_iter();
+    if !there.reasons && each.any(|(_, s)| s.command.built_in.is_some()) {
+        return Err(format!(
+            "The version of Project Transfer on {} takes no built-in step in a chain. Ask its \
+             user to update it, or leave that out.",
+            there.name
+        ));
+    }
     // Where more than one there has the name, that computer asks for an id.
     let own = |given: &str| {
         let mut named = there

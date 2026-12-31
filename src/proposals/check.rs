@@ -17,8 +17,9 @@ pub struct Here<'a> {
         &'a std::collections::BTreeMap<crate::model::ProjectId, crate::model::groups::CommandOrder>,
     /// The types of input this computer's user made.
     pub custom: &'a [CustomType],
-    /// The computer that proposes it.
+    /// The computer that proposes it, and its name.
     pub from: InstanceId,
+    pub who: &'a str,
     /// This computer's name, for what the program reads.
     pub me: &'a str,
     /// The projects here that the computer has too, as it showed

@@ -3,9 +3,10 @@
 //! choose: the receiving one takes nothing in before `check` has.
 
 use super::{IgnoreEdit, Options, ProposalId, SentItem, State};
-use crate::chain::{Chain, Written};
+use crate::chain::{Chain, Task, Written};
 use crate::model::{CommandId, ProjectId};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 
 /// One item of a proposal.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -95,10 +96,27 @@ pub enum Proposed {
 /// only for a receiver that knows `ProposedItem::options`, as it does this:
 /// an older one reads past it, and would run a command of that name in the
 /// chain's own project.
+///
+/// Or `built_in`, with what the app calls it as the name, only for a
+/// receiver that knows `ProposedItem::reason`, as it does this.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Named {
     pub name: String,
     pub project: Option<String>,
+    pub built_in: Option<NamedTask>,
+}
+
+/// What the receiving computer's app is to do for a step itself.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct NamedTask {
+    pub task: Task,
+    /// The computer it is with, by name, where that isn't the proposing
+    /// one: only one that the chain has such steps for already.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub with: Option<String>,
+    /// `BuiltIn::over`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub over: bool,
 }
 
 impl From<&str> for Named {
@@ -107,6 +125,17 @@ impl From<&str> for Named {
         Named {
             name: name.into(),
             project: None,
+            built_in: None,
+        }
+    }
+}
+
+impl From<NamedTask> for Named {
+    fn from(asked: NamedTask) -> Named {
+        Named {
+            name: asked.task.title(asked.with.as_deref()),
+            project: None,
+            built_in: Some(asked),
         }
     }
 }
@@ -114,13 +143,19 @@ impl From<&str> for Named {
 impl Written for Named {
     type As = String;
     type Of = String;
+    type App = NamedTask;
 
-    fn written(&self) -> (&String, Option<&String>) {
-        (&self.name, self.project.as_ref())
+    fn written(&self) -> (Cow<'_, String>, Option<&String>, Option<&NamedTask>) {
+        let name = Cow::Borrowed(&self.name);
+        (name, self.project.as_ref(), self.built_in.as_ref())
     }
 
-    fn read(name: String, project: Option<String>) -> Named {
-        Named { name, project }
+    fn read(name: String, project: Option<String>, built_in: Option<NamedTask>) -> Named {
+        Named {
+            name,
+            project,
+            built_in,
+        }
     }
 }
 

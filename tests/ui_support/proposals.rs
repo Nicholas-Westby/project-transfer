@@ -271,6 +271,7 @@ fn group_request(s: &mut UiState, mixed: bool) {
         orders: &s.me.command_order,
         custom: &[],
         from: DESKTOP,
+        who: "Desktop Swift Heron",
         me: &s.me.name,
         both: &[],
     };

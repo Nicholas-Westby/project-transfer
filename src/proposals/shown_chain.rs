@@ -7,10 +7,11 @@
 use super::chains::{Runs, placed_now};
 use super::types::current;
 use super::{Item, Options, Received, State, What};
-use crate::chain::{Chain, CommandRef, Found, Shown, gone_title, member, runs_in, why_gone};
+use crate::chain::{BuiltIn, Chain, CommandRef, Does, Found, Shown};
+use crate::chain::{gone_title, member, runs_in, why_gone};
 use crate::input_types::CustomType;
 use crate::model::{CommandId, InstanceId, Os, Project, ProjectId};
-use crate::remote_commands::allowed;
+use crate::remote_commands::{allowed, allowed_step};
 use serde::Serialize;
 use std::num::NonZeroU32;
 use std::path::PathBuf;
@@ -53,20 +54,22 @@ enum Stands<'p> {
     Command(CommandRef, Found<'p>),
     /// A new command that isn't accepted yet, and all there is to it.
     Waiting(Shown, &'p Options),
+    BuiltIn(&'p BuiltIn),
     /// What it was, and why the chain can't be accepted without it.
     Gone(String, String),
 }
 
 /// What the sheet shows of the chain `steps`, which an item of `r` would
-/// have run in `p`, one of the projects `all`, for `computers`. `had` are
-/// the commands it runs now, if there is such a chain.
+/// have run in `p`, one of the projects `all`, for `computers`. `had` is
+/// what it does now, if there is such a chain.
 pub(super) fn shown_chain(
     r: &Received,
     (all, p): (&[Project], &Project),
     steps: &Chain<Runs>,
-    (computers, had): (&[InstanceId], &[CommandRef]),
+    (computers, had): (&[InstanceId], &[&Does]),
     custom: &[CustomType],
 ) -> ShownChain {
+    let had = |does: Does| had.contains(&&does);
     let mut lets: Vec<Lets> = computers
         .iter()
         .map(|id| Lets {
@@ -81,12 +84,16 @@ pub(super) fn shown_chain(
         limits.push(match &stands {
             Stands::Command(_, found) => found.command.minimum_s,
             Stands::Waiting(_, options) => options.every_s,
-            Stands::Gone(..) => None,
+            Stands::BuiltIn(_) | Stands::Gone(..) => None,
         });
         let (shown, runs_for): (Shown, &dyn Fn(InstanceId) -> bool) = match &stands {
             Stands::Command(which, f) => {
-                let runs = |id| had.contains(which) || allowed(all, f.project, f.command, id);
+                let runs = |id| had((*which).into()) || allowed(all, f.project, f.command, id);
                 (f.shown(), &{ runs })
+            }
+            Stands::BuiltIn(b) => {
+                let runs = |id| had((*b).clone().into()) || allowed_step(all, p, b, id);
+                (b.shown(), &{ runs })
             }
             // A new command runs for the computer that proposes it alone,
             // if by itself at all.
@@ -130,7 +137,7 @@ fn stands<'p>(
     r: &'p Received,
     (all, p): (&'p [Project], &'p Project),
     step: &str,
-    runs: &Runs,
+    runs: &'p Runs,
     custom: &[CustomType],
 ) -> Stands<'p> {
     let gone = |which: CommandRef| {
@@ -145,6 +152,7 @@ fn stands<'p>(
     match runs {
         Runs::Command(id) => there((*id).into()),
         Runs::Elsewhere(which) => there(*which),
+        Runs::BuiltIn(b) => Stands::BuiltIn(b),
         Runs::Item(at) => match r.items.get(*at) {
             Some(Item {
                 project,
@@ -166,6 +174,7 @@ fn stands<'p>(
                     created_on: Os::current(),
                     project: elsewhere.then(|| of.name.clone()),
                     folder: folder.map(PathBuf::from),
+                    built_in: None,
                 };
                 Stands::Waiting(shown, options)
             }
@@ -202,6 +211,7 @@ fn gone(what: &str) -> Shown {
         created_on: Os::current(),
         project: None,
         folder: None,
+        built_in: None,
     }
 }
 
@@ -209,13 +219,14 @@ fn gone(what: &str) -> Shown {
 pub fn placed(own: ProjectId, steps: &Chain<Runs>, items: &[Item]) -> Result<Chain, String> {
     steps.map(|step, runs| match runs {
         Runs::Command(id) => Ok((*id).into()),
-        Runs::Elsewhere(which) => Ok(*which),
+        Runs::Elsewhere(which) => Ok((*which).into()),
+        Runs::BuiltIn(b) => Ok(b.clone().into()),
         Runs::Item(at) => match items.get(*at) {
             Some(Item {
                 project,
                 state: State::Accepted { command },
                 ..
-            }) => Ok(CommandRef::new(*project, *command, own)),
+            }) => Ok(CommandRef::new(*project, *command, own).into()),
             _ => Err(format!(
                 "Step {step} runs a command that this proposal adds. Accept that one first."
             )),

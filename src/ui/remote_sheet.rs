@@ -2,7 +2,7 @@
 //! everything the selected computer runs for this one, by project, and
 //! the sheet that asks for a command's input values before it runs.
 
-use super::chain_view::{StepValues, steps_with_boxes};
+use super::chain_view::{On, StepValues, steps_with_boxes};
 use super::input_files::Chooser;
 use super::input_values::{Judge, Values};
 use super::organize::Item;
@@ -225,7 +225,11 @@ impl App {
                                 ),
                             );
                         }
-                        steps_with_boxes(ui, &o.chain, &mut d.steps, (judge, c.os), chooser);
+                        let on = On {
+                            os: c.os,
+                            other: Some(name),
+                        };
+                        steps_with_boxes(ui, &o.chain, &mut d.steps, (judge, on), chooser);
                     }
                     None => {
                         script(ui, &c.line, Palette::of(ui.ctx()).muted());

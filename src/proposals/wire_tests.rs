@@ -61,8 +61,8 @@ fn a_proposal_reads_back_as_it_was_sent() {
 #[test]
 fn a_step_says_its_project_beside_its_command() {
     let format = Named {
-        name: "Format".into(),
         project: Some("shared-tools".into()),
+        ..Named::from("Format")
     };
     let steps = |second: Named| chain([step(Named::from("Build")), step(second)]);
     let json = |steps: &Chain<Named>| serde_json::to_string(steps).unwrap();

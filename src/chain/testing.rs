@@ -1,6 +1,7 @@
 //! Short ways to write chains and the projects they run in, for tests.
 
-use super::{Chain, CommandRef, Group, Item, Ready, Repeat, Shown, Step, Until, When};
+use super::{BuiltIn, Chain, CommandRef, Does, Group, Item, Ready, Repeat, Shown, Step};
+use super::{Until, When};
 use crate::model::{Command, Folder, Os, Project};
 use crate::proposals::Runs;
 use uuid::Uuid;
@@ -21,13 +22,19 @@ pub trait Named {
     fn named(self) -> Self::As;
 }
 
-impl Named for Uuid {
-    type As = CommandRef;
+macro_rules! named_as_saved {
+    ($($t:ty),*) => {$(
+        impl Named for $t {
+            type As = Does;
 
-    fn named(self) -> CommandRef {
-        self.into()
-    }
+            fn named(self) -> Does {
+                self.into()
+            }
+        }
+    )*};
 }
+
+named_as_saved!(Uuid, CommandRef, BuiltIn);
 
 impl Named for Command {
     type As = Ready;
@@ -40,6 +47,7 @@ impl Named for Command {
             from: None,
             primary: p.primary,
             folder: p.folders[0].local_path.clone(),
+            built_in: None,
         }
     }
 }
@@ -56,7 +64,7 @@ macro_rules! named_in_full {
     )*};
 }
 
-named_in_full!(CommandRef, Shown, Runs, crate::proposals::Named, i32);
+named_in_full!(Does, Shown, Runs, crate::proposals::Named, i32);
 
 /// Runs `command` if every step before it passed.
 pub fn step<C: Named>(command: C) -> Item<C::As> {

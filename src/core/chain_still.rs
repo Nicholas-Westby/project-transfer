@@ -3,7 +3,7 @@
 
 use super::chain_run::{Asking, ChainRun};
 use super::chain_steps::Steps;
-use crate::chain::{Chain, CommandRef, Ready, member, runs_in};
+use crate::chain::{Chain, CommandRef, Ready, member, places, runs_in};
 use crate::model::{CommandId, Project};
 use crate::remote_commands;
 use anyhow::{Context, anyhow, bail};
@@ -41,9 +41,12 @@ impl Steps<'_> {
                     && remote_commands::gated(chain) == remote_commands::gated(saved)
             })
         };
+        let as_reviewed = chain_of(p, *id)
+            .zip(chain_of(project, *id))
+            .is_some_and(|(now, then)| now.does_as(then));
         // The chain's own folder is what each step gets as `CHAIN_FOLDER`,
         // also where it runs in another.
-        let same = chain_of(p, *id) == chain_of(project, *id)
+        let same = as_reviewed
             && p.primary == project.primary
             && runs_in(p).is_some()
             && runs_in(p) == runs_in(project)
@@ -59,6 +62,11 @@ impl Steps<'_> {
 
     fn unchanged(&self, all: &[Project], p: &Project, r: &Ready) -> bool {
         let c = &r.command;
+        if let Some(b) = &r.built_in {
+            // It copies in every folder that the project has a place for.
+            let placed = |p| -> Vec<_> { places(p).filter(|(_, at)| at.is_some()).collect() };
+            return !b.task.copies() || placed(p) == placed(&self.run.project);
+        }
         member(all, p, CommandRef::new(r.project, c.id, p.id)).is_some_and(|found| {
             let now = found.command;
             found.project.primary == r.primary

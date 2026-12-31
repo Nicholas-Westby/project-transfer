@@ -1,7 +1,8 @@
 //! Short ways to write chains, and to have a host run one for a sandbox.
 #![allow(dead_code)]
 
-use project_transfer::chain::{Chain, CommandRef, Group, Item, Repeat, Shown, Step, Until, When};
+use project_transfer::chain::{BuiltIn, Chain, CommandRef, Does, Group, Item, Repeat, Shown};
+use project_transfer::chain::{Step, Until, When};
 use project_transfer::core::ChainEdit;
 use project_transfer::model::{CommandId, InstanceId, Project};
 use project_transfer::proposals::Runs;
@@ -18,13 +19,19 @@ pub trait Named {
     fn named(self) -> Self::As;
 }
 
-impl Named for CommandId {
-    type As = CommandRef;
+macro_rules! named_as_saved {
+    ($($t:ty),*) => {$(
+        impl Named for $t {
+            type As = Does;
 
-    fn named(self) -> CommandRef {
-        self.into()
-    }
+            fn named(self) -> Does {
+                self.into()
+            }
+        }
+    )*};
 }
+
+named_as_saved!(CommandId, CommandRef, BuiltIn);
 
 macro_rules! named_in_full {
     ($($t:ty),*) => {$(
@@ -38,7 +45,14 @@ macro_rules! named_in_full {
     )*};
 }
 
-named_in_full!(CommandRef, Shown, Runs, String);
+named_in_full!(Does, Shown, Runs, String);
+
+/// The steps of `chain`, which are commands of its own project, as another
+/// computer proposes them.
+pub fn as_proposed(chain: &Chain) -> Chain<Runs> {
+    let each = |_: &str, c: &Does| Ok::<_, ()>(Runs::Command(c.command().unwrap().id));
+    chain.map(each).unwrap()
+}
 
 /// Runs `command` if every step before it passed.
 pub fn step<C: Named>(command: C) -> Item<C::As> {

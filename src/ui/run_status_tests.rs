@@ -1,4 +1,5 @@
 use super::*;
+use crate::core::OutputLine;
 
 fn run(status: RunStatus, asked_by: Option<&str>) -> CommandRun {
     CommandRun {
@@ -67,6 +68,21 @@ fn a_runs_status_says_where_it_runs_and_who_asked() {
     );
     let failed = run(Failed("It could not start.".into()), laptop);
     assert_eq!(status(&failed, None), "It could not start.");
+}
+
+/// A chain's output ends with why its last step failed.
+#[test]
+fn a_reason_that_stands_right_above_is_not_said_again() {
+    let why = "Nothing was copied, as Laptop has changes of its own.";
+    let mut failed = run(RunStatus::Failed(why.into()), None);
+    failed.clock = RunClock::at(Duration::from_secs(2));
+    let whole = status(&failed, None);
+    assert!(whole.starts_with("Failed after ") && whole.ends_with(why));
+    failed.lines = vec![OutputLine::new(true, "Something else.")];
+    assert_eq!(status_under(&failed, None), whole);
+    failed.lines.push(OutputLine::new(true, why));
+    let short = whole.split_once(": ").unwrap().0;
+    assert_eq!(status_under(&failed, None), short);
 }
 
 /// The room for them is small, and a name cut short tells nobody apart.

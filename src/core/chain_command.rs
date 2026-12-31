@@ -29,6 +29,10 @@ impl Steps<'_> {
         let after = took.map(units::run_time).unwrap_or_default();
         let said = match &status {
             RunStatus::Exited(Some(0)) => format!("{label} passed in {after}."),
+            // Of the app's own steps none has a program to give a code.
+            RunStatus::Exited(Some(_)) if turn.step.built_in.is_some() => {
+                format!("{label} failed after {after}.")
+            }
             RunStatus::Exited(Some(code)) => {
                 format!("{label} failed with exit code {code} after {after}.")
             }
@@ -66,6 +70,9 @@ impl Steps<'_> {
     /// that can't start has failed, which the steps after it can put right;
     /// a chain that changed goes no further.
     async fn ran(&self, turn: &Turn<'_>, clock: &RunClock) -> Result<RunStatus, Halt> {
+        if let Some(b) = &turn.step.built_in {
+            return self.built_in(b, turn, clock).await;
+        }
         let (c, args) = (&turn.step.command, &self.run.args[turn.at]);
         // Its own project's, whose folder, rate limit and history it is.
         let project = turn.step.project;
@@ -159,17 +166,17 @@ impl Steps<'_> {
         // `still` has just held it to where the chain's project is now.
         let home = runs_in(&self.run.project).map(|home| home.display().to_string());
         env.extend(home.map(|home| (CHAIN_FOLDER.to_string(), home)));
-        let running =
-            match commands::run_with_input(&c.line, &cwd, &env, tx, self.run.asker.is_none()) {
-                Ok(running) => running,
-                Err(e) => {
-                    let why = match self.run.asker {
-                        Some(_) => for_asker(&e),
-                        None => format!("{e:#}"),
-                    };
-                    return failed(format!("`{label}` could not start: {why}"));
-                }
-            };
+        let local = self.run.asker.is_none();
+        let running = match self.core.launch(c, &cwd, &env, tx, local) {
+            Ok(running) => running,
+            Err(e) => {
+                let why = match self.run.asker {
+                    Some(_) => for_asker(&e),
+                    None => format!("{e:#}"),
+                };
+                return failed(format!("`{label}` could not start: {why}"));
+            }
+        };
         held.until(running.started);
         let record = record.track(&self.core.ui, clock);
         let running = self.core.add_run(project, c.id, running, None, folder);

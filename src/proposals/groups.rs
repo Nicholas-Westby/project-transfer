@@ -134,14 +134,14 @@ impl Plan {
         });
         for target in &self.targets {
             let asked = asked.next();
-            let id = match *target {
-                Runs::Command(id) => id,
-                Runs::Elsewhere(_) => {
+            let id = match target {
+                Runs::Command(id) => *id,
+                Runs::Elsewhere(_) | Runs::BuiltIn(_) => {
                     return Err("A group holds its own project's commands.".into());
                 }
                 Runs::Item(at) => {
                     let item = earlier
-                        .get(at)
+                        .get(*at)
                         .filter(|i| i.project == p.id && !matches!(i.what, What::Delete { .. }))
                         .ok_or("A group cannot move a command proposed for deletion.")?;
                     match item.state {

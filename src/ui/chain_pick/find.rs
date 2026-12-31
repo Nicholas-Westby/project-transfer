@@ -1,10 +1,13 @@
-//! The menu for the command of a step where there is more to choose from
-//! than shows at once: a field to find one in, the commands of this
-//! project under it and, in sight below those, the way to the others.
+//! The menu for a step: a field to find a command in, those of this project
+//! under it and, in sight below those, the ways to the others and to what
+//! the app does itself.
 
-use super::Of;
-use super::list::{Goes, List, Page, Row, others};
-use crate::chain::{CHAIN_FOLDER, CommandRef};
+use super::Choices;
+use super::built_in::why_not;
+use super::list::{List, others};
+use super::row::{Goes, Page, Pick, Row};
+use crate::chain::CHAIN_FOLDER;
+use crate::plain::caseless;
 use crate::secrets::read_as;
 use crate::ui::found_rows::{self, Lit, arrows};
 use crate::ui::{focus, menu, rows, said, tips, widgets};
@@ -26,9 +29,12 @@ fn elsewhere() -> String {
     )
 }
 
-/// `menu` with all there is for the step `tag`. Returns the command that
-/// was chosen in it.
-pub fn menu(ui: &Ui, menu: menu::Menu, of: Of, tag: &str) -> Option<CommandRef> {
+/// What there is to choose from, and what the step does now.
+type Of<'a> = (Choices<'a>, Option<Pick>);
+
+/// `menu` with all there is for the step `tag`. Returns what was chosen in
+/// it.
+pub fn menu(ui: &Ui, menu: menu::Menu, of: Of, tag: &str) -> Option<Pick> {
     let id = menu.id().with("what it shows");
     let kept = ui.data_mut(|d| d.remove_temp::<Option<Look>>(id));
     let mut look = kept.flatten().filter(|_| menu.is_open());
@@ -91,12 +97,12 @@ impl Look {
 
     /// Shows `page` with the command lit that the step has or, going back,
     /// what led here.
-    fn turn(&mut self, (projects, present): Of, page: Page) {
+    fn turn(&mut self, (choices, present): Of, page: Page) {
         let from = std::mem::replace(&mut self.page, page);
         (self.by_key, self.fresh, self.tall) = (false, true, 0.0);
         self.text.clear();
-        let list = List::new(projects, page, "", present);
-        let now = present.and_then(|which| list.place(Goes::Take(which)));
+        let list = List::new(choices, page, "", present);
+        let now = present.and_then(|pick| list.place(Goes::Take(pick)));
         self.lit.at = list.led(from).or(now).unwrap_or(list.first());
     }
 
@@ -131,10 +137,10 @@ impl Look {
         let edit = TextEdit::singleline(&mut self.text)
             .id(id)
             .hint_text(match self.page {
-                Page::Own if others(of.0.0, of.0.1).next().is_none() => "Search commands",
+                Page::Own if others(of.0.all, of.0.p).next().is_none() => "Search commands",
                 Page::Own => "Search all projects",
                 Page::Others => "Search other projects",
-                Page::Of(_) => "Search these commands",
+                Page::Of(_) | Page::BuiltIn => "Search these commands",
             })
             .desired_width(f32::INFINITY);
         let field = widgets::field(ui, edit);
@@ -173,8 +179,9 @@ impl Look {
                 (self.lit.at, self.by_key) = (n, false);
                 ui.ctx().request_repaint();
             }
-            if let Some(script) = row.line {
-                tips::item_lit(r, script_of(script), lit && self.by_key);
+            let tip = row.script.map(script_of);
+            if let Some(tip) = tip.or(row.about.as_ref().map(RichText::new)) {
+                tips::item_lit(r, tip, lit && self.by_key);
             }
             n += 1;
         };
@@ -186,14 +193,13 @@ impl Look {
             // Each page scrolls by itself.
             ui.push_id(self.page, |ui| {
                 menu::list(ui, room, |ui| {
-                    let mut whose = None;
+                    let mut under = None;
                     for each in &list.rows {
-                        // By its id: two can have one name.
-                        let project = each.project().filter(|_| list.headed);
-                        if project != whose {
-                            whose = project;
+                        let head = each.head.filter(|_| list.headed);
+                        if head != under {
+                            under = head;
                             ui.add_space(4.0);
-                            menu::note(ui, each.of.unwrap_or_default());
+                            menu::note(ui, head.map_or("", |(_, name)| name));
                         }
                         row(ui, each);
                     }
@@ -217,7 +223,10 @@ impl Look {
     fn words(&self, ui: &mut Ui, list: &List) {
         let text = self.text.trim();
         let words = match (list.rows.is_empty(), list.more) {
-            (true, _) if !text.is_empty() => format!("Nothing matches “{text}”."),
+            (true, _) if !text.is_empty() => match why_not(&caseless(text)) {
+                Some(why) => why.into(),
+                None => format!("Nothing matches “{text}”."),
+            },
             (_, 0) if list.rows.iter().any(|row| row.of.is_some()) => elsewhere(),
             (_, 0) => return,
             (_, n) => format!("{n} more. Keep typing to narrow them down."),
@@ -249,14 +258,14 @@ impl Look {
 }
 
 /// One row, lit where Enter takes it.
-fn line(ui: &mut Ui, row: &Row, lit: bool, present: Option<CommandRef>) -> Response {
+fn line(ui: &mut Ui, row: &Row, lit: bool, present: Option<Pick>) -> Response {
     let r = focus::keep(ui, row.goes, |ui| {
         found_rows::row(ui, lit, row.shown(), &row.detail)
     });
     let name = row.said();
     match (row.goes, present) {
-        (Goes::Take(which), Some(present)) => {
-            let now = which == present;
+        (Goes::Take(pick), Some(present)) => {
+            let now = pick == present;
             r.widget_info(|| WidgetInfo::selected(Role::Button, true, now, &name));
             r
         }

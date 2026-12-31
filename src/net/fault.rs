@@ -5,6 +5,7 @@
 
 use super::client::NotThePairedComputer;
 use super::older::OlderVersion;
+use crate::model::Direction;
 use std::fmt;
 
 /// Where an error happened.
@@ -24,6 +25,7 @@ impl Place {
     pub fn of(e: &anyhow::Error) -> Place {
         let there = e.downcast_ref::<OnPeer>().is_some()
             || e.downcast_ref::<OlderVersion>().is_some()
+            || e.downcast_ref::<NotAllowed>().is_some()
             // A refusal of the other computer's, as any other it sends.
             || e.downcast_ref::<super::TooSoon>().is_some();
         if there {
@@ -55,6 +57,33 @@ impl std::error::Error for OnPeer {}
 pub fn on_peer(text: impl Into<String>) -> anyhow::Error {
     anyhow::Error::new(OnPeer(text.into()))
 }
+
+/// The computer called `by` lets this one push or pull nothing.
+#[derive(Debug)]
+pub struct NotAllowed {
+    pub by: String,
+    pub direction: Direction,
+}
+
+impl NotAllowed {
+    /// `me` is what this computer is called where that is read.
+    pub fn said(&self, me: &str) -> String {
+        let NotAllowed { by, direction } = self;
+        let (go, going) = match direction {
+            Direction::Push => ("push to", "pushing"),
+            Direction::Pull => ("pull from", "pulling"),
+        };
+        format!("{by} doesn't let {me} {go} it. Allow {going} for it on {by}, then try again.")
+    }
+}
+
+impl fmt::Display for NotAllowed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.said("this computer"))
+    }
+}
+
+impl std::error::Error for NotAllowed {}
 
 /// A connection that failed, in the words of its error.
 #[derive(Debug)]

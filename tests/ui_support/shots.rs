@@ -3,6 +3,7 @@
 mod approvals;
 mod batch;
 mod between;
+mod chain_tasks;
 mod chains;
 mod chains_elsewhere;
 mod commands;
@@ -276,6 +277,7 @@ pub fn all(dir: &Path) {
     file_grants::all(dir);
     compare::all(dir);
     environment::all(dir);
+    chain_tasks::all(dir);
     scratchpad::all(dir);
     scratchpad::files(dir);
     scratchpad::low(dir);

@@ -25,13 +25,14 @@ mod built_in;
 mod hidden;
 use crate::model::FolderId;
 pub use between::{Between, anyway, may_anyway};
+pub(crate) use built_in::for_a_step;
 pub use built_in::{
     COMPARE_DESCRIPTION, COMPARE_PROJECT, COMPARE_PROJECT_LABEL, ENVIRONMENT,
     ENVIRONMENT_DESCRIPTION, ENVIRONMENT_LABEL, ENVIRONMENT_LINE, PULL_FILES, PULL_FILES_LABEL,
     PUSH_FILES, PUSH_FILES_LABEL, STATUS_DESCRIPTION, TRANSFER_STATUS, TRANSFER_STATUS_LABEL,
-    builtin, compare_project, configuration, environment, file_description, may_pull, may_push,
-    pull_files, pull_offers, pulled_by_others, push_files, push_offers, pushed_by_others, runs_app,
-    transfer_status,
+    allowed_step, builtin, compare_project, configuration, environment, file_description, may_pull,
+    may_push, pull_files, pull_offers, pulled_by_others, push_files, push_offers, pushed_by_others,
+    runs_app, transfer_status,
 };
 pub use hidden::HIDDEN;
 pub(crate) use hidden::{public_line, stands_in};
@@ -79,6 +80,9 @@ pub fn placed_by_user(all: &[Project], p: &Project, folder: FolderId) -> Option<
         .any(|c| builtin(c) == Some(TRANSFER_STATUS) && runs_for_others(c))
     {
         return Some("other computers check this project's transfer status");
+    }
+    if chain::copied_for_others(p) {
+        return Some("other computers run a chain that copies or compares its files");
     }
     let runs = p.primary == folder && run_by_others(all, p);
     runs.then_some("other computers run this project's commands in it")

@@ -1,8 +1,11 @@
-//! What the menu for the command of a step lists: this project's commands,
-//! the other projects that have some, those of one of them, or what was
-//! typed for, here first and then in the others.
+//! What the menu for a step lists: this project's commands, the other
+//! projects that have some, those of one of them, what the app does itself,
+//! or what was typed for, here first and then in the others.
 
-use crate::chain::{CommandRef, eligible, member, runs_in, titled};
+use super::Choices;
+use super::built_in::{self, BUILT_IN};
+use super::row::{Goes, Head, Page, Pick, Row, Way};
+use crate::chain::{CommandRef, eligible, member, runs_in};
 use crate::model::{Command, Project, ProjectId};
 use crate::plain::caseless;
 use crate::ui::command_search::matches;
@@ -15,81 +18,12 @@ const SHOWN: usize = 30;
 /// The way on to the other projects, and the head of what it leads to.
 const OTHERS: &str = "From another project";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Page {
-    /// The commands of the chain's own project.
-    Own,
-    /// The other projects that have commands.
-    Others,
-    /// The commands of one of those.
-    Of(ProjectId),
-}
-
-/// What choosing a row does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Goes {
-    To(Page),
-    Take(CommandRef),
-}
-
-/// What a row is to the page it is on.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Way {
-    Command,
-    /// The one the step has, where it stands under no project's name.
-    Present,
-    On,
-    Back,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Row<'a> {
-    title: &'a str,
-    way: Way,
-    /// In small letters at its end.
-    pub detail: String,
-    /// What a command runs.
-    pub line: Option<&'a str>,
-    /// What the project of a command is called, if it isn't the chain's own.
-    pub of: Option<&'a str>,
-    pub goes: Goes,
-}
-
-impl Row<'_> {
-    pub fn shown(&self) -> String {
-        match self.way {
-            Way::Back => format!("‹  {}", self.title),
-            Way::Present => titled(self.title, self.of),
-            Way::On | Way::Command => self.title.into(),
-        }
-    }
-
-    /// What a screen reader says of it, which sees no arrow or heading.
-    pub fn said(&self) -> String {
-        match (self.way, self.goes) {
-            (Way::Back, Goes::To(Page::Own)) => {
-                format!("{}, back to this project's commands", self.title)
-            }
-            (Way::Back, _) => format!("{}, back to the projects", self.title),
-            _ => titled(self.title, self.of),
-        }
-    }
-
-    /// The project that `of` names.
-    pub fn project(&self) -> Option<ProjectId> {
-        match self.goes {
-            Goes::Take(which) => which.project,
-            Goes::To(_) => None,
-        }
-    }
-}
-
 #[derive(Debug)]
 pub struct List<'a> {
     /// The way back to the page before this one.
     pub back: Option<Row<'a>>,
     pub rows: Vec<Row<'a>>,
-    /// Whether the commands of another project stand under its name.
+    /// Whether rows stand under what they are of.
     pub headed: bool,
     /// How many more were found than show.
     pub more: usize,
@@ -98,25 +32,26 @@ pub struct List<'a> {
 }
 
 impl<'a> List<'a> {
-    /// For a step of a chain of `p` that has the command `present` now, on
-    /// `page` or, once there is some, for `text`.
-    pub fn new(
-        (all, p): (&'a [Project], &'a Project),
-        page: Page,
-        text: &str,
-        present: Option<CommandRef>,
-    ) -> List<'a> {
+    /// For a step that does `present` now, on `page` or, once there is
+    /// some, for `text`.
+    pub fn new(from: Choices<'a>, page: Page, text: &str, present: Option<Pick>) -> List<'a> {
+        let Choices { all, p, computers } = from;
         let query = caseless(text.trim());
         let others = sorted(all, p);
         // Without commands of its own, there is nothing to pass on the way.
-        let home = p.commands.iter().any(eligible).then_some(Page::Own);
-        let page = match (page, home, &others[..]) {
-            (Page::Own, None, [one]) => Page::Of(one.id),
-            (Page::Own, None, [_, ..]) => Page::Others,
-            // One that went meanwhile.
-            (Page::Of(id), ..) if !others.iter().any(|o| o.id == id) => Page::Others,
-            _ => page,
+        let first = match &others[..] {
+            _ if p.commands.iter().any(eligible) => Page::Own,
+            [] => Page::BuiltIn,
+            [one] => Page::Of(one.id),
+            _ => Page::Others,
         };
+        let page = match page {
+            Page::Own => first,
+            // One that went meanwhile.
+            Page::Of(id) if !others.iter().any(|o| o.id == id) => Page::Others,
+            page => page,
+        };
+        let back = |title: &'a str, to: Page| (page != first).then(|| way(title, Way::Back, to));
         let mut list = List {
             back: None,
             rows: Vec::new(),
@@ -127,13 +62,21 @@ impl<'a> List<'a> {
         match page {
             Page::Own => {
                 list.add(p, p, &query);
-                match query.is_empty() {
-                    true => list.end = end((all, p), &others, present),
-                    false => list.add_found(p, &others, &query),
+                if !query.is_empty() {
+                    let (built_in, by_name) = built_in::found(computers, &query);
+                    // One that only other words lead to is a guess, which
+                    // stands below what has the word in its name.
+                    let (first, last) = match by_name {
+                        true => (built_in, Vec::new()),
+                        false => (Vec::new(), built_in),
+                    };
+                    list.add_built_in(first);
+                    list.add_found(p, &others, &query);
+                    list.add_built_in(last);
                 }
             }
             Page::Others => {
-                list.back = home.map(|own| way(OTHERS, Way::Back, own));
+                list.back = back(OTHERS, first);
                 match query.is_empty() {
                     true => list.rows = others.iter().map(|o| project(p, o)).collect(),
                     false => list.add_found(p, &others, &query),
@@ -143,14 +86,22 @@ impl<'a> List<'a> {
                 if let Some(one) = others.iter().find(|o| o.id == id) {
                     // With one other project there is no list of them.
                     let from = match others.len() {
-                        1 => home,
-                        _ => Some(Page::Others),
+                        1 => first,
+                        _ => Page::Others,
                     };
-                    list.back = from.map(|from| way(&one.name, Way::Back, from));
+                    list.back = back(&one.name, from);
                     list.headed = list.back.is_none();
                     list.add(p, one, &query);
                 }
             }
+            Page::BuiltIn => {
+                list.back = back(BUILT_IN, first);
+                list.headed = true;
+                list.rows = built_in::found(computers, &query).0;
+            }
+        }
+        if page == first && query.is_empty() {
+            list.end = end(from, (page, &others), present);
         }
         if let Some(present) = present {
             let mut rows = list.rows.iter_mut().chain(&mut list.end);
@@ -185,6 +136,15 @@ impl<'a> List<'a> {
     fn add(&mut self, p: &Project, of: &'a Project, query: &str) {
         let found = found(of, query, "").into_iter();
         self.rows.extend(found.map(|c| command(p, of, c)));
+    }
+
+    /// `rows` of what the app does itself, all under one name.
+    fn add_built_in(&mut self, rows: Vec<Row<'a>>) {
+        self.rows.extend(rows.into_iter().map(|r| Row {
+            head: Some((Head::BuiltIn, BUILT_IN)),
+            ..r
+        }));
+        self.headed = true;
     }
 
     /// The commands of `others` that fit `query`, by project: those first
@@ -240,13 +200,16 @@ fn found<'a>(project: &'a Project, query: &str, whose: &str) -> Vec<&'a Command>
 
 /// The command `c` of `of`, for a chain of `p`.
 fn command<'a>(p: &Project, of: &'a Project, c: &'a Command) -> Row<'a> {
+    let whose = (of.id != p.id).then_some(of.name.as_str());
     Row {
-        title: &c.label,
-        way: Way::Command,
+        title: c.label.as_str().into(),
+        way: Way::Take,
         detail: String::new(),
-        line: Some(&c.line),
-        of: (of.id != p.id).then_some(of.name.as_str()),
-        goes: Goes::Take(CommandRef::new(of.id, c.id, p.id)),
+        script: Some(&c.line),
+        about: None,
+        of: whose,
+        head: whose.map(|name| (Head::Project(of.id), name)),
+        goes: Goes::Take(Pick::Command(CommandRef::new(of.id, c.id, p.id))),
     }
 }
 
@@ -268,37 +231,59 @@ fn project<'a>(p: &Project, other: &'a Project) -> Row<'a> {
 
 fn way(title: &str, way: Way, to: Page) -> Row<'_> {
     Row {
-        title,
+        title: title.into(),
         way,
         detail: match way {
             Way::On => "›".into(),
             _ => String::new(),
         },
-        line: None,
+        script: None,
+        about: None,
         of: None,
+        head: None,
         goes: Goes::To(to),
     }
 }
 
-/// Under this project's commands: the one the step has, where that is
-/// another project's, and the way to the others.
+/// Under the rows of the page that shows first: what the step does, where
+/// that isn't one of them, and the ways on.
 fn end<'a>(
-    (all, p): (&'a [Project], &'a Project),
-    others: &[&'a Project],
-    present: Option<CommandRef>,
+    from: Choices<'a>,
+    (page, others): (Page, &[&'a Project]),
+    present: Option<Pick>,
 ) -> Vec<Row<'a>> {
-    let present = present.and_then(|which| member(all, p, which));
-    let present = present.filter(|f| f.elsewhere).map(|f| Row {
+    let present = match present {
+        Some(Pick::Command(which)) => {
+            let found = member(from.all, from.p, which).filter(|f| f.elsewhere);
+            found.map(|f| command(from.p, f.project, f.command))
+        }
+        Some(built_in @ Pick::BuiltIn(..)) => {
+            let mut rows = built_in::rows(from.computers).into_iter();
+            rows.find(|r| r.goes == Goes::Take(built_in))
+        }
+        None => None,
+    };
+    let present = present.map(|row| Row {
         way: Way::Present,
-        ..command(p, f.project, f.command)
+        ..row
     });
-    let on = match others {
+    let projects = match others {
         [] => None,
         [one] => Some(Page::Of(one.id)),
         _ => Some(Page::Others),
     };
-    let on = on.map(|page| way(OTHERS, Way::On, page));
-    present.into_iter().chain(on).collect()
+    let projects = projects.map(|to| (OTHERS, to));
+    let ways = projects.into_iter().chain([(BUILT_IN, Page::BuiltIn)]);
+    let ways = ways.filter(|(_, to)| *to != page);
+    let ways = ways.map(|(title, to)| way(title, Way::On, to));
+    let shown = |r: &Row| match page {
+        Page::Own => true,
+        // It is among the rows of that page.
+        Page::Of(id) => r.head.map(|(head, _)| head) != Some(Head::Project(id)),
+        Page::BuiltIn => r.of.is_some(),
+        Page::Others => true,
+    };
+    present.filter(shown).into_iter().chain(ways).collect()
 }
 
 #[cfg(test)]

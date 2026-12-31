@@ -20,6 +20,7 @@ mod cards;
 mod cards_list;
 mod cards_sides;
 mod chain_editor;
+mod chain_tasks;
 mod chains;
 mod chains_elsewhere;
 mod chains_elsewhere_menu;

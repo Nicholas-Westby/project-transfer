@@ -225,7 +225,9 @@ impl<'s> Steps<'s> {
         }
     }
 
-    fn show(&self, text: &str, stderr: bool) {
+    /// Adds a line to the output here alone, which another computer that
+    /// asked for the run doesn't get.
+    pub(super) fn show(&self, text: &str, stderr: bool) {
         let line = OutputLine::new(stderr, text);
         self.core.ui.update(|s| {
             if let Some(r) = s.command_runs.get_mut(&self.run.id) {

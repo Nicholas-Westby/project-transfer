@@ -87,7 +87,7 @@ impl Core {
             );
             let begins = || tell(RunEvent::Started);
             let report = self.check_status(conn, &cmd, false, begins).await?;
-            for line in report.lines(&cmd.computer_name) {
+            for line in report.lines(&cmd.computer_name, None) {
                 tell(RunEvent::Printed(line));
             }
             return Ok(RunEnd {

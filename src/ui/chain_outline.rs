@@ -4,24 +4,23 @@
 use super::chain_choices::{limits, repeat, when};
 use super::chain_editor::{Limits, Path};
 use super::chain_moves::{Edit, Way, apply, target};
-use super::chain_pick::pick;
+use super::chain_pick::{Choices, pick};
 use super::command_fields::named;
 use super::theme::{self, Palette};
 use super::tips::Tips as _;
 use super::{rows, said, widgets};
-use crate::chain::{Before, Chain, CommandRef, Found, Group, Item};
-use crate::chain::{MAX_DEPTH, Step, When, gone_title, member, number};
-use crate::model::Project;
+use crate::chain::{Before, Chain, Does, Group, Item, MAX_DEPTH, Step, When, number};
 use egui::{Button, Frame, Id, Margin, RichText, TextEdit, Ui, UiBuilder, vec2};
+use step::step;
 
-/// What to say under a step with this command, if anything.
-type About<'a> = &'a dyn Fn(CommandRef, Found) -> Option<String>;
+mod step;
+
+/// What to say under a step that does this, if anything.
+type About<'a> = &'a dyn Fn(&Does) -> Option<String>;
 
 /// What the rows go by, and what they were asked for this frame.
 struct Rows<'a> {
-    /// Every project here, and the one whose chain it is.
-    all: &'a [Project],
-    p: &'a Project,
+    from: Choices<'a>,
     /// The chain as it was before this frame, to see what can move.
     was: &'a Chain,
     limits: &'a mut Limits,
@@ -60,11 +59,10 @@ impl Focus {
     }
 }
 
-/// The steps of `chain`, one of `p`, to change, with a button to add one at
-/// each end.
+/// The steps of `chain` to change, with a button to add one at each end.
 pub(super) fn outline(
     ui: &mut Ui,
-    (all, p): (&[Project], &Project),
+    from: Choices,
     chain: &mut Chain,
     limits: &mut Limits,
     about: About<'_>,
@@ -72,8 +70,7 @@ pub(super) fn outline(
     let next = Id::unique("where the keyboard goes next in the chain");
     let was = chain.clone();
     let mut rows = Rows {
-        all,
-        p,
+        from,
         was: &was,
         limits,
         about,
@@ -144,60 +141,6 @@ fn numbered(at: &[usize]) -> String {
         .fold(String::new(), |within, n| number(&within, *n))
 }
 
-fn step(ui: &mut Ui, rows: &mut Rows, s: &mut Step, at: &Path, (number, tag): (&str, &str)) {
-    let found = member(rows.all, rows.p, s.command);
-    let c = found.map(|f| f.command);
-    let muted = Palette::of(ui.ctx()).muted();
-    let row = rows::Ends::new(ui, ("chain step", at)).least(205.0);
-    let (picked, ()) = row.truncate().show(
-        ui,
-        |ui| {
-            widgets::badge(ui, number);
-            let label = match found {
-                Some(found) => found.title(),
-                None => gone_title(rows.all, rows.p, s.command),
-            };
-            // Room for some of what it runs beside its name. Whose it is
-            // matters more than that, so one of another project gets more.
-            let share = match found {
-                Some(found) if found.elsewhere => 0.8,
-                Some(_) => 0.65,
-                None => 1.0,
-            };
-            let (_, picked) = ui
-                .scope(|ui| {
-                    ui.set_max_width(ui.available_width() * share);
-                    pick(ui, (rows.all, rows.p), Some(s.command), &label, tag)
-                })
-                .inner;
-            if let Some(c) = c {
-                let line = c.line.lines().next().unwrap_or_default();
-                ui.label(widgets::small_mono(line).color(muted))
-                    .tip(widgets::mono(&c.line));
-            }
-            picked
-        },
-        |ui| {
-            repeat(ui, &mut s.repeat, tag);
-            controls(ui, rows, at, tag);
-        },
-    );
-    limits(ui, &mut s.repeat, tag, at, rows.limits);
-    if let Some(n) = c.and_then(|c| c.minimum_s) {
-        widgets::small_muted(ui, super::command_fields::step_rate(n));
-    }
-    let about = match found {
-        Some(f) => (rows.about)(s.command, f),
-        None => Some("Choose another command for this step, or remove it.".into()),
-    };
-    if let Some(about) = about {
-        widgets::caution(ui, &about);
-    }
-    if let Some(command) = picked {
-        s.command = command;
-    }
-}
-
 fn group(ui: &mut Ui, rows: &mut Rows, g: &mut Group, at: &mut Path, (number, tag): (&str, &str)) {
     let name_it = matches!(&rows.focus, Some(Focus::Name(new)) if new == at);
     frame(ui).show(ui, |ui| {
@@ -240,7 +183,7 @@ fn add(ui: &mut Ui, rows: &mut Rows, items: &mut Vec<Item>, at: &Path) {
         false => When::AllPassed,
     };
     let mut buttons = |ui: &mut Ui| {
-        let (r, picked) = pick(ui, (rows.all, rows.p), None, "+ Add step", &tag);
+        let (r, picked) = pick(ui, rows.from, None, "+ Add step", &tag);
         if matches!(&rows.focus, Some(Focus::Add(to)) if to == at) {
             r.request_focus();
         }

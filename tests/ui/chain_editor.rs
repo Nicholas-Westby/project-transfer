@@ -41,7 +41,7 @@ fn a_pointer_can_build_reorder_and_save_a_nested_chain() {
         .steps
         .numbered()
         .into_iter()
-        .map(|(n, s)| (n, s.command))
+        .map(|(n, s)| (n, s.command.clone()))
         .collect();
     let want = [
         ("1.1.1".into(), DEPS.into()),

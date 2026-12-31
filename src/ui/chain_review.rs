@@ -4,14 +4,14 @@
 //! click is refused rather than run unseen.
 
 use super::chain_editor::{self, live};
-use super::chain_view::{StepValues, steps_with_boxes};
+use super::chain_view::{On, StepValues, steps_with_boxes};
 use super::input_files::Chooser;
 use super::input_values::Judge;
 use super::run_sheet::description;
 use super::{App, Sheet, dialogs, widgets};
 use crate::chain::{Chain, runs_in};
 use crate::core::{Action, UiState};
-use crate::model::{CommandId, Os, Project, ProjectId};
+use crate::model::{CommandId, Project, ProjectId};
 use egui::Ui;
 
 const HOW_IT_RUNS: &str = "Check each command before you run the chain. Steps run from top to \
@@ -96,8 +96,7 @@ impl App {
                 }
                 widgets::small_muted(ui, HOW_IT_RUNS);
                 ui.add_space(8.0);
-                let on = (judge, Os::current());
-                steps_with_boxes(ui, shown, &mut d.values, on, chooser);
+                steps_with_boxes(ui, shown, &mut d.values, (judge, On::here()), chooser);
             });
             let label = match (&now, changed) {
                 (Err(_), _) if needs_folder.is_some() => "Choose primary folder…",

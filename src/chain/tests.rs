@@ -58,7 +58,9 @@ fn groups_in_groups_and_how_often_each_runs_are_kept() {
 fn a_step_goes_by_where_it_stands() {
     let numbers = |c: &Chain| -> Vec<(String, Uuid)> {
         let steps = c.numbered().into_iter();
-        steps.map(|(n, s)| (n, s.command.id)).collect()
+        steps
+            .map(|(n, s)| (n, s.command.command().unwrap().id))
+            .collect()
     };
     let want = [("1", BUILD), ("2.1", TEST), ("2.2.1", BUILD), ("3", DEPLOY)];
     let want: Vec<_> = want.iter().map(|(n, c)| (n.to_string(), *c)).collect();
