@@ -18,11 +18,15 @@ impl Window {
     }
 
     fn over(previews: Previews) -> Window {
-        Window {
+        let w = Window {
             ctx: Context::default(),
             previews,
             focused: true,
-        }
+        };
+        // It has the keyboard before a sheet opens. Were it to come with the
+        // first files, they would be read once more for that.
+        w.frame(&[]);
+        w
     }
 
     /// A frame with a card for each of `paths` in sight.

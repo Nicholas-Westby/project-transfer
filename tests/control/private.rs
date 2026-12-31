@@ -2,6 +2,7 @@
 use crate::{
     api_support::api,
     chain_support::{chain, step},
+    core_support::wait,
     remote_support::*,
 };
 use project_transfer::{command_text::CommandText, core::Action};
@@ -48,6 +49,11 @@ test "$CONFIG_PASSWORD" = 'secret$exact' && echo "Ready $INPUT_VERSION""#,
         assert!(ran["stdout"].as_str().unwrap().contains("Ready 2"), "{ran}");
         assert_eq!(ran["exit_code"], 0);
         use project_transfer::{core::Outcome, model::groups::Row};
+        // The answer can be here before the host noted the end of the run.
+        wait(&pair.host, "the run to be over on the host", |s| {
+            let run = s.history.recent(garden, Row::Here(cmd)).next();
+            run.is_some_and(|r| r.outcome != Outcome::Running)
+        });
         for (history, row) in [
             (pair.host.state().history.clone(), Row::Here(cmd)),
             (

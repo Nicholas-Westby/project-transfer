@@ -157,23 +157,6 @@ fn runs_in_the_given_folder() {
 
 #[cfg(unix)]
 #[test]
-fn stop_kills_children_too() {
-    let dir = tempfile::tempdir().unwrap();
-    let (tx, rx) = mpsc::channel();
-    // It lasts longer than the test waits, so only Stop can end it in time.
-    let line = "echo up; sleep 300; echo unreachable";
-    let running = run(line, dir.path(), &[], tx).unwrap();
-    // Past anything a start-up file of the shell says on a busy computer.
-    let up = |o: &CommandOutput| matches!(o, CommandOutput::Line { text, .. } if text == "up");
-    while !up(&rx.recv_timeout(Duration::from_secs(HANGS)).unwrap()) {}
-    running.stop();
-    let got = collect(&rx, HANGS);
-    assert_eq!(code(&got), None, "{got:?}");
-    assert!(!got.iter().any(|o| matches!(o, CommandOutput::Line { .. })));
-}
-
-#[cfg(unix)]
-#[test]
 fn invalid_utf8_does_not_end_the_stream() {
     let dir = tempfile::tempdir().unwrap();
     let (tx, rx) = mpsc::channel();
@@ -193,52 +176,6 @@ fn invalid_utf8_does_not_end_the_stream() {
         open: false,
     }));
     assert_eq!(code(&got), Some(0));
-}
-
-#[cfg(unix)]
-#[test]
-fn stop_works_while_a_background_child_holds_the_pipes() {
-    let dir = tempfile::tempdir().unwrap();
-    let (tx, rx) = mpsc::channel();
-    // It lasts longer than the test waits, so only Stop can end it in time.
-    let running = run("sleep 300 & echo started", dir.path(), &[], tx).unwrap();
-    assert!(matches!(
-        rx.recv_timeout(Duration::from_secs(HANGS)),
-        Ok(CommandOutput::Line { .. })
-    ));
-    // Until the shell itself is gone, which leaves the child with the pipes.
-    let end = Instant::now() + Duration::from_secs(HANGS);
-    // SAFETY: signal 0 only asks whether the process is there.
-    while unsafe { libc::kill(running.pid as i32, 0) } == 0 {
-        assert!(Instant::now() < end, "the shell never ended");
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    running.stop();
-    let got = collect(&rx, HANGS);
-    assert!(
-        matches!(got.last(), Some(CommandOutput::Exited { .. })),
-        "{got:?}"
-    );
-}
-
-#[cfg(windows)]
-#[test]
-fn stop_ends_what_the_shell_started_on_windows() {
-    let dir = tempfile::tempdir().unwrap();
-    let (tx, rx) = mpsc::channel();
-    // ping is a child process holding the inherited stderr pipe, as a dev
-    // server would; killing only PowerShell would leave it running. It lasts
-    // longer than the test waits, so only Stop can end it in time.
-    let line = "Write-Output started; ping -n 300 127.0.0.1 > $null";
-    let running = run(line, dir.path(), &[], tx).unwrap();
-    assert!(matches!(
-        rx.recv_timeout(Duration::from_secs(HANGS)),
-        Ok(CommandOutput::Line { .. })
-    ));
-    running.stop();
-    let got = collect(&rx, HANGS);
-    // Not a code, which would read as the command's own.
-    assert_eq!(code(&got), None, "{got:?}");
 }
 
 #[test]

@@ -127,8 +127,10 @@ fn turned_off_nothing_is_checked_until_it_is_on_again() {
 fn the_window_learns_when_the_next_round_is_due() {
     let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (a, _b) = paired(da.path(), db.path());
-    let web = project(&a, da.path(), "web", &[("index.html", "<p>hi</p>")]);
+    // The group that shows is checked too, so the first round can come before
+    // the star.
     let before = now_ms();
+    let web = project(&a, da.path(), "web", &[("index.html", "<p>hi</p>")]);
     a.act(Action::Star(web, true));
     wait(&a, "the next round, 15 minutes after the first", |s| {
         next_in(s, 15, before)
@@ -156,8 +158,8 @@ fn the_window_learns_when_the_next_round_is_due() {
 fn a_new_interval_takes_away_the_time_worked_out_for_the_old_one() {
     let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (a, b) = paired(da.path(), db.path());
-    let web = project(&a, da.path(), "web", &[("index.html", "<p>hi</p>")]);
     let before = now_ms();
+    let web = project(&a, da.path(), "web", &[("index.html", "<p>hi</p>")]);
     a.act(Action::Star(web, true));
     wait(&a, "the next round, 15 minutes after the first", |s| {
         next_in(s, 15, before)

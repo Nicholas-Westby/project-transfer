@@ -93,7 +93,8 @@ fn both_computers_say_how_long_a_chain_took() {
     ends(&pair, garden, serves, true, stopped);
 }
 
-/// The host goes while a run is under way there.
+/// The host goes while a run is under way there. It ends the run as it goes,
+/// and may or may not get to say so.
 #[test]
 fn a_run_that_is_lost_says_after_how_long() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -112,11 +113,11 @@ fn a_run_that_is_lost_says_after_how_long() {
         s.remote_runs[&key].clock.next_second().is_none()
     });
     let took = sandbox.state().remote_runs[&key].clock.read();
-    let line = format!(
-        "`Serve` in `garden` on {name} failed after {}: ",
-        run_time(took.expect("a time"))
-    );
-    wait(&sandbox, &line, |s| {
-        s.activity.iter().any(|l| l.text.starts_with(&line))
+    let took = run_time(took.expect("a time"));
+    let ends = ["failed after", "was stopped after"]
+        .map(|how| format!("`Serve` in `garden` on {name} {how} {took}"));
+    wait(&sandbox, &ends[0], |s| {
+        let mut said = s.activity.iter();
+        said.any(|l| ends.iter().any(|end| l.text.starts_with(end)))
     });
 }

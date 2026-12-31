@@ -2,6 +2,32 @@ use super::super::Shelf;
 use super::*;
 use crate::manifest::{Entry, Kind};
 use std::fs;
+use std::time::{Duration, Instant};
+
+/// A data home. What came into it is removed by a thread of its own, which
+/// has to be done before the home goes, or a part of it would stay.
+struct Home(tempfile::TempDir);
+
+impl Home {
+    fn new() -> Home {
+        Home(tempfile::tempdir().unwrap())
+    }
+
+    fn path(&self) -> &Path {
+        self.0.path()
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let files = self.path().join("scratchpad-files");
+        let left = || fs::read_dir(&files).is_ok_and(|mut all| all.next().is_some());
+        let by = Instant::now() + Duration::from_secs(10);
+        while left() && Instant::now() < by {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}
 
 /// A folder `beds` with a file in it that came from another computer.
 fn came(home: &Path) -> Vec<Attached> {
@@ -21,7 +47,7 @@ fn came(home: &Path) -> Vec<Attached> {
 
 #[test]
 fn what_came_is_kept_for_every_note_that_names_it() {
-    let home = tempfile::tempdir().unwrap();
+    let home = Home::new();
     let all = came(home.path());
     let known = Known::of(&[], &all);
     let beds = &all[0].path;
@@ -38,7 +64,7 @@ fn what_came_is_kept_for_every_note_that_names_it() {
 #[cfg(unix)]
 #[test]
 fn a_link_to_what_came_keeps_it_too() {
-    let home = tempfile::tempdir().unwrap();
+    let home = Home::new();
     let all = came(home.path());
     let link = home.path().join("link");
     std::os::unix::fs::symlink(all[0].path.join("mint.txt"), &link).unwrap();
@@ -48,7 +74,7 @@ fn a_link_to_what_came_keeps_it_too() {
 
 #[test]
 fn a_file_of_this_computer_is_looked_at_again_unless_the_note_has_it() {
-    let home = tempfile::tempdir().unwrap();
+    let home = Home::new();
     let plan = home.path().join("plan.txt");
     fs::write(&plan, "mint").unwrap();
     let old = [Attached::look(&plan).unwrap()];

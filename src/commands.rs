@@ -55,19 +55,32 @@ impl Running {
             return;
         }
         #[cfg(unix)]
-        // The command runs in its own process group, so this also reaches
-        // anything the shell started (a `sleep`, a dev server).
-        // SAFETY: kill(2) takes plain integers and touches no Rust memory. The
-        // negative pid targets the group we created; `done` is only set once
-        // every group member has closed its pipes, so the pgid cannot have
-        // been recycled.
-        unsafe {
-            libc::kill(-(self.pid as i32), libc::SIGKILL);
-        }
+        self.end_group();
         #[cfg(windows)]
         // Ends the shell and everything it started, so their pipes close and
         // the reader threads finish.
         self.job.terminate();
+    }
+
+    /// The command runs in its own process group, so this also reaches
+    /// anything the shell started (a `sleep`, a dev server).
+    #[cfg(unix)]
+    fn end_group(&self) {
+        /// Linux ends a group in one step. macOS lists it first, and what one
+        /// of them starts in that moment goes on: so again until none is left.
+        /// One that the system itself holds up can stay for longer.
+        const TIMES: usize = if cfg!(target_os = "macos") { 50 } else { 1 };
+        for _ in 0..TIMES {
+            // SAFETY: kill(2) takes plain integers and touches no Rust memory.
+            // The negative pid targets the group we created; `done` is only set
+            // once every group member has closed its pipes, so the pgid cannot
+            // have been recycled.
+            let some = unsafe { libc::kill(-(self.pid as i32), libc::SIGKILL) } == 0;
+            if !some {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
     }
 }
 
@@ -254,6 +267,9 @@ mod output_tests;
 #[cfg(all(test, windows))]
 #[path = "commands_powershell_tests.rs"]
 mod powershell_tests;
+#[cfg(test)]
+#[path = "commands_stop_tests.rs"]
+mod stop_tests;
 #[cfg(test)]
 #[path = "commands_tests.rs"]
 mod tests;

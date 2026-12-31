@@ -47,4 +47,6 @@ fn local_runs_keep_their_own_values_only_until_cleared_or_restarted() {
     let again = start(dir.path());
     assert_eq!(again.state().me.remote_timeout, minutes);
     assert!(again.state().history.recent(garden, row).next().is_none());
+    // It still writes its settings, and would leave the folder behind.
+    again.settle();
 }
