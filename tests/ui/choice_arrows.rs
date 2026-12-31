@@ -191,6 +191,22 @@ fn the_arrows_stay_among_help_topics_and_kinds_of_command() {
         ],
     );
     keeps(&mut h, "kinds of command", &kinds);
+    click(&mut h, "Built-in commands");
+    let built_in = named(
+        &h,
+        &[
+            "Pull files",
+            "Push files",
+            "Transfer status",
+            "Compare project",
+            "Continuous push",
+            "Continuous pull",
+            "Environment",
+            "Backup",
+            "Restore",
+        ],
+    );
+    keeps(&mut h, "built-in commands", &built_in);
 }
 
 /// A menu is egui's to steer: Up and Down go round it, and Left goes back

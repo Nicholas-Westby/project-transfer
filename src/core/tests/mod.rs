@@ -12,6 +12,7 @@ mod chains_elsewhere;
 mod chains_elsewhere_shared;
 mod chains_shared;
 mod chains_steps;
+mod continuous;
 mod control;
 mod described;
 mod found;
@@ -63,6 +64,7 @@ pub(super) fn opts(dir: &Path) -> StartOptions {
         updates: Updates::Off,
         control: ControlPort::Never,
         program: None,
+        pace: Default::default(),
     }
 }
 

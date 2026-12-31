@@ -26,6 +26,13 @@ pub const DEFAULT_IGNORES: &[&str] = &[
     "target/",
     ".DS_Store",
     "Thumbs.db",
+    // What Office, LibreOffice, Vim and Emacs keep beside a file that is
+    // open, or write as they save it.
+    "~$*",
+    "~*.tmp",
+    ".~lock.*#",
+    ".*.swp",
+    ".#*",
     ".vs/",
     ".idea/",
     "__pycache__/",

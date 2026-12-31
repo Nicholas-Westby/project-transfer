@@ -130,6 +130,7 @@ impl App {
             Goes::Inbox => self.view.sheet = Sheet::Inbox,
             Goes::Computers => self.view.sheet = Sheet::Computers,
             Goes::Help => self.view.sheet = Sheet::Help(help::Draft::default()),
+            Goes::HelpOn(text) => self.view.sheet = Sheet::Help(help::Draft::searching(text)),
         }
     }
 

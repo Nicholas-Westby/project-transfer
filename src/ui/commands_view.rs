@@ -115,6 +115,9 @@ impl App {
         if let Some(op) = crate::backup::Operation::of(c) {
             return self.configuration_row(s, ui, p, c, op);
         }
+        if let Some(set) = remote_commands::Continuous::of(c) {
+            return self.continuous_row(ui, s, p, (c, set));
+        }
         // The app runs this one itself, with all a run has.
         let app = remote_commands::runs_app(c);
         if remote_commands::builtin(c).is_some() && !app {

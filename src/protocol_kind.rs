@@ -38,6 +38,8 @@ impl Request {
             Request::CommandGroups { .. } => "CommandGroups",
             Request::Propose { .. } => "Propose",
             Request::RunEvents { .. } => "RunEvents",
+            Request::Continuous { .. } => "Continuous",
+            Request::EndContinuous { .. } => "EndContinuous",
             Request::Scratchpad(_) => "Scratchpad",
             Request::ScratchpadFiles { .. } => "ScratchpadFiles",
             Request::Notify(_) => "Notify",

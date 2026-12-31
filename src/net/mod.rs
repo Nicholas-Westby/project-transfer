@@ -12,6 +12,7 @@ use tokio::sync::RwLock;
 
 mod call_back;
 mod client;
+mod continuous;
 mod fault;
 mod gate;
 mod handlers;
@@ -56,6 +57,9 @@ pub(crate) mod test_support;
 mod through_tests;
 
 pub use client::{Connection, NotThePairedComputer};
+pub use continuous::{
+    Brought, FromOthers, OnHere, Over, PassHere, Paths, Timing as ContinuousTiming,
+};
 pub use fault::{Disconnected, NotAllowed, OnPeer, Place, lost, on_peer};
 pub use gate::{NotApproved, Refusal, UNPAIRED, may_ask, refused, why_not};
 pub use handlers::note_files::NoteFiles;
@@ -111,6 +115,8 @@ pub struct Shared {
     pub run_events: RunEvents,
     /// Session timers for scripts, chains and explicit project checks.
     pub starts: Arc<crate::core::Starts>,
+    /// The continuous pushes and pulls that others have on with this one.
+    pub continuous: FromOthers,
 }
 
 #[derive(Debug)]
@@ -154,17 +160,27 @@ pub enum NetEvent {
         files: u64,
         /// Folders it made, which are none of those.
         folders: u64,
-        /// Files and folders it removed, a folder as one.
+        /// Files and folders it removed, a folder as one. Of a pass the files
+        /// in it.
         removed: u64,
         /// Files it replaced or removed that the recovery history has.
         kept: u64,
         /// Entries this computer refused; the log says why for each.
         failed: u64,
+        /// Set for a pass of a continuous push.
+        pass: Option<PassHere>,
     },
     /// A paired computer pulled `project` from this one.
     Sent {
         project: ProjectId,
+        files: u64,
+        /// Set for a pass of a continuous pull.
+        pass: Option<PassHere>,
     },
+    /// A paired computer's continuous push or pull is on with this one.
+    ContinuousBegan(OnHere),
+    /// With what a pass brought that broke off.
+    ContinuousEnded(OnHere, Over, Brought),
     Log(String),
     /// A paired computer changed this computer's projects; the text says
     /// what, for the activity strip.

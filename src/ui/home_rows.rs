@@ -35,7 +35,9 @@ impl App {
                     let inner = |ui: &mut Ui| ui.scope(|ui| widgets::quiet(ui, text, route)).inner;
                     ui.scope_builder(known, inner).inner
                 };
-                if one(ui, Id::unique("home row"), "Home").clicked() {
+                let home = one(ui, Id::unique("home row"), "Home");
+                self.focus_home(&home);
+                if home.clicked() {
                     self.go_home();
                 }
                 links::room(ui);
@@ -58,6 +60,13 @@ impl App {
         super::tour::mark(ui, super::tour::Target::Home, &line.response);
     }
 
+    /// Gives the keyboard to `r`, the way to Home, if that is where it goes.
+    fn focus_home(&mut self, r: &egui::Response) {
+        if std::mem::take(&mut self.view.home_focus) {
+            r.request_focus();
+        }
+    }
+
     fn go_home(&mut self) {
         self.view.selected = None;
         self.view.selection = None;
@@ -68,6 +77,7 @@ impl App {
         let shown = self.view.selected.is_none() && self.view.selection.is_none();
         let known = UiBuilder::new().scope_id(Id::unique("home row"));
         let r = ui.scope_builder(known, |ui| project_row(ui, "Home", shown, None));
+        self.focus_home(&r.inner);
         let tip = "How every project here stands with the other computer.";
         if r.inner.tip(tip).clicked() {
             self.go_home();

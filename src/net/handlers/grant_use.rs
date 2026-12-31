@@ -11,7 +11,7 @@ use tokio::sync::mpsc::UnboundedSender;
 /// One such transfer, from its first file or folder on. One that breaks
 /// off has nobody to end it: its connection goes, or another transfer
 /// takes its place. So it is told of when this is dropped.
-pub(super) struct GrantUse {
+pub(in crate::net) struct GrantUse {
     events: UnboundedSender<NetEvent>,
     project: ProjectId,
     command: CommandId,
@@ -51,7 +51,7 @@ impl GrantUse {
     }
 
     /// The other computer said that it is over.
-    pub(super) fn end(mut self, failed: bool) {
+    pub(in crate::net) fn end(mut self, failed: bool) {
         self.outcome = ended(failed);
     }
 }

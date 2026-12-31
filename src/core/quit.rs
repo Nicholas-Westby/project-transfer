@@ -9,8 +9,10 @@ impl Core {
         if let Some(d) = lock(&self.discovery).take() {
             d.stop();
         }
+        let goodbye = self.end_continuous();
         self.runs.stop_all();
         self.shelf.clear();
+        goodbye();
     }
 
     fn forget_address(&self) {
@@ -99,7 +101,10 @@ impl AppCore {
                 return;
             }
             tracing::info!("a signal told Project Transfer to quit");
-            core.end()
+            // It waits for what the workers do meanwhile, such as telling
+            // other computers. On one of them it would keep all of them from
+            // it: the network is looked after by one at a time.
+            tokio::task::spawn_blocking(move || core.end());
         });
     }
 }

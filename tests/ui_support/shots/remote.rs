@@ -125,6 +125,7 @@ pub fn all(dir: &Path) {
             sending: None,
             at: None,
             clock: RunClock::at(Duration::from_millis(8_412)),
+            state: None,
         };
         s.command_runs.insert(DEPS, run);
     });

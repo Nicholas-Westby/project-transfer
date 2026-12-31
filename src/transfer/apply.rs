@@ -1,63 +1,22 @@
 //! Writes a mirror to disk without ever leaving a half-written file.
 
+use super::as_scanned::ByPass;
 use super::case::{match_accents, match_case};
 use super::mtime;
 use super::part_gone::mark;
 use super::paths::{invalid, safe_join};
-use super::unlink::unlink;
-use super::written::Written;
+use super::takes::Takes;
+use super::unlink::{make_writable, unlink};
 use crate::ignore_rules::TEMP_SUFFIX;
 use crate::manifest::is_exec;
-use crate::recovery::Capture;
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use tokio_util::sync::CancellationToken;
 use tracing::info;
 
 /// Keeps "<name>.<rand>.pt-tmp" under the usual 255-byte name limit.
 const TEMP_NAME_KEEP: usize = 200;
-
-/// Windows refuses to delete a read-only file, rename over one or open one
-/// for writing (which setting its time does), and Git makes its object files
-/// read-only; the mirror must change them like any other. Elsewhere the
-/// file's own mode stops none of these.
-#[cfg(windows)]
-fn make_writable(path: &Path) {
-    if let Ok(m) = std::fs::symlink_metadata(path)
-        && m.is_file()
-        && m.permissions().readonly()
-    {
-        let mut p = m.permissions();
-        // Only the Windows read-only attribute changes; there is no unix mode here.
-        #[allow(clippy::permissions_set_readonly_false)]
-        p.set_readonly(false);
-        let _ = std::fs::set_permissions(path, p);
-    }
-}
-
-#[cfg(not(windows))]
-fn make_writable(_path: &Path) {}
-
-/// Removes whatever is at `path` without following a link. Missing is fine.
-fn clear(path: &Path) -> io::Result<()> {
-    match std::fs::symlink_metadata(path) {
-        Ok(m) if m.is_dir() => std::fs::remove_dir_all(path).map_err(mark),
-        Ok(_) => {
-            make_writable(path);
-            unlink(path)
-        }
-        // A file where a parent folder should be also means nothing to remove.
-        Err(e)
-            if matches!(
-                e.kind(),
-                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-            ) =>
-        {
-            Ok(())
-        }
-        Err(e) => Err(e),
-    }
-}
 
 fn temp_beside(dest: &Path) -> PathBuf {
     let name = dest
@@ -72,12 +31,10 @@ fn temp_beside(dest: &Path) -> PathBuf {
     dest.with_file_name(format!("{}.{rand}{TEMP_SUFFIX}", &name[..cut]))
 }
 
+#[derive(Clone)]
 pub struct Applier {
     root: PathBuf,
-    /// Files and folders this transfer wrote or made, which no removal of
-    /// another spelling of their names may delete.
-    written: Written,
-    recovery: Option<std::sync::Arc<Capture>>,
+    takes: Takes,
 }
 
 /// A file being received. Dropping it without `finish` deletes the temp file,
@@ -86,16 +43,14 @@ pub struct PendingFile {
     file: Option<File>,
     tmp: PathBuf,
     dest: PathBuf,
-    written: Written,
-    recovery: Option<std::sync::Arc<Capture>>,
+    takes: Takes,
 }
 
 impl Applier {
     pub fn new(root: PathBuf) -> Applier {
         Applier {
             root,
-            written: Written::default(),
-            recovery: None,
+            takes: Takes::default(),
         }
     }
 
@@ -105,11 +60,22 @@ impl Applier {
         project: &crate::model::Project,
     ) -> io::Result<Self> {
         store.recovery.check_root(&root)?;
-        let recovery = Some(std::sync::Arc::new(store.recovery.capture(&root, project)));
-        Ok(Self {
-            recovery,
-            ..Self::new(root)
-        })
+        let takes = Takes::keeping(store.recovery.capture(&root, project));
+        Ok(Self { root, takes })
+    }
+
+    /// For a pass of a continuous push or pull, which nobody looks over.
+    pub(crate) fn for_pass(self, pass: ByPass) -> Self {
+        let Self { root, takes } = self;
+        let takes = takes.for_pass(pass);
+        Self { root, takes }
+    }
+
+    /// `over` ends it, also in the middle of a folder that goes.
+    pub(crate) fn until(self, over: CancellationToken) -> Self {
+        let Self { root, takes } = self;
+        let takes = takes.until(over);
+        Self { root, takes }
     }
 
     pub fn root(&self) -> &Path {
@@ -120,12 +86,18 @@ impl Applier {
     /// spelling.
     pub(crate) fn wrote(&self, rel: &str) -> bool {
         let path = safe_join(&self.root, rel);
-        path.is_ok_and(|p| self.written.name_of(&p).is_some())
+        path.is_ok_and(|p| self.takes.written.name_of(&p).is_some())
     }
 
     /// How many files the recovery history has from this transfer.
     pub(crate) fn kept(&self) -> u64 {
-        self.recovery.as_ref().map_or(0, |r| r.saved())
+        self.takes.recovery.as_ref().map_or(0, |r| r.saved())
+    }
+
+    /// How many files and links this pass took away so far, those in folders
+    /// included.
+    pub(crate) fn taken(&self) -> u64 {
+        self.takes.taken()
     }
 
     pub fn begin_file(&self, rel: &str) -> io::Result<PendingFile> {
@@ -142,8 +114,7 @@ impl Applier {
             file: Some(file),
             tmp,
             dest,
-            written: self.written.clone(),
-            recovery: self.recovery.clone(),
+            takes: self.takes.clone(),
         })
     }
 
@@ -158,15 +129,13 @@ impl Applier {
         let aside = match std::fs::symlink_metadata(&path) {
             Ok(m) if m.is_dir() => {
                 match_case(&path);
-                self.written.note(&path);
+                self.takes.written.note(&path);
                 return Ok(());
             }
             // A file or link of that name moves aside and goes once the
             // folder is there, so one that can't be made costs nothing.
             Ok(_) => {
-                if let Some(r) = &self.recovery {
-                    r.before(&path, false)?;
-                }
+                self.takes.make_room(&path)?;
                 let aside = temp_beside(&path);
                 std::fs::rename(&path, &aside)?;
                 Some(aside)
@@ -185,7 +154,7 @@ impl Applier {
             }
             (made, None) => made?,
         }
-        self.written.note(&path);
+        self.takes.written.note(&path);
         Ok(())
     }
 
@@ -200,23 +169,16 @@ impl Applier {
             // new one exists: a link that can't be made costs nothing.
             let tmp = temp_beside(&path);
             std::os::unix::fs::symlink(target, &tmp)?;
-            if let Some(r) = &self.recovery {
-                r.before(&path, false).inspect_err(|_| {
-                    let _ = std::fs::remove_file(&tmp);
-                })?;
-            }
-            let placed = match std::fs::symlink_metadata(&path) {
+            let placed = self.takes.make_room(&path).and_then(|was_folder| {
                 // With the folder gone, a failure leaves neither it nor
                 // the link.
-                Ok(m) if m.is_dir() => std::fs::remove_dir_all(&path)
-                    .and_then(|()| std::fs::rename(&tmp, &path))
-                    .map_err(mark),
-                _ => std::fs::rename(&tmp, &path),
-            };
+                let failed = |e| if was_folder { mark(e) } else { e };
+                std::fs::rename(&tmp, &path).map_err(failed)
+            });
             placed.inspect_err(|_| {
                 let _ = std::fs::remove_file(&tmp);
             })?;
-            self.written.note(&path);
+            self.takes.written.note(&path);
             Ok(())
         }
         #[cfg(not(unix))]
@@ -231,6 +193,7 @@ impl Applier {
 
     pub fn set_mtime(&self, rel: &str, mtime_ms: i64) -> io::Result<()> {
         let path = safe_join(&self.root, rel)?;
+        self.takes.may_write(&path)?;
         if !std::fs::symlink_metadata(&path)?.is_file() {
             return Err(invalid(format!("\"{rel}\" is not a file")));
         }
@@ -244,7 +207,7 @@ impl Applier {
     pub fn remove(&self, rel: &str, is_dir: bool) -> io::Result<()> {
         let _ = is_dir;
         let path = safe_join(&self.root, rel)?;
-        if let Some(name) = self.written.name_of(&path) {
+        if let Some(name) = self.takes.written.name_of(&path) {
             match_accents(&path, &name);
             info!(
                 "kept {rel:?} in {}: this transfer just wrote it under another spelling",
@@ -252,10 +215,7 @@ impl Applier {
             );
             return Ok(());
         }
-        if let Some(r) = &self.recovery {
-            r.before(&path, true)?;
-        }
-        clear(&path)
+        self.takes.away(&path)
     }
 }
 
@@ -269,7 +229,18 @@ impl PendingFile {
 
     /// `exec` None keeps the bit of the file this one replaces, for a sender
     /// that can't say whether it runs; a file new here gets none.
-    pub fn finish(mut self, mtime_ms: i64, exec: Option<bool>) -> io::Result<()> {
+    pub fn finish(self, mtime_ms: i64, exec: Option<bool>) -> io::Result<()> {
+        self.finish_by(mtime_ms, exec, |tmp, dest| std::fs::rename(tmp, dest))
+    }
+
+    /// `finish`, with the step that gives the file its name given, so that a
+    /// test can have its user save it at that very moment.
+    pub(super) fn finish_by(
+        mut self,
+        mtime_ms: i64,
+        exec: Option<bool>,
+        name: impl FnOnce(&Path, &Path) -> io::Result<()>,
+    ) -> io::Result<()> {
         let file = self
             .file
             .take()
@@ -282,18 +253,18 @@ impl PendingFile {
         drop(file);
         // Set after closing so no later write can move it.
         mtime::set(&self.tmp, mtime_ms)?;
-        if let Some(r) = &self.recovery {
-            r.before(&self.dest, false)?;
-        }
-        let was_dir = std::fs::symlink_metadata(&self.dest).is_ok_and(|m| m.is_dir());
-        if was_dir {
-            std::fs::remove_dir_all(&self.dest).map_err(mark)?;
-        }
+        let recovery = self.takes.recovery.as_deref();
+        let stamp = recovery.and_then(|r| r.stamp(&self.tmp));
+        let was_folder = self.takes.make_room(&self.dest)?;
         make_writable(&self.dest);
         // With the folder gone, a failure leaves neither it nor the file.
-        std::fs::rename(&self.tmp, &self.dest).map_err(|e| if was_dir { mark(e) } else { e })?;
+        let failed = |e| if was_folder { mark(e) } else { e };
+        name(&self.tmp, &self.dest).map_err(failed)?;
         match_case(&self.dest);
-        self.written.note(&self.dest);
+        self.takes.written.note(&self.dest);
+        if let Some(r) = recovery {
+            r.wrote(&self.dest, stamp, mtime_ms);
+        }
         Ok(())
     }
 }

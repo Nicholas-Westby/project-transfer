@@ -14,6 +14,7 @@ fn run(status: RunStatus, asked_by: Option<&str>) -> CommandRun {
         sending: None,
         at: None,
         clock: RunClock::default(),
+        state: None,
     }
 }
 
@@ -238,4 +239,45 @@ fn a_chain_says_which_step_it_is_at_until_it_ends() {
         status(&chain, None),
         "Finished with exit code 0 · asked by Laptop"
     );
+}
+
+/// A continuous push goes on for hours, and says itself how it stands.
+#[test]
+fn one_that_goes_on_until_it_is_stopped_says_how_long_it_was_on() {
+    use RunStatus::{Exited, Failed, Running};
+    let on = |status, words: &str, look| {
+        let how = HowOn {
+            words: words.into(),
+            look,
+        };
+        let run = CommandRun {
+            state: Some(how),
+            ..run(status, None)
+        };
+        after(5_105_400, run)
+    };
+    let goes = on(Running, "On · 14 pushes", false);
+    assert_eq!(status(&goes, None), "On · 14 pushes · 1h25m5s");
+    assert_eq!(status_untimed(&goes, None), "On · 14 pushes");
+    assert_eq!(brief(&goes, false), "On · 14 pushes");
+    let ended = on(
+        Exited(None),
+        "Stopped at 15:04: nothing changed for 1 hour",
+        false,
+    );
+    assert_eq!(
+        status(&ended, None),
+        "Stopped at 15:04: nothing changed for 1 hour · on for 1h25m5s"
+    );
+    assert_eq!(status_untimed(&ended, None), status(&ended, None));
+    let failed = on(Failed("Gone.".into()), "Stopped at 15:04: it is gone", true);
+    assert_eq!(brief(&failed, false), "Stopped at 15:04: it is gone");
+    // Each sign has a shape of its own, as nothing else tells them apart.
+    let away = on(Running, "On · computer can't be reached", true);
+    let signs = [&goes, &away, &run(Running, None), &ended, &failed].map(sign);
+    assert_eq!(signs, ["↻", "!", "…", "■", "×"]);
+    let pal = *Palette::look(crate::ui::theme::Look::Dark);
+    assert_eq!(color(&goes, pal), pal.route);
+    assert_eq!(color(&away, pal), pal.changed);
+    assert_eq!(color(&failed, pal), pal.removed);
 }

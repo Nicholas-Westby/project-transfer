@@ -172,6 +172,8 @@ pub(super) fn available(label: &str) -> Result<(), String> {
         remote_commands::TRANSFER_STATUS_LABEL,
         remote_commands::COMPARE_PROJECT_LABEL,
         remote_commands::ENVIRONMENT_LABEL,
+        remote_commands::CONTINUOUS_PUSH_LABEL,
+        remote_commands::CONTINUOUS_PULL_LABEL,
         Backup.label(),
         Restore.label(),
     ] {

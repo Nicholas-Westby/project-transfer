@@ -5,7 +5,7 @@
 
 use super::changed::Paths;
 use super::listed::Listing;
-use super::look::look;
+use super::look::{For, Looked, look};
 use super::preview::TransferRequest;
 use super::scans::Hashes;
 use crate::manifest::{Kind, Manifest};
@@ -105,13 +105,23 @@ pub async fn check_listed(
         listing: Some(Listing::default()),
         ..Default::default()
     };
-    let looked = look(conn, shared, &req, theirs, Some(known), Some(list)).await?;
+    let what = For {
+        known: Some(known),
+        list: Some(list),
+        pass: None,
+    };
+    let looked = look(conn, shared, &req, theirs, what).await?;
+    Ok(counted(looked))
+}
+
+/// What a look that lists files found.
+pub(super) fn counted(looked: Looked) -> (Found, Listing) {
     let mut listing = looked.paths.and_then(|p| p.listing).unwrap_or_default();
     let twice = listing.finish();
     listing.recorded = looked.compared > 0;
     let t = looked.tally;
     let Some(info) = looked.info else {
-        return Ok((Found::NotThere { files: t.here }, listing));
+        return (Found::NotThere { files: t.here }, listing);
     };
     let mine = looked.local.map(|p| p.description).unwrap_or_default();
     let description = edited_later(&mine, &info.description);
@@ -120,7 +130,7 @@ pub async fn check_listed(
         there: t.there.saturating_sub(twice),
         description,
     };
-    Ok((newer.found(&listing), listing))
+    (newer.found(&listing), listing)
 }
 
 /// Where the description was edited later, when the two copies differ.
@@ -224,7 +234,7 @@ fn stamps(rel: &str, here: &Manifest, there: &Manifest) -> Option<((u64, i64), (
     Some((stamp(rel, here)?, stamp(rel, there)?))
 }
 
-fn stamp(rel: &str, m: &Manifest) -> Option<(u64, i64)> {
+pub(super) fn stamp(rel: &str, m: &Manifest) -> Option<(u64, i64)> {
     // Entries are sorted by path; a miss only means hashing again.
     let at = m
         .entries

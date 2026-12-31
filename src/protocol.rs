@@ -142,6 +142,18 @@ pub enum Request {
         /// minutes, so the answering computer logs it only when debugging.
         #[serde(default)]
         check: bool,
+        /// For a pass of this continuous push or pull (`Continuous::id`),
+        /// which writes over nothing there but what this scan finds
+        /// (`transfer::as_scanned`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pass: Option<uuid::Uuid>,
+        /// For a pass: the folders' lists will do (`manifest::Reads`), where
+        /// the receiver knows nothing against it.
+        #[serde(default)]
+        quick: bool,
+        /// The scan is kept for a push that is bound to it.
+        #[serde(default)]
+        bound: bool,
     },
     /// Hashes of files in the folder the same connection last scanned, or the
     /// responder's own folder.
@@ -201,6 +213,15 @@ pub enum Request {
         /// other folders gets a place by this.
         #[serde(default)]
         only: bool,
+        /// The continuous push that this is a pass of (`Continuous::id`),
+        /// for a receiver whose `Status` has `continuous`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pass: Option<uuid::Uuid>,
+        /// It writes over nothing there but what this connection's last scan
+        /// of the folder found, as nobody looks it over: a chain's step
+        /// (`transfer::as_scanned::Bound`). An older version writes over all.
+        #[serde(default)]
+        bound: bool,
     },
     /// Followed by `size` raw bytes.
     PutFile {
@@ -230,6 +251,9 @@ pub enum Request {
     EndPull {
         project: ProjectId,
         files: u64,
+        /// As `BeginPush::pass`, for a continuous pull.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pass: Option<uuid::Uuid>,
     },
     /// Commands without `last_run_hash`, and every shared command the asker
     /// knows. Older versions send no shared commands, and get `Commands`.
@@ -294,6 +318,27 @@ pub enum Request {
     RunEvents {
         after: Option<uuid::Uuid>,
         wait: u32,
+    },
+    /// A continuous push to the receiver, or pull from it, is on
+    /// (`net::continuous`). It is held for up to `wait` seconds and answered
+    /// with `Continuous`, earlier where there is something to say. Only for a
+    /// receiver whose `Status` has `continuous`: an older version can't read
+    /// this or the next one.
+    Continuous {
+        id: uuid::Uuid,
+        project: ProjectId,
+        /// As the asker has it: a push goes to the receiver.
+        direction: crate::model::Direction,
+        /// `Continuous::seen` of the answer before, 0 at first.
+        seen: u64,
+        /// For a pull, by which rules a file there counts.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ignore: Option<IgnoreSpec>,
+        wait: u32,
+    },
+    /// The asker's continuous push or pull is over. Answered with `Ok`.
+    EndContinuous {
+        id: uuid::Uuid,
     },
     /// How the receiver arranges the commands of `projects`, those the
     /// asker has too. Answered with `CommandGroups`. Only for a receiver

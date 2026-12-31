@@ -1,6 +1,7 @@
 use super::*;
-use crate::manifest::{Entry, compare};
+use crate::manifest::{Entry, Reads, compare};
 use crate::net::test_support::answering;
+use crate::recovery::History;
 use std::path::Path;
 
 fn script(exec: bool) -> Manifest {
@@ -56,45 +57,80 @@ fn older(root: PathBuf) -> Connection {
         };
         ignore.by_look = false;
         let matcher = Matcher::new(&ignore).unwrap();
-        let scan = Response::Manifest(FolderScan {
-            manifest: ignored::scan(&root, &matcher, false).unwrap(),
+        let scan = Response::Manifest(Box::new(FolderScan {
+            manifest: ignored::scan(&root, &matcher, false, Reads::Files).unwrap(),
             path: "there".into(),
             exists: true,
             set_up: true,
             os: Os::current(),
             baseline: None,
             baseline_at: None,
-        });
+        }));
         (serde_json::to_value(scan).unwrap(), Vec::new())
     })
 }
 
-/// What `spec` leaves of the copies `here` and `there`, of which an older
-/// version has the second one.
-async fn left_of(spec: IgnoreSpec, here: &Path, there: &Path) -> [Manifest; 2] {
-    let home = tempfile::tempdir().unwrap();
-    let mut ctx = Ctx {
-        conn: &mut older(there.into()),
+fn ctx<'a>(conn: &'a mut Connection, spec: IgnoreSpec, history: &'a History) -> Ctx<'a> {
+    Ctx {
+        conn,
         matcher: Matcher::new(&spec).unwrap(),
         spec,
-        history: &crate::recovery::History::new(home.path()),
+        history,
         project: uuid::Uuid::nil(),
         warnings: Vec::new(),
         left_out: Vec::new(),
         scans: Scans::default(),
         want_baseline: false,
         check: false,
-    };
-    let ask = Ask {
+    }
+}
+
+fn app() -> Ask<'static> {
+    Ask {
         folder: uuid::Uuid::nil(),
         folder_name: "app",
         project_name: "Garden",
         multi: false,
         hint: None,
-    };
-    let theirs = ctx.remote_scan(ask).await.unwrap().manifest;
+    }
+}
+
+/// What `spec` leaves of the copies `here` and `there`, of which an older
+/// version has the second one.
+async fn left_of(spec: IgnoreSpec, here: &Path, there: &Path) -> [Manifest; 2] {
+    let home = tempfile::tempdir().unwrap();
+    let (mut conn, history) = (older(there.into()), History::new(home.path()));
+    let mut ctx = ctx(&mut conn, spec, &history);
+    let theirs = ctx.remote_scan(app()).await.unwrap().manifest;
     let mine = ctx.local_scan(here.into(), Os::current(), None).await;
     [mine.unwrap(), theirs]
+}
+
+/// What a pull goes by is the scan here.
+#[tokio::test]
+async fn the_other_computer_keeps_its_scan_for_a_push_alone() {
+    let home = tempfile::tempdir().unwrap();
+    let history = History::new(home.path());
+    for (goes, kept) in [
+        (None, false),
+        (Some(Direction::Push), true),
+        (Some(Direction::Pull), false),
+    ] {
+        let (tell, asked) = std::sync::mpsc::channel();
+        let mut conn = answering(move |request| {
+            let Request::Manifest { bound, .. } = request else {
+                panic!("asked for {request:?}");
+            };
+            tell.send(bound).unwrap();
+            let reason = "not now".into();
+            let no = Response::Refused { reason };
+            (serde_json::to_value(no).unwrap(), Vec::new())
+        });
+        let mut ctx = ctx(&mut conn, IgnoreSpec::default(), &history);
+        ctx.scans.bound = goes;
+        assert!(ctx.remote_scan(app()).await.is_err());
+        assert_eq!(asked.recv(), Ok(kept), "{goes:?}");
+    }
 }
 
 /// The two may store one folder's name with its accents in other ways. If

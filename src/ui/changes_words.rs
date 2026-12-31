@@ -32,8 +32,14 @@ impl Mark {
     }
 }
 
-/// `project`'s mark in the list, when it has one.
+/// `project`'s mark in the list, when it has one: that a continuous push or
+/// pull is on, and what a check found.
 pub fn mark(s: &UiState, project: ProjectId, pal: &Palette) -> Option<Mark> {
+    let checked = checked_mark(s, project, pal);
+    super::continuous_words::mark(s, project, pal, checked)
+}
+
+fn checked_mark(s: &UiState, project: ProjectId, pal: &Palette) -> Option<Mark> {
     let checked = shown(s, project)?;
     let peer = s.selected_peer.and_then(|id| s.peer(id))?;
     let name = &peer.peer.name;

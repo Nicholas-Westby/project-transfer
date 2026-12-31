@@ -70,6 +70,9 @@ pub enum Response {
         /// still of one (`ReadStill`).
         #[serde(default)]
         pictures: bool,
+        /// Whether it knows `Continuous`, and what a pass is.
+        #[serde(default)]
+        continuous: bool,
     },
     Compared(crate::transfer::inventory::Inventory),
     TransferStatus(Option<crate::model::Direction>),
@@ -78,8 +81,23 @@ pub enum Response {
         missed: bool,
         events: Vec<crate::net::Completion>,
     },
+    /// Where a continuous push or pull stands on the answering computer.
+    Continuous {
+        /// For a pull, counts up as files change there. No more than that
+        /// is told of them.
+        seen: u64,
+        /// Its user there stopped it.
+        stopped: bool,
+        /// The app there is closing.
+        #[serde(default)]
+        closing: bool,
+        /// For a pull: its system doesn't tell it of changes, so it looks
+        /// for them every so often.
+        #[serde(default)]
+        slow: bool,
+    },
     ProjectInfo(Option<RemoteProject>),
-    Manifest(FolderScan),
+    Manifest(Box<FolderScan>),
     Hashes(HashMap<String, String>),
     /// How many files each folder `CountFiles` asked about holds, by path.
     FileCounts(HashMap<String, u64>),

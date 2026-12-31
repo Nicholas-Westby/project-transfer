@@ -43,6 +43,15 @@ pub struct Draft {
     search: Search,
 }
 
+impl Draft {
+    /// Help as if `text` was typed in its search.
+    pub(super) fn searching(text: &str) -> Draft {
+        let mut d = Draft::default();
+        d.search.show(uuid::Uuid::nil(), text.into());
+        d
+    }
+}
+
 /// What a topic's body asked for.
 pub(super) enum Asked {
     OpenSettings,

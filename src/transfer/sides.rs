@@ -9,10 +9,12 @@ use super::replaced::replaced_folders;
 use super::rounded;
 use super::scans::{Ctx, exec_between};
 use super::unholdable::drop_unholdable;
+use super::{AsScanned, Bound};
 use crate::manifest::{Manifest, compare, resolve_hashes};
-use crate::model::{FolderId, Os};
+use crate::model::{Direction, FolderId, Os};
 use std::path::PathBuf;
-use tracing::info;
+use std::sync::Arc;
+use tracing::{debug, info};
 
 /// One folder's two sides: (manifest, display path) each.
 pub(super) struct Sides {
@@ -34,6 +36,14 @@ pub(super) struct Sides {
 
 impl Ctx<'_> {
     pub(super) async fn plan(&mut self, mut s: Sides) -> anyhow::Result<FolderPreview> {
+        let bound = match self.scans.bound {
+            None => Bound::No,
+            Some(Direction::Push) => Bound::There,
+            Some(Direction::Pull) => {
+                let (found, root) = &s.dst;
+                Bound::Here(Arc::new(AsScanned::of(PathBuf::from(root), found)))
+            }
+        };
         let ignore = self.matcher.for_pair(&mut s.src.0, &mut s.dst.0);
         exec_between(&mut s.src.0, &mut s.dst.0, [s.src_os, s.dest_os]);
         self.count_ignored(&mut s).await?;
@@ -57,7 +67,7 @@ impl Ctx<'_> {
             };
             near = rounded::leave(&mut plan, dst);
         }
-        info!(
+        let line = format!(
             "preview of {}: {} ({} entries) against {} ({} entries): {} changes",
             s.name,
             s.src.1,
@@ -66,7 +76,11 @@ impl Ctx<'_> {
             dst.entries.len(),
             plan.changes.len()
         );
-        let held = drop_unholdable(plan, src, dst, s.src_os, s.dest_os, &ignore);
+        match self.scans.pass.is_some() {
+            true => debug!("{line}"),
+            false => info!("{line}"),
+        }
+        let mut held = drop_unholdable(plan, src, dst, s.src_os, s.dest_os, &ignore);
         let mut replaced = replaced_folders(&held.plan, dst);
         replaced.extend(held.replaced);
 
@@ -80,6 +94,9 @@ impl Ctx<'_> {
             usual: usual.as_ref(),
             dest_os: s.dest_os,
         };
+        if let Some(pass) = &self.scans.pass {
+            newer::apart(&mut held.plan, &read, |rel| pass.had(s.folder, rel));
+        }
         let found = newer::find(&held.plan, &read);
         Ok(FolderPreview {
             folder: s.folder,
@@ -103,6 +120,7 @@ impl Ctx<'_> {
             unproven: found.unproven.into(),
             brings_back: found.brings_back.into(),
             own_bit: found.own_bit.into(),
+            bound,
             over: found.over.into(),
             renamed: held.renamed.into(),
             before: found.before.into(),

@@ -56,6 +56,7 @@ impl Core {
             }
         });
         self.name_in_chains(&peers).await;
+        self.look_again();
     }
 
     pub(super) async fn select_peer(&self, id: InstanceId) -> anyhow::Result<()> {
@@ -107,6 +108,7 @@ impl Core {
         super::lock(&self.notes_sent).retain(|n| n.to != id);
         self.remote_calls.unpaired.notify_waiters();
         self.shared.run_events.forget(id);
+        self.shared.continuous.forget(id, &self.shared.events);
         self.forget_proposals_of(id).await;
         if forgot {
             self.sync_projects().await;

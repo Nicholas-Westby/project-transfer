@@ -7,6 +7,7 @@
 use super::Failed;
 use super::prepare::prepare_with;
 use super::preview::{Preview, TransferRequest};
+use super::scans::Scans;
 use super::theirs::Stage;
 use crate::manifest::{Change, Kind};
 use crate::net::{Connection, Shared};
@@ -39,17 +40,23 @@ pub struct OnlyHere {
 /// The preview of a pull nobody will look over. A folder new to this
 /// computer goes under its Projects folder: where the other computer
 /// keeps it is that computer's word, and under home it could name a
-/// folder this computer's programs start from. `told` hears whether
-/// someone there has to approve it. Once that is done, and before either
-/// copy is read, `ready` is waited for.
+/// folder this computer's programs start from. One that is `bound` leaves
+/// alone what changes on the receiving computer from then on. `told` hears
+/// whether someone there has to approve it. Once that is done, and before
+/// either copy is read, `ready` is waited for.
 pub async fn prepare_unseen(
     conn: &mut Connection,
     shared: &Shared,
     req: TransferRequest,
+    bound: bool,
     told: impl Fn(Stage),
     ready: impl Future<Output = ()>,
 ) -> anyhow::Result<Preview> {
-    prepare_with(conn, shared, req, Default::default(), false, told, ready).await
+    let scans = Scans {
+        bound: bound.then_some(req.direction),
+        ..Default::default()
+    };
+    prepare_with(conn, shared, req, scans, false, told, ready).await
 }
 
 /// Ticks every line of `p`, so that running it leaves the receiving

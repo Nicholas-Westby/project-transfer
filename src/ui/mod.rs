@@ -11,6 +11,7 @@ mod batch_panel;
 pub mod batch_preview;
 mod batch_sheet;
 mod between;
+mod builtin_kinds;
 mod card_line;
 mod card_parts;
 mod card_words;
@@ -36,6 +37,13 @@ mod compact;
 mod computers;
 pub mod configuration;
 mod confirmations;
+mod continuous;
+mod continuous_about;
+mod continuous_all;
+mod continuous_bar;
+mod continuous_line;
+pub mod continuous_sheet;
+mod continuous_words;
 mod control_api;
 pub mod deleted_row;
 mod description;
@@ -348,8 +356,14 @@ impl App {
         self.find_keys(ui, &s);
         sheets::begin(ui.ctx());
         self.tour.begin(ui, s.me.hide_tours);
-        if self.tour.show_bar(ui) {
+        // In a low window a tour has the room of both.
+        let bars = self.tour.show_bar(ui);
+        if bars {
             self.session_bar(ui, &s);
+        }
+        let below = ui.available_rect_before_wrap();
+        if bars {
+            self.continuous_bar(ui, &s);
         }
         // The strip under the list and the project is made after them, so
         // that Tab and screen readers come to it last.
@@ -363,6 +377,7 @@ impl App {
         self.project_view(&mut body, &s);
         list_edge::paint(ui, edge);
         self.activity(ui, &s);
+        self.continuous_settles(ui, below);
 
         // Later modals draw on top: sheets, then the transfer, then
         // confirmations, then anything another computer started.
@@ -404,6 +419,7 @@ impl App {
             Sheet::ProjectGroups(draft) => self.groups_sheet(ui, s, draft),
             Sheet::Computers => self.computers_sheet(ui, s),
             Sheet::Inbox => self.inbox_sheet(ui, s),
+            Sheet::AllContinuous => self.all_continuous_sheet(ui, s),
             Sheet::Find(draft) => self.find_sheet(ui, s, draft),
             Sheet::PairSetup {
                 target,
@@ -421,6 +437,7 @@ impl App {
             Sheet::RunChain(draft) => self.chain_review_sheet(ui, s, draft),
             Sheet::EditCommand(draft) => self.edit_command_sheet(ui, s, draft),
             Sheet::PullFiles(draft) => self.pull_files_sheet(ui, s, draft),
+            Sheet::Continuous(draft) => self.continuous_sheet(ui, s, draft),
             Sheet::RunCommand(draft) => self.run_command_sheet(ui, s, draft),
             Sheet::PeerFolder(draft) => self.peer_folder_sheet(ui, s, draft),
             Sheet::History(d) => self.history_sheet(ui, s, d),

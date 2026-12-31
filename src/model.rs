@@ -181,6 +181,14 @@ pub struct RemoteRuns {
     /// of its commands that user allowed with it (`chain::shared`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub texts: Vec<crate::chain::AllowedText>,
+    /// For Continuous push and Continuous pull: the computer it works with
+    /// (`remote_commands::Continuous`). It gives that computer nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub with: Option<InstanceId>,
+    /// For the same two: after how many minutes without a change it stops
+    /// by itself. None is what goes unless chosen, 0 is never.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stops_after: Option<u32>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -217,7 +225,7 @@ pub struct SharedCommand {
     pub deleted: bool,
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub enum Direction {
     Push,
     Pull,

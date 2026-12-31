@@ -51,6 +51,29 @@ fn what_went_comes_off_the_list_of_its_folder_alone() {
     assert!(l.is_empty());
 }
 
+/// The other computer names what a pass moved, a folder that went as one and
+/// a repository file by file.
+#[test]
+fn what_paths_bring_in_line_is_found_in_the_list() {
+    let (app, docs) = (Uuid::from_u128(1), Uuid::from_u128(2));
+    let mut l = Listing::default();
+    l.start(app, "app");
+    for rel in ["a.rs", "old/deep/b.rs", "older.rs", "lib/.git"] {
+        l.push(Side::Here, Edit::Changed, rel);
+    }
+    l.push(Side::There, Edit::Added, "c.rs");
+    l.push_both("both.rs");
+    l.start(docs, "docs");
+    l.push(Side::Here, Edit::Changed, "a.rs");
+    l.finish();
+    let all = ["a.rs", "old", "lib/.git/refs/heads/main", "c.rs", "both.rs"];
+    let paths: Vec<_> = all.iter().map(|rel| (app, rel.to_string())).collect();
+    let found = l.among(&paths);
+    assert!(found.iter().all(|f| f.folder == app), "{found:?}");
+    let found: Vec<_> = found.iter().map(|f| f.rel.as_str()).collect();
+    assert_eq!(found, ["a.rs", "lib/.git", "old/deep/b.rs", "c.rs"]);
+}
+
 #[test]
 fn a_repository_that_is_gone_is_listed_as_removed() {
     let mut l = Listing::default();

@@ -1,6 +1,6 @@
 //! The snapshot the UI draws each frame, and the handle that changes it.
 
-pub use super::run_state::{CommandRun, OUTPUT_CAP, OutputLine, RunStatus};
+pub use super::run_state::{CommandRun, HowOn, OUTPUT_CAP, OutputLine, RunStatus};
 use crate::discovery::Discovered;
 use crate::model::{
     CommandId, InstanceId, InstanceSettings, Peer, Permissions, Project, ProjectId, SharedCommand,
@@ -89,6 +89,9 @@ pub struct UiState {
     pub note_sending: Option<super::NoteSending>,
     /// Transfers that brought files here since the app started, newest first.
     pub arrivals: Vec<super::Arrival>,
+    /// The continuous pushes and pulls that are on, other computers' too, in
+    /// the order they began.
+    pub continuous: Vec<super::Ongoing>,
     /// How the last few that waited stopped waiting (`proposals::ended`).
     pub proposals_ended: Vec<crate::proposals::ended::Ended>,
 }
@@ -153,6 +156,7 @@ impl UiState {
             note_sending: None,
             scratch_result: None,
             arrivals: Vec::new(),
+            continuous: Vec::new(),
             proposals_ended: Vec::new(),
         }
     }

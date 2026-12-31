@@ -4,7 +4,7 @@
 
 use super::changed::Paths;
 use super::check::{Known, Side, edited_later};
-use super::look::look;
+use super::look::{For, look};
 use super::preview::TransferRequest;
 use super::theirs::Stage;
 use crate::model::{Direction, ProjectId};
@@ -68,8 +68,11 @@ pub async fn compare(
         shared,
         &req,
         theirs,
-        Some(&mut known),
-        Some(Paths::default()),
+        For {
+            known: Some(&mut known),
+            list: Some(Paths::default()),
+            pass: None,
+        },
     )
     .await?;
     let mine = looked.local.as_ref().map(|p| p.description.clone());

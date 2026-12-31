@@ -5,23 +5,24 @@
 use super::Shared;
 use crate::core::Outcome;
 use crate::ignore_rules::Matcher;
-use crate::manifest::compose_for;
+use crate::manifest::{Reads, compose_for};
 use crate::model::{FolderId, Os, Peer, ProjectId};
 use crate::protocol::{FolderScan, Request, Response, write_msg};
-use crate::remote_commands::PULL_FILES;
 use crate::transfer::commands::{exchange_commands, taken_in};
 use crate::transfer::home::resolve;
-use crate::transfer::ignored;
 use crate::transfer::projects::default_path;
-use crate::transfer::records;
+use crate::transfer::{AsScanned, ignored, records};
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Instant;
 use tokio::io::{AsyncRead, AsyncWrite};
+use tokio_util::sync::CancellationToken;
 use tracing::{debug, info};
 
 mod approve_files;
+mod continuous;
 mod details;
 mod folders;
 mod grant_use;
@@ -31,11 +32,14 @@ mod peek;
 pub mod proposals;
 mod pull;
 mod push;
+mod push_begin;
 mod push_file;
+mod push_state;
 pub mod remote_run;
 mod scanned;
 mod status;
-use grant_use::GrantUse;
+pub(super) use grant_use::GrantUse;
+pub(super) use push_state::hangs;
 use status::Check;
 
 pub struct Ctx<'a> {
@@ -64,19 +68,18 @@ pub struct SessionState {
     /// What the asking computer runs, as it said when it asked for a folder
     /// scan; older versions don't say.
     peer_os: Option<Os>,
-    push: Option<push::PushState>,
+    /// The folders as this connection's last look found them, for a pass or a
+    /// push that is bound to it.
+    scanned: HashMap<(ProjectId, FolderId), Arc<AsScanned>>,
+    push: Option<push_state::PushState>,
     /// The pull that goes on, from its first file on. One whose end was
     /// refused stays until another begins or the connection ends.
-    pull: Option<Pull>,
+    pull: Option<pull::Pull>,
     /// The file that `ReadFile` last read a part of, so that the log names
     /// each look once.
     looked: Option<(ProjectId, FolderId, String)>,
-}
-
-struct Pull {
-    project: ProjectId,
-    /// None for a computer that may pull whatever it likes.
-    used: Option<GrantUse>,
+    /// Where a continuous push or pull asked over it.
+    line: Option<super::continuous::Line>,
 }
 
 impl SessionState {
@@ -84,6 +87,12 @@ impl SessionState {
     pub(super) fn destination(&self) -> Option<(ProjectId, FolderId, &std::path::Path)> {
         let push = self.push.as_ref()?;
         Some((push.project, push.folder, push.applier.root()))
+    }
+
+    /// Told once the continuous push is over of which a pass goes on over
+    /// this connection, if one does.
+    pub(super) fn pass(&self) -> Option<CancellationToken> {
+        Some(self.push.as_ref()?.pass.as_ref()?.steps.over.clone())
     }
 }
 
@@ -119,6 +128,9 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             name_ignored_dirs,
             want_baseline,
             check,
+            pass,
+            quick,
+            bound,
         } => {
             let names = Names {
                 project: &project_name,
@@ -126,15 +138,29 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
                 multi: multi_folder,
                 hint: home_hint.as_deref(),
             };
+            // The look that a transfer begins with. Nothing else of the same
+            // computer writes into it by then, and a check moves nothing.
+            if pass.is_some() || !check {
+                ctx.shared.continuous.settle(ctx.peer.id, project).await;
+            }
             let listing = Listing {
                 ignore,
                 from_os,
                 name_ignored_dirs,
                 want_baseline,
-                check,
+                check: check || pass.is_some(),
+                pass,
+                quick,
+                bound,
             };
             manifest(ctx, state, project, folder, names, listing).await
         }
+        ref held @ Request::Continuous { .. } => {
+            let line = || ctx.shared.continuous.line();
+            state.line.get_or_insert_with(line);
+            continuous::hold(ctx, stream, held).await?
+        }
+        Request::EndContinuous { id } => continuous::ended(ctx, id),
         Request::Hashes {
             project,
             folder,
@@ -166,11 +192,7 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             folder,
             rel,
         } => {
-            if state.pull.as_ref().is_none_or(|p| p.project != project) {
-                let began = Some(Instant::now());
-                let used = GrantUse::of(ctx, state, project, PULL_FILES, began).await;
-                state.pull = Some(Pull { project, used });
-            }
+            pull::asked(ctx, state, project, folder, &rel).await;
             return pull::get_file(ctx, stream, project, folder, &rel).await;
         }
         Request::ReadFile {
@@ -188,17 +210,11 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
             folder,
             rel,
         } => return peek::read_still(ctx, stream, (project, folder), &rel).await,
-        Request::EndPull { project, files } => {
-            let used = match state.pull.take().filter(|p| p.project == project) {
-                Some(pull) => pull.used,
-                None => GrantUse::of(ctx, state, project, PULL_FILES, None).await,
-            };
-            let response = pull::end_pull(ctx, project, files).await;
-            if let Some(used) = used {
-                used.end(!matches!(response, Response::Ok));
-            }
-            response
-        }
+        Request::EndPull {
+            project,
+            files,
+            pass,
+        } => pull::end(ctx, state, project, files, pass).await,
         Request::SyncProject {
             project,
             home_hints,
@@ -335,6 +351,9 @@ struct Listing {
     name_ignored_dirs: bool,
     want_baseline: bool,
     check: bool,
+    pass: Option<uuid::Uuid>,
+    quick: bool,
+    bound: bool,
 }
 
 async fn manifest(
@@ -350,7 +369,7 @@ async fn manifest(
         Some(p) => (p, true),
         // Where a push would put the folder goes by names and a place the
         // asker sends, and is looked at on disk: not for this asker.
-        None if ctx.by_offer => return Response::Manifest(folders::not_set_up()),
+        None if ctx.by_offer => return Response::Manifest(Box::new(folders::not_set_up())),
         None => {
             let pf = ctx.shared.settings.read().await.projects_folder.clone();
             let projects = ctx.shared.projects.read().await;
@@ -384,8 +403,12 @@ async fn manifest(
     let scan_root = root.clone();
     let compose = listing.from_os.is_some_and(compose_for);
     let named = listing.name_ignored_dirs;
+    let reads = match listing.pass.filter(|_| listing.quick) {
+        Some(id) => ctx.shared.continuous.reads((ctx.peer.id, id), folder),
+        None => Reads::Files,
+    };
     let scanned = tokio::task::spawn_blocking(move || {
-        let mut m = ignored::scan(&scan_root, &matcher, compose)?;
+        let mut m = ignored::scan(&scan_root, &matcher, compose, reads)?;
         // An older version's preview counts on every ignored file in these.
         if !named {
             ignored::count_all(&scan_root, &mut m)?;
@@ -415,15 +438,26 @@ async fn manifest(
             root.display()
         );
     }
-    state.roots.insert((project, folder), root.clone());
-    let leftovers = std::mem::take(&mut manifest.leftovers);
-    state.leftovers.insert((project, folder), leftovers);
-    state.peer_os = listing.from_os;
     let of = (project, folder);
+    if set_up && (listing.pass.is_some() || listing.bound) {
+        let found = Arc::new(AsScanned::of(root.clone(), &manifest));
+        state.scanned.insert(of, found);
+    } else {
+        state.scanned.remove(&of);
+    }
+    let on = listing.pass.filter(|_| set_up);
+    let on = on.and_then(|id| ctx.shared.continuous.pass(ctx.peer.id, id, project));
+    if let Some(on) = on {
+        on.spare.times_as_sent(&root, &mut manifest);
+    }
+    state.roots.insert(of, root.clone());
+    let leftovers = std::mem::take(&mut manifest.leftovers);
+    state.leftovers.insert(of, leftovers);
+    state.peer_os = listing.from_os;
     let asked = listing.want_baseline;
     let kept = asked.then(|| records::told(ctx.shared, of, ctx.peer.id, &manifest));
     let (baseline, baseline_at) = kept.flatten().unzip();
-    Response::Manifest(FolderScan {
+    Response::Manifest(Box::new(FolderScan {
         manifest,
         path: root.display().to_string(),
         exists: root.is_dir(),
@@ -431,5 +465,5 @@ async fn manifest(
         os: Os::current(),
         baseline,
         baseline_at: baseline_at.flatten(),
-    })
+    }))
 }

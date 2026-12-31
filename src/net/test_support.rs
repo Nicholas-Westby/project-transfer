@@ -13,7 +13,7 @@ use tokio::task::JoinHandle;
 use tokio_rustls::TlsAcceptor;
 
 /// A computer called Desk with nothing paired and no projects.
-pub(super) fn shared(
+pub(crate) fn shared(
     dir: &std::path::Path,
 ) -> (Shared, tokio::sync::mpsc::UnboundedReceiver<NetEvent>) {
     let store = Store::open_at(dir.to_path_buf()).unwrap();
@@ -69,6 +69,7 @@ pub(super) fn shared(
         writers: Default::default(),
         run_events: Default::default(),
         starts: Default::default(),
+        continuous: Default::default(),
         home: None,
     };
     (s, rx)

@@ -31,8 +31,20 @@ pub struct CommandRun {
     pub sending: Option<(u64, u64)>,
     /// What a chain is at: the step it runs, and which time that is.
     pub at: Option<String>,
+    /// How a continuous push or pull stands.
+    pub state: Option<HowOn>,
     /// How long it has gone on, or took.
     pub clock: RunClock,
+}
+
+/// How a run stands that goes on until it is stopped, and exits with no
+/// code: a continuous push or pull.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HowOn {
+    /// "On · 14 pushes", and in the end when it stopped and why.
+    pub words: String,
+    /// They tell of something in its way.
+    pub look: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -80,6 +92,7 @@ impl CommandRun {
             gated: false,
             sending: None,
             at: None,
+            state: None,
             clock: RunClock::default(),
         }
     }

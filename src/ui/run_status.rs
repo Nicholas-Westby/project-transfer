@@ -3,7 +3,7 @@
 //! name in the compact view has a few of them after it.
 
 use super::theme::Palette;
-use crate::core::{CommandRun, RunClock, RunStatus};
+use crate::core::{CommandRun, HowOn, RunClock, RunStatus};
 use crate::units::{run_clock, run_time, size};
 use egui::{Color32, Response, Ui};
 use std::time::Duration;
@@ -12,6 +12,9 @@ use std::time::Duration;
 /// Desktop…", "Finished with exit code 0 in 25s400ms · asked by Laptop"
 /// and so on. `on` is the computer it runs on when that isn't this one.
 pub(super) fn status(run: &CommandRun, on: Option<&str>) -> String {
+    if let Some(how) = &run.state {
+        return on_for(run, how);
+    }
     let took = run.clock.read().map(run_time);
     let ended = match (&run.status, took) {
         (RunStatus::Running, _) => return under_way(run, on, run.clock.read()),
@@ -47,9 +50,21 @@ pub(super) fn status_under(run: &CommandRun, on: Option<&str>) -> String {
 /// `status` without how long the run has taken so far, for a screen reader
 /// with its keyboard on those words: it would read them out every second.
 pub(super) fn status_untimed(run: &CommandRun, on: Option<&str>) -> String {
-    match run.status {
-        RunStatus::Running => under_way(run, on, None),
+    match (&run.status, &run.state) {
+        (RunStatus::Running, Some(how)) => how.words.clone(),
+        (RunStatus::Running, None) => under_way(run, on, None),
         _ => status(run, on),
+    }
+}
+
+/// For one that goes on until it is stopped: how it stands, and how long it
+/// has been on or was.
+fn on_for(run: &CommandRun, how: &HowOn) -> String {
+    let words = &how.words;
+    match (run.clock.read().map(run_clock), &run.status) {
+        (None, _) => words.clone(),
+        (Some(time), RunStatus::Running) => format!("{words} · {time}"),
+        (Some(time), _) => format!("{words} · on for {time}"),
     }
 }
 
@@ -59,6 +74,9 @@ pub(super) fn status_untimed(run: &CommandRun, on: Option<&str>) -> String {
 /// no room for a code either: `status` has them. That name comes last, as
 /// the end is what a row without the room cuts.
 pub(super) fn brief(run: &CommandRun, there: bool) -> String {
+    if let Some(how) = &run.state {
+        return how.words.clone();
+    }
     let copies = run.sending.is_some_and(|(done, total)| done < total);
     let ended = match (&run.status, &run.asked_by) {
         (RunStatus::Running, _) if copies && there => return "Sending files…".into(),
@@ -84,7 +102,11 @@ pub(super) fn brief(run: &CommandRun, there: bool) -> String {
 /// has a shape of its own, so the colour says nothing more.
 pub(super) fn sign(run: &CommandRun) -> &'static str {
     match &run.status {
-        RunStatus::Running => "…",
+        RunStatus::Running => match &run.state {
+            Some(how) if how.look => "!",
+            Some(_) => "↻",
+            None => "…",
+        },
         RunStatus::Exited(Some(0)) => "✓",
         RunStatus::Exited(None) => "■",
         RunStatus::Exited(Some(_)) | RunStatus::Failed(_) => "×",
@@ -93,10 +115,13 @@ pub(super) fn sign(run: &CommandRun) -> &'static str {
 
 /// The colour of those words, which say it all without it.
 pub(super) fn color(run: &CommandRun, pal: Palette) -> Color32 {
-    match &run.status {
-        RunStatus::Exited(Some(0)) => pal.added,
-        RunStatus::Exited(Some(_)) | RunStatus::Failed(_) => pal.removed,
-        RunStatus::Running | RunStatus::Exited(None) => pal.muted(),
+    match (&run.status, &run.state) {
+        // It is easy to forget that one is on: it stands out until it isn't.
+        (RunStatus::Running, Some(how)) if how.look => pal.changed,
+        (RunStatus::Running, Some(_)) => pal.route,
+        (RunStatus::Exited(Some(0)), _) => pal.added,
+        (RunStatus::Exited(Some(_)) | RunStatus::Failed(_), _) => pal.removed,
+        (RunStatus::Running | RunStatus::Exited(None), _) => pal.muted(),
     }
 }
 
@@ -150,9 +175,13 @@ pub(super) fn tick(ui: &Ui, shown: &Response, clock: &RunClock) {
     let Some(next) = clock.next_second() else {
         return;
     };
-    if !ui.is_rect_visible(shown.rect) {
-        return;
+    if ui.is_rect_visible(shown.rect) {
+        draw_after(ui, next);
     }
+}
+
+/// Has the window drawn again as soon as `next` is over.
+pub(super) fn draw_after(ui: &Ui, next: Duration) {
     // Past the second, as egui takes a frame's length off the wait. Never
     // much sooner than a third of a second: a test's frame is a quarter of
     // one, and a wait that comes to nothing keeps its window busy for good.

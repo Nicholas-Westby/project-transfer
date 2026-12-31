@@ -130,6 +130,44 @@ both computers, the description and the commands too, and a later transfer
 still shows it as changed. Programs name the files with `files` in
 `/v1/transfer`.
 
+### Keep the other copy up to date as you work
+
+**Continuous push** sends each file as you save it, for example a document
+that also shows on another computer. **Continuous pull** brings what changes
+on the other computer here.
+
+1. Transfer the project between the two computers once. The other computer
+   has to allow this one to push or pull.
+2. Choose **Add command → Built-in commands → Continuous push** and the
+   computer it pushes to.
+3. Start it like any other command. A save arrives within about a second, so
+   an editor that saves by itself sends a document as you type. What you
+   remove is removed there too.
+
+While it is on, a bar at the top of the window says so on both computers, on
+every page. **Stop** in that bar ends it at once, on either computer, and so
+does **Stop** in its row. Files that arrived by then stay, and none is left
+half-copied. It never starts by itself, also not with the app, and stops once
+nothing has changed for an hour. **Edit** on its row sets another time. If
+changes still waited as it stopped, for example because the other computer was
+off, it says so, and they go the next time you run it. With more of them on
+than the bar has lines for, **Show all** lists them, with **Stop all**.
+
+Only what the sending computer changed goes. A file that the other computer
+changed, or both did, stays as it is on each, and the bar and the project's
+page say so. When you remove a folder, files that only the other computer has
+in it stay there, ignored ones too. Ignored files, commands and the description
+don't go. A push, pull or sync that you start meanwhile goes first. Recovery
+history on the receiving computer keeps a file as it was before the first save
+that replaced it, and then a version every 10 minutes at most.
+
+If a folder or most of its files are gone at once from one of the two
+computers, as when its drive is unplugged, nothing is removed on the other one,
+and it goes on once they are back. If you meant it, push or pull the project.
+
+If you work on both computers, run one of each: what you save here goes
+there, and what you save there comes here.
+
 ### Archive and group projects
 
 Right-click a project and choose **Move to Archive** to take it out of the
@@ -172,6 +210,9 @@ the first one found. Choose a tab to see everything on it again.
 - Enter a pattern such as `*.log` or `exports/` and press Enter. Paths
   start inside each project folder. For example, `/exports/` matches only
   at the top of each folder. Names are case-sensitive.
+- **Built-in patterns** leave out build output, caches and what Office,
+  LibreOffice, Vim and Emacs keep beside a file that is open. Untick one to
+  send such files.
 - To keep ordinary `bin` folders and skip C# build output, untick **`bin/`**
   and tick **`bin/ alongside *.csproj`** under **Conditional defaults**.
   A file like `src/App/App.csproj` excludes `src/App/bin/` and leaves
@@ -361,7 +402,9 @@ must not overlap the recovery folder.
   it is with, such as "Build, then push to Laptop". A push or pull in a chain
   shows no preview. If the computer the files go to has changes of its own,
   such as files that were edited or removed there, nothing is copied and the
-  step fails. Tick **Replace changes made on** that computer to copy anyway.
+  step fails. A file that someone saves there while the step is copying stays
+  as it is, and the step fails too. Tick **Replace changes made on** that
+  computer to copy anyway.
   The step's output names what it replaced or removed. A folder with no files
   in it never empties the other copy. **Compare project** and **Transfer
   status** fail when the copies differ, so a step that runs **If any earlier

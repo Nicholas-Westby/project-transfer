@@ -27,6 +27,7 @@ impl Core {
             s.projects = projects;
             s.shared_commands = library;
         });
+        self.look_again();
     }
 
     pub(super) async fn create_project(&self, name: String, folder: PathBuf) -> anyhow::Result<()> {

@@ -6,6 +6,7 @@
 //! need no approval for it.
 
 use super::{COMPARE_PROJECT, PULL_FILES, PUSH_FILES, TRANSFER_STATUS};
+use super::{CONTINUOUS_PULL, CONTINUOUS_PUSH};
 use crate::model::Permissions;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,8 +25,8 @@ impl Between {
     /// between no computers, or that this version doesn't know.
     pub fn of(kind: &str, kept_here: bool) -> Option<Between> {
         Some(match (kind, kept_here) {
-            (PULL_FILES, true) | (PUSH_FILES, false) => Between::FromHere,
-            (PULL_FILES, false) | (PUSH_FILES, true) => Between::ToHere,
+            (PULL_FILES | CONTINUOUS_PUSH, true) | (PUSH_FILES, false) => Between::FromHere,
+            (PULL_FILES, false) | (PUSH_FILES | CONTINUOUS_PULL, true) => Between::ToHere,
             (COMPARE_PROJECT | TRANSFER_STATUS, _) => Between::Copies,
             _ => return None,
         })

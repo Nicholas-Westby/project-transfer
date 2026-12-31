@@ -28,6 +28,7 @@ impl Core {
         *guard = next.clone();
         let me = next.clone();
         self.ui.update(|s| s.me = me);
+        self.look_again();
         Ok(next)
     }
 

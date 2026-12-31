@@ -6,6 +6,7 @@ mod capture;
 mod disk;
 mod place;
 mod restore;
+mod spare;
 
 use crate::model::Project;
 use serde::{Deserialize, Serialize};
@@ -15,7 +16,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-pub(crate) use capture::Capture;
+pub(crate) use capture::{Capture, STOPPED};
+pub(crate) use spare::Spare;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Preferences {

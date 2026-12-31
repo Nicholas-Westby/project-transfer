@@ -66,10 +66,19 @@ pub struct Manifest {
     /// listed with one, as on Windows. Older versions don't say.
     #[serde(default)]
     pub no_exec: bool,
+    /// Which folder it is of: another one that is put in its place has
+    /// another number. None on a disk that has none for its folders, or where
+    /// the folder was replaced during the scan. Older versions don't say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<Number>,
     /// Temp files an unfinished transfer left, as paths on this computer,
     /// for the next transfer into the folder to remove. Never sent.
     #[serde(skip)]
     pub leftovers: Vec<PathBuf>,
+    /// A folder's list has a file otherwise than it is (`Reads`). Only for
+    /// this computer's next scan, so never sent.
+    #[serde(skip)]
+    pub behind: bool,
 }
 
 impl Change {
@@ -97,10 +106,15 @@ impl Change {
 mod compare;
 mod conditions;
 mod exec_bit;
+mod number;
+mod reads;
 mod scan;
 mod spelling;
 
 pub use compare::{Change, Plan, compare, resolve_hashes};
+pub use number::Number;
+pub(crate) use number::number;
+pub(crate) use reads::Reads;
 pub use scan::{Unopenable, hash_file, scan};
-pub(crate) use scan::{is_exec, mtime_ms, scan_with};
+pub(crate) use scan::{is_exec, link_target, mtime_ms, scan_with};
 pub use spelling::compose_for;

@@ -10,7 +10,10 @@ use crate::model::Os;
 use over::Names;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+mod apart;
 mod over;
+
+pub(super) use apart::apart;
 
 /// What the comparison read, as `find` needs it.
 pub(super) struct Read<'a> {

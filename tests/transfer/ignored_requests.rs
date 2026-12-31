@@ -25,6 +25,9 @@ fn manifest_request(p: &Project) -> serde_json::Value {
         name_ignored_dirs: true,
         want_baseline: false,
         check: false,
+        pass: None,
+        quick: false,
+        bound: false,
     };
     serde_json::to_value(ask).unwrap()
 }
@@ -42,7 +45,7 @@ async fn older_scan(conn: &mut Connection, p: &Project) -> FolderScan {
     framed.extend(body);
     conn.send_raw(&framed).await.unwrap();
     match conn.recv().await.unwrap() {
-        Response::Manifest(scan) => scan,
+        Response::Manifest(scan) => *scan,
         other => panic!("no folder scan: {other:?}"),
     }
 }

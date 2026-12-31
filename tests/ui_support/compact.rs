@@ -3,7 +3,7 @@
 //! a chain, built-in ones, and one that Desktop Swift Heron runs.
 
 use super::remote::{DEPS, DESKTOP, HOOKS, PULLS, TOKEN};
-use super::{chains, remote};
+use super::{chains, continuous, remote};
 use project_transfer::backup::Operation;
 use project_transfer::core::{CommandRun, RunStatus, UiState};
 use project_transfer::model::CommandView;
@@ -88,6 +88,7 @@ pub fn ended(s: &mut UiState) {
 /// runs and ran before.
 pub fn crowded(s: &mut UiState) {
     every_kind(s);
+    continuous::kept(s);
     remote::kept_for(s, &[DESKTOP]);
     remote::kept_too(s, &[DESKTOP]);
     remote::history(s);

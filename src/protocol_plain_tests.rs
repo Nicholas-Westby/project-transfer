@@ -130,6 +130,7 @@ fn a_status_names_projects_computers_and_commands_plainly() {
         proposal_reasons: true,
         proposal_preferences: "No Python.\u{202E}\r\nShort\u{7} names.\n\n".into(),
         pictures: true,
+        continuous: false,
     };
     let Response::Status {
         projects,
@@ -233,6 +234,9 @@ fn a_scan_and_a_pushed_project_name_their_project_and_folders_alike() {
         name_ignored_dirs: true,
         want_baseline: false,
         check: false,
+        pass: None,
+        quick: false,
+        bound: false,
     };
     let Request::Manifest {
         folder_name,
@@ -251,6 +255,8 @@ fn a_scan_and_a_pushed_project_name_their_project_and_folders_alike() {
         expected_path: "/Users/jo/Dev/a\u{200B}pp".into(),
         home_hints: HashMap::new(),
         only: false,
+        pass: None,
+        bound: false,
     };
     let Request::BeginPush {
         project,
@@ -288,7 +294,7 @@ fn what_is_not_a_name_arrives_as_it_was_sent() {
         exec: false,
     };
     assert_eq!(put.clone().made_plain(), put);
-    let scan = Response::Manifest(FolderScan {
+    let scan = Response::Manifest(Box::new(FolderScan {
         manifest: Default::default(),
         path: "/Users/jo/\u{200B}app".into(),
         exists: true,
@@ -296,7 +302,7 @@ fn what_is_not_a_name_arrives_as_it_was_sent() {
         os: Os::MacOs,
         baseline: None,
         baseline_at: None,
-    });
+    }));
     assert_eq!(scan.clone().made_plain(None), scan);
     let refused = Response::Refused {
         reason: "No.\nReally.".into(),

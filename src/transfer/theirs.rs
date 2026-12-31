@@ -25,6 +25,8 @@ pub(super) struct Theirs {
     /// files, whatever `allows` says.
     pull_offers: Vec<ProjectId>,
     push_offers: Vec<ProjectId>,
+    /// Whether it knows what a continuous push or pull is.
+    pub continuous: bool,
 }
 
 pub(super) async fn status(conn: &mut Connection) -> anyhow::Result<Theirs> {
@@ -33,10 +35,12 @@ pub(super) async fn status(conn: &mut Connection) -> anyhow::Result<Theirs> {
             allows,
             projects,
             remote_commands,
+            continuous,
             ..
         } => Ok(Theirs {
             projects,
             allows,
+            continuous,
             gated: remote_commands
                 .iter()
                 .flatten()
@@ -83,6 +87,11 @@ impl Theirs {
             c.project == project && c.builtin.as_deref() == Some(kind)
         };
         self.gated.iter().find(granted).map(|c| c.id)
+    }
+
+    /// Whether its user has to approve this transfer whenever it is made.
+    pub fn asks_each_time(&self, project: ProjectId, direction: Direction) -> bool {
+        self.to_approve(project, direction).is_some()
     }
 
     pub async fn approve_files(
@@ -164,6 +173,7 @@ mod tests {
             gated: vec![grant(7, PULL_FILES), grant(8, PUSH_FILES)],
             pull_offers: vec![Uuid::from_u128(1)],
             push_offers: vec![Uuid::from_u128(1)],
+            continuous: true,
         }
     }
 

@@ -14,23 +14,31 @@ use std::time::{Duration, Instant, SystemTime};
 /// then, and its user can set it, back too: so whichever of the two says
 /// that more time went by is right. No other computer sets either.
 #[derive(Clone, Copy, Debug)]
-struct Moment {
-    at: Instant,
-    day: SystemTime,
+pub(super) struct Moment {
+    pub(super) at: Instant,
+    pub(super) day: SystemTime,
 }
 
 impl Moment {
-    fn now() -> Self {
+    pub(super) fn now() -> Self {
         Moment {
             at: Instant::now(),
             day: SystemTime::now(),
         }
     }
 
-    fn since(self, then: Moment) -> Duration {
+    pub(super) fn since(self, then: Moment) -> Duration {
         let awake = self.at.saturating_duration_since(then.at);
         let by_day = self.day.duration_since(then.day).unwrap_or_default();
         awake.max(by_day)
+    }
+
+    /// The one so long before it.
+    pub(super) fn before(self, time: Duration) -> Self {
+        Moment {
+            at: self.at.checked_sub(time).unwrap_or(self.at),
+            day: self.day.checked_sub(time).unwrap_or(self.day),
+        }
     }
 }
 

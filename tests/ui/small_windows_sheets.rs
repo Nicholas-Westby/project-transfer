@@ -7,7 +7,7 @@ use super::small_windows_screens::Screen;
 use crate::ui_support::compact::crowded;
 use crate::ui_support::nested::deep;
 use crate::ui_support::remote::{self, DESKTOP, LAPTOP};
-use crate::ui_support::{chains, proposals, run_files, seed};
+use crate::ui_support::{chains, continuous, proposals, run_files, seed};
 use project_transfer::core::{Approval, Given, Supplied, UiState};
 use project_transfer::notifications::{Kind, Notification, Received};
 use std::sync::Arc;
@@ -121,6 +121,19 @@ pub(super) const SCREENS: &[Screen] = &[
         name: "Run chain",
         set: chain,
         open: &["Run Release"],
+    },
+    Screen {
+        name: "Add a continuous push",
+        set: |_| (),
+        open: &["Add command", "Built-in commands", "Continuous push"],
+    },
+    Screen {
+        name: "Edit a continuous push",
+        set: continuous::kept,
+        open: &[
+            "Edit Continuous push to Desktop Swift Heron",
+            "Laptop Quiet Finch",
+        ],
     },
     Screen {
         name: "Edit command",

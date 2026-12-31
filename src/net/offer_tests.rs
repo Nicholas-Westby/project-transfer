@@ -117,6 +117,9 @@ fn scan(project: Uuid, folder: Uuid, hint: Option<&str>) -> Request {
         name_ignored_dirs: true,
         want_baseline: false,
         check: false,
+        pass: None,
+        quick: false,
+        bound: false,
     }
 }
 
@@ -195,6 +198,7 @@ async fn a_ticked_computer_reads_what_a_pull_of_that_project_takes() {
     let done = Request::EndPull {
         project: GARDEN,
         files: 1,
+        pass: None,
     };
     assert_eq!(d.ask(done).await, Response::Ok);
     let all = d.s.projects.read().await;
@@ -224,6 +228,7 @@ async fn no_other_project_is_read_through_it() {
         Request::EndPull {
             project: TIDES,
             files: 1,
+            pass: None,
         },
     ] {
         let why = d.refused(req).await;
@@ -262,6 +267,8 @@ async fn nothing_is_written_or_changed_through_it() {
             expected_path: String::new(),
             home_hints: Default::default(),
             only: false,
+            pass: None,
+            bound: false,
         },
     ] {
         d.refused(req).await;

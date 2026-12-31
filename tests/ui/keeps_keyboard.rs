@@ -6,12 +6,14 @@
 use super::chains::click;
 use super::compact::H;
 use crate::ui_support::a11y::{focused_name, name, nodes, takes_focus};
+use crate::ui_support::continuous::{theirs, turn_on};
 use crate::ui_support::remote::{self, DESKTOP, HOOKS, LAPTOP};
 use crate::ui_support::{FakeBackend, open_computers, seed, ui_harness};
 use egui_kittest::kittest::NodeT;
 use project_transfer::core::{ActivityKind, ActivityLine, CommandRun, OutputLine, PastRun};
 use project_transfer::core::{RunStatus, UiState, UpdateState};
 use project_transfer::discovery::Discovered;
+use project_transfer::model::Direction;
 use project_transfer::model::groups::Row;
 use project_transfer::notifications::{Kind, Notification, Received};
 use std::collections::HashSet;
@@ -115,6 +117,14 @@ const FOLDER: Happens = ("a folder comes with a transfer", |s, on| {
     }
 });
 const NO_TOURS: Happens = ("the tours are hidden", |s, on| s.me.hide_tours = on);
+/// A bar comes over all of the page, and goes again.
+pub(super) const CONTINUOUS: Happens = ("a continuous push comes on", |s, on| {
+    s.continuous.clear();
+    if on {
+        let on = theirs(s, 0, Direction::Push);
+        turn_on(s, on);
+    }
+});
 const OFFERS: Happens = ("the other computer offers commands", |s, on| {
     s.remote_commands.clear();
     if on {
@@ -140,6 +150,7 @@ fn hooks_run(s: &mut UiState, status: Option<RunStatus>) {
         sending: None,
         at: None,
         clock: Default::default(),
+        state: None,
     };
     s.command_runs.insert(HOOKS, run);
 }
@@ -231,6 +242,7 @@ fn on_the_project_page() {
         PROJECT,
         FOLDER,
         NO_TOURS,
+        CONTINUOUS,
     ];
     sweep(&events, page, |_| (), 25);
 }

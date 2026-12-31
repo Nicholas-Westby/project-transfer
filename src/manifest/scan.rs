@@ -1,4 +1,4 @@
-use super::{Entry, Kind, Manifest};
+use super::{Entry, Kind, Manifest, Reads};
 use crate::ignore_rules::{Active, Matcher, TEMP_SUFFIX, is_clutter};
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -9,7 +9,7 @@ use std::path::Path;
 /// deliberately not read. With `compose`, a name stored decomposed is
 /// listed composed (see `compose_for`).
 pub fn scan(root: &Path, matcher: &Matcher, compose: bool) -> anyhow::Result<Manifest> {
-    scan_with(root, matcher, compose, None)
+    scan_with(root, matcher, compose, None, Reads::Files)
 }
 
 /// The peer's scan arrives first. Use its markers while walking this
@@ -19,6 +19,7 @@ pub(crate) fn scan_with(
     matcher: &Matcher,
     compose: bool,
     known: Option<Active>,
+    reads: Reads,
 ) -> anyhow::Result<Manifest> {
     let mut m = Manifest {
         conditions: matcher.has_conditions().then(|| known.unwrap_or_default()),
@@ -28,13 +29,17 @@ pub(crate) fn scan_with(
     if std::fs::symlink_metadata(root).is_err() {
         return Ok(m);
     }
+    let which = || super::number(root).ok().flatten();
+    let began = which();
     m.no_exec = !super::exec_bit::kept_at(root);
     // Every existing ancestor directory of a file gets its ignored count.
     let mut chain = vec![String::new()];
-    walk(root, "", matcher, compose, &mut m, &mut chain)?;
+    walk(root, "", matcher, (compose, reads), &mut m, &mut chain)?;
     m.entries.sort_by(|a, b| a.rel.cmp(&b.rel));
     m.ignored_dirs.sort();
     m.not_utf8.sort();
+    // With another one put in its place meanwhile, what was read is of neither.
+    m.number = began.filter(|_| which() == began);
     Ok(m)
 }
 
@@ -96,10 +101,11 @@ fn walk(
     dir: &Path,
     rel: &str,
     matcher: &Matcher,
-    compose: bool,
+    how: (bool, Reads),
     m: &mut Manifest,
     chain: &mut Vec<String>,
 ) -> anyhow::Result<()> {
+    let (compose, reads) = how;
     // Directory order is unspecified. Buffer only possible targets, so
     // even a marker listed last can prune its siblings before descent.
     let mut waiting = Vec::new();
@@ -110,8 +116,10 @@ fn walk(
             not_utf8(&item, rel, m, chain);
             continue;
         };
-        let meta = std::fs::symlink_metadata(item.path())
+        let meta = reads
+            .of(&item)
             .map_err(|e| unopened(rel, &name, e, cfg!(windows)))?;
+        m.behind |= reads.behind(&item, &meta);
         if compose {
             name = super::spelling::composed(dir, name, &meta);
         }
@@ -130,14 +138,14 @@ fn walk(
         if !ignored && matcher.waits_for_siblings(&entry.child, entry.meta.is_dir()) {
             waiting.push(entry);
         } else {
-            entry.visit(ignored, matcher, compose, m, chain)?;
+            entry.visit(ignored, matcher, how, m, chain)?;
         }
     }
     for entry in waiting {
         let ignored = m.conditions.as_ref().is_some_and(|active| {
             matcher.conditional_match(&entry.child, entry.meta.is_dir(), active)
         });
-        entry.visit(ignored, matcher, compose, m, chain)?;
+        entry.visit(ignored, matcher, how, m, chain)?;
     }
     Ok(())
 }
@@ -153,7 +161,7 @@ impl Child {
         self,
         ignored: bool,
         matcher: &Matcher,
-        compose: bool,
+        how: (bool, Reads),
         m: &mut Manifest,
         chain: &mut Vec<String>,
     ) -> anyhow::Result<()> {
@@ -172,7 +180,7 @@ impl Child {
                 kind: Kind::Dir,
             });
             chain.push(child.clone());
-            walk(&item.path(), &child, matcher, compose, m, chain)?;
+            walk(&item.path(), &child, matcher, how, m, chain)?;
             chain.pop();
         } else if ignored || bare {
             if child.ends_with(TEMP_SUFFIX) {
@@ -183,9 +191,7 @@ impl Child {
                 bump(&mut m.clutter_in_dir, chain, 1);
             }
         } else if ft.is_symlink() {
-            let target = std::fs::read_link(item.path())?
-                .to_string_lossy()
-                .replace('\\', "/");
+            let target = link_target(&item.path())?;
             m.entries.push(Entry {
                 rel: child,
                 kind: Kind::Symlink { target },
@@ -202,6 +208,12 @@ impl Child {
         }
         Ok(())
     }
+}
+
+/// Where the link at `path` leads, as every computer writes it.
+pub(crate) fn link_target(path: &Path) -> std::io::Result<String> {
+    let target = std::fs::read_link(path)?;
+    Ok(target.to_string_lossy().replace('\\', "/"))
 }
 
 /// Adds `n` to the count of every folder in `chain`.

@@ -128,6 +128,10 @@ pub struct FolderPreview {
     /// after their last transfer: (path, fingerprint). A file left as it
     /// was keeps its fingerprint in the next baseline.
     pub before: Arc<[(String, u64)]>,
+    /// Whether what changes there from the look on stays as it is, as for a
+    /// chain's step: nobody looks that over, and it says that it goes over no
+    /// change made there.
+    pub bound: super::Bound,
     /// What the ignore list kept out of the sending computer's copy.
     pub ignored: Ignored,
 }

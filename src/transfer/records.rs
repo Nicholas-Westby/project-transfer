@@ -4,6 +4,7 @@
 //! (`recorded`), so that a second computer doesn't cost the first its own.
 
 use super::baseline::{Baseline, prints_of};
+use super::scans::Scans;
 use crate::manifest::Manifest;
 use crate::model::{Baselines, FolderId, InstanceId, Os, Project, ProjectId};
 use crate::net::Shared;
@@ -52,11 +53,6 @@ impl KeptBy {
         }
     }
 
-    /// What both held of one folder, of which the other computer sent `scan`.
-    pub(super) fn folder(&self, id: FolderId, scan: &FolderScan) -> Option<Baseline> {
-        self.known(id, scan).map(|(both, _)| both)
-    }
-
     fn known(&self, id: FolderId, scan: &FolderScan) -> Option<Known> {
         match self {
             KeptBy::Here(kept) => of_folder(kept, id, scan),
@@ -76,6 +72,14 @@ pub(super) struct Records {
     /// on either computer, can hold anything, such as an old copy, whose old
     /// files would pass for new ones: nothing on record is about that one.
     unseen: bool,
+}
+
+/// What is on record of a folder as a pass comes to look at it.
+pub(super) struct OnRecord<'a> {
+    /// What both held, as far as the two copies tell by now.
+    pub(super) both: Option<Baseline>,
+    /// This computer's own record as it stands, unless the other one has it.
+    pub(super) own: Option<&'a Baselines>,
 }
 
 impl Records {
@@ -98,9 +102,53 @@ impl Records {
         }
     }
 
+    /// `find`, or for a pass of a continuous push or pull what its look
+    /// settled on, which `scans` has.
+    pub(super) async fn after(
+        scans: &Scans,
+        shared: &Shared,
+        local: Option<&Project>,
+        peer: InstanceId,
+        with_you: bool,
+        unseen: bool,
+    ) -> Records {
+        match &scans.pass {
+            Some(own) => Records::only(KeptBy::Here(own.settled(peer))),
+            None => Records::find(shared, local, peer, with_you, unseen).await,
+        }
+    }
+
+    pub(super) fn only(kept_by: KeptBy) -> Records {
+        Records {
+            kept_by,
+            earlier: None,
+            unseen: false,
+        }
+    }
+
+    /// For a pass: the record of the last transfer between the two, whichever
+    /// of them has it, also where one of them moved the project with another
+    /// computer since. What that one brought is a change like any other, and
+    /// goes on by a push that its user has on to keep the two alike.
+    pub(super) fn of_pair(shared: &Shared, local: Option<&Project>, peer: InstanceId) -> Records {
+        let here = local.and_then(|p| stored(shared, p.id, peer));
+        Records {
+            unseen: true,
+            ..Records::only(here.map_or(KeptBy::There, KeptBy::Here))
+        }
+    }
+
     /// Whether the other computer is asked for what it has.
     pub(super) fn asks(&self) -> bool {
-        !matches!(self.kept_by, KeptBy::Here(_))
+        self.own().is_none()
+    }
+
+    /// The last transfer's, where this computer has it.
+    pub(super) fn own(&self) -> Option<&Baselines> {
+        match &self.kept_by {
+            KeptBy::Here(kept) => Some(kept),
+            KeptBy::There | KeptBy::Nobody => None,
+        }
     }
 
     /// What both held of the folder at `here` after their last transfer, and

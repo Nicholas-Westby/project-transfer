@@ -168,7 +168,10 @@ pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
     loop {
         let peer = stored_peer(shared, id, &fingerprint).await;
         let req = if peer.is_some() {
-            read_msg::<_, Request>(stream).await
+            tokio::select! {
+                req = read_msg::<_, Request>(stream) => req,
+                () = handlers::hangs(state.pass()) => return Ok(None),
+            }
         } else {
             match timeout(UNPAIRED_IDLE, read_msg_limited(stream, UNPAIRED_MAX)).await {
                 Ok(r) => r,
@@ -187,7 +190,11 @@ pub(super) async fn session<S: AsyncRead + AsyncWrite + Unpin + Send>(
         let by_offer = match gate::check(&req, peer.as_ref(), &my_name) {
             Ok(()) => false,
             Err(_) if offer::covers(shared, &state, &req, peer.as_ref()).await => true,
-            Err(refusal) => {
+            Err(mut refusal) => {
+                if shared.continuous.turned_away(id, &req, &shared.events) {
+                    // Its user here did that, and hears that it is over.
+                    refusal.ours = None;
+                }
                 info!(
                     "{peer_name} sent {}, which needs {:?}",
                     req.kind(),

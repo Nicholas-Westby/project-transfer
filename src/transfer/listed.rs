@@ -4,6 +4,8 @@
 
 use super::changed::Edit;
 use super::check::Side;
+use super::chosen::repository;
+use super::replaced::above;
 use crate::model::FolderId;
 use std::collections::HashSet;
 
@@ -138,6 +140,21 @@ impl Listing {
             (had - list.len()) as u64
         };
         (off(&mut self.here), off(&mut self.there))
+    }
+
+    /// Those that only one computer changed and that `paths` bring in line,
+    /// each a file, a folder that went or something in a repository.
+    pub fn among(&self, paths: &[(FolderId, String)]) -> Vec<Listed> {
+        let paths: HashSet<(FolderId, &str)> = paths
+            .iter()
+            .map(|(folder, rel)| (*folder, repository(rel).unwrap_or(rel)))
+            .collect();
+        let is_among = |l: &&Listed| {
+            let mut all = std::iter::once(&*l.rel).chain(above(&l.rel));
+            all.any(|rel| paths.contains(&(l.folder, rel)))
+        };
+        let both = self.here.iter().chain(&self.there);
+        both.filter(is_among).cloned().collect()
     }
 
     pub fn is_empty(&self) -> bool {

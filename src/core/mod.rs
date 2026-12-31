@@ -26,6 +26,7 @@ mod chain_steps;
 mod chain_still;
 mod commands;
 mod commands_edit;
+mod continuous;
 mod control;
 mod control_compare;
 mod control_events;
@@ -125,6 +126,7 @@ pub use actions::Action;
 pub use arrivals::Arrival;
 pub use batch_state::{Batch, BatchItem, BatchStep, ItemState, Underway};
 pub use chain_save::ChainEdit;
+pub use continuous::{ContinuousPace, OnNow, Ongoing};
 pub use control::ControlPort;
 pub use options::{HostSearch, StartOptions};
 pub use pair_again::NEW_KEYS;
@@ -136,7 +138,7 @@ pub use run_limits::Starts;
 pub use run_output::RunOutput;
 pub use scratchpad_files::Sending as NoteSending;
 pub use state::{
-    ACTIVITY_CAP, ActivityKind, ActivityLine, CommandRun, ControlState, OUTPUT_CAP,
+    ACTIVITY_CAP, ActivityKind, ActivityLine, CommandRun, ControlState, HowOn, OUTPUT_CAP,
     OutgoingPairView, OutputLine, PairPromptView, PairState, PeerView, PromptState, RunStatus,
     TransferState, UiState,
 };
@@ -180,6 +182,7 @@ struct Core {
     transfer: Arc<Mutex<transfers::Slot>>,
     /// Transfers that have no place in the window take turns here.
     aside: Arc<aside::Aside>,
+    continuous: Arc<continuous::Desk>,
     runs: runs::Runs,
     /// The runs under way on other computers.
     remote_calls: remote_calls::Calls,

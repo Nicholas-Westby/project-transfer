@@ -1,6 +1,7 @@
 //! Running a push or pull end to end: preview first, then apply.
 
 pub mod apply;
+mod as_scanned;
 pub mod baseline;
 pub mod batch;
 mod case;
@@ -10,6 +11,7 @@ pub mod chosen;
 mod clashes;
 pub mod commands;
 pub mod compare;
+pub mod continuous;
 mod details;
 mod execute;
 pub mod home;
@@ -42,6 +44,7 @@ pub mod status;
 pub mod sync;
 mod sync_choice;
 pub mod sync_count;
+mod takes;
 mod theirs;
 mod unattended;
 mod unholdable;
@@ -50,6 +53,8 @@ mod written;
 
 pub(crate) use apply::set_exec;
 pub use apply::{Applier, PendingFile};
+pub use as_scanned::Bound;
+pub(crate) use as_scanned::{AsScanned, ByPass};
 pub use batch::BatchRequest;
 pub use clashes::Apart;
 pub use details::{Synced, set_peer_folder_path, sync_details};

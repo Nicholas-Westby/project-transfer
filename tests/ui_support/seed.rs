@@ -253,6 +253,7 @@ pub fn seeded_state() -> UiState {
             sending: None,
             at: None,
             clock: RunClock::at(Duration::from_secs(12)),
+            state: None,
         },
     );
     let line = |ago: i64, text: &str, kind| ActivityLine {

@@ -3,6 +3,7 @@
 use super::small_windows::H;
 use crate::ui_support::batch::{id, push_batch};
 use crate::ui_support::compact::{compact, crowded, every_kind};
+use crate::ui_support::continuous::{kept, pull, push, theirs, turn_on};
 use crate::ui_support::notes::note;
 use crate::ui_support::run_files::until_read;
 use crate::ui_support::{
@@ -10,7 +11,7 @@ use crate::ui_support::{
 };
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
-use project_transfer::core::{OutgoingPairView, PairState, TransferState, UiState};
+use project_transfer::core::{Ongoing, OutgoingPairView, PairState, TransferState, UiState};
 use project_transfer::model::Direction;
 use project_transfer::transfer::projects::now_ms;
 use project_transfer::ui::Backend;
@@ -106,6 +107,18 @@ fn pair_again_prompt(s: &mut UiState) {
     s.pair_prompt.as_mut().unwrap().answer_by_ms = Some(now_ms() + 20_500);
 }
 
+fn six(s: &mut UiState) {
+    kept(s);
+    turn_on(s, push());
+    turn_on(s, Ongoing { left: 1, ..pull() });
+    for at in 0..2 {
+        for direction in [Direction::Push, Direction::Pull] {
+            let on = theirs(s, at, direction);
+            turn_on(s, on);
+        }
+    }
+}
+
 pub(super) const SCREENS: &[Screen] = &[
     Screen {
         name: "main window",
@@ -116,6 +129,25 @@ pub(super) const SCREENS: &[Screen] = &[
         name: "commands of every kind",
         set: every_kind,
         open: &[],
+    },
+    Screen {
+        name: "a continuous push with something in its way",
+        set: |s| {
+            kept(s);
+            let on = Ongoing { left: 2, ..push() };
+            turn_on(s, on);
+        },
+        open: &[],
+    },
+    Screen {
+        name: "six continuous transfers, all shown",
+        set: six,
+        open: &["Show all continuous transfers"],
+    },
+    Screen {
+        name: "Home with continuous transfers",
+        set: six,
+        open: &["Home"],
     },
     Screen {
         name: "crowded commands",

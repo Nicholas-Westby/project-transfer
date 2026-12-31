@@ -2,12 +2,13 @@
 //! by itself: a hit shows the place where that is done, with what asks
 //! first there, as a typo and Enter must not start a push.
 
-use super::settings;
 use super::widgets::display_path;
+use super::{continuous_about, settings};
 use crate::core::UiState;
 use crate::model::project_groups::ProjectGroups;
 use crate::model::{FolderId, ProjectId};
 use crate::plain::fold;
+use crate::remote_commands::Continuous;
 use uuid::Uuid;
 
 /// How many show at once.
@@ -30,6 +31,8 @@ pub enum Goes {
     Inbox,
     Computers,
     Help,
+    /// Help with what its search finds for this.
+    HelpOn(&'static str),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -65,7 +68,14 @@ fn all(s: &UiState, groups: &ProjectGroups) -> Vec<Hit> {
             let detail = format!("Command{whose} in {}, opens the project", p.name);
             hit(label, detail, Goes::Command(p.id, label.to_string()))
         };
-        v.extend(p.commands.iter().map(|c| command(&c.label, "")));
+        v.extend(p.commands.iter().map(|c| match Continuous::of(c) {
+            // A project can have one for each computer, all of one name.
+            Some(set) => Hit {
+                also: continuous_about::ALSO.into(),
+                ..command(&continuous_about::named(s, set), "")
+            },
+            None => command(&c.label, ""),
+        }));
         if let Some((peer, theirs)) = super::remote_rows::for_project(s, p.id) {
             let whose = format!(" on {}", peer.peer.name);
             v.extend(theirs.iter().map(|c| command(&c.label, &whose)));
@@ -126,6 +136,16 @@ fn all(s: &UiState, groups: &ProjectGroups) -> Vec<Hit> {
         v.push(h);
     }
     v.push(hit("Help", "How it all works", Goes::Help));
+    // Built-in commands are found nowhere before a project has them, and
+    // nobody looks for this under commands.
+    v.push(Hit {
+        also: continuous_about::ALSO.into(),
+        ..hit(
+            continuous_about::BOTH,
+            "Keeps files going as they change. Opens Help",
+            Goes::HelpOn(continuous_about::BOTH),
+        )
+    });
     v
 }
 

@@ -81,6 +81,7 @@ pub fn under_way(s: &mut UiState) {
         gated: false,
         sending: None,
         at: Some("Waiting for approval on Desktop Swift Heron".into()),
+        state: None,
         clock: RunClock::at(Duration::from_millis(53_800)),
     };
     s.command_runs.insert(RELEASE, run);

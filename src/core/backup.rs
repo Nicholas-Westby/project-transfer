@@ -80,7 +80,10 @@ impl Core {
     /// cut short.
     pub(super) fn at_work(&self) -> bool {
         let s = self.ui.lock();
-        let mut runs = s.command_runs.values().chain(s.remote_runs.values());
+        // One that waits for a change loses nothing, and the next start says
+        // that it stopped.
+        let here = s.command_runs.iter().filter(|(id, _)| !s.only_waits(**id));
+        let mut runs = here.map(|(_, r)| r).chain(s.remote_runs.values());
         s.transfer.busy()
             || runs.any(|r| r.status == RunStatus::Running)
             || !s.approvals.is_empty()

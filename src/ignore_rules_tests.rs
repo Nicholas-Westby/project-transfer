@@ -16,6 +16,32 @@ fn nested_default_is_ignored() {
     assert!(!m.is_ignored("src/main.rs", false));
 }
 
+/// They are of no use on another computer, and some can't be read as long
+/// as the file is open.
+#[test]
+fn what_a_program_keeps_beside_an_open_file_is_ignored() {
+    let m = Matcher::new(&defaults()).unwrap();
+    for rel in [
+        "~$plan.docx",
+        "notes/~$plan.xlsx",
+        "~WRD0001.tmp",
+        "notes/.~lock.plan.odt#",
+        "src/.main.rs.swp",
+        "src/.#main.rs",
+    ] {
+        assert!(m.is_ignored(rel, false), "{rel}");
+    }
+    for rel in [
+        "plan.docx",
+        "~plan.docx",
+        "plan.tmp",
+        "main.swp",
+        "lock.odt#",
+    ] {
+        assert!(!m.is_ignored(rel, false), "{rel}");
+    }
+}
+
 #[test]
 fn always_include_beats_default() {
     let mut spec = defaults();

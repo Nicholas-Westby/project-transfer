@@ -32,6 +32,18 @@ pub enum Action {
         crate::backup::Operation,
         String,
     ),
+    /// Adds a continuous push or pull to a project, or changes the one with
+    /// this id, with its description.
+    ContinuousCommand(
+        ProjectId,
+        Option<CommandId>,
+        crate::remote_commands::Continuous,
+        String,
+    ),
+    /// Turns one on. `StopCommand` ends it.
+    RunContinuous(ProjectId, CommandId),
+    /// Ends one that another computer has on with this one, by its id.
+    StopTheirs(uuid::Uuid),
     Rename(String),
     SetProjectsFolder(PathBuf),
     SetTheme(ThemeChoice),

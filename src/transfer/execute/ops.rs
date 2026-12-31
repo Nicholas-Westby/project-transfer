@@ -52,7 +52,7 @@ impl Run<'_> {
                     part_gone,
                 });
             }
-            Side::Pull(a, ..) => match op.apply(a, rel) {
+            Side::Pull(a, ..) => match self.apply_here(a, rel, op).await {
                 Ok(()) => self.count(rel, counts),
                 Err(e) => self.fail_here(rel, e.why, e.part_gone),
             },

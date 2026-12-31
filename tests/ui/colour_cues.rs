@@ -161,6 +161,7 @@ fn a_line_a_command_wrote_as_an_error_is_marked_and_said() {
             sending: None,
             at: None,
             clock: Default::default(),
+            state: None,
         };
         s.command_runs.insert(DEPS, run);
     };

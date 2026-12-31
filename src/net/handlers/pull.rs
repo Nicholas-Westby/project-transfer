@@ -1,19 +1,63 @@
 //! The source side of a pull.
 
-use super::{Ctx, refused, stored_root};
+use super::{Ctx, GrantUse, SessionState, refused, stored_root};
 use crate::logging::one_line;
 use crate::manifest::{is_exec, mtime_ms};
 use crate::model::{Direction, FolderId, ProjectId};
 use crate::net::NetEvent;
+use crate::net::continuous::{Came, PassHere, Paths};
 use crate::protocol::{Response, write_msg};
+use crate::remote_commands::PULL_FILES;
 use crate::transfer::projects::{StartedBy, record_transfer};
 use crate::transfer::safe_join;
 use anyhow::bail;
 use std::fs::Metadata;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Instant;
 use tokio::fs::File;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
+use uuid::Uuid;
+
+pub struct Pull {
+    project: ProjectId,
+    /// None for a computer that may pull whatever it likes, and for a pass.
+    used: Option<GrantUse>,
+    /// Set for a pass of a continuous pull that is on here.
+    pass: Option<Arc<Came>>,
+}
+
+/// Counts a file to the pull that asks for it, which begins with its first.
+pub(super) async fn asked(
+    ctx: &Ctx<'_>,
+    state: &mut SessionState,
+    project: ProjectId,
+    folder: FolderId,
+    rel: &str,
+) {
+    if state.pull.as_ref().is_none_or(|p| p.project != project) {
+        let began = Some(Instant::now());
+        // A continuous pull is one use of it, for as long as it is on. Its
+        // passes scan for themselves, and nothing else does.
+        let looked = state.scanned.keys().any(|(p, _)| *p == project);
+        let on = || ctx.shared.continuous.pull(ctx.peer.id, project, None);
+        let pass = looked.then(on).flatten();
+        let used = match &pass {
+            Some(_) => None,
+            None => GrantUse::of(ctx, state, project, PULL_FILES, began).await,
+        };
+        let pull = Pull {
+            project,
+            used,
+            pass,
+        };
+        state.pull = Some(pull);
+    }
+    if let Some(Pull { pass: Some(p), .. }) = &state.pull {
+        p.came(folder, rel);
+    }
+}
 
 /// Replies `FileHeader` then exactly `size` raw bytes, or `Refused`.
 pub async fn get_file<S: AsyncRead + AsyncWrite + Unpin>(
@@ -98,7 +142,44 @@ pub(super) async fn open_in_folder(
     (root, opened)
 }
 
-pub async fn end_pull(ctx: &Ctx<'_>, project: ProjectId, files: u64) -> Response {
+/// The end of a pull that brought so many files, `pass` being the
+/// continuous pull that it says it is one of.
+pub(super) async fn end(
+    ctx: &Ctx<'_>,
+    state: &mut SessionState,
+    project: ProjectId,
+    files: u64,
+    pass: Option<Uuid>,
+) -> Response {
+    let here = &ctx.shared.continuous;
+    let on = |id| Some((id, here.pull(ctx.peer.id, project, Some(id))?));
+    let pass = pass.and_then(on);
+    let used = match state.pull.take().filter(|p| p.project == project) {
+        Some(pull) => pull.used,
+        None if pass.is_some() => None,
+        None => GrantUse::of(ctx, state, project, PULL_FILES, None).await,
+    };
+    let (files, pass) = match pass {
+        Some((id, asked)) => {
+            let asked = asked.take();
+            // It is added up in the bar here, so it is held to what was
+            // asked for, also by a pass that broke off.
+            let files = files.min(asked.files);
+            // Which of them didn't arrive isn't said, only how many did.
+            let all = asked.paths.0.len() as u64 == files;
+            let paths = if all { asked.paths } else { Paths::default() };
+            (files, Some(PassHere { id, paths }))
+        }
+        None => (files, None),
+    };
+    let response = record(ctx, project, files, pass).await;
+    if let Some(used) = used {
+        used.end(!matches!(response, Response::Ok));
+    }
+    response
+}
+
+async fn record(ctx: &Ctx<'_>, project: ProjectId, files: u64, pass: Option<PassHere>) -> Response {
     let started = StartedBy::Peer;
     match record_transfer(
         ctx.shared,
@@ -111,8 +192,16 @@ pub async fn end_pull(ctx: &Ctx<'_>, project: ProjectId, files: u64) -> Response
     .await
     {
         Ok(()) => {
-            info!("{} pulled {files} files", ctx.peer.name);
-            let _ = ctx.shared.events.send(NetEvent::Sent { project });
+            match pass {
+                Some(_) => debug!("{} pulled {files} files in a pass", ctx.peer.name),
+                None => info!("{} pulled {files} files", ctx.peer.name),
+            }
+            let sent = NetEvent::Sent {
+                project,
+                files,
+                pass,
+            };
+            let _ = ctx.shared.events.send(sent);
             Response::Ok
         }
         Err(e) => refused(format!("{e:#}")),

@@ -28,6 +28,9 @@ impl Core {
                     "Only you can back up and restore this computer's configuration.".into(),
                 );
             }
+            if remote_commands::Continuous::of(c).is_some() {
+                return Err(format!("Only you can start `{}`.", c.label));
+            }
             let (ids, names): (Vec<InstanceId>, Vec<String>) = paired.into_iter().unzip();
             remote_commands::allow(c, &ids, now_ms());
             let label = &c.label;

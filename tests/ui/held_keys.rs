@@ -104,6 +104,7 @@ pub(super) fn running(s: &mut project_transfer::core::UiState) {
         sending: None,
         at: None,
         clock: Default::default(),
+        state: None,
     };
     s.command_runs.insert(HOOKS, run);
 }

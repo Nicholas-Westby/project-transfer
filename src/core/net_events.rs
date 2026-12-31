@@ -36,7 +36,12 @@ impl Core {
                 removed,
                 kept,
                 failed,
+                pass,
             } => {
+                if let Some(pass) = pass {
+                    let counts = [files, removed, kept, failed];
+                    return self.pass_arrived(pass, project, counts).await;
+                }
                 self.sync_projects().await;
                 self.check_soon(project);
                 let (what, who) = {
@@ -65,12 +70,21 @@ impl Core {
                 self.sync_projects().await;
                 self.ui.info(text);
             }
-            NetEvent::Sent { project } => {
+            NetEvent::Sent {
+                project,
+                files,
+                pass,
+            } => {
                 // Its last transfer shows, and it may match the other copy
                 // now.
                 self.sync_projects().await;
-                self.check_soon(project);
+                match pass {
+                    Some(pass) => self.pass_left(pass, project, files),
+                    None => self.check_soon(project),
+                }
             }
+            NetEvent::ContinuousBegan(what) => self.others_began(what),
+            NetEvent::ContinuousEnded(what, how, rest) => self.others_ended(what, how, rest),
             NetEvent::Parked { id, name } => self.parked(id, Some(name)),
             NetEvent::Unparked(id) => self.parked(id, None),
             NetEvent::ApproveFiles(ask, mut reply) => {

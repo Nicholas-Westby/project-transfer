@@ -123,7 +123,10 @@ impl Steps<'_> {
             // It has its turn to wait for still.
             Stage::Cleared => {}
         };
-        let mut p = transfer::prepare_unseen(&mut conn, &core.shared, req, told, ready).await?;
+        // One that goes over changes made there does so also to the last.
+        let (shared, bound) = (&core.shared, !doing.b.over);
+        let p = transfer::prepare_unseen(&mut conn, shared, req, bound, told, ready);
+        let mut p = p.await?;
         if p.link.is_some() {
             bail!(ForAll(format!(
                 "This project and the one on {name} have the same name and were never \

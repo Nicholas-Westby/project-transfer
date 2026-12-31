@@ -41,6 +41,7 @@ fn output(s: &mut UiState) {
         sending: None,
         at: None,
         clock: Default::default(),
+        state: None,
     };
     s.command_runs.insert(DEPS, run);
 }

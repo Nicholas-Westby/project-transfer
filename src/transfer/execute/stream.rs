@@ -189,7 +189,7 @@ impl Run<'_> {
             let none = self.no_exec || self.conn.peer_os() == Some(Os::Windows);
             let own = none || self.own_bit.contains(rel);
             let exec = (!own).then_some(exec);
-            match p.finish(mtime_ms, exec) {
+            match self.finish_here(p, mtime_ms, exec).await {
                 Ok(()) => {
                     self.going_as(rel, size, mtime_ms);
                     self.count(rel, Counts::File(size));

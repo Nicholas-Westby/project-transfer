@@ -2,7 +2,7 @@
 //! Rechecked on each request, including writes inside a push.
 
 use super::{Shared, handlers::SessionState};
-use crate::model::Peer;
+use crate::model::{Direction, Peer};
 use crate::protocol::Request;
 use crate::remote_commands::{self, PULL_FILES, PUSH_FILES};
 
@@ -65,6 +65,17 @@ pub(super) async fn covers(
         | R::EndPull { project, .. } => pulls(*project),
         R::CountFiles { project, .. } => pushes(*project),
         R::BeginPush { project, .. } => pushes(project.id),
+        // Goes on by itself, so an approval for one transfer won't do.
+        R::Continuous {
+            project, direction, ..
+        } => {
+            let kind = match direction {
+                Direction::Push => PUSH_FILES,
+                Direction::Pull => PULL_FILES,
+            };
+            let nothing = SessionState::default();
+            permitted(&projects, &nothing, *project, peer.id, kind)
+        }
         // The file handler checks the live grant and drains a refused body.
         // An ended push must release its claim even after the grant is gone.
         R::PutFile { .. } | R::EndPush => state.destination().is_some(),

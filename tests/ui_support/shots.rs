@@ -9,6 +9,7 @@ mod chains_elsewhere;
 mod commands;
 mod compact;
 mod compare;
+mod continuous;
 mod environment;
 mod file_grants;
 mod files;
@@ -301,6 +302,7 @@ pub fn all(dir: &Path) {
     remote::all(dir);
     pull::all(dir);
     between::all(dir);
+    continuous::all(dir);
     small::all(dir);
     themes::all(dir);
     proposals::all(dir);

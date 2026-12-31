@@ -111,6 +111,26 @@ fn capture_skips_links_and_restore_cannot_follow_one_out_of_the_project() {
     assert_ne!(path.metadata().unwrap().permissions().mode() & 0o100, 0);
 }
 
+/// A large file goes over in parts, and its user can choose Stop meanwhile.
+#[test]
+fn a_copy_that_is_stopped_half_way_leaves_nothing_behind() {
+    let (tmp, h, _) = setup();
+    let film = tmp.path().join("repo/film.bin");
+    let size = 40 << 20;
+    fs::File::create(&film).unwrap().set_len(size).unwrap();
+    disk::directory(&h.dir, true).unwrap();
+    let save = |part: u32| {
+        let asked = std::cell::Cell::new(0);
+        let stopped = || asked.replace(asked.get() + 1) == part;
+        let src = fs::File::open(&film).unwrap();
+        disk::save(&h.dir, &h.file(1), b"head", src, size, &stopped).unwrap()
+    };
+    assert!(!save(0) && !save(2));
+    assert_eq!(fs::read_dir(&h.dir).unwrap().count(), 0);
+    assert!(save(9));
+    assert_eq!(h.file(1).metadata().unwrap().len(), size + 4);
+}
+
 #[test]
 fn corrupt_copies_do_not_create_partial_files_and_can_still_be_cleared() {
     let (tmp, h, c) = setup();

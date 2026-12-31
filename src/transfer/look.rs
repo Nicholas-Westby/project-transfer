@@ -5,21 +5,27 @@
 use super::baseline::Baseline;
 use super::changed::Paths;
 use super::check::Known;
+use super::continuous::{Copies, OfPass};
 use super::home::home_hint;
 use super::link;
 use super::look_folders::{Both, folders};
 use super::prepare::unexpected;
 use super::preview::TransferRequest;
-use super::records::KeptBy;
-use super::scans::{Ask, Ctx, Hashes, Scans, exec_between};
+use super::records::{KeptBy, OnRecord, Records};
+use super::scans::{Ask, Ctx, Scans, exec_between};
 use super::sync_count::{Tally, tally_folder};
 use crate::ignore_rules::{IgnoreSpec, Matcher};
-use crate::manifest::{Kind, Manifest, compare, compose_for};
+use crate::manifest::{Manifest, compose_for};
 use crate::model::{InstanceSettings, Os, Project};
 use crate::net::{Connection, Shared};
 use crate::protocol::{ProjectSummary, RemoteProject, Request, Response};
 use anyhow::anyhow;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
+use std::path::Path;
+
+mod alike;
+
+use alike::{kept, only_here};
 
 /// What a look found.
 pub(super) struct Looked {
@@ -37,18 +43,28 @@ pub(super) struct Looked {
     pub(super) scans: Scans,
 }
 
-/// Scans both copies of `req.project` and counts each side's newer files,
-/// and lists them in `list`, if given. `theirs` is the other computer's list of
-/// projects. With `known`, the look is a check for changes, which hashes
-/// only what `known` can't answer.
+/// What a look is for. A sync's is for nothing else than its preview.
+#[derive(Default)]
+pub(super) struct For<'a> {
+    /// A check for changes, which hashes only what this can't answer.
+    pub(super) known: Option<&'a mut Known>,
+    /// Lists the files it counts.
+    pub(super) list: Option<Paths>,
+    /// A pass of a continuous push or pull, with its own record of what
+    /// both held.
+    pub(super) pass: Option<OfPass<'a>>,
+}
+
+/// Scans both copies of `req.project` and counts each side's newer files.
+/// `theirs` is the other computer's list of projects.
 pub(super) async fn look(
     conn: &mut Connection,
     shared: &Shared,
     req: &TransferRequest,
     theirs: &[ProjectSummary],
-    known: Option<&mut Known>,
-    list: Option<Paths>,
+    what: For<'_>,
 ) -> anyhow::Result<Looked> {
+    let For { known, list, pass } = what;
     // Scanned under the ids the preview uses, as `prepare` does.
     let mut projects = shared.projects.read().await.clone();
     let mut project = req.project;
@@ -68,8 +84,19 @@ pub(super) async fn look(
     // What both held after their last transfer tells which side changed a
     // file.
     let with_you = info.as_ref().is_some_and(|i| i.last_with_you);
-    let kept_by = KeptBy::find(shared, local.as_ref(), req.peer, with_you).await;
-    let recorded = !matches!(kept_by, KeptBy::Nobody);
+    let (records, recorded, want_baseline) = match pass {
+        Some(_) => {
+            let records = Records::of_pair(shared, local.as_ref(), req.peer);
+            let asks = records.asks();
+            (records, true, asks)
+        }
+        None => {
+            let kept_by = KeptBy::find(shared, local.as_ref(), req.peer, with_you).await;
+            let recorded = !matches!(kept_by, KeptBy::Nobody);
+            let asks = matches!(kept_by, KeptBy::There);
+            (Records::only(kept_by), recorded, asks)
+        }
+    };
     let mut ctx = Ctx {
         history: &shared.store.recovery,
         conn,
@@ -78,17 +105,21 @@ pub(super) async fn look(
         project,
         warnings: Vec::new(),
         left_out: Vec::new(),
-        scans: Scans::default(),
-        want_baseline: matches!(kept_by, KeptBy::There),
+        scans: Scans {
+            pass: pass.map(|p| p.record()),
+            ..Default::default()
+        },
+        want_baseline,
         check: known.is_some(),
     };
     let mut tally = Tally::default();
     let mut look = Look {
         settings: &settings,
         home: shared.home.as_deref(),
-        kept_by,
+        records,
         known,
         paths: list,
+        pass,
     };
     let mut compared = 0;
     for f in folders(local.as_ref(), info.as_ref()) {
@@ -120,11 +151,12 @@ pub(super) async fn look(
 struct Look<'a> {
     settings: &'a InstanceSettings,
     home: Option<&'a std::path::Path>,
-    kept_by: KeptBy,
+    records: Records,
     /// For a check: what earlier checks learned by hashing.
     known: Option<&'a mut Known>,
     /// For a compare: the files counted, by path.
     paths: Option<Paths>,
+    pass: Option<OfPass<'a>>,
 }
 
 /// A folder of the project that isn't where this computer keeps it, so
@@ -152,7 +184,12 @@ impl Look<'_> {
         tally: &mut Tally,
     ) -> anyhow::Result<bool> {
         let check = self.known.is_some();
-        if let (true, Some(path)) = (check, &f.missing) {
+        let away = f.missing.as_ref().filter(|_| check);
+        let of_pass = self.pass.and(ctx.scans.pass.as_mut());
+        if let (Some(_), Some(record)) = (away, of_pass) {
+            // It goes on with the others.
+            record.away.insert(f.id);
+        } else if let Some(path) = away {
             // Counted, its files would read as changes there, for a pull to
             // put back where a drive may only be unplugged.
             return Err(FolderMissing(format!(
@@ -203,38 +240,37 @@ impl Look<'_> {
         let paired = ctx.matcher.for_pair(mine, &mut remote.manifest);
         let os = (Os::current(), remote.os);
         exec_between(mine, &mut remote.manifest, os.into());
+        if let (Some(p), Some(root), Some(m)) = (self.pass, &f.here, &mut here) {
+            p.scanned_here(ctx.scans.pass.as_mut(), f.id, root, m);
+        }
         // Its default location could hold an unrelated copy.
         let there = (remote.set_up && remote.exists).then_some(&remote.manifest);
-        let mut same = HashSet::new();
+        let (mut same, mut differ) = (HashSet::new(), false);
         if let (Some(root), Some(mine), Some(theirs)) = (&f.here, &here, there) {
-            let needs = compare(mine, theirs).needs_hash;
-            let ask = match self.known.as_deref() {
-                Some(k) => {
-                    let (known_same, ask) = k.recall(f.id, &needs, mine, theirs);
-                    same = known_same;
-                    ask
-                }
-                None => needs.clone(),
-            };
-            let mut hashes = Hashes::default();
-            if !ask.is_empty() {
-                hashes = ctx.hashes(f.id, root.clone(), &ask).await?;
-                let (local, remote_hashes) = &hashes;
-                let matched = |r: &&String| {
-                    local
-                        .get(*r)
-                        .is_some_and(|h| remote_hashes.get(*r) == Some(h))
-                };
-                same.extend(ask.iter().filter(matched).cloned());
-            }
-            if let Some(k) = self.known.as_deref_mut() {
-                k.keep(f.id, &needs, &hashes, mine, theirs);
-            }
-            if !ask.is_empty() {
-                ctx.scans.hashes.insert(f.id, hashes);
-            }
+            (same, differ) = self.alike(ctx, (f.id, root), mine, theirs).await?;
         }
-        let both: Option<Baseline> = self.kept_by.folder(f.id, &remote);
+        let ours = f.here.as_deref().or(away.map(|p| &**p));
+        let ours = ours.unwrap_or(Path::new(""));
+        let [both, _]: [Option<Baseline>; 2] = self.records.of(f.id, ours, &remote);
+        let both = match self.pass.zip(ctx.scans.pass.as_mut()) {
+            Some((p, record)) => {
+                let copies = Copies {
+                    places: [ours.display().to_string(), remote.path.clone()],
+                    here: here.as_ref(),
+                    there,
+                    same: &same,
+                    direction: p.direction,
+                    differ,
+                };
+                let own = self.records.own();
+                p.kept.settle(f.id, OnRecord { both, own }, &copies, record)
+            }
+            None => both,
+        };
+        if away.is_some() {
+            ctx.scans.remote.insert(f.id, remote);
+            return Ok(both.is_some());
+        }
         let both = both.as_ref();
         match &paired.usual() {
             Some(u) => {
@@ -253,45 +289,5 @@ impl Look<'_> {
         }
         ctx.scans.remote.insert(f.id, remote);
         Ok(both.is_some())
-    }
-}
-
-/// A check's count of a folder the other computer's project lacks: every
-/// file here. Only a preview needs where it would go there, and finding
-/// that out scans the place there, which may be a big folder.
-async fn only_here(
-    ctx: &mut Ctx<'_>,
-    f: &Both,
-    tally: &mut Tally,
-    paths: Option<&mut Paths>,
-) -> anyhow::Result<bool> {
-    if let Some(root) = &f.here {
-        // Known once a folder of the project has been scanned there.
-        let os = ctx.conn.peer_os().unwrap_or(Os::current());
-        let mine = ctx.local_scan(root.clone(), os, None).await?;
-        tally_folder(
-            tally,
-            Some(&mine),
-            None,
-            &HashSet::new(),
-            None,
-            (Os::current(), os),
-            paths,
-        );
-    }
-    Ok(false)
-}
-
-/// `m` without what `usual` leaves out.
-fn kept(m: &Manifest, usual: &Matcher) -> Manifest {
-    let mut seen = HashMap::new();
-    Manifest {
-        entries: m
-            .entries
-            .iter()
-            .filter(|e| !usual.leaves_out_with(&e.rel, e.kind == Kind::Dir, &mut seen))
-            .cloned()
-            .collect(),
-        ..Default::default()
     }
 }

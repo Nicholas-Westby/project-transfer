@@ -1,7 +1,7 @@
 //! Sync: one look at both computers decides whether to push or pull, and
 //! the preview for that direction is built from what that look read.
 
-use super::look::look;
+use super::look::{For, look};
 use super::prepare::{check_peer, prepare_with, unexpected};
 use super::preview::{Preview, TransferRequest};
 use super::sync_count::SyncChoice;
@@ -22,7 +22,7 @@ pub async fn prepare_sync(
 ) -> anyhow::Result<(Preview, SyncChoice)> {
     check_peer(conn, &req)?;
     let theirs = both_allowed(conn).await?;
-    let looked = look(conn, shared, &req, &theirs, None, None).await?;
+    let looked = look(conn, shared, &req, &theirs, For::default()).await?;
     let tally = looked.tally;
     let choice = SyncChoice::from_tally(tally);
     let verb = match choice.direction {

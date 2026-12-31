@@ -86,6 +86,7 @@ mod tests {
             gated,
             pull_offers: vec![GARDEN],
             push_offers: vec![GARDEN],
+            continuous: false,
         }
     }
 

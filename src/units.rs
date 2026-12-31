@@ -1,6 +1,7 @@
 //! Counts, sizes, speeds and durations as people read them.
 
 use std::time::Duration;
+use time::{OffsetDateTime, UtcOffset};
 
 /// How far apart things are that come once in `seconds`, after "every":
 /// "second", "10 minutes".
@@ -129,6 +130,19 @@ pub fn about(d: Duration) -> String {
         0 => format!("about {} h", mins / 60),
         m => format!("about {} h {m} min", mins / 60),
     }
+}
+
+/// "14:03:12", by this computer's clock on the wall. With " UTC" where the
+/// system doesn't say how far that is off.
+pub fn time_of_day(at_ms: i64) -> String {
+    let Ok(t) = OffsetDateTime::from_unix_timestamp(at_ms.div_euclid(1000)) else {
+        return "--:--:--".into();
+    };
+    let (t, zone) = match UtcOffset::local_offset_at(t) {
+        Ok(offset) => (t.to_offset(offset), ""),
+        Err(_) => (t, " UTC"),
+    };
+    format!("{:02}:{:02}:{:02}{zone}", t.hour(), t.minute(), t.second())
 }
 
 /// What a transfer wrote: "42 files" or, where no file went, "1 folder".

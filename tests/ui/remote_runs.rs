@@ -301,6 +301,7 @@ fn the_output_says_which_computer_asked_for_a_run() {
         sending: None,
         at: None,
         clock: RunClock::at(Duration::from_millis(millis)),
+        state: None,
     };
     fake.update(|s| {
         s.command_runs

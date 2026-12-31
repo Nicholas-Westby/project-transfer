@@ -256,8 +256,11 @@ pub(super) fn confirm(ui: &mut Ui, s: &UiState, version: &str) -> Option<bool> {
 /// What the restart means for commands still running: like any quit, it
 /// ends them, also those that paired computers run here.
 fn running_commands(s: &UiState) -> Option<String> {
+    // A continuous one doesn't end by itself, so there is no waiting for it.
+    let on = s.continuous.iter().filter(|on| on.own()).count();
     let running = s.command_runs.values();
-    match running.filter(|r| r.status == RunStatus::Running).count() {
+    let ends = running.filter(|r| r.status == RunStatus::Running && r.state.is_none());
+    let ends = match ends.count() {
         0 => None,
         1 => Some(
             "A command is still running. The restart stops it, so wait until it ends if you \
@@ -268,5 +271,14 @@ fn running_commands(s: &UiState) -> Option<String> {
             "{n} commands are still running. The restart stops them, so wait until they end \
              if you need them to finish."
         )),
-    }
+    };
+    let on = match on {
+        0 => None,
+        1 => Some("A continuous push or pull is on. The restart stops it. Run it again after."),
+        _ => {
+            Some("Continuous pushes or pulls are on. The restart stops them. Run them again after.")
+        }
+    };
+    let all: Vec<String> = ends.into_iter().chain(on.map(String::from)).collect();
+    (!all.is_empty()).then(|| all.join(" "))
 }

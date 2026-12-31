@@ -21,6 +21,8 @@ use crate::shared_commands::stamp_after;
 mod between;
 #[path = "remote_commands_builtin.rs"]
 mod built_in;
+#[path = "remote_commands_continuous.rs"]
+mod continuous;
 #[path = "remote_commands_hidden.rs"]
 mod hidden;
 use crate::model::FolderId;
@@ -33,6 +35,10 @@ pub use built_in::{
     allowed_step, builtin, compare_project, configuration, environment, file_description, may_pull,
     may_push, pull_files, pull_offers, pulled_by_others, push_files, push_offers, pushed_by_others,
     runs_app, transfer_status,
+};
+pub use continuous::{
+    CONTINUOUS_PULL, CONTINUOUS_PULL_LABEL, CONTINUOUS_PUSH, CONTINUOUS_PUSH_LABEL, Continuous,
+    Stops, label as continuous_label, only_here, quiet_time,
 };
 pub use hidden::HIDDEN;
 pub(crate) use hidden::{public_line, stands_in};
@@ -97,7 +103,7 @@ pub fn run_by_others(all: &[Project], p: &Project) -> bool {
 /// Whether `computer` may run `c`, a command of `p`, here. A chain can have
 /// commands of the other projects in `all`.
 pub fn allowed(all: &[Project], p: &Project, c: &Command, computer: InstanceId) -> bool {
-    crate::backup::Operation::of(c).is_none() && ticked(c, computer) && !paused(all, p, c)
+    !only_here(c) && ticked(c, computer) && !paused(all, p, c)
 }
 
 /// Whether this computer's user lets `computer` run `c`, be it paused
@@ -218,6 +224,8 @@ pub(crate) fn keep(c: &mut Command) {
             allowed_hash: approved_hash(c),
             builtin: None,
             texts: vec![],
+            with: None,
+            stops_after: None,
         });
     }
 }
@@ -228,7 +236,7 @@ pub(crate) fn keep(c: &mut Command) {
 /// sends it out again. Starting to keep it is stamped as an edit: its
 /// deletion has to win over the copies other computers hold.
 pub fn allow(c: &mut Command, computers: &[InstanceId], now_ms: i64) {
-    if crate::backup::Operation::of(c).is_some() {
+    if only_here(c) {
         return;
     }
     let mut ticked: Vec<InstanceId> = Vec::new();
@@ -249,6 +257,8 @@ pub fn allow(c: &mut Command, computers: &[InstanceId], now_ms: i64) {
         // Who it is for changes; what it is doesn't.
         builtin: builtin(c).map(String::from),
         texts: Vec::new(),
+        with: None,
+        stops_after: None,
     });
     if !was_kept && c.linked_to.is_none() {
         c.updated_at_ms = stamp_after(c.updated_at_ms, now_ms);
@@ -273,6 +283,7 @@ pub fn forget(projects: &mut [Project], computer: InstanceId) -> bool {
         let before = r.computers.len();
         r.computers.retain(|id| *id != computer);
         changed |= r.computers.len() != before;
+        changed |= r.with.take_if(|id| *id == computer).is_some();
         // It stays here whoever runs it, so there is nothing to keep.
         if c.chain.is_some() && r.computers.is_empty() {
             c.remote = None;

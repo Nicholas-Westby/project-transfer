@@ -2,11 +2,11 @@
 //! switching tabs in the editor.
 use super::add_command::{Asked, Draft, added};
 use super::grant_words::Words;
-use super::{between, dialogs, tick_mark, widgets};
+use super::{between, builtin_kinds, continuous_sheet, dialogs, tick_mark, widgets};
 use crate::backup::Operation;
 use crate::core::{FileGrant, GrantKind, UiState};
 use crate::model::Project;
-use crate::remote_commands::{Between, builtin};
+use crate::remote_commands::{Between, builtin, continuous_label};
 use egui::{Label, Ui};
 
 /// Keep separate ticks so switching the direction never grants write
@@ -15,40 +15,19 @@ pub(super) fn built_in(ui: &mut Ui, s: &UiState, p: &Project, d: &mut Draft) -> 
     // The choices scroll with what they show: in a small window they take
     // several lines, and the buttons under them stay in sight.
     let (label, ready) = dialogs::sheet_body(ui, |ui| {
-        kinds(ui, d);
+        builtin_kinds::choose(ui, s, p, d);
         // As under the row of tabs over it.
         ui.add_space(10.0);
+        if let Some(c) = &mut d.continuous {
+            continuous_sheet::fields(ui, s, p, c);
+            return (continuous_label(c.direction()), c.fits(p));
+        }
         match d.configuration {
             Some(op) => configuration(ui, p, d, op),
             None => granted(ui, s, p, d),
         }
     });
     dialogs::button_row(ui, &format!("Add {label}"), false, ready).map(added)
-}
-
-fn kinds(ui: &mut Ui, d: &mut Draft) {
-    super::arrows::group(ui, |ui| {
-        ui.horizontal_wrapped(|ui| {
-            for kind in [
-                GrantKind::Pull,
-                GrantKind::Push,
-                GrantKind::Status,
-                GrantKind::Compare,
-                GrantKind::Environment,
-            ] {
-                let on = d.configuration.is_none() && d.grant == kind;
-                if super::marks::choice(ui, on, kind.command().1).clicked() {
-                    d.grant = kind;
-                    d.configuration = None;
-                }
-            }
-            for op in [Operation::Backup, Operation::Restore] {
-                if super::marks::choice(ui, d.configuration == Some(op), op.label()).clicked() {
-                    d.configuration = Some(op);
-                }
-            }
-        })
-    });
 }
 
 /// What there is to say of a command over this computer's configuration:

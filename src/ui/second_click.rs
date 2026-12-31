@@ -27,6 +27,15 @@ impl FirstClick {
         click.filter(|_| r.clicked_by(PointerButton::Primary))
     }
 
+    /// Where the pointer is as the page moves by itself. A click that is on
+    /// its way was meant for what was there before, and lands on nothing too.
+    pub fn at_pointer(ui: &Ui) -> Option<FirstClick> {
+        ui.input(|i| {
+            let at = i.pointer.latest_pos()?;
+            Some(FirstClick { at, when: i.time })
+        })
+    }
+
     /// Covers `rect`, once all in it is drawn, for as long as a click may
     /// still be the second one. Returns whether that is over.
     pub fn cover(&self, ui: &Ui, id: Id, rect: Rect) -> bool {

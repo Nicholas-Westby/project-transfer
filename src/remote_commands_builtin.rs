@@ -88,7 +88,12 @@ pub(crate) fn for_a_step(kind: &str, label: &str) -> Command {
     built_in_command(&[], 0, kind, label)
 }
 
-fn built_in_command(computers: &[InstanceId], now_ms: i64, kind: &str, label: &str) -> Command {
+pub(super) fn built_in_command(
+    computers: &[InstanceId],
+    now_ms: i64,
+    kind: &str,
+    label: &str,
+) -> Command {
     let mut ticked: Vec<InstanceId> = Vec::new();
     for id in computers {
         if !ticked.contains(id) {
@@ -117,6 +122,8 @@ fn built_in_command(computers: &[InstanceId], now_ms: i64, kind: &str, label: &s
         allowed_hash: command_hash(&c),
         builtin: Some(kind.into()),
         texts: Vec::new(),
+        with: None,
+        stops_after: None,
     });
     c
 }

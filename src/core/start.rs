@@ -94,6 +94,7 @@ impl AppCore {
             writers: Default::default(),
             run_events: Default::default(),
             starts: Default::default(),
+            continuous: crate::net::FromOthers::with(opts.pace.there()),
             home: opts.home,
         };
         let sight = Sight::new(shared.found.clone(), ui.clone());
@@ -120,6 +121,7 @@ impl AppCore {
             outgoing: Arc::new(Mutex::new(None)),
             transfer: Arc::new(Mutex::new(transfers::Slot::default())),
             aside: Default::default(),
+            continuous: Arc::new(super::continuous::Desk::new(opts.pace)),
             runs: Default::default(),
             remote_calls: Default::default(),
             silences: Default::default(),
@@ -193,6 +195,7 @@ impl AppCore {
             ));
         }
         core.name_those_to_pair_again();
+        core.say_which_stopped();
         info!("{} listening on port {port}", settings.name);
         if opts.discovery {
             core.start_discovery(&settings.name, settings.id, port, ipv6);

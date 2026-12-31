@@ -142,7 +142,7 @@ const ITEMS: [(Item, Section, &str, &str); 24] = [
         Ignores,
         "Built-in patterns",
         "default exclude excluded exclusions skip skipped ignored gitignore hidden system \
-         temporary dependencies files folders",
+         temporary lock swap office word dependencies files folders",
     ),
     (
         Item::Conditional,

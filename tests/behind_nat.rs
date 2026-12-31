@@ -32,6 +32,7 @@ fn start_guest(dir: &Path, host_port: u16) -> Option<AppCore> {
         updates: Updates::Off,
         control: project_transfer::core::ControlPort::Never,
         program: None,
+        pace: Default::default(),
     };
     let store = Store::open_at(dir.join("home")).unwrap();
     let Ok(core) = AppCore::start_with(store, None, opts) else {

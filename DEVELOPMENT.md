@@ -271,6 +271,13 @@ frame time with Dark in a separate release run using
 `cargo test --release --test ui frame_time -- --ignored --nocapture`. A
 theme whose frames take more than half as long again as Dark's fails it.
 
+`cargo test --release --test core continuous_speed -- --ignored --nocapture`
+times how long a save takes to the other computer with a continuous push, or
+with `PULL=1` a continuous pull, in projects of 1,000, 10,000 and 50,000 files
+(`FILES` names other sizes). `QUIET=60` leaves each on for that many seconds
+without a change, to look at what its process costs then, and `OFF=1` stops it
+before that, to compare with.
+
 To test by hand without a window, work copies of the app through a folder.
 `UI_DRIVE_DIR=<folder> cargo test --test ui drive::serve -- --exact --nocapture`
 answers each command file put into `<folder>/in` with a file of the same name

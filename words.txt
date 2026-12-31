@@ -130,6 +130,7 @@
 0x01
 0x0100
 0x02
+0x0200
 0x020d0b
 0x03
 0x04
@@ -744,6 +745,7 @@
 1h
 1h0m0s
 1h0m5s
+1h25m5s
 1h5m
 1h5m25s
 1m0s
@@ -1269,9 +1271,33 @@
 8fe8f4
 8mb
 8x
+9's
+90-continuous-on
 900x600
+90b-continuous-off
+90c-continuous-on-light
+90d-continuous-nobody
+90e-continuous-compact
 90f4db
+91-continuous
+92-continuous-theirs
+92b-continuous-four
+92c-continuous-five
+92d-continuous-all
+92e-continuous-home
+92f-continuous-home-light
+93-continuous-add
+93b-continuous-add-has-it
+93c-continuous-add-pull-light
+93d-continuous-edit
+93e-continuous-delete
 93numpy
+94-continuous
+94b-continuous-four
+94c-continuous-add
+94d-continuous-text-200
+94e-continuous-four-open-450x300
+94f-continuous-wide
 95th
 98daff
 991d41
@@ -1777,6 +1803,7 @@ auto-answer
 automata
 automate
 automatic
+automatically
 automation
 autorelease
 autoreleasepool
@@ -2153,6 +2180,7 @@ bundle
 bundled
 burst
 bus
+busier
 business
 busy
 but
@@ -2165,7 +2193,6 @@ buy
 by
 by-label
 bye
-bypass
 bypasses
 byte
 byte-order
@@ -2715,6 +2742,7 @@ contents
 context
 context's
 contiguous
+continu
 continue
 continued
 continues
@@ -2938,6 +2966,7 @@ deadline
 deal
 dealings
 debian
+debounce
 debug
 debugger
 debugging
@@ -3263,6 +3292,7 @@ document
 documentation
 documented
 documents
+docx
 does
 doesn
 doesn't
@@ -3482,6 +3512,7 @@ else
 else's
 elseif
 elsewhere
+emacs
 email
 emath
 embed
@@ -3598,6 +3629,7 @@ event
 events
 ever
 every
+everybody
 everyday
 everyone
 everything
@@ -4142,6 +4174,7 @@ fresh
 friday
 friend
 friends
+fro
 from
 from-elsewhere
 from-sandbox
@@ -4278,6 +4311,7 @@ gitlab
 give
 given
 gives
+gives-way
 giving
 glance
 glass
@@ -4405,6 +4439,7 @@ hair
 hairline's
 hairlines
 half
+half-copied
 half-integer
 half-minute
 half-way
@@ -4681,6 +4716,7 @@ id3
 idat
 idea
 ideal
+ideas
 idempotent
 ident
 identical
@@ -4825,6 +4861,7 @@ inline
 inner
 innermost
 ino
+inotify
 inproc
 input
 input's
@@ -5175,6 +5212,7 @@ led
 ledge
 ledger
 left
+left-alone
 leftmost
 leftover
 leftovers
@@ -5212,6 +5250,7 @@ lib-project
 lib-some
 libasound
 libc
+liberty
 libexec
 libgio-2
 libgstreamer-1
@@ -5226,6 +5265,7 @@ libpulse-simple
 libraries
 library
 library's
+libre
 libsome
 libxkbcommon
 libxkbcommon-x11
@@ -5414,6 +5454,7 @@ lower-case
 lowercase
 lowercased
 lowercases
+lowered
 lowering
 lowers
 lowest
@@ -5623,6 +5664,7 @@ methods
 metres
 metric
 metric1
+metrics
 mhlr
 micros
 microseconds
@@ -6129,6 +6171,7 @@ ocs
 ocsp
 octave
 odd
+odt
 odˌibˈi
 of
 off
@@ -6182,6 +6225,7 @@ one-use
 ones
 oneself
 oneshot
+ongoing
 online
 only
 only-there
@@ -6308,6 +6352,7 @@ overlapping
 overlapping-squares
 overlaps
 overlay
+overlooked
 overridden
 override
 oversize
@@ -6342,6 +6387,7 @@ p384
 pa
 paas
 pace
+paced
 pack
 package
 package's
@@ -6389,6 +6435,7 @@ panicked
 panicking
 panics
 paper
+papers
 paragraph
 paragraphs
 parallel
@@ -6428,6 +6475,7 @@ partnership
 parts
 partway
 pass
+pass's
 passage
 passed
 passes
@@ -7116,6 +7164,7 @@ ready-made
 real
 realistic
 really
+realtime
 reaped
 reason
 reasonable
@@ -7148,6 +7197,7 @@ recognition
 recognize
 recognizer
 recommend
+recommended
 reconcile
 reconciles
 reconciliation
@@ -7354,6 +7404,7 @@ requoted
 rerun-if-changed
 reruns
 res
+rescan
 reschedule
 reservation
 reserve
@@ -7407,6 +7458,7 @@ resynchronised
 retain
 retained
 retention
+retimed
 retina
 retire
 retired
@@ -8323,6 +8375,7 @@ still-there
 stillplaying
 stills
 stimulate
+stirs
 stitch
 stitch's
 stitched
@@ -8512,6 +8565,7 @@ switch
 switched
 switches
 switching
+swp
 sx
 sy
 syllable
@@ -8952,6 +9006,7 @@ trickle
 trickled
 trickles
 tried
+tried-again
 tries
 triggering
 triggers
@@ -9019,6 +9074,7 @@ twitch
 two
 two-byte
 two-row
+two-way
 twˈɛnti
 tx
 txa
@@ -9067,6 +9123,7 @@ ui's
 uid
 uint
 ull
+ulling
 ulong
 um
 umask
@@ -9130,6 +9187,8 @@ unfolded
 unfound
 ungr
 ungrouped
+unheard
+unheld
 unhex
 unhide
 unholdable
@@ -9297,6 +9356,7 @@ userprofile
 users
 usersecrets
 uses
+ushing
 using
 usize
 usr
@@ -9335,6 +9395,7 @@ valign
 value
 value's
 values
+vanished
 vanishing
 var
 varchar
@@ -9409,12 +9470,14 @@ viewports
 views
 vignette
 village
+vim
 vimeo
 vine
 violation
 violations
 violet
 virtual
+virus
 visibility
 visible
 vision
@@ -9533,6 +9596,7 @@ wat
 watch
 watched
 watcher
+watches
 watching
 water
 watercolour
@@ -9681,6 +9745,7 @@ wobble
 wobbling
 wobbly
 woke
+woken
 wombat
 won
 won't
@@ -9722,6 +9787,7 @@ wrapped
 wrappers
 wrapping
 wraps
+wrd0001
 wren
 writable
 write
@@ -9785,6 +9851,7 @@ xhttps
 xkbcommon-dl
 xl
 xlib's
+xlsx
 xml
 xs
 xtask

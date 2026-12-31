@@ -8,8 +8,8 @@ use super::preview::LeftOut;
 use super::sides::Sides;
 use super::{ignored, safe_join};
 use crate::ignore_rules::{Active, IgnoreSpec, Matcher};
-use crate::manifest::{Entry, Kind, Manifest, compose_for, hash_file, scan_with};
-use crate::model::{FolderId, Os, ProjectId};
+use crate::manifest::{Entry, Kind, Manifest, Reads, compose_for, hash_file, scan_with};
+use crate::model::{Direction, FolderId, Os, ProjectId};
 use crate::net::Connection;
 use crate::protocol::{FolderScan, Request, Response};
 use anyhow::Context;
@@ -33,6 +33,12 @@ pub(super) struct Scans {
     /// By the folder here and whether its names were composed.
     pub(super) local: HashMap<(PathBuf, bool), Manifest>,
     pub(super) hashes: HashMap<FolderId, Hashes>,
+    /// For a pass of a continuous push or pull, which nobody is asked to
+    /// approve: its own record of what both computers held.
+    pub(super) pass: Option<super::continuous::Record>,
+    /// The transfer goes this way and writes over nothing but what these
+    /// find: see `FolderPreview::bound`.
+    pub(super) bound: Option<Direction>,
 }
 
 pub(super) struct Ctx<'a> {
@@ -72,6 +78,10 @@ impl Ctx<'_> {
         if let Some(scan) = self.scans.remote.remove(&ask.folder) {
             return Ok(scan);
         }
+        let pass = self.scans.pass.as_ref();
+        // Kept for a pull, it would pass there for the look of a continuous
+        // pull, whose files are counted.
+        let bound = self.scans.bound == Some(Direction::Push);
         let req = Request::Manifest {
             project: self.project,
             folder: ask.folder,
@@ -84,6 +94,9 @@ impl Ctx<'_> {
             name_ignored_dirs: true,
             want_baseline: self.want_baseline,
             check: self.check,
+            pass: pass.and_then(|p| p.id),
+            quick: pass.is_some_and(|p| p.reads == Reads::Lists),
+            bound,
         };
         match self.conn.request(&req).await? {
             Response::Manifest(s) => {
@@ -103,7 +116,7 @@ impl Ctx<'_> {
                     self.matcher = Matcher::new(&spec)?;
                 }
                 self.conn.set_peer_os(s.os);
-                Ok(s)
+                Ok(*s)
             }
             other => Err(unexpected(self.conn, "the folder scan", other)),
         }
@@ -125,10 +138,13 @@ impl Ctx<'_> {
         let matcher = self.matcher.clone();
         let known = conditions.cloned();
         let shown = root.display().to_string();
+        let reads = self.scans.pass.as_ref().map(|p| p.reads);
+        let reads = reads.unwrap_or_default();
         // Counts no ignored folder up front, unlike a scan for another
         // computer: a pull counts those it needs here by any name, and a
         // push never reads the counts of the copy it sends.
-        tokio::task::spawn_blocking(move || scan_with(&root, &matcher, compose, known))
+        let scan = move || scan_with(&root, &matcher, compose, known, reads);
+        tokio::task::spawn_blocking(scan)
             .await?
             .with_context(|| format!("Could not read {shown}"))
     }
@@ -191,14 +207,16 @@ impl Ctx<'_> {
             let counts = counted
                 .await?
                 .map_err(|e| anyhow::anyhow!(ignored::count_failed(&e, "this computer")))?;
-            info!(
-                "looked inside {} ignored folders of {} for a pull from {}: {} files in {:.1} s",
-                asked,
-                s.dst.1,
-                self.conn.peer_name(),
-                counts.values().sum::<u64>(),
-                started.elapsed().as_secs_f64()
-            );
+            if self.scans.pass.is_none() {
+                info!(
+                    "looked inside {} ignored folders of {} for a pull from {}: {} files in {:.1} s",
+                    asked,
+                    s.dst.1,
+                    self.conn.peer_name(),
+                    counts.values().sum::<u64>(),
+                    started.elapsed().as_secs_f64()
+                );
+            }
             counts
         };
         ignored::add_counts(&mut s.dst.0, &counts);

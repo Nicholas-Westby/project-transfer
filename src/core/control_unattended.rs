@@ -205,7 +205,7 @@ impl Core {
         let (name, direction) = (self.peer_name(req.peer), req.direction);
         let told = |stage| clock.reached(stage);
         let compared = tokio::select! {
-            p = transfer::prepare_unseen(&mut conn, &self.shared, req, told, async {}) => p,
+            p = transfer::prepare_unseen(&mut conn, &self.shared, req, false, told, async {}) => p,
             _ = stop.cancelled() => Err(match clock.unapproved() {
                 true => anyhow::Error::from(Cancelled).context(Unapproved),
                 false => Cancelled.into(),

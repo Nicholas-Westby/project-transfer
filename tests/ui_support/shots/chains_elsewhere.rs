@@ -216,5 +216,6 @@ fn under_way() -> CommandRun {
         sending: None,
         at: Some("Running 3.3 Announce · shared-tools".into()),
         clock: RunClock::at(Duration::from_secs(74)),
+        state: None,
     }
 }

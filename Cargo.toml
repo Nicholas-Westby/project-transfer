@@ -85,7 +85,7 @@ opt-level = 3
 
 [package]
 name = "project-transfer"
-version = "1.0.191"
+version = "1.0.192"
 edition = "2024"
 description = "Mirror project folders between computers on a LAN"
 # Where installed copies look for updates (src/update).
@@ -195,6 +195,10 @@ regex-syntax = "0.8"
 unicode-properties = { version = "0.1.5", default-features = false, features = ["general-category"] }
 unicode-security = "0.1.3"
 unicode-normalization = "0.1.26"
+# Tells a continuous push or pull that files changed (`src/file_watch`), by
+# each system's own way: ReadDirectoryChangesW, FSEvents or inotify. All of
+# it is Rust.
+notify = "9"
 
 tempfile = "3"
 

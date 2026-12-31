@@ -110,6 +110,9 @@ async fn a_mac_lists_the_composed_name_only_for_a_computer_that_is_not_a_mac() {
             name_ignored_dirs: true,
             want_baseline: false,
             check: false,
+            pass: None,
+            quick: false,
+            bound: false,
         };
         let Response::Manifest(scan) = conn.request(&ask).await.unwrap() else {
             panic!("no folder scan when asked as {from_os:?}");
@@ -138,6 +141,8 @@ async fn a_push_that_writes_one_spelling_and_removes_another_keeps_the_file() {
         expected_path: dest.display().to_string(),
         home_hints: Default::default(),
         only: false,
+        pass: None,
+        bound: false,
     };
     assert_eq!(conn.request(&begin).await.unwrap(), Response::Ok);
     let put = Request::PutFile {

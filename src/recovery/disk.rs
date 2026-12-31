@@ -84,7 +84,18 @@ pub(super) fn open(path: &Path) -> io::Result<(Version, File)> {
     Ok((v, f))
 }
 
-pub(super) fn save(dir: &Path, dest: &Path, head: &[u8], src: File, size: u64) -> io::Result<()> {
+/// How much of a file is copied before it is asked whether to go on.
+const PART: u64 = 16 << 20;
+
+/// False where it was `stopped`, which leaves nothing at `dest`.
+pub(super) fn save(
+    dir: &Path,
+    dest: &Path,
+    head: &[u8],
+    src: File,
+    size: u64,
+    stopped: &dyn Fn() -> bool,
+) -> io::Result<bool> {
     // tempfile's error names the file it could not make, and a push sends
     // this one to the other computer: it gets the reason, not the path.
     let mut tmp = tempfile::Builder::new()
@@ -92,11 +103,26 @@ pub(super) fn save(dir: &Path, dest: &Path, head: &[u8], src: File, size: u64) -
         .tempfile_in(dir)
         .map_err(|e| io::Error::from(e.kind()))?;
     tmp.write_all(head)?;
-    if io::copy(&mut src.take(size.saturating_add(1)), tmp.as_file_mut())? != size {
+    // One byte more than it has shows that it grew.
+    let (mut left, mut copied) = (size.saturating_add(1), 0);
+    while left > 0 {
+        if stopped() {
+            return Ok(false);
+        }
+        let part = left.min(PART);
+        let n = io::copy(&mut (&src).take(part), tmp.as_file_mut())?;
+        copied += n;
+        left -= n;
+        if n < part {
+            break;
+        }
+    }
+    if copied != size {
         return Err(io::Error::other(
             "The file changed while it was being saved.",
         ));
     }
     tmp.as_file().sync_data()?;
-    crate::new_file::persist(tmp, dest).map_err(|e| e.error)
+    crate::new_file::persist(tmp, dest).map_err(|e| e.error)?;
+    Ok(true)
 }

@@ -68,6 +68,11 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Under Add command → Built-in commands, Pull files lets the computers you tick take this project's files from this computer, and Push files lets them send theirs to it. They start it, from its row in their own window. Under each row are both computers and which way the files go. A push can replace or delete files. Tick Require approval for every remote run to decide on each one.",
     ),
     (
+        super::continuous_about::BOTH,
+        super::continuous_about::ALSO,
+        "To have files go to another computer as you save them, choose Add command → Built-in commands → Continuous push, pick the computer and choose Run on its row. Continuous pull brings files here as they change there. Push or pull the project once by hand first. While one is on, a bar at the top of the window says so on both computers. Stop in that bar ends it, on either of them, and so does Stop in its row. Only what changed on the computer it comes from goes, removals included: a file that changed on the other one too is left alone on both, and the project's page shows it. To work on both copies at once, run one of each. It stops by itself after an hour without a change, unless you choose another time under Edit. It also stops when you quit the app, and never starts by itself.",
+    ),
+    (
         "Compare project",
         "built-in differences status",
         "Under Add command → Built-in commands, choose Compare project and tick a paired computer. Run it on that computer to list file and description differences without copying anything. It reads every file, so it also lists one that changed while keeping its size and time, which a transfer leaves as it is. Transfer status gives just the likely direction.",

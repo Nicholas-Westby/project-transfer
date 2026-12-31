@@ -123,6 +123,12 @@ impl Matcher {
         self.conditions.is_some()
     }
 
+    /// Whether a rule goes by files of this name beside its target.
+    pub(crate) fn is_marker(&self, name: &str) -> bool {
+        let conditions = self.conditions.as_ref();
+        !self.send_everything && conditions.is_some_and(|c| c.markers.is_match(&*self.read(name)))
+    }
+
     pub(crate) fn observe(
         &self,
         name: &str,

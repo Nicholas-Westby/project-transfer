@@ -1,17 +1,24 @@
-use super::{History, Version, disk};
+use super::spare::{Stamp, stamp};
+use super::{History, Spare, Version, disk};
 use crate::ignore_rules::TEMP_SUFFIX;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use tokio_util::sync::CancellationToken;
+
+/// Said where a transfer that was stopped had a file on its way.
+pub(crate) const STOPPED: &str = "The transfer was stopped.";
 
 /// Why no copy was kept: the file that is there couldn't be read, as
 /// when a program on Windows has it open, or the store couldn't take it.
 enum Failed {
     Read(io::Error),
     Save(io::Error),
+    /// The transfer was stopped meanwhile.
+    Stopped,
 }
 
 impl From<io::Error> for Failed {
@@ -27,6 +34,10 @@ pub(crate) struct Capture {
     root: PathBuf,
     project: String,
     saved: Arc<AtomicU64>,
+    /// Set for a pass of a continuous push or pull.
+    spare: Option<Arc<Spare>>,
+    /// Told once the transfer is over.
+    over: CancellationToken,
 }
 
 impl Capture {
@@ -36,6 +47,31 @@ impl Capture {
             root: root.to_owned(),
             project: project.to_owned(),
             saved: Arc::default(),
+            spare: None,
+            over: CancellationToken::new(),
+        }
+    }
+
+    pub(crate) fn for_pass(self, spare: Arc<Spare>) -> Self {
+        let spare = Some(spare);
+        Self { spare, ..self }
+    }
+
+    pub(crate) fn until(self, over: CancellationToken) -> Self {
+        Self { over, ..self }
+    }
+
+    /// The finished file at `tmp`, for `wrote` once it has its name. Only a
+    /// pass needs it.
+    pub(crate) fn stamp(&self, tmp: &Path) -> Option<Stamp> {
+        self.spare.as_ref().and_then(|_| stamp(tmp))
+    }
+
+    /// A file of the transfer is in place at `path`, with the time it was to
+    /// have.
+    pub(crate) fn wrote(&self, path: &Path, stamp: Option<Stamp>, mtime_ms: i64) {
+        if let Some(s) = &self.spare {
+            s.wrote(path, stamp, mtime_ms);
         }
     }
 
@@ -48,8 +84,19 @@ impl Capture {
     /// A push shows this on the computer that sent the file, so it says
     /// which computer it is about, and what to do there.
     pub(crate) fn before(&self, path: &Path, removed: bool) -> io::Result<()> {
-        self.visit(path, removed).map_err(|e| {
+        let spare = self.spare.as_ref();
+        if spare.is_some_and(|s| s.covers(path, removed, Instant::now())) {
+            return Ok(());
+        }
+        let before = self.saved();
+        let done = self.visit(path, removed);
+        // One that is off, or has no room for the file, stands for nothing.
+        if let (Some(s), true) = (spare, self.saved() > before) {
+            s.kept(path, removed, Instant::now());
+        }
+        done.map_err(|e| {
             io::Error::other(match e {
+                Failed::Stopped => STOPPED.to_owned(),
                 Failed::Read(e) => format!(
                     "The receiving computer could not read its copy of the file to keep a recovery copy, so the file was left as it is. If another program has it open there, close it and retry. {e}"
                 ),
@@ -74,6 +121,11 @@ impl Capture {
         };
         if !self.history.lock().prefs.enabled {
             return Ok(());
+        }
+        // A folder can have very many files, and none of it goes before this
+        // is done with all of them.
+        if self.over.is_cancelled() {
+            return Err(Failed::Stopped);
         }
         if meta.is_dir() {
             // Removal takes the entire directory, even its ignored files.
@@ -122,7 +174,12 @@ impl Capture {
         let src = File::open(path).map_err(Failed::Read)?;
         disk::directory(&h.dir, true)?;
         h.prune(&mut index, charge)?;
-        disk::save(&h.dir, &h.file(id), &head, src, v.size)?;
+        // A large file takes a while, in which its user can choose Stop.
+        let stopped = || self.over.is_cancelled();
+        let whole = disk::save(&h.dir, &h.file(id), &head, src, v.size, &stopped)?;
+        if !whole {
+            return Err(Failed::Stopped);
+        }
         index.last = id;
         index.entries.push_back((Arc::new(v), charge));
         index.used += charge;

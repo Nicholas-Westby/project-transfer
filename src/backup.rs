@@ -249,7 +249,7 @@ impl Archive {
             for c in &mut project.commands {
                 c.last_run_hash = None;
                 if let Some(r) = &c.remote {
-                    grants.extend(r.computers.iter().copied());
+                    grants.extend(r.computers.iter().chain(&r.with).copied());
                 }
             }
         }

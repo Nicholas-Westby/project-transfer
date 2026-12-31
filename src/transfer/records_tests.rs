@@ -147,6 +147,47 @@ fn what_the_other_computer_sends_counts_as_its_own_record_does_here() {
     assert_eq!(holds(&r, folder, &same, "b.txt"), [false, true]);
 }
 
+/// The transfer between these two was not the last of either.
+#[test]
+fn a_pass_goes_by_the_record_of_the_two_whoever_moved_the_project_since() {
+    let dir = tempfile::tempdir().unwrap();
+    let (shared, _events) = crate::net::test_support::shared(dir.path());
+    let (folder, there) = (Uuid::new_v4(), scan("/Users/jo/web"));
+    let mut web = Project {
+        id: Uuid::new_v4(),
+        name: "web".into(),
+        folders: Vec::new(),
+        primary: folder,
+        commands: Vec::new(),
+        last_transfer: None,
+        description: Default::default(),
+    };
+    let own = kept(folder, "a.txt", Some([HERE, "/Users/jo/web"]));
+    let of = |p: &Project| Records::of_pair(&shared, Some(p), own.peer);
+    // Nothing here, so the other computer is asked for its own.
+    assert!(of(&web).asks());
+    let theirs = FolderScan {
+        baseline: Some(vec![print("b.txt")]),
+        baseline_at: Some([HERE.into(), "/Users/jo/web".into()]),
+        ..there.clone()
+    };
+    assert_eq!(holds(&of(&web), folder, &theirs, "b.txt"), [true, false]);
+
+    shared.store.save_baselines(web.id, &own).unwrap();
+    web.last_transfer = Some(crate::model::TransferRecord {
+        direction: crate::model::Direction::Pull,
+        peer: Uuid::new_v4(),
+        at_ms: 9,
+        files: 1,
+        by_peer: false,
+    });
+    assert!(!of(&web).asks());
+    assert_eq!(holds(&of(&web), folder, &there, "a.txt"), [true, false]);
+    // A folder that is somewhere else since can be any copy.
+    let moved = scan("/Users/jo/old/web");
+    assert_eq!(holds(&of(&web), folder, &moved, "a.txt"), [false; 2]);
+}
+
 #[test]
 fn a_path_leads_to_one_folder_however_it_is_written() {
     let win = |a, b| same_place(a, b, Os::Windows);

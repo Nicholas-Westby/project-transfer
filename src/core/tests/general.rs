@@ -106,6 +106,7 @@ fn output_keeps_only_the_newest_lines() {
         sending: None,
         at: None,
         clock: Default::default(),
+        state: None,
     };
     for i in 0..OUTPUT_CAP + 5 {
         run.push(OutputLine::new(false, i.to_string()));

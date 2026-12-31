@@ -2,13 +2,14 @@
 
 use super::baseline::Settled;
 use super::commands::swap_commands;
+use super::continuous::Pass;
 use super::home::hints_for;
 use super::prepare::{check_peer, local_project};
 use super::preview::{FolderPreview, Preview};
 use super::projects::{StartedBy, record_transfer, wire_project};
 use super::recorded::Held;
 use super::theirs;
-use super::{Applier, Cancelled, Progress, Summary, clear_leftovers};
+use super::{Applier, Bound, Cancelled, Progress, Summary, clear_leftovers};
 use crate::manifest::{Change, Entry, Kind};
 use crate::model::{Direction, FolderId};
 use crate::net::{Connection, Shared};
@@ -22,6 +23,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
 mod ops;
+mod pass;
 mod plan;
 mod records;
 mod report;
@@ -30,6 +32,7 @@ mod stream;
 mod window;
 
 use super::Op;
+pub(super) use pass::execute_pass;
 use plan::{content, is_dir_change, totals, written_rel};
 use report::log_done;
 use window::{Awaiting, Counts, unless};
@@ -40,6 +43,17 @@ pub async fn execute(
     preview: Preview,
     progress: UnboundedSender<Progress>,
     cancel: CancellationToken,
+) -> anyhow::Result<Summary> {
+    run(conn, shared, preview, progress, cancel, None).await
+}
+
+async fn run(
+    conn: &mut Connection,
+    shared: &Shared,
+    preview: Preview,
+    progress: UnboundedSender<Progress>,
+    cancel: CancellationToken,
+    pass: Option<&mut Pass>,
 ) -> anyhow::Result<Summary> {
     let started = Instant::now();
     let mut run = Run {
@@ -60,11 +74,13 @@ pub async fn execute(
         at: None,
         went: HashSet::new(),
         sent: HashMap::new(),
+        pass,
     };
     let result = run.all(shared, &preview).await;
     if let Err(e) = &result {
         run.hear_out().await;
         run.keep_part(shared, &preview).await;
+        run.note_part();
         // The peer works through everything already sent, and mid-file it
         // waits for the rest. It discards what it has not finished once the
         // connection ends.
@@ -75,7 +91,14 @@ pub async fn execute(
     let mut s = run.summary;
     s.took_ms = started.elapsed().as_millis() as u64;
     s.unticked = preview.counts().unticked;
-    log_done(run.direction, run.conn.peer_name(), &s, result.is_err());
+    let stopped = result.is_err();
+    log_done(
+        run.direction,
+        run.conn.peer_name(),
+        &s,
+        stopped,
+        run.pass.is_some(),
+    );
     match result {
         Ok(()) => {
             let _ = progress.send(Progress::Done(s.clone()));
@@ -118,6 +141,8 @@ struct Run<'a> {
     /// Its files on their way or arrived, each with its fingerprint as it was
     /// sent.
     sent: HashMap<String, u64>,
+    /// Set for a pass of a continuous push or pull.
+    pass: Option<&'a mut Pass>,
 }
 
 /// Where the current folder's files come from and go to.
@@ -194,6 +219,8 @@ impl Run<'_> {
                             hints.clone()
                         },
                         only: req.only_chosen,
+                        pass: self.pass_id(),
+                        bound: fp.bound == Bound::There,
                     };
                     self.expect_ok(&begin, "the start of the push").await?;
                     Side::Push(PathBuf::from(&fp.source_path))
@@ -216,11 +243,8 @@ impl Run<'_> {
                             root.display()
                         ),
                     }
-                    Side::Pull(
-                        Applier::receiving(root, &shared.store, &project)?,
-                        req.project,
-                        fp.folder,
-                    )
+                    let applier = Applier::receiving(root, &shared.store, &project)?;
+                    Side::Pull(self.for_pass(applier, fp)?, req.project, fp.folder)
                 }
             };
             let before = self.summary.failures.len();
@@ -231,7 +255,7 @@ impl Run<'_> {
             let failed = failed.map(|f| f.rel.as_str()).collect();
             let now = self.settled(fp, &failed);
             self.both.insert(fp.folder, now);
-            self.sent.clear();
+            self.note_sent();
         }
         // General permission may have been withdrawn since the preview.
         // A scoped grant alone never permits exchanging commands.
@@ -247,11 +271,13 @@ impl Run<'_> {
             Direction::Push => Request::EndPush,
             Direction::Pull => Request::EndPull {
                 project: req.project,
-                files: self.summary.files,
+                files: self.all_files(),
+                pass: self.pass_id(),
             },
         };
         self.expect_ok(&end, "the end of the transfer").await?;
         let held = Held::of(preview, std::mem::take(&mut self.both));
+        let held = self.with_left_out(held);
         record_transfer(
             shared,
             req.project,
@@ -318,6 +344,7 @@ impl Run<'_> {
             // Named while it goes: with a copy kept of each of its files,
             // a folder can take a while, and nothing else moves meanwhile.
             self.tick(rel, is_dir);
+            self.note_gone(c);
             let op = Op::Remove(is_dir);
             self.simple(side, rel, op, Counts::Removal).await?;
         }

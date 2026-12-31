@@ -30,6 +30,7 @@ pub struct Draft {
     /// Showing the built-in commands instead of either.
     pub built_in: bool,
     pub configuration: Option<Operation>,
+    pub continuous: Option<super::continuous_sheet::Draft>,
     pub backup_description: String,
     pub restore_description: String,
     /// The paired computers ticked to pull the project's files.
@@ -65,6 +66,7 @@ impl Draft {
             from_shared: false,
             built_in: false,
             configuration: None,
+            continuous: None,
             backup_description: String::new(),
             restore_description: String::new(),
             pulls: Default::default(),
@@ -84,9 +86,11 @@ impl Draft {
     fn blank(&self) -> bool {
         let new = Draft::new(self.project);
         let typed = |d: &Draft| [d.backup_description.clone(), d.restore_description.clone()];
+        let continuous = self.continuous.as_ref();
         self.chain == new.chain
             && self.text == new.text
             && self.editing.is_none()
+            && continuous.is_none_or(|c| c.description.is_empty())
             && typed(self) == typed(&new)
     }
 }
@@ -195,6 +199,9 @@ fn adding(d: &Draft) -> Option<Action> {
         return Some(d.chain.save());
     }
     if d.built_in {
+        if let Some(continuous) = &d.continuous {
+            return Some(continuous.clone().action());
+        }
         if let Some(op) = d.configuration {
             let text = match op {
                 Operation::Backup => &d.backup_description,

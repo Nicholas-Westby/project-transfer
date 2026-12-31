@@ -2,6 +2,7 @@
 //! computer, and the groups to swap between. A row opens its project, where
 //! the files and what moves them are.
 
+use super::continuous_words::{self, LOOP};
 use super::home_words::{Standing, heading};
 use super::project_parts::On;
 use super::side_marks;
@@ -195,14 +196,28 @@ fn row(
     let width = ui.available_width();
     let beside = width >= BESIDE;
     let small = TextStyle::Small.resolve(ui.style());
-    let last = project_view::last_words(s, p);
+    // What is on says more than when files last went.
+    let (last, under) = match continuous_words::at_home(s, p.id) {
+        Some((words, None)) => (format!("{words}."), (format!("{LOOP} {words}"), pal.route)),
+        Some((words, Some(trouble))) => {
+            let words = format!("{words} · {trouble}");
+            (
+                format!("{words}."),
+                (format!("{LOOP} {words}"), pal.changed),
+            )
+        }
+        None => {
+            let last = project_view::last_words(s, p);
+            (last.clone(), (last, pal.muted()))
+        }
+    };
     let mut name = LayoutJob::default();
     let strong = TextFormat::simple(FontId::new(15.0, semibold()), pal.ink);
     name.append(&p.name, 0.0, strong);
     name.append(
-        &format!("\n{last}"),
+        &format!("\n{}", under.0),
         0.0,
-        TextFormat::simple(small, pal.muted()),
+        TextFormat::simple(small, under.1),
     );
     let mut atoms = Atoms::new((name, Atom::grow()));
     let mut drawn = Vec::new();

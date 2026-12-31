@@ -206,6 +206,7 @@ pub fn all(dir: &Path) {
             sending: Some((120_400_000, 310_000_000)),
             at: None,
             clock: Default::default(),
+            state: None,
         };
         s.remote_runs
             .insert((DESKTOP, s.projects[0].id, TOKEN), run);

@@ -8,6 +8,7 @@ pub mod built_in;
 pub mod chain_tasks;
 pub mod chains;
 pub mod compact;
+pub mod continuous;
 pub mod drawn;
 pub mod drive;
 pub mod edges;
@@ -140,6 +141,7 @@ pub fn live(dir: &Path) -> (Arc<AppCore>, Harness<'static, App>) {
         updates: Updates::Off,
         control: project_transfer::core::ControlPort::Never,
         program: None,
+        pace: Default::default(),
     };
     let core = Arc::new(
         AppCore::start_with(Store::open_at(dir.join("home")).unwrap(), None, opts).unwrap(),

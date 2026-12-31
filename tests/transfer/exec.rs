@@ -53,6 +53,9 @@ async fn a_push_from_windows_keeps_the_bit_here() {
             name_ignored_dirs: true,
             want_baseline: false,
             check: false,
+            pass: None,
+            quick: false,
+            bound: false,
         };
         let answer = conn.request(&scan).await.unwrap();
         assert!(matches!(answer, Response::Manifest(_)), "{answer:?}");
@@ -62,6 +65,8 @@ async fn a_push_from_windows_keeps_the_bit_here() {
             expected_path: dest.display().to_string(),
             home_hints: Default::default(),
             only: false,
+            pass: None,
+            bound: false,
         };
         assert_eq!(conn.request(&begin).await.unwrap(), Response::Ok);
         for rel in ["install", new.as_str()] {

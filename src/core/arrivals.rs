@@ -33,17 +33,28 @@ impl Core {
         &self,
         project: ProjectId,
         peer: InstanceId,
+        counts: [u64; 4],
+        asked: bool,
+    ) {
+        let [files, removed, _, failed] = counts;
+        if files + removed + failed > 0 {
+            self.arrived_as(Uuid::new_v4(), project, peer, counts, asked);
+        }
+    }
+
+    pub(super) fn arrived_as(
+        &self,
+        id: Uuid,
+        project: ProjectId,
+        peer: InstanceId,
         [files, removed, kept, failed]: [u64; 4],
         asked: bool,
     ) {
-        if files + removed + failed == 0 {
-            return;
-        }
         let from = self.peer_name(peer);
         self.ui.update(|s| {
             let name = s.project(project).map(|p| p.name.clone());
             let new = Arrival {
-                id: Uuid::new_v4(),
+                id,
                 at_ms: now_ms(),
                 project,
                 project_name: name.unwrap_or_else(|| "a project".into()),

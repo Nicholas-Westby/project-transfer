@@ -80,6 +80,17 @@ fn no_command_of_its_own_is_named_like_pull_files() {
     }
 }
 
+/// No other computer proposes one of these, and a script that is called
+/// like one would pass for it.
+#[test]
+fn no_command_is_named_like_one_that_goes_on_by_itself() {
+    for name in ["Continuous push", "continu\u{043E}us Pull"] {
+        let said = problems(check(&[new(name, "make", &[])], &[site()]));
+        let what = "is the name of a command the app has built in";
+        assert!(said[0].1.contains(what), "{name:?}: {}", said[0].1);
+    }
+}
+
 /// A step of the project `tools` shows as `Format · tools`, so no command
 /// of another one may be called that and be taken for it. The refusal is
 /// the same for a project that isn't here, which it would tell otherwise.

@@ -7,7 +7,7 @@ use crate::logging::one_line;
 use crate::model::Direction;
 use crate::net::Place;
 use crate::transfer::{Failure, Summary};
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 impl Run<'_> {
     /// A line that failed with no folder of this computer's going.
@@ -35,6 +35,8 @@ impl Run<'_> {
         // Escaped, so no file name can break the line.
         let line = one_line(&why);
         match self.direction {
+            // Tried again until it goes, and its own output says it once.
+            _ if self.pass.is_some() => debug!("a pass left {rel:?} of {here}, on {on}: {line}"),
             Direction::Push => {
                 warn!("could not push {rel:?} from {here} to {peer}, on {on}: {line}")
             }
@@ -57,8 +59,13 @@ impl Run<'_> {
 /// One line per transfer with what moved and how fast, to tell a slow
 /// network from a slow disk later. One that was cancelled or failed says how
 /// far it got, since a slow transfer is the one most likely to be cancelled.
-pub(super) fn log_done(direction: Direction, peer: &str, s: &Summary, stopped: bool) {
-    info!("{}", summary_line(direction, peer, s, stopped));
+/// The passes of a continuous push or pull can come every second.
+pub(super) fn log_done(direction: Direction, peer: &str, s: &Summary, stopped: bool, pass: bool) {
+    let line = summary_line(direction, peer, s, stopped);
+    match pass {
+        true => debug!("{line}"),
+        false => info!("{line}"),
+    }
 }
 
 fn summary_line(direction: Direction, peer: &str, s: &Summary, stopped: bool) -> String {

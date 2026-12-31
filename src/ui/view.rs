@@ -45,6 +45,10 @@ pub enum Sheet {
     RunChain(super::chain_review::Draft),
     /// Who may pull a project's files through its Pull files command.
     PullFiles(pull_files::Draft),
+    /// What a Continuous push or pull works with, and when it stops.
+    Continuous(super::continuous_sheet::Draft),
+    /// Every one that is on, this computer's and those of others.
+    AllContinuous,
     RunCommand(run_sheet::Draft),
     PeerFolder(peer_folder::PeerFolderDraft),
     /// Everything the selected computer runs for this one.
@@ -83,6 +87,7 @@ pub struct View {
     pub(super) notes_seen: HashSet<(uuid::Uuid, u32)>,
     pub activity_open: bool,
     pub address: String,
+    pub(super) continuous: super::continuous_bar::Bar,
     pub(super) command_search: super::command_search::Search,
     pub(super) remote_search: super::command_search::Search,
     pub(super) outputs: super::outputs::Outputs,
@@ -133,6 +138,8 @@ pub struct View {
     pub(super) last_in_group: std::collections::HashMap<Option<uuid::Uuid>, ProjectId>,
     /// The row the keyboard goes to, as the one it was on left the list.
     pub(super) row_focus: Option<ProjectId>,
+    /// It goes to Home over the list.
+    pub(super) home_focus: bool,
     /// A width for the list just asked for, shown until the settings have it.
     pub width_asked: Option<list_width::Asked>,
     /// The list's edge while it is dragged.

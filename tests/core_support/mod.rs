@@ -2,12 +2,17 @@
 #![allow(dead_code)]
 
 pub mod batch;
+pub mod continuous;
+pub mod door;
+pub mod kept;
 
-use project_transfer::core::{Action, AppCore, ControlPort, HostSearch, StartOptions, UiState};
+use project_transfer::core::{
+    Action, AppCore, ContinuousPace, ControlPort, HostSearch, StartOptions, UiState,
+};
 use project_transfer::model::Permissions;
 use project_transfer::store::Store;
 use project_transfer::update::Updates;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -22,16 +27,32 @@ pub const NONE: Permissions = Permissions {
 };
 
 pub fn start(dir: &Path) -> AppCore {
-    start_with(dir, ControlPort::Never)
+    start_with(dir, options(dir))
+}
+
+/// Like `start`, with continuous pushes and pulls that go about it at `pace`.
+/// One that is `behind` lets nobody in: it listens where only itself looks,
+/// so that others reach it only over a connection it made.
+pub fn start_paced(dir: &Path, pace: ContinuousPace, behind: bool) -> AppCore {
+    let mut opts = options(dir);
+    opts.pace = pace;
+    // Without such an address here it listens as any other does.
+    let hidden = Ipv6Addr::LOCALHOST;
+    if behind && std::net::TcpListener::bind((hidden, 0)).is_ok() {
+        opts.bind_ip = IpAddr::V6(hidden);
+    }
+    start_with(dir, opts)
 }
 
 /// Like `start`, answering other programs on any free port.
 pub fn start_with_api(dir: &Path) -> AppCore {
-    start_with(dir, ControlPort::At(0))
+    let mut opts = options(dir);
+    opts.control = ControlPort::At(0);
+    start_with(dir, opts)
 }
 
-fn start_with(dir: &Path, control: ControlPort) -> AppCore {
-    let opts = StartOptions {
+fn options(dir: &Path) -> StartOptions {
+    StartOptions {
         discovery: false,
         bind_ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
         preferred_port: 0,
@@ -40,9 +61,13 @@ fn start_with(dir: &Path, control: ControlPort) -> AppCore {
         home: Some(dir.join("user")),
         hosts: HostSearch::Off,
         updates: Updates::Off,
-        control,
+        control: ControlPort::Never,
         program: Some(env!("CARGO_BIN_EXE_project-transfer").into()),
-    };
+        pace: Default::default(),
+    }
+}
+
+fn start_with(dir: &Path, opts: StartOptions) -> AppCore {
     let core = AppCore::start_with(Store::open_at(dir.join("home")).unwrap(), None, opts).unwrap();
     core.act(Action::SetProjectsFolder(dir.join("Dev")));
     core

@@ -58,10 +58,12 @@ impl App {
                 };
                 let what = "Project Transfer forgets this project on this computer. Its files \
                             stay on disk, and other computers keep their copy.";
-                let what = match project_deletion_reaches(s, p.id) {
-                    Some(chains) => format!("{what} {chains}"),
-                    None => what.to_string(),
-                };
+                let also = [
+                    super::continuous_about::project_deletion(s, p.id),
+                    project_deletion_reaches(s, p.id),
+                ];
+                let also = also.into_iter().flatten();
+                let what = also.fold(what.to_string(), |said, more| format!("{said} {more}"));
                 dialogs::confirm(
                     ui,
                     "confirm",
@@ -138,6 +140,7 @@ impl App {
                 let what = match crate::remote_commands::builtin(c) {
                     Some(_) if crate::backup::Operation::of(c).is_some() => "This removes the shortcut from this project. Your backup files and configuration stay in place.".to_string(),
                     Some(crate::remote_commands::ENVIRONMENT) => "Paired computers can no longer run it. You can add it again from Add command.".into(),
+                    Some(_) if crate::remote_commands::Continuous::of(c).is_some() => super::continuous_about::deletion(s, c.id),
                     Some(crate::remote_commands::COMPARE_PROJECT) => "The computers ticked for it lose access to this comparison.".into(),
                     Some(crate::remote_commands::TRANSFER_STATUS) => "The computers ticked for it can no longer check transfer status through it.".into(),
                     Some(crate::remote_commands::PUSH_FILES) => "The computers ticked for it can no longer push files to this one through it. Existing files stay on disk.".to_string(),

@@ -31,6 +31,8 @@ pub struct StartOptions {
     /// This app's own program, which Environment runs. None for a copy
     /// that can't say: a test's own program would run its tests.
     pub program: Option<PathBuf>,
+    /// How fast continuous pushes and pulls go about it.
+    pub pace: super::ContinuousPace,
 }
 
 impl Default for StartOptions {
@@ -44,6 +46,7 @@ impl Default for StartOptions {
             updates: Updates::for_this_copy(),
             control: ControlPort::At(CONTROL_PORT),
             program: None,
+            pace: Default::default(),
         }
     }
 }

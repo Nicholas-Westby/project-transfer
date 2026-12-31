@@ -82,9 +82,12 @@ pub(super) async fn prepare_with(
     };
     let there = there.unwrap_or(req.project);
     status.check(&peer, req.direction, there)?;
-    status
-        .approve_files(conn, there, req.direction, &told)
-        .await?;
+    // A pass goes only where nobody has to approve it.
+    if scans.pass.is_none() {
+        status
+            .approve_files(conn, there, req.direction, &told)
+            .await?;
+    }
     ready.await;
     // The preview works on the projects as they will be once a match with
     // the other computer's project is saved, which only running it does.
@@ -135,7 +138,8 @@ pub(super) async fn prepare_with(
                 other => return Err(unexpected(ctx.conn, "the project request", other)),
             };
             let with_you = info.as_ref().is_some_and(|i| i.last_with_you);
-            let records = Records::find(shared, Some(&p), req.peer, with_you, !hinted).await;
+            let (scans, mine) = (&ctx.scans, Some(&p));
+            let records = Records::after(scans, shared, mine, req.peer, with_you, !hinted).await;
             ctx.want_baseline = records.asks();
             description = !files_only
                 && p.description
@@ -213,9 +217,8 @@ pub(super) async fn prepare_with(
             places::check_names(&info)?;
             let mine = local.as_ref().map(|p| p.description.clone());
             description = info.description.replaces(&mine.unwrap_or_default());
-            let with_you = info.last_with_you;
-            let local_now = local.as_ref();
-            let records = Records::find(shared, local_now, req.peer, with_you, !hinted).await;
+            let (scans, mine, with_you) = (&ctx.scans, local.as_ref(), info.last_with_you);
+            let records = Records::after(scans, shared, mine, req.peer, with_you, !hinted).await;
             ctx.want_baseline = records.asks();
             let multi = info.folders.len() > 1;
             let placing = Placing {

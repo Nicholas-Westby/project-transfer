@@ -92,6 +92,7 @@ impl Run<'_> {
         }
         if any {
             let (req, held) = (&preview.request, Held::of(preview, both));
+            let held = self.with_left_out(held);
             record_held(shared, req.project, req.peer, held).await;
         }
     }

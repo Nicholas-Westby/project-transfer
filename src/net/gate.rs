@@ -2,7 +2,7 @@
 
 use super::TooSoon;
 use super::fault::on_peer;
-use crate::model::{Peer, Permissions};
+use crate::model::{Direction, Peer, Permissions};
 use crate::protocol::Request;
 use std::fmt;
 
@@ -147,7 +147,14 @@ pub fn need(req: &Request) -> Need {
         | R::Notify(_)
         | R::Scratchpad(_)
         | R::ScratchpadFiles { .. }
-        | R::RunEvents { .. } => Need::Paired,
+        | R::RunEvents { .. }
+        // Says of the asker's own one that it is over.
+        | R::EndContinuous { .. } => Need::Paired,
+        // Held as long as the asker may do it; the handler looks again.
+        R::Continuous { direction, .. } => match direction {
+            Direction::Push => Need::Push,
+            Direction::Pull => Need::Pull,
+        },
         // The handler tells it only of projects that computer has too.
         R::CommandGroups { .. } => Need::Paired,
         // Whoever proposes a command, nothing changes until this

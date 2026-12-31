@@ -4,7 +4,7 @@
 
 use super::{safe_join, validate_rel};
 use crate::ignore_rules::Matcher;
-use crate::manifest::{Kind, Manifest};
+use crate::manifest::{Kind, Manifest, Reads, scan_with};
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -12,8 +12,13 @@ use std::path::{Path, PathBuf};
 /// `manifest::scan`, with each ignored folder whose path can't travel in a
 /// request (see `validate_rel`) counted at once, as scans used to count all
 /// of them, so another computer can ask about any folder still named.
-pub fn scan(root: &Path, matcher: &Matcher, compose: bool) -> anyhow::Result<Manifest> {
-    let mut m = crate::manifest::scan(root, matcher, compose)?;
+pub(crate) fn scan(
+    root: &Path,
+    matcher: &Matcher,
+    compose: bool,
+    reads: Reads,
+) -> anyhow::Result<Manifest> {
+    let mut m = scan_with(root, matcher, compose, None, reads)?;
     let stuck: Vec<String> = m
         .ignored_dirs
         .iter()

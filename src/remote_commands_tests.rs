@@ -6,6 +6,8 @@ use uuid::Uuid;
 
 #[path = "remote_commands_builtin_tests.rs"]
 mod builtin;
+#[path = "remote_commands_continuous_tests.rs"]
+mod continuous;
 
 fn id(n: u128) -> Uuid {
     Uuid::from_u128(n)

@@ -8,8 +8,9 @@ use crate::model::{InstanceId, ProjectId};
 use crate::net::{Connection, Disconnected, lost, on_peer};
 use crate::protocol::{ProjectSummary, Request, Response};
 use crate::transfer::check::{self, Found, Known};
-use crate::transfer::listed::Listing;
+use crate::transfer::listed::{Listed, Listing};
 use crate::transfer::projects::now_ms;
+use crate::transfer::seen::Seen;
 use anyhow::anyhow;
 use std::collections::VecDeque;
 use std::iter::once;
@@ -65,6 +66,7 @@ impl Core {
                     continue;
                 }
                 self.ui.update(|s| s.changes.checking = Some(p));
+                let passes = self.continuous.passes(p, peer);
                 let looked = check::check_listed(&mut conn, &self.shared, p, &theirs, known);
                 let result = tokio::select! {
                     r = tokio::time::timeout(LIMIT, looked) => r,
@@ -75,6 +77,9 @@ impl Core {
                 };
                 checked += 1;
                 let (failed, retry) = match result {
+                    // A pass of a continuous push or pull looked meanwhile,
+                    // and what it found is newer.
+                    Ok(Ok(_)) if self.continuous.passes(p, peer) != passes => continue,
                     Ok(Ok(found)) => {
                         self.record(peer, p, Ok(found));
                         continue;
@@ -183,14 +188,54 @@ impl Core {
         }
     }
 
-    /// Shows what a check of `project` found, unless the window moved on to
-    /// another computer, or checks no longer cover it.
+    /// Shows what a pass of a continuous push or pull found, which looks as a
+    /// check does, without the files that it brought in line itself. Returns
+    /// whether that shows.
+    pub(super) fn pass_looked(
+        &self,
+        peer: InstanceId,
+        project: ProjectId,
+        found: (Found, Listing),
+        gone: Vec<Listed>,
+    ) -> bool {
+        let seen = Seen {
+            files: gone,
+            ..Default::default()
+        };
+        self.show_found(peer, project, Ok(found), &seen).is_some()
+    }
+
     fn record(
         &self,
         peer: InstanceId,
         project: ProjectId,
         found: Result<(Found, Listing), String>,
     ) {
+        let Some(shown) = self.show_found(peer, project, found, &Seen::default()) else {
+            return;
+        };
+        // Only what changed, so the log says when a project fell behind
+        // without a line every few minutes.
+        if shown.before.as_ref() == Some(&shown.now) {
+            return;
+        }
+        let (name, peer) = (shown.project, self.peer_name(peer));
+        match shown.now {
+            Ok(found) => info!("changes: {name} compared with {peer}: {found:?}"),
+            Err(why) => info!("changes: could not compare {name} with {peer}: {why}"),
+        }
+    }
+
+    /// Shows what a check of `project` found, without what `went` since.
+    /// None where the window moved on to another computer, or checks no
+    /// longer cover it.
+    fn show_found(
+        &self,
+        peer: InstanceId,
+        project: ProjectId,
+        found: Result<(Found, Listing), String>,
+        went: &Seen,
+    ) -> Option<Shown> {
         let files_alone = self.ui.lock().takes_files_alone(peer, project);
         let (found, list) = match found {
             Ok((found, list)) if files_alone => (Ok(found.of_files_alone(&list)), list),
@@ -202,25 +247,27 @@ impl Core {
             found,
             list: Arc::new(list),
         };
-        let said = now.found.clone();
-        let (before, project_name) = self.ui.update(|s| {
-            let shown = s.selected_peer == Some(peer) && s.me.checks(project);
-            let name = s
-                .project(project)
-                .map(|p| p.name.clone())
-                .unwrap_or_default();
-            let before = shown.then(|| s.changes.checked.insert(project, now).map(|c| c.found));
-            (before, name)
-        });
-        // Only what changed, so the log says when a project fell behind
-        // without a line every few minutes.
-        if !before.is_some_and(|b| b.as_ref() != Some(&said)) {
-            return;
-        }
-        let peer = self.peer_name(peer);
-        match said {
-            Ok(found) => info!("changes: {project_name} compared with {peer}: {found:?}"),
-            Err(why) => info!("changes: could not compare {project_name} with {peer}: {why}"),
-        }
+        self.ui.update(|s| {
+            if s.selected_peer != Some(peer) || !s.me.checks(project) {
+                return None;
+            }
+            let found = now.found.clone();
+            let before = s.changes.checked.insert(project, now).map(|c| c.found);
+            s.changes.went(project, went);
+            let name = s.project(project).map(|p| p.name.clone());
+            Some(Shown {
+                project: name.unwrap_or_default(),
+                before,
+                now: found,
+            })
+        })
     }
+}
+
+/// What a check or a pass put on a project's page.
+struct Shown {
+    project: String,
+    /// What stood there.
+    before: Option<Result<Found, String>>,
+    now: Result<Found, String>,
 }

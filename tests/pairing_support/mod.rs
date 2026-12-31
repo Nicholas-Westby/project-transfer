@@ -94,6 +94,7 @@ async fn start(answer: Option<Option<Permissions>>) -> Instance {
         run_events: Default::default(),
         starts: Default::default(),
         home: None,
+        continuous: Default::default(),
     };
     let codes = Arc::new(Mutex::new(Vec::new()));
     let refusals = Arc::new(Mutex::new(Vec::new()));
@@ -174,6 +175,9 @@ pub fn manifest_req() -> Request {
         name_ignored_dirs: true,
         want_baseline: false,
         check: false,
+        pass: None,
+        quick: false,
+        bound: false,
     }
 }
 

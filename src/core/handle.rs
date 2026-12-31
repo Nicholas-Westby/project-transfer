@@ -13,6 +13,14 @@ impl Core {
             Action::ConfigurationCommand(p, id, op, description) => {
                 self.configuration_command(p, id, op, description).await
             }
+            Action::ContinuousCommand(p, id, set, description) => {
+                self.continuous_command(p, id, set, &description).await
+            }
+            Action::RunContinuous(p, id) => self.run_continuous(p, id).await,
+            Action::StopTheirs(id) => {
+                self.stop_theirs(id);
+                Ok(())
+            }
             Action::Rename(name) => self.rename(name).await,
             Action::SetProjectsFolder(p) => self.set_projects_folder(p).await,
             Action::SetTheme(t) => self.set_theme(t).await,

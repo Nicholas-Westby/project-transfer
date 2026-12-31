@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::core::Outcome;
+use crate::model::Direction;
 use std::time::{Duration, Instant};
 use tokio::io::AsyncWriteExt;
 
@@ -18,7 +19,11 @@ impl Desk {
     }
 
     async fn end_pull(&mut self, project: Uuid, files: u64) {
-        let end = Request::EndPull { project, files };
+        let end = Request::EndPull {
+            project,
+            files,
+            pass: None,
+        };
         assert_eq!(self.ask(end).await, Response::Ok);
     }
 
@@ -54,6 +59,7 @@ async fn one_never_ended() -> Desk {
     let end = Request::EndPull {
         project: GARDEN,
         files: 1,
+        pass: None,
     };
     d.refused(end).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
@@ -113,6 +119,8 @@ async fn a_push_that_breaks_off_is_noted_too() {
         expected_path: d.dir.path().join("app").display().to_string(),
         home_hints: Default::default(),
         only: false,
+        pass: None,
+        bound: false,
     };
     assert_eq!(d.ask(begin).await, Response::Ok);
     let noted = d.noted().await;
@@ -133,4 +141,97 @@ async fn a_computer_that_may_pull_anyway_uses_no_grant() {
     d.end_pull(GARDEN, 1).await;
     d.read(TIDES, SRC).await;
     assert_eq!(d.noted().await, []);
+}
+
+const ON: Uuid = Uuid::from_u128(77);
+
+impl Desk {
+    /// The look that a pass begins with.
+    async fn looks(&mut self, project: Uuid, folder: Uuid) {
+        let mut look = scan(project, folder, None);
+        if let Request::Manifest { pass, .. } = &mut look {
+            *pass = Some(ON);
+        }
+        assert!(matches!(self.ask(look).await, Response::Manifest(_)));
+    }
+}
+
+/// Whether the continuous pull of garden is over, by an answer to it.
+async fn over(d: &mut Desk) -> bool {
+    let ask = Request::Continuous {
+        id: ON,
+        project: GARDEN,
+        direction: Direction::Pull,
+        seen: 0,
+        ignore: None,
+        wait: 0,
+    };
+    match d.ask(ask).await {
+        Response::Continuous { stopped, .. } => stopped,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The bar on Desk adds up what the passes brought.
+#[tokio::test]
+async fn a_pass_brings_no_more_than_it_asked_for_and_only_of_its_project() {
+    let mut d = desk(Permissions::default()).await;
+    let grant = remote_commands::pull_files(&[d.sandbox], 6);
+    d.s.projects.write().await[1].commands.push(grant);
+    assert!(!over(&mut d).await);
+    for (project, folder) in [(GARDEN, APP), (TIDES, SRC)] {
+        d.looks(project, folder).await;
+        d.read(project, folder).await;
+        let end = Request::EndPull {
+            project,
+            files: u64::MAX,
+            pass: Some(ON),
+        };
+        assert_eq!(d.ask(end).await, Response::Ok);
+    }
+    let mut sent = vec![];
+    while let Ok(event) = d.events.try_recv() {
+        if let NetEvent::Sent {
+            project,
+            files,
+            pass,
+        } = event
+        {
+            sent.push((project, files, pass.map(|p| p.id)));
+        }
+    }
+    assert_eq!(sent, [(GARDEN, 1, Some(ON)), (TIDES, u64::MAX, None)]);
+}
+
+/// Such as that of a chain's step. Nothing of it counts to the passes.
+#[tokio::test]
+async fn another_pull_while_one_is_on_is_a_use_by_itself() {
+    let mut d = desk(Permissions::default()).await;
+    assert!(!over(&mut d).await);
+    assert!(matches!(
+        d.ask(scan(GARDEN, APP, None)).await,
+        Response::Manifest(_)
+    ));
+    d.read(GARDEN, APP).await;
+    let came = d.s.continuous.pull(d.sandbox, GARDEN, Some(ON)).unwrap();
+    assert_eq!(came.take().files, 0);
+    d.end_pull(GARDEN, 1).await;
+    let noted = d.noted().await;
+    let ends: Vec<_> = noted.iter().map(|n| (n.0, n.1)).collect();
+    assert!(ends.contains(&(GARDEN, Outcome::Completed)), "{noted:?}");
+}
+
+/// It asks before each pass and all the while in between, and once more
+/// before it hears that Desk's user stopped it.
+#[tokio::test]
+async fn a_continuous_pull_is_one_use_until_it_ends() {
+    let mut d = desk(Permissions::default()).await;
+    for _ in 0..3 {
+        assert!(!over(&mut d).await);
+    }
+    d.s.continuous.stop(ON, &d.s.events);
+    assert!(over(&mut d).await);
+    let noted = d.noted().await;
+    let noted: Vec<_> = noted.iter().map(|(p, how, _)| (*p, *how)).collect();
+    assert_eq!(noted, [(GARDEN, Outcome::Stopped)]);
 }

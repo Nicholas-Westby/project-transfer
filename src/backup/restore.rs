@@ -57,11 +57,13 @@ fn write(store: &Store, mut archive: Archive, restoring: bool) -> anyhow::Result
                 if let Some(remote) = &mut c.remote {
                     let known = |id: &_| secrets.iter().any(|s| s.id == *id);
                     remote.local.secrets.retain(known);
-                    remote.computers.retain(|id| {
+                    let paired = |id: &_| {
                         peers.iter().any(|p| {
                             p.id == *id && archive.fingerprints.get(id) == Some(&p.fingerprint)
                         })
-                    });
+                    };
+                    remote.computers.retain(paired);
+                    remote.with = remote.with.filter(paired);
                 }
             }
         }

@@ -169,7 +169,7 @@ fn a_scan_counts_only_the_ignored_folders_no_request_can_name() {
         patterns: DEFAULT_IGNORES.iter().map(|s| s.to_string()).collect(),
         ..Default::default()
     };
-    let m = scan(t.path(), &Matcher::new(&spec).unwrap(), false).unwrap();
+    let m = scan(t.path(), &Matcher::new(&spec).unwrap(), false, Reads::Files).unwrap();
     assert_eq!(m.ignored_dirs, ["app/node_modules"]);
     assert_eq!(m.ignored_in_dir.get("odd\\name"), Some(&2));
     assert_eq!(m.ignored_in_dir.get(""), Some(&2));

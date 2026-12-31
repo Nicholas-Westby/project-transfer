@@ -46,6 +46,11 @@ impl Baseline {
         self.0.iter().copied()
     }
 
+    /// Those of `prints` that both computers held.
+    pub(super) fn of<'a>(&'a self, prints: &'a HashSet<u64>) -> impl Iterator<Item = u64> + 'a {
+        self.0.intersection(prints).copied()
+    }
+
     /// Takes in what another record holds.
     pub(super) fn add(&mut self, other: Baseline) {
         self.0.extend(other.0);

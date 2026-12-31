@@ -208,6 +208,11 @@ pub(super) fn not_for(c: &Command, what: Not) -> Option<String> {
             "{label} is a local built-in. Use its button to choose a configuration file."
         ));
     }
+    if remote_commands::Continuous::of(c).is_some() {
+        return Some(format!(
+            "`{label}` is built in and stays on this computer. Edit it to choose its computer."
+        ));
+    }
     if matches!(
         remote_commands::builtin(c),
         Some(TRANSFER_STATUS | COMPARE_PROJECT)

@@ -62,6 +62,7 @@ fn a_push_a_look_and_a_pull_go_one_after_the_other() {
 }
 
 /// A step has no place in the window, and leaves the one there to its user.
+/// Stop ends the wait.
 #[test]
 fn a_push_waits_for_the_preview_that_is_open_in_the_window() {
     let two = two();
@@ -72,16 +73,22 @@ fn a_push_waits_for_the_preview_that_is_open_in_the_window() {
         matches!(s.transfer, TransferState::Ready(_))
     });
     let id = two.saved(chain([step(two.task(Task::PushFiles))]));
-    two.start(id);
-    wait(&two.a, "the step to say what it waits for", |s| {
-        let run = &s.command_runs[&id];
-        run.at.as_deref() == Some("Waiting for the transfer in the window on this computer")
-    });
-    assert_eq!(read(&two.there.join("one.txt")), "1");
-    assert!(matches!(two.a.state().transfer, TransferState::Ready(_)));
-    two.a.act(Action::DismissTransfer);
-    let (status, lines) = two.ended(id);
-    assert_eq!(status, OK, "{lines:#?}");
+    for stopped in [true, false] {
+        two.start(id);
+        wait(&two.a, "the step to say what it waits for", |s| {
+            let run = &s.command_runs[&id];
+            run.at.as_deref() == Some("Waiting for the transfer in the window on this computer")
+        });
+        assert_eq!(read(&two.there.join("one.txt")), "1");
+        assert!(matches!(two.a.state().transfer, TransferState::Ready(_)));
+        let ends = match stopped {
+            true => Action::StopCommand(id),
+            false => Action::DismissTransfer,
+        };
+        two.a.act(ends);
+        let (status, lines) = two.ended(id);
+        assert_eq!(status == OK, !stopped, "{status:?}: {lines:#?}");
+    }
     assert_eq!(read(&two.there.join("one.txt")), "1 more");
 }
 

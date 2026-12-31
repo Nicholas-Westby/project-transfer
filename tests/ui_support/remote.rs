@@ -72,6 +72,7 @@ pub fn token_run(s: &mut UiState, lines: &[&str], status: RunStatus) {
         sending: None,
         at: None,
         clock: RunClock::at(Duration::from_millis(3_120)),
+        state: None,
     };
     s.remote_runs
         .insert((DESKTOP, s.projects[0].id, TOKEN), run);
@@ -91,6 +92,8 @@ fn keep(s: &mut UiState, command: Uuid, computers: &[Uuid]) {
     let found = s.projects[0].commands.iter_mut().find(|c| c.id == command);
     let c = found.expect("the seed has the command");
     c.remote = Some(RemoteRuns {
+        with: None,
+        stops_after: None,
         local: Default::default(),
         gated: false,
         computers: computers.to_vec(),

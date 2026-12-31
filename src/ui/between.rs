@@ -2,16 +2,21 @@
 //! it: on a line under its row, and after its name in a short list. The
 //! words are `remote_commands::Between`'s.
 
+use super::continuous_about;
 use super::theme::Palette;
 use crate::core::{PeerView, UiState};
 use crate::model::{Command, InstanceId, ProjectId, groups::Row};
 use crate::protocol::RemoteCommand;
-use crate::remote_commands::{self, Between, builtin, gated, may_anyway};
+use crate::remote_commands::{self, Between, Continuous, builtin, gated, may_anyway};
 use egui::text::LayoutJob;
 use egui::{Label, RichText, TextFormat, TextStyle, Ui};
 
 /// For one this computer keeps, with every computer ticked for it.
 pub(super) fn here(s: &UiState, c: &Command) -> Option<String> {
+    if let Some(set) = Continuous::of(c) {
+        let ends = continuous_about::ends(s, set);
+        return Some(ends.unwrap_or_else(|| "No computer chosen yet".into()));
+    }
     let between = Between::of(builtin(c)?, true)?;
     Some(between.for_ticked(&ticked(s, c), &waits(s, c)))
 }

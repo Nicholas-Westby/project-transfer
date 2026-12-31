@@ -24,7 +24,7 @@ pub enum StartedBy {
 
 /// What both computers hold of the folders of a transfer: each one's
 /// baseline, and where it is on this computer and on the other one.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Held {
     pub(super) folders: HashMap<FolderId, Vec<u64>>,
     pub(super) places: HashMap<FolderId, [String; 2]>,
@@ -54,15 +54,25 @@ impl Held {
         all
     }
 
-    /// Takes in each folder of `b` that this has nothing of.
-    fn fill(&mut self, mut b: Baselines) {
-        for (id, prints) in b.folders {
+    /// Takes in each folder of `other` that this has nothing of.
+    pub(super) fn fill(&mut self, mut other: Held) {
+        for (id, prints) in other.folders {
             if let Entry::Vacant(missing) = self.folders.entry(id) {
                 missing.insert(prints);
-                self.places.extend(b.places.remove_entry(&id));
-                self.underway.extend(b.underway.remove_entry(&id));
+                self.places.extend(other.places.remove_entry(&id));
+                self.underway.extend(other.underway.remove_entry(&id));
             }
         }
+    }
+
+    /// Takes in the folder `id` as it stands in `kept`.
+    pub(super) fn take(&mut self, id: FolderId, kept: &Baselines) {
+        fn one<T: Clone>(all: &HashMap<FolderId, T>, id: FolderId) -> Option<(FolderId, T)> {
+            Some((id, all.get(&id)?.clone()))
+        }
+        self.folders.extend(one(&kept.folders, id));
+        self.places.extend(one(&kept.places, id));
+        self.underway.extend(one(&kept.underway, id));
     }
 
     /// Drops each folder that is somewhere else on this computer by now, as
@@ -76,6 +86,16 @@ impl Held {
             .retain(|id, [here, _]| now(id).as_ref() == Some(here));
         self.folders.retain(|id, _| self.places.contains_key(id));
         self.underway.retain(|id, _| self.places.contains_key(id));
+    }
+}
+
+impl From<Baselines> for Held {
+    fn from(b: Baselines) -> Held {
+        Held {
+            folders: b.folders,
+            places: b.places,
+            underway: b.underway,
+        }
     }
 }
 
@@ -103,7 +123,7 @@ pub async fn record_transfer(
                 // as the last one left it.
                 let last = p.last_transfer.as_ref().map(|t| (t.peer, t.at_ms));
                 if let Some(b) = before.filter(|b| last == Some((peer, b.at_ms))) {
-                    held.fill(b);
+                    held.fill(b.into());
                 }
                 held.still_in(p);
                 (false, Some(held))
@@ -139,8 +159,9 @@ pub async fn record_transfer(
 
 /// Notes what both hold by now although no transfer came to its end: what
 /// arrived of one that this computer started and that broke off, or the next
-/// one would take it for a change of the computer it went to. The record
-/// stays the one of the last transfer that did.
+/// one would take it for a change of the computer it went to, and what a
+/// look for a continuous push or pull found alike. The record stays the one
+/// of the last transfer that did.
 pub(super) async fn record_held(
     shared: &Shared,
     project: ProjectId,
