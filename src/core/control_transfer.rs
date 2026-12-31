@@ -18,7 +18,7 @@ use crate::protocol::{ProjectSummary, Request, Response};
 use crate::remote_commands::pull_offers;
 use crate::transfer::TransferRequest;
 use anyhow::bail;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// Why a program's transfer is refused while they are turned off.
 pub(super) const OFF: &str = "Programs can't push, pull or compare projects through this \
@@ -89,7 +89,7 @@ impl Core {
             by,
             only: ask.only,
         };
-        self.for_program(job, conn, asked).await
+        ask.length.of(self.for_program(job, conn, asked).await)
     }
 
     /// Connects to `peer` and hears what it lets this computer do now.
@@ -143,10 +143,16 @@ impl Core {
         Ok((reached.conn, job, req, reached.projects))
     }
 
-    pub(super) async fn projects_reply(&self) -> Reply {
+    /// What can go between this computer and the paired ones, or the one
+    /// that `named` names.
+    pub(super) async fn projects_reply(&self, named: Option<&str>) -> Reply {
         if let Some(off) = self.transfers_off().await {
             return off;
         }
+        let one = match self.one_of_the_paired(named).await {
+            Ok(one) => one,
+            Err(reply) => return reply,
+        };
         let order: Vec<_> = self
             .shared
             .peers
@@ -155,12 +161,8 @@ impl Core {
             .iter()
             .map(|p| p.id)
             .collect();
-        let asked = self.ask_around(Asking::Projects).await;
-        let unreachable: Vec<Value> = asked
-            .silent
-            .iter()
-            .map(|s| json!({ "computer": s.name, "computer_id": s.id, "reason": s.reason }))
-            .collect();
+        let asked = self.ask_these(Asking::Projects, one).await;
+        let unreachable: Vec<Value> = asked.silent.iter().map(|s| s.listed()).collect();
         let here = self.shared.projects.read().await.clone();
         let under = self.shared.settings.read().await.projects_folder.clone();
         let computers = asked.computers(&order);

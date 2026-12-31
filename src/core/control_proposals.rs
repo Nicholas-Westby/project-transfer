@@ -7,11 +7,13 @@
 
 use super::Core;
 use super::proposed_send::Withdrawn;
+use crate::control::brief;
 use crate::control::http::{Reply, Request};
 use crate::control::proposal_body::ProposalBody;
 use crate::control::proposal_find::{There, computer, find, problems_reply};
 use crate::control::proposal_said::{answer, later, taken};
 use crate::control::proposal_steps::names_project;
+use crate::control::query::{BRIEF, Query};
 use crate::proposals::{Answer, ProposalId, Proposed, ProposedItem};
 use crate::protocol::{Request as Ask, Response};
 use serde_json::json;
@@ -24,16 +26,22 @@ pub(super) fn routed(path: &str) -> bool {
 impl Core {
     pub(super) async fn proposals_reply(&self, method: &str, req: &Request) -> Reply {
         let one = req.path.strip_prefix("/v1/proposals/");
+        let brief = match method {
+            "GET" => match Query::read(&req.query, &[BRIEF]) {
+                Ok(query) => query.brief(),
+                Err(reply) => return reply,
+            },
+            _ => false,
+        };
+        let short = |reply: Reply| match brief {
+            true => brief::reworked(reply, |full| Ok(brief::proposals(&full))),
+            false => reply,
+        };
         match (method, one) {
-            ("POST", None) if req.header("content-length").is_none() => Reply::error(
-                411,
-                "Send the proposal as JSON in the request's body, with a Content-Length \
-                 header. GET /v1/help shows a proposal.",
-            ),
             ("POST", None) => self.propose_reply(&req.body).await,
-            ("GET", None) => self.sent_list_reply().await,
+            ("GET", None) => short(self.sent_list_reply().await),
             ("GET", Some(id)) => match proposal_id(id) {
-                Ok(id) => self.sent_reply(id).await,
+                Ok(id) => short(self.sent_reply(id).await),
                 Err(reply) => reply,
             },
             ("DELETE", Some(id)) => match proposal_id(id) {

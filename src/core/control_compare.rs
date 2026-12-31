@@ -88,7 +88,8 @@ impl Core {
                     p.name
                 );
                 let took = clock.read().unwrap_or_default();
-                Reply::json(200, &answer(&named, &found, took))
+                ask.length
+                    .of(Reply::json(200, &answer(&named, &found, took)))
             }
             Ok(Err(e)) if e.downcast_ref::<FolderMissing>().is_some() => {
                 Reply::error(409, format!("{e:#}"))

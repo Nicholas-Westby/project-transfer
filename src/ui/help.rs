@@ -38,8 +38,8 @@ impl Topic {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Draft {
     pub topic: Topic,
-    /// The topic's text was copied since the sheet opened.
-    pub copied: bool,
+    /// The control API's topic: which of its texts shows.
+    pub api: control_api::Instructions,
     search: Search,
 }
 
@@ -90,7 +90,7 @@ impl App {
                 match d.topic {
                     _ if !query.is_empty() => help_search::results(ui, s, &query),
                     Topic::Guide => help_search::guide(ui, s, ""),
-                    Topic::ControlApi => control_api::help(ui, s, &mut d.copied),
+                    Topic::ControlApi => control_api::help(ui, s, &mut d.api),
                     Topic::Keys => {
                         help_keys::help(ui);
                         None

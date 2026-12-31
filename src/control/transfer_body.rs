@@ -2,6 +2,7 @@
 //! it. Which computer and project it names are found by the core
 //! (`core::control_transfer`), which knows them.
 
+use super::brief::Length;
 use super::http::Reply;
 use super::run::timeout_of;
 use crate::model::{Direction, Os};
@@ -22,6 +23,7 @@ pub struct TransferBody {
     pub timeout: Duration,
     /// The paths it asks for, or None for the whole transfer.
     pub only: Option<Paths>,
+    pub length: Length,
 }
 
 /// Unknown fields are refused, so a misspelt one is said, not ignored.
@@ -38,12 +40,14 @@ struct Sent {
     files: Option<Vec<String>>,
     #[serde(default)]
     folder: Option<String>,
+    #[serde(default)]
+    brief: bool,
 }
 
 impl TransferBody {
     pub fn read(body: &[u8]) -> Result<TransferBody, Reply> {
-        let bad =
-            |what: String| Reply::error(400, format!("{what} GET /v1/help shows a transfer."));
+        let shown = "GET /v1/help?topic=transfer shows a transfer.";
+        let bad = |what: String| Reply::error(400, format!("{what} {shown}"));
         let value: Value = serde_json::from_slice(body)
             .ok()
             .filter(Value::is_object)
@@ -67,6 +71,7 @@ impl TransferBody {
             computer,
             timeout,
             only,
+            length: Length::brief(sent.brief),
         })
     }
 }

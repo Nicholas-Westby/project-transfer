@@ -136,13 +136,14 @@ pub fn stdout(s: &Sent) -> String {
     if s.items.iter().any(|i| {
         i.kind == crate::proposals::Kind::Delete && matches!(i.state, State::Accepted { .. })
     }) {
-        said.push("Deleted commands no longer appear in GET /v1/commands.".into());
+        said.push("Deleted commands no longer appear in GET /v1/commands?brief.".into());
     } else if s
         .items
         .iter()
         .any(|i| matches!(i.state, State::Accepted { .. }))
     {
-        said.push("Check GET /v1/commands for current access and revisions.".into());
+        let one = "Check GET /v1/commands?command=<its name> for current access and revisions.";
+        said.push(one.into());
     }
     said.join(" ")
 }
@@ -175,9 +176,9 @@ pub fn taken(s: &Sent) -> String {
         );
     }
     format!(
-        "{}'s user now sees {what} and {each}. Nothing changes there until they do, and they \
-         may take a while. GET /v1/proposals/{} says what they decided; once every \
-         {ASK_AGAIN_SECS} seconds is plenty. Check GET /v1/commands after acceptance for the commands available to you.",
+        "{}'s user now sees {what} and {each}. Nothing changes there until they do, which may \
+         take a while. GET /v1/proposals/{} says what they decided. After that, GET \
+         /v1/commands?brief lists what you can run.",
         s.to_name, s.id
     )
 }

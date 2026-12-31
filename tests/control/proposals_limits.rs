@@ -71,7 +71,7 @@ fn a_proposal_holds_one_to_ten_items() {
     assert_eq!(
         answer["error"],
         "The proposal has 11 items, and one holds at most 10. Propose the rest in another once \
-         this one is decided. GET /v1/help shows a proposal."
+         this one is decided. GET /v1/help?topic=propose shows a proposal."
     );
     let (status, answer) = propose(&api, json!({ "items": [] }));
     assert_eq!(status, 400, "{answer}");

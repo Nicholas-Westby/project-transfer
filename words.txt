@@ -37,6 +37,7 @@
 00o-home-no-projects
 00p-cards-uneven
 01-main-dark
+0123456789abcdef
 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 016x
 01b-main-smallest
@@ -786,6 +787,8 @@
 20dd
 20done
 20ff
+20it
+20please
 20with
 21-hover-push
 210ms
@@ -2559,6 +2562,7 @@ command-remote
 command-script
 command-share
 commands
+commas
 comment
 comments
 commercial
@@ -2580,6 +2584,7 @@ compactly
 company
 company's
 compare
+compare's
 compared
 compares
 comparing
@@ -3243,6 +3248,7 @@ docker's
 dockerenv
 dockerfile
 docks
+docsy
 doctor
 doctype
 document
@@ -3722,6 +3728,7 @@ f6eeff
 f6f3ff
 f6f9ff
 f6fcff
+f6rg
 f7f4e8
 f8faff
 f8ff
@@ -4240,6 +4247,7 @@ gets
 getting
 getuid
 gh
+ghijkl
 ghost
 ghp
 gid
@@ -6444,6 +6452,7 @@ pay
 payload
 paypa
 payroll
+pays
 pc
 pclmulqdq
 pcm
@@ -7432,6 +7441,7 @@ revoked
 revokes
 revoking
 reword
+rework
 reworked
 rewrite
 rewrites
@@ -9836,6 +9846,7 @@ zˈɪp
 ß
 ße
 äpfel
+äöü
 æ
 ætlˈæsiən
 ç
@@ -9848,6 +9859,7 @@ zˈɪp
 ðə
 ñ
 ñandú
+ö
 ø
 ú
 ü

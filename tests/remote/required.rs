@@ -114,7 +114,7 @@ fn a_program_is_told_which_inputs_need_an_answer_and_of_one_without() {
     assert_eq!(
         refused["error"],
         "The value for INPUT_NOTES must not be left empty. It has nothing to read in it. GET \
-         /v1/commands lists what each input takes."
+         /v1/commands?command=<its name or id> lists what each input takes."
     );
     // Said by this computer, before the host was asked anything.
     assert!(!said(&pair.host, "must not be left empty"));

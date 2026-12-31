@@ -1,4 +1,5 @@
 use super::*;
+use crate::control::brief;
 use crate::control::commands::{Offered, listed};
 use crate::control::ends::End;
 use crate::control::proposal_body::ProposalBody;
@@ -6,7 +7,7 @@ use crate::control::pull::LISTED;
 use crate::control::run::{Collected, Ended, RunBody, result};
 use crate::input_types::TypedInput;
 use crate::protocol::RemoteCommand;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 pub(super) fn text() -> String {
     instructions(&Info {
@@ -59,7 +60,7 @@ fn the_examples_take_the_address_and_the_token_from_the_file() {
     let shown: Vec<&str> = shown.collect();
     assert!(shown.len() > 9, "{shown:#?}");
     for call in shown {
-        assert!(call.starts_with("/v1/"), "{call}");
+        assert!(call.trim_start_matches('"').starts_with("/v1/"), "{call}");
     }
     let file = "FILE='/home/me/.local/share/Project Transfer/control-api.json'\n";
     assert!(text.contains(file), "{text}");
@@ -85,9 +86,8 @@ fn the_limits_the_instructions_give_are_the_ones_in_force() {
     let text = text();
     let says = |part: String| assert!(text.contains(&part), "{part}");
     says(format!("of at most {} KiB", MAX_INPUT_BYTES / 1024));
-    says(format!(
-        "1 to {MOST_SECONDS}. Left out, {TRANSFER_SECONDS}."
-    ));
+    says(format!("`timeout_seconds` is 1 to {MOST_SECONDS}, "));
+    says(format!("{TRANSFER_SECONDS} if you leave it out"));
     let default = crate::model::RemoteTimeout::default().duration();
     says(format!("initially {} seconds", default.as_secs()));
     says(format!("more than {} MiB", OUTPUT_ROOM / (1024 * 1024)));
@@ -255,7 +255,16 @@ fn the_examples_are_json_a_program_could_send_and_get() {
         ]
     );
     let cmd = offer("Token", "./scripts/token.sh \"$INPUT_ENVIRONMENT\"", None);
-    let list = &example("\"unreachable\"");
+    let silent = [json!({ "computer": "Laptop Quiet Finch" })];
+    let mut release = cmd.clone();
+    release.command.label = "Release".into();
+    release.command.gated = true;
+    let mut token = cmd.clone();
+    token.command.label = "API token".into();
+    let mut names = brief::commands([token, release].iter(), &silent);
+    names["proposal_preferences"] = json!([cmd.computer_name]);
+    assert_eq!(example("\"unreachable\""), names);
+    let list = &example("\"preferences\"");
     let parts = ["commands", "proposal_preferences", "unreachable"];
     assert_eq!(keys(list), parts);
     assert_eq!(keys(&list["commands"][0]), keys(&listed(&cmd)));

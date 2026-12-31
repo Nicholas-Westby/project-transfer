@@ -163,7 +163,18 @@ logs each request with its path, status and time, never its body or the
 token; requests turned away for want of the token show with
 `RUST_LOG=debug`. The instructions an assistant gets are
 `src/control/help.md`; tests check that their examples have the fields the
-API answers with and that their shell lines read the real file.
+API answers with and that their shell lines read the real file. The short
+version that Help copies first is `src/control/help_brief.md`. A program reads
+single parts of the long one with `?topic=`: `TOPICS` in
+`src/control/help.rs` says which heading each word stands for, and a test
+fails for a heading that no word leads to. `?brief` on a list and `"brief":
+true` in a run, a transfer or a compare give the short answers
+(`src/control/brief.rs`).
+
+`project-transfer environment` prints what the built-in command Environment
+does. `cargo run -- environment` tries it without a window. Tests ask the real
+tools of the computer they run on, so what they check holds with any of them
+missing.
 
 Only copies built by `cargo xtask install` look for updates: `build_release`
 sets `PROJECT_TRANSFER_INSTALLED`, which the app reads when it is built, so

@@ -1,6 +1,7 @@
 //! What a run on another computer told of itself, kept for the program
 //! that asked for it, as far as there is room.
 
+use super::brief::last_from;
 use crate::net::{Printed, RunEvent};
 use crate::protocol::StepRun;
 use serde_json::Value;
@@ -43,6 +44,14 @@ pub struct Collected {
     /// There were more of those than an answer lists.
     pub(super) more_steps: bool,
     room: usize,
+    /// All the room there was.
+    whole: usize,
+    /// How many lines of each stream its program wants, from the end.
+    last: Option<usize>,
+    /// How many lines that left out so far.
+    pub(super) left_out: u64,
+    /// Even of the last lines there were more than there is room for.
+    too_long: bool,
 }
 
 impl Collected {
@@ -56,6 +65,39 @@ impl Collected {
             steps: None,
             more_steps: false,
             room: bytes,
+            whole: bytes,
+            last: None,
+            left_out: 0,
+            too_long: false,
+        }
+    }
+
+    /// The same for a program that wants the `last` lines alone, where it
+    /// says how many: the end of a long output then stays, not its start.
+    pub fn keeping(self, last: Option<usize>) -> Collected {
+        Collected { last, ..self }
+    }
+
+    /// Whether the command told more than an answer has room for.
+    pub(super) fn is_cut(&self) -> bool {
+        self.truncated || self.too_long || self.more_steps
+    }
+
+    /// Drops what comes before the `last` lines of each stream, and of
+    /// longer ones all but their end, so that half of the room is free.
+    fn forget(&mut self, last: usize) {
+        for text in [&mut self.stdout, &mut self.stderr] {
+            let mut from = last_from(text, last);
+            let most = self.whole / 4;
+            if text.len() - from > most {
+                self.too_long = true;
+                let near = text.ceil_char_boundary(text.len() - most);
+                let end = text[near..].find('\n');
+                from = end.map_or(text.len(), |at| near + at + 1);
+            }
+            self.left_out += text[..from].matches('\n').count() as u64;
+            self.room += from;
+            text.drain(..from);
         }
     }
 
@@ -90,6 +132,11 @@ impl Collected {
     /// line again, and a line end goes only where the command printed one.
     pub fn push(&mut self, piece: Printed) {
         let needs = piece.text.len() + usize::from(!piece.open);
+        if let Some(last) = self.last
+            && needs > self.room
+        {
+            self.forget(last);
+        }
         // Nothing after the first piece dropped: output with a hole in it
         // would read as if it were whole.
         if self.truncated || needs > self.room {

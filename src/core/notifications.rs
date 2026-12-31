@@ -37,7 +37,8 @@ impl Core {
         let body: Body = match serde_json::from_slice(bytes) {
             Ok(b) => b,
             Err(e) => {
-                return Reply::error(400, format!("Invalid notification. {e}. See GET /v1/help."));
+                let why = format!("Invalid notification. {e}. See GET /v1/help?topic=notify.");
+                return Reply::error(400, why);
             }
         };
         let note = Notification {

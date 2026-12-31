@@ -163,7 +163,7 @@ fn a_program_proposes_a_chain_with_a_new_command_in_it() {
     assert_eq!(
         now["stdout"],
         format!(
-            "{host}'s user accepted `Is it up` and `Ship`. Check GET /v1/commands for current access and revisions."
+            "{host}'s user accepted `Is it up` and `Ship`. Check GET /v1/commands?command=<its name> for current access and revisions."
         )
     );
 

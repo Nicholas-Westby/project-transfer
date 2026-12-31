@@ -10,6 +10,7 @@ use crate::model::{InstanceId, Permissions, ProjectId};
 use crate::protocol::{ProjectSummary, RemoteCommand, RemoteProject, Request, Response};
 use crate::remote_commands::{PUSH_FILES, pull_offers};
 use anyhow::bail;
+use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -39,6 +40,13 @@ pub(super) struct Silent {
     pub(super) id: InstanceId,
     pub(super) name: String,
     pub(super) reason: String,
+}
+
+impl Silent {
+    /// How a list of the control API names it.
+    pub(super) fn listed(&self) -> Value {
+        json!({ "computer": self.name, "computer_id": self.id, "reason": self.reason })
+    }
 }
 
 /// What `ask_around` asks for.
@@ -127,9 +135,16 @@ impl Core {
     /// Asks paired computers what they run for this one, and says which
     /// didn't answer.
     pub(super) async fn ask_around(&self, asking: Asking) -> Asked {
+        self.ask_these(asking, None).await
+    }
+
+    /// The same of the paired computer `one` alone, where that is given.
+    /// The others would only hold a program up.
+    pub(super) async fn ask_these(&self, asking: Asking, one: Option<InstanceId>) -> Asked {
         let peers: Vec<(InstanceId, String)> = {
             let peers = self.shared.peers.read().await;
-            peers.iter().map(|p| (p.id, p.name.clone())).collect()
+            let these = peers.iter().filter(|p| one.is_none_or(|id| id == p.id));
+            these.map(|p| (p.id, p.name.clone())).collect()
         };
         let quickly = asking == Asking::Run;
         let waiting: Vec<_> = peers

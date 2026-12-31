@@ -19,6 +19,8 @@ mod remote_support;
 mod support;
 
 mod access;
+mod brief;
+mod chain_tasks;
 mod chains;
 mod chains_elsewhere;
 mod compare;

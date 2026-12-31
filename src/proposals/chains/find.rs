@@ -216,7 +216,7 @@ impl<'a> Finder<'a> {
         let me = self.here.me;
         let lists = match self.here.both.contains(&q.id) {
             true => "GET /v1/groups?computer=<its name or id>",
-            false => "GET /v1/commands",
+            false => "GET /v1/commands?brief",
         };
         format!(
             "`{}` on {me} has more than one command named `{}`, which step {step} names. Give the \

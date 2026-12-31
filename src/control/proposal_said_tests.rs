@@ -79,7 +79,8 @@ fn a_decided_proposal_names_what_was_accepted_and_rejected() {
         stdout(&s),
         "Desktop's user accepted `Tag release` and rejected `Lint`. They replied: \"Lint runs \
          in CI already.\" `API token` is still waiting for them. Ask again in a while; once \
-         every 30 seconds is plenty. Check GET /v1/commands for current access and revisions."
+         every 30 seconds is plenty. Check GET /v1/commands?command=<its name> for current \
+         access and revisions."
     );
     let a = answer(&s, None);
     assert_eq!(a["items"][0]["state"], "accepted");

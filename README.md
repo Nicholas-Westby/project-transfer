@@ -425,6 +425,12 @@ must not overlap the recovery folder.
   transfer projects, or propose adding, editing or deleting commands and
   chains. A chain they propose can also run commands of other projects, such
   as a repo of scripts that all of your projects share.
+  To set up an AI assistant, copy the short version of the instructions from
+  **Help → Control API**. It says what there is, and the assistant reads each
+  part from the API when it needs it. Lists have a short form too:
+  `/v1/commands?brief` answers the names alone, and `?command=` with a name
+  all about that one. `"brief": true` and `"last_lines": 40` keep the answer
+  to a run short.
   Use `/v1/groups` to organize local rows. With `?computer=` and a
   name it lists how a paired computer groups the commands of projects both
   have, by name only and while that computer takes proposals. To reorganize

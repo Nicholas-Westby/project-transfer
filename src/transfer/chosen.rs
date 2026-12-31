@@ -99,10 +99,11 @@ impl FolderPreview {
     }
 }
 
-/// The paths of one of a project's folders that a program asks for.
+/// The paths of a project that a program asks for.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Paths {
-    /// The folder's name. It can be left out where the project has one.
+    /// The name of the project's folder they are in. It can be left out
+    /// where the project has one, or where each path begins with its name.
     pub folder: Option<String>,
     /// Each a file, or a folder for all that is in it.
     pub paths: Vec<String>,
@@ -126,41 +127,80 @@ fn asked_for<'a>(wanted: &BTreeSet<&'a str>, rel: &str) -> Vec<&'a str> {
     paths.filter_map(|p| wanted.get(p).copied()).collect()
 }
 
+/// `path` as it is inside the folder called `name`, where it begins with
+/// that name, as a compare lists it.
+fn inside<'a>(name: &str, path: &'a str) -> Option<&'a str> {
+    let rest = path.strip_prefix(name)?.strip_prefix('/')?;
+    (!rest.is_empty()).then_some(rest)
+}
+
+/// Whether anything that differs is at `rel` in `f`, or in it.
+fn differs(f: &FolderPreview, rel: &str) -> bool {
+    let at = |path: &str| path == rel || holds(rel, path);
+    f.plan.changes.iter().any(|c| at(c.rel())) || f.skipped.iter().any(|(path, _)| at(path))
+}
+
+/// Which of the folders in `p` the paths of `asked` are in, or None where
+/// each path says it itself.
+fn folder_of(p: &Preview, asked: &Paths) -> Result<Option<usize>, Unfit> {
+    let names: Vec<&str> = p.folders.iter().map(|f| f.name.as_str()).collect();
+    let left_out = |name: &str| {
+        let why = p.left_out.iter().find(|l| l.name == name)?;
+        let why = format!("The folder `{name}` can't be transferred: {}", why.reason);
+        Some(Unfit(why))
+    };
+    if let Some(name) = &asked.folder {
+        let at = names.iter().position(|n| n == name);
+        let none = || Unfit(format!("The project has no folder `{name}` to transfer."));
+        return at
+            .map(Some)
+            .ok_or_else(|| left_out(name).unwrap_or_else(none));
+    }
+    if names.len() + p.left_out.len() <= 1 {
+        let why = p.left_out.first().map(|l| l.reason.as_str());
+        let none = || Unfit(why.unwrap_or("The project has no folder.").into());
+        return names.first().map(|_| Some(0)).ok_or_else(none);
+    }
+    let says = |path: &&String| names.iter().any(|n| inside(n, path).is_some());
+    let Some(odd) = asked.paths.iter().find(|path| !says(path)) else {
+        return Ok(None);
+    };
+    let mut gone = p.left_out.iter().map(|l| l.name.as_str());
+    if let Some(why) = gone.find(|n| inside(n, odd).is_some()).and_then(left_out) {
+        return Err(why);
+    }
+    let all: Vec<String> = names.iter().map(|n| format!("`{n}`")).collect();
+    Err(Unfit(format!(
+        "The project has more than one folder, so say which one \"files\" are in with \
+         \"folder\": {}. Or begin each path with its folder's name, as a compare lists them.",
+        all.join(", ")
+    )))
+}
+
 /// Leaves only the changes at `asked` ticked in `p`, with the folders they
 /// need, and removes nothing by a line of its own: a path that the sending
 /// computer doesn't have is more likely a slip than a wish to delete it.
 /// Returns the paths that bring no change, but for those that are skipped.
 pub fn choose(p: &mut Preview, asked: &Paths) -> Result<Vec<String>, Unfit> {
-    let names: Vec<&str> = p.folders.iter().map(|f| f.name.as_str()).collect();
-    let at = match &asked.folder {
-        Some(name) => names.iter().position(|n| n == name).ok_or_else(|| {
-            let why = p.left_out.iter().find(|l| l.name == *name);
-            Unfit(match why {
-                Some(l) => format!("The folder `{name}` can't be transferred: {}", l.reason),
-                None => format!("The project has no folder `{name}` to transfer."),
-            })
-        })?,
-        None if names.len() + p.left_out.len() > 1 => {
-            let all = names.iter().map(|n| format!("`{n}`"));
-            let all: Vec<String> = all.collect();
-            return Err(Unfit(format!(
-                "The project has more than one folder, so say which one \"files\" are in with \
-                 \"folder\": {}.",
-                all.join(", ")
-            )));
-        }
-        None if names.is_empty() => {
-            let why = p.left_out.first().map(|l| l.reason.as_str());
-            return Err(Unfit(why.unwrap_or("The project has no folder.").into()));
-        }
-        None => 0,
-    };
-    let mut idle: Vec<String> = Vec::new();
+    let at = folder_of(p, asked)?;
+    let mut idle: BTreeSet<String> = BTreeSet::new();
     for (i, f) in p.folders.iter_mut().enumerate() {
-        let wanted: BTreeSet<&str> = match i == at {
-            true => asked.paths.iter().map(String::as_str).collect(),
-            false => BTreeSet::new(),
+        // Each path as it is in this folder, with how it was given. One can
+        // go by a compare's list also where the folder needs no name, but
+        // for what is really there under it.
+        let here = |path: &'_ String| -> Option<(String, String)> {
+            let rest = inside(&f.name, path);
+            let rel = match at {
+                None => rest?,
+                Some(at) if at == i => rest
+                    .filter(|rest| !differs(f, path) && differs(f, rest))
+                    .unwrap_or(path),
+                Some(_) => return None,
+            };
+            Some((rel.to_owned(), path.clone()))
         };
+        let given: Vec<(String, String)> = asked.paths.iter().filter_map(here).collect();
+        let wanted: BTreeSet<&str> = given.iter().map(|(rel, _)| rel.as_str()).collect();
         let gives = |c: &Change| !matches!(c, Change::RemoveFile(_) | Change::RemoveDir { .. });
         let mut met = BTreeSet::new();
         // The folders over what is taken, which it can't go without.
@@ -180,7 +220,7 @@ pub fn choose(p: &mut Preview, asked: &Paths) -> Result<Vec<String>, Unfit> {
         };
         let left = f.plan.changes.iter().filter(|c| !taken(c));
         f.unticked = left.map(|c| c.rel().to_owned()).collect();
-        if i == at {
+        if !given.is_empty() {
             let blocked = f.replaced.iter().find(|r| {
                 let writer = f.writer_of(r);
                 writer.is_some_and(|w| !f.is_unticked(w))
@@ -194,11 +234,11 @@ pub fn choose(p: &mut Preview, asked: &Paths) -> Result<Vec<String>, Unfit> {
                      take its place. Leave out what needs it, or transfer the whole project."
                 )));
             }
-            let same = wanted.iter().filter(|p| !met.contains(*p));
-            idle.extend(same.map(|p| p.to_string()));
+            let same = given.iter().filter(|(rel, _)| !met.contains(rel.as_str()));
+            idle.extend(same.map(|(_, path)| path.clone()));
         }
     }
-    Ok(idle)
+    Ok(idle.into_iter().collect())
 }
 
 #[cfg(test)]

@@ -227,7 +227,9 @@ fn the_limits_the_part_gives_are_the_ones_in_force() {
     says(format!("`items`: 1 to {MAX_ITEMS}."));
     says(format!("at most {PER_HOUR} in an hour"));
     says(format!("at most {MAX_REASON_CHARS} characters"));
-    says(format!("At most {} KiB.", MAX_TEXT_BYTES / 1024));
+    says(format!("a script of at most {} KiB", MAX_TEXT_BYTES / 1024));
+    use crate::proposals::ignores::MAX_RULES;
+    assert!(text().contains(&format!("An item takes up to {MAX_RULES}.")));
     says(format!("one line of at most {MAX_LABEL_CHARS} characters"));
     says(format!(
         "`description`: at most {MAX_COMMAND_DESCRIPTION_CHARS}."

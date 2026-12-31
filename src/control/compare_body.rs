@@ -2,6 +2,7 @@
 //! the program sends it. Which computer and project it names are found by
 //! the core (`core::control_compare`), which knows them.
 
+use super::brief::Length;
 use super::http::Reply;
 use super::run::timeout_of;
 use serde::Deserialize;
@@ -16,6 +17,7 @@ pub struct CompareBody {
     /// one.
     pub computer: Option<String>,
     pub timeout: Duration,
+    pub length: Length,
 }
 
 /// Unknown fields are refused, so a misspelt one is said, not ignored.
@@ -27,11 +29,14 @@ struct Sent {
     computer: Option<String>,
     #[serde(default)]
     timeout_seconds: Option<u64>,
+    #[serde(default)]
+    brief: bool,
 }
 
 impl CompareBody {
     pub fn read(body: &[u8]) -> Result<CompareBody, Reply> {
-        let bad = |what: String| Reply::error(400, format!("{what} GET /v1/help shows a compare."));
+        let shown = "GET /v1/help?topic=transfer shows a compare.";
+        let bad = |what: String| Reply::error(400, format!("{what} {shown}"));
         let value: Value = serde_json::from_slice(body)
             .ok()
             .filter(Value::is_object)
@@ -47,6 +52,7 @@ impl CompareBody {
             project: sent.project,
             computer,
             timeout,
+            length: Length::brief(sent.brief),
         })
     }
 }

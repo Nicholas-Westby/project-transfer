@@ -157,6 +157,35 @@ fn a_project_of_several_folders_needs_the_folder_named() {
     assert_eq!(goes(&p.folders[1]), ["notes.md"]);
 }
 
+/// So a program can hand on what it read in a compare as it is.
+#[test]
+fn a_path_can_begin_with_its_folders_name_as_a_compare_lists_it() {
+    let mut p = preview(vec![folder()]);
+    let paths = asked(None, &["app/notes.md", "new/a.txt", "app/same.md"]);
+    let idle = choose(&mut p, &paths).unwrap();
+    // Told as it was given.
+    assert_eq!(idle, ["app/same.md"]);
+    assert_eq!(goes(&p.folders[0]), ["new", "new/a.txt", "notes.md"]);
+
+    // What really is in a folder of the same name goes first.
+    let mut f = folder();
+    f.plan.changes.push(Change::Add(file("app/notes.md")));
+    let mut p = preview(vec![f]);
+    choose(&mut p, &asked(None, &["app/notes.md"])).unwrap();
+    assert_eq!(goes(&p.folders[0]), ["app/notes.md"]);
+
+    // Of several folders each path says its own.
+    let mut docs = folder();
+    docs.name = "docs".into();
+    let mut p = preview(vec![folder(), docs]);
+    let paths = asked(None, &["docs/notes.md", "app/new/a.txt", "docs/same.md"]);
+    assert_eq!(choose(&mut p, &paths).unwrap(), ["docs/same.md"]);
+    assert_eq!(goes(&p.folders[0]), ["new", "new/a.txt"]);
+    assert_eq!(goes(&p.folders[1]), ["notes.md"]);
+    let odd = asked(None, &["docs/notes.md", "docsy/notes.md"]);
+    assert!(choose(&mut p, &odd).is_err());
+}
+
 /// The answer names it under what is skipped, with why.
 #[test]
 fn a_skipped_path_is_not_one_that_is_the_same_on_both() {

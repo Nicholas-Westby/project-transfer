@@ -10,7 +10,7 @@ use crate::model::{CommandId, InstanceId, ProjectId};
 use crate::net::{Connection, NotApproved, RunEnd, RunEvent, TooSoon, why_not};
 use crate::protocol::{Request, Response, RunOf};
 use crate::run_files::Local;
-use anyhow::bail;
+use anyhow::{Context, bail};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
@@ -102,7 +102,9 @@ impl Core {
     /// runs for this one now.
     pub(super) async fn reach_for_run(&self, peer: InstanceId) -> anyhow::Result<Connection> {
         let name = self.peer_name(peer);
-        let mut conn = self.connect(peer).await?;
+        // By an address alone, whoever asked couldn't tell which one is off.
+        let reached = self.connect(peer).await;
+        let mut conn = reached.with_context(|| format!("{name} can't be reached"))?;
         // A version without remote commands can't read the request, and
         // would hang up without a word.
         let offered = match conn.request(&Request::Status).await? {

@@ -119,6 +119,7 @@ fn shift_tab_brings_what_it_stops_at_into_view() {
 fn helps_text_takes_the_keyboard_and_the_keys_scroll_it() {
     let mut h = app(|_| {});
     click(&mut h, "Help");
+    click(&mut h, "Complete version");
     let top = |h: &H| h.get_by_label("Copy instructions").rect().top();
     let start = top(&h);
     enter(&mut h, "Help text");
@@ -166,8 +167,10 @@ fn help_opens_with_the_keyboard_on_its_topics_then_its_text() {
     assert_eq!(focused_name(&h), "Search help");
     press(&mut h, Key::Tab);
     assert_eq!(focused_name(&h), "Help text");
-    press(&mut h, Key::Tab);
-    assert_eq!(focused_name(&h), "Copy instructions");
+    for next in ["Short version", "Complete version", "Copy instructions"] {
+        press(&mut h, Key::Tab);
+        assert_eq!(focused_name(&h), next);
+    }
 }
 
 /// A file of `lines` lines, each saying which it is.

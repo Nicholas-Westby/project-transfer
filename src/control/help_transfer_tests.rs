@@ -134,10 +134,7 @@ fn the_example_of_a_compare_is_one_and_its_answer_is_what_a_compare_gets() {
         recorded: true,
         ..Default::default()
     };
-    let paths = &mut found.paths;
-    paths.here.changed.push("app/notes.md".into());
-    paths.there.added.push("app/beds.csv".into());
-    paths.there.changed.push("app/plan.md".into());
+    found.paths.there.changed.push("app/plan.md".into());
     let real = answer(&named, &found, std::time::Duration::from_millis(310));
     assert_eq!(keys(shown), keys(&real));
     assert_eq!(keys(&shown["changed_here"]), keys(&real["changed_here"]));

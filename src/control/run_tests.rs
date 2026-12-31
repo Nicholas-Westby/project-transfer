@@ -155,7 +155,7 @@ fn a_run_out_of_time_before_its_command_was_found_says_how_to_be_quicker() {
         said,
         "This computer hadn't heard of the command `Token` names, so it asked every paired \
          computer what they run, and they hadn't all answered when your 2 seconds ran out. \
-         Nothing ran. Check the id or the names against GET /v1/commands, or allow more \
+         Nothing ran. Check the id or the names against GET /v1/commands?brief, or allow more \
          time with \"timeout_seconds\"."
     );
 }

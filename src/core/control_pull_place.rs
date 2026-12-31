@@ -45,8 +45,9 @@ impl Core {
             s.transfer = TransferState::Preparing;
             s.by_program = Some(req.clone());
         });
-        // As for a transfer its user starts: the check under way follows it.
+        // As for a transfer its user starts: what is under way follows it.
         self.stop_checks();
+        self.give_way();
         Ok((slot.generation(), stop))
     }
 

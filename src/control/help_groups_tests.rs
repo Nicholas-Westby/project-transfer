@@ -3,7 +3,7 @@
 
 use super::tests::{examples, text};
 use crate::control::groups_there::listed;
-use crate::control::query::only;
+use crate::control::query::Query;
 use crate::proposals::{Layout, ToldGroup, ToldRow};
 use crate::protocol::ProjectSummary;
 use serde_json::Value;
@@ -74,6 +74,7 @@ fn the_call_shown_names_the_computer_as_the_api_reads_it() {
     let given = call.split("--data-urlencode ").nth(1).unwrap();
     // As curl sends it.
     let sent = given.trim_matches('"').replace(' ', "%20");
-    let read = only(&sent, "computer").ok().flatten();
+    let read = Query::read(&sent, &["computer"]).unwrap();
+    let read = read.get("computer").map(String::from);
     assert_eq!(read.as_deref(), Some("Desktop Swift Heron"));
 }

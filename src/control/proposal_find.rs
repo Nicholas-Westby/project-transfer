@@ -252,7 +252,8 @@ fn changed<'a>(
     match found[..] {
         [one] => Ok(one),
         [] if delete => Err(format!(
-            "{name} doesn't offer `{given}` in `{}` for deletion. Check GET /v1/commands.",
+            "{name} doesn't offer `{given}` in `{}` for deletion. GET /v1/commands?brief lists \
+             what it offers.",
             p.name
         )),
         [] => {

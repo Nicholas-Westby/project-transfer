@@ -38,6 +38,7 @@ mod control_pull_place;
 mod control_pull_reply;
 mod control_pull_words;
 mod control_routes;
+mod control_run;
 mod control_transfer;
 mod control_unattended;
 mod details;

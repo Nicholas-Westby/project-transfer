@@ -3,6 +3,7 @@
 //! it, and to run one and hand back what it printed.
 
 pub mod access;
+pub mod brief;
 mod chains;
 mod collected;
 pub mod commands;

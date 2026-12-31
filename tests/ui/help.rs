@@ -7,7 +7,7 @@ use crate::ui_support::{FakeBackend, ui_harness};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use project_transfer::control::help::{Info, instructions};
+use project_transfer::control::help::{Info, in_short, instructions};
 use project_transfer::core::{Action, ControlState};
 use project_transfer::model::ControlApi;
 use project_transfer::ui::{App, Backend};
@@ -56,19 +56,30 @@ fn help_has_the_control_api_instructions_to_copy_for_an_assistant() {
     let ControlState::On { url, file } = &s.control else {
         panic!("the seed has the API on");
     };
-    let text = instructions(&Info {
+    let info = Info {
         url,
         file,
         computer: &s.me.name,
-    });
-    // Shown to read, and the same text to copy.
-    h.get_by_label_contains("# Project Transfer control API");
-    assert!(h.query_by_label("Copied.").is_none());
-    h.get_by_role_and_label(Role::Button, "Copy instructions")
-        .click();
-    assert_eq!(copied(&mut h).as_deref(), Some(text.as_str()));
-    h.run();
-    h.get_by_label("Copied.");
+    };
+    // Shown to read, and the same text to copy: the short version, which
+    // tells an assistant where to read on, unless all of it is chosen.
+    for (version, text) in [
+        ("Short version", in_short(&info)),
+        ("Complete version", instructions(&info)),
+    ] {
+        h.get_by_role_and_label(Role::Button, version)
+            .click_accesskit();
+        h.run();
+        let chosen = h.get_by_role_and_label(Role::Button, version);
+        assert_eq!(chosen.accesskit_node().toggled(), Some(Toggled::True));
+        assert!(h.query_by_label("Copied.").is_none(), "{version}");
+        h.get_by_label(&text);
+        h.get_by_role_and_label(Role::Button, "Copy instructions")
+            .click_accesskit();
+        assert_eq!(copied(&mut h).as_deref(), Some(text.as_str()));
+        h.run();
+        h.get_by_label("Copied.");
+    }
     h.get_by_role_and_label(Role::Button, "Close").click();
     h.run();
     assert!(h.query_by_label("Control API").is_none());

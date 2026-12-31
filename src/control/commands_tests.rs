@@ -161,7 +161,7 @@ fn a_command_nobody_runs_for_this_computer_is_not_found() {
     assert_eq!(
         why,
         "No paired computer runs a command named `Publish` for this computer. \
-         GET /v1/commands lists the ones there are."
+         GET /v1/commands?brief lists the ones there are."
     );
     let elsewhere = Want {
         computer: Some("Laptop".into()),
@@ -273,7 +273,7 @@ fn a_value_no_command_can_be_given_is_said_before_anything_runs() {
     assert_eq!(
         body["error"],
         "The value for INPUT_ENV can't hold U+0000, a character that doesn't show and that no \
-         command can be given. Remove it, or type the value again. GET /v1/commands lists what \
+         command can be given. Remove it, or type the value again. GET /v1/commands?command=<its name or id> lists what \
          each input takes."
     );
 }

@@ -35,7 +35,7 @@ fn what_isnt_a_compare_is_refused_and_said() {
     ] {
         let why = read(body).unwrap_err();
         assert!(why.contains(said), "{body}: {why}");
-        assert!(why.ends_with("GET /v1/help shows a compare."), "{why}");
+        assert!(why.ends_with("?topic=transfer shows a compare."), "{why}");
     }
     // A transfer's direction is no part of a compare, and is said.
     let why = read(r#"{"project": "a", "direction": "pull"}"#).unwrap_err();

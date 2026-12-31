@@ -2,6 +2,7 @@
 use super::scratchpad::{MISSING, Problem, Write, problem};
 use super::scratchpad_send::Copy;
 use super::{Core, lock};
+use crate::control::query::{BRIEF, Query};
 use crate::control::{http::Reply, transfer_pick::computer};
 use crate::scratchpad::files::{Attached, Known};
 use crate::scratchpad::{Author, Done, Entry, Note, Version};
@@ -60,7 +61,11 @@ impl Core {
     }
 
     /// The note `id` with what it held before, the oldest first.
-    pub(super) fn one_note_reply(&self, id: &str) -> Reply {
+    pub(super) fn one_note_reply(&self, id: &str, query: &str) -> Reply {
+        let query = match Query::read(query, &[BRIEF]) {
+            Ok(query) => query,
+            Err(reply) => return reply,
+        };
         let all = self.ui.lock().scratchpad.clone();
         let id = id.parse::<Uuid>().ok();
         let Some(e) = all.iter().find(|e| Some(e.id) == id) else {
@@ -70,7 +75,10 @@ impl Core {
             );
         };
         let mut told = entry(e);
-        told["earlier"] = e.earlier.iter().map(|v| version(v)).collect();
+        // They can hold many times what the note itself does.
+        if !query.brief() {
+            told["earlier"] = e.earlier.iter().map(|v| version(v)).collect();
+        }
         Reply::json(200, &told)
     }
 
@@ -78,7 +86,7 @@ impl Core {
         let Ok(body) = serde_json::from_slice::<Body>(bytes) else {
             return Reply::error(
                 400,
-                "Use save, send or clear with the fields in GET /v1/help.",
+                "Use save, send or clear with the fields in GET /v1/help?topic=scratchpad.",
             );
         };
         match self.note_done(body).await {

@@ -130,17 +130,17 @@ fn a_value_that_does_not_fit_its_type_is_said_before_anything_is_asked() {
     assert_eq!(
         why(json!({ "day": "9 March", "ticket": "AB-1234", "notes": "" })),
         "The value for INPUT_DAY must be a date written as YYYY-MM-DD, such as 2026-03-09. \
-         GET /v1/commands lists what each input takes."
+         GET /v1/commands?command=<its name or id> lists what each input takes."
     );
     assert_eq!(
         why(json!({ "day": "2026-02-30", "ticket": "AB-1234", "notes": "" })),
         "The value for INPUT_DAY must be a date written as YYYY-MM-DD, such as 2026-03-09. \
-         There is no such day. GET /v1/commands lists what each input takes."
+         There is no such day. GET /v1/commands?command=<its name or id> lists what each input takes."
     );
     assert_eq!(
         why(json!({ "day": "2026-03-09", "ticket": "", "notes": "" })),
         "The value for INPUT_TICKET must fit the type “Ticket number”, such as AB-1234. It is \
-         empty. GET /v1/commands lists what each input takes."
+         empty. GET /v1/commands?command=<its name or id> lists what each input takes."
     );
     // What was sent is not sent back: a log of answers must not hold it.
     assert!(
@@ -206,7 +206,7 @@ fn a_path_is_judged_here_by_how_it_is_written_only() {
     assert_eq!(
         body["error"],
         "The value for INPUT_FILE must be a path in the project folder, such as \
-         data/report.csv. It steps out of a folder with \"..\". GET /v1/commands lists what \
+         data/report.csv. It steps out of a folder with \"..\". GET /v1/commands?command=<its name or id> lists what \
          each input takes."
     );
 }

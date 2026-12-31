@@ -176,7 +176,7 @@ fn a_required_input_is_required_in_each_step_that_says_so() {
     let c = offered(steps.shown());
     assert_eq!(
         why(&c, json!({ "NOTES": "" })),
-        "The value for 2.INPUT_NOTES must not be left empty. GET /v1/commands lists what each \
+        "The value for 2.INPUT_NOTES must not be left empty. GET /v1/commands?command=<its name or id> lists what each \
          input takes."
     );
     let got = inputs_for(&c, &given(json!({ "1.NOTES": "", "2.NOTES": "Fixes" }))).unwrap();

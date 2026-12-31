@@ -200,6 +200,7 @@ impl Core {
             clock,
             only,
         } = run;
+        self.aside_gone().await;
         let started = Instant::now();
         let (name, direction) = (self.peer_name(req.peer), req.direction);
         let told = |stage| clock.reached(stage);

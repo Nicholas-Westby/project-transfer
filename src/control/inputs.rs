@@ -164,7 +164,8 @@ pub fn inputs_for(c: &RemoteCommand, given: &Map<String, Value>) -> Result<Given
             return Err(Reply::error(
                 400,
                 format!(
-                    "The value for {} {why} GET /v1/commands lists what each input takes.",
+                    "The value for {} {why} GET /v1/commands?command=<its name or id> lists what \
+                     each input takes.",
                     i.key
                 ),
             ));

@@ -67,18 +67,18 @@ fn a_required_input_without_an_answer_is_refused_before_anything_is_asked() {
     let shot = shot.to_str().unwrap();
     assert_eq!(
         why(json!({ "ticket": "AB-1234", "notes": "", "shots": [shot] })),
-        "The value for INPUT_NOTES must not be left empty. GET /v1/commands lists what each \
+        "The value for INPUT_NOTES must not be left empty. GET /v1/commands?command=<its name or id> lists what each \
          input takes."
     );
     assert_eq!(
         why(json!({ "ticket": "AB-1234", "notes": " \n", "shots": [shot] })),
         "The value for INPUT_NOTES must not be left empty. It has nothing to read in it. GET \
-         /v1/commands lists what each input takes."
+         /v1/commands?command=<its name or id> lists what each input takes."
     );
     assert_eq!(
         why(json!({ "ticket": "", "notes": "Fixes", "shots": [shot] })),
         "The value for INPUT_TICKET must fit the type “Ticket number”, such as AB-1234. It is \
-         empty. GET /v1/commands lists what each input takes."
+         empty. GET /v1/commands?command=<its name or id> lists what each input takes."
     );
     assert_eq!(
         why(json!({ "ticket": "AB-1234", "notes": "Fixes", "shots": [] })),

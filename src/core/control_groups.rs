@@ -19,25 +19,25 @@ struct Edit {
 }
 
 impl Core {
-    pub(super) async fn groups_reply(&self, body: Option<&[u8]>) -> Reply {
-        let edit: Option<Edit> = match body.map(serde_json::from_slice).transpose() {
+    pub(super) async fn groups_reply(&self) -> Reply {
+        self.ask_around(Asking::Projects).await;
+        let s = self.ui.lock();
+        let projects = s.projects.iter().map(|p| {
+            let mut order = s.me.command_order.get(&p.id).cloned().unwrap_or_default();
+            describe(p, &rows(&s, p), &mut order)
+        });
+        Reply::json(200, &json!({ "projects": projects.collect::<Vec<_>>() }))
+    }
+
+    pub(super) async fn group_edit_reply(&self, body: &[u8]) -> Reply {
+        let edit: Edit = match serde_json::from_slice(body) {
             Ok(edit) => edit,
-            Err(e) => return Reply::error(400, format!("Invalid group edit. {e}")),
+            Err(e) => {
+                let why = format!("Invalid group edit. {e}. See GET /v1/help?topic=groups.");
+                return Reply::error(400, why);
+            }
         };
         self.ask_around(Asking::Projects).await;
-        let Some(edit) = edit else {
-            let s = self.ui.lock();
-            let projects: Vec<_> = s
-                .projects
-                .iter()
-                .map(|p| {
-                    let rows = rows(&s, p);
-                    let mut order = s.me.command_order.get(&p.id).cloned().unwrap_or_default();
-                    describe(p, &rows, &mut order)
-                })
-                .collect();
-            return Reply::json(200, &json!({"projects": projects}));
-        };
         let (project, rows) = {
             let s = self.ui.lock();
             let found: Vec<_> = s
@@ -47,7 +47,10 @@ impl Core {
                 .collect();
             match found.as_slice() {
                 [p] => ((*p).clone(), rows(&s, p)),
-                [] => return Reply::error(404, "Choose a local project from GET /v1/groups."),
+                [] => {
+                    let why = "Choose a local project from GET /v1/groups?brief.";
+                    return Reply::error(404, why);
+                }
                 _ => return Reply::error(409, "Several projects match. Use the project id."),
             }
         };

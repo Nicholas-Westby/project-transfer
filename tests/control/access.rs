@@ -67,6 +67,30 @@ fn a_request_out_of_the_ordinary_is_answered_as_what_it_is() {
     let answer = api.raw(unsized_run);
     assert!(answer.starts_with("HTTP/1.1 411 "), "{answer}");
     assert!(answer.contains("Content-Length"), "{answer}");
+    let sent = |body: &[u8]| {
+        let mut ask = ureq::post(format!("{}/v1/proposals", api.url));
+        ask = ask.header("Authorization", format!("Bearer {}", api.token));
+        let mut answer = ask
+            .config()
+            .http_status_as_error(false)
+            .build()
+            .send(body)
+            .unwrap();
+        (
+            answer.status().as_u16(),
+            answer.body_mut().read_to_string().unwrap(),
+        )
+    };
+    // With the token on its input, curl finds nothing for `-d @-`.
+    let (status, said) = sent(b"");
+    assert_eq!(status, 400, "{said}");
+    assert!(said.contains("The body is empty."), "{said}");
+    // So Git Bash hands on what it has on a command line.
+    let (status, said) = sent(b"{\"computer\": \"J\xF6rg\"}");
+    assert_eq!(status, 400, "{said}");
+    assert!(said.contains("The body isn't UTF-8"), "{said}");
+    assert!(said.contains("the proposal to a file"), "{said}");
+    assert!(said.contains("topic=propose shows one."), "{said}");
     let unmeant = api.raw("HEAD /v1/run HTTP/1.1\r\nHost: {host}\r\n\r\n");
     assert!(unmeant.starts_with("HTTP/1.1 401 "), "{unmeant}");
     assert!(unmeant.ends_with("\r\n\r\n"), "{unmeant}");

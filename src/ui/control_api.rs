@@ -6,16 +6,25 @@ use super::preview_view::{small_ticks, ticks};
 use super::theme::{self, Palette};
 use super::tick_mark;
 use super::widgets::{self, display_path, mono};
-use crate::control::help::{Info, instructions};
+use super::{arrows, marks, said};
+use crate::control::help::{Info, in_short, instructions};
 use crate::core::{ControlState, UiState};
 use egui::{Frame, Label, Margin, RichText, Ui};
 
 pub(super) const SETTING: &str = "Let programs on this computer use the control API";
 pub(super) const TRANSFERS: &str = "Let programs push and pull projects";
 
-/// What Help says about the control API. `copied` is set once the
-/// instructions were copied.
-pub(super) fn help(ui: &mut Ui, s: &UiState, copied: &mut bool) -> Option<Asked> {
+/// The instructions as Help shows them.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Instructions {
+    /// All of them, not the short version.
+    complete: bool,
+    /// The ones that show were copied since the sheet opened.
+    copied: bool,
+}
+
+/// What Help says about the control API, with the instructions `d`.
+pub(super) fn help(ui: &mut Ui, s: &UiState, d: &mut Instructions) -> Option<Asked> {
     let pal = Palette::of(ui.ctx());
     widgets::section(ui, "Control API");
     ui.add(
@@ -65,19 +74,44 @@ pub(super) fn help(ui: &mut Ui, s: &UiState, copied: &mut bool) -> Option<Asked>
          say where the token is kept, never the token itself.",
     );
     ui.add_space(6.0);
-    let text = instructions(&Info {
+    arrows::row(ui, |ui| {
+        for (complete, words) in [(false, "Short version"), (true, "Complete version")] {
+            let chosen = d.complete == complete;
+            if marks::choice(ui, chosen, words).clicked() && !chosen {
+                *d = Instructions {
+                    complete,
+                    copied: false,
+                };
+            }
+        }
+    });
+    let info = Info {
         url,
         file,
         computer: &s.me.name,
-    });
+    };
+    let (text, about) = match d.complete {
+        false => (
+            in_short(&info),
+            "An assistant reads the rest from the API as it needs it. That leaves it more room \
+             for its work.",
+        ),
+        true => (
+            instructions(&info),
+            "Everything at once, for a program or a person that can't ask the API for the rest.",
+        ),
+    };
+    ui.add_space(4.0);
+    widgets::small_muted(ui, about);
+    ui.add_space(8.0);
     ui.horizontal(|ui| {
         if widgets::primary(ui, "Copy instructions").clicked() {
             ui.ctx().copy_text(text.clone());
-            *copied = true;
+            d.copied = true;
         }
-        if *copied {
+        if d.copied {
             let r = widgets::small_muted(ui, "Copied.");
-            super::said::polite(ui, &r);
+            said::polite(ui, &r);
         }
     });
     ui.add_space(8.0);

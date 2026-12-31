@@ -26,7 +26,10 @@ struct Sent {
 
 /// Says what is wrong, and where the help shows it right.
 pub fn bad(what: impl std::fmt::Display) -> Reply {
-    Reply::error(400, format!("{what} GET /v1/help shows a proposal."))
+    Reply::error(
+        400,
+        format!("{what} GET /v1/help?topic=propose shows a proposal."),
+    )
 }
 
 impl ProposalBody {

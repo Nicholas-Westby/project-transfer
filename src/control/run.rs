@@ -1,6 +1,7 @@
 //! A run asked for through the control API: what the program sends, and
 //! the answer it gets once the command has ended.
 
+use super::brief::{LINES_LEFT_OUT, Length};
 pub use super::collected::{Collected, OUTPUT_ROOM, Reached, STEP_ROOM};
 use super::commands::{Offered, Want};
 use super::http::Reply;
@@ -20,6 +21,7 @@ pub struct RunBody {
     /// command once it is known.
     pub inputs: Map<String, Value>,
     pub timeout: Duration,
+    pub length: Length,
 }
 
 /// Unknown fields are refused, so a misspelt one is said, not ignored.
@@ -35,6 +37,10 @@ struct Sent {
     inputs: Map<String, Value>,
     #[serde(default)]
     timeout_seconds: Option<u64>,
+    #[serde(default)]
+    brief: bool,
+    #[serde(default)]
+    last_lines: Option<usize>,
 }
 
 impl RunBody {
@@ -46,7 +52,8 @@ impl RunBody {
         body: &[u8],
         default: crate::model::RemoteTimeout,
     ) -> Result<RunBody, Reply> {
-        let bad = |what: String| Reply::error(400, format!("{what} GET /v1/help shows a run."));
+        let bad =
+            |what: String| Reply::error(400, format!("{what} GET /v1/help?topic=run shows a run."));
         let value: Value = serde_json::from_slice(body)
             .ok()
             .filter(Value::is_object)
@@ -68,6 +75,10 @@ impl RunBody {
             },
             inputs: sent.inputs,
             timeout,
+            length: Length {
+                brief: sent.brief,
+                last_lines: sent.last_lines,
+            },
         })
     }
 }
@@ -154,7 +165,7 @@ pub fn unfound_in_time(want: &Want, timeout: Duration) -> Reply {
         true => format!(
             "This computer hadn't heard of the command `{named}` names, so it asked every \
              paired computer what they run, and they hadn't all answered when your {time} \
-             ran out. Nothing ran. Check the id or the names against GET /v1/commands, or \
+             ran out. Nothing ran. Check the id or the names against GET /v1/commands?brief, or \
              {more}."
         ),
         false => format!(
@@ -203,7 +214,7 @@ pub fn result(cmd: &Offered, out: &Collected, ended: &Ended, took: Duration) -> 
         "stdout": out.stdout,
         "stderr": out.stderr,
         "timed_out": timed_out,
-        "truncated": out.truncated || out.more_steps,
+        "truncated": out.is_cut(),
         "duration_ms": units::millis(took),
     });
     if cmd.command.chain.is_some() {
@@ -211,6 +222,9 @@ pub fn result(cmd: &Offered, out: &Collected, ended: &Ended, took: Duration) -> 
     }
     if let Some(sent) = &out.sent {
         answer["sent"] = sent.clone();
+    }
+    if out.left_out > 0 {
+        answer[LINES_LEFT_OUT] = json!(out.left_out);
     }
     if let Ended::Lost(why) = ended {
         answer["error"] = json!(why);

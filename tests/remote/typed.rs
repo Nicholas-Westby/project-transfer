@@ -139,7 +139,7 @@ fn a_program_is_told_what_each_input_takes_and_when_a_value_does_not_fit() {
     assert_eq!(status, 400, "{refused}");
     assert_eq!(
         refused["error"],
-        "The value for INPUT_COUNT must be a whole number, such as 42. GET /v1/commands lists \
+        "The value for INPUT_COUNT must be a whole number, such as 42. GET /v1/commands?command=<its name or id> lists \
          what each input takes."
     );
     // Said by this computer, before the host was asked anything.

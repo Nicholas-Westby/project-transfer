@@ -19,8 +19,11 @@ fn a_transfer_names_its_direction_and_project_and_may_name_the_computer() {
             computer: None,
             timeout: Duration::from_secs(120),
             only: None,
+            length: Length::default(),
         }
     );
+    let short = read(json!({ "direction": "pull", "project": "garden", "brief": true })).unwrap();
+    assert_eq!(short.length, Length::brief(true));
     let push = json!({
         "direction": "push",
         "project": "garden",
@@ -41,7 +44,7 @@ fn what_isnt_a_transfer_is_refused_and_said() {
         let (status, why) = read(body).unwrap_err();
         assert_eq!(status, 400, "{why}");
         assert!(why.contains(part), "{why}");
-        assert!(why.ends_with("GET /v1/help shows a transfer."), "{why}");
+        assert!(why.ends_with("?topic=transfer shows a transfer."), "{why}");
     };
     refused(
         json!({ "direction": "sync", "project": "garden" }),

@@ -7,6 +7,7 @@ pub use super::inputs::{Given, inputs_for};
 use crate::command_inputs;
 use crate::input_types::{self, Files, InputType};
 use crate::model::InstanceId;
+use crate::plain::caseless;
 pub use crate::plain::names;
 use crate::protocol::RemoteCommand;
 use crate::remote_commands::{
@@ -14,6 +15,7 @@ use crate::remote_commands::{
     TRANSFER_STATUS, file_description,
 };
 use serde_json::{Value, json};
+use std::collections::HashSet;
 use std::time::Duration;
 
 /// How long one paired computer gets to say what it runs for this one.
@@ -85,8 +87,8 @@ pub fn listed(o: &Offered) -> Value {
     if let Some(outline) = &c.chain {
         entry["chain"] = chains::steps_listed(&outline.chain);
     }
-    // There only for a command the app has built in, which has no text.
-    if let Some(builtin) = &c.builtin {
+    // There only for a command the app has built in.
+    if let Some(builtin) = c.built_in() {
         entry["builtin"] = json!(builtin);
         if let Some(does) = built_in_does(o) {
             entry["description"] = json!(does);
@@ -172,6 +174,23 @@ pub(super) fn input_listed(name: &str, label: &str, kind: &InputType) -> Value {
     input
 }
 
+/// Says that nothing on offer has these names.
+pub fn none_such(command: Option<&str>, computer: Option<&str>, project: Option<&str>) -> Reply {
+    let said = |given: Option<&str>, before: &str| {
+        let said = given.map(|g| format!(" {before} `{}`", g.trim()));
+        said.unwrap_or_default()
+    };
+    let named = said(command, "named");
+    let (on, within) = (said(computer, "on"), said(project, "in"));
+    Reply::error(
+        404,
+        format!(
+            "No paired computer runs a command{named}{on}{within} for this computer. GET \
+             /v1/commands?brief lists the ones there are."
+        ),
+    )
+}
+
 /// The one command `want` names, or what to tell the program instead.
 pub fn pick<'a>(all: &'a [Offered], want: &Want) -> Result<&'a Offered, Reply> {
     let fits = |o: &&Offered| {
@@ -186,30 +205,40 @@ pub fn pick<'a>(all: &'a [Offered], want: &Want) -> Result<&'a Offered, Reply> {
     let name = want.command.trim();
     match found[..] {
         [one] => Ok(one),
-        [] => {
-            let on = want.computer.as_ref().map(|c| format!(" on `{c}`"));
-            let within = want.project.as_ref().map(|p| format!(" in `{p}`"));
-            Err(Reply::error(
-                404,
-                format!(
-                    "No paired computer runs a command named `{name}`{}{} for this computer. \
-                     GET /v1/commands lists the ones there are.",
-                    on.unwrap_or_default(),
-                    within.unwrap_or_default()
-                ),
-            ))
-        }
+        [] => Err(none_such(
+            Some(name),
+            want.computer.as_deref(),
+            want.project.as_deref(),
+        )),
         _ => {
+            let at = |o: &Offered| {
+                (
+                    caseless(&o.computer_name),
+                    caseless(&o.command.project_name),
+                )
+            };
+            // Only an id tells two apart that are in the same place.
+            let mut places = HashSet::new();
+            let alike = !found.iter().all(|o| places.insert(at(o)));
             let each: Vec<String> = found
                 .iter()
-                .map(|o| format!("on {} in `{}`", o.computer_name, o.command.project_name))
+                .map(|o| {
+                    let place = format!("on {} in `{}`", o.computer_name, o.command.project_name);
+                    match alike {
+                        true => format!("{} {place}", o.command.id),
+                        false => place,
+                    }
+                })
                 .collect();
             let (last, rest) = each.split_last().expect("several were found");
+            let way = match alike {
+                true => "Give the id of one as \"command\".",
+                false => "Add \"computer\" or \"project\" to say which, or give the command's id.",
+            };
             Err(Reply::error(
                 409,
                 format!(
-                    "`{name}` is the name of {} commands: {}, and {last}. Add \"computer\" or \
-                     \"project\" to say which, or give the command's id.",
+                    "`{name}` is the name of {} commands: {}, and {last}. {way}",
                     found.len(),
                     rest.join(", ")
                 ),

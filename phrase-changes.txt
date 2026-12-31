@@ -1,5 +1,6 @@
 +00GHz
 +1.127.14.1
++20Run
 +BasicLimitInformation
 +BogoMIPS
 +BuildVersion
@@ -33,6 +34,7 @@
 +MemFree
 +MemTotal
 +NamedTask
+-nTo
 +PowerShellEngine
 +PowerShellVersion
 +ProcessorNameString
