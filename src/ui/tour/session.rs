@@ -2,8 +2,9 @@
 //! how the two move.
 
 use super::guide::Pose;
-use super::script::{self, Step, Target, Topic};
+use super::script::{self, Take};
 use super::stage::Stage;
+use super::{Target, Topic};
 use crate::ui::rows;
 use egui::{Context, Id, Pos2, Rect};
 
@@ -14,7 +15,7 @@ const WAVES: f64 = 1.8;
 
 pub(super) struct Session {
     pub topic: Topic,
-    pub steps: Vec<(Target, Step)>,
+    pub steps: Vec<(Target, Take)>,
     pub index: usize,
     pub started: bool,
     pub focus_pause: bool,
@@ -47,7 +48,7 @@ pub(super) struct Session {
 impl Session {
     /// The tour of `topic`, of the controls that show. None without any.
     pub fn new(topic: Topic, seen: u64, over: Vec<Id>, now: f64) -> Option<Session> {
-        let steps: Vec<_> = script::seen(topic, seen).map(|t| (t, t.step())).collect();
+        let steps: Vec<_> = script::seen(topic, seen).map(|t| (t, t.take())).collect();
         (!steps.is_empty()).then_some(Session {
             topic,
             steps,
@@ -79,7 +80,7 @@ impl Session {
         self.steps[self.index].0
     }
 
-    pub fn current(&self) -> &Step {
+    pub fn current(&self) -> &Take {
         &self.steps[self.index].1
     }
 

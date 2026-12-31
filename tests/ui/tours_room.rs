@@ -1,6 +1,7 @@
 //! A tour in windows of every size: what a step tells of is in sight, and
 //! the guide's player is over none of it.
 
+use super::tour_claims::claims::{Target, Topic};
 use super::tours::{click, opened};
 use crate::ui_support::a11y::{name as name_of, upright_bars};
 use crate::ui_support::pixels::grab;
@@ -54,27 +55,33 @@ fn the_light_is_on_a_control_in_sight_and_the_player_is_never_over_it() {
 /// window they make room for what it tells of.
 #[test]
 fn a_low_window_shows_both_ends_of_what_a_step_in_a_sheet_tells_of() {
-    #[rustfmt::skip]
+    let boxes = [
+        "Can push to this computer (replaces or deletes files here)",
+        "Can pull from this computer (reads files here)",
+    ];
     let steps = [
-        ("Settings", "Choose where projects go", ["Projects folder", "Choose folder"]),
-        ("Settings", "Make it comfortable", ["Text size", "200%"]),
-        ("Settings", "Check for changes", ["Check projects for changes", "1 hour"]),
-        ("Computers", "Pair a computer", ["On this network", "Pair"]),
-        ("Computers", "Choose what it may do", [
-            "Can push to this computer (overwrites files here)",
-            "Can pull from this computer (reads files here)",
-        ]),
-        ("Writing a command", "Let another computer run it", ["Remote runs", "Desktop Swift Heron"]),
+        (Target::ProjectsFolder, ["Projects folder", "Choose folder"]),
+        (Target::Look, ["Text size", "200%"]),
+        (Target::Checks, ["Check projects for changes", "1 hour"]),
+        (Target::Nearby, ["On this network", "Pair"]),
+        (Target::Allow, boxes),
+        (Target::Remote, ["Remote runs", "Desktop Swift Heron"]),
     ];
     let mut cut = Vec::new();
     for size in [[733., 480.], [550., 360.], [450., 300.]] {
-        for (name, title, ends) in steps {
+        for (step, ends) in steps {
+            let topic = Topic::ALL.iter().find(|t| t.steps().contains(&step));
+            let (topic, title) = (topic.unwrap(), step.step().title);
+            let name = topic.name();
             let (_, mut h) = opened(name, size);
             start(&mut h, name);
             click(&mut h, "Pause");
-            while h.query_by_label(title).is_none() {
-                click(&mut h, "Next");
+            for _ in topic.steps() {
+                if h.query_by_label(title).is_none() {
+                    click(&mut h, "Next");
+                }
             }
+            h.get_by_label(title);
             h.run_steps(20);
             let [lit, strip] = h.state().tour_shows(&h.ctx).expect("a light");
             for end in ends {

@@ -1,6 +1,7 @@
 //! A recording and its caption travel together, as a WAV file to listen to
 //! or as the Opus file the app embeds. Write both temporary files before
 //! replacing either destination, including when reinstalling.
+use crate::claims::{Said, recorded};
 use crate::{Word, audio, opus};
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -12,6 +13,10 @@ use tempfile::NamedTempFile;
 #[derive(Serialize, Deserialize)]
 pub struct Caption {
     pub script: String,
+    /// By this the app's build knows that the text and the sound were saved
+    /// together. A preview has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stamp: Option<u32>,
     pub words: Vec<Word>,
 }
 
@@ -29,10 +34,21 @@ impl Recording {
         Ok(Self { audio, caption })
     }
 
-    /// The same take as the app embeds it.
-    pub fn packed(self, samples: &[f32]) -> Result<Self> {
-        let audio = opus::encode(samples)?;
-        Ok(Self { audio, ..self })
+    /// The same take as the app embeds it for the step that says `said`.
+    pub fn packed(mut self, said: &[Said], samples: &[f32]) -> Result<Self> {
+        self.audio = opus::encode(samples)?;
+        self.caption.stamp = Some(recorded::stamp(said, &self.audio));
+        Ok(self)
+    }
+
+    /// Whether the app builds with it, by the very check that its build makes.
+    pub fn passes(&self, said: &[Said]) -> Result<()> {
+        let caption = serde_json::to_vec(&self.caption)?;
+        ensure!(
+            recorded::is_of(said, &self.audio, &caption),
+            "The caption and the sound weren't saved together. Install the step again."
+        );
+        Ok(())
     }
 
     pub fn validate(&self, script: &str) -> Result<Vec<f32>> {
@@ -100,18 +116,23 @@ impl Recording {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{catalog, published};
+    use crate::{ALL, published, script, steps};
 
     #[test]
-    fn the_app_embeds_the_current_scripts_with_their_word_times() -> Result<()> {
-        let catalog = catalog()?;
-        for (key, clip) in &catalog.clips {
-            let path = published().join(key).with_extension("opus");
-            let recording = Recording::load(&path)?;
-            let pcm = recording
-                .validate(&clip.script)
-                .with_context(|| key.clone())?;
-            audio::check(&pcm, &recording.caption.words).with_context(|| key.clone())?;
+    fn the_app_embeds_what_its_steps_say_now_with_the_word_times() -> Result<()> {
+        let steps = steps();
+        for step in &steps {
+            let check = || -> Result<()> {
+                let path = published().join(step.name).with_extension("opus");
+                let recording = Recording::load(&path)?;
+                let pcm = recording.validate(&script(step.said))?;
+                recording.passes(step.said)?;
+                audio::check(&pcm, &recording.caption.words)?;
+                Ok(())
+            };
+            check().context(step.name)?;
+            // `install all` is not of a step called that.
+            assert_ne!(step.name, ALL);
         }
         for file in fs::read_dir(published())? {
             let path = file?.path();
@@ -119,15 +140,32 @@ mod tests {
                 .extension()
                 .is_some_and(|ext| ext == "opus" || ext == "json")
             {
-                assert!(
-                    catalog
-                        .clips
-                        .contains_key(path.file_stem().unwrap().to_str().unwrap()),
-                    "{}",
-                    path.display()
-                );
+                let name = path.file_stem().unwrap().to_str().unwrap();
+                assert!(steps.iter().any(|s| s.name == name), "{}", path.display());
             }
         }
+        Ok(())
+    }
+
+    #[test]
+    fn a_sound_or_a_text_from_elsewhere_does_not_pass() -> Result<()> {
+        let steps = steps();
+        let [one, other, ..] = steps[..] else {
+            unreachable!()
+        };
+        let load = |step: &crate::Step| {
+            Recording::load(&published().join(step.name).with_extension("opus"))
+        };
+        load(one)?.passes(one.said)?;
+        assert!(load(one)?.passes(other.said).is_err());
+        let mixed = Recording {
+            audio: load(other)?.audio,
+            caption: load(one)?.caption,
+        };
+        assert!(mixed.passes(one.said).is_err());
+        let mut edited = load(one)?;
+        edited.caption.stamp = None;
+        assert!(edited.passes(one.said).is_err());
         Ok(())
     }
 
@@ -159,6 +197,7 @@ mod tests {
             audio: vec![1],
             caption: Caption {
                 script: String::new(),
+                stamp: None,
                 words: vec![],
             },
         };

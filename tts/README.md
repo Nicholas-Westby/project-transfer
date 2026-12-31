@@ -21,16 +21,19 @@ can run the tool offline. No scripts, text or recordings leave the computer.
 
 ## Edit a walkthrough
 
-1. Edit the step's `script` in [tours.json](tours.json). Use a single space
-   between words. The same text appears in the caption. For a new step,
-   give it a lowercase filename stem and add it to the tour in
-   [script.rs](../src/ui/tour/script.rs).
+1. Edit the step's sentences in
+   [steps.rs](../src/ui/tour/claims/steps.rs), each with the claims that back
+   it. The recorder reads them from there and takes no text from anywhere
+   else. [DEVELOPMENT.md](../DEVELOPMENT.md) says how to add a step, a claim
+   and its test. Use a single space between words. The same text appears in
+   the caption. A new step's recording has a lowercase filename stem.
 2. Run `cargo tts preflight pull` to inspect the reading before recording.
-   A word outside the dictionaries needs an entry in `pronunciations`.
-   For example, `"Sundial": "sˈʌndˌIəl"` gives the word a pronunciation
-   using [Kokoro's sounds](data/vocab.json). Put a space between spoken
-   words if a single written term expands to several. A lowercase key also
-   covers capitalized uses. An exact match takes precedence.
+   A word outside the dictionaries needs an entry in
+   [pronunciations.json](pronunciations.json). For example,
+   `"Sundial": "sˈʌndˌIəl"` gives the word a pronunciation using [Kokoro's
+   sounds](data/vocab.json). Put a space between spoken words if a single
+   written term expands to several. A lowercase key also covers capitalized
+   uses. An exact match takes precedence.
 3. Run `cargo tts render pull`. Listen to `tts/target/tours/pull.wav` and
    review its JSON. The voice blends three parts af_heart and one part
    af_bella. Every step has the same pace and the same 0.7 s between two
@@ -40,10 +43,20 @@ can run the tool offline. No scripts, text or recordings leave the computer.
    individual sentence can use at most 508 model tokens. Split long
    sentences at a natural pause.
 4. Run `cargo tts install pull` to pack the preview as `assets/tours/pull.opus`,
-   recheck it as the app will play it and copy its JSON along. The script must
-   still match. Review and commit the catalog, recording and JSON together. A
-   new render can vary slightly in timing, so always keep the pair from the
-   same take.
+   recheck it as the app will play it and copy its JSON along. The sentences
+   must still be the same. It stamps the JSON with a checksum of the sentences
+   and the sound, by which the app's build knows the pair: the app doesn't
+   build while a step says anything else than its recording. Review and commit
+   the sentences, recording and JSON together. A new render can vary slightly
+   in timing, so always keep the pair from the same take.
+
+No phrase may have a pause that nobody would make there, as in "Type into the
+Search … commands field". The voice has a control for its pace, which slows it
+down by such pauses, so its pace comes from `SPEED` in `src/runtime.rs`
+instead, which makes every sound longer by the same share. The renderer cuts
+what is left of a pause between two words without punctuation to 0.1 s
+(`src/audio/phrases.rs`), and a recording with more than 0.15 s there fails
+its check. Punctuation keeps its pause, so put a comma where one belongs.
 
 Use `cargo tts check` to verify all shipped recordings. Preflight, render
 and check accept space-separated step names and default to every step.
@@ -65,8 +78,8 @@ at 96 kbit/s (`src/opus.rs`), about 80 KB a step. The caption uses one
 `{ "w": "Pull", "s": 0.1, "e": 0.29 }` entry per written word, in seconds.
 Kokoro predicts durations, then the renderer adjusts word edges using the
 waveform. It targets −16 LUFS and limits peaks to −1 dBFS. The checker
-reads back the saved files, checks levels, pauses and word timing, and
-compares Moonshine's transcription with the script. The recognizer can
+reads back the saved files, checks levels, pauses, word timing and the stamp,
+and compares Moonshine's transcription with the script. The recognizer can
 mishear words. Listen to a flagged passage before changing a reading.
 
 The tests use small synthetic signals and the shipped recordings. They

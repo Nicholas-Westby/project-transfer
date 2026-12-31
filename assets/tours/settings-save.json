@@ -1,80 +1,76 @@
 {
-  "script": "Choose Save settings to keep your other changes. Cancel closes this window without saving them.",
+  "script": "Choose Save settings to keep your other changes. Cancel closes Settings without saving them.",
+  "stamp": 388720745,
   "words": [
     {
       "w": "Choose",
-      "s": 0.115,
-      "e": 0.505
+      "s": 0.12,
+      "e": 0.565
     },
     {
       "w": "Save",
-      "s": 0.63,
-      "e": 0.955
+      "s": 0.665,
+      "e": 1.04
     },
     {
       "w": "settings",
-      "s": 1.03,
-      "e": 1.485
+      "s": 1.115,
+      "e": 1.615
     },
     {
       "w": "to",
-      "s": 1.63,
-      "e": 1.705
+      "s": 1.69,
+      "e": 1.765
     },
     {
       "w": "keep",
-      "s": 1.755,
-      "e": 1.955
+      "s": 1.815,
+      "e": 2.04
     },
     {
       "w": "your",
-      "s": 1.98,
-      "e": 2.055
+      "s": 2.065,
+      "e": 2.14
     },
     {
       "w": "other",
-      "s": 2.105,
-      "e": 2.305
+      "s": 2.19,
+      "e": 2.415
     },
     {
       "w": "changes.",
-      "s": 2.355,
-      "e": 2.92
+      "s": 2.49,
+      "e": 3.18
     },
     {
       "w": "Cancel",
-      "s": 3.635,
-      "e": 4.075
+      "s": 3.895,
+      "e": 4.348
     },
     {
       "w": "closes",
-      "s": 4.175,
-      "e": 4.65
+      "s": 4.422,
+      "e": 4.948
     },
     {
-      "w": "this",
-      "s": 4.7,
-      "e": 4.875
-    },
-    {
-      "w": "window",
-      "s": 4.95,
-      "e": 5.375
+      "w": "Settings",
+      "s": 5.023,
+      "e": 5.498
     },
     {
       "w": "without",
-      "s": 5.705,
-      "e": 6.0
+      "s": 5.547,
+      "e": 5.898
     },
     {
       "w": "saving",
-      "s": 6.075,
-      "e": 6.45
+      "s": 5.973,
+      "e": 6.398
     },
     {
       "w": "them.",
-      "s": 6.5,
-      "e": 6.72
+      "s": 6.448,
+      "e": 6.68
     }
   ]
 }

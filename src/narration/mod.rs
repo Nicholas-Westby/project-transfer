@@ -200,8 +200,7 @@ impl Job {
             return Ok(());
         }
         let mut pcm = recording::samples(self.opus).map_err(|e| e.to_string())?;
-        let from = (self.from * recording::RATE as f32) as usize;
-        pcm.drain(..from.min(pcm.len()));
+        pcm.drain(..recording::at(self.from).min(pcm.len()));
         if pcm.is_empty() {
             // Asked for the very end. Nothing left to say is no failure.
             let _ = self.started.send(Instant::now());

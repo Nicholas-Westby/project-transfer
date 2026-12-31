@@ -211,11 +211,35 @@ The tours in `src/ui/tour` take positions from the window. `tour::mark`,
 where a control is made, says that a step is about it, and a tour leaves out
 the steps whose control doesn't show. The guide and the player have a strip
 of the window to themselves (`stage.rs`), so they never cover what they
-point at. For a new tour, add its topic, steps and titles to `script.rs`,
-mark the controls, offer it with `tour::heading` beside a heading,
-`tour::offer_beside` in a sheet's row of buttons or `tour::offer`, and add it
-to `tests/ui_support/tours.rs`. The tests and the pictures go through that
-list. None of the three draws a button while **Show tours** is off in Settings.
+point at.
+
+What a tour says stands in `src/ui/tour/claims` and nowhere else, each
+sentence with the claims behind it. A claim (`claim.rs`) is one statement
+about the app, in the words of its doc line, and a test of the same name in
+`tests/ui/tour_claims` holds it true. That test uses the app as the tour tells
+a user to and looks at what follows, over loopback with two copies where a
+second computer has a part in it. To change a tour or add a step:
+
+1. Write the sentences in `steps.rs`, each with its claims. A new step also
+   needs its control, the name of its recording, a title that its claims bear
+   out and a place in a tour in `tours.rs`, which has what Help says of each
+   tour too.
+2. For what no claim holds yet, add the claim to `claim.rs` and its proof to
+   the list in `tests/ui/tour_claims/mod.rs`. Break the app for a moment and
+   see the proof fail: one that finds its words elsewhere in the window, such
+   as in the strip at the bottom, proves nothing.
+3. Mark the control of a new step with `tour::mark`.
+4. Record the step anew, as below.
+
+The build ends, and says what to do, for a sentence without a claim, a claim
+that no sentence goes by any more and a step that says anything else than its
+recording. The UI tests don't build while a claim has no proof.
+`cargo test --test ui tour_claims` runs all the proofs.
+
+Offer a new tour with `tour::heading` beside a heading, `tour::offer_beside`
+in a sheet's row of buttons or `tour::offer`, and add it to
+`tests/ui_support/tours.rs`. The tests and the pictures go through that list.
+None of the three draws a button while **Show tours** is off in Settings.
 
 The player in `src/narration` uses only the recordings and word timings in
 `assets/tours`. A headless window uses the same timing without audio. Tests
@@ -226,13 +250,15 @@ which `opus-pure`, Rust alone, decodes to the exact sample. The player
 hands a system 20 ms at a time (`Feed`), so that a voice told to stop fades
 out instead of clicking. A new system's player only passes those pieces on.
 
-Edit the scripts in [tts/tours.json](tts/tours.json). Run `cargo tts setup`
-once, then `cargo tts render pull` to record and check a preview of the Pull
-step. Listen to `tts/target/tours/pull.wav`, then use `cargo tts install pull`
-to update the recording and its word times together. The [narration
-guide](tts/README.md) covers pronunciation, offline use and tests.
-The Rust recording tool has its own workspace and lockfile. App builds,
-installs and updates do not build the tool or fetch models.
+The recorder reads the sentences from `src/ui/tour/claims` too, and there is
+no other place to give it one. Run `cargo tts setup` once, then
+`cargo tts render pull` to record and check a preview of the Pull step. Listen
+to `tts/target/tours/pull.wav`, then use `cargo tts install pull` to update
+the recording and its word times together. The [narration guide](tts/README.md)
+covers pronunciation, pauses, offline use and tests. The Rust recording tool
+has its own workspace and lockfile, so it runs also while the app doesn't
+build because a step waits for its recording. App builds, installs and updates
+do not build the tool or fetch models.
 
 `UI_SHOTS_DIR=<folder> cargo test --test ui screenshots` draws every screen
 of the UI tests to PNG files in that folder, and `UI_SHOTS_ONLY=<start>`

@@ -5,7 +5,7 @@ use super::icons::{self, Icon};
 use super::options::Options;
 use super::session::Session;
 use super::stage::{self, Stage};
-use super::{captions, guide, light};
+use super::{captions, claims, guide, light};
 use crate::ui::{
     dialogs, held, rows, said, scroll, sheets, theme, theme::Palette, tips::Tips as _, widgets,
 };
@@ -132,9 +132,7 @@ fn preview(ui: &mut Ui, s: &mut Session, opts: &mut Options, face: bool) -> Acti
     let more = format!("{steps}  ·  {:.0} seconds", seconds / opts.speed());
     heading(ui, face, &title, &more, |_| {});
     ui.add_space(2.);
-    let what = "Listen or read along. The tour only points things out. It runs no commands \
-         and changes none of your files.";
-    ui.add(Label::new(what).wrap());
+    ui.add(Label::new(claims::START.text).wrap());
     ui.add_space(8.);
     controls(ui, opts, |ui, _| {
         let mut action = Action::None;

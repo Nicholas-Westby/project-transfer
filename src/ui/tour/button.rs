@@ -71,7 +71,7 @@ fn button(ui: &mut Ui, topic: Topic, words: bool) {
         guide::face(ui.painter(), at.center() + vec2(0.0, 1.5), FACE);
     }
     let name = format!("Tour · {}", topic.name());
-    let r = said::named(laid.response, &name).tip(topic.about());
+    let r = said::named(laid.response, &name).tip(topic.about().text);
     if r.clicked() {
         store(
             ui,

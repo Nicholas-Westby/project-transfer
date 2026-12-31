@@ -15,6 +15,8 @@ pub use timing::assemble;
 pub const RATE: usize = 24_000;
 const FRAME: usize = RATE / 200; // 5 ms
 const HEADER: usize = 44;
+/// Seconds that may pass between two words that no punctuation parts.
+const BREAK: f32 = 0.15;
 
 fn levels(x: &[f32]) -> Vec<f64> {
     x.as_chunks::<FRAME>()
@@ -25,6 +27,10 @@ fn levels(x: &[f32]) -> Vec<f64> {
             (energy / FRAME as f64).sqrt()
         })
         .collect()
+}
+
+fn threshold(rms: &[f64], db: f64) -> f64 {
+    rms.iter().copied().fold(0., f64::max) * 10_f64.powf(db / 20.)
 }
 
 fn header(samples: usize) -> [u8; HEADER] {
@@ -209,10 +215,15 @@ pub fn check(samples: &[f32], words: &[Word]) -> Result<Report> {
             pauses += 1;
             total += gap;
         }
+        // A break that no comma or full stop asks for sounds as if the
+        // voice had lost its place, half as long as this already.
+        let quiet = phrases::quiet(&rms, &pair[0], &pair[1]).len() as f32 * frame_s;
         ensure!(
-            gap < 0.6 || !pair[0].w.ends_with(char::is_alphanumeric),
-            "Unexpected pause of {gap:.2} s after {:?}",
-            pair[0].w
+            quiet.max(gap) <= BREAK || !phrases::goes_on(&pair[0]),
+            "The voice stops for {:.2} s between {:?} and {:?}. Word the sentence differently",
+            quiet.max(gap),
+            pair[0].w,
+            pair[1].w
         );
     }
     // Compare the painted words against the waveform independently of

@@ -58,8 +58,10 @@ fn add(mut file: impl Read, rows: &mut [[f32; WIDTH]], weight: f64) -> Result<()
 
 fn adjust(i: usize, row: &mut [f32; WIDTH]) {
     // The second half of each style row controls delivery independently
-    // of timbre. Each direction has a vector for every input length.
-    let steps = [-0.45, 1.1, -2.45, -1.]; // pitch, range, pace, final fall
+    // of timbre. Each direction has a vector for every input length. A pace
+    // below zero is slower by breaks in the middle of phrases, as in "Type
+    // in Search … commands", so it is `runtime::SPEED` that slows the voice.
+    let steps = [-0.45, 1.1, 0.5, -1.]; // pitch, range, pace, final fall
     let directions = DIRECTIONS.as_chunks::<2>().0;
     for (axis, step) in steps.into_iter().enumerate() {
         let at = (axis * ROWS + i) * PROSODY;

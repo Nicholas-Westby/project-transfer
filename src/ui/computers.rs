@@ -146,7 +146,7 @@ impl App {
             for (allowed, words) in [
                 (
                     &mut new.may_push_to_me,
-                    "Can push to this computer (overwrites files here)",
+                    "Can push to this computer (replaces or deletes files here)",
                 ),
                 (
                     &mut new.may_pull_from_me,

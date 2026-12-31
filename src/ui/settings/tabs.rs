@@ -122,7 +122,7 @@ impl App {
         tour::mark_at(ui, Target::ProjectsFolder, title.union(row.inner));
         widgets::small_muted(
             ui,
-            "Projects that arrive from another computer go here unless you choose a folder.",
+            "Projects that arrive from another computer usually go here.",
         );
     }
 

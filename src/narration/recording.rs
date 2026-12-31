@@ -6,6 +6,13 @@ use opus_pure::{MAX_PACKET_SAMPLES, OggOpusReader, Result, Trim};
 
 pub(crate) const RATE: usize = 48_000;
 
+/// The sample that is due after `s` seconds. Seconds come back from an f32 a
+/// little off, and cut short they would leave a sample to say at the very end
+/// of some recordings.
+pub(super) fn at(s: f32) -> usize {
+    (s * RATE as f32).round() as usize
+}
+
 /// How many samples `opus` holds, told by its pages alone.
 pub(super) fn length(opus: &[u8]) -> Result<usize> {
     let mut reader = OggOpusReader::new(opus)?;

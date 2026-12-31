@@ -15,7 +15,7 @@ use egui::{RichText, TextWrapMode, Ui};
 mod button;
 
 const SYNC_HELP: &str =
-    "Sends this project's folders, description and commands. No files are copied.";
+    "Exchanges this project's folders, description and commands. No files are copied.";
 const SYNC_TRANSFER_HELP: &str = "Pushes or pulls, whichever way has more files with newer \
      changes. The preview says which before anything moves.";
 

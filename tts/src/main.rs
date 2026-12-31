@@ -1,5 +1,9 @@
 //! Project Transfer's offline recording tool. Nothing here is linked into the app.
 mod audio;
+// What the tours say comes from here alone, for the app and for its voice.
+#[path = "../../src/ui/tour/claims/mod.rs"]
+#[allow(dead_code, unused_imports, unused_macros)]
+mod claims;
 mod english;
 mod files;
 mod kokoro;
@@ -9,6 +13,7 @@ mod recognize;
 mod runtime;
 
 use anyhow::{Context, Result, bail, ensure};
+use claims::{Said, Step, Target};
 use files::{Caption, Recording};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -36,43 +41,31 @@ const HELP: &str = "Project Transfer narration
   cargo tts install all             The same for every step
   cargo tts say \"TEXT\" FILE.wav     Record and check a new WAV and JSON caption
 
-Edit tts/tours.json to change a script or a pronunciation.
+Edit src/ui/tour/claims/steps.rs to change what a step says, and
+tts/pronunciations.json to change how a word is said.
 Omit STEP to select every tour step, except when installing.";
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Catalog {
-    pronunciations: BTreeMap<String, String>,
-    clips: BTreeMap<String, Clip>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Clip {
-    script: String,
-}
 
 struct Take {
     path: PathBuf,
-    clip: Clip,
+    /// What the app's step says. A line of `say` is of none and never gets
+    /// into the app.
+    said: &'static [Said],
+    script: String,
     sentences: Vec<Vec<english::Word>>,
 }
 
-fn catalog() -> Result<Catalog> {
-    let raw = std::fs::read(root().join("tours.json"))?;
-    let c: Catalog = serde_json::from_slice(&raw).context("Reading tts/tours.json")?;
-    ensure!(!c.clips.is_empty(), "No steps in tours.json");
-    for key in c.clips.keys() {
-        ensure!(
-            !key.is_empty()
-                && key != ALL
-                && key
-                    .bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'),
-            "Invalid step name {key:?}"
-        );
-    }
-    Ok(c)
+fn steps() -> Vec<&'static Step> {
+    Target::ALL.iter().map(|t| t.step()).collect()
+}
+
+/// What a step says as one text, as its recording and its caption have it.
+fn script(said: &[Said]) -> String {
+    said.iter().map(|s| s.text).collect::<Vec<_>>().join(" ")
+}
+
+fn pronunciations() -> Result<BTreeMap<String, String>> {
+    let raw = std::fs::read(root().join("pronunciations.json"))?;
+    serde_json::from_slice(&raw).context("Reading tts/pronunciations.json")
 }
 
 fn root() -> &'static Path {
@@ -101,7 +94,6 @@ fn main() -> Result<()> {
         "preflight" | "render" | "install" | "check" | "say" => (),
         _ => bail!("{HELP}"),
     }
-    let mut catalog = catalog()?;
     let mut inputs = Vec::new();
     if cmd == "say" {
         let path = PathBuf::from(&names[1]);
@@ -114,37 +106,40 @@ fn main() -> Result<()> {
             "Choose a new filename for the recording and its caption"
         );
         let script = names[0].split_whitespace().collect::<Vec<_>>().join(" ");
-        inputs.push((path, Clip { script }));
+        inputs.push((path, &[][..], script));
     } else {
         let folder = if cmd == "check" {
             published()
         } else {
             root().join("target/tours")
         };
+        let mut steps = steps();
         if names.is_empty() || (cmd == "install" && names == [ALL]) {
-            names = catalog.clips.keys().cloned().collect();
+            names = steps.iter().map(|s| s.name.into()).collect();
         }
         for name in names {
-            let clip = catalog.clips.remove(&name).with_context(|| {
-                format!("Unknown or repeated step {name:?}. Check tts/tours.json.")
+            let at = steps.iter().position(|s| s.name == name).with_context(|| {
+                format!("Unknown or repeated step {name:?}. Check src/ui/tour/claims/steps.rs.")
             })?;
+            let said = steps.remove(at).said;
             let kind = if cmd == "check" { "opus" } else { "wav" };
-            inputs.push((folder.join(name).with_extension(kind), clip));
+            let path = folder.join(name).with_extension(kind);
+            inputs.push((path, said, script(said)));
         }
     }
 
     models::verify(&dir)?;
     let mut english = english::English::load(&dir)?;
-    for (word, sounds) in catalog.pronunciations {
+    for (word, sounds) in pronunciations()? {
         english.pronounce(&word, &sounds)?;
     }
     let voice = kokoro::Voice::load(&dir.join("voices-v1.0.bin"))?;
     let mut takes = Vec::new();
     // Resolve every word before committing time and memory to inference.
-    for (path, clip) in inputs {
-        let sentences = english.read(&clip.script).with_context(|| {
-            format!("{} (edit pronunciations in tts/tours.json)", path.display())
-        })?;
+    for (path, said, script) in inputs {
+        let sentences = english
+            .read(&script)
+            .with_context(|| format!("{} (edit tts/pronunciations.json)", path.display()))?;
         for part in &sentences {
             voice.input(part)?;
         }
@@ -156,7 +151,8 @@ fn main() -> Result<()> {
         }
         takes.push(Take {
             path,
-            clip,
+            said,
+            script,
             sentences,
         });
     }
@@ -173,7 +169,8 @@ fn main() -> Result<()> {
             let recording = Recording {
                 audio: audio::encode(&samples),
                 caption: Caption {
-                    script: take.clip.script.clone(),
+                    script: take.script.clone(),
+                    stamp: None,
                     words,
                 },
             };
@@ -186,18 +183,21 @@ fn main() -> Result<()> {
     for take in &takes {
         let mut check = || -> Result<Recording> {
             let mut recording = Recording::load(&take.path)?;
-            let mut pcm = recording.validate(&take.clip.script)?;
+            let mut pcm = recording.validate(&take.script)?;
             if cmd == "install" {
                 // Check what the app will play, not what it was made from.
-                recording = recording.packed(&pcm)?;
-                pcm = recording.validate(&take.clip.script)?;
+                recording = recording.packed(take.said, &pcm)?;
+                pcm = recording.validate(&take.script)?;
+            }
+            if cmd == "install" || cmd == "check" {
+                recording.passes(take.said)?;
             }
             let report = audio::check(&pcm, &recording.caption.words)?;
             let heard = listener.listen(&pcm)?;
             ensure!(
-                recognize::matches(&english, &take.clip.script, &heard),
+                recognize::matches(&english, &take.script, &heard),
                 "Check the pronunciation.\n  Expected {}\n  Heard    {}",
-                take.clip.script,
+                take.script,
                 heard
             );
             println!("{}  OK  {report}", take.path.display());

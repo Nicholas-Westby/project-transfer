@@ -103,6 +103,15 @@ fn reading_on_from_the_very_end_is_no_failure() {
 }
 
 #[test]
+fn a_recording_of_any_length_has_its_end_where_its_last_sample_is() {
+    // Up to half a minute, which no step comes near.
+    for samples in 0..30 * recording::RATE {
+        let seconds = samples as f32 / recording::RATE as f32;
+        assert_eq!(recording::at(seconds), samples);
+    }
+}
+
+#[test]
 fn a_speaker_that_does_not_answer_holds_the_captions_up_once_and_says_nothing_late() {
     let (asked, asks) = mpsc::channel();
     let (wake, sleeping) = mpsc::channel::<()>();

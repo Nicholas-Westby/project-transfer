@@ -3,8 +3,12 @@
 //! One program: each file straight in `tests/` is linked into a program of
 //! its own, at some 80 MB.
 
+#[path = "../api_support/mod.rs"]
+mod api_support;
 #[path = "../chain_support/mod.rs"]
 mod chain_support;
+#[path = "../core_support/mod.rs"]
+mod core_support;
 #[path = "../ui_support/mod.rs"]
 mod ui_support;
 
@@ -162,6 +166,7 @@ mod targets;
 mod text_size;
 mod theme_picker;
 mod tips;
+mod tour_claims;
 mod tours;
 mod tours_hidden;
 mod tours_room;

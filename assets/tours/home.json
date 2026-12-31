@@ -1,90 +1,126 @@
 {
-  "script": "Home shows which projects differ from the other computer. Find and your inbox are right below it.",
+  "script": "Home shows which projects differ from the other computer. Find takes you to any project or command, and Inbox holds what other computers send.",
+  "stamp": 4151335513,
   "words": [
     {
       "w": "Home",
-      "s": 0.13,
-      "e": 0.465
+      "s": 0.12,
+      "e": 0.525
     },
     {
       "w": "shows",
-      "s": 0.565,
-      "e": 1.04
+      "s": 0.625,
+      "e": 1.025
     },
     {
       "w": "which",
-      "s": 1.09,
-      "e": 1.265
+      "s": 1.075,
+      "e": 1.25
     },
     {
       "w": "projects",
-      "s": 1.34,
-      "e": 1.89
+      "s": 1.325,
+      "e": 1.975
     },
     {
       "w": "differ",
-      "s": 1.965,
-      "e": 2.24
+      "s": 2.05,
+      "e": 2.35
     },
     {
       "w": "from",
-      "s": 2.29,
-      "e": 2.39
+      "s": 2.425,
+      "e": 2.55
     },
     {
       "w": "the",
-      "s": 2.415,
-      "e": 2.49
+      "s": 2.575,
+      "e": 2.675
     },
     {
       "w": "other",
-      "s": 2.54,
-      "e": 2.74
+      "s": 2.725,
+      "e": 2.95
     },
     {
       "w": "computer.",
-      "s": 2.79,
-      "e": 3.345
+      "s": 3.0,
+      "e": 3.645
     },
     {
       "w": "Find",
-      "s": 4.09,
-      "e": 4.6
+      "s": 4.385,
+      "e": 4.8
+    },
+    {
+      "w": "takes",
+      "s": 4.875,
+      "e": 5.15
+    },
+    {
+      "w": "you",
+      "s": 5.2,
+      "e": 5.3
+    },
+    {
+      "w": "to",
+      "s": 5.35,
+      "e": 5.45
+    },
+    {
+      "w": "any",
+      "s": 5.525,
+      "e": 5.775
+    },
+    {
+      "w": "project",
+      "s": 5.85,
+      "e": 6.45
+    },
+    {
+      "w": "or",
+      "s": 6.5,
+      "e": 6.6
+    },
+    {
+      "w": "command,",
+      "s": 6.675,
+      "e": 7.29
     },
     {
       "w": "and",
-      "s": 4.94,
-      "e": 5.025
+      "s": 7.69,
+      "e": 7.825
     },
     {
-      "w": "your",
-      "s": 5.05,
-      "e": 5.175
+      "w": "Inbox",
+      "s": 7.9,
+      "e": 8.5
     },
     {
-      "w": "inbox",
-      "s": 5.25,
-      "e": 5.9
+      "w": "holds",
+      "s": 8.575,
+      "e": 8.95
     },
     {
-      "w": "are",
-      "s": 5.975,
-      "e": 6.075
+      "w": "what",
+      "s": 9.025,
+      "e": 9.125
     },
     {
-      "w": "right",
-      "s": 6.15,
-      "e": 6.375
+      "w": "other",
+      "s": 9.175,
+      "e": 9.4
     },
     {
-      "w": "below",
-      "s": 6.425,
-      "e": 6.75
+      "w": "computers",
+      "s": 9.45,
+      "e": 9.975
     },
     {
-      "w": "it.",
-      "s": 6.8,
-      "e": 6.965
+      "w": "send.",
+      "s": 10.05,
+      "e": 10.525
     }
   ]
 }

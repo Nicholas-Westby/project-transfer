@@ -5,6 +5,11 @@ use anyhow::{Context, Result};
 use ort::{environment::Environment, ep, logging::LogLevel, session::Session, value::TensorRef};
 use std::path::Path;
 
+/// How fast the voice reads, 1 being its own speed. Every sound gets longer
+/// by the same share, and so does every step, so that the voice doesn't seem
+/// to hurry over some of them.
+const SPEED: f32 = 0.8;
+
 pub fn environment() -> Result<Environment> {
     Ok(ort::init()
         .with_name("Project Transfer narration")
@@ -68,13 +73,10 @@ impl Narrator {
     }
 
     fn infer(&mut self, input: &kokoro::Input) -> Result<(Vec<f32>, Vec<Word>)> {
-        // One pace for every step, so that the voice doesn't seem to hurry
-        // over some of them. The style itself holds the teacher's.
-        let pace = [1_f32];
         let out = self.session.run(ort::inputs! {
                 "input_ids" => TensorRef::from_array_view(([1, input.ids.len()], input.ids.as_slice()))?,
                 "style" => TensorRef::from_array_view(([1, 256], input.style.as_slice()))?,
-                "speed" => TensorRef::from_array_view(([1], pace.as_slice()))?,
+                "speed" => TensorRef::from_array_view(([1], [SPEED].as_slice()))?,
             })?;
         let (_, samples) = out
             .get("waveform")

@@ -293,6 +293,7 @@
 0x8000
 0x80u8
 0x81
+0x811c
 0x82
 0x8241ff
 0x82e9ff
@@ -1281,6 +1282,7 @@
 9c162d
 9ce4
 9d2e31
+9dc5
 9e21
 9f
 9f86d081884c7d659a2feaa0c55ad015
@@ -1368,7 +1370,6 @@ accessibility
 accessible
 accidental
 accommodate
-accord
 account
 account's
 accounts
@@ -2047,6 +2048,7 @@ boosts
 boot
 boots
 bor
+borage
 border
 borrow
 borrowed
@@ -2369,8 +2371,11 @@ checkout-page-redesign
 checkout-page-with-every-state-of-the-form-exported-from-the-design-tool-at
 checkpoint-action
 checks
+checksum
+checksums
 cheetah
 cherry-pick
+chervil
 chest
 chevron
 chg
@@ -2417,6 +2422,7 @@ cjs
 ck
 cksum
 claim
+claim's
 claimed
 claims
 clamp
@@ -2884,8 +2890,10 @@ da
 dacl
 daemon
 daily
+daisies
 damaged
 damages
+damp
 damped
 danger
 dangerous
@@ -4024,6 +4032,7 @@ fmode
 fmt
 fn
 fname
+fnv-1a
 fo
 focus
 focusable
@@ -5396,6 +5405,7 @@ lot
 loud
 loudest
 loudness
+lovage
 lovelace
 low
 low-pass
@@ -5455,6 +5465,7 @@ machine-readable
 machines
 macintosh
 macro
+macros
 macs
 made
 made-here
@@ -6375,6 +6386,7 @@ panels
 panes
 panic
 panicked
+panicking
 panics
 paper
 paragraph
@@ -6855,6 +6867,7 @@ pronounce
 pronunciation
 pronunciations
 proof
+proofs
 prop
 properties
 property
@@ -7042,6 +7055,7 @@ rain-gauge
 raise
 raised
 raises
+rake
 ram
 ramos
 ramp
@@ -7579,7 +7593,6 @@ rust-lang
 rustc
 rustc's
 rustflags
-rustfmt
 rustic
 rustls
 rustls-graviola
@@ -7816,6 +7829,7 @@ session-only
 sessions
 set
 set-content
+set-up
 setenv
 setfd
 setlocale
@@ -7902,6 +7916,7 @@ shine
 shines
 ship
 shipped
+ships
 shoots
 shop
 shopify
@@ -8316,6 +8331,7 @@ stitching
 stoat
 stock
 stolen
+stones
 stood
 stop
 stoppage
@@ -8593,7 +8609,6 @@ tcsh
 te
 tea
 teacher
-teacher's
 teaches
 team
 team's
@@ -8753,6 +8768,7 @@ tiff
 tiffs
 tiger
 tight
+tighten
 tightens
 tightest
 tiktok
@@ -8973,6 +8989,7 @@ tts
 tty
 tu
 tuesday
+tulips
 tun0
 tune
 tuned
@@ -9224,6 +9241,7 @@ untouched
 untracked
 untrackedword
 untried
+untrue
 untrusted
 untyped
 unusable
@@ -9390,6 +9408,7 @@ viewport
 viewports
 views
 vignette
+village
 vimeo
 vine
 violation
@@ -9473,6 +9492,7 @@ w096
 w097
 w098
 w099
+wa
 waf
 waistband
 wait
@@ -9509,6 +9529,7 @@ wash
 wasm
 wasn't
 wasnt
+wat
 watch
 watched
 watcher
@@ -9542,6 +9563,7 @@ weasel
 weather-log
 weather-station
 web
+web-2
 webbrowser
 webhook
 webpvp8
@@ -9551,6 +9573,7 @@ websocket
 webstorm
 wedge
 weed
+weeds
 week
 weekends
 weekly
@@ -9568,6 +9591,7 @@ weren't
 west
 westby
 westby's
+wet
 wgpu
 wgpu's
 wgpu-core

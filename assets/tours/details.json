@@ -1,95 +1,116 @@
 {
-  "script": "Sync details sends folder information, descriptions and commands. Use it when the files can stay where they are.",
+  "script": "Sync details exchanges folder information, descriptions and commands with the other computer. Use it when the files can stay where they are.",
+  "stamp": 1253773240,
   "words": [
     {
       "w": "Sync",
       "s": 0.125,
-      "e": 0.45
+      "e": 0.485
     },
     {
       "w": "details",
-      "s": 0.525,
-      "e": 1.155
+      "s": 0.56,
+      "e": 1.235
     },
     {
-      "w": "sends",
-      "s": 1.4,
-      "e": 1.75
+      "w": "exchanges",
+      "s": 1.31,
+      "e": 2.185
     },
     {
       "w": "folder",
-      "s": 1.875,
-      "e": 2.275
+      "s": 2.31,
+      "e": 2.785
     },
     {
       "w": "information,",
-      "s": 2.3,
-      "e": 3.035
+      "s": 2.835,
+      "e": 3.605
     },
     {
       "w": "descriptions",
-      "s": 3.42,
-      "e": 4.2
+      "s": 3.95,
+      "e": 4.835
     },
     {
       "w": "and",
-      "s": 4.4,
-      "e": 4.5
+      "s": 4.91,
+      "e": 4.985
     },
     {
-      "w": "commands.",
-      "s": 4.55,
-      "e": 5.175
+      "w": "commands",
+      "s": 5.035,
+      "e": 5.66
     },
     {
-      "w": "Use",
-      "s": 5.89,
-      "e": 6.205
-    },
-    {
-      "w": "it",
-      "s": 6.255,
-      "e": 6.355
-    },
-    {
-      "w": "when",
-      "s": 6.405,
-      "e": 6.505
+      "w": "with",
+      "s": 5.71,
+      "e": 5.81
     },
     {
       "w": "the",
-      "s": 6.53,
-      "e": 6.605
+      "s": 5.835,
+      "e": 5.935
+    },
+    {
+      "w": "other",
+      "s": 6.01,
+      "e": 6.235
+    },
+    {
+      "w": "computer.",
+      "s": 6.31,
+      "e": 6.95
+    },
+    {
+      "w": "Use",
+      "s": 7.665,
+      "e": 8.013
+    },
+    {
+      "w": "it",
+      "s": 8.063,
+      "e": 8.138
+    },
+    {
+      "w": "when",
+      "s": 8.162,
+      "e": 8.263
+    },
+    {
+      "w": "the",
+      "s": 8.287,
+      "e": 8.363
     },
     {
       "w": "files",
-      "s": 6.705,
-      "e": 7.13
+      "s": 8.463,
+      "e": 8.963
     },
     {
       "w": "can",
-      "s": 7.18,
-      "e": 7.305
+      "s": 9.013,
+      "e": 9.138
     },
     {
       "w": "stay",
-      "s": 7.38,
-      "e": 7.63
+      "s": 9.213,
+      "e": 9.488
     },
     {
       "w": "where",
-      "s": 7.68,
-      "e": 7.855
+      "s": 9.563,
+      "e": 9.763
     },
     {
       "w": "they",
-      "s": 7.905,
-      "e": 8.03
+      "s": 9.813,
+      "e": 9.988
     },
     {
       "w": "are.",
-      "s": 8.13,
-      "e": 8.335
+      "s": 10.088,
+      "e": 10.335
     }
   ]
 }

@@ -68,6 +68,6 @@ fn the_teacher_mixes_two_voices_and_adjusts_only_the_delivery() {
     assert_eq!(voice.styles[0][0], 1.);
     // Reference values for the four slider directions at two different
     // input lengths and opposite ends of the delivery vector.
-    assert!((voice.styles[0][128] + 0.22484).abs() < 0.00001);
-    assert!((voice.styles[507][255] - 0.19518).abs() < 0.00001);
+    assert!((voice.styles[0][128] - 0.09908).abs() < 0.00001);
+    assert!((voice.styles[507][255] - 0.00666).abs() < 0.00001);
 }

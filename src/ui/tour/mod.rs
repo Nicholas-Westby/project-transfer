@@ -5,6 +5,7 @@
 
 mod button;
 mod captions;
+mod claims;
 mod controls;
 mod guide;
 mod icons;
@@ -19,9 +20,9 @@ mod stage;
 use super::{dialogs, sheets};
 use crate::narration::Player;
 pub(super) use button::{heading, heading_in_row, offer, offer_beside, setting};
+pub(super) use claims::{Target, Topic};
 use egui::{Align, Context, Id, Rect, Response, Ui, style::ScrollAnimation};
 pub(super) use list::list;
-pub(super) use script::{Target, Topic};
 use session::Session;
 use std::time::Duration;
 

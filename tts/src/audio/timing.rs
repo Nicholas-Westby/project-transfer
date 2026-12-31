@@ -1,8 +1,8 @@
 //! Use the model's timing inside words and measure the edges of silence
 //! in the recording. A duration from the model can include a whole pause.
 
-use super::phrases::Part;
-use super::{FRAME, RATE, levels, master};
+use super::phrases::{self, Part};
+use super::{FRAME, RATE, levels, master, threshold};
 use crate::Word;
 use anyhow::{Result, ensure};
 use std::ops::Range;
@@ -16,10 +16,6 @@ const PAUSE: f32 = 0.7;
 /// speakers also swallow the first or last tenth of a second.
 const LEAD: f32 = 0.1;
 const TAIL: f32 = PAUSE - LEAD;
-
-fn threshold(rms: &[f64], db: f64) -> f64 {
-    rms.iter().copied().fold(0., f64::max) * 10_f64.powf(db / 20.)
-}
 
 // Keep 15 ms around audible speech, then taper the outer 4 ms to avoid
 // clicks. Cutting too close can shorten a soft consonant.
@@ -88,18 +84,20 @@ pub(super) fn onsets(rms: &[f64], words: &[Word], reach: f32) -> Vec<Option<Onse
 
 // Snapping a start in the middle of a phrase to a neighbouring sound can
 // pull words apart. Only adjust the first word, those after punctuation and
-// those after a pause too long to be part of a consonant.
+// those after a pause too long to be part of a consonant. Before the first
+// word nothing else sounds, however late the model has it.
 fn snap(rms: &[f64], words: &mut [Word]) {
-    for (i, onset) in onsets(rms, words, 0.12).into_iter().enumerate() {
+    for (i, onset) in onsets(rms, words, 0.25).into_iter().enumerate() {
         let Some(Onset { at: t, quiet }) = onset else {
             continue;
         };
-        if t > words[i].s + 0.06 || t >= words[i].e {
+        let far = i > 0 && t < words[i].s - 0.15;
+        if far || t > words[i].s + 0.06 || t >= words[i].e {
             continue;
         }
         if i > 0 {
             let previous = &mut words[i - 1];
-            let joined = previous.w.ends_with(char::is_alphanumeric) && quiet < 0.2;
+            let joined = phrases::goes_on(previous) && quiet < 0.2;
             if joined || t <= previous.s {
                 continue;
             }
@@ -156,6 +154,9 @@ pub fn assemble(parts: Vec<Part>) -> Result<Part> {
             w.e = (w.e - offset).clamp(0., length);
         }
         snap(&rms[range.start / FRAME..range.end / FRAME], &mut local);
+        raw.truncate(range.end);
+        raw.drain(..range.start);
+        phrases::tighten(&mut raw, &mut local);
         if !words.is_empty() {
             samples.resize(samples.len() + quiet(PAUSE), 0.);
         }
@@ -165,9 +166,8 @@ pub fn assemble(parts: Vec<Part>) -> Result<Part> {
             w.e = ms(w.e + start);
         }
         words.append(&mut local);
-        let part = &mut raw[range];
-        taper(part);
-        samples.extend_from_slice(part);
+        taper(&mut raw);
+        samples.append(&mut raw);
     }
     samples.resize(samples.len() + quiet(TAIL), 0.);
     let audio = master::master(&samples);

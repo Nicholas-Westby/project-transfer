@@ -1,6 +1,6 @@
 //! The tours as Help lists them.
 
-use super::Topic;
+use super::{Topic, claims};
 use crate::ui::{held, rows, said, tips::Tips as _, widgets};
 use egui::Ui;
 
@@ -8,22 +8,19 @@ use egui::Ui;
 /// are of the project that shows, so they need `a_project`.
 pub(in crate::ui) fn list(ui: &mut Ui, a_project: bool) -> Option<Topic> {
     let mut pressed = None;
-    ui.label(
-        "A tour points at a few controls and says what each is for. Listen or read \
-         along. You'll find the same tours under Tour in the window.",
-    );
+    ui.label(claims::LIST.text);
     ui.add_space(10.0);
-    for topic in Topic::ALL {
+    for &topic in Topic::ALL {
         let row = rows::Ends::new(ui, ("a tour", topic.name())).wrap();
         let about = |ui: &mut Ui| {
             ui.vertical(|ui| {
                 widgets::section(ui, topic.name());
-                widgets::muted(ui, topic.about());
+                widgets::muted(ui, topic.about().text);
             });
         };
         let start = |ui: &mut Ui| {
             if topic == Topic::Preview {
-                widgets::small_muted(ui, "Choose Tour in a preview.");
+                widgets::small_muted(ui, claims::IN_A_PREVIEW.text);
                 return false;
             }
             let on = a_project || !topic.of_a_project();
