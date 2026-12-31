@@ -26,10 +26,12 @@ mod hidden;
 use crate::model::FolderId;
 pub use between::{Between, anyway, may_anyway};
 pub use built_in::{
-    COMPARE_DESCRIPTION, COMPARE_PROJECT, COMPARE_PROJECT_LABEL, PULL_FILES, PULL_FILES_LABEL,
+    COMPARE_DESCRIPTION, COMPARE_PROJECT, COMPARE_PROJECT_LABEL, ENVIRONMENT,
+    ENVIRONMENT_DESCRIPTION, ENVIRONMENT_LABEL, ENVIRONMENT_LINE, PULL_FILES, PULL_FILES_LABEL,
     PUSH_FILES, PUSH_FILES_LABEL, STATUS_DESCRIPTION, TRANSFER_STATUS, TRANSFER_STATUS_LABEL,
-    builtin, compare_project, configuration, file_description, may_pull, may_push, pull_files,
-    pull_offers, pulled_by_others, push_files, push_offers, pushed_by_others, transfer_status,
+    builtin, compare_project, configuration, environment, file_description, may_pull, may_push,
+    pull_files, pull_offers, pulled_by_others, push_files, push_offers, pushed_by_others, runs_app,
+    transfer_status,
 };
 pub use hidden::HIDDEN;
 pub(crate) use hidden::{public_line, stands_in};
@@ -131,31 +133,36 @@ pub fn offered(projects: &[Project], computer: InstanceId) -> Vec<RemoteCommand>
     for p in projects {
         let mine = |c: &&Command| allowed(projects, p, c, computer);
         for c in p.commands.iter().filter(mine) {
-            let description = match builtin(c) {
-                None => c.description.clone(),
-                Some(COMPARE_PROJECT) if c.description.is_empty() => COMPARE_DESCRIPTION.into(),
-                Some(TRANSFER_STATUS) if c.description.is_empty() => STATUS_DESCRIPTION.into(),
-                Some(PUSH_FILES | PULL_FILES | TRANSFER_STATUS | COMPARE_PROJECT)
-                    if !c.description.is_empty() =>
-                {
-                    c.description.clone()
-                }
-                Some(PUSH_FILES) => built_in::PUSH_OLDER.into(),
-                Some(PULL_FILES) => built_in::FOR_AN_OLDER_VERSION.to_string(),
-                // One a newer version wrote, which this one can't do.
-                Some(_) => continue,
-            };
+            let description =
+                match builtin(c) {
+                    None => c.description.clone(),
+                    Some(COMPARE_PROJECT) if c.description.is_empty() => COMPARE_DESCRIPTION.into(),
+                    Some(TRANSFER_STATUS) if c.description.is_empty() => STATUS_DESCRIPTION.into(),
+                    Some(ENVIRONMENT) if c.description.is_empty() => ENVIRONMENT_DESCRIPTION.into(),
+                    Some(
+                        PUSH_FILES | PULL_FILES | TRANSFER_STATUS | COMPARE_PROJECT | ENVIRONMENT,
+                    ) if !c.description.is_empty() => c.description.clone(),
+                    Some(PUSH_FILES) => built_in::PUSH_OLDER.into(),
+                    Some(PULL_FILES) => built_in::FOR_AN_OLDER_VERSION.to_string(),
+                    // One a newer version wrote, which this one can't do.
+                    Some(_) => continue,
+                };
+            let (runs, kind) = (runs_app(c), builtin(c).map(String::from));
             list.push(RemoteCommand {
                 gated: gated(c),
                 project: p.id,
                 project_name: p.name.clone(),
                 id: c.id,
                 label: c.label.clone(),
-                line: public_line(c),
+                line: match runs {
+                    true => ENVIRONMENT_LINE.into(),
+                    false => public_line(c),
+                },
                 description,
                 input_types: c.input_types.clone(),
                 os: Os::current(),
-                builtin: builtin(c).map(String::from),
+                builtin: kind.clone().filter(|_| !runs),
+                app: kind.filter(|_| runs),
                 chain: c
                     .chain
                     .as_ref()

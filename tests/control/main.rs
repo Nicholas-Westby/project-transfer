@@ -24,6 +24,7 @@ mod chains_elsewhere;
 mod compare;
 mod compare_command;
 mod ends;
+mod environment;
 mod events;
 mod file_revision;
 mod groups;

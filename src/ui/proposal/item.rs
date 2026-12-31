@@ -58,9 +58,11 @@ pub fn about(s: &UiState, item: &Item) -> String {
         What::New(_) | What::NewChain(_) => format!("{name} in {project}"),
         What::Delete { .. } => format!("the deletion of {name} in {project}"),
         What::Change(_) | What::ChangeChain(_) => format!("the change to {name} in {project}"),
-        What::PullFiles | What::PushFiles | What::Groups(_) | What::Ignores(_) => {
-            format!("{name} for {project}")
-        }
+        What::PullFiles
+        | What::PushFiles
+        | What::Environment
+        | What::Groups(_)
+        | What::Ignores(_) => format!("{name} for {project}"),
     }
 }
 
@@ -73,9 +75,11 @@ pub fn heading_of(s: &UiState, item: &Item) -> String {
         What::NewChain(_) => format!("New chain: {name} in {project}"),
         What::Delete { .. } => format!("Delete {name} from {project}"),
         What::Change(_) | What::ChangeChain(_) => format!("Change to {name} in {project}"),
-        What::PullFiles | What::PushFiles | What::Groups(_) | What::Ignores(_) => {
-            format!("{name} for {project}")
-        }
+        What::PullFiles
+        | What::PushFiles
+        | What::Environment
+        | What::Groups(_)
+        | What::Ignores(_) => format!("{name} for {project}"),
     }
 }
 
@@ -135,6 +139,9 @@ pub fn card(
         }
         (Some(p), What::PullFiles, _) => pull_files(ui, a.from_name, p),
         (Some(p), What::PushFiles, _) => super::parts::push_files(ui, a.from_name, p),
+        (Some(p), What::Environment, Some(sh)) => {
+            super::command::environment(ui, a, p, item, sh);
+        }
         _ => {}
     }
     // A revision changes nothing about what is gone.
@@ -199,10 +206,8 @@ fn why(ui: &mut Ui, a: &Asked, item: &Item) {
             });
         }
     }
-    let new = matches!(
-        item.what,
-        What::New(_) | What::NewChain(_) | What::PullFiles | What::PushFiles
-    );
+    let new = matches!(item.what, What::New(_) | What::NewChain(_));
+    let new = new || item.what.built_in().is_some();
     if item.state.waiting() && item.reason.is_empty() && !new {
         let from = a.from_name;
         widgets::small_muted(

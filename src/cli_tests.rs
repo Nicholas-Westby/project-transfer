@@ -28,7 +28,7 @@ fn help_names_the_data_folder_in_use() {
     let text = said(&["--help"], Some(Path::new("/data/pt")));
     assert!(text.contains("PROJECT_TRANSFER_HOME  The data folder, now /data/pt"));
     assert!(text.contains("project-transfer restore FILE"), "{text}");
-    for same in [&["-h"][..], &["backup", "--help"], &["restore", "-h"]] {
+    for same in [&["-h"][..], &["backup", "--help"], &["environment", "-h"]] {
         assert_eq!(said(same, None), help(None), "{same:?}");
     }
 }
@@ -49,6 +49,7 @@ fn what_is_typed_wrong_is_said_and_nothing_is_done() {
         (&["backup", "--all"], "There is no option --all."),
         (&["backup", "--confirm"], "There is no option --confirm."),
         (&["backup", "my", "projects.json"], "Put quotes around"),
+        (&["environment", "now"], "nothing to say after environment"),
     ] {
         let problem = problem(typed, &home);
         assert!(problem.contains(says), "{typed:?}: {problem}");
@@ -68,5 +69,16 @@ fn the_command_to_copy_names_the_program_whatever_is_in_its_path() {
         let dir = std::env::split_paths(&dirs).next().unwrap();
         let there = typed_backup(&dir.join("project-transfer"));
         assert_eq!(there, "project-transfer backup");
+    }
+}
+
+/// It needs no data folder, and tells what the app's own program tells.
+#[test]
+fn environment_lists_what_is_here() {
+    let text = said(&["environment"], None);
+    let version = format!("System\n  Project Transfer: {VERSION}\n  OS: ");
+    assert!(text.starts_with(&version), "{text}");
+    for section in ["\nShells\n", "\nVolumes\n", "\nTools\n"] {
+        assert!(text.contains(section), "{text}");
     }
 }

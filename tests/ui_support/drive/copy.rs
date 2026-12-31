@@ -94,6 +94,7 @@ impl Copy {
             hosts: HostSearch::Off,
             updates: Updates::Off,
             control: ControlPort::At(0),
+            program: Some(env!("CARGO_BIN_EXE_project-transfer").into()),
         };
         let store = Store::open_at(dir.join("home")).map_err(|e| format!("{e:#}"))?;
         // Without a window's context a core plays no sound.

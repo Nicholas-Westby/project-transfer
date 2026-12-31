@@ -189,13 +189,11 @@ fn alive_knows_this_process_and_a_finished_one() {
 #[cfg(unix)]
 #[test]
 fn a_program_under_the_source_folder_runs_from_there() {
-    use std::os::unix::fs::PermissionsExt;
     let t = tempfile::tempdir().unwrap();
     let dir = t.path().join("stand-in-target").join("debug");
     std::fs::create_dir_all(&dir).unwrap();
     let program = dir.join("stand-in-xtask");
-    std::fs::write(&program, "#!/bin/sh\necho \"ran with $*\"\n").unwrap();
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::environment::testing::write_script(&program, "echo \"ran with $*\"");
     let step = Step {
         program: ["stand-in-target", "debug", "stand-in-xtask"]
             .iter()

@@ -78,6 +78,7 @@ fn token() -> Vec<RemoteCommand> {
         input_types: Vec::new(),
         os: Os::MacOs,
         builtin: None,
+        app: None,
         chain: None,
     }]
 }

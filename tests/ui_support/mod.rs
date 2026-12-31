@@ -138,6 +138,7 @@ pub fn live(dir: &Path) -> (Arc<AppCore>, Harness<'static, App>) {
         hosts: HostSearch::Off,
         updates: Updates::Off,
         control: project_transfer::core::ControlPort::Never,
+        program: None,
     };
     let core = Arc::new(
         AppCore::start_with(Store::open_at(dir.join("home")).unwrap(), None, opts).unwrap(),

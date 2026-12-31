@@ -3,6 +3,20 @@ use crate::model::Os;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+#[test]
+fn only_a_step_of_a_chain_is_told_of_its_project() {
+    let folder = crate::chain::CHAIN_FOLDER;
+    let gets = |env: &[(String, String)]| {
+        let mut shell = std::process::Command::new("sh");
+        give(&mut shell, env);
+        let told = shell.get_envs().find(|(var, _)| *var == folder);
+        told.map(|(_, value)| value.map(|v| v.to_owned()))
+    };
+    assert_eq!(gets(&[]), Some(None), "taken away");
+    let here = [(folder.to_string(), "/dev/garden".to_string())];
+    assert_eq!(gets(&here), Some(Some("/dev/garden".into())));
+}
+
 fn cmd(line: &str, last: Option<String>) -> Command {
     Command {
         id: uuid::Uuid::new_v4(),

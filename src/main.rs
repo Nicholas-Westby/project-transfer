@@ -5,7 +5,7 @@
 
 use anyhow::Context;
 use eframe::egui;
-use project_transfer::core::AppCore;
+use project_transfer::core::{AppCore, StartOptions};
 use project_transfer::dock::Dock;
 use project_transfer::nap::NoNap;
 use project_transfer::single_copy::{self, Claim};
@@ -79,7 +79,13 @@ fn main() -> anyhow::Result<()> {
         options,
         Box::new(move |cc| {
             theme::install(&cc.egui_ctx);
-            let core = AppCore::start(store, Some(cc.egui_ctx.clone()))?;
+            // As it was started: an update puts another one in its place.
+            let program = std::env::current_exe().ok();
+            let options = StartOptions {
+                program: program.clone(),
+                ..Default::default()
+            };
+            let core = AppCore::start_with(store, Some(cc.egui_ctx.clone()), options)?;
             only.answer_requests(&cc.egui_ctx, core.closes_when_asked());
             #[cfg(unix)]
             core.quit_when_told();
@@ -89,7 +95,7 @@ fn main() -> anyhow::Result<()> {
             let mut app = App::new(Arc::new(core), Box::new(NativePicker))
                 .with_dock(dock)
                 .with_narration();
-            app.view.program = std::env::current_exe().ok();
+            app.view.program = program;
             Ok(Box::new(app))
         }),
     )

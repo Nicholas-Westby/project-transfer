@@ -64,10 +64,10 @@ pub(super) fn grant(
             Some(format!(" {name} can run it only as a step of a chain."))
         }
         What::NewChain(_) if options.no_direct => Some(" Only you can run it.".into()),
-        What::New(_) | What::NewChain(_) if gated => Some(format!(
+        What::New(_) | What::NewChain(_) | What::Environment if gated => Some(format!(
             " It runs on this computer when {name} asks and you approve."
         )),
-        What::New(_) | What::NewChain(_) => {
+        What::New(_) | What::NewChain(_) | What::Environment => {
             Some(format!(" It runs on this computer whenever {name} asks."))
         }
         _ if options.approval => Some(" Runs for other computers need your approval.".into()),

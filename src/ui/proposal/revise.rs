@@ -15,7 +15,11 @@ pub fn editor(
     s: &Shown,
 ) -> Option<String> {
     let prior = match &item.what {
-        What::New(_) | What::NewChain(_) | What::PushFiles | What::PullFiles => None,
+        What::New(_)
+        | What::NewChain(_)
+        | What::PushFiles
+        | What::PullFiles
+        | What::Environment => None,
         What::Change(c) => command(&a.s.projects, item, c.command),
         What::ChangeChain(c) => command(&a.s.projects, item, c.command),
         _ => return None,
@@ -59,6 +63,17 @@ pub fn editor(
         return None;
     };
     widgets::muted(ui, "Your revision");
+    if item.what == What::Environment {
+        tick_mark::checkbox(
+            ui,
+            &mut draft.gated,
+            "Require approval for every remote run",
+        );
+        ui.add_space(8.0);
+        let limits = "Applies to every start, also to yours.";
+        command_fields::rate_limit(ui, &mut draft.text.minimum_s, limits);
+        return draft.check(&item.what, s, &a.s.me.input_types).err();
+    }
     if let Some(kind) = file_grant {
         tick_mark::checkbox(
             ui,

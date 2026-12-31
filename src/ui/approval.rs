@@ -140,6 +140,12 @@ fn review(ui: &mut Ui, ask: &Approval, shown: &mut Shown, previews: &Previews) {
         Some(PULL_FILES) => {
             widgets::caution(ui, "This pull can read all files in these folders.");
         }
+        Some(remote_commands::ENVIRONMENT) => {
+            if c.description.is_empty() {
+                widgets::muted(ui, remote_commands::ENVIRONMENT_DESCRIPTION);
+            }
+            widgets::caution(ui, super::grant_words::ENVIRONMENT_GIVES);
+        }
         _ => {
             widgets::muted(ui, "Runs here and sends output to the requesting computer.");
         }

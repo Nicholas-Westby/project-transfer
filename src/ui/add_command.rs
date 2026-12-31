@@ -37,6 +37,7 @@ pub struct Draft {
     pub(crate) grant: GrantKind,
     pub status: crate::core::FileGrant,
     pub compare: crate::core::FileGrant,
+    pub environment: crate::core::FileGrant,
     pub pushes: crate::core::FileGrant,
     pub picked: Option<SharedCommandId>,
     /// Add the picked one linked rather than as a separate copy.
@@ -71,6 +72,7 @@ impl Draft {
             grant: GrantKind::Pull,
             status: Default::default(),
             compare: Default::default(),
+            environment: Default::default(),
             picked: None,
             linked: true,
             editing: None,
@@ -205,16 +207,15 @@ fn adding(d: &Draft) -> Option<Action> {
                 text.clone(),
             ));
         }
-        if d.grant == GrantKind::Compare {
-            return Some(Action::ConfigureCompare(d.project, d.compare.clone()));
-        }
-        if d.grant == GrantKind::Status {
-            return Some(Action::ConfigureStatus(d.project, d.status.clone()));
-        }
-        if d.grant == GrantKind::Push {
-            return Some(Action::ConfigureFiles(d.project, true, d.pushes.clone()));
-        }
-        return Some(Action::ConfigureFiles(d.project, false, d.pulls.clone()));
+        let grant = match d.grant {
+            GrantKind::Pull => &d.pulls,
+            GrantKind::Push => &d.pushes,
+            GrantKind::Compare => &d.compare,
+            GrantKind::Status => &d.status,
+            GrantKind::Environment => &d.environment,
+        };
+        let configure = super::pull_files::configure;
+        return Some(configure(d.project, d.grant, grant.clone()));
     }
     if !d.from_shared {
         let text = d.text.tidied();

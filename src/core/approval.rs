@@ -150,9 +150,11 @@ impl Approval {
 
 fn folders<'a>(p: &'a Project, c: &Command) -> impl Iterator<Item = &'a PathBuf> + use<'a> {
     let all = remote_commands::builtin(c).is_some();
+    // It works on none.
+    let none = remote_commands::runs_app(c);
     p.folders
         .iter()
-        .filter(move |f| all || f.id == p.primary)
+        .filter(move |f| !none && (all || f.id == p.primary))
         .filter_map(|f| f.local_path.as_ref())
 }
 

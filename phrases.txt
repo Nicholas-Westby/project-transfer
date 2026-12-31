@@ -1,7 +1,9 @@
 0-9A-Za-z
 0.0.0.0
 0.0.0.5
+00GHz
 0cJXL
+1.127.14.1
 10.0.0.0
 10.0.0.1
 10.0.0.2
@@ -141,6 +143,7 @@ AwaySounds
 BadCharOnWindows
 BadSignature
 BaseDirs
+BasicLimitInformation
 BatchItem
 BatchRequest
 BatchStep
@@ -157,6 +160,7 @@ biWidth
 bmHeight
 bmiHeader
 bmWidth
+BogoMIPS
 BoundParameters
 BringBack
 BrokenPipe
@@ -167,6 +171,7 @@ BufferUsages
 BufRead
 BufReader
 BufWriter
+BuildVersion
 BuiltIn
 BumpVersion
 BZh
@@ -186,6 +191,7 @@ cbSize
 CCursor
 CCursorRange
 CentralPanel
+CentralProcessor
 CertificateDer
 CertificateError
 CertificateWithMlKem
@@ -239,6 +245,7 @@ ClippedShape
 CloseFile
 CloseHandle
 CloseOnClickOutside
+CMake
 CmdletBinding
 CoCreateInstance
 CoInitializeEx
@@ -272,6 +279,7 @@ CompressionType
 ComputerMut
 ConfigurationCommand
 ConfigureCompare
+ConfigureEnvironment
 ConfigureFiles
 ConfigureStatus
 ConfirmPairCode
@@ -304,6 +312,9 @@ CStr
 CString
 CurDir
 CurrencySymbol
+CurrentBuildNumber
+CurrentControlSet
+CurrentVersion
 CursorIcon
 CustomType
 DashPunctuation
@@ -337,7 +348,10 @@ DismissNotifications
 DismissPairing
 DismissPairPrompt
 DismissTransfer
+displayName
+DisplayVersion
 DistinguishedName
+DistributionName
 DockItem
 dOCS
 DoubleEndedIterator
@@ -351,6 +365,7 @@ dwForwardDest
 dwForwardMask
 dwForwardMetric1
 dwForwardNextHop
+dwLength
 dwNumEntries
 DynamicImage
 DynValue
@@ -460,22 +475,28 @@ GetCurrentProcess
 GetCurrentThread
 GetDIBits
 GetDiskFreeSpaceExW
+GetDriveTypeW
 GetExitCodeProcess
 GetFile
 GetFileInformationByHandleEx
 GetIpForwardTable
+GetLogicalDrives
+GetLogicalProcessorInformationEx
 GetNamedSecurityInfoW
 GetObjectW
 GetSecurityDescriptorControl
 GetSecurityDescriptorDacl
+GetStdHandle
 GetThumbnail
 GetTokenInformation
+GetVolumeInformationW
 GifEncoder
 GitHub
 GitHub's
 GitignoreBuilder
 GLib
 GLib's
+GlobalMemoryStatusEx
 GlobBuilder
 GlobSet
 GlobSetBuilder
@@ -537,6 +558,8 @@ initWithTitle
 InnerResponse
 InputType
 InputTypeId
+installationPath
+installationVersion
 InstallUpdate
 InstanceId
 InstanceSettings
@@ -561,6 +584,7 @@ IsNormalized
 isPlaying
 isRunning
 IsValidCodePage
+IsWow64Process2
 itemAtIndex
 ItemBody
 ItemProblem
@@ -569,6 +593,7 @@ IThumbnailCache
 JetBrains
 JetBrainsMono
 JetBrainsMono-Regular
+JobObjectExtendedLimitInformation
 JobObjects
 JoinError
 JoinHandle
@@ -578,6 +603,7 @@ JPEGs
 kAudioFormatFlagIsPacked
 kAudioFormatFlagIsSignedInteger
 kAudioFormatLinearPCM
+kB
 kCFStringNormalizationFormC
 kCGColorSpaceSRGB
 KeepOpen
@@ -597,6 +623,7 @@ LegalPad
 LetCommandTravel
 LetPullFiles
 LetPushFiles
+LimitFlags
 LineEnd
 LineSegment
 LinkSharedCommand
@@ -608,12 +635,14 @@ LocalHost
 LocalShare
 LocalThumbnailCache
 LogLevel
+LongPathsEnabled
 lpData
 LSMinimumSystemVersion
 MacBook
 MacOS
 MacOs
 macOS
+MacOSX
 MainThreadMarker
 MakeDir
 makeKeyAndOrderFront
@@ -631,6 +660,9 @@ mBytesPerFrame
 mBytesPerPacket
 mChannelsPerFrame
 mDNS
+MemAvailable
+MemFree
+MemTotal
 MenuBar
 MenuButton
 MenuFn
@@ -843,6 +875,8 @@ PopupKind
 PostToolUse
 PowerShell
 PowerShell's
+PowerShellEngine
+PowerShellVersion
 PreCommit
 PremultipliedLast
 PrepareBatch
@@ -852,7 +886,10 @@ PreviewNotification
 PrivateKeyDer
 PrivateUse
 processInfo
+ProcessorNameString
+productDisplayVersion
 ProductName
+ProgramFiles
 ProgramPanel
 ProgressBar
 ProgressIndicator
@@ -920,6 +957,11 @@ RecvTimeoutError
 RefCell
 RefCnt
 ReFS
+RegCloseKey
+RegEnumKeyExW
+RegGetValueW
+RegOpenKeyExW
+RelationProcessorCore
 RemoteAsk
 RemoteAt
 RemoteCommand
@@ -943,6 +985,7 @@ RenderPassDescriptor
 RenderState
 representationTypes
 RequestUserAttention
+requiresAny
 ReservedOnWindows
 ResizeDirection
 ResizeEast
@@ -1001,6 +1044,8 @@ ScrollSource
 ScrollStyle
 ScrollUp
 ScrollView
+SDKs
+SDKSettings
 SecretDraft
 SecretId
 SecureString
@@ -1041,8 +1086,10 @@ SetControlTransfers
 setDelegate
 SetDescription
 SetFolderPath
+SetHandleInformation
 SetIgnores
 SetIn
+SetInformationJobObject
 SetInputTypes
 SetListWidth
 SetMtime
@@ -1068,6 +1115,7 @@ SetTakeProposals
 setTarget
 SetTextSize
 SetTheme
+SetThreadErrorMode
 SetThreadPriority
 SetTours
 SetValue
@@ -1136,6 +1184,8 @@ SyncProject
 SyncSender
 SysRng
 SystemFontProvider
+SystemInformation
+SystemRoot
 SystemTime
 TakeFiles
 TakeProposals
@@ -1223,6 +1273,8 @@ UiBuilder
 UiKind
 UiStack
 UiState
+ullAvailPhys
+ullTotalPhys
 UnboundedReceiver
 UnboundedSender
 UnexpectedEof
@@ -1249,7 +1301,9 @@ ViewportBuilder
 ViewportCommand
 ViewportId
 VirtualBox
+VisualStudio
 VolumeSerialNumber
+vV
 WaitAnswer
 WaitForSingleObject
 WAVEfmt
@@ -1278,6 +1332,7 @@ WidgetInfo
 WidgetRect
 WidgetText
 WindowFocused
+WindowsApps
 WindowsResource
 WinSock
 WithdrawProposal
@@ -1298,6 +1353,7 @@ x0C
 x2Qd
 xAAyy
 xAB-1234
+XcodeDefault
 XGlobalHeader
 XHeader
 ZipArchive

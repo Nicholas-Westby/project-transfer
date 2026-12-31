@@ -24,6 +24,7 @@ mod proposal_item;
 mod proposal_moves;
 mod proposal_options;
 pub mod proposal_said;
+mod proposal_sent;
 pub mod proposal_steps;
 pub mod pull;
 mod pull_notes;

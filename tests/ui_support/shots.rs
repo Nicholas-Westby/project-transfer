@@ -8,6 +8,7 @@ mod chains_elsewhere;
 mod commands;
 mod compact;
 mod compare;
+mod environment;
 mod file_grants;
 mod files;
 mod groups;
@@ -274,6 +275,7 @@ pub fn all(dir: &Path) {
     suggestions::all(dir);
     file_grants::all(dir);
     compare::all(dir);
+    environment::all(dir);
     scratchpad::all(dir);
     scratchpad::files(dir);
     scratchpad::low(dir);

@@ -28,6 +28,9 @@ pub struct StartOptions {
     /// Where the control API answers other programs on this computer,
     /// while the settings have it on.
     pub control: ControlPort,
+    /// This app's own program, which Environment runs. None for a copy
+    /// that can't say: a test's own program would run its tests.
+    pub program: Option<PathBuf>,
 }
 
 impl Default for StartOptions {
@@ -40,6 +43,7 @@ impl Default for StartOptions {
             hosts: HostSearch::Usual,
             updates: Updates::for_this_copy(),
             control: ControlPort::At(CONTROL_PORT),
+            program: None,
         }
     }
 }

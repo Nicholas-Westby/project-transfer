@@ -41,6 +41,7 @@ fn start_with(dir: &Path, control: ControlPort) -> AppCore {
         hosts: HostSearch::Off,
         updates: Updates::Off,
         control,
+        program: Some(env!("CARGO_BIN_EXE_project-transfer").into()),
     };
     let core = AppCore::start_with(Store::open_at(dir.join("home")).unwrap(), None, opts).unwrap();
     core.act(Action::SetProjectsFolder(dir.join("Dev")));
@@ -113,7 +114,8 @@ pub fn pairing_between(a: AppCore, b: AppCore, offered: Permissions) -> (AppCore
     wait(&a, "B to be found", |s| {
         s.discovered.iter().any(|d| d.id == b_id)
     });
-    let target = a.state().discovered[0].clone();
+    let found = a.state().discovered.clone();
+    let target = found.into_iter().find(|d| d.id == b_id).unwrap();
     a.act(Action::Pair {
         target,
         requested: ALL,

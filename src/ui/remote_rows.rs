@@ -16,11 +16,15 @@ use super::widgets::{self, mono, plural};
 use super::{App, Sheet, between, links, remote_sheet, rows, update};
 use crate::command_inputs;
 use crate::core::{Action, PeerView, UiState};
-use crate::model::ProjectId;
+use crate::model::{Project, ProjectId};
 use crate::protocol::{RemoteCommand, RunOf};
+use crate::remote_commands::ENVIRONMENT_DESCRIPTION;
 use egui::{Button, Label, RichText, Ui};
 
 const CHAIN: &str = "Runs several commands there, one after another.";
+
+/// In a row of Environment, in place of a script.
+pub(super) const ENVIRONMENT_FINDS: &str = "System, shells, volumes and developer tools";
 
 /// The selected computer and what it runs for this one, if anything.
 pub(super) fn offered(s: &UiState) -> Option<(&PeerView, &[RemoteCommand])> {
@@ -46,6 +50,14 @@ pub(super) fn row_of(peer: &PeerView, c: &RemoteCommand, in_list: bool) -> Strin
         true => format!("{} in {}", c.label, c.project_name),
         false => format!("{} on {}", c.label, peer.peer.name),
     }
+}
+
+/// Whether this computer keeps a command of the same name in the project,
+/// as each calls its Environment the same.
+fn has_twin(s: &UiState, c: &RemoteCommand) -> bool {
+    let same = |p: &&Project| p.id == c.project || p.name == c.project_name;
+    let mut own = s.projects.iter().filter(same).flat_map(|p| &p.commands);
+    own.any(|mine| !mine.deleted && mine.label == c.label)
 }
 
 impl App {
@@ -87,8 +99,8 @@ impl App {
         // Only one the app has built in looks at both computers.
         let ends = between::there(peer, c);
         // The command line gives way to the button on the right.
-        let row = match in_list {
-            true => format!("{} in {}", c.label, c.project_name),
+        let row = match in_list || has_twin(s, c) {
+            true => row_of(peer, c, in_list),
             false => c.label.clone(),
         };
         let (start, stop) = rows::command(
@@ -131,6 +143,13 @@ impl App {
                 }
                 // In full on hover: there is no editor to read it in.
                 match &c.chain {
+                    // Its line is for a version that doesn't know it.
+                    None if c.app.is_some() => {
+                        let of = row_of(peer, c, in_list);
+                        super::tips::row_badge(ui, "Built in", &of, ENVIRONMENT_DESCRIPTION);
+                        let look = |t: &str| RichText::new(t).color(pal.muted());
+                        rows::script(ui, ENVIRONMENT_FINDS, look, 0.0, after);
+                    }
                     Some(outline) => {
                         super::tips::row_badge(ui, "Chain", &row_of(peer, c, in_list), CHAIN);
                         let look = |t: &str| RichText::new(t).color(pal.muted());
@@ -175,7 +194,8 @@ impl App {
         if let Some(ends) = &ends {
             between::line(ui, ends);
         }
-        if !c.description.is_empty() {
+        let known = c.app.is_some() && c.description == ENVIRONMENT_DESCRIPTION;
+        if !c.description.is_empty() && !known {
             let text = RichText::new(&c.description).small().color(pal.muted());
             ui.add(Label::new(text).wrap());
         }
@@ -185,7 +205,11 @@ impl App {
         if stop {
             self.act(Action::StopRemote(host, c.project, c.id));
         }
-        output_panel(ui, &mut self.view, last, &format!("{row} on {name}"));
+        let of = match in_list {
+            true => format!("{row} on {name}"),
+            false => row_of(peer, c, false),
+        };
+        output_panel(ui, &mut self.view, last, &of);
     }
 
     /// Runs at once, or asks for the values of its inputs first. Its text

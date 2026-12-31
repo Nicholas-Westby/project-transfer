@@ -224,6 +224,7 @@ pub(super) fn offer(label: &str, line: &str, builtin: Option<&str>) -> Offered {
             input_types,
             os: crate::model::Os::MacOs,
             builtin: builtin.map(String::from),
+            app: None,
             chain: None,
         },
     }

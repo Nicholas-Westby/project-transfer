@@ -3,7 +3,7 @@
 //! computer that proposes it checks what it can first, to say so sooner;
 //! only these checks decide.
 
-use super::parts::{Wanted, change, changes, file_offer, new, ran_for};
+use super::parts::{Wanted, change, changes, new, offer, ran_for};
 use super::text::{self, tidy_line};
 use super::wire::{ItemProblem, Proposed, ProposedItem};
 use super::{Item, MAX_ITEMS, State, What, chains};
@@ -116,7 +116,10 @@ pub fn words(item: &ProposedItem) -> Option<String> {
                 .or_else(|| described(description))
                 .or_else(|| steps.as_ref().and_then(chains::words))
         }
-        Proposed::PullFiles | Proposed::PushFiles | Proposed::Delete { .. } => None,
+        Proposed::PullFiles
+        | Proposed::PushFiles
+        | Proposed::Environment
+        | Proposed::Delete { .. } => None,
     }
 }
 
@@ -230,8 +233,9 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
                 label: c.label.clone(),
             }
         }
-        Proposed::PushFiles => file_offer(p, me, earlier, true)?,
-        Proposed::PullFiles => file_offer(p, me, earlier, false)?,
+        Proposed::PushFiles => offer(p, me, earlier, What::PushFiles)?,
+        Proposed::PullFiles => offer(p, me, earlier, What::PullFiles)?,
+        Proposed::Environment => offer(p, me, earlier, What::Environment)?,
     };
     // In any project: a chain can run commands of others.
     for other in earlier {

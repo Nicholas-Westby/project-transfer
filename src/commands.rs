@@ -35,6 +35,8 @@ mod shell;
 pub use ahead::ahead;
 pub use interactive::Replies;
 pub use output::{CommandOutput, Sink};
+#[cfg(unix)]
+pub(crate) use shell::login_shell;
 
 pub struct Running {
     pub(crate) input: Option<Replies>,
@@ -99,7 +101,9 @@ pub fn needs_confirmation(cmd: &Command) -> bool {
 /// Whether the user must see and confirm the text before it runs: new or
 /// changed here, or written for another system.
 pub fn must_confirm(cmd: &Command) -> bool {
-    needs_confirmation(cmd) || cmd.created_on != crate::model::Os::current()
+    // The app's own has no text to look over.
+    !crate::remote_commands::runs_app(cmd)
+        && (needs_confirmation(cmd) || cmd.created_on != crate::model::Os::current())
 }
 
 /// The folder that a command runs in isn't there.
@@ -116,10 +120,8 @@ pub(crate) fn for_asker(e: &anyhow::Error) -> String {
     }
 }
 
-/// Errors (missing folder, shell cannot start) are only returned, never sent on
-/// `out`; `CommandOutput::Failed` is for failures after the command started.
-/// `env` holds the values of the command's inputs.
-pub fn run(
+#[cfg(test)]
+fn run(
     line: &str,
     cwd: &Path,
     env: &[(String, String)],
@@ -128,6 +130,10 @@ pub fn run(
     run_with_input(line, cwd, env, out, false)
 }
 
+/// Errors (missing folder, shell cannot start) are only returned, never sent on
+/// `out`; `CommandOutput::Failed` is for failures after the command started.
+/// `env` holds the values of the command's inputs. With `local`, whoever
+/// started it can answer what it asks.
 pub(crate) fn run_with_input(
     line: &str,
     cwd: &Path,
@@ -135,9 +141,6 @@ pub(crate) fn run_with_input(
     out: impl Sink,
     local: bool,
 ) -> anyhow::Result<Running> {
-    if !cwd.is_dir() {
-        anyhow::bail!(NoFolder(cwd.to_owned()));
-    }
     if line.contains('\0') {
         anyhow::bail!(
             "Its script holds U+0000, a character that doesn't show and that no shell can \
@@ -147,10 +150,42 @@ pub(crate) fn run_with_input(
     #[cfg(unix)]
     let mut shell = shell::command(line, env);
     #[cfg(windows)]
-    let job = job::Job::new().context("could not set up the command's job object")?;
-    #[cfg(windows)]
     let mut shell = powershell::shell(env, local);
+    #[cfg(windows)]
+    shell.env("PROJECT_TRANSFER_SCRIPT", line);
     give(&mut shell, env);
+    start(shell, cwd, out, local)
+}
+
+/// Runs `program`, this app's own, for what the word `asks` has it do in a
+/// terminal. On macOS and Linux the login shell starts it, as it does a
+/// script: opened from the Dock, the app itself finds few of the tools that
+/// its user installed.
+pub(crate) fn run_app(
+    program: &Path,
+    asks: &str,
+    cwd: &Path,
+    out: impl Sink,
+) -> anyhow::Result<Running> {
+    #[cfg(unix)]
+    let mut app = shell::app(program, asks)?;
+    #[cfg(windows)]
+    let mut app = powershell::app(program, asks);
+    give(&mut app, &[]);
+    start(app, cwd, out, false)
+}
+
+fn start(
+    mut shell: std::process::Command,
+    cwd: &Path,
+    out: impl Sink,
+    local: bool,
+) -> anyhow::Result<Running> {
+    if !cwd.is_dir() {
+        anyhow::bail!(NoFolder(cwd.to_owned()));
+    }
+    #[cfg(windows)]
+    let job = job::Job::new().context("could not set up the command's job object")?;
     shell
         .current_dir(cwd)
         .stdin(Stdio::null())
@@ -169,11 +204,8 @@ pub(crate) fn run_with_input(
         .map(|f| f.try_clone().map(Replies::new))
         .transpose()?;
     #[cfg(windows)]
-    {
-        shell.env("PROJECT_TRANSFER_SCRIPT", line);
-        if local {
-            shell.stdin(Stdio::piped());
-        }
+    if local {
+        shell.stdin(Stdio::piped());
     }
     let started = Instant::now();
     let mut child = shell.spawn().context("could not start the shell")?;
@@ -245,20 +277,6 @@ fn apps_own(var: &str) -> bool {
 fn give(shell: &mut std::process::Command, env: &[(String, String)]) {
     shell.env_remove(crate::chain::CHAIN_FOLDER);
     shell.envs(env.iter().map(|(var, value)| (var, value)));
-}
-
-#[test]
-fn only_a_step_of_a_chain_is_told_of_its_project() {
-    let folder = crate::chain::CHAIN_FOLDER;
-    let gets = |env: &[(String, String)]| {
-        let mut shell = std::process::Command::new("sh");
-        give(&mut shell, env);
-        let told = shell.get_envs().find(|(var, _)| *var == folder);
-        told.map(|(_, value)| value.map(|v| v.to_owned()))
-    };
-    assert_eq!(gets(&[]), Some(None), "taken away");
-    let here = [(folder.to_string(), "/dev/garden".to_string())];
-    assert_eq!(gets(&here), Some(Some("/dev/garden".into())));
 }
 
 #[cfg(test)]

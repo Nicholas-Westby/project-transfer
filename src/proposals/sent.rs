@@ -18,6 +18,7 @@ pub enum Kind {
     Delete,
     PullFiles,
     PushFiles,
+    Environment,
 }
 
 impl Kind {
@@ -33,6 +34,7 @@ impl Kind {
             Kind::Delete => "delete",
             Kind::PullFiles => "pull_files",
             Kind::PushFiles => "push_files",
+            Kind::Environment => "environment",
         }
     }
 }

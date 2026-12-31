@@ -145,6 +145,7 @@ impl AppCore {
                 crate::sound::Speaker::silent()
             }),
             folders: Arc::new(super::file_manager::Shower::new(window)),
+            program: opts.program.map(Arc::new),
         };
 
         for listener in listeners {

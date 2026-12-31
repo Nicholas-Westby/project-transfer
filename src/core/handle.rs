@@ -264,6 +264,10 @@ impl Core {
                 self.let_files(p, grant, super::pull_files::GrantKind::Status)
                     .await
             }
+            Action::ConfigureEnvironment(p, grant) => {
+                self.let_files(p, grant, super::GrantKind::Environment)
+                    .await
+            }
             Action::ConfigureFiles(p, push, grant) => {
                 self.let_files(
                     p,

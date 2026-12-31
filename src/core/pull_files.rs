@@ -7,7 +7,8 @@ use super::{Core, name_list};
 use crate::model::{Command, InstanceId, Peer, ProjectId};
 use crate::remote_commands::{self, PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL};
 use crate::remote_commands::{
-    COMPARE_PROJECT, COMPARE_PROJECT_LABEL, TRANSFER_STATUS, TRANSFER_STATUS_LABEL, may_anyway,
+    COMPARE_PROJECT, COMPARE_PROJECT_LABEL, ENVIRONMENT, ENVIRONMENT_LABEL, TRANSFER_STATUS,
+    TRANSFER_STATUS_LABEL, may_anyway, runs_app,
 };
 use crate::transfer::projects::now_ms;
 
@@ -16,7 +17,7 @@ pub struct FileGrant {
     pub computers: Vec<InstanceId>,
     pub description: String,
     pub gated: bool,
-    /// For a read-only check. Transfers have several independent grants.
+    /// For what only reads. Transfers have several independent grants.
     pub minimum_s: Option<std::num::NonZeroU32>,
 }
 
@@ -26,6 +27,7 @@ pub(crate) enum GrantKind {
     Push,
     Status,
     Compare,
+    Environment,
 }
 
 impl GrantKind {
@@ -36,6 +38,7 @@ impl GrantKind {
             GrantKind::Push => (PUSH_FILES, PUSH_FILES_LABEL),
             GrantKind::Compare => (COMPARE_PROJECT, COMPARE_PROJECT_LABEL),
             GrantKind::Status => (TRANSFER_STATUS, TRANSFER_STATUS_LABEL),
+            GrantKind::Environment => (ENVIRONMENT, ENVIRONMENT_LABEL),
         }
     }
 }
@@ -85,7 +88,8 @@ fn configure(
         if ids.is_empty() && kind == GrantKind::Status {
             return Err("Tick a paired computer to let it check transfer status.".into());
         }
-        if ids.is_empty() {
+        // Its user can run Environment, for whoever else that is.
+        if ids.is_empty() && kind != GrantKind::Environment {
             return Err(if push {
                 "Tick a paired computer to let it push files here.".into()
             } else {
@@ -97,11 +101,12 @@ fn configure(
             GrantKind::Push => remote_commands::push_files,
             GrantKind::Compare => remote_commands::compare_project,
             GrantKind::Status => remote_commands::transfer_status,
+            GrantKind::Environment => remote_commands::environment,
         };
         p.commands.push(make(&ids, now_ms()));
         p.commands.last_mut().unwrap()
     };
-    if matches!(kind, GrantKind::Compare | GrantKind::Status) {
+    if !matches!(kind, GrantKind::Pull | GrantKind::Push) {
         c.minimum_s = grant.minimum_s;
     }
     c.description = grant
@@ -129,6 +134,15 @@ fn configure(
         });
     }
     let ask = they_ask(&names);
+    if kind == GrantKind::Environment {
+        let runs = match (names.is_empty(), grant.gated) {
+            (true, _) => "Only you can run it.".into(),
+            (_, true) => format!("Each run by {who} needs your approval."),
+            _ => format!("{who} can run it whenever {ask}."),
+        };
+        let done = if added { "Added" } else { "Saved" };
+        return Ok(format!("{done} `{label}` in `{name}`. {runs}"));
+    }
     let detail = match (push, names.is_empty(), grant.gated, added) {
         (true, true, _, _) => format!("No computer may use `{label}` for `{name}` now."),
         (false, true, _, _) => {
@@ -185,6 +199,9 @@ pub(super) fn not_for(c: &Command, what: Not) -> Option<String> {
         return Some(why);
     }
     remote_commands::builtin(c)?;
+    if runs_app(c) && matches!(what, Not::Run) {
+        return None;
+    }
     let label = &c.label;
     if crate::backup::Operation::of(c).is_some() {
         return Some(format!(
@@ -205,6 +222,14 @@ pub(super) fn not_for(c: &Command, what: Not) -> Option<String> {
         ));
     }
     Some(match what {
+        Not::Edited if runs_app(c) => {
+            format!(
+                "`{label}` is built in and has no text to change. Its Edit says who may run it."
+            )
+        }
+        Not::SentOut if runs_app(c) => {
+            format!("`{label}` is built in and stays on this computer.")
+        }
         Not::Edited => {
             format!("`{label}` is built in and has no text to change. Its Edit says who may pull.")
         }

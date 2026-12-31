@@ -14,6 +14,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use project_transfer::core::{CommandRun, History, PastRun, RunStatus, UiState};
 use project_transfer::model::groups::Row;
 use project_transfer::model::{CommandView, TextSize};
+use project_transfer::remote_commands::{environment, offered};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -52,6 +53,13 @@ fn list(set: fn(&mut UiState)) -> (Arc<FakeBackend>, H) {
         // One with all there is to do with a command.
         let last = s.projects[0].commands.last_mut();
         last.expect("Café crème and names").linked_to = Some(Uuid::from_u128(9));
+        // What the app does itself runs in its row too, here and there.
+        let own = environment(&[DESKTOP], 5);
+        let mut theirs = s.projects[0].clone();
+        theirs.commands = vec![environment(&[s.me.id], 6)];
+        s.projects[0].commands.push(own);
+        let offers = s.remote_commands.get_mut(&DESKTOP).unwrap();
+        offers.extend(offered(&[theirs], s.me.id));
         none_ran(s);
         set(s);
     });
@@ -126,7 +134,7 @@ fn nor_does_it_with_larger_text() {
 
 #[test]
 fn nor_in_the_list_of_a_computers_commands() {
-    let open = |h: &mut H| click(h, "2 remote commands");
+    let open = |h: &mut H| click(h, "3 remote commands");
     stays(|_| (), open, (300..=1300).step_by(10));
 }
 

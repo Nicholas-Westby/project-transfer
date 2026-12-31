@@ -69,6 +69,7 @@ mod tests {
             input_types: Vec::new(),
             os: crate::model::Os::Linux,
             builtin: Some(builtin.into()),
+            app: None,
             chain: None,
         }
     }

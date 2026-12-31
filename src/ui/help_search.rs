@@ -73,6 +73,11 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Under Add command → Built-in commands, choose Compare project and tick a paired computer. Run it on that computer to list file and description differences without copying anything. It reads every file, so it also lists one that changed while keeping its size and time, which a transfer leaves as it is. Transfer status gives just the likely direction.",
     ),
     (
+        "Environment",
+        "built-in system information os version ram memory cpu disk volumes shells tools node bun rust python git installed compatible doctor",
+        "Under Add command → Built-in commands, Environment lists this computer's system, processor, memory, volumes, shells and developer tools with their versions. It changes nothing and takes a few seconds. Tick the paired computers that may run it, and they can check whether what they build fits this one.",
+    ),
+    (
         "Pictures and videos",
         "image photo screenshot png jpg gif animation heic pdf thumbnail still compare overlay slider heat map pixels zoom actual size",
         "Click a picture in a preview, or choose Diff or View beside it on the project's page. Two copies show side by side. Slider puts one over the other with a line to drag between them, and Difference lights up what differs, with a box round each place. Tick Actual size to see a large picture at its own size, then drag or scroll to move both copies, or press ‹ and › to go from one place that differs to the next. Of a GIF that moves the first frame shows, and of a video, a PDF or a HEIC picture a still, where the system of the computer that has it can make one.",

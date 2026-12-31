@@ -102,3 +102,30 @@ fn a_plain_command_is_offered_as_no_built_in() {
     let all = [project(100, "garden", vec![token])];
     assert_eq!(offered(&all, id(SANDBOX))[0].builtin, None);
 }
+
+/// A version from before it takes any `builtin` it doesn't know for Pull
+/// files, and so gets this one as a command that prints something.
+#[test]
+fn environment_is_offered_as_a_command_an_older_version_can_run() {
+    let mut c = environment(&[id(SANDBOX)], 20);
+    assert!(runs_app(&c) && kept_here(&c) && !paused(&c));
+    assert!(!runs_app(&pulled_by(&[SANDBOX])));
+    let sent = |c: &Command| {
+        let all = [project(100, "garden", vec![c.clone()])];
+        offered(&all, id(SANDBOX)).remove(0)
+    };
+    let one = sent(&c);
+    assert_eq!(
+        (one.builtin.as_deref(), one.built_in()),
+        (None, Some(ENVIRONMENT))
+    );
+    assert_eq!(one.line, ENVIRONMENT_LINE);
+    assert_eq!(one.description, ENVIRONMENT_DESCRIPTION);
+    c.description = "Read it before you build".into();
+    assert_eq!(sent(&c).description, "Read it before you build");
+    // It is no leave to copy anything.
+    let all = [project(100, "garden", vec![c])];
+    assert!(!may_pull(&all, id(100), id(SANDBOX)));
+    assert!(!may_push(&all, id(100), id(SANDBOX)));
+    assert!(pull_offers(&offered(&all, id(SANDBOX))).is_empty());
+}

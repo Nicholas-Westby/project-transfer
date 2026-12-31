@@ -56,6 +56,7 @@ fn offered(n: u128, label: &str, project: u128, builtin: Option<&str>) -> Remote
         input_types: Vec::new(),
         os: Os::MacOs,
         builtin: builtin.map(String::from),
+        app: None,
         chain: None,
     }
 }

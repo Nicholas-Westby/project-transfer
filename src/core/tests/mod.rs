@@ -62,6 +62,7 @@ pub(super) fn opts(dir: &Path) -> StartOptions {
         hosts: HostSearch::Off,
         updates: Updates::Off,
         control: ControlPort::Never,
+        program: None,
     }
 }
 

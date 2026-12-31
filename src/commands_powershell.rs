@@ -2,9 +2,20 @@
 //! gets a prompt reader. Both local and remote output is decoded as UTF-8.
 
 #[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// This app's own program, which needs no shell: it finds what one would.
+#[cfg(windows)]
+pub(super) fn app(program: &std::path::Path, asks: &str) -> std::process::Command {
+    use std::os::windows::process::CommandExt;
+    let mut c = std::process::Command::new(program);
+    c.arg(asks).creation_flags(CREATE_NO_WINDOW);
+    c
+}
+
+#[cfg(windows)]
 pub(super) fn shell(env: &[(String, String)], local: bool) -> std::process::Command {
     use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     // Set the console code page, since changing only Console.Out misses
     // stderr and the output of native programs such as cmd.exe.
     let mut setup = variables(env);

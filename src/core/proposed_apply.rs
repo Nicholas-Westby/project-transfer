@@ -11,7 +11,7 @@ use crate::chain;
 use crate::command_text::CommandText;
 use crate::model::{Command, CommandId, InstanceId, Os, Permissions, Project, ProjectId};
 use crate::proposals::{Received, What, taken};
-use crate::remote_commands::{self, PULL_FILES, PULL_FILES_LABEL};
+use crate::remote_commands;
 use crate::shared_commands::stamp_after;
 use crate::transfer::projects::now_ms;
 
@@ -119,37 +119,27 @@ pub(super) fn apply(
             | What::Delete { .. },
             None,
         ) => Err("The command this change is to is gone from this computer. Reject it.".into()),
-        (What::PushFiles | What::PullFiles, None) | (What::Groups(_) | What::Ignores(_), _) => {
-            Err(CHANGED.into())
-        }
-        (What::PushFiles, Some(_)) => {
-            if p.commands.iter().any(|c| {
-                !c.deleted && remote_commands::builtin(c) == Some(remote_commands::PUSH_FILES)
-            }) {
-                return Err(format!(
-                    "`{name}` has Push files now. Review its permissions in the project and reject this proposal."
-                ));
-            }
-            let c = remote_commands::push_files(&[from], now_ms());
-            let id = c.id;
-            p.commands.push(c);
-            Ok((id, format!("Added Push files to `{name}`.")))
-        }
-        (What::PullFiles, Some(_)) => {
-            let has = |c: &Command| !c.deleted && remote_commands::builtin(c) == Some(PULL_FILES);
+        (What::PushFiles | What::PullFiles | What::Environment, None)
+        | (What::Groups(_) | What::Ignores(_), _) => Err(CHANGED.into()),
+        (What::PushFiles | What::PullFiles | What::Environment, Some(text)) => {
+            let (kind, label) = item.what.built_in().ok_or(CHANGED)?;
+            let has = |c: &Command| !c.deleted && remote_commands::builtin(c) == Some(kind);
             if p.commands.iter().any(has) {
                 return Err(format!(
-                    "`{name}` has `{PULL_FILES_LABEL}` now. To let {from_name} pull its files, \
-                     tick it for `{PULL_FILES_LABEL}` there, and reject this."
+                    "`{name}` has `{label}` now. To let {from_name} use it, tick it for `{label}` \
+                     there, and reject this."
                 ));
             }
-            let c = remote_commands::pull_files(&[from], now_ms());
+            let mut c = match item.what {
+                What::PushFiles => remote_commands::push_files(&[from], now_ms()),
+                What::PullFiles => remote_commands::pull_files(&[from], now_ms()),
+                _ => remote_commands::environment(&[from], now_ms()),
+            };
+            c.minimum_s = text.minimum_s;
             let id = c.id;
             p.commands.push(c);
-            Ok((
-                id,
-                format!("Added `{PULL_FILES_LABEL}` to `{name}`, as {from_name} proposed."),
-            ))
+            let done = format!("Added `{label}` to `{name}`, as {from_name} proposed.");
+            Ok((id, done))
         }
     }
 }

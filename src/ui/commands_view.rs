@@ -19,6 +19,7 @@ use super::{
 use crate::core::{Action, UiState};
 use crate::model::groups::Fold;
 use crate::model::{Command, CommandId, CommandView, Os, Project, ProjectId};
+use crate::remote_commands;
 use egui::{Label, RichText, Ui};
 
 impl App {
@@ -114,7 +115,9 @@ impl App {
         if let Some(op) = crate::backup::Operation::of(c) {
             return self.configuration_row(s, ui, p, c, op);
         }
-        if crate::remote_commands::builtin(c).is_some() {
+        // The app runs this one itself, with all a run has.
+        let app = remote_commands::runs_app(c);
+        if remote_commands::builtin(c).is_some() && !app {
             return self.builtin_row(ui, s, p, c);
         }
         let pal = Palette::of(ui.ctx());
@@ -150,18 +153,28 @@ impl App {
                     let what = super::chain_remote::runs_commands_of(&s.projects, p, chain);
                     super::tips::row_badge(ui, "Chain", &c.label, what);
                 }
-                remote_box::kept_badge(ui, s, p, c);
-                let note = (c.created_on != Os::current()).then(|| {
+                if app {
+                    let does = remote_commands::ENVIRONMENT_DESCRIPTION;
+                    super::tips::row_badge(ui, "Built in", &c.label, does);
+                }
+                // None of the app's own travels, so nothing says it stays.
+                if !app || remote_commands::runs_for_others(c) {
+                    remote_box::kept_badge(ui, s, p, c);
+                }
+                let note = (c.created_on != Os::current() && !app).then(|| {
                     let text = format!("Made on {}", os_name(c.created_on));
                     RichText::new(text).small().color(pal.muted())
                 });
                 let behind = note.as_ref().map_or(0.0, |n| {
                     widgets::text_width(ui, n.clone()) + ui.spacing().item_spacing.x
                 });
-                if let Some(chain) = &c.chain {
-                    let summary = super::chain_editor::summary(chain);
+                let words = match &c.chain {
+                    Some(chain) => Some(super::chain_editor::summary(chain)),
+                    None => app.then(|| super::remote_rows::ENVIRONMENT_FINDS.to_string()),
+                };
+                if let Some(words) = words {
                     let look = |t: &str| RichText::new(t).color(pal.muted());
-                    rows::script(ui, &summary, look, behind, after);
+                    rows::script(ui, &words, look, behind, after);
                 } else {
                     let look = |t: &str| mono(t).color(pal.muted());
                     rows::script(ui, &c.line, look, behind, after);
@@ -204,7 +217,9 @@ impl App {
             self.view.confirm = Some(Confirm::DeleteCommand(p.id, c.id));
         }
         if edit {
-            self.view.sheet = if let Some(chain) = &c.chain {
+            self.view.sheet = if app {
+                Sheet::PullFiles(super::pull_files::Draft::of(p.id, c))
+            } else if let Some(chain) = &c.chain {
                 Sheet::EditChain(super::chain_editor::Draft::edit(&s.projects, p, c, chain))
             } else {
                 Sheet::EditCommand(command_editor::Draft::of(p.id, c))

@@ -31,6 +31,16 @@ pub fn new(ui: &mut Ui, a: &Asked, p: &Project, item: &Item, n: &NewCommand, sho
     options::secrets_left_out(ui, a, &shown.after);
 }
 
+/// Environment for `p`: nothing of it is the other computer's to choose.
+pub fn environment(ui: &mut Ui, a: &Asked, p: &Project, item: &Item, shown: &Shown) {
+    fact(ui, "Project", &p.name, false);
+    options::facts(ui, a, item, None, shown);
+    widgets::muted(ui, crate::remote_commands::ENVIRONMENT_DESCRIPTION);
+    options::runs_for(ui, a.from_name, item, false);
+    options::runs(ui, a, item, false);
+    widgets::small_muted(ui, crate::ui::grant_words::ENVIRONMENT_GIVES);
+}
+
 /// The change `c` to one, with what it is now beside it.
 pub fn change(ui: &mut Ui, a: &Asked, p: &Project, item: &Item, c: &Change, shown: &Shown) {
     let Some(now) = command(&a.s.projects, item, c.command) else {

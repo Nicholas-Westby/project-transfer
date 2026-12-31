@@ -50,6 +50,7 @@ pub use history_files::{Kept, PREVIEWS, PastFile};
 mod ignore_list;
 mod input_types;
 mod installing;
+mod launch;
 mod library;
 mod listen;
 mod net_events;
@@ -215,6 +216,8 @@ struct Core {
     speaker: Arc<crate::sound::Speaker>,
     /// What shows a folder, which is nothing for a copy without a window.
     folders: Arc<file_manager::Shower>,
+    /// This app's own program, where it is known.
+    program: Option<Arc<PathBuf>>,
 }
 
 /// A panic in one task must not wedge every other user of the lock.

@@ -14,6 +14,7 @@ pub mod control;
 pub mod core;
 pub mod discovery;
 pub mod dock;
+pub mod environment;
 pub mod gateway;
 #[cfg(target_os = "linux")]
 mod gtk;

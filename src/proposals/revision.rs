@@ -43,11 +43,15 @@ impl Revision {
         }
         // The host may require approval, never turn a file grant into a
         // script, rename it or change its recipient.
-        if matches!(what, What::PushFiles | What::PullFiles) {
-            if !self.remote || self.text != s.after {
+        if what.built_in().is_some() {
+            let mut same = self.text.clone();
+            if *what == What::Environment {
+                same.minimum_s = s.after.minimum_s;
+            }
+            if !self.remote || same != s.after {
                 return Err("Only the approval setting can change for a file transfer.".into());
             }
-            return Ok(s.after.clone());
+            return Ok(self.text.clone());
         }
         let mut saved = self.text.tidied();
         // The name it has is its user's to keep, however it is.

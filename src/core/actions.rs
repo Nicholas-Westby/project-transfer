@@ -254,6 +254,9 @@ pub enum Action {
     ConfigureFiles(ProjectId, bool, super::FileGrant),
     ConfigureCompare(ProjectId, super::FileGrant),
     ConfigureStatus(ProjectId, super::FileGrant),
+    /// Adds Environment, which its user can run too, or changes for whom
+    /// else it runs.
+    ConfigureEnvironment(ProjectId, super::FileGrant),
     LetPushFiles(ProjectId, Vec<InstanceId>),
     /// Runs a command another computer keeps for this one, there.
     RunRemote {

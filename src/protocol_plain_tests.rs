@@ -116,6 +116,7 @@ fn a_status_names_projects_computers_and_commands_plainly() {
             input_types: Vec::new(),
             os: Os::Linux,
             builtin: None,
+            app: None,
             chain: None,
         }]),
         proposals: true,

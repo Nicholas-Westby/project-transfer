@@ -66,6 +66,7 @@ fn token_on_host() -> crate::control::commands::Offered {
             input_types: Vec::new(),
             os: crate::model::Os::MacOs,
             builtin: None,
+            app: None,
             chain: None,
         },
     }

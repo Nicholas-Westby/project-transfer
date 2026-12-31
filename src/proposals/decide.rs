@@ -170,13 +170,8 @@ pub fn shown(
                 .map(|is| shown_chain(r, at, &placed_now(is), (&[], &[]), custom));
             Some(s)
         }
-        What::PushFiles | What::PullFiles => {
-            use crate::remote_commands::{PULL_FILES_LABEL, PUSH_FILES_LABEL};
-            let label = if item.what == What::PushFiles {
-                PUSH_FILES_LABEL
-            } else {
-                PULL_FILES_LABEL
-            };
+        What::PushFiles | What::PullFiles | What::Environment => {
+            let (_, label) = item.what.built_in()?;
             // Permission covers the folders shown on this computer.
             // Moving or adding one invalidates a decision still in flight.
             let p = project(projects, item)?;
@@ -184,7 +179,7 @@ pub fn shown(
             let bytes = serde_json::to_vec(&facts).ok()?;
             Some(Shown {
                 before: None,
-                after: CommandText::new(label, ""),
+                after: item.options.onto(CommandText::new(label, "")),
                 hash: blake3::hash(&bytes).to_hex().to_string(),
                 gone: Vec::new(),
                 chain: None,
@@ -193,7 +188,7 @@ pub fn shown(
         What::Groups(_) | What::Ignores(_) => None,
     }?;
     if let Some(p) = project(projects, item)
-        && !matches!(item.what, What::PushFiles | What::PullFiles)
+        && item.what.built_in().is_none()
     {
         let target = super::parts::changes(item).and_then(|id| command(projects, item, id));
         let deletion = matches!(item.what, What::Delete { .. });

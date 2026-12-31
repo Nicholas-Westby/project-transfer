@@ -67,16 +67,21 @@ impl Options {
     /// Why `what` can't come with these, by the names a program gives them.
     pub(super) fn problem(&self, what: &Proposed) -> Option<String> {
         use Proposed as P;
-        let files = matches!(what, P::PullFiles | P::PushFiles);
+        let environment = matches!(what, P::Environment);
+        let built_in = environment || matches!(what, P::PullFiles | P::PushFiles);
         let command = matches!(what, P::New { .. } | P::Change { .. });
         let chain = matches!(what, P::NewChain { .. } | P::ChangeChain { .. });
         let new = matches!(what, P::New { .. } | P::NewChain { .. });
         let given = [
-            (self.approval, "require_approval", command || chain || files),
+            (
+                self.approval,
+                "require_approval",
+                command || chain || built_in,
+            ),
             (
                 self.every_s.is_some(),
                 "rate_limit_seconds",
-                command || chain,
+                command || chain || environment,
             ),
             (self.hidden, "hide_script", command),
             (self.no_direct, "run_directly", new),

@@ -1,6 +1,7 @@
 //! The built-in transfers grant one direction for one project. Neither
 //! runs a script. Only this computer's user can place its folders while
-//! a grant is active (`net/handlers/folders.rs`).
+//! a grant is active (`net/handlers/folders.rs`). Environment is the one
+//! that runs as any other command does.
 
 use super::{allowed, runs_for_others};
 use crate::commands::command_hash;
@@ -18,6 +19,12 @@ pub const PUSH_FILES: &str = "push_files";
 pub const PUSH_FILES_LABEL: &str = "Push files";
 pub const PULL_FILES: &str = "pull_files";
 pub const PULL_FILES_LABEL: &str = "Pull files";
+pub const ENVIRONMENT: &str = "environment";
+pub const ENVIRONMENT_LABEL: &str = "Environment";
+pub const ENVIRONMENT_DESCRIPTION: &str = "Lists the system, processor, memory, volumes, shells and developer tools of the computer it runs on, with their versions. It changes nothing.";
+/// What does the same in a terminal, as the app runs itself for it. It is
+/// all that a version which doesn't know the command shows of it.
+pub const ENVIRONMENT_LINE: &str = "project-transfer environment";
 
 /// What a version that doesn't know built-in commands shows under it,
 /// where it reads as a command to run. Read on the computer that asks.
@@ -38,6 +45,12 @@ pub fn file_description(c: &RemoteCommand) -> Option<&str> {
 /// Which built-in command `c` is, if this computer keeps it as one.
 pub fn builtin(c: &Command) -> Option<&str> {
     c.remote.as_ref()?.builtin.as_deref()
+}
+
+/// Whether `c` is Environment, which this app's own program runs: it has
+/// output, a history and a Stop as a command with a script does.
+pub fn runs_app(c: &Command) -> bool {
+    builtin(c) == Some(ENVIRONMENT)
 }
 
 /// Store a local shortcut as a built-in with no grants, so transfers omit it.
@@ -62,6 +75,10 @@ pub fn compare_project(computers: &[InstanceId], now_ms: i64) -> Command {
 
 pub fn transfer_status(computers: &[InstanceId], now_ms: i64) -> Command {
     built_in_command(computers, now_ms, TRANSFER_STATUS, TRANSFER_STATUS_LABEL)
+}
+
+pub fn environment(computers: &[InstanceId], now_ms: i64) -> Command {
+    built_in_command(computers, now_ms, ENVIRONMENT, ENVIRONMENT_LABEL)
 }
 
 fn built_in_command(computers: &[InstanceId], now_ms: i64, kind: &str, label: &str) -> Command {

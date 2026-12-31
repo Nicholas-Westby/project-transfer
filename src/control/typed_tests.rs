@@ -43,6 +43,7 @@ pub(super) fn report() -> Offered {
             ],
             os: Os::Linux,
             builtin: None,
+            app: None,
             chain: None,
         },
     }

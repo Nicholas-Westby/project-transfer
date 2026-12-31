@@ -403,6 +403,12 @@ must not overlap the recovery folder.
   granting transfer access. Each computer uses its own ignore rules. A
   computer that checks many times can work out how many files the project
   has and when it last changed.
+- **Environment** lists this computer's system, processor, memory, volumes,
+  shells and developer tools, such as Node, Bun, Rust and Git, each with its
+  version. It takes a few seconds and changes nothing. Tick the paired
+  computers that may run it, and a program there can check whether what it
+  builds fits this computer. `project-transfer environment` prints the same
+  in a terminal.
 - The **Control API** lets local programs run offered commands, compare and
   transfer projects, or propose adding, editing or deleting commands and
   chains. A chain they propose can also run commands of other projects, such
@@ -526,6 +532,7 @@ the backup.
 ```text
 project-transfer backup
 project-transfer restore project-transfer-2026-12-30.json
+project-transfer environment
 ```
 
 `backup` saves a new file named by the day in the current folder. Give it

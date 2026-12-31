@@ -11,7 +11,7 @@ use super::proposal_steps::own_or_known;
 use crate::model::Peer;
 use crate::proposals::{Held, ItemProblem, Kind, MAX_NOTE_CHARS, ProposedItem, SentItem, State};
 use crate::protocol::{ProjectSummary, RemoteCommand};
-use crate::remote_commands::{PULL_FILES_LABEL, PUSH_FILES_LABEL};
+use crate::remote_commands::{ENVIRONMENT_LABEL, PULL_FILES_LABEL, PUSH_FILES_LABEL};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -81,8 +81,8 @@ pub struct There<'a> {
     /// projects. An older version would leave out the options and the
     /// steps' projects and say nothing, and can't read the rules.
     pub options: bool,
-    /// Whether it takes a reason. An older version has a shorter note for
-    /// it.
+    /// Whether it takes a reason, and Environment. An older version has a
+    /// shorter note for the reason.
     pub reasons: bool,
 }
 
@@ -185,6 +185,13 @@ fn one(
         }
         WhatBody::PushFiles => (Kind::PushFiles, PUSH_FILES_LABEL.to_string(), None),
         WhatBody::PullFiles => (Kind::PullFiles, PULL_FILES_LABEL.to_string(), None),
+        WhatBody::Environment if !there.reasons => {
+            return Err(format!(
+                "The version of Project Transfer on {name} has no {ENVIRONMENT_LABEL}. Ask its \
+                 user to update it."
+            ));
+        }
+        WhatBody::Environment => (Kind::Environment, ENVIRONMENT_LABEL.to_string(), None),
     };
     let sent = SentItem {
         kind,
@@ -236,7 +243,7 @@ fn changed<'a>(
     delete: bool,
 ) -> Result<&'a RemoteCommand, String> {
     let (name, given) = (there.name, given.trim());
-    let in_project = |c: &&RemoteCommand| c.project == p.id && (delete || c.builtin.is_none());
+    let in_project = |c: &&RemoteCommand| c.project == p.id && (delete || c.built_in().is_none());
     let runs: Vec<&RemoteCommand> = there.offered.iter().filter(in_project).collect();
     let found: Vec<&&RemoteCommand> = runs
         .iter()
@@ -299,6 +306,7 @@ fn item_name(item: &ItemBody) -> String {
         WhatBody::Ignores(_) => "Ignore rules",
         WhatBody::PullFiles => PULL_FILES_LABEL,
         WhatBody::PushFiles => PUSH_FILES_LABEL,
+        WhatBody::Environment => ENVIRONMENT_LABEL,
     };
     let short: String = name.chars().take(60).collect();
     format!(" (`{short}`)")

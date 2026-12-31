@@ -37,6 +37,7 @@ pub fn offered(s: &mut UiState, token_line: &str) {
         input_types: Vec::new(),
         os: Os::MacOs,
         builtin: None,
+        app: None,
         chain: None,
     };
     let logs = RemoteCommand {
@@ -50,6 +51,7 @@ pub fn offered(s: &mut UiState, token_line: &str) {
         input_types: Vec::new(),
         os: Os::MacOs,
         builtin: None,
+        app: None,
         chain: None,
     };
     s.remote_commands.insert(DESKTOP, vec![token, logs]);
@@ -124,6 +126,7 @@ pub fn pull_offer(project: Uuid, name: &str, builtin: &str) -> RemoteCommand {
         input_types: Vec::new(),
         os: Os::MacOs,
         builtin: Some(builtin.into()),
+        app: None,
         chain: None,
     }
 }

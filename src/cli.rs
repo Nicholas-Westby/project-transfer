@@ -1,5 +1,7 @@
 //! What the command line can ask for besides the window: what is installed,
-//! and a backup of how projects are set up, or a restore of one.
+//! a backup of how projects are set up, or a restore of one, and what this
+//! computer has to build with. The app runs itself for the last one
+//! (`core::launch`).
 
 use anyhow::{Context, bail};
 use std::io::Write;
@@ -33,11 +35,20 @@ fn answer(args: &[String], data_home: Option<&Path>) -> Option<anyhow::Result<St
     Some(match first.as_str() {
         "--version" | "-V" => Ok(format!("Project Transfer {VERSION}")),
         "--help" | "-h" => Ok(help(data_home)),
-        "backup" | "restore" if rest.iter().any(asks_help) => Ok(help(data_home)),
+        "backup" | "restore" | "environment" if rest.iter().any(asks_help) => Ok(help(data_home)),
         "backup" => backup(rest, data_home),
         "restore" => restore(rest, data_home),
+        "environment" => environment(rest),
         _ => return None,
     })
+}
+
+fn environment(args: &[String]) -> anyhow::Result<String> {
+    if let Some(arg) = args.first() {
+        bail!("There is nothing to say after environment, such as {arg}. See --help.");
+    }
+    let here = std::env::current_dir().ok();
+    Ok(crate::environment::print(here.as_deref()))
 }
 
 fn backup(args: &[String], data_home: Option<&Path>) -> anyhow::Result<String> {
@@ -102,6 +113,7 @@ Usage:
   project-transfer                 Open the window
   project-transfer backup [FILE]   Save how all projects are set up
   project-transfer restore FILE    Go back to a backup
+  project-transfer environment     List this computer's system and tools
 
 A backup is one JSON file with the projects, their commands, the groups,
 shared secrets and settings, and none of the files in the projects. Saved

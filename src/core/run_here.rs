@@ -132,8 +132,7 @@ impl Core {
             if let Some(why) = not_for(c, Not::Run) {
                 bail!(why);
             }
-            let primary = p.folders.iter().find(|f| f.id == p.primary);
-            let Some(cwd) = primary.and_then(|f| f.local_path.clone()) else {
+            let Some(cwd) = super::launch::folder_for(p, c) else {
                 bail!(
                     "Choose where the primary folder of `{}` is on this computer, then run \
                      the command again.",
@@ -223,7 +222,7 @@ impl Core {
                 .with_files(past)
                 .track(&self.ui, &clock);
         let env = self.environment(&command, env);
-        let running = match commands::run_with_input(&command.line, &cwd, &env, tx, true) {
+        let running = match self.launch(&command, &cwd, &env, tx, true) {
             Ok(r) => r,
             Err(e) => {
                 let why = format!("Could not run `{}`: {e:#}", command.label);

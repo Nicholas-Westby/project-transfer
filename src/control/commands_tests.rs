@@ -23,6 +23,7 @@ fn offered(computer: (u128, &str), project: (u128, &str), cmd: (u128, &str, &str
             input_types: Vec::new(),
             os: Os::Linux,
             builtin: None,
+            app: None,
             chain: None,
         },
     }

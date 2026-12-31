@@ -19,20 +19,45 @@ pub(super) fn command(line: &str, env: &[(String, String)]) -> std::process::Com
     in_shell(&login_shell(), line, env)
 }
 
+/// This app's own program at `program`, in place of the shell once that has
+/// read the profile.
+#[cfg(unix)]
+pub(super) fn app(program: &Path, asks: &str) -> anyhow::Result<std::process::Command> {
+    let Some(program) = program.to_str() else {
+        anyhow::bail!("the folder that Project Transfer is in has a name that is no text");
+    };
+    Ok(command(&by_name(program, asks), &[]))
+}
+
+/// The line that has a shell start `program`, whatever its path holds.
+fn by_name(program: &str, asks: &str) -> String {
+    format!("exec '{}' {asks}", program.replace('\'', r"'\''"))
+}
+
 #[cfg(unix)]
 fn in_shell(shell: &OsStr, line: &str, env: &[(String, String)]) -> std::process::Command {
+    use std::os::unix::process::CommandExt;
     let (first, carried) = over_profile(shell, env);
     let mut c = std::process::Command::new(shell);
-    c.arg("-lc").arg(first + line).envs(carried);
+    match file_name(shell) {
+        // They know -l only by itself. A hyphen before the name says the same.
+        name @ ("csh" | "tcsh") => c.arg0(format!("-{name}")).arg("-c"),
+        _ => c.arg("-lc"),
+    };
+    c.arg(first + line).envs(carried);
     c
+}
+
+fn file_name(shell: &OsStr) -> &str {
+    let name = Path::new(shell).file_name().and_then(OsStr::to_str);
+    name.unwrap_or_default()
 }
 
 /// What a script in `shell` begins with, on its own first line, and the
 /// variables that this reads. A profile knows nothing of the names that are
 /// this app's own, and in a shell that isn't known here it wins.
 fn over_profile(shell: &OsStr, env: &[(String, String)]) -> (String, Vec<(String, String)>) {
-    let shell = Path::new(shell).file_name().and_then(OsStr::to_str);
-    let fish = match shell.unwrap_or_default() {
+    let fish = match file_name(shell) {
         "fish" => true,
         "sh" | "bash" | "zsh" | "dash" | "ksh" => false,
         _ => return Default::default(),
@@ -58,7 +83,7 @@ fn over_profile(shell: &OsStr, env: &[(String, String)]) -> (String, Vec<(String
 /// A desktop session sets `$SHELL`; an app started some other way may not
 /// have it, so the user's entry in the user database comes next.
 #[cfg(unix)]
-fn login_shell() -> OsString {
+pub(crate) fn login_shell() -> OsString {
     let env = std::env::var_os("SHELL");
     choose_shell(env, passwd_shell)
 }

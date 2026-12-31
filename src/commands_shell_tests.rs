@@ -23,6 +23,58 @@ fn the_user_database_names_the_shell_by_its_full_path() {
     }
 }
 
+/// Its folder can have any name, and that is never read as code.
+#[test]
+fn a_shell_starts_the_app_whatever_its_folder_is_called() {
+    let line = by_name("/Users/ana/It's $HOME/Project Transfer", "environment");
+    assert_eq!(
+        line,
+        r"exec '/Users/ana/It'\''s $HOME/Project Transfer' environment"
+    );
+}
+
+/// Whatever the shell, one that a script's user might have.
+#[cfg(unix)]
+#[test]
+fn the_app_takes_the_place_of_the_shell() {
+    let dir = tempfile::tempdir().unwrap();
+    let program = dir.path().join("it's $HOME");
+    crate::environment::testing::write_script(&program, "echo \"$1 $$\"");
+    let line = by_name(program.to_str().unwrap(), "environment");
+    for shell in ["sh", "bash", "zsh", "dash", "ksh", "fish", "csh", "tcsh"] {
+        // Not every computer has each.
+        let Ok(child) = in_shell(OsStr::new(shell), &line, &[])
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+        else {
+            continue;
+        };
+        let pid = child.id();
+        let out = child.wait_with_output().unwrap();
+        let said = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert!(
+            said.ends_with(&format!("environment {pid}\n")),
+            "{shell}: {said}"
+        );
+    }
+}
+
+/// These two start no script with the options that the others take.
+#[cfg(unix)]
+#[test]
+fn a_c_shell_reads_what_its_user_has_it_do_at_login() {
+    let home = tempfile::tempdir().unwrap();
+    let says = "setenv GARDEN roses\n";
+    std::fs::write(home.path().join(".login"), says).unwrap();
+    for shell in ["csh", "tcsh"] {
+        let mut c = in_shell(OsStr::new(shell), "printenv GARDEN", &[]);
+        // Not every computer has each.
+        if let Ok(out) = c.env("HOME", home.path()).output() {
+            assert_eq!(out.stdout, b"roses\n", "{shell}: {out:?}");
+        }
+    }
+}
+
 fn pair(var: &str, value: &str) -> (String, String) {
     (var.into(), value.into())
 }

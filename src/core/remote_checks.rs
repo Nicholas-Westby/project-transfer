@@ -3,8 +3,9 @@
 //! (`run_files_here`).
 
 use super::Core;
+use super::launch::folder_for;
 use super::run_files_here::with_files;
-use crate::chain::{Chain, Ready, runs_in};
+use crate::chain::{Chain, Ready};
 use crate::command_inputs;
 use crate::input_types;
 use crate::model::{Command, InstanceId, Project};
@@ -47,7 +48,7 @@ impl Core {
                 "This command uses a separate read-only check. Update Project Transfer and try again.",
             ));
         }
-        if remote_commands::builtin(c).is_some() {
+        if remote_commands::builtin(c).is_some() && !remote_commands::runs_app(c) {
             return Err(Refusal {
                 theirs: format!(
                     "`{label}` on {me} copies files and runs nothing. Update Project Transfer \
@@ -81,7 +82,8 @@ impl Core {
                 )),
             });
         }
-        let unplaced = match runs_in(p) {
+        let cwd = folder_for(p, c);
+        let unplaced = match cwd {
             Some(_) => steps.as_ref().and_then(unplaced),
             None => Some(p.name.as_str()),
         };
@@ -100,7 +102,7 @@ impl Core {
         Ok(Allowed {
             command: c.clone(),
             project: p.clone(),
-            cwd: runs_in(p).map(PathBuf::from).unwrap_or_default(),
+            cwd: cwd.unwrap_or_default(),
             steps,
             me,
         })
@@ -194,8 +196,8 @@ pub(super) struct Allowed {
     /// For a chain, its steps with the commands as they are now.
     pub(super) steps: Option<Chain<Ready>>,
     pub(super) project: Project,
-    /// Where it runs: the project's primary folder. A step of another
-    /// project has its own.
+    /// Where it runs (`launch::folder_for`). A step of another project has
+    /// its own.
     pub(super) cwd: PathBuf,
     /// This computer's name, for what the asker is told.
     pub(super) me: String,

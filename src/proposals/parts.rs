@@ -11,7 +11,7 @@ use crate::command_inputs;
 use crate::command_text::CommandText;
 use crate::input_types::{self, TypedInput};
 use crate::model::{Command, CommandId, Project};
-use crate::remote_commands::{self, PULL_FILES, PULL_FILES_LABEL, PUSH_FILES, PUSH_FILES_LABEL};
+use crate::remote_commands::{self, PULL_FILES_LABEL, PUSH_FILES_LABEL};
 
 pub(super) fn new(
     p: &Project,
@@ -171,6 +171,7 @@ pub(super) fn available(label: &str) -> Result<(), String> {
         PUSH_FILES_LABEL,
         remote_commands::TRANSFER_STATUS_LABEL,
         remote_commands::COMPARE_PROJECT_LABEL,
+        remote_commands::ENVIRONMENT_LABEL,
         Backup.label(),
         Restore.label(),
     ] {
@@ -257,6 +258,7 @@ fn named(item: &Item) -> Option<&str> {
         What::ChangeChain(c) => c.label.as_deref(),
         What::PullFiles
         | What::PushFiles
+        | What::Environment
         | What::Delete { .. }
         | What::Groups(_)
         | What::Ignores(_) => None,
@@ -272,16 +274,15 @@ pub(super) fn changes(item: &Item) -> Option<CommandId> {
     }
 }
 
-pub(super) fn file_offer(
-    p: &Project,
-    me: &str,
-    earlier: &[Item],
-    push: bool,
-) -> Result<What, String> {
-    let (kind, label, verb, what) = if push {
-        (PUSH_FILES, PUSH_FILES_LABEL, "push", What::PushFiles)
-    } else {
-        (PULL_FILES, PULL_FILES_LABEL, "pull", What::PullFiles)
+/// `what`, which asks for a built-in command that `p` doesn't have yet.
+pub(super) fn offer(p: &Project, me: &str, earlier: &[Item], what: What) -> Result<What, String> {
+    let Some((kind, label)) = what.built_in() else {
+        return Ok(what);
+    };
+    let verb = match what {
+        What::PushFiles => "push",
+        What::PullFiles => "pull",
+        _ => "run it",
     };
     if p.commands
         .iter()

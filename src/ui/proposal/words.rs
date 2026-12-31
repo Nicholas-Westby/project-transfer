@@ -39,6 +39,9 @@ pub fn decided(state: State, kind: Kind, name: &str, project: &str, from: &str) 
         (State::Accepted { .. }, Kind::PullFiles) => {
             format!("Accepted: {from} may pull the files of {project} from this computer.")
         }
+        (State::Accepted { .. }, Kind::Environment) => {
+            format!("Accepted: {name} is added to {project} and runs for {from}.")
+        }
         (_, Kind::Ignores) => format!("Updated the ignore rules of {project}."),
         (State::Applied, _) | (State::Accepted { .. }, Kind::Groups) => {
             format!("Updated command groups in {project}.")
@@ -83,7 +86,11 @@ pub fn title(p: &Received, s: &UiState) -> String {
                 "{from} proposes deleting {}",
                 command_name(one, &s.projects)
             ),
-            What::PullFiles | What::PushFiles | What::Groups(_) | What::Ignores(_) => {
+            What::PullFiles
+            | What::PushFiles
+            | What::Environment
+            | What::Groups(_)
+            | What::Ignores(_) => {
                 let project = s.projects.iter().find(|x| x.id == one.project);
                 let name = project.map_or("a project", |x| x.name.as_str());
                 match one.what {
@@ -130,6 +137,7 @@ pub fn intro(ui: &mut Ui, s: &UiState, p: &Received) {
             What::Delete { .. }
                 | What::PullFiles
                 | What::PushFiles
+                | What::Environment
                 | What::Groups(_)
                 | What::Ignores(_)
         )

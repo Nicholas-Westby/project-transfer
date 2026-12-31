@@ -1,6 +1,7 @@
 //! Built-in transfers on the host. Its user picks the paired computers
 //! that can push or pull files separately for each project.
 
+use super::grant_words::{PUSH_DOES, PUSH_GIVES, WHAT_IT_DOES};
 use super::theme::Palette;
 use super::transfer_grant::file_box;
 use super::widgets;
@@ -10,21 +11,10 @@ use crate::core::GrantKind;
 use crate::core::{Action, UiState, name_list};
 use crate::model::{Command, CommandId, InstanceId, Project, ProjectId};
 use crate::remote_commands::{
-    COMPARE_DESCRIPTION, COMPARE_PROJECT, PULL_FILES, PUSH_FILES, STATUS_DESCRIPTION,
+    COMPARE_DESCRIPTION, COMPARE_PROJECT, ENVIRONMENT, PULL_FILES, PUSH_FILES, STATUS_DESCRIPTION,
     TRANSFER_STATUS, anyway, builtin, gated,
 };
 use egui::{RichText, Ui};
-
-pub(super) const PUSH_DOES: &str = "A ticked computer or a program on it can push files into this project's folders, even without general push permission. Only you can add or move these folders.";
-pub(super) const PUSH_GIVES: &str = "A push can replace or delete any file in these folders without asking you, including files used by commands or other projects. Only tick computers you trust.";
-
-pub(super) const WHAT_IT_DOES: &str = "A built-in command that runs nothing on this computer. A computer \
-    ticked for it can copy this project's files from this computer to itself, whenever it or a \
-    program on it asks, even if it may not pull otherwise.";
-
-pub(super) const WHAT_IT_GIVES: &str = "A ticked computer can copy every file in this project's folders, \
-    also the ones the ignore list leaves out. It gets none of the commands and nothing outside \
-    these folders, and it can't move them: only you choose where this project's folders are.";
 
 /// Under the badge of a built-in file command that asks each time.
 const GATED_DOES: &str =
@@ -83,6 +73,7 @@ impl App {
             Some(PULL_FILES) => (GrantKind::Pull, "Save who may pull"),
             Some(COMPARE_PROJECT) => (GrantKind::Compare, "Save who may compare"),
             Some(TRANSFER_STATUS) => (GrantKind::Status, "Save who may check"),
+            Some(ENVIRONMENT) => (GrantKind::Environment, "Save who may run it"),
             _ => {
                 self.view.sheet = Sheet::None;
                 return;
@@ -97,13 +88,7 @@ impl App {
             (true, _) | (_, Some(false)) => self.view.sheet = Sheet::None,
             (_, Some(true)) => {
                 if d != was {
-                    self.act(if kind == GrantKind::Compare {
-                        Action::ConfigureCompare(d.project, d.grant)
-                    } else if kind == GrantKind::Status {
-                        Action::ConfigureStatus(d.project, d.grant)
-                    } else {
-                        Action::ConfigureFiles(d.project, kind == GrantKind::Push, d.grant)
-                    });
+                    self.act(configure(d.project, kind, d.grant));
                 }
                 self.view.sheet = Sheet::None;
             }
@@ -160,6 +145,18 @@ impl App {
         }
         if edit {
             self.view.sheet = Sheet::PullFiles(Draft::of(p.id, c));
+        }
+    }
+}
+
+/// Has the built-in command `kind` of `project` be as `grant` says.
+pub(super) fn configure(project: ProjectId, kind: GrantKind, grant: FileGrant) -> Action {
+    match kind {
+        GrantKind::Compare => Action::ConfigureCompare(project, grant),
+        GrantKind::Status => Action::ConfigureStatus(project, grant),
+        GrantKind::Environment => Action::ConfigureEnvironment(project, grant),
+        GrantKind::Push | GrantKind::Pull => {
+            Action::ConfigureFiles(project, kind == GrantKind::Push, grant)
         }
     }
 }

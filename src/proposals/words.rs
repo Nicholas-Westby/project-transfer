@@ -2,7 +2,7 @@
 
 use super::{ChainChange, Change, Item, Kind, NewChain, NewCommand, What, command};
 use crate::model::Project;
-use crate::remote_commands::{PULL_FILES_LABEL, PUSH_FILES_LABEL};
+use crate::remote_commands::{ENVIRONMENT_LABEL, PULL_FILES_LABEL, PUSH_FILES_LABEL};
 
 /// What `me`, a computer whose user takes no proposals, answers a program
 /// that is to try what it did `again` once they do.
@@ -28,7 +28,11 @@ pub fn item_name(item: &Item, projects: &[Project]) -> String {
             }
         }
         What::Delete { .. } => format!("the deletion of `{}`", command_name(item, projects)),
-        What::Groups(_) | What::Ignores(_) | What::PullFiles | What::PushFiles => {
+        What::Groups(_)
+        | What::Ignores(_)
+        | What::PullFiles
+        | What::PushFiles
+        | What::Environment => {
             let label = command_name(item, projects);
             let p = projects.iter().find(|p| p.id == item.project);
             match p {
@@ -60,6 +64,7 @@ pub fn command_name(item: &Item, projects: &[Project]) -> String {
         What::Groups(_) => "Command groups".into(),
         What::Ignores(_) => "Ignore rules".into(),
         What::PushFiles => PUSH_FILES_LABEL.into(),
+        What::Environment => ENVIRONMENT_LABEL.into(),
     }
 }
 
@@ -77,6 +82,7 @@ pub fn kinds_said(kinds: &[Kind]) -> String {
             Kind::Delete => "a command deletion",
             Kind::PullFiles => "Pull files for a project",
             Kind::PushFiles => "Push files for a project",
+            Kind::Environment => "Environment for a project",
         }
         .into();
     }
@@ -112,15 +118,16 @@ pub fn kinds_said(kinds: &[Kind]) -> String {
         1 => parts.push("1 deletion".to_string()),
         k => parts.push(format!("{k} deletions")),
     }
-    match n(Kind::PushFiles) {
-        0 => {}
-        1 => parts.push(PUSH_FILES_LABEL.to_string()),
-        k => parts.push(format!("{PUSH_FILES_LABEL} for {k} projects")),
-    }
-    match n(Kind::PullFiles) {
-        0 => {}
-        1 => parts.push(PULL_FILES_LABEL.to_string()),
-        k => parts.push(format!("{PULL_FILES_LABEL} for {k} projects")),
+    for (kind, label) in [
+        (Kind::PushFiles, PUSH_FILES_LABEL),
+        (Kind::PullFiles, PULL_FILES_LABEL),
+        (Kind::Environment, ENVIRONMENT_LABEL),
+    ] {
+        match n(kind) {
+            0 => {}
+            1 => parts.push(label.to_string()),
+            k => parts.push(format!("{label} for {k} projects")),
+        }
     }
     crate::core::name_list(&parts)
 }

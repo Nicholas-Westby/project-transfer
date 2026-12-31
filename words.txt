@@ -1,3 +1,4 @@
+0-23ubuntu4
 0-garden
 0-nightly
 0-plugins-base
@@ -49,6 +50,8 @@
 030e
 034f
 04-preview
+040disk
+040tools
 043e
 04b-preview-light
 04c-preview-description-only
@@ -68,6 +71,7 @@
 06-finished
 061c
 061e15
+068a01e
 07-confirm-delete
 08-confirm-run
 08x
@@ -89,6 +93,7 @@
 0e5a42
 0e7
 0f32
+0m
 0m14s
 0ms
 0o000
@@ -105,6 +110,7 @@
 0o755
 0o775
 0o777
+0rc2
 0s
 0u16
 0u32
@@ -258,6 +264,7 @@
 0x5e
 0x5f
 0x60
+0x61
 0x61dfab
 0x6a3fc4
 0x6a6a6a
@@ -744,6 +751,7 @@
 1u16
 1u64
 1u8
+1ubuntu1
 1x
 2-beta
 20-computers-address-error
@@ -814,7 +822,9 @@
 25s400ms
 25x
 26a
+26b102
 26c
+26u8
 27e8
 27e9
 27h26m5s
@@ -865,6 +875,7 @@
 32e-ignore-dialog
 32f-ignore-typed
 32g-preview-only-skipped
+32m1
 33-running
 3328ab
 33996f445db1
@@ -902,6 +913,7 @@
 3g2
 3gp
 3s
+3u64
 3x
 40-remote-rows
 400ms
@@ -1031,6 +1043,7 @@
 4d5f78
 4e2d
 4x
+5-rusty
 50-delete-command
 50-proposal-groups
 50-proposal-groups-and-commands
@@ -1148,8 +1161,11 @@
 61dfab
 62-settings
 63-preview-five-folders
+64-apple-darwin24
 64-bit
 64-help-550x360
+64-linux
+64-pc-linux-gnu
 64-pc-windows-msvc
 64u32
 65-add-command-550x360
@@ -1190,6 +1206,12 @@
 74l-note-versions-files-450x300
 74m-note-versions-new
 74m-note-versions-new-450x300
+75-environment-add
+75b-environment-rows
+75c-environment-compact
+75d-environment-approval
+75e-environment-proposal
+75f-environment-revised
 763a0d
 78420e
 79420b
@@ -1247,6 +1269,7 @@
 9fe4c6
 9fff
 9lives
+9p
 a
 a's
 a-b
@@ -1282,6 +1305,7 @@ aaa-new
 aaaa
 aaabbb
 aarch64
+aarch64-apple-darwin
 ab
 ab-1
 ab-12
@@ -1498,12 +1522,15 @@ am
 amber
 ambiguous
 amd
+amd64
 amend
 american
 among
 amp
 ample
 an
+ana
+anabel
 ancestor
 ancestors
 anchor
@@ -1542,6 +1569,7 @@ antenna
 anti-aliasing
 any
 anybody
+anybody's
 anyhow
 anyone
 anyone's
@@ -1553,6 +1581,7 @@ apache-2
 apart
 apartment
 apartmentthreaded
+apfs
 api
 api's
 api-31
@@ -1616,6 +1645,7 @@ areas
 aren't
 arena
 arg
+arg0
 argb
 argc
 args
@@ -1730,6 +1760,7 @@ autorelease
 autoreleasepool
 aux
 aux1
+avail
 available
 average
 averages
@@ -1758,6 +1789,7 @@ axios
 axis
 ay
 b
+b'd
 b's
 b-c
 b0
@@ -1846,6 +1878,7 @@ bbbbbb
 bc
 bc55
 bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d
+bcachefs
 bcd
 bcdefgh
 bcrypt
@@ -1977,6 +2010,7 @@ bodies
 body
 body's
 body-file
+bogo
 bogus
 boilerplate
 bold
@@ -2016,6 +2050,7 @@ brackets
 braille
 brains
 branch
+brand
 brand's
 brass
 brassicas
@@ -2050,15 +2085,18 @@ broken-pipe
 brought
 brown
 browse
+browsed
 browser
 browsers
 browsing
 brush
 bs
 bsd
+bsize
 bson
 bt
 btree
+btrfs
 bu
 bubble
 bubbles
@@ -2086,6 +2124,7 @@ bump
 bump-version
 bumped
 bumps
+bun
 bundle
 bundled
 burst
@@ -2100,6 +2139,7 @@ button's
 buttons
 buy
 by
+by-label
 bye
 bypass
 bypasses
@@ -2264,6 +2304,7 @@ cf
 cfcg
 cfg
 cg
+cgroup
 ch
 chain
 chain's
@@ -2341,6 +2382,7 @@ chunks
 ci
 cid
 cidr
+cifs
 cipher
 circle
 circle's
@@ -2356,6 +2398,7 @@ claims
 clamp
 clamped
 clang
+clang-1700
 clash
 clashes
 clashing
@@ -2416,7 +2459,6 @@ clouds
 clsctx
 cluster
 clutter
-cmake
 cmd
 cmdlet
 cmds
@@ -2528,6 +2570,7 @@ compatible
 compile
 compiled
 compiler
+compilers
 compiles
 compiling
 complain
@@ -2684,6 +2727,8 @@ copys
 core
 core's
 core-foundation
+core22
+corepack
 cores
 corner
 corners
@@ -2716,6 +2761,7 @@ cow
 coyote
 cp
 cpu
+cpuinfo
 cr
 cr2
 cr3
@@ -2756,6 +2802,7 @@ crx
 crypto
 crème
 cs
+csh
 csproj
 cst
 csv
@@ -2834,6 +2881,7 @@ data-urlencode
 database
 databases
 databricks
+datacenter
 dataframe
 dataless
 date
@@ -2857,6 +2905,7 @@ deal
 dealings
 debian
 debug
+debugger
 debugging
 decades
 december
@@ -3021,7 +3070,9 @@ developer
 developing
 development
 device
+device's
 devices
+devicetree
 devops
 devsecops
 df
@@ -3170,6 +3221,7 @@ docker's
 dockerenv
 dockerfile
 docks
+doctor
 doctype
 document
 documentation
@@ -3186,6 +3238,7 @@ domain
 don't
 done
 dont
+dontbrowse
 doodles
 door
 doorbell's
@@ -3210,7 +3263,9 @@ downloaded
 downloading
 downloads
 dozen
+dp0held
 dpi
+dplot
 dr
 draft
 draft-2
@@ -3266,6 +3321,7 @@ durations
 during
 dust
 dw
+dword
 dx
 dy
 dyld
@@ -3352,6 +3408,7 @@ eds
 ee
 eexample
 ef
+ef084cc8f4
 eff4df
 effect
 effective
@@ -3359,6 +3416,7 @@ effects
 effort
 efforts
 efgh
+efi
 efmt
 eframe
 eframe's
@@ -3569,6 +3627,7 @@ expect
 expected
 expecting
 expects
+experience
 expire
 expired
 expires
@@ -3591,6 +3650,9 @@ express
 expression
 exr
 ext
+ext2
+ext3
+ext4
 extend
 extended
 extension
@@ -3617,8 +3679,10 @@ f16
 f1f5fc
 f2048
 f2faff
+f2fs
 f3
 f32
+f399a5271
 f3f3ff
 f3f6e7
 f4
@@ -3626,6 +3690,7 @@ f4595
 f4v
 f5f2ff
 f6
+f61b7a1f3
 f64
 f6e8cb
 f6ebd2
@@ -3656,6 +3721,7 @@ faecaf
 faf8ec
 faff
 fail
+failcriticalerrors
 failed
 failing
 fails
@@ -3869,6 +3935,7 @@ finite
 fionread
 fips
 firewall
+firmware
 first
 first's
 first-tag
@@ -4042,6 +4109,7 @@ front
 frontend
 frsize
 fs
+fstypename
 ft
 ftp
 ftyp
@@ -4063,6 +4131,8 @@ functions
 furnished
 further
 furthest
+fuse
+fuseblk
 fuss
 fusswege
 fut
@@ -4135,6 +4205,7 @@ gestures
 get
 get-content
 get-item
+getfsstat
 gethostname
 getpwuid
 gets
@@ -4151,6 +4222,7 @@ gio
 gio's
 git
 git's
+git-154
 git-path
 githooks
 githubusercontent
@@ -4164,6 +4236,7 @@ giving
 glance
 glass
 gleam
+glibc
 glide
 glint
 glob
@@ -4180,6 +4253,7 @@ gnor
 gnp
 gnu
 go
+go1
 goals
 goes
 going
@@ -4192,6 +4266,7 @@ good
 goodbye
 goodwill
 got
+gotoolchain
 governing
 gpgsign
 gpj
@@ -4224,6 +4299,7 @@ green
 greenhouse
 greet
 greeted
+greeting
 greets
 grep
 grew
@@ -4332,6 +4408,7 @@ hard-edged
 harden
 hardest
 hardly
+hardware
 harfrust
 harm
 harmless
@@ -4356,6 +4433,7 @@ haven't
 having
 haze
 hbitmap
+hd
 hdc
 hdlr
 hdrl
@@ -4417,6 +4495,7 @@ hex
 hexdigit
 hexgrad
 hexgrad's
+hfs
 hi
 hicolor
 hid
@@ -4445,6 +4524,7 @@ histories
 history
 hit
 hits
+hkey
 hm
 hms
 hold
@@ -4512,6 +4592,7 @@ hurries
 hurry
 hush
 hushed-43
+hw
 hwaveout
 hyper
 hyperlink
@@ -4528,6 +4609,8 @@ hˈwtˌu
 i
 i16
 i32
+i386
+i5-9500
 i64
 i8
 iaas
@@ -4598,6 +4681,7 @@ imnsho
 imp
 impl
 implemented
+implementer
 implicitly
 implied
 import
@@ -4617,6 +4701,7 @@ inactive
 inbound
 inbox
 inbox's
+inc
 incidental
 include
 included
@@ -4703,8 +4788,10 @@ insert
 inset
 inside
 inspect
+inspect-brk
 instal
 install
+installation
 installations
 installed
 installer
@@ -4818,6 +4905,7 @@ japanese
 java
 java's
 javascript
+jdk
 jdoe
 jet
 jetbrains-mono
@@ -4825,6 +4913,7 @@ jit
 jlink
 jo
 job
+jobobject
 jobs
 join
 join-path
@@ -4872,7 +4961,6 @@ k-weighting
 k3y
 ka
 kale
-kb
 kbit
 kde
 ke
@@ -4885,7 +4973,9 @@ keeping
 keeps
 kem
 kept
+kern
 kernel
+kernel's
 key
 key's
 key2
@@ -4913,6 +5003,7 @@ kit-00000000000000b1
 kit-1kit
 kitchen
 kitchen-timer
+kits
 kittest
 kittest's
 kiwi
@@ -5073,6 +5164,7 @@ lib-project
 lib-some
 libasound
 libc
+libexec
 libgio-2
 libgstreamer-1
 libgtk-3
@@ -5160,7 +5252,9 @@ lip
 lisbon-44
 list
 list's
+list-sdks
 listallpids
+listchildpids
 listed
 listen
 listener
@@ -5184,6 +5278,7 @@ lives
 living
 ll
 llm
+llvm
 lnk
 lnstall
 lo
@@ -5214,6 +5309,8 @@ logfile
 logged
 logging
 logic
+logical
+logicalcpu
 logically
 login
 login-error
@@ -5239,6 +5336,7 @@ looking
 looks
 lookup
 loop
+loop1
 loopback
 loopback's
 loose
@@ -5288,6 +5386,7 @@ luma8
 luminance
 lump
 lumped
+lxss
 ly
 lychee
 lying
@@ -5299,18 +5398,22 @@ lˌɪŋktˈɪn
 m
 m's
 m1v
+m2
 m2ts
 m2v
+m4
 m4a
 m4b
 m4p
 m4v
 mac
 mac's
+machdep
 machine
 machine's
 machine-readable
 machines
+macintosh
 macro
 macs
 made
@@ -5344,6 +5447,7 @@ managed
 managed's
 management
 manager
+manager's
 manages
 manieth
 manifest
@@ -5355,6 +5459,7 @@ many
 map
 mapped
 mapper
+mar
 march
 marcus
 margin
@@ -5434,8 +5539,11 @@ mellow
 mem
 member
 members
+meminfo
 memo
 memory
+memorystatusex
+memsize
 men
 mend
 mended
@@ -5492,6 +5600,7 @@ mine
 mine-started
 minexy
 minf
+mingw64
 mini
 miniaturized
 minification
@@ -5507,6 +5616,7 @@ minute
 minutes
 mip
 mipmap
+mips
 mirror
 mirrored
 mirroring
@@ -5552,6 +5662,8 @@ mldsa65-p384
 mm
 mmtime
 mnist
+mnt
+mntonname
 mock
 mod
 modal
@@ -5603,6 +5715,8 @@ motif
 motion
 mount
 mounted
+mountinfo
+mounts
 mouse
 mov
 move
@@ -5626,6 +5740,7 @@ mpsc
 mr
 mrs
 ms
+msdos
 msf1
 msg
 msghdr
@@ -5764,6 +5879,8 @@ nfa
 nfc
 nfd
 nfkc
+nfs
+nfs4
 nginx
 nh
 nicholas
@@ -5778,6 +5895,7 @@ nimble
 nine
 nineteen
 ninety
+ninja
 nistp384
 nlast
 nlines
@@ -5807,11 +5925,13 @@ nodefault
 nodejs
 nodelay
 nodes
+nodev
 noextattr
 nohash-hasher
 nohup
 noise
 noisy
+nologo
 non-exclusive
 non-executable
 non-infringement
@@ -5843,6 +5963,7 @@ north
 north-bed
 nosniff
 nosql
+nosuid
 not
 not-a-uuid
 not-yet
@@ -5866,6 +5987,7 @@ noticing
 notification
 notifications
 notified
+notifier
 notify
 notin
 notlike
@@ -5875,6 +5997,7 @@ noun
 now
 now's
 now-file
+nowait
 nowhere
 npm
 npm2
@@ -5887,7 +6010,9 @@ nsecond
 nsurl
 nt
 ntfs
+ntfs3
 nth
+nts
 ntwo
 nudge
 nudged
@@ -5904,6 +6029,8 @@ numeric
 nums
 nursery
 nuxt
+nvme0n1p1
+nvme0n1p2
 nw
 nwith
 nx
@@ -5998,6 +6125,7 @@ one-line
 one-time
 one-use
 ones
+oneself
 oneshot
 online
 only
@@ -6018,6 +6146,7 @@ opendocument
 opened
 opener
 opening
+openjdk
 openpty
 opens
 opensuse
@@ -6040,6 +6169,7 @@ optimising
 option
 optional
 options
+optout
 opts
 opus
 opus-pure
@@ -6068,6 +6198,10 @@ orphan
 ort
 os
 os-release
+osproductversion
+osrelease
+osversion
+osx
 other
 other's
 other-00000000000000a2
@@ -6168,8 +6302,10 @@ padding
 pads
 page
 page's
+pageable
 paged
 pages
+pagesize
 paint
 painted
 painter
@@ -6254,6 +6390,7 @@ patch
 patent
 path
 path's
+pathconf
 pathext
 paths
 pathw
@@ -6347,7 +6484,9 @@ php
 phrase
 phrase-changes
 phrases
+phys
 physical
+physicalcpu
 pi
 piano's
 pick
@@ -6362,8 +6501,10 @@ picture
 picture's
 pictures
 pid
+pidinfo
 pidpath
 pidpathinfo
+pidthreadinfo
 piece
 pieces
 piled
@@ -6439,6 +6580,7 @@ plot-02
 plots
 ploy
 plucky
+plugged
 plugins
 plum
 plural
@@ -6579,6 +6721,7 @@ primitive
 principal
 print
 printed
+printenv
 printer
 printer's
 printf
@@ -6603,13 +6746,16 @@ problems
 proc
 process
 process's
+process2
 processes
 processor
+processor's
 processors
 procs
 prod
 product
 production
+products
 profile
 profile's
 profiles
@@ -6693,6 +6839,7 @@ provider
 providers
 provides
 provisional
+proxy
 prune
 pruned
 pruning
@@ -6716,6 +6863,7 @@ pt-update-0123456789ab
 pt-update-0123456789zz
 pt-update-ba9876543210
 pt-update-notes
+pth
 ptr
 pts
 ptv
@@ -6743,6 +6891,7 @@ punched
 punches
 punctuation
 pure
+purgeable
 purpose
 purposes
 push's
@@ -6757,6 +6906,7 @@ puts
 putting
 pw
 pwd
+pwsh
 px
 py
 pyc
@@ -6767,6 +6917,8 @@ pypi
 pyproject
 pytest
 python
+python's
+python3
 pytorch
 pəɹsˈɛnt
 pɹˈoɾ
@@ -6992,6 +7144,7 @@ refuse
 refused
 refuses
 refusing
+reg
 regard
 regarding
 regex
@@ -6999,6 +7152,7 @@ regex-automata
 regex-syntax
 regional
 register
+registered
 registering
 registration
 registry
@@ -7013,6 +7167,8 @@ rekey
 rel
 relaid
 related
+relatime
+relation
 relative
 relaxed
 relay
@@ -7048,6 +7204,7 @@ reminds
 remote
 remotely
 remotes
+removable
 removal
 removals
 remove
@@ -7288,6 +7445,7 @@ rmf
 rms
 rng
 rngs
+ro
 roaming
 robin
 robot
@@ -7307,6 +7465,7 @@ root's
 root-owned
 roots
 rose
+roses
 rot90
 rotate180
 rotate270
@@ -7323,6 +7482,7 @@ route's
 routed
 router
 routes
+routine
 routing
 row
 row's
@@ -7330,6 +7490,7 @@ rowan
 rows
 royalty-free
 rposition
+rrf
 rs
 rsms
 rsplit
@@ -7341,6 +7502,7 @@ rtld
 rtm
 rub
 rubber
+ruby
 rule
 ruled
 ruler
@@ -7477,7 +7639,11 @@ scrolled
 scrolling
 scrolls
 sd
+sdb1
+sdc1
 sddl
+sdk
+sdk's
 se
 sea
 seal
@@ -7539,6 +7705,7 @@ self
 self-contained
 sell
 selves
+sem
 semantics
 semaphore
 semi
@@ -7593,6 +7760,7 @@ session-only
 sessions
 set
 set-content
+setenv
 setfd
 setlocale
 sets
@@ -7748,6 +7916,7 @@ significant
 signing
 signs
 signum
+sigstop
 sigterm
 sil
 silence
@@ -7840,6 +8009,7 @@ sm
 small
 smaller
 smallest
+smb3
 smeared
 smile
 smoke
@@ -7884,6 +8054,7 @@ some-dependency
 some-dependency-00000000000000b2
 some-dependency-00000000000000b4
 somebody
+somebody's
 someone
 someone's
 something
@@ -7984,6 +8155,8 @@ sqrt
 square
 squares
 squash
+squashfs
+squeeze
 squeezed
 squeezes
 sr2
@@ -7996,6 +8169,7 @@ ss
 sse
 ssh
 ssh-2
+sshfs
 st
 stable
 stack
@@ -8024,6 +8198,7 @@ standalone
 standard
 standing
 stands
+stands-in
 star
 starred
 stars
@@ -8043,6 +8218,7 @@ stated
 statement
 statements
 states
+statfs
 static
 stating
 status
@@ -8145,6 +8321,7 @@ strongest
 struck
 struct
 structure
+structures
 stsc
 stsd
 stsz
@@ -8254,6 +8431,10 @@ swatch
 sweep
 swept
 swift
+swift's
+swift-driver
+swiftc
+swiftlang-6
 switch
 switched
 switches
@@ -8281,13 +8462,15 @@ synthesizes
 synthetic
 sys
 sysctl
+sysctlbyname
 system
 system's
 system-configuration-sys
+system32
 systemd
 systemdrive
-systemroot
 systems
+sz
 süd
 sˈidəɹ
 sˈimˌak
@@ -8343,6 +8526,7 @@ tasklist
 tasks
 tau
 tb
+tcc
 tcf
 tcgetattr
 tcp
@@ -8469,6 +8653,7 @@ thousand
 thousands
 thread
 thread's
+threadinfo
 threading
 threads
 three
@@ -8552,8 +8737,10 @@ tls-rustls
 tls12
 tls13
 tlsv1
+tm
 tmp
 tmpdir
+tmpfs
 tmux
 to
 toast
@@ -8587,8 +8774,10 @@ tool
 toolbar
 toolbox
 toolchain
+toolchains
 tooling
 tools
+toolsmith
 tooltip
 tooltip's
 tooltips
@@ -8792,6 +8981,7 @@ u32
 u64
 u64s
 u8
+ubr
 ubuntu
 ubuntu-ports
 udp
@@ -8800,7 +8990,9 @@ ui
 ui's
 uid
 uint
+ull
 ulong
+um
 umask
 umbraco
 un
@@ -8877,6 +9069,7 @@ unified
 unignore
 uninit
 uninitialize
+uninterruptible
 union
 unique
 unit
@@ -8902,6 +9095,7 @@ unmodified
 unmultiplied
 unnamed
 unnamed-computer
+unnecessary
 unopenable
 unopened
 unpack
@@ -8966,6 +9160,7 @@ unticking
 unticks
 until
 untimed
+untold
 untouched
 untracked
 untrackedword
@@ -8987,6 +9182,7 @@ update-cleanup
 update-ref
 update-sweep
 update-watch
+updatecheck
 updated
 updateitem
 updater
@@ -9035,6 +9231,7 @@ utf16
 utf8
 util
 utility
+utsname
 uuid
 uv
 ux
@@ -9042,9 +9239,11 @@ v
 v0
 v1
 v2
+v24
 v27
 v4
 v6
+v8
 v9
 vacant
 vain
@@ -9071,6 +9270,7 @@ vault
 vbn
 vbr
 vbs
+vc
 ve
 vec
 vec2
@@ -9102,6 +9302,7 @@ vertex
 vertical
 vertices
 very
+vfat
 vi
 via
 vibraphone's
@@ -9149,6 +9350,7 @@ vivid
 vjˈu
 vlan
 vline
+vm
 vmhd
 vnd
 vob
@@ -9160,6 +9362,7 @@ voices-v1
 void
 voip
 volume
+volume's
 volumes
 vouches
 vowel
@@ -9167,6 +9370,7 @@ vowels
 vp8x
 vs
 vscode
+vswhere
 vue
 vulkan
 vəɹsˈɛl
@@ -9424,6 +9628,7 @@ worth
 would
 wouldn't
 woven
+wow64
 wr
 wrap
 wrapped
@@ -9447,6 +9652,7 @@ written-out
 wrong
 wrote
 ws
+wsl
 wsola
 wts
 wtsat
@@ -9476,13 +9682,18 @@ x20
 x25519
 x25519mlkem768
 x41
+x64
 x86
 x962
 xcode
+xcode's
 xcode-select
+xctoolchain
 xdg
 xdg-open
+xeon
 xfce
+xfs
 xhttps
 xkbcommon-dl
 xl
@@ -9511,6 +9722,7 @@ yagni
 yaiuæɑɒɔəɛɜɪʊʌᵻɐ
 yak
 yaml
+yarn
 year
 yearly
 years
@@ -9548,6 +9760,7 @@ zeroed
 zeroize
 zeros
 zesty
+zfs
 zigzag
 zine
 zines

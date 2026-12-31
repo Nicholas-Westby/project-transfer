@@ -48,6 +48,7 @@ mod dock;
 mod doodles;
 mod drive;
 mod enter_in_fields;
+mod environment;
 mod expand;
 mod explain;
 mod file_input_cards;

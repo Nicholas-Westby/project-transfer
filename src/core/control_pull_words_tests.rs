@@ -20,6 +20,7 @@ pub(in crate::core) fn cmd() -> Offered {
             project_name: "Garden".into(),
             os: Os::current(),
             builtin: Some("pull_files".into()),
+            app: None,
             chain: None,
         },
     }

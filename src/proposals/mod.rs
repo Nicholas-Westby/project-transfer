@@ -168,6 +168,21 @@ pub enum What {
     /// Pull files for the project, for the computer that proposes it alone.
     PullFiles,
     PushFiles,
+    Environment,
+}
+
+impl What {
+    /// The built-in command it asks for: what that is saved as, and its
+    /// name.
+    pub fn built_in(&self) -> Option<(&'static str, &'static str)> {
+        use crate::remote_commands as built_in;
+        Some(match self {
+            What::PullFiles => (built_in::PULL_FILES, built_in::PULL_FILES_LABEL),
+            What::PushFiles => (built_in::PUSH_FILES, built_in::PUSH_FILES_LABEL),
+            What::Environment => (built_in::ENVIRONMENT, built_in::ENVIRONMENT_LABEL),
+            _ => return None,
+        })
+    }
 }
 
 /// One item of a proposal this computer took in.
@@ -202,6 +217,7 @@ impl Item {
             What::Delete { .. } => Kind::Delete,
             What::PullFiles => Kind::PullFiles,
             What::PushFiles => Kind::PushFiles,
+            What::Environment => Kind::Environment,
         }
     }
 }
@@ -307,7 +323,7 @@ impl Received {
                     n.steps = Default::default();
                 }
                 What::ChangeChain(c) => (c.description, c.steps) = (None, None),
-                What::PullFiles | What::PushFiles | What::Delete { .. } => {}
+                What::PullFiles | What::PushFiles | What::Environment | What::Delete { .. } => {}
             }
         }
     }

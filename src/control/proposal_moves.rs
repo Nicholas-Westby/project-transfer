@@ -62,6 +62,7 @@ fn given_name(item: &ItemBody) -> Option<&str> {
         WhatBody::Change { name, .. } => name.as_deref(),
         WhatBody::PullFiles => Some(PULL_FILES_LABEL),
         WhatBody::PushFiles => Some(PUSH_FILES_LABEL),
+        WhatBody::Environment => Some(crate::remote_commands::ENVIRONMENT_LABEL),
         WhatBody::Delete(_) | WhatBody::Groups(_) | WhatBody::Ignores(_) => None,
     }
 }

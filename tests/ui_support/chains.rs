@@ -145,6 +145,7 @@ pub fn offered_as(all: &[Project], c: &Command) -> RemoteCommand {
         input_types: Vec::new(),
         os: Os::MacOs,
         builtin: None,
+        app: None,
         chain: Some(outline),
     }
 }

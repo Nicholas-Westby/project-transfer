@@ -118,6 +118,7 @@ pub(super) fn permission_caution(s: &UiState, p: &PeerView, allows: Permissions)
     let mut compare = Vec::new();
     let mut push = Vec::new();
     let mut pull = Vec::new();
+    let mut environment = false;
     for project in &s.projects {
         for c in &project.commands {
             if !remote_commands::allowed(&s.projects, project, c, p.peer.id) {
@@ -130,6 +131,7 @@ pub(super) fn permission_caution(s: &UiState, p: &PeerView, allows: Permissions)
                 Some(remote_commands::TRANSFER_STATUS) => status.push(widgets::code(&project.name)),
                 Some(PUSH_FILES) => push.push(widgets::code(&project.name)),
                 Some(PULL_FILES) => pull.push(widgets::code(&project.name)),
+                Some(remote_commands::ENVIRONMENT) => environment = true,
                 None => commands += 1,
                 Some(_) => {}
             }
@@ -137,7 +139,10 @@ pub(super) fn permission_caution(s: &UiState, p: &PeerView, allows: Permissions)
     }
     let again = p.peer.must_pair_again();
     let runs = command_caution(commands, again, allows);
-    if push.is_empty() && pull.is_empty() && status.is_empty() && compare.is_empty() {
+    let none = [&push, &pull, &status, &compare]
+        .iter()
+        .all(|l| l.is_empty());
+    if none && !environment {
         return runs;
     }
     let mut parts: Vec<_> = runs.into_iter().collect();
@@ -156,6 +161,9 @@ pub(super) fn permission_caution(s: &UiState, p: &PeerView, allows: Permissions)
             "It can check transfer status for {}.",
             name_list(&status)
         ));
+    }
+    if environment {
+        parts.push("It can read this computer's system and tools with Environment.".into());
     }
     if !push.is_empty() {
         parts.push(format!(

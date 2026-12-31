@@ -43,6 +43,7 @@ fn offered(chain: Chain<Shown>) -> RemoteCommand {
         input_types: Vec::new(),
         os: Os::Linux,
         builtin: None,
+        app: None,
         chain: Some(outline),
     }
 }

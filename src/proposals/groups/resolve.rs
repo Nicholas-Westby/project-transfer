@@ -96,9 +96,11 @@ pub(in crate::proposals) fn plan(
             .filter(|(_, i)| i.project == p.id)
         {
             let name = match &i.what {
-                What::New(_) | What::NewChain(_) | What::PullFiles | What::PushFiles => {
-                    command_name(i, here.projects)
-                }
+                What::New(_)
+                | What::NewChain(_)
+                | What::PullFiles
+                | What::PushFiles
+                | What::Environment => command_name(i, here.projects),
                 What::Change(c) => c.label.clone().unwrap_or_default(),
                 What::ChangeChain(c) => c.label.clone().unwrap_or_default(),
                 _ => continue,

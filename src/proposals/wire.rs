@@ -83,6 +83,9 @@ pub enum Proposed {
     /// The built-in Pull files for the project, for the proposing computer.
     PullFiles,
     PushFiles,
+    /// Only for a receiver that knows `ProposedItem::reason`, as it does
+    /// this.
+    Environment,
 }
 
 /// The command that a step of a proposed chain runs: by its name on the
