@@ -39,8 +39,8 @@ const GUIDE: &[(&str, &str, &str)] = &[
     ),
     (
         "Find and Inbox",
-        "search palette quick open jump command k messages arrivals",
-        "Press Ctrl+K or ⌘K, or choose Find, to go to a project, command, folder, group or setting. It opens the place and starts nothing itself. Inbox keeps messages, notes, proposed commands you put off and pushes that arrived, from which you can go to Recovery history.",
+        "search palette quick open jump command k messages arrivals decide later put off postpone dismiss clear all",
+        "Press Ctrl+K or ⌘K, or choose Find, to go to a project, command, folder, group or setting. It opens the place and starts nothing itself. Inbox keeps messages, notes and pushes that arrived, from which you can go to Recovery history. A request or a proposal you put off with Decide later waits there too. A request shows how much time is left to answer it. Clear all removes messages and pushes and marks notes as read. It leaves what waits for your answer.",
     ),
     (
         "Archive and project groups",
@@ -99,8 +99,8 @@ const GUIDE: &[(&str, &str, &str)] = &[
     ),
     (
         "Remote commands and approvals",
-        "gated proposal revise script chain look inside files preview",
-        "Edit a command to choose who can run it. Tick Require approval for every remote run to review each request. In a request, tick Show input values and files to see what came with it: View opens a text, a picture or a still from a video before you decide. For proposed Push files or Pull files, choose Revise before accepting. General push and pull permissions still apply independently.",
+        "gated proposal revise script chain look inside files preview decide later put off",
+        "Edit a command to choose who can run it. Tick Require approval for every remote run to review each request. In a request, tick Show input values and files to see what came with it: View opens a text, a picture or a still from a video before you decide. Decide later puts the request in Inbox, where its time goes on running out. For proposed Push files or Pull files, choose Revise before accepting. General push and pull permissions still apply independently.",
     ),
     (
         "Confirm your own runs",

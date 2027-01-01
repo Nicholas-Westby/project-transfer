@@ -55,7 +55,7 @@ fn no_interruption_then_review_in_order_and_dismiss_only_what_was_visible() {
         fake.actions(),
         vec![Action::DismissNotifications(vec![old])]
     );
-    h.get_by_label("Dismiss all").click_accesskit();
+    h.get_by_label("Clear all").click_accesskit();
     h.run_ok();
     assert_eq!(
         fake.actions().last(),

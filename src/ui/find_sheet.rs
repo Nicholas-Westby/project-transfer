@@ -32,9 +32,9 @@ impl App {
             && self.view.sheet == Sheet::None
             && self.view.confirm.is_none()
             && matches!(s.transfer, TransferState::Idle)
-            && s.pair_prompt.is_none()
+            && self.pair_asks(s).is_none()
             && s.pairing.is_none()
-            && s.approvals.is_empty()
+            && s.approvals.iter().all(|a| self.view.later.contains(&a.id))
             && !self.tour.playing();
         if free && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::K)) {
             self.view.sheet = Sheet::Find(Draft::default());

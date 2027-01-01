@@ -16,12 +16,16 @@ pub fn clock(left: Duration) -> String {
     format!("{}:{:02}", s / 60, s % 60)
 }
 
+/// What is left of a wait that ends at `by_ms`.
+pub fn left(by_ms: i64) -> Duration {
+    Duration::from_millis(u64::try_from(by_ms - now_ms()).unwrap_or(0))
+}
+
 /// "<what> ends in 1:42 unless you answer." and More time, for a wait that
 /// ends at `by_ms`. Some(MorePairTime) once More time is pressed. Draws
 /// again every second while it shows.
 pub fn line(ui: &mut Ui, what: &str, by_ms: Option<i64>) -> Option<Action> {
-    let by_ms = by_ms?;
-    let left = Duration::from_millis(u64::try_from(by_ms - now_ms()).unwrap_or(0));
+    let left = left(by_ms?);
     let mut more = false;
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {

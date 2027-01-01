@@ -146,7 +146,10 @@ pub async fn pair_finish(
         .await
         .context("Paired, but could not save it on this computer. Pair again.")?;
     info!("paired with {} ({})", peer.name, peer.id);
-    let _ = shared.events.send(NetEvent::Paired(peer.clone()));
+    let _ = shared.events.send(NetEvent::Paired {
+        peer: peer.clone(),
+        asked_here: true,
+    });
     Ok(peer)
 }
 

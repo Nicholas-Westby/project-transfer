@@ -147,7 +147,7 @@ impl App {
         let busy = self.view.sheet != Sheet::None
             || self.view.confirm.is_some()
             || !matches!(s.transfer, TransferState::Idle)
-            || s.pair_prompt.is_some()
+            || self.pair_asks(s).is_some()
             || s.pairing.is_some()
             || egui::Popup::is_any_open(ui.ctx())
             || ui.memory(|m| m.focused().is_some());

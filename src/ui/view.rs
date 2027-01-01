@@ -85,6 +85,9 @@ pub struct View {
     /// Notes that were there when the scratchpad was opened last or that
     /// showed in it since, each with the number of its version.
     pub(super) notes_seen: HashSet<(uuid::Uuid, u32)>,
+    /// What the open inbox shows, each since when by the window's clock: a
+    /// note by the number of its version, and all else by 0.
+    pub(super) inbox_shown: Option<std::collections::HashMap<(uuid::Uuid, u32), f64>>,
     pub activity_open: bool,
     pub address: String,
     pub(super) continuous: super::continuous_bar::Bar,
@@ -122,7 +125,7 @@ pub struct View {
     /// list shows boxes to tick and the main panel acts on all of them.
     pub selection: Option<selection::Selection>,
     /// What this computer will allow a computer asking to pair, as edited.
-    pub prompt_allows: Option<(crate::model::InstanceId, Permissions)>,
+    pub prompt_allows: Option<(crate::model::InstanceId, String, Permissions)>,
     /// This computer's addresses, read when a sheet opens.
     pub my_addresses: Option<Vec<String>>,
     /// The ignore dialog over the open preview.
@@ -161,5 +164,7 @@ pub struct View {
     pub(super) bar_two_rows: bool,
     /// Proposals put off and replied to.
     pub(super) approval: Option<super::approval::Shown>,
+    pub(super) later: HashSet<uuid::Uuid>,
+    pub(super) pair_later: Option<(uuid::Uuid, String)>,
     pub proposals: super::proposal::Seen,
 }

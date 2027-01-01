@@ -65,6 +65,7 @@ mod notifications;
 mod options;
 mod pair_again;
 mod pair_time;
+mod paired;
 mod pairing;
 mod peers;
 mod poll;

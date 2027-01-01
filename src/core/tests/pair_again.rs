@@ -153,7 +153,11 @@ fn it_is_asked_as_soon_as_it_is_paired_again() {
         peers[0].clone()
     };
     let since = Instant::now();
-    shared.events.send(NetEvent::Paired(again)).unwrap();
+    let again = NetEvent::Paired {
+        peer: again,
+        asked_here: true,
+    };
+    shared.events.send(again).unwrap();
     there.accept().unwrap();
     let waited = since.elapsed();
     assert!(waited < poll::POLL_EVERY / 2, "{waited:?}");

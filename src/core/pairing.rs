@@ -7,7 +7,7 @@ use super::reach::open_any;
 use super::state::{OutgoingPairView, PairPromptView, PairState, PromptState};
 use super::{Core, lock};
 use crate::discovery::Discovered;
-use crate::model::Permissions;
+use crate::model::{InstanceId, Permissions};
 use crate::net::{Deadline, NetEvent, pair_finish, pair_start};
 use std::sync::Arc;
 use tokio::sync::{Notify, oneshot};
@@ -16,12 +16,13 @@ use tokio::task::AbortHandle;
 /// A pairing another computer started, while this one can still answer it.
 pub(super) struct Incoming {
     reply: Option<oneshot::Sender<Option<Permissions>>>,
-    cancel: Arc<Notify>,
+    pub(super) cancel: Arc<Notify>,
     pub(super) deadline: Deadline,
 }
 
 /// A pairing this computer started.
 pub(super) struct Outgoing {
+    pub(super) to: InstanceId,
     confirm: Option<oneshot::Sender<bool>>,
     task: Option<AbortHandle>,
     /// When the code check here goes unanswered.
@@ -40,6 +41,7 @@ impl Core {
         let (confirm, confirmed) = oneshot::channel();
         let deadline = Deadline::new();
         if let Some(old) = lock(&self.outgoing).replace(Outgoing {
+            to: target.id,
             confirm: Some(confirm),
             task: None,
             deadline: deadline.clone(),
@@ -110,7 +112,10 @@ impl Core {
             Ok(_) => PairState::Done,
             Err(e) => {
                 let why = why_stopped(&e, deadline.left().is_zero());
-                self.ui.warn(format!("Did not pair with {name}: {why}"));
+                // Gone where the other one's own request went through.
+                if self.ui.lock().pairing.is_some() {
+                    self.ui.warn(format!("Did not pair with {name}: {why}"));
+                }
                 PairState::Failed(why)
             }
         };
@@ -244,28 +249,7 @@ impl Core {
                     }
                 });
             }
-            NetEvent::Paired(peer) => {
-                lock(&self.heard).paired();
-                self.ui.update(|s| {
-                    if let Some(p) = &mut s.pair_prompt
-                        && p.from_id == peer.id
-                    {
-                        p.state = PromptState::Done;
-                    }
-                });
-                lock(&self.incoming).take();
-                self.sync_peers().await;
-                self.ui.info(format!("Paired with {}.", peer.name));
-                let selected = self.ui.lock().selected_peer;
-                if selected == Some(peer.id) {
-                    // Paired again, it shows as online without a wait.
-                    self.poll_now.notify_one();
-                } else if selected.is_none()
-                    && let Err(e) = self.select_peer(peer.id).await
-                {
-                    self.ui.error(format!("{e:#}"));
-                }
-            }
+            NetEvent::Paired { peer, asked_here } => self.paired(peer, asked_here).await,
             other => self.other_net_event(other).await,
         }
     }

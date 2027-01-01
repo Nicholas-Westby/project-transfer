@@ -1,6 +1,7 @@
 //! The inbox: what came from other computers and waits to be seen. What
-//! asks for an answer still opens by itself; a proposal put off for later
-//! waits here, with notes, messages and pushes that arrived.
+//! asks for an answer still opens by itself; what its user put off for
+//! later waits here (`inbox_waiting`), with notes, messages and pushes that
+//! arrived.
 
 use super::theme::Palette;
 use super::widgets::{ago, plural};
@@ -9,6 +10,9 @@ use crate::core::{Action, Arrival, UiState};
 use crate::scratchpad::Entry;
 use crate::transfer::projects::now_ms;
 use egui::{Label, Response, Ui};
+
+/// For how many seconds something new shows before Clear all takes it too.
+const SETTLES: f64 = 1.0;
 
 /// Pushes from other computers. A pull was asked for here, so it is no news.
 pub(super) fn arrivals(s: &UiState) -> impl Iterator<Item = &Arrival> {
@@ -37,12 +41,25 @@ impl App {
         s.scratchpad.iter().filter(new).collect()
     }
 
+    pub(super) fn keep_waiting(&mut self, s: &UiState) {
+        self.view
+            .later
+            .retain(|id| s.approvals.iter().any(|a| a.id == *id));
+        self.keep_pair_waiting(s);
+    }
+
+    pub(super) fn waiting_count(&self, s: &UiState) -> usize {
+        self.put_off_count(s) + self.view.later.len() + usize::from(self.pair_waits(s).is_some())
+    }
+
     pub(super) fn put_off_count(&self, s: &UiState) -> usize {
         let later = &self.view.proposals.later;
         s.proposals.iter().filter(|p| later.contains(&p.id)).count()
     }
 
     pub(super) fn inbox_sheet(&mut self, ui: &Ui, s: &UiState) {
+        let now = ui.input(|i| i.time);
+        self.note_shown(s, now);
         let r = dialogs::sheet(ui, "inbox", 560.0, true, |ui| {
             // Unasked: Enter pressed twice on the button that opens this
             // must not dismiss a message unread.
@@ -51,9 +68,8 @@ impl App {
                 dialogs::sheet_body(ui, |ui| self.inbox_body(ui, s));
                 ui.add_space(12.0);
                 let buttons = |ui: &mut Ui| {
-                    if s.notifications.len() > 1 && ui.button("Dismiss all").clicked() {
-                        let all = s.notifications.iter().map(|n| n.id).collect();
-                        self.act(Action::DismissNotifications(all));
+                    if self.clears(s) && ui.button("Clear all").clicked() {
+                        self.clear_inbox(s, now);
                     }
                     widgets::primary(ui, "Close").clicked()
                 };
@@ -70,32 +86,71 @@ impl App {
         if (r.dismissed || r.inner) && self.view.sheet == Sheet::Inbox {
             self.view.sheet = Sheet::None;
         }
+        if self.view.sheet != Sheet::Inbox {
+            self.view.inbox_shown = None;
+        }
+    }
+
+    /// Whether there is anything that Clear all takes away.
+    fn clears(&self, s: &UiState) -> bool {
+        !s.notifications.is_empty() || arrivals(s).next().is_some() || !self.new_notes(s).is_empty()
+    }
+
+    /// Notes since when each thing in the open inbox shows. What was there as
+    /// it opened counts as read by whoever opened it.
+    fn note_shown(&mut self, s: &UiState, now: f64) {
+        let opened = self.view.inbox_shown.is_none();
+        let since = if opened { f64::NEG_INFINITY } else { now };
+        let messages = s.notifications.iter().map(|n| (n.id, 0));
+        let pushes = arrivals(s).map(|a| (a.id, 0));
+        let notes = s.scratchpad.iter().map(|e| (e.id, e.now.number));
+        let all = messages.chain(pushes).chain(notes);
+        let shown = self.view.inbox_shown.get_or_insert_default();
+        for one in all {
+            shown.entry(one).or_insert(since);
+        }
+    }
+
+    /// Takes away what its user can have read. What came within the last
+    /// second stays, as a press on its way was meant for what showed before.
+    fn clear_inbox(&mut self, s: &UiState, now: f64) {
+        let shown = self.view.inbox_shown.clone().unwrap_or_default();
+        let read = |id, number| {
+            let since = shown.get(&(id, number));
+            since.is_some_and(|at| now - at >= SETTLES)
+        };
+        let messages = s.notifications.iter().map(|n| n.id);
+        let messages: Vec<_> = messages.filter(|id| read(*id, 0)).collect();
+        if !messages.is_empty() {
+            self.act(Action::DismissNotifications(messages));
+        }
+        let pushes = arrivals(s).map(|a| a.id);
+        let pushes: Vec<_> = pushes.filter(|id| read(*id, 0)).collect();
+        if !pushes.is_empty() {
+            self.act(Action::DismissArrivals(pushes));
+        }
+        let notes = s.scratchpad.iter().map(|e| (e.id, e.now.number));
+        let notes = notes.filter(|&(id, number)| read(id, number));
+        self.view.notes_seen.extend(notes);
     }
 
     fn inbox_body(&mut self, ui: &mut Ui, s: &UiState) {
         // Some looks draw a box round the first heading, which the top would cut.
         ui.add_space(4.0);
-        let (put_off, notes) = (self.put_off_count(s), self.new_notes(s));
+        let notes = self.new_notes(s);
         let came: Vec<&Arrival> = arrivals(s).collect();
-        if put_off + notes.len() + came.len() + s.notifications.len() == 0 {
+        let waiting = self.waiting_count(s);
+        if waiting + notes.len() + came.len() + s.notifications.len() == 0 {
             widgets::muted(ui, "Nothing waits for you.");
             widgets::small_muted(
                 ui,
-                "Messages, notes, proposed commands and pushes from other computers come here.",
+                "Messages, notes and pushes from other computers come here, and requests and \
+                 proposals you put off with Decide later.",
             );
             return;
         }
-        if put_off > 0 {
-            widgets::section(ui, "Waiting for your answer");
-            let text = match put_off {
-                1 => "Review proposed commands".to_string(),
-                n => format!("Review proposed commands ({n} proposals)"),
-            };
-            if ui.button(text).clicked() {
-                self.view.proposals.later.clear();
-                self.view.sheet = Sheet::None;
-            }
-            ui.add_space(10.0);
+        if waiting > 0 {
+            self.waits_for_answer(ui, s, self.clears(s));
         }
         if !s.notifications.is_empty() {
             widgets::section(ui, "Messages");
@@ -106,6 +161,10 @@ impl App {
         }
         if !notes.is_empty() {
             widgets::section(ui, "Notes");
+            widgets::small_muted(
+                ui,
+                "Clear all marks notes as read. They stay in Scratchpad.",
+            );
             for e in notes {
                 focus::keep(ui, e.id, |ui| self.new_note(ui, s, e));
             }

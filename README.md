@@ -114,7 +114,11 @@ transfer** has **Sync** and the other choices.
 
 **Find** (Ctrl+K or ⌘K) goes to any project, command, folder, group or
 setting. **Inbox** keeps what came from other computers: messages, notes,
-proposed commands you put off and files that were pushed here.
+proposals, requests for approval or pairing, and files that were pushed
+here. Choose **Decide later** to use the rest of the app while a request
+waits. Reopen it from **Inbox** before it expires. **Clear all** dismisses
+messages and file notices and marks notes as read. Requests that need a
+decision stay in the inbox.
 
 Use **Select** to transfer several projects at once. Right-click a project to reveal any of its folders in Finder
 or File Explorer, or open it in your Linux file manager. The **…** menu on a

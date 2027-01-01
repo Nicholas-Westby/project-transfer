@@ -9,13 +9,39 @@ use crate::model::Permissions;
 use egui::{RichText, Ui};
 
 impl App {
+    /// The request that is in sight. One its user put off isn't, and it ends
+    /// without a sheet: they went on with something else, and Activity says
+    /// why it ended.
+    pub(super) fn pair_asks<'a>(&self, s: &'a UiState) -> Option<&'a PairPromptView> {
+        s.pair_prompt.as_ref().filter(|p| !self.pair_put_off(p))
+    }
+
+    /// The request that waits in the inbox, as long as it can be answered.
+    pub(super) fn pair_waits<'a>(&self, s: &'a UiState) -> Option<&'a PairPromptView> {
+        let asking = |p: &&PairPromptView| p.state == PromptState::Asking;
+        let put_off = |p: &&PairPromptView| self.pair_put_off(p);
+        s.pair_prompt.as_ref().filter(asking).filter(put_off)
+    }
+
+    fn pair_put_off(&self, p: &PairPromptView) -> bool {
+        let later = self.view.pair_later.as_ref();
+        later.is_some_and(|(id, code)| *id == p.from_id && *code == p.code)
+    }
+
+    /// Forgets that one was put off once it is gone or another one asks.
+    pub(super) fn keep_pair_waiting(&mut self, s: &UiState) {
+        if self.pair_asks(s).is_some() || s.pair_prompt.is_none() {
+            self.view.pair_later = None;
+        }
+    }
+
     pub(super) fn pair_prompt(&mut self, ui: &mut Ui, s: &UiState, p: &PairPromptView) {
         if p.state != PromptState::Asking {
             return self.pair_prompt_after(ui, p);
         }
         let again = pair_again::due(s, p.from_id);
-        let mut allows = match (self.view.prompt_allows, again) {
-            (Some((id, a)), _) if id == p.from_id => a,
+        let mut allows = match (&self.view.prompt_allows, again) {
+            (Some((id, code, a)), _) if *id == p.from_id && *code == p.code => *a,
             // What this computer's user had ticked, whatever was asked.
             (_, Some(before)) => before.peer.allows,
             // Overwriting this computer's files is opted into here, whatever was asked.
@@ -54,6 +80,10 @@ impl App {
             });
             ui.add_space(12.0);
             dialogs::right_row(ui, |ui| {
+                if ui.button("Decide later").clicked() {
+                    self.view.pair_later = Some((p.from_id, p.code.clone()));
+                    return None;
+                }
                 if ui.button("Decline").clicked() {
                     return Some(false);
                 }
@@ -64,7 +94,7 @@ impl App {
             })
             .inner
         });
-        self.view.prompt_allows = Some((p.from_id, allows));
+        self.view.prompt_allows = Some((p.from_id, p.code.clone(), allows));
         if let Some(more) = more {
             self.act(more);
         }

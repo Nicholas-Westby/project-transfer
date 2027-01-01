@@ -124,13 +124,13 @@ impl App {
     }
 
     pub(super) fn pairing(&mut self, ui: &mut Ui, s: &UiState) {
-        if let Some(prompt) = &s.pair_prompt {
-            self.pair_prompt(ui, s, prompt);
-        } else {
+        if s.pair_prompt.is_none() {
             self.view.prompt_allows = None;
-            if let Some(out) = &s.pairing {
-                self.pair_wait(ui, out);
-            }
+        }
+        if let Some(prompt) = self.pair_asks(s) {
+            self.pair_prompt(ui, s, prompt);
+        } else if let Some(out) = &s.pairing {
+            self.pair_wait(ui, out);
         }
     }
 

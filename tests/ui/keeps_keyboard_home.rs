@@ -273,7 +273,7 @@ fn what_is_dismissed_hands_the_keyboard_on() {
     h.run_ok();
     let now = after(&f, &mut h, |s| s.arrivals.clear());
     assert_eq!(now, "Inbox");
-    enter(&mut h, "Dismiss all");
+    enter(&mut h, "Clear all");
     let now = after(&f, &mut h, |s| s.notifications = Default::default());
     assert_eq!(now, "Inbox");
 }

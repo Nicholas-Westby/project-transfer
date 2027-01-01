@@ -254,7 +254,10 @@ fn after_a_pairing_the_next_request_is_heard_at_once() {
     assert_eq!([heard(), heard()], [1, 0]);
     let peer = core.shared.peers.blocking_read()[0].clone();
     let runtime = f.core.runtime.as_ref().unwrap();
-    runtime.block_on(core.net_event(NetEvent::Paired(peer)));
+    runtime.block_on(core.net_event(NetEvent::Paired {
+        peer,
+        asked_here: false,
+    }));
     assert_eq!([heard(), heard()], [1, 0]);
 }
 

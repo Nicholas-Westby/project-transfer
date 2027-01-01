@@ -99,6 +99,7 @@ mod ignore_settings;
 mod ignore_sheet;
 mod ignoring;
 mod inbox;
+mod inbox_waiting;
 mod input_files;
 mod input_picker;
 pub mod input_values;
@@ -353,6 +354,7 @@ impl App {
         self.backend.showing(self.view.selected);
         self.dock_menu(ui, &s);
 
+        self.keep_waiting(&s);
         self.find_keys(ui, &s);
         sheets::begin(ui.ctx());
         self.tour.begin(ui, s.me.hide_tours);

@@ -133,6 +133,7 @@ mod proposals_text;
 mod proposed_options;
 mod pull_files;
 mod pull_offer;
+mod put_off;
 mod readme_shot;
 mod recovery;
 mod reflow;

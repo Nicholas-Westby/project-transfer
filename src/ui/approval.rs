@@ -27,7 +27,11 @@ pub(super) struct Shown {
 
 impl App {
     pub(super) fn approvals(&mut self, ui: &mut Ui, s: &UiState) {
-        let Some(ask) = s.approvals.first() else {
+        let Some(ask) = s
+            .approvals
+            .iter()
+            .find(|a| !self.view.later.contains(&a.id))
+        else {
             self.view.approval = None;
             return;
         };
@@ -83,6 +87,10 @@ impl App {
             ui.label(expires);
             ui.add_space(12.);
             dialogs::right_row(ui, |ui| {
+                if ui.button("Decide later").clicked() {
+                    self.view.later.insert(ask.id);
+                    return None;
+                }
                 if ui.button("Deny").clicked() {
                     return Some(false);
                 }

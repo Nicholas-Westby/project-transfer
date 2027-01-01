@@ -2827,6 +2827,7 @@ cpuinfo
 cr
 cr2
 cr3
+crane
 crash
 crashes
 crate
@@ -6756,6 +6757,7 @@ post
 post-quantum
 postcard
 postgres
+postpone
 posts
 pots
 potting-shed

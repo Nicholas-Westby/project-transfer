@@ -89,7 +89,7 @@ impl App {
     /// How many things wait in the inbox, and whether one is urgent.
     fn inbox_mark(&self, ui: &Ui, s: &UiState) -> Option<Mark> {
         let pal = Palette::of(ui.ctx());
-        let count = self.put_off_count(s)
+        let count = self.waiting_count(s)
             + self.new_notes(s).len()
             + s.notifications.len()
             + arrivals(s).count();

@@ -140,7 +140,12 @@ pub enum NetEvent {
         from_id: InstanceId,
         reason: String,
     },
-    Paired(Peer),
+    /// `asked_here` where it was this computer that asked. Each of the two
+    /// can have asked the other one.
+    Paired {
+        peer: Peer,
+        asked_here: bool,
+    },
     Refused {
         peer_name: String,
         reason: String,

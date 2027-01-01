@@ -68,7 +68,11 @@ pub(super) async fn respond<S: AsyncRead + AsyncWrite + Unpin + Send>(
 ) -> anyhow::Result<After> {
     // Held until this function returns, so the slot frees on every path.
     let Ok(_slot) = slot.0.clone().try_acquire_owned() else {
-        refuse(shared, stream, who.name, &Refusal::same(PAIR_BUSY)).await?;
+        let busy = Refusal {
+            theirs: PAIR_BUSY.into(),
+            ours: Some(format!("{PAIR_BUSY} If you put it off, it is in Inbox.")),
+        };
+        refuse(shared, stream, who.name, &busy).await?;
         return Ok(After::KeepOpen);
     };
     info!("{} ({}) asked to pair", who.name, who.id);
@@ -134,7 +138,13 @@ pub(super) async fn respond<S: AsyncRead + AsyncWrite + Unpin + Send>(
             write_msg(&mut wr, &declined()).await?;
             return Ok(After::Close);
         }
-        _ => {
+        // The two are paired by now, by a request of this computer's own.
+        Some(Err(_)) => {
+            info!("pairing with {} went through the other way", who.name);
+            write_msg(&mut wr, &declined()).await?;
+            return Ok(After::Close);
+        }
+        None => {
             let why = format!(
                 "The pairing request from {} expired without an answer. Nothing was saved.",
                 who.name
@@ -199,7 +209,10 @@ pub(super) async fn respond<S: AsyncRead + AsyncWrite + Unpin + Send>(
         return Ok(After::Close);
     }
     info!("paired with {} ({})", who.name, who.id);
-    let _ = shared.events.send(NetEvent::Paired(peer));
+    let _ = shared.events.send(NetEvent::Paired {
+        peer,
+        asked_here: false,
+    });
     write_msg(&mut wr, &Response::Ok).await?;
     Ok(After::Close)
 }

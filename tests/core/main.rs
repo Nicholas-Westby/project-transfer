@@ -41,5 +41,6 @@ mod listed;
 mod listed_sides;
 mod listed_stale;
 mod pair_again;
+mod pair_both;
 mod relay;
 mod watch;
