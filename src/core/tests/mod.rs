@@ -158,6 +158,11 @@ impl std::io::Write for Capture {
 
 /// What `f` writes to the log while it runs on this thread.
 pub(super) fn logged(f: impl FnOnce()) -> String {
+    // With one subscriber in all, tracing asks the thread that comes to a
+    // line first whether anybody wants it, and has every other thread go by
+    // that. A test beside this one wants none. With two it asks them both.
+    static OTHER: std::sync::OnceLock<tracing::Dispatch> = std::sync::OnceLock::new();
+    OTHER.get_or_init(|| tracing::Dispatch::new(tracing::subscriber::NoSubscriber::new()));
     let log = Capture(Default::default());
     let sink = log.clone();
     let subscriber = tracing_subscriber::fmt()

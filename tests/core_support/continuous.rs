@@ -3,7 +3,7 @@
 
 use super::batch::project;
 use super::door::Door;
-use super::{ALL, start_paced, wait};
+use super::{ALL, start_paced, wait, wait_within};
 use project_transfer::core::{
     Action, AppCore, ContinuousPace, OnNow, Ongoing, RunStatus, TransferState,
 };
@@ -116,7 +116,7 @@ impl Two {
             matches!(s.transfer, TransferState::Ready(_))
         });
         self.a.act(Action::Execute);
-        wait(&self.a, "the transfer to finish", |s| {
+        wait_within(&self.a, LONG, "the transfer to finish", |s| {
             matches!(s.transfer, TransferState::Finished(_))
         });
         self.a.act(Action::DismissTransfer);
@@ -260,6 +260,14 @@ pub fn activity(core: &AppCore) -> Vec<String> {
         .collect()
 }
 
+/// A line that says how one ended, without what it adds where it isn't sure
+/// that all went: the system can tell of a save once more, and on a busy
+/// computer so late that a Stop comes before the next look.
+pub fn without_doubt(line: &str) -> &str {
+    let doubt = line.find(" What changed here in the last ");
+    &line[..doubt.unwrap_or(line.len())]
+}
+
 /// Waits until `path` holds `text`, whoever writes it.
 pub fn arrives(path: &Path, text: &str) {
     until(&format!("{} to hold {text:?}", path.display()), || {
@@ -267,8 +275,13 @@ pub fn arrives(path: &Path, text: &str) {
     });
 }
 
+/// What a test may wait for files at the most, which only ends one that
+/// hangs: each that goes or comes is written out to the disk, and a disk that
+/// has more to do takes minutes over many of them.
+const LONG: Duration = Duration::from_secs(300);
+
 pub fn until(what: &str, f: impl Fn() -> bool) {
-    let end = std::time::Instant::now() + Duration::from_secs(120);
+    let end = std::time::Instant::now() + LONG;
     while !f() {
         assert!(
             std::time::Instant::now() < end,

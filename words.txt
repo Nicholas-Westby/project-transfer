@@ -3321,6 +3321,7 @@ double-clicked
 double-clicking
 doubled
 doubling
+doubt
 down
 downcast
 downgrade
@@ -6158,6 +6159,7 @@ objc2-quick-look-thumbnailing
 object
 objects
 obligations
+observable
 observe
 observes
 obstacles

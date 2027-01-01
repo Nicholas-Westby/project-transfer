@@ -809,6 +809,7 @@ NoProfile
 NorthEast
 NorthWest
 NoStill
+NoSubscriber
 NotADirectory
 NotAllowed
 NotApproved

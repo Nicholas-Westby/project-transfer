@@ -191,8 +191,9 @@ fn with_more_time_after_its_last_look_it_takes_another_one() {
     let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let long = many();
     let files: Vec<(&str, &str)> = long.iter().map(|name| (&**name, "x")).collect();
-    // For about as long it listens.
-    let often = Duration::from_secs(2);
+    // For about as long it listens: time enough for the edit below also
+    // where a busy computer takes seconds to get to it.
+    let often = Duration::from_secs(6);
     let t = two_with(
         da.path(),
         db.path(),

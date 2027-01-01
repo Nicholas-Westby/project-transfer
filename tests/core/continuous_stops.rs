@@ -6,6 +6,7 @@ use crate::core_support::continuous::*;
 use crate::core_support::wait;
 use project_transfer::core::{Action, RunStatus};
 use project_transfer::model::{CommandId, Direction};
+use project_transfer::remote_commands::Stops;
 use std::time::Duration;
 
 #[test]
@@ -27,7 +28,7 @@ fn its_user_stops_it_here() {
     let end = ours.last().unwrap();
     let said =
         format!("Stopped pushing `garden` to {name} as it changes. It sent 1 file in 1 push.");
-    assert_eq!(*end, said);
+    assert_eq!(without_doubt(end), said);
     // One line as it began, and one as it ended.
     let about = ours.iter().filter(|l| l.contains("as it changes"));
     assert_eq!(about.count(), 2, "{ours:#?}");
@@ -43,6 +44,31 @@ fn its_user_stops_it_here() {
     // It can be run again, and brings over what waited.
     t.run(id);
     arrives(&t.there.join("plan.md"), "three");
+}
+
+/// It can't be sure of that each time on a busy computer (`without_doubt`),
+/// but it is once all went and the system told of nothing since.
+#[test]
+fn one_that_brought_everything_says_no_more_than_that() {
+    let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let t = two(da.path(), db.path(), &[("plan.md", "one")]);
+    let id = t.command(Direction::Push, Stops::Never);
+    let said = format!(
+        "Stopped pushing `garden` to {} as it changes. It sent 1 file in 1 push.",
+        t.b_name()
+    );
+    let sure = (0..9).any(|n| {
+        t.run(id);
+        t.waits(id);
+        let text = format!("{n} more");
+        save(&t.here.join("plan.md"), &text);
+        arrives(&t.there.join("plan.md"), &text);
+        t.settles(id);
+        t.a.act(Action::StopCommand(id));
+        t.over(id);
+        activity(&t.a).last() == Some(&said)
+    });
+    assert!(sure, "{:#?}", activity(&t.a));
 }
 
 /// Two files, of which the second takes long: how it is once the first one

@@ -153,9 +153,6 @@ async fn comes_back_as_a_new_one(in_part: bool) {
     };
     let (ran, ()) = tokio::join!(run, goes);
     assert!(ran.unwrap_err().is::<Cancelled>());
-    let left = files(&there);
-    assert_eq!(left > 0, in_part);
-    drop(holds);
 
     std::fs::rename(&bin, &old).unwrap();
     for (from, to, direction) in [(&a, &b, Direction::Push), (&b, &a, Direction::Pull)] {
@@ -163,12 +160,17 @@ async fn comes_back_as_a_new_one(in_part: bool) {
         let req = from.request(to, p.id, direction).await;
         let sync = transfer::prepare_sync(&mut conn, &from.shared, req).await;
         let (preview, choice) = sync.unwrap();
+        // That computer went on for a moment after the stop, and what it was at
+        // is over only once it has been looked at.
+        let left = files(&there);
+        assert_eq!(left > 0, in_part);
         let t = choice.tally;
         assert_eq!((t.removed_here, t.removed_there), (0, 0), "{direction:?}");
         assert_eq!(t.here + t.there, FILES - left, "{direction:?}");
         assert_eq!(choice.direction, direction);
         assert_eq!(preview.counts().removed_files, 0);
     }
+    drop(holds);
 }
 
 /// How many files are in `dir`.

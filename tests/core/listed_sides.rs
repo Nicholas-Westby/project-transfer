@@ -95,8 +95,11 @@ fn a_push_of_one_change_leaves_all_that_the_other_computer_did() {
     let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (a, b) = paired(da.path(), db.path());
     let (web, here, there) = shared(da.path(), &a, &b);
-    std::fs::write(here.join("one.txt"), "1 more").unwrap();
+    // A background check can see the file changes before the queued
+    // description edit. Finish that edit before making the files observable.
     a.act(Action::SetDescription(web, "Mine".into()));
+    a.settle();
+    std::fs::write(here.join("one.txt"), "1 more").unwrap();
     std::fs::remove_dir_all(there.join("old")).unwrap();
     for n in 0..40 {
         std::fs::write(there.join(format!("new-{n}.txt")), "new").unwrap();

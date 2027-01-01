@@ -123,10 +123,16 @@ fn the_other_user_stops_a_folder_that_goes_there_and_hears_how_many_went() {
     let said = activity(&g.t.b).into_iter();
     let ended = |l: &String| l.starts_with("Stopped the continuous push of `garden`");
     let said = said.rev().find(ended).expect("said there");
-    // The one that was going as it was chosen went after that.
-    let (_, told) = said.rsplit_once(" It brought ").expect("how many");
-    let (told, _) = told.split_once(" file").expect("how many");
-    let told: usize = told.replace(',', "").parse().unwrap();
+    // The one that was going as it was chosen went after that, which can be
+    // the first.
+    let told: usize = match said.rsplit_once(" It brought ") {
+        Some((_, told)) => {
+            let (told, _) = told.split_once(" file").expect("how many");
+            told.replace(',', "").parse().unwrap()
+        }
+        None if said.ends_with(" Nothing came.") => 0,
+        None => panic!("how many? {said}"),
+    };
     assert!([went, went - 1].contains(&told), "{said}, {went} went");
 }
 

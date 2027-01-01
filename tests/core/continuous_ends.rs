@@ -230,7 +230,8 @@ fn what_it_goes_by_can_change_while_it_is_on() {
     });
     let said = activity(&t.a);
     let end = "as it changes: the command was deleted. It sent 1 file in 1 push.";
-    assert!(said.iter().any(|l| l.ends_with(end)), "{said:#?}");
+    let mut said = said.iter().map(|l| without_doubt(l));
+    assert!(said.any(|l| l.ends_with(end)), "{:#?}", activity(&t.a));
 
     let id = t.on(Direction::Push);
     t.a.act(Action::Unpair(t.b_id));

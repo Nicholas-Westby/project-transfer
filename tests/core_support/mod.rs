@@ -87,7 +87,7 @@ pub fn wait_soon(core: &AppCore, what: &str, f: impl Fn(&UiState) -> bool) {
     wait_within(core, Duration::from_secs(20), what, f);
 }
 
-fn wait_within(core: &AppCore, limit: Duration, what: &str, f: impl Fn(&UiState) -> bool) {
+pub fn wait_within(core: &AppCore, limit: Duration, what: &str, f: impl Fn(&UiState) -> bool) {
     let end = Instant::now() + limit;
     while Instant::now() < end {
         if f(&core.state()) {
