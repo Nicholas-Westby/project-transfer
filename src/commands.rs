@@ -99,11 +99,11 @@ pub fn needs_confirmation(cmd: &Command) -> bool {
 }
 
 /// Whether the user must see and confirm the text before it runs: new or
-/// changed here, or written for another system.
+/// changed here, set to ask each time, or written for another system.
 pub fn must_confirm(cmd: &Command) -> bool {
     // The app's own has no text to look over.
     !crate::remote_commands::runs_app(cmd)
-        && (needs_confirmation(cmd) || cmd.created_on != crate::model::Os::current())
+        && (cmd.confirm || needs_confirmation(cmd) || cmd.created_on != crate::model::Os::current())
 }
 
 /// The folder that a command runs in isn't there.

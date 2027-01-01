@@ -61,6 +61,14 @@ pub(super) fn local_settings(
     if !text.local.for_line(&text.line).empty() {
         widgets::small_muted(ui, STAYS);
     }
+    ui.add_space(8.0);
+    tick_mark::explained(
+        ui,
+        &mut text.confirm,
+        "Confirm every local run",
+        "Shows the script before each run you start here. A chain shows all of its steps once. \
+         Runs that other computers start have an approval of their own.",
+    );
 }
 
 /// A box for each value that the script names, but for one that a shared

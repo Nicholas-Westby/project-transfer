@@ -136,6 +136,7 @@ pub fn command(n: u128, label: &str, line: &str) -> Command {
         created_on: Os::Linux,
         updated_at_ms: 10,
         deleted: false,
+        confirm: false,
         minimum_s: None,
         last_run_hash: None,
         linked_to: None,

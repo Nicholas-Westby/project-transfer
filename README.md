@@ -288,6 +288,10 @@ must not overlap the recovery folder.
   script or input rules, remote runs pause until you review and save the
   command. Your own save of a shared script applies in every project that
   links it, and the editor names the computers that then run the new text.
+- Tick **Confirm every local run** when editing a command to review it
+  each time you start it here, even when the script hasn't changed. This
+  setting stays on this computer. **Require approval for every remote run**
+  controls requests from other computers separately.
 - **Rate limit** in the command or chain editor sets the minimum time
   between starts, from one second to a day. The default is **Off**.
   Each project keeps its own limit on this computer, even for a shared

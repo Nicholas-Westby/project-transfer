@@ -46,6 +46,7 @@ mod compact_keys;
 mod compact_reveal;
 mod compact_runs;
 mod compare;
+mod confirm_runs;
 mod continuous;
 mod continuous_bar;
 mod continuous_sheet;

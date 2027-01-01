@@ -41,7 +41,10 @@ fn open_editor(h: &mut Harness<'static, App>) {
     h.get_by_label("Edit command");
 }
 
+/// Scrolls to it first, as its user does where the sheet is long.
 fn tick(h: &mut Harness<'static, App>, name: &str) {
+    h.get_by_role_and_label(Role::CheckBox, name).scroll_to_me();
+    h.run();
     h.get_by_role_and_label(Role::CheckBox, name).click();
     h.run();
 }

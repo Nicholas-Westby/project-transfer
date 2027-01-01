@@ -17,6 +17,7 @@ pub fn merge_commands(local: &[Command], remote: &[Command]) -> Vec<Command> {
             Some(mine) if replaces(r.version(), mine.version()) => {
                 let hash = mine.last_run_hash.take();
                 *mine = Command {
+                    confirm: mine.confirm,
                     minimum_s: mine.minimum_s,
                     last_run_hash: hash,
                     ..from_peer(r)
@@ -94,6 +95,7 @@ mod tests {
             updated_at_ms: at,
             deleted: false,
             chain: None,
+            confirm: false,
             minimum_s: None,
             last_run_hash: None,
             linked_to: None,
@@ -235,10 +237,11 @@ mod tests {
     }
 
     #[test]
-    fn local_run_hash_and_rate_limit_are_preserved() {
+    fn local_run_hash_confirmation_and_rate_limit_are_preserved() {
         let id = Uuid::new_v4();
         let mut local = cmd(id, "x", 1);
         local.last_run_hash = Some("abc".into());
+        local.confirm = true;
         local.minimum_s = std::num::NonZeroU32::new(120);
         let mut remote = cmd(id, "y", 9);
         remote.last_run_hash = Some("zzz".into());
@@ -246,9 +249,11 @@ mod tests {
         let m = merge_commands(&[local], &[remote]);
         assert_eq!(m[0].label, "y");
         assert_eq!(m[0].last_run_hash.as_deref(), Some("abc"));
+        assert!(m[0].confirm);
         assert_eq!(m[0].minimum_s, std::num::NonZeroU32::new(120));
         let m = merge_commands(&[], &m);
         assert_eq!(m[0].minimum_s, None);
+        assert!(!m[0].confirm);
         assert_eq!(m[0].last_run_hash, None);
     }
 }

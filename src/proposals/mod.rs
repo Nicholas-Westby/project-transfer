@@ -126,6 +126,7 @@ pub struct NewCommand {
 impl NewCommand {
     pub fn text(&self) -> CommandText {
         CommandText {
+            confirm: false,
             minimum_s: None,
             local: Default::default(),
             label: self.label.clone(),

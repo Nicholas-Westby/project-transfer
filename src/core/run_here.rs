@@ -148,11 +148,16 @@ impl Core {
                  the new text.",
                 command.label
             ),
-            None if commands::must_confirm(&command) => bail!(
-                "`{}` is new or changed on this computer, so it did not run. Run it again to \
-                 check its text first.",
-                command.label
-            ),
+            None if commands::must_confirm(&command) => {
+                let why = match commands::needs_confirmation(&command) {
+                    true => {
+                        "is new or changed on this computer, so it did not run. Run it again to \
+                         check its text first."
+                    }
+                    false => "did not run, as it asks you to confirm each run. Run it again.",
+                };
+                bail!("`{}` {why}", command.label)
+            }
             _ => {}
         }
         self.shared

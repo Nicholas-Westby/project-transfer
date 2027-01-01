@@ -103,6 +103,11 @@ const GUIDE: &[(&str, &str, &str)] = &[
         "Edit a command to choose who can run it. Tick Require approval for every remote run to review each request. In a request, tick Show input values and files to see what came with it: View opens a text, a picture or a still from a video before you decide. For proposed Push files or Pull files, choose Revise before accepting. General push and pull permissions still apply independently.",
     ),
     (
+        "Confirm your own runs",
+        "ask before running review script accidental click every local run prompt",
+        "Tick Confirm every local run when adding or editing a command or chain to see its script before each run you start on this computer. A chain shows all of its steps once. Without the tick, Run shows it only while it is new on this computer or changed since it last ran here. Runs that other computers start follow Require approval for every remote run instead.",
+    ),
+    (
         "Proposed commands",
         "suggested assistant ai reason why rate limit approve accept reject revise preferences",
         "A program on a paired computer can propose commands, or changes to them. Nothing changes until you accept. Each proposed change says why the program wants it, in that computer's own words, and under the name are its rate limit and whether you approve each run. Revise changes anything before you accept. Settings → General → Proposed commands has a place to write down how you like commands to be named and written, which those programs read first.",

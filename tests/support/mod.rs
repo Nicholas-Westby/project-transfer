@@ -406,6 +406,7 @@ pub fn command(label: &str, at: i64, hash: Option<&str>) -> Command {
         updated_at_ms: at,
         deleted: false,
         chain: None,
+        confirm: false,
         minimum_s: None,
         last_run_hash: hash.map(str::to_string),
         linked_to: None,

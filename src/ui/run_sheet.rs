@@ -12,7 +12,7 @@ use super::theme::{self, Palette};
 use super::widgets::mono;
 use super::{App, Sheet, dialogs};
 use crate::command_inputs;
-use crate::commands::{command_hash, must_confirm};
+use crate::commands::{command_hash, must_confirm, needs_confirmation};
 use crate::core::UiState;
 use crate::model::{Command, CommandId, Os, ProjectId};
 use egui::{Color32, Frame, Label, Margin, RichText, ScrollArea, Ui};
@@ -135,13 +135,7 @@ pub(super) fn description(ui: &mut Ui, text: &str) {
 /// written for another system.
 fn text_to_check(ui: &mut Ui, c: &Command) {
     let pal = Palette::of(ui.ctx());
-    ui.label(
-        RichText::new(
-            "This command is new on this computer or changed since it last ran here. Check \
-             that you trust it before it runs:",
-        )
-        .color(pal.ink),
-    );
+    ui.label(RichText::new(why_shown(c)).color(pal.ink));
     ui.add_space(6.0);
     Frame::new()
         .fill(pal.field)
@@ -161,6 +155,18 @@ fn text_to_check(ui: &mut Ui, c: &Command) {
             ))
             .color(pal.changed),
         );
+    }
+}
+
+/// A text that its user may not have seen comes before their own wish to
+/// see each run: a transfer can bring it, and it looks like any other.
+fn why_shown(c: &Command) -> &'static str {
+    match c.confirm && !needs_confirmation(c) {
+        true => "You chose to confirm each run of this command. It runs this:",
+        false => {
+            "This command is new on this computer or changed since it last ran here. Check \
+             that you trust it before it runs:"
+        }
     }
 }
 

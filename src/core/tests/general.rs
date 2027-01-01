@@ -93,6 +93,35 @@ fn a_command_runs_only_as_confirmed() {
 }
 
 #[test]
+fn a_previous_run_does_not_replace_the_requested_confirmation() {
+    let f = Fixture::new();
+    let project = f.create("Garden", "app");
+    let mut text = CommandText::new("Check", "echo confirmed");
+    text.confirm = true;
+    f.act(Action::AddCommand(project.id, text));
+    let c = f.project().commands[0].clone();
+    assert!(c.confirm);
+    let hash = crate::commands::command_hash(&c);
+    f.act(Action::RunCommand(
+        project.id,
+        c.id,
+        Some(hash.clone()),
+        vec![],
+        vec![],
+    ));
+    wait_until(&f.core, "the confirmed run to finish", |s| {
+        s.command_runs
+            .get(&c.id)
+            .is_some_and(|r| r.status == RunStatus::Exited(Some(0)))
+    });
+    let saved = f.store().load_projects().unwrap()[0].commands[0].clone();
+    assert_eq!(saved.last_run_hash, Some(hash));
+    assert!(saved.confirm);
+    f.act(Action::RunCommand(project.id, c.id, None, vec![], vec![]));
+    assert!(f.last_activity().text.contains("confirm each run"));
+}
+
+#[test]
 fn output_keeps_only_the_newest_lines() {
     let mut run = CommandRun {
         id: uuid::Uuid::new_v4(),

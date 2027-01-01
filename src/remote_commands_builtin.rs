@@ -110,6 +110,7 @@ pub(super) fn built_in_command(
         updated_at_ms: now_ms,
         deleted: false,
         chain: None,
+        confirm: false,
         minimum_s: None,
         last_run_hash: None,
         linked_to: None,

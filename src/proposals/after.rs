@@ -18,6 +18,7 @@ pub fn after(before: &CommandText, change: &Change) -> CommandText {
     types.extend(change.types.iter().cloned());
     CommandText {
         local: before.local.for_line(&line),
+        confirm: before.confirm,
         minimum_s: before.minimum_s,
         label: change.label.clone().unwrap_or_else(|| before.label.clone()),
         description: change
@@ -39,6 +40,7 @@ pub fn shown_hash(text: &CommandText) -> String {
         &text.types,
         &text.local,
         text.minimum_s,
+        text.confirm,
     );
     let bytes = serde_json::to_vec(&parts).unwrap_or_default();
     Sha256::digest(&bytes)

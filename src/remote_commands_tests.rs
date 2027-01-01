@@ -24,6 +24,7 @@ fn command(n: u128, label: &str, line: &str) -> Command {
         updated_at_ms: 10,
         deleted: false,
         chain: None,
+        confirm: false,
         minimum_s: None,
         last_run_hash: None,
         linked_to: None,
@@ -255,6 +256,7 @@ fn a_command_kept_here_goes_out_as_a_bare_deletion() {
         sent,
         Command {
             chain: None,
+            confirm: false,
             minimum_s: None,
             last_run_hash: None,
             ..build

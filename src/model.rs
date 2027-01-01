@@ -143,6 +143,9 @@ pub struct Command {
     /// Local only: the network layer strips this before sending a command.
     #[serde(default)]
     pub last_run_hash: Option<String>,
+    /// Show the script for every local run. Never taken from a peer.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub confirm: bool,
     /// Minimum time between starts in this project, on this computer only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub minimum_s: Option<std::num::NonZeroU32>,

@@ -46,6 +46,7 @@ fn link_release(fake: &FakeBackend, n: usize, id: u128) -> Command {
         updated_at_ms: r.updated_at_ms,
         deleted: false,
         chain: None,
+        confirm: false,
         minimum_s: None,
         last_run_hash: None,
         linked_to: Some(r.id),
@@ -65,7 +66,7 @@ fn open_add(h: &mut Harness<'static, App>) {
 }
 
 /// The sheet's own button, drawn after the one that opened it.
-fn click_last_button(h: &mut Harness<'static, App>, label: &str) {
+pub fn click_last_button(h: &mut Harness<'static, App>, label: &str) {
     h.get_all_by_role_and_label(Role::Button, label)
         .last()
         .unwrap()
