@@ -1,5 +1,6 @@
 +50-proposal-project
 +crane
++cursors
 +doubt
 +fruit
 +local-project
@@ -7,3 +8,5 @@
 +plums
 +postpone
 +rejection
++subsequent
++transfer-events

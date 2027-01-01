@@ -102,6 +102,7 @@ pub(super) fn refuse(
     match &mut state.push {
         Some(push) => {
             push.failed += 1;
+            push.tell();
             let root = push.applier.root().display();
             let line = format!("could not apply {rel:?} from {peer} to {root}: {why}");
             // A pass tries it again soon, and the computer that pushes says
@@ -162,6 +163,9 @@ async fn end(ctx: &Ctx<'_>, state: &mut SessionState) -> Response {
     if let Some(used) = push.used {
         used.end(failed != 0);
     }
+    // Of this pass alone: one that broke off before it told of its own.
+    let ended = if failed == 0 { "completed" } else { "partial" };
+    push.event.end(ended);
     let _ = ctx.shared.events.send(NetEvent::Received {
         project,
         peer,

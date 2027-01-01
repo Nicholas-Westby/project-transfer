@@ -232,7 +232,7 @@ impl Core {
                 core.arrived(
                     req.project,
                     req.peer,
-                    [sum.files, 0, 0, sum.failures.len() as u64],
+                    [sum.files, sum.removed, 0, sum.failures.len() as u64],
                     true,
                 );
             }

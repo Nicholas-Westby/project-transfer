@@ -152,13 +152,14 @@ impl Core {
                 head_only = req.method == "HEAD";
                 let reply = match req.path.as_str() {
                     // A program that leaves stops waiting, which hangs up
-                    // on its run and so stops the command. Only for a run:
-                    // a client may close its side once it has asked.
-                    "/v1/run" | "/v1/events" => tokio::select! {
+                    // on its run and so stops the command, and gives its
+                    // place here back. Not for the others: a client may
+                    // close its side once it has asked.
+                    "/v1/run" | "/v1/events" | "/v1/transfer-events" => tokio::select! {
                         biased;
                         r = self.answer(access, &req) => r,
                         _ = gone(&mut stream) => {
-                            info!("control API: a program left before its run ended");
+                            info!("control API: a program left {} before its answer", req.path);
                             return;
                         }
                     },

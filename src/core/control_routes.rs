@@ -15,12 +15,13 @@ const ONE_NOTE: &str = "/v1/scratchpad/";
 
 /// The paths that take a request in its body, what that is, and the topic
 /// of the help that shows one.
-const TAKE_A_BODY: [(&str, &str, &str); 8] = [
+const TAKE_A_BODY: [(&str, &str, &str); 9] = [
     ("/v1/run", "run", "run"),
     ("/v1/transfer", "transfer", "transfer"),
     ("/v1/compare", "compare", "transfer"),
     ("/v1/notify", "notification", "notify"),
     ("/v1/events", "request", "events"),
+    ("/v1/transfer-events", "request", "events"),
     ("/v1/groups", "edit", "groups"),
     ("/v1/scratchpad", "request", "scratchpad"),
     ("/v1/proposals", "proposal", "propose"),
@@ -69,6 +70,7 @@ impl Core {
             ("POST", "/v1/compare") => self.compare_reply(&req.body).await,
             ("POST", "/v1/notify") => self.notify_reply(&req.body).await,
             ("POST", "/v1/events") => self.events_reply(&req.body).await,
+            ("POST", "/v1/transfer-events") => self.transfer_events_reply(&req.body).await,
             ("POST", "/v1/scratchpad") => self.note_reply(&req.body).await,
             ("POST", "/v1/groups") => self.group_edit_reply(&req.body).await,
             _ => refused(path, body.is_some()),

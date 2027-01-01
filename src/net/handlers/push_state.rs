@@ -5,6 +5,7 @@ use super::push::Incoming;
 use crate::model::{FolderId, ProjectId};
 use crate::net::Writing;
 use crate::net::continuous::{OfPass, Steps};
+use crate::net::transfer_events::{Active, Counts};
 use crate::protocol::Response;
 use crate::recovery::Stamp;
 use crate::transfer::{Applier, Op, PendingFile};
@@ -19,6 +20,7 @@ const TAKEN: &str = "A newer push of this project from the same computer took th
 pub(super) const OVER: &str = "The continuous push isn't on any more on the receiving computer.";
 
 pub struct PushState {
+    pub(super) event: Active,
     pub(super) project: ProjectId,
     pub(super) folder: FolderId,
     pub(super) applier: Applier,
@@ -103,6 +105,7 @@ impl PushState {
     fn came(&mut self, rel: &str, bytes: u64) {
         self.files += 1;
         self.bytes += bytes;
+        self.tell();
         if let Some(p) = &self.pass {
             p.came.came(self.folder, rel);
         }
@@ -112,9 +115,20 @@ impl PushState {
     /// `empty`.
     fn went(&mut self, rel: &str, empty: bool) {
         self.removed += 1;
+        self.tell();
         if let Some(p) = &self.pass {
             p.came.went(self.folder, rel, empty);
         }
+    }
+
+    /// Has its event say how far it came. A folder that went counts once in
+    /// it, as on the computer that pushes.
+    pub(super) fn tell(&mut self) {
+        self.event.so_far(Counts {
+            files: self.files,
+            removed: Some(self.removed),
+            failed: Some(self.failed),
+        });
     }
 
     /// Why nothing more is written for it, once that is so.

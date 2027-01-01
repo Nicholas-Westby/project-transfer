@@ -215,7 +215,8 @@ impl Steps<'_> {
         let whose = Whose::of(req.direction, doing, other);
         self.tell_of(&whose, &preview, &summary, &over).await;
         if req.direction == Direction::Pull {
-            let counts = [summary.files, 0, 0, summary.failures.len() as u64];
+            let failed = summary.failures.len() as u64;
+            let counts = [summary.files, summary.removed, 0, failed];
             core.arrived(req.project, other.id, counts, true);
         }
         let failed = !summary.failures.is_empty();

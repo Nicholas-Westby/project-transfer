@@ -216,7 +216,12 @@ impl Session {
         let (project, peer) = (self.what.project, self.what.peer);
         let pulled = moved && self.what.direction == Direction::Pull;
         if pulled {
-            let counts = [p.summary.files, 0, 0, 0];
+            let counts = [
+                p.summary.files,
+                p.summary.removed,
+                0,
+                p.summary.failures.len() as u64,
+            ];
             self.core
                 .arrived_by(self.order.id, project, peer, counts, true);
         }

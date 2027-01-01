@@ -395,9 +395,17 @@ A note hands text and files to a person, on this computer or a paired one. It la
 - `files`: full paths of files and folders here. A sent note takes copies along; a saved one only remembers where they are. Files that you received are deleted with their note, so copy those you need.
 - A `name` is one line of up to 80 characters, and `text` up to 64 KiB. A computer keeps 32 notes, each with up to 10,000 files and 4 GB, and takes 10 a minute from this one. After a 502 or 504 a note may have arrived though `sent` doesn't list it, and a second try can add it twice.
 
-## Wait for commands to end
+## Wait for commands and transfers
 
 `POST /v1/events` tells of commands that a paired computer offers this one and that ended there, whoever started them. Send `{"computer":"Desktop Swift Heron"}` for a `cursor`, then `{"computer":"Desktop Swift Heron","after":"<cursor>","timeout_seconds":20}` again and again, each time with the newest `cursor`. It waits that long, here at most 25 seconds, for `events`, each with `id`, `command_id`, `project_id`, `at_ms`, `exit_code`, `stopped` and `duration_ms`. A chain is one event. When `missed` is true, some were lost: check how things stand.
+
+`POST /v1/transfer-events` tells in the same way of transfers between this computer and paired ones, whoever started them:
+
+    api /v1/transfer-events -d '{"after": "<cursor>", "timeout_seconds": 20, "flow": "incoming"}'
+
+- Each transfer, and each pass of a continuous one that moves something, is two events with one `transfer_id`. Their `state` is `started`, then `completed`, `partial` (something failed), `failed`, `cancelled` or `interrupted` (the other computer went away).
+- The second counts `files`, `removed` and `failed`, as far as this computer knows. Both have `id`, `at_ms`, `project` (null for one that isn't here yet), `project_id`, `computer`, `computer_id`, `continuous`, `flow` (`incoming` or `outgoing`), and `direction`, a `push` or a `pull` by this computer, or by the other one where `by_peer` is true.
+- `computer`, `project` and `flow` pick some. `brief` leaves the names out.
 
 ## Input types
 

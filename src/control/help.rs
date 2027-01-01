@@ -43,7 +43,7 @@ pub(super) const TOPICS: [(&str, &str); 14] = [
     ("ignores", "Ignore rules"),
     ("notify", "Send a notification"),
     ("scratchpad", "Scratchpad notes"),
-    ("events", "Wait for commands to end"),
+    ("events", "Wait for commands and transfers"),
     ("types", "Input types"),
     ("more", "Good to know"),
 ];

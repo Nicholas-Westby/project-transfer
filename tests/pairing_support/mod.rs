@@ -92,6 +92,7 @@ async fn start(answer: Option<Option<Permissions>>) -> Instance {
         pair_slot: Default::default(),
         writers: Default::default(),
         run_events: Default::default(),
+        transfer_events: Default::default(),
         starts: Default::default(),
         home: None,
         continuous: Default::default(),

@@ -93,6 +93,7 @@ impl AppCore {
             pair_slot: Default::default(),
             writers: Default::default(),
             run_events: Default::default(),
+            transfer_events: Default::default(),
             starts: Default::default(),
             continuous: crate::net::FromOthers::with(opts.pace.there()),
             home: opts.home,

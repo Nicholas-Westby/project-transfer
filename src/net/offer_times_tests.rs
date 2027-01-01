@@ -22,6 +22,8 @@ impl Desk {
         let end = Request::EndPull {
             project,
             files,
+            removed: None,
+            failed: None,
             pass: None,
         };
         assert_eq!(self.ask(end).await, Response::Ok);
@@ -58,6 +60,8 @@ async fn one_never_ended() -> Desk {
     d.s.projects.write().await[0].commands.clear();
     let end = Request::EndPull {
         project: GARDEN,
+        removed: None,
+        failed: None,
         files: 1,
         pass: None,
     };
@@ -186,6 +190,8 @@ async fn a_pass_brings_no_more_than_it_asked_for_and_only_of_its_project() {
         let end = Request::EndPull {
             project,
             files: u64::MAX,
+            removed: None,
+            failed: None,
             pass: Some(ON),
         };
         assert_eq!(d.ask(end).await, Response::Ok);

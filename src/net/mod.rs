@@ -30,6 +30,8 @@ mod relay;
 mod remote_call;
 mod routes;
 mod run_events;
+pub(crate) mod transfer_events;
+pub use transfer_events::TransferEvents;
 mod too_soon;
 pub use run_events::{Completion, RunEvents};
 mod server;
@@ -113,6 +115,7 @@ pub struct Shared {
     /// The transfers writing into this computer's projects just now.
     pub writers: Writers,
     pub run_events: RunEvents,
+    pub transfer_events: TransferEvents,
     /// Session timers for scripts, chains and explicit project checks.
     pub starts: Arc<crate::core::Starts>,
     /// The continuous pushes and pulls that others have on with this one.

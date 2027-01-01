@@ -1394,6 +1394,7 @@ TourOnlyPoints
 ToursAreInTheWindow
 TrailingDotOrSpace
 TransferBody
+TransferEvents
 TransferKind
 TransferRecord
 TransferRequest

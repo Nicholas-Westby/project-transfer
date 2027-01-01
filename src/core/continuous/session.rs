@@ -122,7 +122,7 @@ impl Session {
             ..
         } = self;
         if let Some(part) = came {
-            let counts = [part.files, 0, 0, 0];
+            let counts = [part.files, part.removed, 0, 0];
             core.arrived_by(order.id, what.project, what.peer, counts, true);
             core.check_soon(what.project);
         }

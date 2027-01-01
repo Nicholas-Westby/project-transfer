@@ -81,6 +81,7 @@ pub(super) async fn begin(
                 p.failed,
                 p.started,
                 p.used,
+                p.event,
             )),
         ),
         None => {
@@ -209,7 +210,7 @@ pub(super) async fn begin(
             root.display()
         ),
     }
-    let ((files, folders, removed), bytes, failed, started, used) = match counts {
+    let ((files, folders, removed), bytes, failed, started, used, event) = match counts {
         Some(counts) => counts,
         None => {
             let started = Instant::now();
@@ -218,7 +219,14 @@ pub(super) async fn begin(
                 Some(_) => None,
                 None => GrantUse::of(ctx, state, project.id, PUSH_FILES, Some(started)).await,
             };
-            ((0, 0, 0), 0, 0, started, used)
+            let event = ctx.shared.transfer_events.start(
+                project.id,
+                ctx.peer.id,
+                crate::model::Direction::Push,
+                true,
+                pass.is_some(),
+            );
+            ((0, 0, 0), 0, 0, started, used, event)
         }
     };
     if pass.is_none() {
@@ -230,6 +238,7 @@ pub(super) async fn begin(
         );
     }
     state.push = Some(PushState {
+        event,
         project: project.id,
         folder,
         applier,

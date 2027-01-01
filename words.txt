@@ -2885,6 +2885,7 @@ curly
 currency
 current
 cursor
+cursors
 curve
 curves
 curving
@@ -8491,6 +8492,7 @@ subscribe
 subscriber
 subscription
 subsec
+subsequent
 subsequently
 substantial
 substituting
@@ -8983,6 +8985,7 @@ transfer-2since
 transfer-4lib
 transfer-9old
 transfer-encoding
+transfer-events
 transferred
 transferring
 transfers

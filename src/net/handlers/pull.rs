@@ -6,6 +6,7 @@ use crate::manifest::{is_exec, mtime_ms};
 use crate::model::{Direction, FolderId, ProjectId};
 use crate::net::NetEvent;
 use crate::net::continuous::{Came, PassHere, Paths};
+use crate::net::transfer_events::{Active, Counts};
 use crate::protocol::{Response, write_msg};
 use crate::remote_commands::PULL_FILES;
 use crate::transfer::projects::{StartedBy, record_transfer};
@@ -21,6 +22,7 @@ use tracing::{debug, info, warn};
 use uuid::Uuid;
 
 pub struct Pull {
+    event: Active,
     project: ProjectId,
     /// None for a computer that may pull whatever it likes, and for a pass.
     used: Option<GrantUse>,
@@ -48,6 +50,7 @@ pub(super) async fn asked(
             None => GrantUse::of(ctx, state, project, PULL_FILES, began).await,
         };
         let pull = Pull {
+            event: started(ctx, project, pass.is_some()),
             project,
             used,
             pass,
@@ -57,6 +60,11 @@ pub(super) async fn asked(
     if let Some(Pull { pass: Some(p), .. }) = &state.pull {
         p.came(folder, rel);
     }
+}
+
+fn started(ctx: &Ctx<'_>, project: ProjectId, continuous: bool) -> Active {
+    let events = &ctx.shared.transfer_events;
+    events.start(project, ctx.peer.id, Direction::Pull, true, continuous)
 }
 
 /// Replies `FileHeader` then exactly `size` raw bytes, or `Refused`.
@@ -148,17 +156,23 @@ pub(super) async fn end(
     ctx: &Ctx<'_>,
     state: &mut SessionState,
     project: ProjectId,
-    files: u64,
+    mut counts: Counts,
     pass: Option<Uuid>,
 ) -> Response {
     let here = &ctx.shared.continuous;
     let on = |id| Some((id, here.pull(ctx.peer.id, project, Some(id))?));
     let pass = pass.and_then(on);
-    let used = match state.pull.take().filter(|p| p.project == project) {
-        Some(pull) => pull.used,
-        None if pass.is_some() => None,
-        None => GrantUse::of(ctx, state, project, PULL_FILES, None).await,
+    let (used, event) = match state.pull.take().filter(|p| p.project == project) {
+        Some(pull) => (pull.used, Some(pull.event)),
+        // A pull that only removes files never asks for one.
+        None if pass.is_some() => (None, None),
+        None => {
+            let used = GrantUse::of(ctx, state, project, PULL_FILES, None).await;
+            (used, None)
+        }
     };
+    let of_pass = pass.is_some();
+    let files = counts.files;
     let (files, pass) = match pass {
         Some((id, asked)) => {
             let asked = asked.take();
@@ -173,8 +187,21 @@ pub(super) async fn end(
         None => (files, None),
     };
     let response = record(ctx, project, files, pass).await;
+    let done = matches!(response, Response::Ok);
+    // With no such project here it ends nothing, and is told of nowhere.
+    let event = event.or_else(|| done.then(|| started(ctx, project, of_pass)));
+    if let Some(mut event) = event {
+        let state = match counts.failed {
+            _ if !done => "failed",
+            Some(1..) => "partial",
+            _ => "completed",
+        };
+        counts.files = files;
+        event.so_far(counts);
+        event.end(state);
+    }
     if let Some(used) = used {
-        used.end(!matches!(response, Response::Ok));
+        used.end(!done);
     }
     response
 }

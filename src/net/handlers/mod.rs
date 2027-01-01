@@ -7,6 +7,7 @@ use crate::core::Outcome;
 use crate::ignore_rules::Matcher;
 use crate::manifest::{Reads, compose_for};
 use crate::model::{FolderId, Os, Peer, ProjectId};
+use crate::net::transfer_events::Counts;
 use crate::protocol::{FolderScan, Request, Response, write_msg};
 use crate::transfer::commands::{exchange_commands, taken_in};
 use crate::transfer::home::resolve;
@@ -213,8 +214,17 @@ pub async fn handle<S: AsyncRead + AsyncWrite + Unpin + Send>(
         Request::EndPull {
             project,
             files,
+            removed,
+            failed,
             pass,
-        } => pull::end(ctx, state, project, files, pass).await,
+        } => {
+            let counts = Counts {
+                files,
+                removed,
+                failed,
+            };
+            pull::end(ctx, state, project, counts, pass).await
+        }
         Request::SyncProject {
             project,
             home_hints,

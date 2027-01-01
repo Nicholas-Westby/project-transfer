@@ -63,5 +63,6 @@ mod status;
 mod times;
 mod transfer;
 mod transfer_edges;
+mod transfer_events;
 mod transfer_files;
 mod unapproved;

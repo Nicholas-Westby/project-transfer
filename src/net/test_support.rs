@@ -68,6 +68,7 @@ pub(crate) fn shared(
         pair_slot: Default::default(),
         writers: Default::default(),
         run_events: Default::default(),
+        transfer_events: Default::default(),
         starts: Default::default(),
         continuous: Default::default(),
         home: None,

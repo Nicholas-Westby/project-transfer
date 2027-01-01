@@ -488,7 +488,10 @@ must not overlap the recovery folder.
   them, include a `groups` item in `/v1/proposals`. It can move any of them,
   also one this computer can't run, which moving it doesn't change. The host
   reviews the moves before saving. Use `/v1/events` to wait
-  for a command or chain to finish on a paired computer.
+  for a command or chain to finish on a paired computer. Use
+  `POST /v1/transfer-events` to follow incoming and outgoing transfers on
+  this computer, including each pass that sends changes during a continuous
+  transfer. Send `{}` once, then pass the returned `cursor` as `after` each time.
   A program can also propose a new project, a name or description change,
   or an additional folder through `/v1/proposals`. The user on the receiving
   computer reviews each change and chooses any new folder locally. The sheet

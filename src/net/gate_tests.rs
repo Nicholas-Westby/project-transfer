@@ -146,6 +146,8 @@ fn all_requests() -> Vec<(Request, Need)> {
         (
             R::EndPull {
                 project: u(),
+                removed: None,
+                failed: None,
                 files: 0,
                 pass: None,
             },

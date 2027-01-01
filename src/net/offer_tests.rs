@@ -197,6 +197,8 @@ async fn a_ticked_computer_reads_what_a_pull_of_that_project_takes() {
     assert!(matches!(none, Response::Still { len: 0, .. }), "{none:?}");
     let done = Request::EndPull {
         project: GARDEN,
+        removed: None,
+        failed: None,
         files: 1,
         pass: None,
     };
@@ -227,6 +229,8 @@ async fn no_other_project_is_read_through_it() {
         },
         Request::EndPull {
             project: TIDES,
+            removed: None,
+            failed: None,
             files: 1,
             pass: None,
         },

@@ -56,6 +56,11 @@ async fn run(
     pass: Option<&mut Pass>,
 ) -> anyhow::Result<Summary> {
     let started = Instant::now();
+    let req = &preview.request;
+    let mut event =
+        shared
+            .transfer_events
+            .start(req.project, req.peer, req.direction, false, pass.is_some());
     let mut run = Run {
         conn,
         progress: &progress,
@@ -93,6 +98,18 @@ async fn run(
     s.took_ms = started.elapsed().as_millis() as u64;
     s.unticked = preview.counts().unticked;
     let stopped = result.is_err();
+    let state = match &result {
+        Err(e) if e.is::<Cancelled>() => "cancelled",
+        Err(_) => "failed",
+        Ok(()) if !s.failures.is_empty() => "partial",
+        Ok(()) => "completed",
+    };
+    event.so_far(crate::net::transfer_events::Counts {
+        files: s.files,
+        removed: Some(s.removed),
+        failed: Some(s.failures.len() as u64),
+    });
+    event.end(state);
     log_done(
         run.direction,
         run.conn.peer_name(),
@@ -278,6 +295,8 @@ impl Run<'_> {
             Direction::Pull => Request::EndPull {
                 project: req.project,
                 files: self.all_files(),
+                removed: Some(self.summary.removed),
+                failed: Some(self.summary.failures.len() as u64),
                 pass: self.pass_id(),
             },
         };

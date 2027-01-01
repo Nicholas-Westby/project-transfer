@@ -220,6 +220,27 @@ fn what_a_pull_brings_is_one_arrival_that_was_asked_for() {
 }
 
 #[test]
+fn a_continuous_pull_that_only_removes_a_file_counts_it() {
+    let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    // Keep a second file. An empty source could mean a disconnected disk.
+    let t = two(
+        da.path(),
+        db.path(),
+        &[("plan.md", "first"), ("old.md", "x")],
+    );
+    let id = t.on(Direction::Pull);
+    std::fs::remove_file(t.there.join("old.md")).unwrap();
+    wait(&t.a, "the entry to count a removal", |s| {
+        s.arrivals
+            .first()
+            .is_some_and(|a| a.asked && a.files == 0 && a.removed == 1)
+    });
+    assert!(!t.here.join("old.md").exists());
+    t.a.act(Action::StopCommand(id));
+    t.over(id);
+}
+
+#[test]
 fn the_history_has_it_as_one_run() {
     let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let t = two(da.path(), db.path(), &[("plan.md", "one")]);
@@ -267,4 +288,21 @@ fn checks_and_passes_leave_each_other_alone() {
     let said = t.printed(id);
     let more = &said[1..];
     assert!(more.iter().all(|l| l == "Pushed plan.md."), "{said:#?}");
+}
+
+#[test]
+fn an_ordinary_pull_counts_what_it_removes_too() {
+    let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let t = two(
+        da.path(),
+        db.path(),
+        &[("plan.md", "first"), ("old.md", "x")],
+    );
+    std::fs::remove_file(t.there.join("old.md")).unwrap();
+    t.transfer(Direction::Pull);
+    wait(&t.a, "the entry of the pull", |s| {
+        let last = s.arrivals.first();
+        last.is_some_and(|a| a.asked && (a.files, a.removed) == (0, 1))
+    });
+    assert!(!t.here.join("old.md").exists());
 }

@@ -255,6 +255,11 @@ pub enum Request {
     EndPull {
         project: ProjectId,
         files: u64,
+        /// Reported for transfer listeners. Older computers sent only files.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        removed: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        failed: Option<u64>,
         /// As `BeginPush::pass`, for a continuous pull.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pass: Option<uuid::Uuid>,
