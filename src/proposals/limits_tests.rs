@@ -17,6 +17,7 @@ fn one(from: InstanceId, at_ms: i64, state: State) -> Received {
             note: String::new(),
             reason: String::new(),
             what: What::PullFiles,
+            rejection_reason: String::new(),
             state,
             problem: None,
         }],

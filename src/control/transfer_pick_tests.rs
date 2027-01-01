@@ -102,6 +102,7 @@ fn a_push_names_a_project_here_and_needs_the_other_computer_to_let_this_one_push
         projects: &none,
         pull_offers: &[],
         push_offers: &[],
+        made: &[],
     };
     let (status, why) = said(
         super::project(
@@ -161,6 +162,7 @@ fn a_project_matched_by_name_answers_to_either_id_and_takes_the_other_computers(
         projects: &theirs,
         pull_offers: &[],
         push_offers: &[],
+        made: &[],
     };
     for given in [id(10), id(50)] {
         let push = ask(Direction::Push, &given.to_string());
@@ -183,6 +185,7 @@ fn a_pull_names_a_project_there_and_needs_pulling_or_pull_files_for_it() {
         projects: &theirs,
         pull_offers: &offers,
         push_offers: &[],
+        made: &[],
     };
     let (status, why) =
         said(super::project(&ask(Direction::Pull, "garden"), &desk, &[], &there).unwrap_err());
@@ -220,4 +223,45 @@ fn a_pull_names_a_project_there_and_needs_pulling_or_pull_files_for_it() {
         said(super::project(&pond, &desk, &here, &open).unwrap_err()).0,
         404
     );
+}
+
+/// A program was told the id of a project that the other computer added as it
+/// proposed. That one can have another name by now, one that another project
+/// here has. Once it is here too, it goes by its id, whatever it is called.
+#[test]
+fn the_id_of_a_proposed_project_moves_no_other_one() {
+    let desk = peer(1, "Desktop");
+    let here = [
+        project(10, "secrets"),
+        project(20, "garden"),
+        project(60, "fruit"),
+    ];
+    for (made, name, fits) in [
+        (50, "garden", Some(20)),
+        (50, "secrets", None),
+        (60, "fruit", Some(60)),
+        (60, "garden", Some(60)),
+        (60, "secrets", Some(60)),
+    ] {
+        let theirs = [summary(made, name)];
+        let there = There {
+            allows: BOTH,
+            projects: &theirs,
+            pull_offers: &[],
+            push_offers: &[],
+            made: &[(id(made), "Garden".into())],
+        };
+        for way in [Direction::Push, Direction::Pull] {
+            let ask = ask(way, &id(made).to_string());
+            let got = super::project(&ask, &desk, &here, &there);
+            if let Some(fits) = fits {
+                assert_eq!(got.unwrap().1.project, id(fits), "{way:?} {name}");
+                continue;
+            }
+            let (status, why) = said(got.unwrap_err());
+            assert_eq!(status, 409, "{way:?} {name}");
+            let both = "as you proposed `Garden`. It now goes with `secrets` on this computer";
+            assert!(why.contains(both), "{why}");
+        }
+    }
 }

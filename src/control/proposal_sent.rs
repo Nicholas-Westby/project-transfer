@@ -15,6 +15,9 @@ use std::num::NonZeroU32;
 #[serde(deny_unknown_fields)]
 pub(super) struct SentItem {
     pub project: String,
+    pub create_project: Option<bool>,
+    pub edit_project: Option<bool>,
+    pub add_folder: Option<bool>,
     #[serde(default)]
     pub reason: Option<String>,
     /// What `reason` was called at first.
@@ -60,6 +63,30 @@ pub(super) fn fits(item: &Value) -> Result<(), String> {
         let known = |k: &str| matches!(k, "project" | "reason" | "note") || taken.contains(&k);
         fields.keys().any(|k| !known(k))
     };
+    for (action, keys) in [
+        ("create_project", &["create_project", "description"][..]),
+        (
+            "edit_project",
+            &["edit_project", "name", "description", "add_folder"][..],
+        ),
+    ] {
+        if let Some(value) = fields.get(action) {
+            if value != true
+                || more_than(keys)
+                || fields.contains_key("note")
+                || fields.get("add_folder").is_some_and(|f| f != true)
+            {
+                return Err(format!(
+                    "Give {action} set to true, project, reason and only these fields: {}.",
+                    keys.join(", ")
+                ));
+            }
+            return Ok(());
+        }
+    }
+    if fields.contains_key("add_folder") {
+        return Err("Use add_folder with edit_project.".into());
+    }
     if let Some(edits) = fields.get("groups")
         && (more_than(&["groups"]) || !edits.is_array())
     {
@@ -112,6 +139,19 @@ pub(super) fn reason(
 }
 
 pub(super) fn what(sent: SentItem) -> Result<WhatBody, String> {
+    let create = sent.create_project == Some(true);
+    if create || sent.edit_project == Some(true) {
+        return Ok(WhatBody::Project(crate::proposals::ProjectEdit {
+            create,
+            name: if create {
+                Some(sent.project)
+            } else {
+                sent.name
+            },
+            description: sent.description,
+            add_folder: sent.add_folder == Some(true),
+        }));
+    }
     if let Some(edits) = sent.groups {
         return Ok(WhatBody::Groups(edits));
     }

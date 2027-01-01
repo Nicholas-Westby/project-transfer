@@ -150,12 +150,14 @@ fn answers_read_back_as_they_were_sent() {
             State::TurnedAway,
         ],
         reply: "Thanks.".into(),
+        own_reply: None,
         about: vec![crate::proposals::SentItem {
             kind: crate::proposals::Kind::New,
             project: Uuid::from_u128(9),
             project_name: "Site".into(),
             name: "Lint".into(),
             command: None,
+            rejection_reason: String::new(),
             state: State::Withdrawn,
         }],
     }));

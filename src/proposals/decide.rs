@@ -36,8 +36,12 @@ pub enum Decision {
         shown: String,
         without: Vec<usize>,
     },
+    Project {
+        shown: String,
+        folder: Option<std::path::PathBuf>,
+    },
     Revise(Box<super::Revision>),
-    Reject,
+    Reject(String),
 }
 
 /// What the sheet shows of an item that is a command: the command as it
@@ -186,7 +190,7 @@ pub fn shown(
                 chain: None,
             })
         }
-        What::Groups(_) | What::Ignores(_) => None,
+        What::Project(_) | What::Groups(_) | What::Ignores(_) => None,
     }?;
     if let Some(p) = project(projects, item)
         && item.what.built_in().is_none()

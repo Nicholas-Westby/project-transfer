@@ -49,7 +49,7 @@ pub fn words(item: &ProposedItem) -> Option<String> {
             | Proposed::Delete { .. }
             | Proposed::Groups(_)
             | Proposed::Ignores(_)
-    );
+    ) || matches!(&item.what, Proposed::Project(edit) if !edit.create);
     // A note is all the reason that a program on an older version can give.
     let odd = text::reason(&item.reason, changes && item.note.trim().is_empty())
         .or_else(|| text::note(&item.note))
@@ -60,6 +60,10 @@ pub fn words(item: &ProposedItem) -> Option<String> {
     let as_it_is = item.options.is_empty();
     let described = |d: &Option<String>| d.as_deref().and_then(text::description);
     match &item.what {
+        Proposed::Project(_) if !as_it_is || !item.note.is_empty() => {
+            Some("A project takes no command options or note. Give a reason.".into())
+        }
+        Proposed::Project(edit) => edit.problem(),
         Proposed::Groups(edits) => super::groups::words(edits).err(),
         Proposed::Ignores(edit) => super::ignores::words(edit),
         Proposed::New {
@@ -145,6 +149,9 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
     if let Some(why) = words(item) {
         return Err(why);
     }
+    if let Proposed::Project(edit) = &item.what {
+        return super::project::check(edit, item, here, earlier);
+    }
     let me = here.me;
     let Some(p) = here.projects.iter().find(|p| p.id == item.project) else {
         return Err(format!(
@@ -153,6 +160,7 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
         ));
     };
     let what = match &item.what {
+        Proposed::Project(_) => unreachable!(),
         Proposed::Groups(edits) => What::Groups(super::groups::plan(p, edits, here, earlier)?),
         Proposed::Ignores(edit) => {
             let another = |i: &Item| i.project == p.id && matches!(i.what, What::Ignores(_));
@@ -244,10 +252,11 @@ fn one(item: &ProposedItem, here: &Here, earlier: &[Item]) -> Result<Item, Strin
     }
     Ok(Item {
         project: p.id,
-        note: text::single_spaced(&item.note),
-        reason: text::single_spaced(&item.reason),
+        note: text::tidy_label(&item.note),
+        reason: text::tidy_label(&item.reason),
         what,
         options: item.options.clone(),
+        rejection_reason: String::new(),
         state: State::Waiting,
         problem: None,
     })

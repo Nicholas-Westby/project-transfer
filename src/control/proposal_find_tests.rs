@@ -102,6 +102,7 @@ fn find_there(items: Value, both: Option<Vec<Held>>, options: bool) -> Found {
         both: both.as_deref(),
         options,
         reasons: options,
+        project_edits: options,
     };
     find(&body.items, &there)
 }

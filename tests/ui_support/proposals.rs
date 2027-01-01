@@ -64,6 +64,7 @@ pub fn tag_release() -> Item {
             description: "Tags the release and pushes the tag.".into(),
             types: vec![typed("INPUT_VERSION", "line")],
         }),
+        rejection_reason: String::new(),
         state: State::Waiting,
         problem: None,
     }
@@ -82,6 +83,7 @@ pub fn deploy_change() -> Item {
             description: None,
             types: Vec::new(),
         }),
+        rejection_reason: String::new(),
         state: State::Waiting,
         problem: None,
     }
@@ -95,6 +97,7 @@ pub fn waits(what: What, why: &str) -> Item {
         note: String::new(),
         reason: why.into(),
         what,
+        rejection_reason: String::new(),
         state: State::Waiting,
         problem: None,
     }
@@ -120,6 +123,19 @@ pub fn proposal(id: Uuid, items: Vec<Item>) -> Received {
 /// Desktop Swift Heron proposes `Tag release`.
 pub fn new_one(s: &mut UiState) {
     s.proposals.push(proposal(ONE, vec![tag_release()]));
+}
+
+/// A proposed project that has no location until the host picks one.
+pub fn new_project(s: &mut UiState) {
+    let what = What::Project(project_transfer::proposals::ProjectEdit {
+        create: true,
+        name: Some("Seed catalog".into()),
+        description: Some("Seeds to order".into()),
+        add_folder: false,
+    });
+    let mut new = waits(what, "Keep our seed orders in a project of their own.");
+    new.project = Uuid::from_u128(903);
+    s.proposals.push(proposal(ONE, vec![new]));
 }
 
 /// Desktop Swift Heron proposes a change to `Deploy preview`.
@@ -154,6 +170,7 @@ pub fn ten(s: &mut UiState) {
                 description: String::new(),
                 types: Vec::new(),
             }),
+            rejection_reason: String::new(),
             state: State::Waiting,
             problem: None,
         })
@@ -165,6 +182,7 @@ pub fn ten(s: &mut UiState) {
         note: String::new(),
         reason: "So the tide data can be read on Desktop Swift Heron.".into(),
         what: What::PullFiles,
+        rejection_reason: String::new(),
         state: State::Waiting,
         problem: None,
     });

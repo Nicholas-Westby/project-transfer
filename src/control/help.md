@@ -18,7 +18,7 @@ Both can change as the app starts, so read them each time. These lines do, in a 
 - All but `GET /v1/help`, which is this text, needs the header `Authorization: Bearer <token>`. Never print the token, log it or put it on a command line.
 - `GET /v1/help?brief` is this text in short, and `?topic=run,files` some of its parts: {topics}.
 - Bodies and answers are JSON in UTF-8. Send a long body from a file with `-d @<path>`, and in Git Bash on Windows any body with letters such as ö. `-d @-` sends nothing, as the token goes that way.
-- `computer`, `project` and `command` take a name or an id. Leave `computer` out where only one is paired, or for a run where only one has a command of that name. To `send` a note, or `move` a paired computer's command, always give it.
+- `computer`, `project` and `command` take a name or an id. Leave `computer` out where only one is paired, or for a run where only one has a command of that name. Always give it to `send` a note or `move` a paired computer's command.
 - `timeout_seconds` is 1 to 3600, and waiting for someone's approval counts. When it runs out, what is under way stops. A run also stops when you hang up, but a transfer goes on.
 - An error is `{"error": "what happened and what to do"}` with a status: 400 the request is wrong, 401 read the token again, 403 not allowed or turned off, 404 no such name or path, 405 not by this method, 409 a name fits several or something is in the way, 411 or 413 the body has no length or is over 1 MiB, 429 too soon (wait `retry_after_seconds`), 502 the other computer can't be reached or refused, 503 things changed meanwhile, so ask again, 504 the time ran out. Nothing was done then, unless the error says otherwise.
 - If the file is missing or nothing answers, the app isn't running or its API is off in Settings. Ask the user.
@@ -255,7 +255,7 @@ A project's own built-in commands run with `POST /v1/run`, without inputs:
 
 ## Propose commands
 
-You can propose commands, chains, command groups and ignore rules to a paired computer, and edits of what it offers you. Nothing changes there until its user accepts. They see each item in full with your reason, can revise it, and may reply.
+You can propose projects, commands, chains, command groups and ignore rules to a paired computer, and edits of what it offers you. Nothing changes there until its user accepts. They see each item in full with your reason, can revise a command, and may reply.
 
 Read `proposal_preferences` in `GET /v1/commands` first, and follow it: that computer's user says there how they like commands, such as their names, groups or languages.
 
@@ -273,6 +273,8 @@ Such as this, with a new command and a change:
 - `"delete": "Old build"`: removes a command or chain that this computer can run, for everyone there.
 - `"pull_files": true` or `"push_files": true`: lets this computer copy the project's files from there, or replace and delete them there.
 - `"environment": true`: lets this computer list the system and developer tools there. Takes the first two options below.
+- `"create_project": true`: a new project called what `project` says, with a `description` if you like, in a folder that its user chooses there. Once accepted, its id is in `project_id`.
+- `"edit_project": true`: gives a project there a new `name` or `description`, which `""` clears, or with `"add_folder": true` one more folder, which its user chooses.
 - `groups` or `ignores`: see "Command groups" and "Ignore rules".
 
 The fields:
@@ -310,7 +312,7 @@ The answer, with the status 202:
       "ask_again_seconds": 30
     }
 
-- `api /v1/proposals/<id>` answers how it stands now. Ask no more than once every 30 seconds: nobody may be there for hours. An item is `waiting`, `accepted`, `rejected`, `withdrawn` or `turned_away` (its user turned proposals off). `state` is `waiting` while one waits, then `decided`, or `withdrawn` or `turned_away` where all are, and a day later `gone`. `reply` is what the user wrote. With `asked_now` false it is what that computer said last, and `unreachable` says why.
+- `api /v1/proposals/<id>` answers how it stands now. Ask no more than once every 30 seconds: nobody may be there for hours. An item is `waiting`, `accepted`, `rejected`, `withdrawn` or `turned_away` (its user turned proposals off). `state` is `waiting` while one waits, then `decided`, or `withdrawn` or `turned_away` where all are, and a day later `gone`. `reply` is what the user wrote, and `rejection_reason` why they rejected that item. With `asked_now` false it is what that computer said last, and `unreachable` says why.
 - After an accept, read the command again: its user may have revised it.
 - One proposal waits at a time, at most 10 in an hour. The 429 has the id of the one that waits in `waiting_proposal`.
 - A 400 proposes nothing, and `error` says why. What is wrong with an item is also in `problems`, by its place in `items` from 0.

@@ -3,6 +3,7 @@
 //! that a program and a person read the same.
 
 use super::http::Reply;
+use super::pull_notes::capital;
 use crate::proposals::{ASK_AGAIN_SECS, Kind, ProposalId, Sent, SentItem, State};
 use serde_json::{Value, json};
 
@@ -37,14 +38,19 @@ pub fn answer(s: &Sent, unasked: Option<&str>) -> Value {
 }
 
 fn item(i: &SentItem) -> Value {
-    json!({
+    let known = i.kind != Kind::CreateProject || i.state == State::Applied;
+    let mut out = json!({
         "kind": i.kind.word(),
         "project": i.project_name,
-        "project_id": i.project,
+        "project_id": (known && !i.project.is_nil()).then_some(i.project),
         "name": i.name,
         "command_id": i.command,
         "state": i.state.word(),
-    })
+    });
+    if i.state == State::Rejected && !i.rejection_reason.is_empty() {
+        out["rejection_reason"] = json!(i.rejection_reason);
+    }
+    out
 }
 
 /// The items of a proposal by where they stand, each by its name.
@@ -65,6 +71,8 @@ impl Parts {
             let (deleted, kept): (Vec<_>, Vec<_>) = picked.partition(|i| i.kind == Kind::Delete);
             let name = |i: &SentItem| match i.kind {
                 Kind::Groups => format!("command groups in {}", i.project_name),
+                Kind::CreateProject => format!("the new project `{}`", i.name),
+                Kind::EditProject => format!("the edit of project `{}`", i.project_name),
                 Kind::Ignores => format!("ignore rules for {}", i.project_name),
                 Kind::Delete => format!("the deletion of `{}`", i.name),
                 _ => format!("`{}`", i.name),
@@ -109,7 +117,7 @@ pub fn stdout(s: &Sent) -> String {
         let was = if n == 1 { "was" } else { "were" };
         said.push(format!(
             "{} {was} withdrawn before {user} decided.",
-            list(&p.withdrawn)
+            capital(&list(&p.withdrawn))
         ));
     }
     if !p.turned_away.is_empty() {
@@ -118,8 +126,17 @@ pub fn stdout(s: &Sent) -> String {
         said.push(format!(
             "{} {was} turned away: {user} turned off \"Let paired computers propose \
              commands\" while it waited. Ask them to turn it on, then propose again.",
-            list(&p.turned_away)
+            capital(&list(&p.turned_away))
         ));
+    }
+    for (at, item) in s.items.iter().enumerate() {
+        if item.state == State::Rejected && !item.rejection_reason.is_empty() {
+            said.push(format!(
+                "They rejected item {}: \"{}\"",
+                at + 1,
+                item.rejection_reason
+            ));
+        }
     }
     if !s.reply.is_empty() {
         said.push(format!("They replied: \"{}\"", s.reply));
@@ -127,7 +144,7 @@ pub fn stdout(s: &Sent) -> String {
     if !p.waiting.is_empty() {
         said.push(match said.is_empty() {
             true => format!("{user} hasn't decided yet: {} waiting.", be(&p.waiting)),
-            false => format!("{} still waiting for them.", be(&p.waiting)),
+            false => format!("{} still waiting for them.", capital(&be(&p.waiting))),
         });
         said.push(format!(
             "Ask again in a while; once every {ASK_AGAIN_SECS} seconds is plenty."

@@ -19,6 +19,7 @@ mod decide;
 pub mod ended;
 pub mod fold;
 pub mod groups;
+mod heard;
 mod held;
 pub mod ignores;
 mod layout;
@@ -34,6 +35,7 @@ mod types;
 mod wire;
 mod words;
 
+mod project;
 pub use after::{Mark, after, line_marks, shown_hash};
 pub use book::{Book, FILE};
 pub use chains::{ChainChange, NewChain, Runs, projects_run_in};
@@ -46,6 +48,7 @@ pub use ignores::IgnoreEdit;
 pub use layout::{Layout, Layouts, ToldGroup, ToldRow, layouts};
 pub use limits::{Later, room};
 pub use options::{MAX_EVERY_S, Options, group_here};
+pub use project::ProjectEdit;
 pub use quiet::Quiet;
 pub use revision::Revision;
 pub use sent::{Kind, Sent, SentItem};
@@ -60,7 +63,7 @@ pub use words::{command_name, item_name, kinds_said, off};
 
 use crate::command_text::CommandText;
 use crate::input_types::TypedInput;
-use crate::model::{CommandId, InstanceId, Project, ProjectId};
+use crate::model::{CommandId, InstanceId, ProjectId};
 use serde::{Deserialize, Serialize};
 
 pub type ProposalId = uuid::Uuid;
@@ -156,6 +159,7 @@ pub struct Change {
 /// What an item asks for, its types as this computer's own.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum What {
+    Project(ProjectEdit),
     Groups(groups::Plan),
     Ignores(IgnoreEdit),
     New(NewCommand),
@@ -201,6 +205,9 @@ pub struct Item {
     #[serde(default, skip_serializing_if = "Options::is_empty")]
     pub options: Options,
     pub state: State,
+    /// The user's answer about this item alone, sent only on rejection.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub rejection_reason: String,
     /// Why it could not be accepted, when the user last tried. Not kept.
     #[serde(skip)]
     pub problem: Option<String>,
@@ -208,7 +215,9 @@ pub struct Item {
 
 impl Item {
     pub fn kind(&self) -> Kind {
-        match self.what {
+        match &self.what {
+            What::Project(e) if e.create => Kind::CreateProject,
+            What::Project(_) => Kind::EditProject,
             What::Groups(_) => Kind::Groups,
             What::Ignores(_) => Kind::Ignores,
             What::New(_) => Kind::New,
@@ -245,56 +254,6 @@ impl Received {
         self.items.iter().any(|i| i.state.waiting())
     }
 
-    /// What the computer that proposed it hears when it asks, its items
-    /// named as `projects` name them now.
-    pub fn heard(&self, projects: &[Project]) -> Heard {
-        let about = self.items.iter().map(|i| SentItem {
-            kind: i.kind(),
-            project: i.project,
-            project_name: projects
-                .iter()
-                .find(|p| p.id == i.project)
-                .map_or_else(String::new, |p| p.name.clone()),
-            name: match &i.what {
-                // The name a command has now is that computer's to know
-                // only while the command runs for it.
-                What::Change(Change { command: id, .. })
-                | What::ChangeChain(ChainChange { command: id, .. }) => {
-                    match offered(projects, i, *id, self.from) {
-                        Some(cmd) => cmd.label.clone(),
-                        None if command(projects, i, *id).is_some() => {
-                            "A command that no longer runs for this computer".into()
-                        }
-                        None => "A command that is gone".into(),
-                    }
-                }
-                What::Delete { label, .. } => label.clone(),
-                // So is the name that its user gave a new one.
-                What::New(NewCommand { label, .. }) | What::NewChain(NewChain { label, .. }) => {
-                    let saved = match i.state {
-                        State::Accepted { command } => offered(projects, i, command, self.from),
-                        _ => None,
-                    };
-                    saved.map_or(label, |c| &c.label).clone()
-                }
-                _ => command_name(i, projects),
-            },
-            command: match (&i.what, i.state) {
-                (_, State::Accepted { command }) => Some(command),
-                (What::Change(c), _) => Some(c.command),
-                (What::ChangeChain(c), _) => Some(c.command),
-                (What::Delete { command, .. }, _) => Some(*command),
-                _ => None,
-            },
-            state: i.state,
-        });
-        Heard {
-            items: self.items.iter().map(|i| i.state).collect(),
-            reply: self.reply.clone(),
-            about: about.collect(),
-        }
-    }
-
     /// Once nothing of it waits: marks it done with, and lets go of what
     /// it proposed, as all that is said of it from then on is its items'
     /// names and states, and its limits count it by when it came.
@@ -308,6 +267,7 @@ impl Received {
             item.reason.clear();
             item.options = Options::default();
             match &mut item.what {
+                What::Project(edit) => edit.description = None,
                 What::Groups(plan) => *plan = Default::default(),
                 What::Ignores(edit) => *edit = Default::default(),
                 What::New(n) => {

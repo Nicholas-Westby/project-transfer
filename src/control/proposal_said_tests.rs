@@ -13,6 +13,7 @@ fn sent(states: &[State]) -> Sent {
             project_name: "garden-planner".into(),
             name: name.into(),
             command: None,
+            rejection_reason: String::new(),
             state: *state,
         })
         .collect();
@@ -90,6 +91,21 @@ fn a_decided_proposal_names_what_was_accepted_and_rejected() {
         "Desktop's user accepted `Tag release` and rejected `Lint`, which a program on this \
          computer proposed. They replied: \u{201c}Lint runs in CI already.\u{201d}"
     );
+}
+
+#[test]
+fn every_sentence_begins_with_a_capital() {
+    for (state, says) in [
+        (State::Waiting, "The new project `Lint` is still waiting"),
+        (State::Withdrawn, "The new project `Lint` was withdrawn"),
+        (State::TurnedAway, "The new project `Lint` was turned away"),
+    ] {
+        let mut s = sent(&[State::Rejected, state]);
+        s.items[0].rejection_reason = "We tag by hand.".into();
+        s.items[1].kind = Kind::CreateProject;
+        let said = stdout(&s);
+        assert!(said.contains(says), "{said}");
+    }
 }
 
 #[test]

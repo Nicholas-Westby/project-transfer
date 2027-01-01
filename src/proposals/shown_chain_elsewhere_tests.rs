@@ -20,6 +20,7 @@ fn waiting(project: ProjectId, what: What) -> Item {
         note: String::new(),
         reason: String::new(),
         what,
+        rejection_reason: String::new(),
         state: State::Waiting,
         problem: None,
     }

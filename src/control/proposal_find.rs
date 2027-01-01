@@ -84,6 +84,7 @@ pub struct There<'a> {
     /// Whether it takes a reason, and Environment. An older version has a
     /// shorter note for the reason.
     pub reasons: bool,
+    pub project_edits: bool,
 }
 
 /// Each item as it travels and as this computer keeps it, or what is
@@ -126,7 +127,23 @@ fn one(
             false => format!("Its projects: {}.", all.join(", ")),
         }
     };
+    if matches!(item.what, WhatBody::Project(_)) && !there.project_edits {
+        return Err(format!(
+            "Update Project Transfer on {name} before proposing a project."
+        ));
+    }
+    let creating = matches!(&item.what, WhatBody::Project(e) if e.create);
+    let new = ProjectSummary {
+        id: Uuid::nil(),
+        name: given.to_owned(),
+    };
     let p = match projects[..] {
+        [] if creating => &new,
+        _ if creating => {
+            return Err(format!(
+                "{name} already has this project. Use edit_project."
+            ));
+        }
         [one] => one,
         [] => {
             return Err(format!(
@@ -157,6 +174,14 @@ fn one(
         ));
     }
     let (kind, label, command) = match &item.what {
+        WhatBody::Project(e) => {
+            let kind = if e.create {
+                Kind::CreateProject
+            } else {
+                Kind::EditProject
+            };
+            (kind, e.name.clone().unwrap_or_else(|| p.name.clone()), None)
+        }
         WhatBody::Groups(edits) => {
             moves(edits, p, there, earlier)?;
             (Kind::Groups, "Command groups".into(), None)
@@ -199,6 +224,7 @@ fn one(
         project_name: p.name.clone(),
         name: label,
         command,
+        rejection_reason: String::new(),
         state: State::Waiting,
     };
     let of = (command.unwrap_or(Uuid::nil()), kind == Kind::ChangeChain);
@@ -303,6 +329,7 @@ fn item_name(item: &ItemBody) -> String {
     let name = match &item.what {
         WhatBody::New { name, .. } | WhatBody::NewChain { name, .. } => name.trim(),
         WhatBody::Change { change, .. } | WhatBody::Delete(change) => change.trim(),
+        WhatBody::Project(_) => &item.project,
         WhatBody::Groups(_) => "Command groups",
         WhatBody::Ignores(_) => "Ignore rules",
         WhatBody::PullFiles => PULL_FILES_LABEL,

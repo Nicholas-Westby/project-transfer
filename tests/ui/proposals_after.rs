@@ -87,7 +87,7 @@ fn the_inbox_keeps_the_keyboard_as_its_count_changes() {
     // Opened again from there, where it then has nothing to show.
     press(&mut h, "Inbox. 2 waiting", Key::Enter);
     settle(&mut h);
-    press(&mut h, "Review proposed commands", Key::Enter);
+    press(&mut h, "Review proposed changes", Key::Enter);
     settle(&mut h);
     press(&mut h, "Accept", Key::Enter);
     decided(&fake);

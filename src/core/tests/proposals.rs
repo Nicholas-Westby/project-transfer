@@ -154,7 +154,9 @@ fn the_activity_names_what_was_rejected() {
         f.act(Action::Proposal(Decide {
             from,
             id,
-            items: (0..count).map(|at| (at, Decision::Reject)).collect(),
+            items: (0..count)
+                .map(|at| (at, Decision::Reject(String::new())))
+                .collect(),
             reply: String::new(),
         }));
         let s = f.core.state();

@@ -28,6 +28,13 @@ pub fn item_name(item: &Item, projects: &[Project]) -> String {
             }
         }
         What::Delete { .. } => format!("the deletion of `{}`", command_name(item, projects)),
+        What::Project(e) => {
+            let what = match e.create {
+                true => "the new project",
+                false => "the changes to project",
+            };
+            format!("{what} `{}`", command_name(item, projects))
+        }
         What::Groups(_)
         | What::Ignores(_)
         | What::PullFiles
@@ -45,6 +52,7 @@ pub fn item_name(item: &Item, projects: &[Project]) -> String {
 
 /// The name of the command an item is about, without quotes: the one it
 /// proposes, or was saved as after a revision, or the one a change is to.
+/// Of a project, the name it has here, or would have.
 pub fn command_name(item: &Item, projects: &[Project]) -> String {
     match &item.what {
         What::New(NewCommand { label, .. }) | What::NewChain(NewChain { label, .. }) => {
@@ -61,6 +69,11 @@ pub fn command_name(item: &Item, projects: &[Project]) -> String {
             command(projects, item, *id).map_or_else(|| label.clone(), |c| c.label.clone())
         }
         What::PullFiles => PULL_FILES_LABEL.into(),
+        What::Project(e) => {
+            let here = projects.iter().find(|p| p.id == item.project);
+            let proposed = e.name.as_deref().unwrap_or("a project that is gone");
+            here.map_or(proposed, |p| &p.name).to_string()
+        }
         What::Groups(_) => "Command groups".into(),
         What::Ignores(_) => "Ignore rules".into(),
         What::PushFiles => PUSH_FILES_LABEL.into(),
@@ -73,6 +86,8 @@ pub fn command_name(item: &Item, projects: &[Project]) -> String {
 pub fn kinds_said(kinds: &[Kind]) -> String {
     if let [one] = kinds {
         return match one {
+            Kind::CreateProject => "a new project",
+            Kind::EditProject => "changes to a project",
             Kind::Groups => "a change to command groups",
             Kind::Ignores => "ignore rules for a project",
             Kind::New => "a new command",
@@ -102,6 +117,16 @@ pub fn kinds_said(kinds: &[Kind]) -> String {
         0 => {}
         1 => parts.push("1 change".to_string()),
         k => parts.push(format!("{k} changes")),
+    }
+    match n(Kind::CreateProject) {
+        0 => {}
+        1 => parts.push("1 new project".to_string()),
+        k => parts.push(format!("{k} new projects")),
+    }
+    match n(Kind::EditProject) {
+        0 => {}
+        1 => parts.push("changes to a project".into()),
+        k => parts.push(format!("changes to {k} projects")),
     }
     match n(Kind::Groups) {
         0 => {}

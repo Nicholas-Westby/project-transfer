@@ -82,6 +82,7 @@ impl Core {
             both: reached.groups.then_some(held.as_slice()),
             options: reached.options,
             reasons: reached.reasons,
+            project_edits: reached.project_edits,
         };
         let (wire, kept): (Vec<_>, Vec<_>) = match find(&body.items, &there) {
             Ok(found) => found.into_iter().unzip(),

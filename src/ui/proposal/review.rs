@@ -13,6 +13,10 @@ pub(super) struct Review<'a> {
     pub shown: Option<Shown>,
     pub layout: Option<groups::Review>,
     pub rules: Option<ignores::Review>,
+    /// Of a proposed project, or changes to one.
+    project_hash: Option<String>,
+    /// It waits for its user to choose a folder, which is no fault of it.
+    pub lacks_folder: bool,
     pub cannot: Option<String>,
     /// Why it can't have the name it would be saved by, which a revision
     /// can change.
@@ -30,7 +34,22 @@ impl<'a> Review<'a> {
             _ => None,
         };
         let mut layout = None;
+        let mut project_hash = None;
+        let mut lacks_folder = false;
         let mut cannot = match (project, &item.what, &shown) {
+            (_, What::Project(edit), _) => {
+                let chosen = seen.folders.get(&(a.id, at));
+                let folder = chosen.map(|c| c.path.as_path());
+                lacks_folder = edit.needs_folder() && chosen.is_none();
+                match edit.review(item, &s.projects, folder) {
+                    Ok(hash) => {
+                        project_hash = Some(hash);
+                        chosen.and_then(|c| c.problem.clone())
+                    }
+                    Err(why) => Some(why),
+                }
+                .filter(|_| item.state.waiting())
+            }
             (None, _, _) => Some("Its project is gone from this computer. Reject it.".to_string()),
             (Some(_), What::Delete { command: id, .. }, _)
                 if item.state.waiting() && offered(&s.projects, item, *id, a.from).is_none() =>
@@ -95,6 +114,8 @@ impl<'a> Review<'a> {
             shown,
             layout,
             rules,
+            project_hash,
+            lacks_folder,
             cannot,
             taken,
         }
@@ -112,6 +133,7 @@ impl<'a> Review<'a> {
             .layout
             .as_ref()
             .map(|l| &l.hash)
+            .or(self.project_hash.as_ref())
             .or_else(|| self.rules.as_ref().map(|r| &r.hash))
             .or_else(|| self.shown.as_ref().map(|s| &s.hash));
         looks(

@@ -109,8 +109,8 @@ const GUIDE: &[(&str, &str, &str)] = &[
     ),
     (
         "Proposed commands",
-        "suggested assistant ai reason why rate limit approve accept reject revise preferences",
-        "A program on a paired computer can propose commands, or changes to them. Nothing changes until you accept. Each proposed change says why the program wants it, in that computer's own words, and under the name are its rate limit and whether you approve each run. Revise changes anything before you accept. Settings → General → Proposed commands has a place to write down how you like commands to be named and written, which those programs read first.",
+        "suggested assistant ai reason why rate limit approve accept reject decline revise preferences new project folder rename description",
+        "A program on a paired computer can propose commands, or changes to them. Nothing changes until you accept. Each proposed change says why the program wants it, in that computer's own words, and under the name are its rate limit and whether you approve each run. Revise changes anything before you accept. If you reject an item, you can write down why, and the program hears it. A program can also propose a new project, a new name or description for one, or one more folder for it. You choose where that folder is. Settings → General → Proposed commands has a place to write down how you like commands to be named and written, which those programs read first.",
     ),
     (
         "Command inputs",

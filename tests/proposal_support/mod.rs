@@ -56,7 +56,7 @@ pub fn waiting(core: &AppCore) -> Received {
     core.state().proposals[0].clone()
 }
 
-fn as_shown(state: &project_transfer::core::UiState, r: &Received, at: usize) -> Decision {
+pub fn as_shown(state: &project_transfer::core::UiState, r: &Received, at: usize) -> Decision {
     let hash = if matches!(
         r.items[at].what,
         project_transfer::proposals::What::Groups(_)
@@ -79,7 +79,7 @@ pub fn decide(core: &AppCore, r: &Received, accept: &[usize], reply: &str) {
     let items = (0..r.items.len())
         .map(|at| match accept.contains(&at) {
             true => (at, as_shown(&state, r, at)),
-            false => (at, Decision::Reject),
+            false => (at, Decision::Reject(String::new())),
         })
         .collect();
     drop(state);

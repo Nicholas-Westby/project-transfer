@@ -9,6 +9,7 @@ fn proposal(n: u128, states: &[State]) -> Received {
         note: String::new(),
         reason: String::new(),
         what: What::PullFiles,
+        rejection_reason: String::new(),
         state: *state,
         problem: None,
     };

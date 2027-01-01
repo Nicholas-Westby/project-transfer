@@ -11,6 +11,7 @@ mod command;
 mod item;
 mod options;
 pub(super) mod parts;
+mod project;
 mod review;
 mod revise;
 mod rows;
@@ -19,6 +20,8 @@ mod seen;
 pub mod settings;
 mod sheet;
 pub(super) mod text;
+mod told;
+mod went;
 mod words;
 
 pub use seen::Seen;

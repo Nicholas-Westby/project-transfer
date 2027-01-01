@@ -131,6 +131,7 @@ pub use continuous::{ContinuousPace, OnNow, Ongoing};
 pub use control::ControlPort;
 pub use options::{HostSearch, StartOptions};
 pub use pair_again::NEW_KEYS;
+pub use projects::folder_problem;
 pub use pull_files::FileGrant;
 pub(crate) use pull_files::GrantKind;
 pub use remote_calls::RemoteAsk;

@@ -1,12 +1,10 @@
 //! What the proposal sheet says around the items: its title, what comes
-//! first, the reply, the notice of one that waits behind another sheet,
-//! and the sheet that says the one shown went, and how.
+//! first, the reply and the notice of one that waits behind another sheet.
 
 use super::super::theme::Palette;
-use super::super::{dialogs, said, widgets};
+use super::super::{said, widgets};
 use crate::core::UiState;
 use crate::model::{Command, InstanceId};
-use crate::proposals::ended::{Ended, How};
 use crate::proposals::{
     Item, Kind, MAX_REPLY_CHARS, Received, State, What, command_name, kinds_said, projects_run_in,
 };
@@ -42,7 +40,15 @@ pub fn decided(state: State, kind: Kind, name: &str, project: &str, from: &str) 
         (State::Accepted { .. }, Kind::Environment) => {
             format!("Accepted: {name} is added to {project} and runs for {from}.")
         }
-        (_, Kind::Ignores) => format!("Updated the ignore rules of {project}."),
+        (State::Applied | State::Accepted { .. }, Kind::CreateProject) => {
+            format!("Accepted: {project} is a project on this computer.")
+        }
+        (State::Applied | State::Accepted { .. }, Kind::EditProject) => {
+            format!("Accepted: {project} is changed.")
+        }
+        (State::Applied | State::Accepted { .. }, Kind::Ignores) => {
+            format!("Updated the ignore rules of {project}.")
+        }
         (State::Applied, _) | (State::Accepted { .. }, Kind::Groups) => {
             format!("Updated command groups in {project}.")
         }
@@ -76,6 +82,13 @@ pub fn title(p: &Received, s: &UiState) -> String {
     let from = &p.from_name;
     match &p.items[..] {
         [one] => match &one.what {
+            What::Project(e) => {
+                let name = command_name(one, &s.projects);
+                match e.create {
+                    true => format!("{from} proposes a new project: {name}"),
+                    false => format!("{from} proposes changes to project {name}"),
+                }
+            }
             What::New(n) => format!("{from} proposes a new command: {}", n.label),
             What::NewChain(n) => format!("{from} proposes a new chain: {}", n.label),
             What::Change(_) | What::ChangeChain(_) => {
@@ -139,6 +152,7 @@ pub fn intro(ui: &mut Ui, s: &UiState, p: &Received) {
                 | What::PushFiles
                 | What::Environment
                 | What::Groups(_)
+                | What::Project(_)
                 | What::Ignores(_)
         )
     });
@@ -177,20 +191,43 @@ pub fn intro(ui: &mut Ui, s: &UiState, p: &Received) {
     }
 }
 
+/// Why its user rejects the item called `about`, for the program on `from`.
+/// Beside its label where that leaves it room: each of ten items has one,
+/// and the next should stay in sight.
+pub fn reason_field(ui: &mut Ui, from: &str, about: &str, draft: &mut String) {
+    let label = "Reason if you reject this";
+    let mut field = |ui: &mut Ui| {
+        let edit = TextEdit::singleline(draft)
+            .hint_text(format!("Optional, sent to the program on {from}"))
+            .char_limit(MAX_REPLY_CHARS)
+            .desired_width(f32::INFINITY);
+        let r = widgets::field(ui, edit);
+        said::field(ui, &r, &format!("{label}: {about}"));
+    };
+    if ui.available_width() < 480.0 {
+        widgets::next_label(ui, label);
+        return field(ui);
+    }
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        widgets::muted(ui, label);
+        field(ui);
+    });
+}
+
 pub fn reply_field(ui: &mut Ui, from: &str, reply: &mut String) {
     ui.add_space(8.0);
     let label = format!("Reply to {from}");
-    widgets::muted(ui, format!("{label} (optional)"));
+    widgets::muted(
+        ui,
+        format!("{label} (optional, sent to the program with each decision)"),
+    );
     let edit = TextEdit::singleline(reply)
         .hint_text(widgets::hint("Use the staging token instead"))
         .char_limit(MAX_REPLY_CHARS)
         .desired_width(f32::INFINITY);
     let r = widgets::field(ui, edit);
     said::field(ui, &r, &label);
-    widgets::small_muted(
-        ui,
-        format!("It goes to the program on {from} with what you decide."),
-    );
 }
 
 /// Over the sheet that is open: a proposal waits for it to close. On the
@@ -236,68 +273,6 @@ pub fn waiting_notice(ui: &Ui, p: &Received) {
         });
 }
 
-/// What the sheet says of a proposal that went while it showed.
-pub struct Went<'a> {
-    pub from: &'a str,
-    /// How it ended, as the core says.
-    pub ended: Option<&'a Ended>,
-    /// Another proposal waits after it.
-    pub more: bool,
-    /// The one after it is from the same computer, which proposed again.
-    pub again: bool,
-}
-
-/// Why it went, and what became of a decision that came too late.
-pub fn went_said(w: &Went) -> String {
-    let from = w.from;
-    let how = w.ended.map(|e| e.how);
-    if w.ended.is_some_and(|e| e.too_late) {
-        let first = match (how.unwrap_or(How::Unpaired), w.again) {
-            (How::Withdrawn, true) => format!("{from} took it back and proposed again"),
-            (How::Withdrawn, false) => format!("{from} took it back"),
-            (How::TurnedAway, _) => "Proposals were turned off".to_string(),
-            _ => format!("{from} was unpaired"),
-        };
-        let look = match w.more {
-            true => " Read the next one before you decide: it may not be the same.",
-            false => "",
-        };
-        return format!(
-            "{first} before your decision reached it, so nothing you decided was saved.{look}"
-        );
-    }
-    let first = match how {
-        Some(How::Withdrawn) => format!("{from} took it back while it showed here"),
-        Some(How::TurnedAway) => "It was turned away when proposals were turned off".to_string(),
-        Some(How::Unpaired) => format!("{from} no longer pairs with this computer"),
-        // The core keeps word of the last few only.
-        Some(How::Decided) | None => format!(
-            "{from} took it back, or no longer pairs with this computer, while it showed here"
-        ),
-    };
-    format!(
-        "{first}, so nothing of it waits for you now. What you accepted of it stays as you \
-         accepted it."
-    )
-}
-
-/// The proposal the sheet showed went other than by this computer's
-/// user's decision: it says so, and the next one shows only once they go
-/// on. Whether they did. What it says is live: a decision that comes too
-/// late is heard of after the proposal went.
-pub fn went(ui: &Ui, w: &Went) -> bool {
-    let go_on = match w.more {
-        true => "Show the next proposal",
-        false => "Close",
-    };
-    let r = dialogs::sheet(ui, "proposal went", 440.0, true, |ui| {
-        let title = format!("{}'s proposal no longer waits", w.from);
-        dialogs::sheet_title_unasked(ui, &title);
-        let ink = Palette::of(ui.ctx()).ink;
-        let r = ui.add(Label::new(RichText::new(went_said(w)).color(ink)).wrap());
-        said::polite(ui, &r);
-        ui.add_space(12.0);
-        dialogs::right_row(ui, |ui| widgets::primary(ui, go_on).clicked()).inner
-    });
-    r.inner || r.dismissed
-}
+#[cfg(test)]
+#[path = "words_tests.rs"]
+mod tests;

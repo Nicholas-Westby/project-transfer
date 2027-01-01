@@ -121,7 +121,7 @@ pub(super) fn apply(
             None,
         ) => Err("The command this change is to is gone from this computer. Reject it.".into()),
         (What::PushFiles | What::PullFiles | What::Environment, None)
-        | (What::Groups(_) | What::Ignores(_), _) => Err(CHANGED.into()),
+        | (What::Project(_) | What::Groups(_) | What::Ignores(_), _) => Err(CHANGED.into()),
         (What::PushFiles | What::PullFiles | What::Environment, Some(text)) => {
             let (kind, label) = item.what.built_in().ok_or(CHANGED)?;
             let has = |c: &Command| !c.deleted && remote_commands::builtin(c) == Some(kind);

@@ -11,7 +11,7 @@ use crate::control::compare_said::{Named, answer};
 use crate::control::http::Reply;
 use crate::control::projects::Computer;
 use crate::control::run::{ONCE_THERE, seconds};
-use crate::control::transfer_pick::computer;
+use crate::control::transfer_pick::{computer, gone_to_another};
 use crate::transfer::FolderMissing;
 use crate::transfer::compare::compare;
 use tokio::time::timeout_at;
@@ -66,6 +66,11 @@ impl Core {
             Err(reply) => return reply,
         };
         let p = &picked.project;
+        let made = self.proposals.book.lock().await.made_there(peer.id);
+        let another = |mine| gone_to_another(&ask.project, name, &made, mine, "compared");
+        if let Some(reply) = p.mine.and_then(another) {
+            return reply;
+        }
         let named = Named {
             computer: peer.id,
             computer_name: name,

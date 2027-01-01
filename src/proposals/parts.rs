@@ -190,7 +190,7 @@ pub(super) fn available(label: &str) -> Result<(), String> {
 /// like `label` already (`alike`). The control API finds a command by its
 /// name, and a person tells commands apart by theirs, so no two of one
 /// project may read alike. Nor may one read like Pull files, which the app
-/// has built in, or like another project's command in a chain (`lone_dot`).
+/// has built in, or like another project's command in a chain (`set_off`).
 pub(super) fn free_name(
     p: &Project,
     label: &str,
@@ -199,12 +199,7 @@ pub(super) fn free_name(
     earlier: &[Item],
 ) -> Result<(), String> {
     available(label)?;
-    if let Some(dot) = lone_dot(label) {
-        return Err(format!(
-            "The name has `{dot}` between spaces, as the app shows what it adds to a name, such as \
-             the project of a step in a chain. Choose a name without it."
-        ));
-    }
+    set_off(label)?;
     let taken = p
         .commands
         .iter()
@@ -242,13 +237,20 @@ pub(super) fn free_name(
     Ok(())
 }
 
-/// The dot in `label` that stands alone, if one does. The app sets its own
-/// words off from a name by such a dot, as a chain does with the project of
-/// a step (`chain::titled`), so a command named `Format · tools` would pass
-/// for one of `tools`. Whether that project is here makes no difference: a
-/// program that tried names could otherwise tell which ones are.
-fn lone_dot(label: &str) -> Option<&str> {
-    label.split_whitespace().find(|word| alike(word, "·"))
+/// Refuses `label`, the name of a command or a project, for a dot in it
+/// that stands alone. The app sets its own words off from a name by such a
+/// dot, as a chain does with the project of a step (`chain::titled`), so a
+/// command named `Format · tools` would pass for one of `tools`. Whether
+/// that project is here makes no difference: a program that tried names
+/// could otherwise tell which ones are.
+pub(super) fn set_off(label: &str) -> Result<(), String> {
+    match label.split_whitespace().find(|word| alike(word, "·")) {
+        None => Ok(()),
+        Some(dot) => Err(format!(
+            "The name has `{dot}` between spaces, as the app shows what it adds to a name, such as \
+             the project of a step in a chain. Choose a name without it."
+        )),
+    }
 }
 
 /// The name an item gives a command, if it gives one.
@@ -263,6 +265,7 @@ fn named(item: &Item) -> Option<&str> {
         | What::Environment
         | What::Delete { .. }
         | What::Groups(_)
+        | What::Project(_)
         | What::Ignores(_) => None,
     }
 }

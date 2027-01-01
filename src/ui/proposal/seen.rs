@@ -2,6 +2,7 @@
 //! and replied to, which one the sheet shows, since when each item has
 //! shown as it is, and where the keyboard goes after a decision.
 
+use super::project::Chosen;
 use crate::model::{InstanceId, Project};
 use crate::proposals::{Decision, ProposalId, Received, Revision, State, What, ignores};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -66,11 +67,15 @@ struct Shows {
 
 #[derive(Default)]
 pub struct Seen {
-    /// Put off with "Decide later" or Escape, until "Review proposed
-    /// commands" brings them back.
+    /// Put off with "Decide later" or Escape, until the inbox brings them
+    /// back.
     pub later: HashSet<ProposalId>,
     /// The reply being typed to each.
     pub reply: HashMap<ProposalId, String>,
+    /// Why each item is rejected, as its user types it.
+    pub reasons: HashMap<(ProposalId, usize), String>,
+    /// The folders its user chose for proposed projects.
+    pub folders: HashMap<(ProposalId, usize), Chosen>,
     /// The proposal the sheet shows, while it does.
     pub showing: Option<Showing>,
     /// One that went while it showed, other than by this computer's
@@ -100,6 +105,8 @@ impl Seen {
         let waits = |id: &ProposalId| waiting.iter().any(|p| p.id == *id);
         self.later.retain(waits);
         self.reply.retain(|id, _| waits(id));
+        self.reasons.retain(|(id, _), _| waits(id));
+        self.folders.retain(|(id, _), _| waits(id));
         self.revisions.retain(|(id, at), _| {
             waiting
                 .iter()
@@ -117,6 +124,11 @@ impl Seen {
         }
     }
 
+    /// To reject the item at `at`, for the reason its user typed, if any.
+    pub fn reject(&self, id: ProposalId, at: usize) -> Decision {
+        Decision::Reject(self.reasons.get(&(id, at)).cloned().unwrap_or_default())
+    }
+
     pub fn left_out(&self, id: ProposalId, at: usize) -> Vec<usize> {
         let without = self.without.get(&(id, at));
         without.into_iter().flatten().copied().collect()
@@ -125,6 +137,13 @@ impl Seen {
     pub fn decision(&self, p: &Received, at: usize, s: &crate::core::UiState) -> Decision {
         let key = (p.id, at);
         let item = &p.items[at];
+        if let What::Project(edit) = &item.what {
+            let folder = self.folders.get(&key).map(|c| c.path.clone());
+            let shown = edit
+                .review(item, &s.projects, folder.as_deref())
+                .unwrap_or_default();
+            return Decision::Project { shown, folder };
+        }
         if matches!(item.what, What::Ignores(_)) {
             let without = self.left_out(p.id, at);
             let project = s.projects.iter().find(|x| x.id == item.project);

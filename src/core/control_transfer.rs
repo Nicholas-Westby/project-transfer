@@ -136,6 +136,7 @@ impl Core {
             projects: &reached.projects,
             pull_offers: &reached.pull_offers,
             push_offers: &reached.push_offers,
+            made: &self.proposals.book.lock().await.made_there(peer.id),
         };
         let here = self.shared.projects.read().await;
         let (job, req) = project(ask, peer, &here, &there)?;

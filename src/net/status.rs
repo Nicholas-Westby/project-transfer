@@ -57,6 +57,7 @@ pub(super) async fn status(shared: &Shared, allows: Permissions, caller: Instanc
         scratchpad_replace: true,
         proposal_options: true,
         proposal_reasons: true,
+        proposal_projects: true,
         proposal_preferences,
         pictures: true,
         continuous: true,

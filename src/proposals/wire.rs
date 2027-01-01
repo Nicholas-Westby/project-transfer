@@ -33,6 +33,7 @@ pub struct ProposedItem {
 /// computer's user made, which that computer looks up among its own.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub enum Proposed {
+    Project(super::ProjectEdit),
     Groups(Vec<crate::model::groups::Change>),
     /// Edits to the project's own ignore rules there. Only for a receiver
     /// that knows `ProposedItem::options`, as it does this.
@@ -194,8 +195,13 @@ pub struct ItemProblem {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct Heard {
     pub items: Vec<State>,
+    /// Its user's reply, followed by why they rejected single items: a
+    /// version that knows no reason for one shows its program this alone.
     #[serde(default)]
     pub reply: String,
+    /// The reply by itself, where `reply` has more than that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_reply: Option<String>,
     /// Each item as the receiving computer names it, for the computer
     /// that made the proposal and lost what it sent, such as when the
     /// connection dropped before the answer came.

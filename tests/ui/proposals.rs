@@ -339,7 +339,7 @@ fn deciding_later_puts_it_off_until_asked_for_again() {
     assert!(dialogs(&h).is_empty());
     h.get_by_label("Inbox. 1 waiting").click();
     h.run_ok();
-    h.get_by_label("Review proposed commands").click();
+    h.get_by_label("Review proposed changes").click();
     h.run_ok();
     h.get_by_label("Desktop Swift Heron proposes a new command: Tag release");
     // Escape puts it off the same way.

@@ -46,6 +46,7 @@ fn tagging(then: CustomType) -> Item {
                 kind: InputType::Custom(then),
             }],
         }),
+        rejection_reason: String::new(),
         state: State::Waiting,
         problem: None,
     }

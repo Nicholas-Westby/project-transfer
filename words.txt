@@ -1062,6 +1062,7 @@
 50-proposal-groups-and-commands
 50-proposal-groups-stale
 50-proposal-new
+50-proposal-project
 50-proposal-revise
 50-push-files
 50b-proposal-change
@@ -4188,6 +4189,7 @@ fronds
 front
 frontend
 frsize
+fruit
 fs
 fstypename
 ft
@@ -5383,6 +5385,7 @@ loading
 loads
 local
 local-offset
+local-project
 localappdata
 locale
 locally
@@ -6694,6 +6697,7 @@ plucky
 plugged
 plugins
 plum
+plums
 plural
 plurals
 plus
@@ -7283,6 +7287,7 @@ reinstalling
 reject
 rejected
 rejecting
+rejection
 rejects
 rekey
 rel

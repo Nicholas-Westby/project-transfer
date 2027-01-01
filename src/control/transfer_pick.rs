@@ -75,6 +75,9 @@ pub struct There<'a> {
     /// whatever `allows` says.
     pub pull_offers: &'a [ProjectId],
     pub push_offers: &'a [ProjectId],
+    /// The projects it made as this computer proposed them: its id for each,
+    /// which the program was told, and the name that was proposed.
+    pub made: &'a [(ProjectId, String)],
 }
 
 /// The transfer `ask` names with `peer`, and how its answer names it, or
@@ -138,6 +141,12 @@ pub fn project(
             (t.id, t.name.clone(), mine)
         }
     };
+    let mine = here.iter().find(|p| p.id == req_project);
+    if let Some(reply) =
+        mine.and_then(|p| gone_to_another(given, name, there.made, p, "transferred"))
+    {
+        return Err(reply);
+    }
     let job = Job {
         direction: ask.direction,
         computer: peer.id,
@@ -154,6 +163,35 @@ pub fn project(
         only_chosen: ask.only.is_some(),
     };
     Ok((job, req))
+}
+
+/// What a program hears that names a project by `given`, the id it was told
+/// of one that `name` made as it proposed, where that one goes with another
+/// project here by now, `mine`. Its user there can have renamed it since, and
+/// a project is found by its name too, but the program means the one that it
+/// proposed. A project here with that very id is that one, whatever either
+/// computer calls it (`Sent::hear`). `done` is what didn't happen.
+pub fn gone_to_another(
+    given: &str,
+    name: &str,
+    made: &[(ProjectId, String)],
+    mine: &Project,
+    done: &str,
+) -> Option<Reply> {
+    let (id, proposed) = made.iter().find(|(id, _)| is_id(given, *id))?;
+    let another = mine.id != *id && !link::same_name(&mine.name, proposed);
+    another.then(|| {
+        Reply::error(
+            409,
+            format!(
+                "`{}` is the project that {name} added as you proposed `{proposed}`. It now \
+                 goes with `{}` on this computer, so nothing was {done}. Name the project you \
+                 mean: GET /v1/projects lists them.",
+                given.trim(),
+                mine.name
+            ),
+        )
+    })
 }
 
 /// The one of `found`, or what to say of none or several: `said` gives

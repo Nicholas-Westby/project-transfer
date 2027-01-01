@@ -14,7 +14,7 @@ This only says what there is. Before you use something for the first time, read 
 - `api "/v1/commands?brief"` lists the names of the commands this computer can run, by computer and project. `api /v1/commands -G --data-urlencode "command=Build"` tells all about one, with the inputs it takes. Topics: `commands`, `types`.
 - `api /v1/run -d '{"command": "Build", "inputs": {}, "brief": true, "last_lines": 40}'` runs a command and answers the last 40 lines it printed: the others are gone then. Topics: `run`, `files`, `chains`.
 - `api "/v1/projects?brief"` lists what this computer can push and pull. `POST /v1/compare` compares both copies. `POST /v1/transfer` pushes or pulls: it replaces and removes files, and nobody is asked first. Topic: `transfer`.
-- `POST /v1/proposals` asks a paired computer's user for new commands, changes, groups or ignore rules. Topics: `propose`, `groups`, `ignores`.
+- `POST /v1/proposals` asks a paired user for projects, commands, edits, groups or ignore rules. Topics: `propose`, `groups`, `ignores`.
 - `POST /v1/notify` and `POST /v1/scratchpad` send a notification or a note with text and files. Topics: `notify`, `scratchpad`.
 - `POST /v1/events` waits for commands to end. Topic: `events`.
 

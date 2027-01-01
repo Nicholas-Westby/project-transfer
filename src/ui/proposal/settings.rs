@@ -48,7 +48,7 @@ pub(in crate::ui) fn proposals(ui: &mut Ui, c: &mut Choices) {
     settings::section(ui, "Proposed commands");
     let means = match c.take {
         true => {
-            "A program on a paired computer can propose new commands, changes to command groups \
+            "A program on a paired computer can propose projects, commands, changes to command groups \
              and ignore rules, or edits and deletions of commands you offer it. Nothing changes \
              until you accept. For that, it can list the ignore rules and the names and groups \
              of all commands in projects that both computers have or that it may push or pull, \

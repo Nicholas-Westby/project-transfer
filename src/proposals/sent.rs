@@ -3,12 +3,15 @@
 
 use super::text::tidy_reply;
 use super::{Heard, ProposalId, State};
-use crate::model::{CommandId, InstanceId, ProjectId};
+use crate::model::{CommandId, InstanceId, Project, ProjectId};
+use crate::transfer::link::same_name;
 use serde::{Deserialize, Serialize};
 
 /// What kind of item a computer proposed, as it tells it.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Kind {
+    CreateProject,
+    EditProject,
     Groups,
     Ignores,
     New,
@@ -25,6 +28,8 @@ impl Kind {
     /// As the control API says it.
     pub fn word(self) -> &'static str {
         match self {
+            Kind::CreateProject => "create_project",
+            Kind::EditProject => "edit_project",
             Kind::Groups => "groups",
             Kind::Ignores => "ignores",
             Kind::New => "new",
@@ -43,6 +48,8 @@ impl Kind {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct SentItem {
     pub kind: Kind,
+    /// Zero for a new project whose id this computer doesn't go by
+    /// (`Sent::hear`).
     pub project: ProjectId,
     pub project_name: String,
     /// The command's name: the one proposed, or the one it has there now.
@@ -51,6 +58,8 @@ pub struct SentItem {
     #[serde(default)]
     pub command: Option<CommandId>,
     pub state: State,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub rejection_reason: String,
 }
 
 /// A proposal a program on this computer made to a paired computer.
@@ -85,9 +94,9 @@ impl Sent {
 
     /// Takes in what the other computer just said, its reply held to the
     /// rules a reply travels by, as that computer may be changed to send
-    /// anything. Returns whether that decided something this computer
-    /// didn't know of yet.
-    pub fn hear(&mut self, heard: &Heard, now_ms: i64) -> bool {
+    /// anything. `here` are this computer's projects. Returns whether that
+    /// decided something this computer didn't know of yet.
+    pub fn hear(&mut self, heard: &Heard, now_ms: i64, here: &[Project]) -> bool {
         // A poll sent before a withdrawal or decision can arrive after it.
         // A decided item never changes again, so its old reply is stale too.
         let mut pairs = self.items.iter().zip(&heard.items);
@@ -95,16 +104,40 @@ impl Sent {
             return false;
         }
         let mut news = false;
-        for (mine, now) in self.items.iter_mut().zip(&heard.items) {
+        let (to, asked_ms) = (self.to, self.at_ms);
+        let came_since = |p: &Project| {
+            let last = p.last_transfer.as_ref();
+            last.is_some_and(|t| t.peer == to && t.at_ms >= asked_ms)
+        };
+        for (at, (mine, now)) in self.items.iter_mut().zip(&heard.items).enumerate() {
             if mine.state != *now {
                 news = true;
                 mine.state = *now;
+                if *now == State::Rejected
+                    && let Some(item) = heard.about.get(at)
+                {
+                    mine.rejection_reason = tidy_reply(&item.rejection_reason);
+                }
+                if mine.kind == Kind::CreateProject
+                    && *now == State::Applied
+                    && let Some(item) = heard.about.get(at)
+                {
+                    // No new one has the id of another project here, and the
+                    // program would push or pull that one by it. One that the
+                    // two exchanged since is the new one, by whatever name.
+                    let other = |p: &Project| !same_name(&p.name, &mine.name) && !came_since(p);
+                    let taken = here.iter().any(|p| p.id == item.project && other(p));
+                    mine.project = match taken {
+                        true => ProjectId::nil(),
+                        false => item.project,
+                    };
+                }
                 if let State::Accepted { command } = now {
                     mine.command = Some(*command);
                 }
             }
         }
-        self.reply = tidy_reply(&heard.reply);
+        self.reply = tidy_reply(heard.own_reply.as_ref().unwrap_or(&heard.reply));
         self.heard_at_ms = Some(now_ms);
         if !self.waiting() && self.done_at_ms.is_none() {
             self.done_at_ms = Some(now_ms);
@@ -115,9 +148,9 @@ impl Sent {
     /// Takes in what the other computer answers when asked to take the
     /// proposal back, and returns how many items that withdrew. Others that
     /// waited when this computer last heard may have been decided since.
-    pub fn hear_withdrawn(&mut self, heard: &Heard, now_ms: i64) -> usize {
+    pub fn hear_withdrawn(&mut self, heard: &Heard, now_ms: i64, here: &[Project]) -> usize {
         let before: Vec<State> = self.items.iter().map(|i| i.state).collect();
-        self.hear(heard, now_ms);
+        self.hear(heard, now_ms, here);
         let after = self.items.iter().map(|i| i.state);
         let withdrawn = |(was, now): &(State, State)| now != was && *now == State::Withdrawn;
         before.into_iter().zip(after).filter(withdrawn).count()

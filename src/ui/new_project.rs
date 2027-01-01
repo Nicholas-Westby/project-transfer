@@ -4,9 +4,11 @@ use super::command_fields::named;
 use super::widgets::{self, display_path};
 use super::{App, Sheet, dialogs, said};
 use crate::core::Action;
+use crate::model::Project;
 use crate::proposals::long_label;
+use crate::transfer::home;
 use egui::Ui;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 impl App {
     pub(super) fn start_new_project(&mut self) {
@@ -35,19 +37,7 @@ impl App {
                 }
                 folder = f;
             }
-            if let Some(other) = s.projects.iter().find(|p| {
-                p.folders
-                    .iter()
-                    .any(|f| f.local_path.as_ref() == Some(&folder))
-            }) {
-                widgets::small_muted(
-                    ui,
-                    format!(
-                        "Also used by {}. Changes and deletions here affect both projects.",
-                        other.name
-                    ),
-                );
-            }
+            also_used(ui, &s.projects, &folder);
             widgets::next_label(ui, "Name");
             let edit = widgets::field(
                 ui,
@@ -96,10 +86,28 @@ impl App {
     }
 }
 
+/// Says which of `projects` has `folder` already, if one does, however it
+/// spells it.
+pub(super) fn also_used(ui: &mut Ui, projects: &[Project], folder: &Path) {
+    let has = |p: &&Project| {
+        let mut places = p.folders.iter().filter_map(|f| f.local_path.as_deref());
+        places.any(|at| home::is_one(at, folder))
+    };
+    if let Some(other) = projects.iter().find(has) {
+        widgets::small_muted(
+            ui,
+            format!(
+                "Also used by {}. Changes and deletions here affect both projects.",
+                other.name
+            ),
+        );
+    }
+}
+
 /// Why the project can't be created as entered, for an inline error. Any
 /// name will do that isn't too long; a blank one only disables the button.
 /// The folder's name is checked too: other computers use it as a folder name.
-fn name_problem(name: &str, folder: &std::path::Path) -> Option<String> {
+fn name_problem(name: &str, folder: &Path) -> Option<String> {
     if name.trim().is_empty() {
         return None;
     }
@@ -110,7 +118,7 @@ fn name_problem(name: &str, folder: &std::path::Path) -> Option<String> {
     long_label(name).or_else(folder)
 }
 
-fn folder_name(p: &std::path::Path) -> String {
+fn folder_name(p: &Path) -> String {
     p.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default()

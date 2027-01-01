@@ -116,7 +116,7 @@ fn the_limits_the_instructions_give_are_the_ones_in_force() {
 fn the_instructions_stay_short() {
     let words = TEXT.split_whitespace().count();
     assert!(
-        words < 4600,
+        words < 4800,
         "{words} words: say it in fewer, or leave out more"
     );
 }

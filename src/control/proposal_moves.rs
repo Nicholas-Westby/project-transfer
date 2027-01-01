@@ -63,6 +63,8 @@ fn given_name(item: &ItemBody) -> Option<&str> {
         WhatBody::PullFiles => Some(PULL_FILES_LABEL),
         WhatBody::PushFiles => Some(PUSH_FILES_LABEL),
         WhatBody::Environment => Some(crate::remote_commands::ENVIRONMENT_LABEL),
-        WhatBody::Delete(_) | WhatBody::Groups(_) | WhatBody::Ignores(_) => None,
+        WhatBody::Project(_) | WhatBody::Delete(_) | WhatBody::Groups(_) | WhatBody::Ignores(_) => {
+            None
+        }
     }
 }

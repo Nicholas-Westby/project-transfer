@@ -1,6 +1,7 @@
 //! Editing projects and their folders. Every edit keeps the primary folder a
 //! member of the project and never touches files on disk.
 
+mod proposal;
 use super::Core;
 use crate::chain;
 use crate::model::{Description, Folder, FolderId, Project, ProjectId};
@@ -129,20 +130,8 @@ impl Core {
     pub(super) async fn add_folder(&self, id: ProjectId, path: PathBuf) -> anyhow::Result<()> {
         self.edit(|all| {
             check_folder(all, &path, Some(id), None)?;
-            let base = usable_folder_name(&path)?;
             let p = project(all, id)?;
-            let mut name = base.clone();
-            for n in 2.. {
-                if !p.folders.iter().any(|f| f.name.eq_ignore_ascii_case(&name)) {
-                    break;
-                }
-                name = format!("{base} {n}");
-            }
-            p.folders.push(Folder {
-                id: FolderId::new_v4(),
-                name: name.clone(),
-                local_path: Some(path.clone()),
-            });
+            let name = proposal::add(p, &path)?;
             Ok(format!(
                 "Added folder `{name}` ({}) to `{}`.",
                 path.display(),
@@ -290,8 +279,24 @@ fn check_folder(
             path.display()
         ));
     }
+    fits(all, path, project, except)
+}
+
+fn fits(
+    all: &[Project],
+    path: &Path,
+    project: Option<ProjectId>,
+    except: Option<FolderId>,
+) -> Edit<()> {
     if let Some(why) = home::too_broad(path, home::real_home().as_deref()) {
         return Err(why);
     }
     home::check_overlap(all, path, project, except, true)
+}
+
+/// Why `path`, which this computer's user just chose, can't be a folder of
+/// `project`, for a sheet to say at once. Saving it looks at it again.
+pub fn folder_problem(all: &[Project], path: &Path, project: ProjectId) -> Option<String> {
+    let fits = || fits(all, path, Some(project), None);
+    usable_folder_name(path).and_then(|_| fits()).err()
 }

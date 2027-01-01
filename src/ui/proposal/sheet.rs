@@ -16,7 +16,8 @@ use super::super::{App, dialogs, focus, rows, sheets, tips, widgets};
 use super::accept::{Stop, accept, pressed};
 use super::item::{self, Asked};
 use super::seen::{After, Showing};
-use super::words::{Went, intro, just_done, reply_field, title, waiting_notice, went};
+use super::went::{Went, went};
+use super::words::{intro, just_done, reply_field, title, waiting_notice};
 use crate::core::{Action, UiState};
 use crate::proposals::ended::How;
 use crate::proposals::{Decide, Decision, ProposalId, Received};
@@ -41,7 +42,8 @@ impl App {
         seen.keep(&s.proposals);
         // Accept's second runs only while the sheet can be seen: a click
         // that brings the window to the front lands on nothing.
-        let in_front = dialogs::in_front(ui) && s.approvals.is_empty();
+        let approving = s.approvals.iter().any(|a| !self.view.later.contains(&a.id));
+        let in_front = dialogs::in_front(ui) && !approving;
         if !in_front {
             seen.unshown();
         }
@@ -55,7 +57,7 @@ impl App {
             }
         }
         // Nothing of ours is drawn yet this frame: any sheet is another.
-        let others = !s.approvals.is_empty() || sheets::others_drawn(ui.ctx(), Id::unique(SHEET));
+        let others = approving || sheets::others_drawn(ui.ctx(), Id::unique(SHEET));
         // The one it shows stays until it is decided or goes.
         let shown_now = seen.showing.as_ref().map(|w| w.id);
         let first = s
@@ -125,6 +127,7 @@ impl App {
                         ui.add_space(4.0);
                         ui.separator();
                         let asked = Asked {
+                            picker: &*self.picker,
                             s,
                             of: p,
                             id: p.id,
@@ -292,7 +295,7 @@ fn everything(
     let decide = |(at, _)| {
         let d = match accept {
             true => seen.decision(p, at, s),
-            false => Decision::Reject,
+            false => seen.reject(p.id, at),
         };
         (at, d)
     };

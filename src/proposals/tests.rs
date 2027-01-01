@@ -1,13 +1,15 @@
 use super::*;
+use crate::model::Project;
 use uuid::Uuid;
 
-fn sent(states: &[State]) -> Sent {
+pub(super) fn sent(states: &[State]) -> Sent {
     let item = |state: &State| SentItem {
         kind: Kind::New,
         project: Uuid::from_u128(9),
         project_name: "Site".into(),
         name: "Lint".into(),
         command: None,
+        rejection_reason: String::new(),
         state: *state,
     };
     Sent {
@@ -28,6 +30,7 @@ fn heard(items: Vec<State>, reply: &str) -> Heard {
     Heard {
         items,
         reply: reply.into(),
+        own_reply: None,
         about: Vec::new(),
     }
 }
@@ -40,7 +43,7 @@ fn hearing_a_decision_is_news_once() {
         vec![State::Accepted { command: made }, State::Waiting],
         "One now, one later.",
     );
-    assert!(s.hear(&heard, 100));
+    assert!(s.hear(&heard, 100, &[]));
     assert_eq!(s.items[0].command, Some(made));
     assert_eq!(
         (s.reply.as_str(), s.heard_at_ms),
@@ -48,12 +51,12 @@ fn hearing_a_decision_is_news_once() {
     );
     assert!(s.waiting());
     assert_eq!(s.done_at_ms, None);
-    assert!(!s.hear(&heard, 110), "nothing new");
+    assert!(!s.hear(&heard, 110, &[]), "nothing new");
     let done = self::heard(
         vec![State::Accepted { command: made }, State::Rejected],
         "Not that one.",
     );
-    assert!(s.hear(&done, 120));
+    assert!(s.hear(&done, 120, &[]));
     assert!(!s.waiting());
     assert_eq!(s.done_at_ms, Some(120));
     assert_eq!(s.word(), "decided");
@@ -68,12 +71,12 @@ fn only_what_the_other_computer_withdrew_counts_as_withdrawn() {
     };
     let mut s = sent(&[State::Waiting, State::Waiting, State::Waiting]);
     let taken_back = heard(vec![accepted, State::Withdrawn, State::Rejected], "");
-    assert_eq!(s.hear_withdrawn(&taken_back, 100), 1);
+    assert_eq!(s.hear_withdrawn(&taken_back, 100, &[]), 1);
     assert!(!s.waiting());
-    assert_eq!(s.hear_withdrawn(&taken_back, 110), 0, "only once");
+    assert_eq!(s.hear_withdrawn(&taken_back, 110, &[]), 0, "only once");
     // Whatever it answers, nothing is counted below none.
     let waits = heard(vec![State::Waiting; 3], "");
-    assert_eq!(s.hear_withdrawn(&waits, 120), 0);
+    assert_eq!(s.hear_withdrawn(&waits, 120, &[]), 0);
 }
 
 #[test]
@@ -81,11 +84,11 @@ fn a_late_poll_does_not_reopen_a_withdrawn_proposal() {
     let mut s = sent(&[State::Waiting, State::Waiting]);
     let early = heard(vec![State::Waiting, State::Waiting], "");
     let done = heard(vec![State::Rejected, State::Withdrawn], "Try later.");
-    assert_eq!(s.hear_withdrawn(&done, 100), 1);
-    assert!(!s.hear(&early, 110));
+    assert_eq!(s.hear_withdrawn(&done, 100, &[]), 1);
+    assert!(!s.hear(&early, 110, &[]));
     assert!(!s.waiting());
     assert_eq!(s.reply, "Try later.");
-    assert_eq!(s.hear_withdrawn(&done, 120), 0);
+    assert_eq!(s.hear_withdrawn(&done, 120, &[]), 0);
 }
 
 #[test]
@@ -144,7 +147,7 @@ fn what_the_other_computer_replies_is_held_to_the_rules_here() {
         "x".repeat(2_000_000)
     );
     let extra = heard(vec![State::Rejected, State::Rejected], &reply);
-    s.hear(&extra, 2);
+    s.hear(&extra, 2, &[]);
     assert_eq!(s.reply.chars().count(), MAX_REPLY_CHARS);
     assert!(
         s.reply.starts_with("okgnp.exe INFO forged line[2Jxxx"),
@@ -168,6 +171,7 @@ fn what_the_proposing_computer_hears_is_each_items_state_and_the_reply() {
             note: String::new(),
             reason: String::new(),
             what: What::PullFiles,
+            rejection_reason: String::new(),
             state: State::Rejected,
             problem: None,
         }],
@@ -203,6 +207,7 @@ fn a_proposal_done_with_keeps_only_what_is_said_of_it() {
             description: "Lints it.".into(),
             types: Vec::new(),
         }),
+        rejection_reason: String::new(),
         state: State::Withdrawn,
         problem: None,
     };
@@ -262,6 +267,7 @@ fn a_new_command_goes_by_the_name_it_was_saved_by() {
                 description: String::new(),
                 types: Vec::new(),
             }),
+            rejection_reason: String::new(),
             state: State::Accepted { command },
             problem: None,
         }],

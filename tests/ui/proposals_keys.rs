@@ -136,6 +136,10 @@ fn rejecting_by_keyboard_sends_the_reply() {
     let fake = FakeBackend::seeded();
     fake.update(proposals::new_one);
     let mut h = ui_harness(fake.clone());
+    let reason = "Reason if you reject this: Tag release in garden-planner";
+    tab_to(&mut h, reason);
+    h.get_by_label(reason).type_text("Needs a login.");
+    h.run_ok();
     tab_to(&mut h, "Reply to Desktop Swift Heron");
     h.get_by_label("Reply to Desktop Swift Heron")
         .type_text("Use the deploy key instead.");
@@ -143,7 +147,10 @@ fn rejecting_by_keyboard_sends_the_reply() {
     tab_to(&mut h, "Reject");
     press(&mut h, Key::Enter);
     let d = decided(&fake);
-    assert_eq!(d.items, vec![(0, Decision::Reject)]);
+    assert_eq!(
+        d.items,
+        vec![(0, Decision::Reject("Needs a login.".into()))]
+    );
     assert_eq!(d.reply, "Use the deploy key instead.");
 }
 
@@ -155,7 +162,10 @@ fn after_an_item_is_decided_the_keyboard_goes_on_to_the_next_one_waiting() {
     let title = focused_name(&h);
     tab_to(&mut h, "Reject Lint in garden-planner");
     press(&mut h, Key::Enter);
-    assert_eq!(decided(&fake).items, vec![(0, Decision::Reject)]);
+    assert_eq!(
+        decided(&fake).items,
+        vec![(0, Decision::Reject(String::new()))]
+    );
     // The core takes it in.
     fake.update(|s| s.proposals[0].items[0].state = State::Rejected);
     h.run_ok();
@@ -252,7 +262,10 @@ fn the_next_proposal_inherits_no_keyboard() {
     let mut h = ui_harness(fake.clone());
     tab_to(&mut h, "Reject");
     press(&mut h, Key::Enter);
-    assert_eq!(decided(&fake).items, vec![(0, Decision::Reject)]);
+    assert_eq!(
+        decided(&fake).items,
+        vec![(0, Decision::Reject(String::new()))]
+    );
     // The core decided it, and says so with what waits.
     fake.update(|s| {
         s.proposals.remove(0);

@@ -62,6 +62,8 @@ pub enum Response {
         /// Whether it knows `ProposedItem::reason` and `Environment`.
         #[serde(default)]
         proposal_reasons: bool,
+        #[serde(default)]
+        proposal_projects: bool,
         /// How its user likes proposed commands to be made, in their own
         /// words. Empty also while they take no proposals.
         #[serde(default, skip_serializing_if = "String::is_empty")]

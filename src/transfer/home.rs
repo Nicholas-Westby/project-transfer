@@ -148,6 +148,12 @@ pub(super) fn lies_in(path: &Path, folder: &Path, os: Os) -> bool {
     names(path).starts_with(&names(folder))
 }
 
+/// Whether the two are one folder here, by the same rule.
+pub fn is_one(a: &Path, b: &Path) -> bool {
+    let os = Os::current();
+    lies_in(a, b, os) && lies_in(b, a, os)
+}
+
 /// Exact reuse across projects is a local choice. A remote path change
 /// must never silently give one project access to another's files.
 pub fn check_overlap(

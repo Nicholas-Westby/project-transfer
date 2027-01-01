@@ -131,6 +131,7 @@ mod proposals_race;
 mod proposals_since;
 mod proposals_text;
 mod proposed_options;
+mod proposed_projects;
 mod pull_files;
 mod pull_offer;
 mod put_off;

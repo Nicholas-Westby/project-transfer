@@ -56,7 +56,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-struct FixedPicker;
+pub struct FixedPicker;
 
 impl FolderPicker for FixedPicker {
     fn pick_folder(&self, _title: &str) -> Option<PathBuf> {

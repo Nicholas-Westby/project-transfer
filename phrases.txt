@@ -406,6 +406,7 @@ ECPrivateKey
 EditChain
 EditCommand
 EditConfiguration
+EditProject
 EditRemote
 EditSharedCommand
 EnclosingMark
@@ -995,6 +996,7 @@ ProgramPanel
 ProgressBar
 ProgressIndicator
 ProgressPreference
+ProjectEdit
 ProjectGroup
 ProjectGroups
 ProjectId

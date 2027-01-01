@@ -39,6 +39,16 @@ pub fn all(dir: &Path) {
     let none = settled;
     super::shot(
         dir,
+        "50-proposal-project",
+        with(crate::ui_support::proposals::new_project),
+        |h| {
+            settled(h);
+            h.get_by_label("Choose project folder…").click_accesskit();
+            settled(h);
+        },
+    );
+    super::shot(
+        dir,
         "50-proposal-groups",
         with(crate::ui_support::proposals::groups),
         none,

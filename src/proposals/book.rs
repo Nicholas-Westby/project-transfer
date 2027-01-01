@@ -7,7 +7,7 @@
 //! be read is started anew rather than stopping the app, and an entry a
 //! newer version wrote is left out on its own.
 
-use super::{KEEP_DECIDED_MS, ProposalId, Received, Runs, Sent, What};
+use super::{KEEP_DECIDED_MS, Kind, ProposalId, Received, Runs, Sent, SentItem, State, What};
 use crate::chain::CommandRef;
 use crate::model::{InstanceId, ProjectId};
 use serde::de::DeserializeOwned;
@@ -125,6 +125,19 @@ impl Book {
             });
         }
         any
+    }
+
+    /// The projects that the computer `to` made of what was proposed to it
+    /// here, by its ids for them, each with the name that was proposed.
+    pub fn made_there(&self, to: InstanceId) -> Vec<(ProjectId, String)> {
+        let sent = self.sent.iter().filter(|s| s.to == to);
+        let made = |i: &&SentItem| {
+            i.kind == Kind::CreateProject && i.state == State::Applied && !i.project.is_nil()
+        };
+        sent.flat_map(|s| &s.items)
+            .filter(made)
+            .map(|i| (i.project, i.name.clone()))
+            .collect()
     }
 
     pub fn sent_mut(&mut self, id: ProposalId) -> Option<&mut Sent> {

@@ -489,6 +489,10 @@ must not overlap the recovery folder.
   also one this computer can't run, which moving it doesn't change. The host
   reviews the moves before saving. Use `/v1/events` to wait
   for a command or chain to finish on a paired computer.
+  A program can also propose a new project, a name or description change,
+  or an additional folder through `/v1/proposals`. The user on the receiving
+  computer reviews each change and chooses any new folder locally. The sheet
+  names the computers that can then read or replace the files in it.
   Proposals require approval on the host. A program can ask for a new command
   with its settings: approval for every run, a rate limit, a hidden script,
   no direct runs, or a group. You see them under the command's name, the rate
@@ -501,7 +505,9 @@ must not overlap the recovery folder.
   files** and **Pull files**, choose **Revise → Require approval for every
   remote run** to approve each future transfer individually. In a batch, open
   a numbered item to review it. Its heading shows its status. A decision opens
-  the next waiting item. **Accept all** requires each waiting item to have been
+  the next waiting item. You can write a separate reason for each rejection
+  as well as a reply for the whole proposal. **Accept all** requires each
+  waiting item to have been
   on the window for a second, again if it changed. An item it could not save
   opens with the reason. **API transfers skip the preview.** Send notifications
   with `POST /v1/notify`. Choose chimes, spoken labels or silence under

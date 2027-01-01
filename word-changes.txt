@@ -1,4 +1,9 @@
++50-proposal-project
 +crane
 +doubt
++fruit
++local-project
 +observable
++plums
 +postpone
++rejection

@@ -69,13 +69,17 @@ impl Core {
         let custom = self.shared.settings.read().await.input_types.clone();
         let mut rejected = Vec::new();
         // In the order they were proposed: a chain can run a command that
-        // an item before it adds.
-        for (at, decision) in &d.items {
+        // an item before it adds. What changes a project goes last, as what
+        // the sheet showed of its other items has its name and folders in it.
+        let mut items: Vec<_> = d.items.iter().collect();
+        items.sort_by_key(|(_, decision)| matches!(decision, Decision::Project { .. }));
+        for (at, decision) in items {
             if !waits_at(r, *at) {
                 continue;
             }
             let decided = match decision {
-                Decision::Reject => {
+                Decision::Reject(reason) => {
+                    r.items[*at].rejection_reason = tidy_reply(reason);
                     rejected.push(*at);
                     Ok(State::Rejected)
                 }
@@ -85,6 +89,11 @@ impl Core {
                 )),
                 Decision::Accept { shown } if matches!(r.items[*at].what, What::Groups(_)) => {
                     self.accept_groups(r, *at, shown).await
+                }
+                Decision::Project { shown, folder } => {
+                    let item = &r.items[*at];
+                    self.accept_project(&from_name, item, shown, folder.as_deref())
+                        .await
                 }
                 Decision::Rules { shown, without } => {
                     self.accept_ignores(r, *at, shown, without).await

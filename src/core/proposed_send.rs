@@ -31,6 +31,7 @@ pub(super) struct Reached {
     pub options: bool,
     /// Whether it takes a reason, for which an older version has a note.
     pub reasons: bool,
+    pub project_edits: bool,
     /// How its user likes proposed commands to be made.
     pub preferences: String,
 }
@@ -65,6 +66,7 @@ impl Core {
                 command_groups,
                 proposal_options,
                 proposal_reasons,
+                proposal_projects,
                 proposal_preferences,
                 ..
             } => Ok(Reached {
@@ -74,6 +76,7 @@ impl Core {
                 groups: command_groups,
                 options: proposal_options,
                 reasons: proposal_reasons,
+                project_edits: proposal_projects,
                 preferences: proposal_preferences,
             }),
             Response::Status { .. } => bail!(
@@ -152,12 +155,15 @@ impl Core {
         let items = heard.about.iter().take(MAX_ITEMS).map(|i| SentItem {
             project_name: tidy(&i.project_name, MAX_LABEL_CHARS),
             name: tidy(&i.name, MAX_LABEL_CHARS),
+            state: crate::proposals::State::Waiting,
+            rejection_reason: String::new(),
             ..i.clone()
         });
         let sent = self.record_sent(id, peer, items.collect()).await;
+        let here = self.shared.projects.read().await.clone();
         let mut book = self.proposals.book.lock().await;
         if let Some(s) = book.sent_mut(sent.id) {
-            s.hear(&heard, now_ms());
+            s.hear(&heard, now_ms(), &here);
             self.keep_or_log(&book);
         }
     }
@@ -172,12 +178,13 @@ impl Core {
             book.sent.iter().find(|s| s.id == id)?.to
         };
         let heard = self.ask_there(to, Request::ProposalState { id }).await;
+        let here = self.shared.projects.read().await.clone();
         let mut book = self.proposals.book.lock().await;
         let s = book.sent_mut(id)?;
         let now = now_ms();
         match heard {
             Ok(Said::Heard(Some(heard))) => {
-                if s.hear(&heard, now) {
+                if s.hear(&heard, now, &here) {
                     self.ui.info(decided(s));
                 }
             }
@@ -212,13 +219,14 @@ impl Core {
             }
         };
         let heard = self.ask_there(to, Request::WithdrawProposal { id }).await?;
+        let here = self.shared.projects.read().await.clone();
         let mut book = self.proposals.book.lock().await;
         let Some(s) = book.sent_mut(id) else {
             return Ok(Withdrawn::Unknown);
         };
         let now = now_ms();
         let taken_back = match heard {
-            Said::Heard(Some(heard)) => s.hear_withdrawn(&heard, now),
+            Said::Heard(Some(heard)) => s.hear_withdrawn(&heard, now, &here),
             said => {
                 s.gone = true;
                 s.unpaired |= matches!(said, Said::Unpaired);

@@ -44,6 +44,7 @@ mod proposals_required;
 mod proposed_elsewhere;
 mod proposed_ignores;
 mod proposed_options;
+mod proposed_projects;
 mod pull;
 mod pull_part;
 mod pull_places;

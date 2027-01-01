@@ -82,10 +82,11 @@ pub fn long_label(label: &str) -> Option<String> {
     long.then(|| format!("The name is over {MAX_LABEL_CHARS} characters. Give it a shorter one."))
 }
 
-/// A command's name as it is kept: one space between its words, so that
-/// no two names differ by spaces alone.
+/// A name, or another text on one line, as it is kept: one space between its
+/// words and nothing blank round them, so that no two differ by what nobody
+/// sees. What is wrong with one is looked for without what goes here.
 pub fn tidy_label(label: &str) -> String {
-    single_spaced(label)
+    single_spaced(label.trim())
 }
 
 /// `text` with one space between its words. More would set some of them

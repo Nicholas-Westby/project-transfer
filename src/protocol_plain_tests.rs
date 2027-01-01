@@ -129,6 +129,7 @@ fn a_status_names_projects_computers_and_commands_plainly() {
         scratchpad_replace: true,
         proposal_options: true,
         proposal_reasons: true,
+        proposal_projects: true,
         proposal_preferences: "No Python.\u{202E}\r\nShort\u{7} names.\n\n".into(),
         pictures: true,
         continuous: false,

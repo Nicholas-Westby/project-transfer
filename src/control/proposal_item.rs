@@ -21,6 +21,7 @@ pub struct ItemBody {
 
 #[derive(Debug, PartialEq)]
 pub enum WhatBody {
+    Project(crate::proposals::ProjectEdit),
     Groups(Vec<crate::model::groups::Change>),
     Ignores(IgnoreEdit),
     New {
@@ -65,7 +66,8 @@ impl ItemBody {
             run_directly: sent.run_directly,
             group: sent.group.take(),
         };
-        let changes = sent.change.is_some()
+        let changes = sent.edit_project.is_some()
+            || sent.change.is_some()
             || sent.delete.is_some()
             || sent.groups.is_some()
             || sent.ignores.is_some();
@@ -135,6 +137,7 @@ impl ItemBody {
                 inputs: inputs.clone(),
             },
             WhatBody::Delete(_) => Proposed::Delete { command: found },
+            WhatBody::Project(edit) => Proposed::Project(edit.clone()),
             WhatBody::Groups(edits) => Proposed::Groups(edits.clone()),
             WhatBody::Ignores(edit) => Proposed::Ignores(edit.clone()),
             WhatBody::PullFiles => Proposed::PullFiles,
