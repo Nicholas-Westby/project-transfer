@@ -56,7 +56,7 @@ impl Core {
             step: BatchStep::Comparing,
         };
         let shown = ways(&self.ui.lock().transfer);
-        let generation = {
+        let (generation, look) = {
             let mut slot = lock(&self.transfer);
             // See `prepare`.
             if self.busy() {
@@ -71,9 +71,10 @@ impl Core {
             });
             self.stop_checks();
             self.give_way();
-            g
+            (g, slot.look())
         };
-        tokio::spawn(self.clone().compare_all(req, generation, shown));
+        let compared = self.clone().compare_all(req, generation, shown);
+        tokio::spawn(look.run_until_cancelled_owned(compared));
         Ok(())
     }
 

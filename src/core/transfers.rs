@@ -46,7 +46,7 @@ impl Core {
             TransferState::Ready(p) if sync && p.sync.is_some() => Some(p.request.direction),
             _ => None,
         };
-        let generation = {
+        let (generation, look) = {
             let mut slot = lock(&self.transfer);
             // Again, now that nothing else can take the place: a pull a
             // program asked for may have, since the look above.
@@ -67,10 +67,10 @@ impl Core {
             // so neither can start in between.
             self.stop_checks();
             self.give_way();
-            g
+            (g, slot.look())
         };
         let core = self.clone();
-        tokio::spawn(async move {
+        tokio::spawn(look.run_until_cancelled_owned(async move {
             let result = async {
                 core.aside_gone().await;
                 let mut conn = core.connect(req.peer).await.map_err(lost)?;
@@ -138,7 +138,7 @@ impl Core {
                         .update(|s| s.transfer = TransferState::Failed(stopped));
                 }
             }
-        });
+        }));
         Ok(())
     }
 

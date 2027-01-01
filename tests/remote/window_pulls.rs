@@ -45,6 +45,36 @@ fn listed(core: &AppCore, project: ProjectId, row: Row) -> (Outcome, bool, Vec<S
     (run.outcome, run.clock.read().is_some(), said)
 }
 
+/// Its user closed it before anyone there had answered. A look that went on
+/// without them would keep asking, and end the next push of the same project
+/// as it comes to read a folder there.
+#[test]
+fn a_pull_that_is_closed_while_it_waits_asks_nobody_any_more() {
+    let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let pair = paired(dh.path(), ds.path());
+    let (shed, _) = offered(&pair, dh.path(), "shed", true);
+    let one = Action::Prepare(TransferRequest {
+        peer: pair.host_id,
+        project: shed,
+        direction: Direction::Pull,
+        send_everything: false,
+        only_chosen: false,
+    });
+    let several = Action::PrepareBatch(BatchRequest {
+        peer: pair.host_id,
+        kind: TransferKind::Pull,
+        projects: vec![shed],
+        send_everything: false,
+    });
+    let mut last = None;
+    for ask in [one, several] {
+        pair.sandbox.act(ask);
+        last = Some(pending(&pair, last));
+        pair.sandbox.act(Action::DismissTransfer);
+        wait(&pair.host, "the request to go", |s| s.approvals.is_empty());
+    }
+}
+
 #[test]
 fn a_pull_that_is_denied_says_who_denied_it_and_is_listed() {
     let (dh, ds) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());

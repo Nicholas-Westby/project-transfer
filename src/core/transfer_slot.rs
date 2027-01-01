@@ -27,6 +27,11 @@ pub(super) enum Asked {
 pub(super) struct Slot<C = Connection> {
     /// Bumped whenever the UI moves on, so late results are dropped.
     pub(super) generation: u64,
+    /// Told as that happens, so that a look for a preview ends with its
+    /// connection. One that went on would leave a request to approve it open
+    /// on the other computer, and end this one's next push there as it comes
+    /// to read a folder (`FromOthers::settle`).
+    look: CancellationToken,
     pub(super) asked: Option<Asked>,
     ready: Option<(C, Preview)>,
     /// A compared batch: the connection that compared it, and each
@@ -117,6 +122,7 @@ impl<C> Default for Slot<C> {
     fn default() -> Slot<C> {
         Slot {
             generation: 0,
+            look: CancellationToken::new(),
             asked: None,
             ready: None,
             batch: None,
@@ -130,9 +136,11 @@ impl<C> Default for Slot<C> {
 }
 
 impl<C> Slot<C> {
-    /// Forgets any preview and returns the generation a new one must match.
+    /// Forgets any preview, ends the look for one, and returns the
+    /// generation a new one must match.
     pub(super) fn reset(&mut self) -> u64 {
         self.generation += 1;
+        std::mem::take(&mut self.look).cancel();
         self.ready = None;
         self.batch = None;
         self.at_once = false;
@@ -202,6 +210,11 @@ impl<C> Slot<C> {
 
     pub(super) fn generation(&self) -> u64 {
         self.generation
+    }
+
+    /// Cancelled once nothing waits any more for a look that starts now.
+    pub(super) fn look(&self) -> CancellationToken {
+        self.look.clone()
     }
 
     /// Keeps a compared batch only if nothing moved on since it started.
