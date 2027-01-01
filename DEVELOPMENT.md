@@ -236,6 +236,13 @@ that no sentence goes by any more and a step that says anything else than its
 recording. The UI tests don't build while a claim has no proof.
 `cargo test --test ui tour_claims` runs all the proofs.
 
+The highlights play some of these steps as a film (`SCENES` in
+`src/ui/tour/highlights.rs`). What each scene shows is drawn in `highlights/art`
+from how far its step has come, so a step whose words change may need its
+drawing changed too. The app offers them when it starts with a data home that
+has no `instance.json`: to see that by hand, set `PROJECT_TRANSFER_HOME` to an
+empty folder.
+
 Offer a new tour with `tour::heading` beside a heading, `tour::offer_beside`
 in a sheet's row of buttons or `tour::offer`, and add it to
 `tests/ui_support/tours.rs`. The tests and the pictures go through that list.

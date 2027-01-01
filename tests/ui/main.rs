@@ -73,6 +73,7 @@ mod gated_runs;
 mod groups_sheet;
 mod held_keys;
 mod help;
+mod highlights;
 mod history;
 mod history_output;
 mod home;

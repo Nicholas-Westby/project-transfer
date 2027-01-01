@@ -38,7 +38,7 @@ mod tours;
 
 pub use claim::Claim;
 pub(crate) use steps::steps;
-pub use tours::{IN_A_PREVIEW, LIST, START, Topic};
+pub use tours::{FILM, IN_A_PREVIEW, LIST, START, Topic};
 
 /// A step of a tour.
 #[derive(Debug)]
@@ -95,6 +95,7 @@ const fn stands(on: &mut [bool; Claim::ALL.len()], said: &Said) {
 const _: () = {
     let mut on = [false; Claim::ALL.len()];
     stands(&mut on, START);
+    stands(&mut on, FILM);
     stands(&mut on, LIST);
     stands(&mut on, IN_A_PREVIEW);
     let mut n = 0;

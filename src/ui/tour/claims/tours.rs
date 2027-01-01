@@ -93,6 +93,12 @@ pub const START: &Said = &said!(
      of your files." => [StepsCanBeRead, TourOnlyPoints]
 );
 
+/// What Help says of the highlights.
+pub const FILM: &Said = &said!(
+    "A short film of two computers at work together, with sample projects. Watch it with \
+     narration or read along." => [FilmPlaysThrough]
+);
+
 /// What Help says over its list of tours.
 pub const LIST: &Said = &said!(
     "A tour points at a few controls and says what each is for. Listen or read along. You'll find \

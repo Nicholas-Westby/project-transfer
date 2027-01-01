@@ -1,4 +1,5 @@
 +EditProject
++FilmPlaysThrough
 +NoSubscriber
 +ProjectEdit
 +TransferEvents

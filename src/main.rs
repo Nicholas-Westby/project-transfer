@@ -85,6 +85,7 @@ fn main() -> anyhow::Result<()> {
                 program: program.clone(),
                 ..Default::default()
             };
+            let first_open = !store.root().join("instance.json").exists();
             let core = AppCore::start_with(store, Some(cc.egui_ctx.clone()), options)?;
             only.answer_requests(&cc.egui_ctx, core.closes_when_asked());
             #[cfg(unix)]
@@ -95,6 +96,9 @@ fn main() -> anyhow::Result<()> {
             let mut app = App::new(Arc::new(core), Box::new(NativePicker))
                 .with_dock(dock)
                 .with_narration();
+            if first_open {
+                app.offer_highlights();
+            }
             app.view.program = program;
             Ok(Box::new(app))
         }),

@@ -14,7 +14,8 @@ const TALL: f32 = 134.0;
 const WAVES: f64 = 1.8;
 
 pub(super) struct Session {
-    pub topic: Topic,
+    /// None for the animated highlights, which use no live controls.
+    pub topic: Option<Topic>,
     pub steps: Vec<(Target, Take)>,
     pub index: usize,
     pub started: bool,
@@ -49,7 +50,31 @@ impl Session {
     /// The tour of `topic`, of the controls that show. None without any.
     pub fn new(topic: Topic, seen: u64, over: Vec<Id>, now: f64) -> Option<Session> {
         let steps: Vec<_> = script::seen(topic, seen).map(|t| (t, t.take())).collect();
-        (!steps.is_empty()).then_some(Session {
+        (!steps.is_empty()).then(|| Self::with_steps(Some(topic), steps, over, now))
+    }
+
+    pub fn highlights(over: Vec<Id>, now: f64) -> Self {
+        let steps = super::highlights::SCENES
+            .iter()
+            .map(|&t| (t, t.take()))
+            .collect();
+        Self::with_steps(None, steps, over, now)
+    }
+
+    /// Whether this is the offer of the highlights over the plain window. It
+    /// comes again once what took its place is gone: a computer that asks to
+    /// pair just then takes no welcome away.
+    pub fn welcomes(&self) -> bool {
+        self.topic.is_none() && !self.started && self.over.is_empty()
+    }
+
+    fn with_steps(
+        topic: Option<Topic>,
+        steps: Vec<(Target, Take)>,
+        over: Vec<Id>,
+        now: f64,
+    ) -> Self {
+        Session {
             topic,
             steps,
             index: 0,
@@ -69,7 +94,7 @@ impl Session {
             last: now,
             over,
             lost: 0,
-        })
+        }
     }
 
     pub fn of_a_sheet(&self) -> bool {
@@ -126,7 +151,7 @@ impl Session {
     /// Whether what it is of still shows, with nothing over it. A control
     /// may miss a frame, as when a sheet is laid out anew.
     pub fn goes_on(&mut self, over: &[Id], spot: Option<Rect>) -> bool {
-        let lost = self.started && spot.is_none();
+        let lost = self.topic.is_some() && self.started && spot.is_none();
         self.lost = if lost { self.lost + 1 } else { 0 };
         self.over == over && self.lost < 4
     }

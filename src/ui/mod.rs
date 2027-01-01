@@ -272,6 +272,11 @@ impl App {
         }
     }
 
+    /// The first window offers a silent preview. Only Watch starts playback.
+    pub fn offer_highlights(&mut self) {
+        self.tour.highlights();
+    }
+
     /// Only an actual window plays recordings. Headless copies always
     /// run the same clock and captions silently.
     pub fn with_narration(mut self) -> Self {

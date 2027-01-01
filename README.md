@@ -41,6 +41,12 @@ the bottom, and **Help → Tours** lists all nine. The guide points at each
 control as it talks about it. It presses nothing, runs no commands and
 changes none of your files.
 
+The first time you open Project Transfer, **Watch highlights** plays a
+short narrated video. You can skip it and watch it later: it is at the top
+of **Help → Tours** and under **Settings → Advanced → Tours**. The app
+draws each scene as it plays and uses the tours' recorded voices and
+captions. You can watch before pairing a computer or setting up a project.
+
 Tours work offline. Read along as each word lights up. **Mute** turns off
 the voice, and **Options** sets the speed, a pause after each step and
 reduced motion. Use **Previous**, **Next** or **Replay step** to revisit a

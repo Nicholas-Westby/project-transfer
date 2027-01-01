@@ -71,6 +71,9 @@ claims! {
     /// What Help lists is offered in the window too, by a Tour button where
     /// each tour is of.
     ToursAreInTheWindow,
+    /// The highlights play their scenes to the end by themselves, each with
+    /// its words, over a window that has no project, and change nothing.
+    FilmPlaysThrough,
 
     // A project's page.
     /// Choosing a project's name turns it into a field, and what is typed

@@ -105,6 +105,7 @@ fn help_starts_every_tour_but_the_one_of_a_preview() {
         }
         let fake = backend(name);
         let mut h = build(fake.clone(), Box::new(NoPicker), SIZE, 1., false);
+        click(&mut h, "Home");
         click(&mut h, "Help");
         click(&mut h, "Tours");
         let go = format!("Start the tour {name}");

@@ -9,6 +9,16 @@ use egui_kittest::kittest::Queryable;
 use std::path::Path;
 
 pub fn all(dir: &Path) {
+    shot(dir, "tour-highlights-offer", FakeBackend::empty(), |h| {
+        h.state_mut().offer_highlights();
+    });
+    shot(dir, "tour-highlights-playing", FakeBackend::empty(), |h| {
+        h.state_mut().offer_highlights();
+        h.run_steps(6);
+        h.get_by_label("Watch highlights").click_accesskit();
+        h.run_steps(12);
+        h.get_by_label("Pause").click_accesskit();
+    });
     shot(dir, "tour-start", FakeBackend::empty(), |h| {
         h.get_by_label("Tour · Projects").click_accesskit();
     });

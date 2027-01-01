@@ -127,7 +127,7 @@ fn heading<R>(
 
 fn preview(ui: &mut Ui, s: &mut Session, opts: &mut Options, face: bool) -> Action {
     let seconds: f32 = s.steps.iter().map(|(_, step)| step.clip.duration()).sum();
-    let title = format!("{} tour", s.topic.name());
+    let title = format!("{} tour", s.topic.unwrap().name());
     let steps = widgets::plural(s.steps.len() as u64, "step", "steps");
     let more = format!("{steps}  ·  {:.0} seconds", seconds / opts.speed());
     heading(ui, face, &title, &more, |_| {});
@@ -148,13 +148,27 @@ fn preview(ui: &mut Ui, s: &mut Session, opts: &mut Options, face: bool) -> Acti
     })
 }
 
-fn playback(ui: &mut Ui, s: &mut Session, opts: &mut Options, face: bool, silent: bool) -> Action {
+pub(super) fn playback(
+    ui: &mut Ui,
+    s: &mut Session,
+    opts: &mut Options,
+    face: bool,
+    silent: bool,
+) -> Action {
     let (n, all) = (s.index + 1, s.steps.len());
     let mut more = format!("{n} of {all}");
     if !stage::small(ui.ctx().content_rect()) {
-        more = format!("{}  ·  {more}", s.topic.name());
+        more = format!(
+            "{}  ·  {more}",
+            s.topic.map_or("Highlights", super::Topic::name)
+        );
     }
-    let end = |ui: &mut Ui| widgets::quiet(ui, "End tour", None).clicked();
+    let label = if s.topic.is_some() {
+        "End tour"
+    } else {
+        "End video"
+    };
+    let end = |ui: &mut Ui| widgets::quiet(ui, label, None).clicked();
     let ended = heading(ui, face, s.current().title, &more, end);
     captions::show(ui, s);
     if silent {
@@ -170,6 +184,7 @@ fn playback(ui: &mut Ui, s: &mut Session, opts: &mut Options, face: bool, silent
         }
         let last = n == all;
         let (icon, label) = match (s.finished(), last, s.paused) {
+            (true, true, _) if s.topic.is_none() => (Icon::Again, "Restart video"),
             (true, true, _) => (Icon::Again, "Restart tour"),
             (true, false, _) => (Icon::Play, "Play next"),
             (_, _, true) => (Icon::Play, "Resume"),
@@ -200,7 +215,11 @@ fn playback(ui: &mut Ui, s: &mut Session, opts: &mut Options, face: bool, silent
 }
 
 /// The player's row of buttons, the options at its end.
-fn controls<R>(ui: &mut Ui, opts: &mut Options, add: impl FnOnce(&mut Ui, bool) -> R) -> R {
+pub(super) fn controls<R>(
+    ui: &mut Ui,
+    opts: &mut Options,
+    add: impl FnOnce(&mut Ui, bool) -> R,
+) -> R {
     let words = ui.available_width() >= ROOM_FOR_WORDS;
     ui.scope(|ui| {
         if !words {

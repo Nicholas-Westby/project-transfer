@@ -35,7 +35,7 @@ impl App {
             && self.pair_asks(s).is_none()
             && s.pairing.is_none()
             && s.approvals.iter().all(|a| self.view.later.contains(&a.id))
-            && !self.tour.playing();
+            && !self.tour.open_now();
         if free && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::K)) {
             self.view.sheet = Sheet::Find(Draft::default());
         }

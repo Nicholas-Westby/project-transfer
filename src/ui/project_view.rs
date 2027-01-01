@@ -114,7 +114,9 @@ impl App {
             ui.add_space(6.0);
         }
         focus::keep(ui, "transfer", |ui| {
-            if let Some(lost) = self.file_cards(ui, s, p) {
+            if !self.tour.transfers()
+                && let Some(lost) = self.file_cards(ui, s, p)
+            {
                 ui.add_space(6.0);
                 self.more_ways(ui, s, p, lost);
             } else {

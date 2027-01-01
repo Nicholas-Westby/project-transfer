@@ -195,9 +195,9 @@ const ITEMS: [(Item, Section, &str, &str); 24] = [
     (
         Item::Tours,
         Advanced,
-        "Tours: Show tours",
+        "Tours: Show tours. Watch Project Transfer highlights",
         "tutorials walkthrough introduction onboarding guided help tips voice narration robot \
-         learn hide",
+         learn hide replay video intro wow watch welcome",
     ),
     (
         Item::ControlApi,

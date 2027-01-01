@@ -24,8 +24,8 @@ const GUIDE: &[(&str, &str, &str)] = &[
     ),
     (
         TOURS,
-        "walkthrough voice narration captions spoken learn start introduction hide disable turn off",
-        "Choose Tour beside a heading, or at the bottom of Settings, Computers, Scratchpad, Add command or a transfer preview, to have the controls there pointed out by voice and in captions. A tour runs no commands and changes none of your files. Mute turns off the voice. Options sets the speed, a pause after each step and reduced motion. Help lists every tour under Tours. To hide the Tour buttons, untick Show tours in Settings → Advanced.",
+        "walkthrough voice narration captions spoken learn start introduction hide disable turn off video film highlights watch welcome",
+        "Choose Tour beside a heading, or at the bottom of Settings, Computers, Scratchpad, Add command or a transfer preview, to have the controls there pointed out by voice and in captions. A tour runs no commands and changes none of your files. Mute turns off the voice. Options sets the speed, a pause after each step and reduced motion. Help lists every tour under Tours, below a short film of two computers at work together. To hide the Tour buttons and that list, untick Show tours in Settings → Advanced.",
     ),
     (
         "Projects and folders",

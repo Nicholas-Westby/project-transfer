@@ -8,11 +8,13 @@ mod captions;
 mod claims;
 mod controls;
 mod guide;
+mod highlights;
 mod icons;
 mod light;
 mod list;
 mod options;
 mod pen;
+mod room;
 mod script;
 mod session;
 mod stage;
@@ -22,7 +24,7 @@ use crate::narration::Player;
 pub(super) use button::{heading, heading_in_row, offer, offer_beside, setting};
 pub(super) use claims::{Target, Topic};
 use egui::{Align, Context, Id, Rect, Response, Ui, style::ScrollAnimation};
-pub(super) use list::list;
+pub(super) use list::{Listed, list};
 use session::Session;
 use std::time::Duration;
 
@@ -33,6 +35,8 @@ struct Frame {
     hidden: bool,
     /// The tour whose button was pressed.
     asked: Option<Topic>,
+    /// Open the introduction over the settings draft without closing it.
+    highlights: bool,
     /// The controls drawn so far, a bit each: a tour leaves out the rest.
     seen: u64,
     /// The control the tour points at, and where it turned up.
@@ -154,6 +158,7 @@ fn scroll_to(ui: &Ui, target: Target, mut rect: Rect, clip: Rect, free: Rect, at
 #[derive(Default)]
 pub(super) struct Tours {
     session: Option<Session>,
+    offer: bool,
     /// A tour Help was asked for, until what it is of shows.
     waiting: Option<Waiting>,
     options: options::Options,
@@ -169,6 +174,10 @@ struct Waiting {
 }
 
 impl Tours {
+    pub fn highlights(&mut self) {
+        self.offer = true;
+    }
+
     /// Opens the tour of `topic` as soon as what it is of shows.
     pub fn open(&mut self, topic: Topic) {
         let (left, seen) = (20, 0);
@@ -180,7 +189,7 @@ impl Tours {
             hidden,
             ..Default::default()
         };
-        if let Some(s) = &self.session {
+        if let Some(s) = self.session.as_ref().filter(|s| s.topic.is_some()) {
             let view = s.stage(ui.ctx()).view;
             next.wanted = s.started.then(|| s.target());
             next.view = Some(view);
@@ -196,42 +205,21 @@ impl Tours {
     /// The session of a tour of the window itself, which gives the player
     /// a strip of its own.
     fn of_window(&self) -> Option<&Session> {
-        self.session.as_ref().filter(|s| !s.of_a_sheet())
+        self.session
+            .as_ref()
+            .filter(|s| s.topic.is_some() && !s.of_a_sheet())
     }
 
     /// Whether a tour of the window is open. Its areas scroll apart then,
-    /// and are as they were once it is over.
+    /// and are as they were once it is over. The highlights point at nothing
+    /// in the window, so it stays as it is behind them.
     pub fn playing(&self) -> bool {
         self.of_window().is_some()
     }
 
-    // At high zoom keep the two-row bar only for the steps that point
-    // into it. That leaves room to show the whole of the others.
-    pub fn show_bar(&self, ui: &Ui) -> bool {
-        use Target::{Help, Peer, Settings};
-        ui.ctx().content_rect().height() >= 390.
-            || matches!(frame(ui).wanted, None | Some(Peer | Settings | Help))
-    }
-
-    pub fn show_list(&self, ui: &Ui) -> bool {
-        let of_project = |s: &Session| s.started && s.topic != Topic::Projects;
-        ui.ctx().content_rect().width() >= 610. || !self.of_window().is_some_and(of_project)
-    }
-
-    /// What is left of `rect` for the window over the player's strip.
-    pub fn room(&self, ui: &Ui, rect: Rect) -> Rect {
-        let Some(s) = self.of_window() else {
-            return rect;
-        };
-        let end = s.stage(ui.ctx()).view.bottom();
-        rect.with_max_y(end.min(rect.bottom()).max(rect.top() + 70.))
-    }
-
-    /// What the tour that is open points at, and the strip its player and
-    /// its guide have.
-    pub fn shows(&self, ctx: &Context) -> Option<[Rect; 2]> {
-        let s = self.session.as_ref().filter(|s| s.started)?;
-        Some([s.lit?, s.stage(ctx).strip])
+    /// Whether any tour is open, or the highlights.
+    pub fn open_now(&self) -> bool {
+        self.session.is_some()
     }
 
     /// Pauses the tour of a window that is hidden. No frame does so then, and
@@ -248,6 +236,12 @@ impl Tours {
         let ctx = ui.ctx();
         let id = Id::unique("walkthrough");
         let over = sheets::besides(ctx, id);
+        if frame.highlights || (self.offer && over.is_empty()) {
+            self.offer = false;
+            if !frame.hidden {
+                self.session = Some(Session::highlights(over.clone(), ui.input(|i| i.time)));
+            }
+        }
         if let Some(topic) = frame.asked.or_else(|| self.arrived(ui, &frame, &over)) {
             self.session = Session::new(topic, frame.seen, over.clone(), ui.input(|i| i.time));
         }
@@ -255,6 +249,7 @@ impl Tours {
         // Give way to an incoming approval or a transfer, and to a list
         // that changes and takes the control away.
         if !s.goes_on(&over, frame.spot) {
+            self.offer = s.welcomes();
             self.session = None;
             self.player.stop();
             return;
@@ -267,7 +262,12 @@ impl Tours {
             s.tick(dt, self.options.manual);
         }
         s.shine(ctx, frame.spot, dt, self.options.quiet);
-        let replay = match controls::show(ui, id, s, &mut self.options, self.player.failed) {
+        let show = if s.topic.is_none() {
+            highlights::show
+        } else {
+            controls::show
+        };
+        let replay = match show(ui, id, s, &mut self.options, self.player.failed) {
             controls::Action::Close => {
                 self.session = None;
                 self.player.stop();

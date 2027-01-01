@@ -67,6 +67,7 @@ proofs! {
     TourOnlyPoints => tour::tour_only_points,
     StepsCanBeRead => tour::steps_can_be_read,
     ToursAreInTheWindow => tour::tours_are_in_the_window,
+    FilmPlaysThrough => tour::film_plays_through,
 
     ProjectNameIsEdited => folders::project_name_is_edited,
     DescriptionUnderTheName => folders::description_under_the_name,

@@ -1,15 +1,17 @@
 //! The proofs of what the tours say of themselves.
 
-use super::claims::{Target, Topic};
+use super::claims::{self, Target, Topic};
 use super::commands::garden;
 use super::cores::{Other, both, checks, makes, tree, write};
 use super::desk::Desk;
 use crate::ui_support::a11y::name;
 use crate::ui_support::tours::{backend, host};
-use crate::ui_support::{NoPicker, SIZE, build};
+use crate::ui_support::{FakeBackend, NoPicker, SIZE, build};
 use egui::Key;
+use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use project_transfer::core::{TransferState, UiState};
+use project_transfer::ui::App;
 use std::path::Path;
 
 /// Opens what `topic` is of and starts its tour there.
@@ -167,4 +169,40 @@ pub fn tours_are_in_the_window() {
         // That very tour, from its first step.
         assert!(h.query_by_label(&text(topic.steps()[0])).is_some());
     }
+}
+
+pub fn film_plays_through() {
+    let fake = FakeBackend::empty();
+    let mut h = build(fake.clone(), Box::new(NoPicker), SIZE, 1., false);
+    for name in ["Help", "Tours", "Watch Project Transfer highlights"] {
+        h.get_by_label(name).click_accesskit();
+        h.run_steps(4);
+    }
+    let short = claims::FILM.text;
+    assert!(short.contains("read along"), "{short}");
+    let now = |h: &Harness<'static, App>| h.ctx.input(|i| i.time);
+    let mut from = now(&h);
+    h.get_by_label("Watch highlights").click_accesskit();
+    h.run_steps(2);
+    for scene in [
+        Target::Nearby,
+        Target::FolderTable,
+        Target::Push,
+        Target::Lines,
+        Target::Kinds,
+        Target::Remote,
+        Target::NoteSend,
+    ] {
+        let said = text(scene);
+        let shows = |h: &Harness<'static, App>| h.query_by_label(&said).is_some();
+        assert!(shows(&h), "{scene:?} doesn't show");
+        while shows(&h) && h.query_by_label("Restart video").is_none() {
+            h.step();
+        }
+        let shown = now(&h) - from;
+        assert!(shown >= spoken(scene), "{scene:?} shows for {shown} s");
+        from = now(&h);
+    }
+    h.get_by_label("Restart video");
+    assert_eq!(fake.actions(), []);
 }

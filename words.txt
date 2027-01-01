@@ -1725,6 +1725,7 @@ arriving
 arrow
 arrows
 art
+artwork
 arw
 as
 ascii
@@ -2985,6 +2986,7 @@ decimal
 decimals
 decision
 decisions
+deck
 declaration
 declare
 declared
@@ -3444,6 +3446,7 @@ each
 eager
 earlier
 early
+ease
 easier
 easily
 east
@@ -4106,6 +4109,7 @@ forced
 foreach
 foreground
 foreign
+foreshortened
 forest
 forest-dark
 forever
@@ -6683,6 +6687,7 @@ player
 player's
 player1
 players
+playhead
 playing
 plays
 ple
@@ -7196,6 +7201,7 @@ receives
 receiving
 recent
 recently
+recessed
 rechained
 recheck
 rechecked
@@ -7734,6 +7740,7 @@ scanning
 scans
 scattered
 scene
+scenes
 schedule
 scheduled
 schema
@@ -7818,6 +7825,7 @@ seedlings
 seeds
 seeing
 seek
+seeking
 seem
 seems
 seen
@@ -8059,6 +8067,7 @@ silence
 silences
 silent
 silently
+silhouettes
 silicon
 silver
 simd
@@ -8947,6 +8956,8 @@ tour-help
 tour-hidden
 tour-hidden-help
 tour-hidden-setting
+tour-highlights-offer
+tour-highlights-playing
 tour-options
 tour-start
 toured
@@ -8963,6 +8974,7 @@ track
 tracked
 tracker
 tracking
+trackpad
 tracks
 trade
 trademark
@@ -9660,6 +9672,8 @@ wege
 weighs
 weight
 weighted
+welcome
+welcomes
 well
 well-behaved
 went
@@ -9707,6 +9721,7 @@ widened
 widening
 widens
 wider
+widescreen
 widest
 widget
 widgets
@@ -9794,6 +9809,7 @@ worth
 would
 wouldn't
 woven
+wow
 wow64
 wr
 wrap

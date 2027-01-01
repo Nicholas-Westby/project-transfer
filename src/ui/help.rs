@@ -57,10 +57,12 @@ pub(super) enum Asked {
     OpenSettings,
     Recovery,
     Tour(tour::Topic),
+    Highlights,
 }
 
 impl App {
     pub(super) fn help_sheet(&mut self, ui: &mut Ui, s: &UiState, mut d: Draft) {
+        let a_project = self.view.selected.is_some() || !self.shown(s).is_empty();
         let r = dialogs::sheet(ui, "help", 680.0, true, |ui| {
             dialogs::sheet_title(ui, "Help");
             let before = (d.topic, d.search.query());
@@ -104,7 +106,10 @@ impl App {
                         help_keys::help(ui);
                         None
                     }
-                    Topic::Tours => tour::list(ui, !s.projects.is_empty()).map(Asked::Tour),
+                    Topic::Tours => match tour::list(ui, a_project, !s.projects.is_empty())? {
+                        tour::Listed::Film => Some(Asked::Highlights),
+                        tour::Listed::Tour(topic) => Some(Asked::Tour(topic)),
+                    },
                 }
             });
             d.search.enter.lead(ui, found, false);
@@ -125,6 +130,10 @@ impl App {
                 reveal_control_api: true,
                 ..settings::Draft::from(&s.me)
             }),
+            Some(Asked::Highlights) => {
+                self.offer_highlights();
+                Sheet::None
+            }
             Some(Asked::Tour(topic)) => {
                 self.tour.open(topic);
                 self.toured(s, topic)
@@ -137,6 +146,13 @@ impl App {
     /// The sheet a tour is of, or none for one of the window, with the
     /// project in it.
     fn toured(&mut self, s: &UiState, topic: tour::Topic) -> Sheet {
+        if topic.of_a_project() {
+            // One of the group that shows: a tour changes no setting, and
+            // the list would swap to the group of any other.
+            let first = || self.shown(s).first().map(|p| p.id);
+            let id = self.view.selected.or_else(first);
+            self.show_project(id);
+        }
         match topic {
             tour::Topic::Computers => Sheet::Computers,
             tour::Topic::Settings => Sheet::Settings(settings::Draft::from(&s.me)),

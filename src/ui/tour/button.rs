@@ -92,4 +92,14 @@ pub(in crate::ui) fn setting(ui: &mut Ui, on: &mut bool) {
         "Show tours",
         "Turning this off hides every Tour button and the list of tours in Help.",
     );
+    let frame = super::frame(ui);
+    if *on && !frame.hidden && ui.button("Watch Project Transfer highlights").clicked() {
+        store(
+            ui,
+            Frame {
+                highlights: true,
+                ..frame
+            },
+        );
+    }
 }

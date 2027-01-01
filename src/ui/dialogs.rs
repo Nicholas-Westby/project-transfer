@@ -61,6 +61,8 @@ pub struct SheetResponse<T> {
     pub inner: T,
     /// Escape or a click on the backdrop.
     pub dismissed: bool,
+    /// The backdrop was clicked.
+    pub beside: bool,
 }
 
 /// A modal sheet `width` wide, or as wide as the window allows.
@@ -118,6 +120,7 @@ pub fn sheet<T>(
     let on_bar = super::window::under_sheet(ui.ctx(), &r.backdrop_response);
     let dismissed = dismissable && !on_bar && r.should_close();
     SheetResponse {
+        beside: r.backdrop_response.clicked(),
         inner: r.inner,
         dismissed,
     }

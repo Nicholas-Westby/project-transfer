@@ -470,6 +470,7 @@ FileSystem
 FileTypeExt
 FileView
 FileWatch
+FilmPlaysThrough
 FilterType
 FindGoesByName
 FirstClick
